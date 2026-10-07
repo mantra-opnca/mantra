@@ -75,6 +75,14 @@ fn execution_counters_count_what_an_evaluation_repeats() {
         assert_eq!(snapshot.thread_requests_not_honoured, 0);
         assert_eq!(snapshot.outer_axes, 0);
     }
+    // One population evaluation is one leaf axis over the subjects, however it was scheduled.
+    assert_eq!(
+        (with_pool.leaf_axes, with_pool.subject_tasks),
+        (1, subjects)
+    );
+    assert_eq!((ambient.leaf_axes, ambient.subject_tasks), (1, subjects));
+    assert_eq!(wider.subject_tasks, 2 * subjects);
+    assert_eq!(with_pool.group_tasks, 0);
 
     // The counts are a property of the evaluation, not of how it was scheduled.
     let without_regions = telemetry::ExecutionTelemetry {

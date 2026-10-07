@@ -31,7 +31,6 @@ use mantra_model::{
     load_model_package, GenericOdeSolverPolicy, MarginalApproximation, ModelPackage, RuntimePolicy,
 };
 use mantra_types::{SemanticId, SubjectId};
-use rayon::prelude::*;
 use serde_json::{json, Value};
 
 struct Lcg(u64);
@@ -312,10 +311,13 @@ fn main() {
         let mut per_replicate: Vec<(usize, Vec<Outcome>)> = Vec::new();
         for &nodes in &approximations {
             let started = std::time::Instant::now();
-            let outcomes: Vec<Outcome> = datasets
-                .par_iter()
-                .map(|population| fit_one(scenario, population, nodes))
-                .collect();
+            let outcomes: Vec<Outcome> = mantra_exec::map_outer_items(
+                mantra_exec::Axis::Replicate,
+                None,
+                &datasets,
+                |population| fit_one(scenario, population, nodes),
+            )
+            .unwrap();
             let mut summary = summarize(truth, &outcomes);
             summary["nodes_per_dimension"] = json!(nodes);
             summary["objective"] = json!(if nodes == 1 {

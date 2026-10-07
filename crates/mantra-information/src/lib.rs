@@ -153,7 +153,6 @@ use mantra_model::{
     LikelihoodRecord, ResidualError, RuntimePolicy,
 };
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -568,10 +567,10 @@ where
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let subject_results: Result<Vec<_>> = population
-        .subjects
-        .par_iter()
-        .map(|subject| {
+    let subject_results: Result<Vec<_>> = mantra_exec::try_map(
+        mantra_exec::Axis::Subject,
+        &population.subjects,
+        |subject| {
             // Bind this subject's declared covariate and categorical covariate values, if the
             // model reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a
             // provable no-op (no clone, same `model` reference) for every model that reads
@@ -664,8 +663,8 @@ where
                 });
             }
             Ok((subject_values, sub_records))
-        })
-        .collect();
+        },
+    );
 
     let subject_results = subject_results?;
     for (subject, (subject_values, sub_records)) in population.subjects.iter().zip(subject_results)
@@ -925,14 +924,14 @@ pub fn population_observed_hessian_decomposition(
     let subject_results: Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)> =
         if !policy.capture_subject_failures {
             let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+                mantra_exec::try_map(
+                    mantra_exec::Axis::Subject,
+                    &population.subjects,
+                    |subject| {
                         let h = subject_laplace_hessian(model, subject, policy, step)?;
                         Ok((subject.clone(), h))
-                    })
-                    .collect()
+                    },
+                )
             };
             mantra_exec::scope(policy.num_threads, evaluate_all)??
         } else {
@@ -940,16 +939,12 @@ pub fn population_observed_hessian_decomposition(
             SubjectId,
             std::result::Result<(mantra_data::SubjectEvents, Vec<Vec<f64>>), MantraError>,
         )> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                     let id = subject.subject.clone();
                     let result = subject_laplace_hessian(model, subject, policy, step)
                         .map(|h| (subject.clone(), h));
                     (id, result)
                 })
-                .collect()
         };
             let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
             let (successful, failed): (Vec<_>, Vec<_>) =
@@ -1062,14 +1057,14 @@ pub fn subject_score_outer_product_decomposition(
     let subject_scores: Vec<(mantra_data::SubjectEvents, Vec<f64>)> =
         if !policy.capture_subject_failures {
             let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<f64>)>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+                mantra_exec::try_map(
+                    mantra_exec::Axis::Subject,
+                    &population.subjects,
+                    |subject| {
                         let score = subject_laplace_score(model, subject, policy, step)?;
                         Ok((subject.clone(), score))
-                    })
-                    .collect()
+                    },
+                )
             };
             mantra_exec::scope(policy.num_threads, evaluate_all)??
         } else {
@@ -1077,16 +1072,12 @@ pub fn subject_score_outer_product_decomposition(
             SubjectId,
             std::result::Result<(mantra_data::SubjectEvents, Vec<f64>), MantraError>,
         )> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                     let id = subject.subject.clone();
                     let result = subject_laplace_score(model, subject, policy, step)
                         .map(|score| (subject.clone(), score));
                     (id, result)
                 })
-                .collect()
         };
             let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
             let (successful, failed): (Vec<_>, Vec<_>) =
@@ -1466,10 +1457,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
         Vec<RecordInformationContribution>,
     )> = if !policy.capture_subject_failures {
         let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+                mantra_exec::try_map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                         let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.jacobian.len();
                         let mut derivatives = Vec::with_capacity(dimension);
@@ -1505,7 +1493,6 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
                         );
                         Ok((contrib, recs))
                     })
-                    .collect()
             };
 
         mantra_exec::scope(policy.num_threads, evaluate_all)??
@@ -1517,10 +1504,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
                 MantraError,
             >,
         )> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                     let id = subject.subject.clone();
                     let result = (|| {
                         let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
@@ -1560,7 +1544,6 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
                     })();
                     (id, result)
                 })
-                .collect()
         };
 
         let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
@@ -1748,10 +1731,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
         Vec<RecordInformationContribution>,
     )> = if !policy.capture_subject_failures {
         let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+                mantra_exec::try_map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                         let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.included_predictions.len();
                         let mut derivatives = Vec::with_capacity(dimension);
@@ -1794,7 +1774,6 @@ fn expected_information_residual_log_positive_decomposition_impl(
                         );
                         Ok((contrib, recs))
                     })
-                    .collect()
             };
 
         mantra_exec::scope(policy.num_threads, evaluate_all)??
@@ -1806,10 +1785,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
                 MantraError,
             >,
         )> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                     let id = subject.subject.clone();
                     let result = (|| {
                         let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
@@ -1854,7 +1830,6 @@ fn expected_information_residual_log_positive_decomposition_impl(
                     })();
                     (id, result)
                 })
-                .collect()
         };
 
         let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
@@ -4436,10 +4411,10 @@ mod tests {
             }
             omega_derivatives.push(derivative);
         }
-        let subject_matrices: Vec<Vec<Vec<f64>>> = population
-            .subjects
-            .par_iter()
-            .map(|subject| {
+        let subject_matrices: Vec<Vec<Vec<f64>>> = mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
                 let eta = eta_of(subject);
                 let linearization =
                     subject_linearization(model, subject, &eta, GenericOdeSolverPolicy::default())
@@ -4466,8 +4441,8 @@ mod tests {
                 variance_component_information_contribution(&linearization.covariance, &derivatives)
                     .unwrap()
                     .0
-            })
-            .collect();
+            },
+        );
         let mut values = zero_matrix(dimension);
         for sub_mat in subject_matrices {
             add_matrix(&mut values, &sub_mat);
@@ -4484,10 +4459,10 @@ mod tests {
     ) -> Vec<Vec<f64>> {
         let coordinates = model.residual_log_coordinates();
         let dimension = coordinates.len();
-        let subject_matrices: Vec<Vec<Vec<f64>>> = population
-            .subjects
-            .par_iter()
-            .map(|subject| {
+        let subject_matrices: Vec<Vec<Vec<f64>>> = mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
                 let eta = eta_of(subject);
                 let linearization =
                     subject_linearization(model, subject, &eta, GenericOdeSolverPolicy::default())
@@ -4528,8 +4503,8 @@ mod tests {
                 variance_component_information_contribution(&linearization.covariance, &derivatives)
                     .unwrap()
                     .0
-            })
-            .collect();
+            },
+        );
         let mut values = zero_matrix(dimension);
         for sub_mat in subject_matrices {
             add_matrix(&mut values, &sub_mat);

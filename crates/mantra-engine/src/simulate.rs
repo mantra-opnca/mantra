@@ -11,11 +11,14 @@ use mantra_model::{
     ResidualError, RuntimePolicy,
 };
 use mantra_types::{CensoringDirection, MantraError, ObservedLag, Result, SemanticId, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub const SIMULATION_REPORT_SCHEMA: &str = "mantra.simulation-report/v1alpha1";
+
+/// Simulation tasks are every subject of every replicate, flattened replicate-major.
+const REPLICATE_SUBJECT: mantra_exec::Axes =
+    mantra_exec::product(&[mantra_exec::Axis::Replicate, mantra_exec::Axis::Subject]);
 
 fn default_replicates() -> usize {
     1
@@ -1151,9 +1154,10 @@ pub fn simulate_population_stochastic_with_replicate_models(
     {
         let execute_simulation =
             || -> Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>> {
-                tasks
-                    .par_iter()
-                    .map(|(replicate, _subj_idx, subject)| {
+                mantra_exec::map(
+                    REPLICATE_SUBJECT,
+                    &tasks,
+                    |(replicate, _subj_idx, subject)| {
                         simulate_one(*replicate, subject).map_err(|err| SimulationFailure {
                             replicate: *replicate,
                             subject: subject.subject.clone(),
@@ -1161,8 +1165,8 @@ pub fn simulate_population_stochastic_with_replicate_models(
                             message: err.to_string(),
                             eta: None,
                         })
-                    })
-                    .collect()
+                    },
+                )
             };
 
         let results = mantra_exec::scope(policy.num_threads, execute_simulation)?;
@@ -1183,18 +1187,19 @@ pub fn simulate_population_stochastic_with_replicate_models(
         (records, failures, sim_fail)
     } else {
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
-            tasks
-                    .par_iter()
-                    .map(|(replicate, _subj_idx, subject)| {
-                        simulate_one(*replicate, subject)
+            mantra_exec::try_map(
+                REPLICATE_SUBJECT,
+                &tasks,
+                |(replicate, _subj_idx, subject)| {
+                    simulate_one(*replicate, subject)
                         .map_err(|err| {
                             MantraError::Numerical(format!(
                                 "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
                                 replicate, subject.subject.0, err
                             ))
                         })
-                    })
-                    .collect()
+                },
+            )
         };
 
         let results = mantra_exec::scope(policy.num_threads, execute_simulation)??;
@@ -1208,7 +1213,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
 
     let threads = policy
         .num_threads
-        .unwrap_or_else(rayon::current_num_threads);
+        .unwrap_or_else(mantra_exec::current_threads);
 
     Ok(SimulationReport {
         schema_version: SIMULATION_REPORT_SCHEMA.into(),
@@ -1387,9 +1392,10 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
     {
         let execute_simulation =
             || -> Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>> {
-                tasks
-                    .par_iter()
-                    .map(|(replicate, subj_idx, subject)| {
+                mantra_exec::map(
+                    REPLICATE_SUBJECT,
+                    &tasks,
+                    |(replicate, subj_idx, subject)| {
                         simulate_one(*replicate, *subj_idx, subject).map_err(|err| {
                             SimulationFailure {
                                 replicate: *replicate,
@@ -1399,8 +1405,8 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                                 eta: None,
                             }
                         })
-                    })
-                    .collect()
+                    },
+                )
             };
 
         let results = mantra_exec::scope(policy.num_threads, execute_simulation)?;
@@ -1421,17 +1427,18 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         (records, failures, sim_fail)
     } else {
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
-            tasks
-                .par_iter()
-                .map(|(replicate, subj_idx, subject)| {
+            mantra_exec::try_map(
+                REPLICATE_SUBJECT,
+                &tasks,
+                |(replicate, subj_idx, subject)| {
                     simulate_one(*replicate, *subj_idx, subject).map_err(|err| {
                         MantraError::Numerical(format!(
                             "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
                             replicate, subject.subject.0, err
                         ))
                     })
-                })
-                .collect()
+                },
+            )
         };
 
         let results = mantra_exec::scope(policy.num_threads, execute_simulation)??;
@@ -1445,7 +1452,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
 
     let threads = policy
         .num_threads
-        .unwrap_or_else(rayon::current_num_threads);
+        .unwrap_or_else(mantra_exec::current_threads);
 
     Ok(SimulationReport {
         schema_version: SIMULATION_REPORT_SCHEMA.into(),

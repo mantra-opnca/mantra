@@ -21,9 +21,11 @@ mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-rayon.workspace = true
 
 [dev-dependencies]
+# Raw pools, for the two examples that measure what a pool costs (`execution_baseline`,
+# `agq_parallel_scaling`). Everything else goes through `mantra-exec`.
+rayon.workspace = true
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-reference = { path = "../mantra-reference" }
 pprof = { version = "0.15.0", features = ["flamegraph"] }

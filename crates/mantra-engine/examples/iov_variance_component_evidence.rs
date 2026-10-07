@@ -56,7 +56,6 @@ use mantra_reference::marginal_likelihood::{
     reference_gaussian_marginal_loglik, reference_marginal_loglik_3d,
 };
 use mantra_types::SubjectId;
-use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -1029,9 +1028,8 @@ fn oracle_profile(subjects: usize, intervals: usize, grid: &[f64]) -> Value {
         .iter()
         .map(|s| build_subject_schedule(rule, s).unwrap())
         .collect();
-    let rows: Vec<Value> = grid
-        .par_iter()
-        .map(|&pi| {
+    let rows: Vec<Value> =
+        mantra_exec::map_outer_items(mantra_exec::Axis::Point, None, grid, |&pi| {
             let model = with_variance_components(&truth, OMEGA_TRUE, pi);
             let oracle: f64 = data
                 .subjects
@@ -1072,7 +1070,7 @@ fn oracle_profile(subjects: usize, intervals: usize, grid: &[f64]) -> Value {
             json!({"pi": pi, "oracle_nll": oracle, "joint_laplace_nll": joint,
                    "laplace_minus_oracle": joint.map(|j| j - oracle), "tally": tally.json()})
         })
-        .collect();
+        .unwrap();
     let argmin = |key: &str| {
         rows.iter()
             .filter_map(|r| Some((r["pi"].as_f64()?, r[key].as_f64()?)))
@@ -1396,10 +1394,7 @@ fn recovery(
         .iter()
         .map(|(design, pi)| {
             let started = Instant::now();
-            let reps: Vec<Value> = (0..replicates)
-                .into_par_iter()
-                .map(|index| replicate(design, *pi, index, run_treatments))
-                .collect();
+            let reps: Vec<Value> = mantra_exec::map_outer(mantra_exec::Axis::Replicate, None, replicates, |index| replicate(design, *pi, index, run_treatments)).unwrap();
             println!(
                 "recovery {} pi={pi}: {replicates} replicates in {:.1} s",
                 design.label(),
@@ -1704,7 +1699,7 @@ fn main() {
             "max_iterations": MAX_ITERATIONS, "relative_threshold": RELATIVE_THRESHOLD, "seed": SEED,
             "screening_nats_threshold": SCREENING_NATS_THRESHOLD,
             "mode_guard_sweep": MODE_GUARD_SWEEP,
-            "threads": rayon::current_num_threads(),
+            "threads": mantra_exec::current_threads(),
         },
         "wall_time_s": started.elapsed().as_secs_f64(),
         "sections": sections,

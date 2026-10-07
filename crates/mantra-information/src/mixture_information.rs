@@ -45,8 +45,6 @@
 //! (`RuntimePolicy.capture_subject_failures` is not consulted): any class evaluation failure for
 //! any subject fails the whole population closure.
 
-use rayon::prelude::*;
-
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     bind_mixture_class, evaluate_subject_detailed_seeded, MixtureModeCache, SubjectModeCache,
@@ -489,16 +487,16 @@ fn population_mixture_closure_cached(
     let theta_dim = names.len();
 
     let evaluate_all = || -> Vec<(SubjectId, Result<SubjectMixtureClosure>)> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
+        mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
                 let closure = subject_mixture_closure(
                     model, mixture, subject, policy, theta_dim, cache, marginal, true,
                 );
                 (subject.subject.clone(), closure)
-            })
-            .collect()
+            },
+        )
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract (any subject's own error aborts the whole call)
@@ -944,15 +942,13 @@ fn population_mixture_closure_batched_cached(
         }
     }
     let evaluate_all = || -> Vec<(usize, SubjectId, Result<SubjectMixtureClosure>)> {
-        work.par_iter()
-            .map(|&(p_idx, s_idx)| {
-                let subject = &populations[p_idx].subjects[s_idx];
-                let closure = subject_mixture_closure(
-                    model, mixture, subject, policy, theta_dim, cache, marginal, true,
-                );
-                (p_idx, subject.subject.clone(), closure)
-            })
-            .collect()
+        mantra_exec::map(mantra_exec::Axis::Subject, &work, |&(p_idx, s_idx)| {
+            let subject = &populations[p_idx].subjects[s_idx];
+            let closure = subject_mixture_closure(
+                model, mixture, subject, policy, theta_dim, cache, marginal, true,
+            );
+            (p_idx, subject.subject.clone(), closure)
+        })
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
@@ -1341,15 +1337,15 @@ population_mixture-bearing plan"
     let theta_dim = names.len();
 
     let evaluate_all = || -> Result<Vec<(SubjectId, SubjectMixtureAdjointClosure)>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
+        mantra_exec::try_map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
                 let closure =
                     subject_mixture_adjoint_closure(model, mixture, subject, policy, theta_dim)?;
                 Ok((subject.subject.clone(), closure))
-            })
-            .collect()
+            },
+        )
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)??;
 
@@ -1552,16 +1548,16 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
     let theta_dim = names.len();
 
     let evaluate_all = || -> Result<Vec<(SubjectId, SubjectMixtureClosure)>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
+        mantra_exec::try_map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
                 let closure = subject_mixture_closure(
                     model, mixture, subject, policy, theta_dim, cache, marginal, false,
                 )?;
                 Ok((subject.subject.clone(), closure))
-            })
-            .collect()
+            },
+        )
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)??;
 

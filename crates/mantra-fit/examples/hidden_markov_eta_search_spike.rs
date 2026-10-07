@@ -57,7 +57,6 @@ use mantra_model::{
     RuntimePolicy,
 };
 use mantra_types::SubjectId;
-use rayon::prelude::*;
 use serde_json::{json, Value};
 use support::{
     observed, occasion, plan_from, scenarios, seizure_chain, seizure_subject, subject, Scenario,
@@ -709,10 +708,9 @@ fn scenario_report(
         .map(|(t, r)| simulated_subject(sim_plan, t, r))
         .collect();
     let validation = validate_replicas(eval_plan, &subjects, 30.min(subjects.len()));
-    let stats: Vec<SubjectStats> = subjects
-        .par_iter()
-        .map(|s| subject_stats(eval_plan, s))
-        .collect();
+    let stats: Vec<SubjectStats> = mantra_exec::map(mantra_exec::Axis::Subject, &subjects, |s| {
+        subject_stats(eval_plan, s)
+    });
     let dn_certificate_rate = fraction(&stats, |s| s.dn_converged);
     let tr_certificate_rate = fraction(&stats, |s| s.tr_converged);
     let certificate_meeting: Vec<&SubjectStats> = stats.iter().filter(|s| s.dn_converged).collect();
@@ -868,10 +866,9 @@ fn trust_region_radius_sensitivity() -> Value {
     for &initial_delta in &RADIUS_SENSITIVITY_GRID {
         for (label, eval_plan) in [("truth", &seizure.plan), ("perturbed", &perturbed_plan)] {
             let policy = policy_with(EtaOptimizerMode::TrustRegion);
-            let traces: Vec<Trace> = subjects
-                .par_iter()
-                .map(|s| tr_replica(eval_plan, s, &policy, initial_delta))
-                .collect();
+            let traces: Vec<Trace> = mantra_exec::map(mantra_exec::Axis::Subject, &subjects, |s| {
+                tr_replica(eval_plan, s, &policy, initial_delta)
+            });
             let converged = traces.iter().filter(|t| t.converged).count();
             let mean_iterations =
                 traces.iter().map(|t| t.iterations as f64).sum::<f64>() / traces.len() as f64;

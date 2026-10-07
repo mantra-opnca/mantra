@@ -29,7 +29,6 @@ use mantra_model::{
     RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
@@ -454,37 +453,34 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     }
 
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
-        ordered_subjects
-            .par_iter()
-            .map(|subject| {
-                let seed = resolve_seed(&subject.subject);
-                if let Some(mixture) = &model.population_mixture {
-                    if model.resolved_mixture_class.is_empty() {
-                        return evaluate_subject_mixture_agq(
-                            model,
-                            mixture,
-                            subject,
-                            policy,
-                            seed.as_deref(),
-                            mixture_cache,
-                            target_theta,
-                            &grid,
-                            &rule,
-                            spec.grid_factor,
-                        );
-                    }
+        mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
+            let seed = resolve_seed(&subject.subject);
+            if let Some(mixture) = &model.population_mixture {
+                if model.resolved_mixture_class.is_empty() {
+                    return evaluate_subject_mixture_agq(
+                        model,
+                        mixture,
+                        subject,
+                        policy,
+                        seed.as_deref(),
+                        mixture_cache,
+                        target_theta,
+                        &grid,
+                        &rule,
+                        spec.grid_factor,
+                    );
                 }
-                evaluate_subject_agq(
-                    model,
-                    subject,
-                    policy,
-                    seed.as_deref(),
-                    &grid,
-                    &rule,
-                    spec.grid_factor,
-                )
-            })
-            .collect()
+            }
+            evaluate_subject_agq(
+                model,
+                subject,
+                policy,
+                seed.as_deref(),
+                &grid,
+                &rule,
+                spec.grid_factor,
+            )
+        })
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 

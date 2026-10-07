@@ -80,7 +80,6 @@ use mantra_model::{
     cholesky_with_damping_floor, ExecutableModelPlan, GradingPolicy, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::all_subjects_failed_error;
@@ -769,10 +768,10 @@ impl PopulationLaplaceHessianVectorOperator {
         let model_shared = Arc::new(model.clone());
         let (subjects, failed_subjects) = if !policy.capture_subject_failures {
             let build_all = || -> Result<Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+                mantra_exec::try_map(
+                    mantra_exec::Axis::Subject,
+                    &population.subjects,
+                    |subject| {
                         let operator =
                             SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
                                 model,
@@ -784,18 +783,18 @@ impl PopulationLaplaceHessianVectorOperator {
                                 jets,
                             )?;
                         Ok((subject.subject.clone(), operator))
-                    })
-                    .collect()
+                    },
+                )
             };
             let subjects = mantra_exec::scope(policy.num_threads, build_all)??;
             (subjects, Vec::new())
         } else {
             let attempt_all =
                 || -> Vec<(SubjectId, Result<SubjectLaplaceHessianVectorOperator>)> {
-                    population
-                        .subjects
-                        .par_iter()
-                        .map(|subject| {
+                    mantra_exec::map(
+                        mantra_exec::Axis::Subject,
+                        &population.subjects,
+                        |subject| {
                             let id = subject.subject.clone();
                             let result =
                                 SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
@@ -808,8 +807,8 @@ impl PopulationLaplaceHessianVectorOperator {
                                     jets,
                                 );
                             (id, result)
-                        })
-                        .collect()
+                        },
+                    )
                 };
             let attempted = mantra_exec::scope(policy.num_threads, attempt_all)?;
             let (ok, failed): (Vec<_>, Vec<_>) =
@@ -935,18 +934,15 @@ impl PopulationLaplaceHessianVectorOperator {
         };
         let contributions: Vec<SubjectLaplaceHessianVectorProductWithLogdetTrace> = self
             .run_scoped(|| {
-                self.subjects
-                    .par_iter()
-                    .map(
-                        |(_, operator)| match (&augmented_direction, &joint_direction) {
-                            (Some(w), _) => operator.apply_joint_with_logdet_directional_trace(w),
-                            (None, None) => operator.apply_with_logdet_directional_trace(vector),
-                            (None, Some(w)) => {
-                                operator.apply_joint_with_logdet_directional_trace(w)
-                            }
-                        },
-                    )
-                    .collect()
+                mantra_exec::try_map(
+                    mantra_exec::Axis::Subject,
+                    &self.subjects,
+                    |(_, operator)| match (&augmented_direction, &joint_direction) {
+                        (Some(w), _) => operator.apply_joint_with_logdet_directional_trace(w),
+                        (None, None) => operator.apply_with_logdet_directional_trace(vector),
+                        (None, Some(w)) => operator.apply_joint_with_logdet_directional_trace(w),
+                    },
+                )
             })?;
         let mut total = vec![0.0; dimension];
         let mut log_determinant_directional_trace = 0.0;
@@ -992,12 +988,11 @@ impl PopulationLaplaceHessianVectorOperator {
         // `apply_with_logdet_directional_trace` above.
         let augmented_direction = self.omega_fold.as_ref().map(|f| f.fold.tangent(w));
         let contributions: Vec<Vec<f64>> = self.run_scoped(|| {
-            self.subjects
-                .par_iter()
-                .map(|(_, operator)| {
-                    operator.apply_joint(augmented_direction.as_deref().unwrap_or(w))
-                })
-                .collect()
+            mantra_exec::try_map(
+                mantra_exec::Axis::Subject,
+                &self.subjects,
+                |(_, operator)| operator.apply_joint(augmented_direction.as_deref().unwrap_or(w)),
+            )
         })?;
         if let Some(folded) = &self.omega_fold {
             let mut augmented = vec![0.0; contributions.first().map_or(0, Vec::len)];

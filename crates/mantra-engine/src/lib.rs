@@ -116,7 +116,6 @@ use mantra_model::{
     SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -9086,9 +9085,8 @@ pub fn evaluate_population_with_predicted_seed(
             // Collect every outcome in `ordered_subjects` order and fold serially: rayon's own
             // `collect::<Result<_>>()` keeps whichever worker's error lands first, so the subject a
             // failed trial names (and the serialized fit trace) would depend on scheduling.
-            let outcomes: Vec<Result<SubjectEvaluation>> = ordered_subjects
-                .par_iter()
-                .map(|subject| {
+            let outcomes: Vec<Result<SubjectEvaluation>> =
+                mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
                     let seed = resolve_seed(&subject.subject);
                     // Issue #175: `evaluate_subject_seeded`'s own dispatch has no `mixture_cache`/
                     // `target_theta` parameters, so a mixture plan is special-cased here directly
@@ -9108,8 +9106,7 @@ pub fn evaluate_population_with_predicted_seed(
                         }
                     }
                     evaluate_subject_seeded(model, subject, policy, seed.as_deref())
-                })
-                .collect();
+                });
             outcomes.into_iter().collect()
         };
 
@@ -9145,13 +9142,10 @@ pub fn evaluate_population_with_predicted_seed(
     }
 
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
-        ordered_subjects
-            .par_iter()
-            .map(|subject| {
-                let seed = resolve_seed(&subject.subject);
-                evaluate_subject_detailed_seeded(model, subject, policy, seed.as_deref())
-            })
-            .collect()
+        mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
+            let seed = resolve_seed(&subject.subject);
+            evaluate_subject_detailed_seeded(model, subject, policy, seed.as_deref())
+        })
     };
 
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;

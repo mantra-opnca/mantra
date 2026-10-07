@@ -41,7 +41,6 @@ use mantra_engine::solve_cholesky;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::occasion_population_closure::add_spd_prior_block;
@@ -369,32 +368,29 @@ pub fn population_group_chain_laplace_nll_closure(
     let mut ordered = units;
     ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
     let evaluate_all = || {
-        ordered
-            .par_iter()
-            .map(|unit| {
-                let members: Vec<&SubjectEvents> = unit
-                    .subject_ids
-                    .iter()
-                    .map(|id| {
-                        *subjects_by_id.get(id).expect(
-                            "resolve_group_membership only names subjects present in the population",
-                        )
-                    })
-                    .collect();
-                group_chain_laplace_closure(
-                    model,
-                    unit,
-                    &membership.subject_group_path,
-                    &members,
-                    policy,
-                    logdet_step,
-                    &omega_precomputed,
-                    &tier_precomputed,
-                    theta_dim,
-                    warm_start.and_then(|cache| cache.seed_for(&unit.root_label)),
-                )
-            })
-            .collect::<Vec<Result<GroupChainLaplaceClosure>>>()
+        mantra_exec::map(mantra_exec::Axis::Group, &ordered, |unit| {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            group_chain_laplace_closure(
+                model,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &tier_precomputed,
+                theta_dim,
+                warm_start.and_then(|cache| cache.seed_for(&unit.root_label)),
+            )
+        })
     };
     let unit_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract from the per-unit `Result`s above -- kept as a
@@ -519,23 +515,21 @@ pub fn population_group_chain_laplace_nll_closure_batched(
         }
     }
     let evaluate_all = || {
-        work.par_iter()
-            .map(|item| {
-                let result = group_chain_laplace_closure(
-                    model,
-                    item.unit,
-                    item.subject_paths,
-                    &item.members,
-                    policy,
-                    logdet_step,
-                    &omega_precomputed,
-                    &tier_precomputed,
-                    theta_dim,
-                    warm_start.and_then(|cache| cache.seed_for(&item.unit.root_label)),
-                );
-                (item.p_idx, result)
-            })
-            .collect::<Vec<(usize, Result<GroupChainLaplaceClosure>)>>()
+        mantra_exec::map(mantra_exec::Axis::Group, &work, |item| {
+            let result = group_chain_laplace_closure(
+                model,
+                item.unit,
+                item.subject_paths,
+                &item.members,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &tier_precomputed,
+                theta_dim,
+                warm_start.and_then(|cache| cache.seed_for(&item.unit.root_label)),
+            );
+            (item.p_idx, result)
+        })
     };
     let unit_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 

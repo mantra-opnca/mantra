@@ -41,7 +41,6 @@ use mantra_model::{
     RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -2030,14 +2029,10 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
         SubjectImplicitFunctionTheoremClosure,
     )> = if !policy.capture_subject_failures {
         let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure)>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+                mantra_exec::try_map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                         let closure = subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)?;
                         Ok((subject.clone(), closure))
                     })
-                    .collect()
             };
 
         mantra_exec::scope(policy.num_threads, evaluate_all)??
@@ -2049,10 +2044,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                 MantraError,
             >,
         )> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                     let id = subject.subject.clone();
                     let result = subject_implicit_function_theorem_closure_with_precomputed(
                         model,
@@ -2063,7 +2055,6 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                     .map(|closure| (subject.clone(), closure));
                     (id, result)
                 })
-                .collect()
         };
 
         let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
@@ -2270,7 +2261,6 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
     use mantra_types::MantraError;
-    use rayon::prelude::*;
 
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
@@ -2282,19 +2272,26 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_closures: Vec<SubjectClosureWithRecords> = if !policy.capture_subject_failures {
         let evaluate_all = || -> Result<Vec<SubjectClosureWithRecords>> {
-            population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
-                        let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)?;
-                        let records = subject_only_record_contributions(
+            mantra_exec::try_map(
+                mantra_exec::Axis::Subject,
+                &population.subjects,
+                |subject| {
+                    let closure =
+                        subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+                            model,
+                            subject,
+                            policy,
+                            &omega_precomputed,
+                            cache,
+                        )?;
+                    let records = subject_only_record_contributions(
                             subject,
                             theta_dim,
                             "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
                         );
-                        Ok((subject.subject.clone(), closure, records))
-                    })
-                    .collect()
+                    Ok((subject.subject.clone(), closure, records))
+                },
+            )
         };
 
         mantra_exec::scope(policy.num_threads, evaluate_all)??
@@ -2303,10 +2300,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
             SubjectId,
             std::result::Result<SubjectClosureWithRecords, MantraError>,
         )> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
                     let id = subject.subject.clone();
                     let result = subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)
                         .map(|closure| {
@@ -2319,7 +2313,6 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                         });
                     (id, result)
                 })
-                .collect()
         };
 
         let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
@@ -2481,10 +2474,10 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let evaluate_all = || {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
+        mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
                 let subject_id = subject.subject.clone();
                 let result =
                     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_shared(
@@ -2496,8 +2489,8 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
                         jets,
                     );
                 (subject_id, result)
-            })
-            .collect::<Vec<_>>()
+            },
+        )
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     assemble_population_laplace_adjoint_gradient(
@@ -2624,20 +2617,18 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
         }
     }
     let evaluate_all = || {
-        work.par_iter()
-            .map(|&(p_idx, s_idx)| {
-                let subject = &populations[p_idx].subjects[s_idx];
-                let subject_id = subject.subject.clone();
-                let result = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
-                    model,
-                    subject,
-                    policy,
-                    &precomputed,
-                    cache,
-                );
-                (p_idx, subject_id, result)
-            })
-            .collect::<Vec<_>>()
+        mantra_exec::map(mantra_exec::Axis::Subject, &work, |&(p_idx, s_idx)| {
+            let subject = &populations[p_idx].subjects[s_idx];
+            let subject_id = subject.subject.clone();
+            let result = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+                model,
+                subject,
+                policy,
+                &precomputed,
+                cache,
+            );
+            (p_idx, subject_id, result)
+        })
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
@@ -3323,6 +3314,62 @@ mod tests {
             serde_json::from_slice(events_bytes).unwrap();
         let population = compile_events(&event_doc.records).unwrap();
         (plan, population)
+    }
+
+    /// Every subject fails, each with its own message. The first in canonical order has thousands
+    /// of records, so its failure arrives long after the others'; without capture the population
+    /// call must still report that subject, at every thread count. A first-to-arrive collect
+    /// reports one of the later subjects whenever more than one thread runs.
+    #[test]
+    fn an_uncaptured_failure_is_the_first_failing_subjects_at_every_thread_count() {
+        let (model, _) = adversarial_fixture();
+        let mut records = Vec::new();
+        let mut push = |subject: &str, time: f64, kind: &str, field: &str, value: f64| {
+            let row = records.len();
+            records.push(format!(
+                r#"{{"subject":"{subject}","time":{time},"order":{order},"source_row":{row},"kind":"{kind}","{field}":{value}}}"#,
+                order = if kind == "observation" { 2 } else { 1 },
+            ));
+        };
+        // A prediction of zero at the dose time is not a legal lognormal prediction.
+        push("a-slow", 0.0, "extravascular_dose", "amount", 100.0);
+        push("a-slow", 0.0, "observation", "value", 2.0);
+        for sample in 1..=6000 {
+            push("a-slow", 0.01 * sample as f64, "observation", "value", 2.0);
+        }
+        for fast in 0..16 {
+            let subject = format!("b-fast-{fast:02}");
+            push(&subject, 0.0, "extravascular_dose", "amount", 100.0);
+            push(&subject, 0.0, "observation", "value", 2.0);
+        }
+        let document: mantra_data::CanonicalEventDocument = serde_json::from_str(&format!(
+            r#"{{"schema_version":"mantra.events/v1alpha1","records":[{}]}}"#,
+            records.join(",")
+        ))
+        .unwrap();
+        let population = compile_events(&document.records).unwrap();
+        assert_eq!(population.subjects[0].subject.0, "a-slow");
+
+        let failure = |threads| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            population_conditional_nll_implicit_function_theorem_closure(
+                &model,
+                &population,
+                &policy,
+            )
+            .unwrap_err()
+            .to_string()
+        };
+        let serial = failure(1);
+        assert!(serial.contains("a-slow"), "{serial}");
+        for threads in [2, 8] {
+            for _ in 0..4 {
+                assert_eq!(failure(threads), serial, "{threads} threads");
+            }
+        }
     }
 
     #[test]

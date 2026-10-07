@@ -10,6 +10,13 @@
 //!   thousand, and never runs more threads than the outermost request.
 //! * [`map_outer`] runs an *outer axis*: tasks that are each a parallel computation of their own
 //!   (replicate fits, importance-sampling draws, exploration points, decision candidates).
+//! * [`map`], [`map_indexed`] and [`try_map`] run a *leaf axis* inside the current region: tasks
+//!   that do not open parallel work of their own (one subject's likelihood, one group's closure).
+//!   Results come back in index order, and [`try_map`] returns the error of the lowest failing
+//!   index, so neither a value nor a reported failure depends on how the tasks were scheduled.
+//!
+//! No other crate in the workspace depends on rayon. A parallel loop that is not one of these
+//! calls does not compile, which is what keeps the rules below true by construction.
 //!
 //! # Why an outer axis is not a parallel iterator
 //!
@@ -29,6 +36,7 @@
 //! which threads run the map.
 
 use mantra_types::{MantraError, Result};
+use rayon::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -65,6 +73,23 @@ pub enum Axis {
 }
 
 impl Axis {
+    pub const ALL: [Axis; 10] = [
+        Axis::Subject,
+        Axis::Group,
+        Axis::Occasion,
+        Axis::Node,
+        Axis::Class,
+        Axis::Replicate,
+        Axis::Draw,
+        Axis::Candidate,
+        Axis::Point,
+        Axis::Record,
+    ];
+
+    const fn index(self) -> usize {
+        self as usize
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Axis::Subject => "subject",
@@ -78,6 +103,28 @@ impl Axis {
             Axis::Point => "point",
             Axis::Record => "record",
         }
+    }
+}
+
+/// The axes one index of a region ranges over: a single axis, or a [`product`] of several
+/// flattened row-major into one index (replicate x subject, subject x node).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Axes(&'static [Axis]);
+
+impl Axes {
+    pub fn axes(self) -> &'static [Axis] {
+        self.0
+    }
+}
+
+/// A flattened product of axes, outermost first.
+pub const fn product(axes: &'static [Axis]) -> Axes {
+    Axes(axes)
+}
+
+impl From<Axis> for Axes {
+    fn from(axis: Axis) -> Self {
+        Axes(std::slice::from_ref(&Axis::ALL[axis.index()]))
     }
 }
 
@@ -98,8 +145,13 @@ static REGIONS_AMBIENT: AtomicU64 = AtomicU64::new(0);
 static REQUESTS_NOT_HONOURED: AtomicU64 = AtomicU64::new(0);
 static OUTER_MAPS: AtomicU64 = AtomicU64::new(0);
 static OUTER_WORKERS: AtomicU64 = AtomicU64::new(0);
+static LEAF_MAPS: AtomicU64 = AtomicU64::new(0);
+#[allow(clippy::declare_interior_mutable_const)]
+const ZERO: AtomicU64 = AtomicU64::new(0);
+static LEAF_TASKS: [AtomicU64; Axis::ALL.len()] = [ZERO; Axis::ALL.len()];
 
-const COUNTERS: [&AtomicU64; 7] = [
+const COUNTERS: [&AtomicU64; 8] = [
+    &LEAF_MAPS,
     &POOL_BUILDS,
     &REGIONS_ENTERED,
     &REGIONS_INHERITED,
@@ -127,6 +179,17 @@ pub struct ExecutionCounters {
     pub outer_maps: u64,
     /// Workers those outer axes ran on, summed.
     pub outer_workers: u64,
+    /// Leaf axes run by [`map`], [`map_indexed`] and [`try_map`].
+    pub leaf_maps: u64,
+    /// Tasks those leaf axes ran, per axis, in [`Axis::ALL`] order. A product of axes counts its
+    /// tasks once under each of its axes.
+    pub leaf_tasks: [u64; Axis::ALL.len()],
+}
+
+impl ExecutionCounters {
+    pub fn leaf_tasks_on(&self, axis: Axis) -> u64 {
+        self.leaf_tasks[axis.index()]
+    }
 }
 
 /// Turns counting on or off. Off by default; the counters are process-global.
@@ -135,7 +198,7 @@ pub fn set_counting(on: bool) {
 }
 
 pub fn reset_counters() {
-    for counter in COUNTERS {
+    for counter in COUNTERS.into_iter().chain(&LEAF_TASKS) {
         counter.store(0, Ordering::Relaxed);
     }
 }
@@ -150,6 +213,8 @@ pub fn counters() -> ExecutionCounters {
         requests_not_honoured: load(&REQUESTS_NOT_HONOURED),
         outer_maps: load(&OUTER_MAPS),
         outer_workers: load(&OUTER_WORKERS),
+        leaf_maps: load(&LEAF_MAPS),
+        leaf_tasks: std::array::from_fn(|axis| load(&LEAF_TASKS[axis])),
     }
 }
 
@@ -312,10 +377,94 @@ pub fn map_outer<R: Send>(
         .collect())
 }
 
+fn count_leaf(axes: Axes, tasks: usize) {
+    if COUNTING.load(Ordering::Relaxed) {
+        LEAF_MAPS.fetch_add(1, Ordering::Relaxed);
+        for axis in axes.0 {
+            LEAF_TASKS[axis.index()].fetch_add(tasks as u64, Ordering::Relaxed);
+        }
+    }
+}
+
+/// `task` of every item, in the order of `items`, on the threads of the current region.
+///
+/// A leaf axis: `task` may not depend on which thread runs it or on what ran before. For tasks
+/// that open parallel regions of their own, use [`map_outer`].
+pub fn map<T: Sync, R: Send>(
+    axes: impl Into<Axes>,
+    items: &[T],
+    task: impl Fn(&T) -> R + Sync + Send,
+) -> Vec<R> {
+    count_leaf(axes.into(), items.len());
+    items.par_iter().map(task).collect()
+}
+
+/// [`map`] over `0..count`.
+pub fn map_indexed<R: Send>(
+    axes: impl Into<Axes>,
+    count: usize,
+    task: impl Fn(usize) -> R + Sync + Send,
+) -> Vec<R> {
+    count_leaf(axes.into(), count);
+    (0..count).into_par_iter().map(task).collect()
+}
+
+/// [`map`] for a fallible task: every value in order, or the error of the lowest failing index.
+///
+/// Which error a failed region reports is thereby a property of the inputs, not of the schedule.
+/// A task above an index already known to have failed is skipped; every task below the lowest
+/// failing index runs to completion, so that index and its error are the same on every run.
+pub fn try_map<T: Sync, R: Send, E: Send>(
+    axes: impl Into<Axes>,
+    items: &[T],
+    task: impl Fn(&T) -> std::result::Result<R, E> + Sync + Send,
+) -> std::result::Result<Vec<R>, E> {
+    count_leaf(axes.into(), items.len());
+    let lowest_failure = AtomicUsize::new(usize::MAX);
+    let outcomes: Vec<Option<std::result::Result<R, E>>> = items
+        .par_iter()
+        .enumerate()
+        .map(|(index, item)| {
+            if index > lowest_failure.load(Ordering::Relaxed) {
+                return None;
+            }
+            let outcome = task(item);
+            if outcome.is_err() {
+                lowest_failure.fetch_min(index, Ordering::Relaxed);
+            }
+            Some(outcome)
+        })
+        .collect();
+    let mut values = Vec::with_capacity(outcomes.len());
+    for outcome in outcomes {
+        match outcome {
+            Some(Ok(value)) => values.push(value),
+            Some(Err(error)) => return Err(error),
+            // Skipped means a lower index had failed, and the scan returns at that index first.
+            None => unreachable!("a task is skipped only above an index that failed"),
+        }
+    }
+    Ok(values)
+}
+
+/// [`map_outer`] over the items of a slice.
+pub fn map_outer_items<T: Sync, R: Send>(
+    axis: Axis,
+    threads: Option<usize>,
+    items: &[T],
+    task: impl Fn(&T) -> R + Sync,
+) -> Result<Vec<R>> {
+    map_outer(axis, threads, items.len(), |index| task(&items[index]))
+}
+
+/// The width of the pool the caller is running in: the current region's, else the ambient one's.
+pub fn current_threads() -> usize {
+    rayon::current_num_threads()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rayon::prelude::*;
 
     thread_local! {
         static DEPTH: Cell<usize> = const { Cell::new(0) };
@@ -525,6 +674,92 @@ mod tests {
         assert_eq!(scope(None, || std::thread::current().id()).unwrap(), here);
         assert!(!in_region());
         assert!(scope(Some(1), in_region).unwrap());
+    }
+
+    #[test]
+    fn a_leaf_axis_returns_results_in_index_order_at_every_width() {
+        let items: Vec<u64> = (0..1000).collect();
+        let expected: Vec<u64> = items.iter().map(|x| x * x).collect();
+        for threads in [None, Some(1), Some(5)] {
+            let (mapped, indexed, tried) = scope(threads, || {
+                (
+                    map(Axis::Subject, &items, |x| x * x),
+                    map_indexed(Axis::Subject, items.len(), |i| (i * i) as u64),
+                    try_map(Axis::Subject, &items, |x| Ok::<_, ()>(x * x)),
+                )
+            })
+            .unwrap();
+            assert_eq!(mapped, expected);
+            assert_eq!(indexed, expected);
+            assert_eq!(tried, Ok(expected.clone()));
+        }
+        assert_eq!(map(Axis::Subject, &[] as &[u64], |x| *x), Vec::<u64>::new());
+    }
+
+    /// The workload: the first item fails slowly, every item in the upper half fails at once.
+    /// The error that belongs to the inputs is the first item's.
+    fn fails(index: &usize) -> std::result::Result<usize, usize> {
+        if *index == 0 {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            Err(0)
+        } else if *index >= 32 {
+            Err(*index)
+        } else {
+            Ok(*index)
+        }
+    }
+
+    /// `try_map` reports the lowest failing index however the tasks interleave. The control is the
+    /// collect it replaces, which keeps whichever error arrived first: here a fast failure from
+    /// the upper half, on any schedule that runs the halves on different threads.
+    #[test]
+    fn a_failed_leaf_axis_reports_its_lowest_failing_index() {
+        let items: Vec<usize> = (0..64).collect();
+        for _ in 0..8 {
+            let reported = scope(Some(4), || try_map(Axis::Subject, &items, fails)).unwrap();
+            assert_eq!(reported, Err(0));
+        }
+        let control = scope(Some(4), || {
+            items
+                .par_iter()
+                .map(fails)
+                .collect::<std::result::Result<Vec<usize>, usize>>()
+        })
+        .unwrap();
+        assert!(
+            matches!(control, Err(index) if index >= 32),
+            "the first-to-arrive control reported {control:?}; this test no longer shows the defect"
+        );
+    }
+
+    /// Every index below the lowest failure runs; none of them is skipped on the way to it.
+    #[test]
+    fn tasks_below_the_lowest_failure_all_run() {
+        let ran: Vec<AtomicBool> = (0..200).map(|_| AtomicBool::new(false)).collect();
+        let items: Vec<usize> = (0..200).collect();
+        let reported = scope(Some(4), || {
+            try_map(Axis::Subject, &items, |index| {
+                ran[*index].store(true, Ordering::Relaxed);
+                if *index >= 150 {
+                    Err(*index)
+                } else {
+                    Ok(())
+                }
+            })
+        })
+        .unwrap();
+        assert_eq!(reported, Err(150));
+        assert!(ran[..=150].iter().all(|flag| flag.load(Ordering::Relaxed)));
+    }
+
+    #[test]
+    fn a_product_of_axes_counts_its_tasks_under_each_axis() {
+        const NODES: Axes = product(&[Axis::Subject, Axis::Node]);
+        assert_eq!(NODES.axes(), &[Axis::Subject, Axis::Node]);
+        assert_eq!(Axes::from(Axis::Draw).axes(), &[Axis::Draw]);
+        for axis in Axis::ALL {
+            assert_eq!(Axes::from(axis).axes(), &[axis]);
+        }
     }
 
     #[test]

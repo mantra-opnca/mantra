@@ -61,7 +61,6 @@ use mantra_engine::PredictionRecordState;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
@@ -513,9 +512,10 @@ fixed-effect metric instead"
         Vec<Vec<f64>>,
         Vec<crate::RecordInformationContribution>,
     );
-    let contributions: Vec<Vec<MemberContribution>> = ordered
-        .par_iter()
-        .map(|(label, subject_ids)| -> Result<Vec<MemberContribution>> {
+    let contributions: Vec<Vec<MemberContribution>> = mantra_exec::try_map(
+        mantra_exec::Axis::Group,
+        &ordered,
+        |(label, subject_ids)| -> Result<Vec<MemberContribution>> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -582,8 +582,8 @@ fixed-effect metric instead"
                 member_results.push((subject.subject.clone(), subject_values, sub_records));
             }
             Ok(member_results)
-        })
-        .collect::<Result<Vec<_>>>()?;
+        },
+    )?;
 
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
@@ -764,9 +764,10 @@ pub fn group_occasion_expected_information_blocks_cached(
         .collect();
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let contributions: Vec<(Vec<Vec<f64>>, f64)> = ordered
-        .par_iter()
-        .map(|(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, f64)> {
+    let contributions: Vec<(Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
+        mantra_exec::Axis::Group,
+        &ordered,
+        |(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, f64)> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -951,8 +952,8 @@ pub fn group_occasion_expected_information_blocks_cached(
                 &derivatives,
             )?;
             Ok((group_values, damping))
-        })
-        .collect::<Result<Vec<_>>>()?;
+        },
+    )?;
 
     let mut values = zero_matrix(dimension);
     let mut regularization = 0.0_f64;

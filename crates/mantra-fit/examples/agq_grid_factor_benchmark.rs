@@ -38,7 +38,6 @@ use mantra_model::{
     ModelPackage, RuntimePolicy,
 };
 use mantra_types::{SemanticId, SubjectId};
-use rayon::prelude::*;
 use serde_json::{json, Value};
 
 const OTHER: GridFactor = GridFactor::InverseTransposeCholesky;
@@ -472,9 +471,11 @@ fn calibration(replicates: usize, nodes: usize) -> Value {
     for (label, approximation) in fits {
         let started = std::time::Instant::now();
         let done = std::sync::atomic::AtomicUsize::new(0);
-        let outcomes: Vec<Outcome> = datasets
-            .par_iter()
-            .map(|population| {
+        let outcomes: Vec<Outcome> = mantra_exec::map_outer_items(
+            mantra_exec::Axis::Replicate,
+            None,
+            &datasets,
+            |population| {
                 let outcome = fit_one(population, approximation);
                 let finished = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                 if finished.is_multiple_of(10) {
@@ -485,8 +486,9 @@ fn calibration(replicates: usize, nodes: usize) -> Value {
                     );
                 }
                 outcome
-            })
-            .collect();
+            },
+        )
+        .unwrap();
         let mut summary = summarize(&outcomes);
         summary["wall_seconds"] = json!(started.elapsed().as_secs_f64());
         eprintln!(

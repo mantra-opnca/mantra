@@ -45,7 +45,6 @@ use mantra_model::{
     GridFactor, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::{
@@ -816,25 +815,22 @@ fn population_agq_nll_closure_cached(
         ));
     }
     let run = || -> Vec<(SubjectId, Result<SubjectAgqClosure>)> {
-        ordered
-            .par_iter()
-            .map(|subject| {
-                (
-                    subject.subject.clone(),
-                    subject_agq_closure_cached(
-                        model,
-                        subject,
-                        policy,
-                        &precomputed,
-                        &grid,
-                        &rule,
-                        spec.grid_factor,
-                        cache,
-                        with_hessian,
-                    ),
-                )
-            })
-            .collect()
+        mantra_exec::map(mantra_exec::Axis::Subject, &ordered, |subject| {
+            (
+                subject.subject.clone(),
+                subject_agq_closure_cached(
+                    model,
+                    subject,
+                    policy,
+                    &precomputed,
+                    &grid,
+                    &rule,
+                    spec.grid_factor,
+                    cache,
+                    with_hessian,
+                ),
+            )
+        })
     };
     let results = mantra_exec::scope(policy.num_threads, run)?;
 

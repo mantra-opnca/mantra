@@ -35,7 +35,6 @@ use mantra_model::{
     RuntimePolicy, SemanticId, Unit,
 };
 use mantra_reference::marginal_likelihood::reference_marginal_loglik_3d;
-use rayon::prelude::*;
 use serde_json::{json, Value};
 
 const NU_GRID: [f64; 11] = [-0.5, -0.25, 0.0, 0.1, 0.2, 0.36, 0.5, 0.75, 1.0, 1.5, 2.0];
@@ -498,10 +497,8 @@ fn laplace_accuracy(dataset: &Dataset, intervals: usize) -> Value {
                 .iter()
                 .map(|s| (s.subject.0.clone(), (s.laplace_nll, s.converged, s.eta[0])))
                 .collect();
-            let rows: Vec<Value> = subsample
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            let rows: Vec<Value> =
+                mantra_exec::map(mantra_exec::Axis::Subject, &subsample.subjects, |subject| {
                     let oracle = -reference_marginal_loglik_3d(
                         |a, b, c| data_nll(&plan, subject, &[a, b, c]),
                         chol,
@@ -517,8 +514,7 @@ fn laplace_accuracy(dataset: &Dataset, intervals: usize) -> Value {
                         "mode_eta_cl": entry.map(|e| e.2),
                         "laplace_minus_oracle": entry.map(|e| e.0 - oracle),
                     })
-                })
-                .collect();
+                });
             // Oracle resolution check (added after the first run, README §6): recompute the five
             // worst rows with twice the Simpson panels. A row whose oracle moves materially is a
             // quadrature-resolution artefact, not a Laplace error.
@@ -532,13 +528,10 @@ fn laplace_accuracy(dataset: &Dataset, intervals: usize) -> Value {
                 };
                 err(b).partial_cmp(&err(a)).unwrap()
             });
-            let refined: Vec<(usize, f64)> = order
-                .iter()
-                .take(5)
-                .copied()
-                .collect::<Vec<_>>()
-                .par_iter()
-                .map(|&i| {
+            let refined: Vec<(usize, f64)> = mantra_exec::map(
+                mantra_exec::Axis::Subject,
+                &order.iter().take(5).copied().collect::<Vec<_>>(),
+                |&i| {
                     let subject = &subsample.subjects[i];
                     let oracle = -reference_marginal_loglik_3d(
                         |a, b, c| data_nll(&plan, subject, &[a, b, c]),
@@ -547,8 +540,8 @@ fn laplace_accuracy(dataset: &Dataset, intervals: usize) -> Value {
                         2 * intervals,
                     );
                     (i, oracle)
-                })
-                .collect();
+                },
+            );
             for (i, oracle) in refined {
                 let previous = rows[i]["oracle_nll"].as_f64().unwrap();
                 rows[i]["oracle_nll_double_resolution"] = json!(oracle);

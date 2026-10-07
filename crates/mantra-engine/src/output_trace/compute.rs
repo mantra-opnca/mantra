@@ -19,7 +19,6 @@ use mantra_data::{
 use mantra_model::{DualNumber, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::units::UnitSignature;
 use mantra_types::{MantraError, Result, SemanticId, Unit};
-use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Caller-supplied bindings that are not part of the request.
@@ -275,7 +274,11 @@ pub fn compute_output_traces(
     };
     let evaluated: Vec<_> = if inputs.threads > 1 {
         mantra_exec::scope(Some(inputs.threads), || {
-            population.subjects.par_iter().map(per_subject).collect()
+            mantra_exec::map(
+                mantra_exec::Axis::Subject,
+                &population.subjects,
+                per_subject,
+            )
         })?
     } else {
         population.subjects.iter().map(per_subject).collect()
@@ -384,7 +387,11 @@ pub fn compute_output_trace_sensitivities(
     };
     let evaluated: Vec<_> = if inputs.threads > 1 {
         mantra_exec::scope(Some(inputs.threads), || {
-            population.subjects.par_iter().map(per_subject).collect()
+            mantra_exec::map(
+                mantra_exec::Axis::Subject,
+                &population.subjects,
+                per_subject,
+            )
         })?
     } else {
         population.subjects.iter().map(per_subject).collect()

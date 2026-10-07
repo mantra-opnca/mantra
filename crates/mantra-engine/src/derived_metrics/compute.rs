@@ -17,7 +17,6 @@ use crate::rng::KeyedRng;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
-use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
@@ -785,7 +784,9 @@ fn run(
         result.noise_draw = task.noise_draw;
         Ok(result)
     };
-    let execute = || -> Vec<Result<RealisationResult>> { tasks.par_iter().map(evaluate).collect() };
+    let execute = || -> Vec<Result<RealisationResult>> {
+        mantra_exec::map(mantra_exec::Axis::Subject, &tasks, evaluate)
+    };
     let outcomes = mantra_exec::scope(policy.num_threads, execute)?;
 
     let mut results = Vec::new();
@@ -864,7 +865,7 @@ fn run(
             }),
             threads: policy
                 .num_threads
-                .unwrap_or_else(rayon::current_num_threads),
+                .unwrap_or_else(mantra_exec::current_threads),
         },
         results,
         population_summaries,

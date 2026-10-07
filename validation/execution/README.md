@@ -8,7 +8,7 @@ adds no GPU code and makes no accelerator claim.
 | Stage | Delivers | Status |
 |---|---|---|
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
-| 1 | One execution layer over named axes | in progress: pools and outer axes are behind `mantra-exec`, section 6 |
+| 1 | One execution layer over named axes | in progress: every pool, outer axis and leaf axis is behind `mantra-exec`, section 6 |
 | 2 | Plan/binding split, prepared population | not started |
 | 3 | Lane kernels for the closed-form families | not started |
 | 4 | `matrix_exponential` lanes | not started |
@@ -40,7 +40,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `503bc80b8b`: **349 of 349 cases byte-identical**.
+Baseline `503bc80b8b` against a dirty working tree on `f3cfc902f1`: **349 of 349 cases byte-identical**.
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -298,7 +298,10 @@ now run through the execution layer's outer axis (section 6).
 
 ## 6. Stage 1: one execution layer
 
-`crates/mantra-exec` is now the only crate that builds a thread pool. It has two entry points.
+`crates/mantra-exec` is now the only crate that schedules parallel work: no other crate depends on
+rayon, so a thread pool or a parallel iterator anywhere else does not compile, and
+`validation/scripts/check_execution_layer.py` (run by `just check`) fails if the dependency comes
+back or an example reaches rayon another way. It has three kinds of entry point.
 
 - **`scope(threads, work)`** runs a parallel region under a thread request. A region entered from
   inside another region runs in place on the enclosing pool, whatever it asks for, so the outermost
@@ -313,6 +316,15 @@ now run through the execution layer's outer axis (section 6).
   handed to that pool from outside, so the wait of one task cannot run another, which is the
   structural form of the fix in section 5.
 
+- **`map`, `map_indexed`, `try_map`** run a leaf axis inside the current region: tasks that open
+  no parallel work of their own (one subject's likelihood, one group's closure). Results are in
+  index order. `try_map` returns the error of the lowest failing index: tasks above an index
+  already known to have failed are skipped, and every task below the lowest failure runs, so which
+  error a failed population reports is a property of the data. The collect it replaces kept
+  whichever error arrived first. 22 call sites took that scheduling-dependent form, among them
+  the observed-Hessian and score decompositions, the expected-information assemblies, the
+  implicit-function-theorem closures and uncaptured simulation.
+
 What the unit tests in `mantra-exec` pin, each with the arrangement it replaces as a control that
 still fails:
 
@@ -322,7 +334,15 @@ still fails:
 | The outermost request is a ceiling | 12 tasks under a request of 3, each opening a region that asks for 8: at most 3 leaves run at once | a pool per call runs more than 3 at once |
 | A nested region inherits | a region asking for 11 inside one of 3 sees 3 threads and runs on the calling thread | none |
 | The budget is split, remainder included | 7 threads over 3 tasks gives workers of 3, 2 and 2 | none |
-| Results are in index order | every thread request, including none | none |
+| Results are in index order | outer and leaf axes, every thread request, including none | none |
+| A failed leaf axis reports its lowest failing index | the first item fails after 40 ms, the upper half at once: item 0 is reported, eight times out of eight | a first-to-arrive collect reports an item of the upper half |
+| Tasks below the lowest failure all run | 200 tasks failing from index 150: indices 0 to 150 all ran | none |
+
+The same property is tested where it is used
+(`an_uncaptured_failure_is_the_first_failing_subjects_at_every_thread_count`, `mantra-information`):
+a population whose first subject fails after 6,000 records and whose other sixteen fail at once
+reports the first subject at 1, 2 and 8 threads. With `try_map` swapped for a first-to-arrive
+collect that test fails, naming one of the sixteen.
 
 Results are unchanged: the gate in section 1 is run against the commit before this stage, and now
 also covers SIR at one and four threads and a scrambled Sobol' decision scan, the one decision
@@ -381,9 +401,9 @@ How to read it:
 - **`design-sampling` is unchanged**: section 5's fix already had this shape, and it now uses the
   shared implementation.
 
-This table is wall time of whole commands on small fixtures. It does not measure pool builds per
-fit or parallel efficiency; those are the stage 1 gate's measurements and are taken once the
-remaining parallel iterators are behind the layer.
+This table is wall time of whole commands on small fixtures, taken when the pools and outer axes
+moved behind the layer and before the leaf axes did. It does not measure pool builds per fit or
+parallel efficiency; those are the stage 1 gate's measurements.
 
 ## Regenerating
 

@@ -34,7 +34,6 @@ use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
 use mantra_engine::{evaluate_population, simulate_population_stochastic, SimulationConfig};
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
-use rayon::prelude::*;
 
 #[path = "support/calibration_ladder.rs"]
 mod calibration_ladder_support;
@@ -171,9 +170,7 @@ fn audit_tier(
         ..policy.clone()
     };
     let done = AtomicUsize::new(0);
-    let records: Vec<serde_json::Value> = (0..audited)
-        .into_par_iter()
-        .map(|replicate| {
+    let records: Vec<serde_json::Value> = mantra_exec::map_outer(mantra_exec::Axis::Replicate, None, audited, |replicate| {
             let (replicate_population, count) =
                 population_from_simulated_replicate(&population, &simulation_report, replicate);
             let record = if count < population.subjects.len() {
@@ -197,8 +194,7 @@ fn audit_tier(
                 println!("    {finished}/{audited} replicates audited");
             }
             record
-        })
-        .collect();
+        }).unwrap();
 
     Ok(serde_json::json!({
         "tier": tier_index,

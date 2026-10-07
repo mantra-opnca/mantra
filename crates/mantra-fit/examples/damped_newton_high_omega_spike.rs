@@ -33,7 +33,6 @@ use mantra_model::{
     cholesky, cholesky_with_damping_floor, load_model_package, EtaOptimizerMode,
     ExecutableModelPlan, Expression, ModelPackage, RuntimePolicy, SemanticId,
 };
-use rayon::prelude::*;
 use serde_json::{json, Value};
 
 const ARMIJO_C1: f64 = 1e-4;
@@ -522,29 +521,30 @@ fn trace_section(
     population: &SegmentedPopulation,
 ) -> Value {
     let dn = policy(EtaOptimizerMode::DampedNewton);
-    let production: Vec<ProductionOutcome> = population
-        .subjects
-        .par_iter()
-        .map(|s| production_outcome(plan, s, EtaOptimizerMode::DampedNewton))
-        .collect();
-    let traces: Vec<Trace> = population
-        .subjects
-        .par_iter()
-        .map(|s| replica(plan, s, &dn, Variant::default()))
-        .collect();
+    let production: Vec<ProductionOutcome> =
+        mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |s| {
+            production_outcome(plan, s, EtaOptimizerMode::DampedNewton)
+        });
+    let traces: Vec<Trace> =
+        mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |s| {
+            replica(plan, s, &dn, Variant::default())
+        });
     let fixed_variant = Variant {
         relax_on_good_rho: true,
         ..Variant::default()
     };
-    let fixed_replica_mismatches = population
-        .subjects
-        .par_iter()
-        .zip(&production)
-        .filter(|(subject, (converged, iterations, _, _))| {
-            let trace = replica(plan, subject, &dn, fixed_variant);
+    let fixed_replica_mismatches = mantra_exec::map_indexed(
+        mantra_exec::Axis::Subject,
+        population.subjects.len().min(production.len()),
+        |index| {
+            let (converged, iterations, _, _) = &production[index];
+            let trace = replica(plan, &population.subjects[index], &dn, fixed_variant);
             *converged != trace.converged || (*converged && *iterations != trace.iterations)
-        })
-        .count();
+        },
+    )
+    .into_iter()
+    .filter(|mismatch| *mismatch)
+    .count();
     let mismatches: Vec<Value> = production
         .iter()
         .zip(&traces)
@@ -614,10 +614,10 @@ fn warm_section(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> Value {
-    let rows: Vec<Value> = population
-        .subjects
-        .par_iter()
-        .filter_map(|subject| {
+    let rows: Vec<Value> = mantra_exec::map(
+        mantra_exec::Axis::Subject,
+        &population.subjects,
+        |subject| {
             let (dn_converged, dn_iterations, _, _) =
                 production_outcome(plan, subject, EtaOptimizerMode::DampedNewton);
             if dn_converged {
@@ -642,8 +642,11 @@ fn warm_section(
                 "warm_converged": converged,
                 "warm_iterations": iterations,
             }))
-        })
-        .collect();
+        },
+    )
+    .into_iter()
+    .flatten()
+    .collect();
     let converged_fast = rows
         .iter()
         .filter(|r| r["warm_converged"] == true && r["warm_iterations"].as_u64().unwrap_or(99) <= 3)
@@ -922,18 +925,16 @@ fn variant_point(
     population: &SegmentedPopulation,
 ) -> Value {
     let dn = policy(EtaOptimizerMode::DampedNewton);
-    let production: Vec<ProductionOutcome> = population
-        .subjects
-        .par_iter()
-        .map(|s| production_outcome(plan, s, EtaOptimizerMode::DampedNewton))
-        .collect();
+    let production: Vec<ProductionOutcome> =
+        mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |s| {
+            production_outcome(plan, s, EtaOptimizerMode::DampedNewton)
+        });
     let mut out = json!({});
     for (name, variant) in VARIANTS {
-        let traces: Vec<Trace> = population
-            .subjects
-            .par_iter()
-            .map(|s| replica(plan, s, &dn, variant))
-            .collect();
+        let traces: Vec<Trace> =
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |s| {
+                replica(plan, s, &dn, variant)
+            });
         let failed = traces.iter().filter(|t| !t.converged).count();
         let mut exits: BTreeMap<&str, usize> = BTreeMap::new();
         for trace in traces.iter().filter(|t| !t.converged) {

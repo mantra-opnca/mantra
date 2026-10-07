@@ -62,7 +62,6 @@ use mantra_model::{
     ScientificModel,
 };
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::rtr::{steihaug_toint_tcg_with, update_trust_region_radius};
@@ -472,11 +471,11 @@ fn evaluate(
     }
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let q = model.eta_dimension() as f64;
-    let per_subject: Vec<Result<SubjectEvaluation>> = population
-        .subjects
-        .par_iter()
-        .zip(etas.par_iter())
-        .map(|(subject, eta)| {
+    let per_subject: Vec<Result<SubjectEvaluation>> = mantra_exec::map_indexed(
+        mantra_exec::Axis::Subject,
+        population.subjects.len().min(etas.len()),
+        |index| {
+            let (subject, eta) = (&population.subjects[index], &etas[index]);
             let blocks = subject_joint_blocks_at(
                 model,
                 subject,
@@ -545,8 +544,8 @@ fn evaluate(
                 logdet_damping: damping,
                 mixture_classes: None,
             })
-        })
-        .collect();
+        },
+    );
     let n = population.subjects.len();
     let mut merit_value = 0.0;
     let mut theta_gradient: Option<Vec<f64>> = None;
@@ -890,11 +889,11 @@ fn evaluate_mixture(
         .map(OmegaPrecomputedDerivatives::for_omega)
         .collect::<Result<_>>()?;
 
-    let per_subject: Vec<Result<SubjectEvaluation>> = population
-        .subjects
-        .par_iter()
-        .zip(etas.par_iter())
-        .map(|(subject, eta)| {
+    let per_subject: Vec<Result<SubjectEvaluation>> = mantra_exec::map_indexed(
+        mantra_exec::Axis::Subject,
+        population.subjects.len().min(etas.len()),
+        |index| {
+            let (subject, eta) = (&population.subjects[index], &etas[index]);
             let mut classes = Vec::with_capacity(class_models.len());
             let mut theta_dim = 0usize;
             let mut logdet_damping_max = 0.0_f64;
@@ -1038,8 +1037,8 @@ fn evaluate_mixture(
                 logdet_damping: logdet_damping_max,
                 mixture_classes: Some(mixture_classes),
             })
-        })
-        .collect();
+        },
+    );
 
     let n = population.subjects.len();
     let mut merit_value = 0.0;

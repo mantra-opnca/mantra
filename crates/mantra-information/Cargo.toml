@@ -14,7 +14,6 @@ mantra-exec = { path = "../mantra-exec" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
-rayon.workspace = true
 schemars.workspace = true
 serde.workspace = true
 

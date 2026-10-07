@@ -771,7 +771,6 @@ fn log_error_stats(estimates: &[f64], truth: f64) -> (f64, f64) {
 fn an_independent_generator_reproduces_the_recovery_mantra_simulated() {
     use mantra_data::{compile_event_document, EventKind};
     use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
-    use rayon::prelude::*;
 
     let generated: Value = serde_json::from_str(
         &std::fs::read_to_string(root().join("reports/independent_generator.json")).unwrap(),
@@ -804,11 +803,11 @@ fn an_independent_generator_reproduces_the_recovery_mantra_simulated() {
     for (label, sim_label) in [("baseline", "baseline"), ("optimum", "selected")] {
         let entry = &generated["schedules"][label];
         let document = materializer.materialize(&floats(&entry["times"])).unwrap();
-        let fits: Vec<Option<Vec<f64>>> = entry["observations"]
-            .as_array()
-            .unwrap()
-            .par_iter()
-            .map(|replicate| {
+        let fits: Vec<Option<Vec<f64>>> = mantra_exec::map_outer_items(
+            mantra_exec::Axis::Replicate,
+            None,
+            entry["observations"].as_array().unwrap(),
+            |replicate| {
                 let y = floats(replicate);
                 let mut data = document.clone();
                 let mut next = y.iter();
@@ -829,8 +828,9 @@ fn an_independent_generator_reproduces_the_recovery_mantra_simulated() {
                 let values: std::collections::BTreeMap<_, _> =
                     plan.fixed_parameter_values().into_iter().collect();
                 Some(truth.iter().map(|(n, _)| values[*n]).collect())
-            })
-            .collect();
+            },
+        )
+        .unwrap();
         let converged: Vec<&Vec<f64>> = fits.iter().flatten().collect();
         assert!(
             converged.len() >= 150,

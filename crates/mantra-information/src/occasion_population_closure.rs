@@ -53,7 +53,6 @@ use mantra_engine::{
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::population_conditional_nll_closure::{
@@ -660,11 +659,11 @@ the default CentralFiniteDifference candidate instead"
         )
     };
     let evaluate_all = || -> Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| (subject.subject.clone(), evaluate_one(subject)))
-            .collect()
+        mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| (subject.subject.clone(), evaluate_one(subject)),
+        )
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     assemble_occasion_population_closure(
@@ -905,12 +904,10 @@ pub fn population_occasion_laplace_nll_closure_batched(
         }
     }
     let evaluate_all = || -> Vec<(usize, SubjectId, Result<SubjectOccasionLaplaceClosure>)> {
-        work.par_iter()
-            .map(|&(p_idx, s_idx)| {
-                let subject = &populations[p_idx].subjects[s_idx];
-                (p_idx, subject.subject.clone(), evaluate_one(subject))
-            })
-            .collect()
+        mantra_exec::map(mantra_exec::Axis::Subject, &work, |&(p_idx, s_idx)| {
+            let subject = &populations[p_idx].subjects[s_idx];
+            (p_idx, subject.subject.clone(), evaluate_one(subject))
+        })
     };
     let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 

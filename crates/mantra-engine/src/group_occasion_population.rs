@@ -21,7 +21,6 @@
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -128,9 +127,10 @@ pub fn evaluate_population_group_aware(
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups_by_label.iter().collect();
     // Ordered `Vec<Result>` then a serial fold: rayon's parallel `Result` collect keeps whichever
     // worker's error lands first, which would make the reported failure scheduling-dependent.
-    let outcomes: Vec<Result<GroupEvaluation>> = ordered
-        .par_iter()
-        .map(|(label, subject_ids)| -> Result<GroupEvaluation> {
+    let outcomes: Vec<Result<GroupEvaluation>> = mantra_exec::map(
+        mantra_exec::Axis::Group,
+        &ordered,
+        |(label, subject_ids)| -> Result<GroupEvaluation> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -155,8 +155,8 @@ pub fn evaluate_population_group_aware(
                 converged: result.converged,
                 iterations: result.iterations,
             })
-        })
-        .collect();
+        },
+    );
     let groups = outcomes.into_iter().collect::<Result<Vec<_>>>()?;
     if let Some(cache) = record_into {
         for group in &groups {
@@ -196,9 +196,10 @@ pub fn evaluate_population_group_occasion_aware(
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups_by_label.iter().collect();
     // Ordered `Vec<Result>` then a serial fold: rayon's parallel `Result` collect keeps whichever
     // worker's error lands first, which would make the reported failure scheduling-dependent.
-    let outcomes: Vec<Result<GroupOccasionEvaluation>> = ordered
-        .par_iter()
-        .map(|(label, subject_ids)| -> Result<GroupOccasionEvaluation> {
+    let outcomes: Vec<Result<GroupOccasionEvaluation>> = mantra_exec::map(
+        mantra_exec::Axis::Group,
+        &ordered,
+        |(label, subject_ids)| -> Result<GroupOccasionEvaluation> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -229,8 +230,8 @@ pub fn evaluate_population_group_occasion_aware(
                 converged: result.converged,
                 iterations: result.iterations,
             })
-        })
-        .collect();
+        },
+    );
     let groups = outcomes.into_iter().collect::<Result<Vec<_>>>()?;
     if let Some(cache) = record_into {
         for group in &groups {

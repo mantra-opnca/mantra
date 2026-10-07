@@ -345,6 +345,10 @@ pub struct ExecutionTelemetry {
     /// Outer axes run on independent workers, and the workers they used.
     pub outer_axes: u64,
     pub outer_axis_workers: u64,
+    /// Leaf axes mapped in parallel, and the tasks they ran on the subject and group axes.
+    pub leaf_axes: u64,
+    pub subject_tasks: u64,
+    pub group_tasks: u64,
     /// Whole-plan clones made to bind a subject's covariates.
     pub covariate_plan_binds: u64,
     /// Plans bound to a mixture class.
@@ -382,6 +386,9 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
         thread_requests_not_honoured: regions.requests_not_honoured,
         outer_axes: regions.outer_maps,
         outer_axis_workers: regions.outer_workers,
+        leaf_axes: regions.leaf_maps,
+        subject_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Subject),
+        group_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Group),
         covariate_plan_binds: load(&COVARIATE_PLAN_BINDS),
         mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
         event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),

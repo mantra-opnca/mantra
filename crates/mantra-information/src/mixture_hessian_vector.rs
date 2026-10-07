@@ -48,8 +48,6 @@
 
 use std::sync::Arc;
 
-use rayon::prelude::*;
-
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{bind_mixture_class, evaluate_subject_detailed_seeded, SubjectModeCache};
 use mantra_manifolds::MatrixFreeOperator;
@@ -333,10 +331,10 @@ plan"
         let num_classes = mixture.classes.len();
 
         let build_all = || -> Result<Vec<(SubjectId, SubjectMixtureHessianVectorOperator)>> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
+            mantra_exec::try_map(
+                mantra_exec::Axis::Subject,
+                &population.subjects,
+                |subject| {
                     let operator = build_subject_operator(
                         &templates,
                         &weight_values,
@@ -345,8 +343,8 @@ plan"
                         theta_dim,
                     )?;
                     Ok((subject.subject.clone(), operator))
-                })
-                .collect()
+                },
+            )
         };
         let subjects = mantra_exec::scope(policy.num_threads, build_all)??;
 
@@ -496,10 +494,11 @@ impl MatrixFreeOperator for PopulationMixtureLaplaceHessianVectorOperator {
         // logdet_directional_trace`): parallelize the per-subject map, reduce serially in subject
         // order for bitwise thread-count invariance.
         let run = || -> Result<Vec<Vec<f64>>> {
-            self.subjects
-                .par_iter()
-                .map(|(_, operator)| operator.apply_joint(&w_closure))
-                .collect()
+            mantra_exec::try_map(
+                mantra_exec::Axis::Subject,
+                &self.subjects,
+                |(_, operator)| operator.apply_joint(&w_closure),
+            )
         };
         let contributions: Vec<Vec<f64>> = mantra_exec::scope(self.num_threads, run)??;
 

@@ -10,7 +10,6 @@
 use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -363,9 +362,8 @@ diagnostics has no group-aware occasion evaluation path yet"
     let mut ordered: Vec<_> = population.subjects.iter().collect();
     ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
 
-    let mut subjects: Vec<OccasionSubjectOutcome> = ordered
-        .par_iter()
-        .map(|subject| {
+    let mut subjects: Vec<OccasionSubjectOutcome> =
+        mantra_exec::map(mantra_exec::Axis::Subject, &ordered, |subject| {
             evaluate_one(
                 model,
                 subject,
@@ -374,8 +372,7 @@ diagnostics has no group-aware occasion evaluation path yet"
                 settings,
                 seed_for(&subject.subject),
             )
-        })
-        .collect();
+        });
 
     let (estimated_carry_over_error_nats, unestimated_block_subjects) =
         population_carry_over_error(&subjects);
@@ -415,9 +412,8 @@ diagnostics has no group-aware occasion evaluation path yet"
                     carry_over: CarryOverTreatment::Joint,
                     ..policy
                 });
-            let replacements: Vec<(usize, OccasionSubjectOutcome)> = rerun
-                .par_iter()
-                .map(|&index| {
+            let replacements: Vec<(usize, OccasionSubjectOutcome)> =
+                mantra_exec::map(mantra_exec::Axis::Subject, &rerun, |&index| {
                     (
                         index,
                         evaluate_one(
@@ -429,8 +425,7 @@ diagnostics has no group-aware occasion evaluation path yet"
                             seed_for(&ordered[index].subject),
                         ),
                     )
-                })
-                .collect();
+                });
             for (index, outcome) in replacements {
                 subjects[index] = outcome;
             }

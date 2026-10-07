@@ -40,7 +40,6 @@ use mantra_engine::occasion_execution::{
 use mantra_engine::occasions::{build_subject_schedule, SubjectOccasionSchedule};
 use mantra_engine::structural_marginalization::evaluate_subject_occasion_aware_structural_marginalization;
 use mantra_model::{load_model_package, ExecutableModelPlan};
-use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -821,7 +820,7 @@ fn main() {
         let run =
             |(subject, study): &(SubjectEvents, String)| evaluate(&plan, subject, study, repeats);
         let cases: Vec<Value> = if mode == "full" {
-            subjects.par_iter().map(run).collect()
+            mantra_exec::map(mantra_exec::Axis::Subject, &subjects, run)
         } else {
             subjects.iter().map(run).collect()
         };
@@ -852,7 +851,7 @@ fn main() {
             "tolerance_floor_nats": TOLERANCE_FLOOR_NATS,
             "gate1_default_policy": format!("{:?}", ComposedLatentTreatmentPolicy::production()),
             "structural_marginalization": true,
-            "threads": if mode == "full" { rayon::current_num_threads() } else { 1 },
+            "threads": if mode == "full" { mantra_exec::current_threads() } else { 1 },
             "wall_time_note": if mode == "full" {
                 "per-subject wall times measured with subjects running in parallel; relative comparisons only"
             } else {

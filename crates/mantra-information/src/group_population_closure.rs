@@ -40,7 +40,6 @@ use mantra_engine::solve_cholesky;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::occasion_population_closure::add_spd_prior_block;
@@ -306,9 +305,10 @@ pub fn population_group_laplace_nll_closure(
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
     let evaluate_all = || {
-        ordered
-            .par_iter()
-            .map(|(label, subject_ids)| {
+        mantra_exec::map(
+            mantra_exec::Axis::Group,
+            &ordered,
+            |(label, subject_ids)| {
                 let members: Vec<&SubjectEvents> = subject_ids
                     .iter()
                     .map(|id| {
@@ -327,8 +327,8 @@ pub fn population_group_laplace_nll_closure(
                     &sigma_group_precomputed,
                     warm_start.and_then(|cache| cache.seed_for(label)),
                 )
-            })
-            .collect::<Vec<Result<GroupLaplaceClosure>>>()
+            },
+        )
     };
     let group_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract (first group's own error, others discarded) from
@@ -442,21 +442,19 @@ pub fn population_group_laplace_nll_closure_batched(
         }
     }
     let evaluate_all = || {
-        work.par_iter()
-            .map(|item| {
-                let result = group_laplace_closure(
-                    model,
-                    &item.members,
-                    item.label,
-                    policy,
-                    logdet_step,
-                    &omega_precomputed,
-                    &sigma_group_precomputed,
-                    warm_start.and_then(|cache| cache.seed_for(item.label)),
-                );
-                (item.p_idx, result)
-            })
-            .collect::<Vec<(usize, Result<GroupLaplaceClosure>)>>()
+        mantra_exec::map(mantra_exec::Axis::Group, &work, |item| {
+            let result = group_laplace_closure(
+                model,
+                &item.members,
+                item.label,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &sigma_group_precomputed,
+                warm_start.and_then(|cache| cache.seed_for(item.label)),
+            );
+            (item.p_idx, result)
+        })
     };
     let group_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 

@@ -8,6 +8,7 @@ fmt:
 # (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
 check:
     cargo fmt --all -- --check
+    python3 validation/scripts/check_execution_layer.py .
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
