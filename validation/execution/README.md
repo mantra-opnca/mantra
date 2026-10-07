@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `c5f7c2a960`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `e0e08d05da`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1241,9 +1241,13 @@ What changed:
 Why the result cannot move, which needs care because a zero has a sign:
 
 - **A rate formed once is the rate formed each time**: the same operation on the same operands.
-- **The infusion term with no infusion running is `+0.0` in every entry.** Every entry of it is
-  a sum of signed zeros, and one of them is `+0.0` times a value that is not negative, which
-  makes the sum `+0.0` whatever the signs of the others.
+- **The infusion term with no infusion running is `+0.0` in every entry, where the rate is
+  finite.** Every entry of it is a sum of signed zeros, and one of them is `+0.0` times a value
+  that is not negative, which makes the sum `+0.0` whatever the signs of the others.
+- **Where an entry of the rate or of its decay is not finite, the term is computed.** A zero
+  times an infinity is a NaN, not a zero. The step checks, and takes the long way then. The
+  first version of this step did not check; no case of the gate of section 1 reaches such a
+  state, so the gate passed it. The test below fails on that version.
 - **Adding `+0.0` is not doing nothing.** It turns an entry that is `-0.0` into `+0.0`. So the
   step does not leave the term out: it adds `+0.0` to every entry
   (`add_positive_zero_owned`), which is what computing the term and adding it did.
@@ -1255,51 +1259,53 @@ Why the result cannot move, which needs care because a zero has a sign:
 | With a rate that never ran, or ran and stopped, the infusion term is `+0.0` in every entry on each carrier, whatever the signs of the other factors' entries | `mantra-model`: `a_positive_zero_rate_gives_a_positive_zero_infusion_term` | with the other factor's value negative, which the kernel's cannot be, the term holds a `-0.0` and the test sees it |
 | Every one-compartment pass gives the bits of the step that formed every rate and computed every term: value, first order, second order over both carriers, fourth order at each grading | `mantra-engine`: `the_step_gives_the_bits_of_the_step_that_computed_every_term` (a bolus; an infusion running, stopped and started again; a depot; equal and nearly equal rates; a declared initial state; several routes; a dose resolved at execution; a covariate that changes the rates mid-stream) | every pass of every case has a nonzero derivative entry |
 | From a state that decays to a negative zero, the step gives the reference step's positive zero, for all 32 sign patterns of the zero derivatives | `mantra-engine`: `a_step_from_a_negative_zero_derivative_gives_the_reference_steps_positive_zero` | the passes of the row above never hold a negative zero, so a step that left both terms out agrees with them; it fails this test. On the fourth-order carrier none of these states decays to a negative zero (its products sum from `+0.0`), which the test asserts instead |
+| With an infinite or NaN derivative entry in a parameter, the step computes the term and gives the reference step's result | `mantra-engine`: `a_step_with_a_rate_entry_that_is_not_finite_computes_the_infusion_term` | in that state the term is shown not to be a zero, and adding zero instead is shown to give other bits (an infinity where the reference has a NaN); without the check the test fails. NaNs are compared as one value: the sign a NaN carries out of an operation on two NaNs differs between two compilations of the same expression |
 | The occasion loops (value, second order in the full and truncated scopes, directed third order) and the lumped loop at every order give the reference step's bits | `mantra-engine`: `occasion_passes_give_the_bits_of_the_step_that_computed_every_term`, `lumped_passes_give_the_bits_of_the_step_that_computed_every_term` | these compare the step, not whether a loop rebuilt its rates at a switch: the finite-difference and oracle tests of those passes and the gate of section 1 hold that |
 
 <!-- generated:kernel-step-timing:begin -->
-Baseline `c5f7c2a960` against a dirty working tree on `c5f7c2a960`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+Baseline `c5f7c2a960` against a dirty working tree on `e0e08d05da`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
 
 | Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
 |---|---|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.064 | 0.059 | 1.10x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.118 | 0.097 | 1.21x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.052 | 0.046 | 1.12x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.050 | 0.046 | 1.09x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.068 | 0.064 | 1.07x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.125 | 0.112 | 1.11x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.054 | 0.051 | 1.07x | identical |
-| fit, marker covariate | whether a marker series has occurred | ambient | 0.113 | 0.110 | 1.02x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 0.315 | 0.281 | 1.12x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0.105 | 0.100 | 1.05x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.095 | 0.091 | 1.05x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.321 | 0.275 | 1.17x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.093 | 0.085 | 1.09x | identical |
-| fit-occasion, 50 subjects | nothing | ambient | 0.103 | 0.103 | 1.00x | identical |
-| fit-occasion, 50 subjects | nothing | 1 | 0.183 | 0.179 | 1.02x | identical |
-| fit-occasion, 50 subjects | nothing | 4 | 0.107 | 0.106 | 1.01x | identical |
-| fit-occasion, 50 subjects | nothing | 8 | 0.101 | 0.100 | 1.01x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.130 | 0.128 | 1.02x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.137 | 0.138 | 1.00x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.122 | 0.122 | 1.01x | identical |
-| fit, no covariate, 8 subjects | nothing | ambient | 0.032 | 0.030 | 1.05x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.061 | 0.057 | 1.06x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.117 | 0.098 | 1.19x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.053 | 0.048 | 1.11x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.050 | 0.045 | 1.11x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.068 | 0.063 | 1.09x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.128 | 0.113 | 1.13x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.055 | 0.052 | 1.05x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.113 | 0.108 | 1.04x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.312 | 0.280 | 1.11x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.104 | 0.097 | 1.07x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.096 | 0.091 | 1.05x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.320 | 0.277 | 1.16x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.093 | 0.087 | 1.07x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.103 | 0.102 | 1.01x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.182 | 0.177 | 1.02x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.109 | 0.106 | 1.02x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.100 | 0.099 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.130 | 0.129 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.138 | 0.136 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.122 | 0.120 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.031 | 0.030 | 1.06x | identical |
 | fit, no covariate, 8 subjects | nothing | 1 | 0.054 | 0.045 | 1.19x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0.030 | 0.027 | 1.09x | identical |
-| fit, no covariate, 48 subjects | nothing | ambient | 0.053 | 0.050 | 1.06x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 0.149 | 0.123 | 1.22x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 0.048 | 0.043 | 1.11x | identical |
-| fit, no covariate, 300 subjects | nothing | ambient | 1.399 | 1.000 | 1.40x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 10.550 | 7.550 | 1.40x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 1.792 | 1.280 | 1.40x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.029 | 0.027 | 1.08x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.053 | 0.048 | 1.12x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.151 | 0.123 | 1.23x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.047 | 0.042 | 1.13x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 1.385 | 1.019 | 1.36x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 10.546 | 7.615 | 1.38x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.779 | 1.288 | 1.38x | identical |
 <!-- generated:kernel-step-timing:end -->
 
 ![Wall time of fits before and after the one-compartment step](assets/execution_kernel_step_timing.svg)
 
 How to read it:
 
-- **The 300-subject fit is 1.40x faster at one thread, at eight and on every core**, and every
-  fit writes identical output. The work removed is per subject, so it leaves the scaling where
-  it was.
+- **The 300-subject fit is 1.36x to 1.38x faster at one thread, at eight and on every core**,
+  and every fit writes identical output. The work removed is per subject, so it leaves the
+  scaling where it was. (Before the check for an entry that is not finite the same rows read
+  1.40x: the check reads every entry of one value per step.)
 - **The smaller fits gain 1.1x to 1.2x on one thread** and less on several, where their serial
   parts weigh more.
 - **The occasion fits barely move** (1.00x to 1.02x): their loops take the same step, and what

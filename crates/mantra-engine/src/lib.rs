@@ -612,6 +612,9 @@ pub(crate) struct OneCompartmentRates<T: DualNumber> {
     pub v: T,
     pub ka: Option<T>,
     k: T,
+    /// `k` is positive and finite in every entry: what the step needs to know a zero infusion
+    /// rate gives a zero infusion term.
+    k_positive_and_finite: bool,
     ka_minus_k: Option<T>,
 }
 
@@ -622,6 +625,7 @@ impl<T: DualNumber> OneCompartmentRates<T> {
         Self {
             v,
             ka,
+            k_positive_and_finite: k.value() > 0.0 && k.is_finite(),
             k,
             ka_minus_k,
         }
@@ -643,10 +647,11 @@ fn propagate<T: DualNumber>(
 /// and adding it:
 ///
 /// - **No infusion running.** `state.infusion_rate` is `+0.0` in every entry (it never ran, or
-///   ran and stopped). The term is `(rate / k) * (1 - exp(-k t))`, or `rate * t` when `k` is not
-///   positive; every entry of either is a sum of signed zeros one of which is `+0.0` times a
-///   value that is not negative, and such a sum is `+0.0`
-///   (`a_positive_zero_rate_gives_a_positive_zero_infusion_term` in `mantra-model`).
+///   ran and stopped), and `k` and `exp(-k t)` are finite in every entry with `k` positive. The
+///   term is `(rate / k) * (1 - exp(-k t))`; every entry of it is a sum of signed zeros one of
+///   which is `+0.0` times a value that is not negative, and such a sum is `+0.0`
+///   (`a_positive_zero_rate_gives_a_positive_zero_infusion_term` in `mantra-model`). With an
+///   entry that is not finite a zero times it is a NaN, not a zero, so the term is computed.
 /// - **No depot.** The absorption term is the zero constant.
 ///
 /// `the_step_gives_the_bits_of_the_step_that_computed_every_term` holds the whole step to the
@@ -671,7 +676,9 @@ fn propagate_to<T: DualNumber>(
     let k = &rates.k;
     let exp_k = elapsed.decay(k);
     let decayed = state.central.multiply(&exp_k);
-    let with_infusion = if state.infusion_rate.is_positive_zero() {
+    let no_infusion_term =
+        rates.k_positive_and_finite && state.infusion_rate.is_positive_zero() && exp_k.is_finite();
+    let with_infusion = if no_infusion_term {
         decayed.add_positive_zero_owned()
     } else if k.value() > 0.0 {
         let one = T::constant(1.0, k.dimension());
@@ -10920,7 +10927,77 @@ mod tests {
         check::<HigherOrderDual>("HigherOrderDual", false);
     }
 
-    /// The switch the two tests above rely on: in force inside `with`, not after it, and not after a
+    /// Issue #17: the zero infusion term is known to be zero only where the rate and its decay are
+    /// finite. With an infinite derivative entry in a parameter the term holds a NaN (a zero
+    /// times an infinity), and the amount it is added to holds an infinity there, so the step
+    /// that computed it returns a NaN where one that added zero would return an infinity. The
+    /// step computes the term then, and gives the reference's bits.
+    #[test]
+    fn a_step_with_a_rate_entry_that_is_not_finite_computes_the_infusion_term() {
+        fn check<T: StepEntries>(name: &str) {
+            for (case, slope) in [("infinite", f64::INFINITY), ("NaN", f64::NAN)] {
+                let rates = OneCompartmentRates::new((
+                    T::with_first_derivatives(2.0, &[0.0, 0.4, slope]),
+                    T::with_first_derivatives(10.0, &[0.0, -0.7, 0.0]),
+                    None,
+                ));
+                let state = State {
+                    gut: T::constant(0.0, 3),
+                    central: T::with_first_derivatives(5.0, &[0.0, 1.5, 0.0]),
+                    infusion_rate: T::constant(0.0, 3),
+                    time: 0.0,
+                    dual_time: None,
+                };
+                // Control: here the term is not a zero, and leaving it out would show.
+                let exp_k = dose_events::Elapsed::<T>::Fixed(1.5).decay(&rates.k);
+                let term = state
+                    .infusion_rate
+                    .divide(&rates.k)
+                    .multiply_owned(&T::constant(1.0, 3).subtract(&exp_k));
+                assert!(!term.is_positive_zero(), "{name}, {case}");
+                let decayed = state.central.multiply(&exp_k);
+                // Every NaN reads as one: which sign and payload a NaN carries out of an operation
+                // on two NaNs is not something the language holds fixed between two compilations
+                // of the same expression, and the stack carrier's two steps do differ in it.
+                let one_nan = |bits: Vec<u64>| -> Vec<u64> {
+                    bits.into_iter()
+                        .map(|entry| {
+                            if f64::from_bits(entry).is_nan() {
+                                f64::NAN.to_bits()
+                            } else {
+                                entry
+                            }
+                        })
+                        .collect()
+                };
+                let step = |state: &State<T>| {
+                    let mut state = state.clone();
+                    propagate(&mut state, 1.5, &rates).unwrap();
+                    one_nan(state.central.entry_bits())
+                };
+                let production = step(&state);
+                assert_eq!(
+                    production,
+                    reference_step::with(|| step(&state)),
+                    "{name}, {case}"
+                );
+                if case == "infinite" {
+                    assert_ne!(
+                        production,
+                        one_nan(decayed.add_positive_zero_owned().entry_bits()),
+                        "{name}: adding zero would have given the same bits, so this state does \
+                         not show that the term is computed"
+                    );
+                }
+            }
+        }
+        check::<ForwardValue>("ForwardValue");
+        check::<SecondOrderDual>("SecondOrderDual");
+        check::<mantra_model::SecondOrderFixed<3>>("SecondOrderFixed");
+        check::<HigherOrderDual>("HigherOrderDual");
+    }
+
+    /// The switch the tests above rely on: in force inside `with`, not after it, and not after a
     /// body that panicked (a failing assertion must not leave the reference in force for the
     /// next test this thread runs).
     #[test]
