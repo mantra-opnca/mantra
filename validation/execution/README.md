@@ -8,7 +8,7 @@ adds no GPU code and makes no accelerator claim.
 | Stage | Delivers | Status |
 |---|---|---|
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
-| 1 | One execution layer over named axes | in progress: every pool, outer axis and leaf axis is behind `mantra-exec`, section 6 |
+| 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
 | 2 | Plan/binding split, prepared population | not started |
 | 3 | Lane kernels for the closed-form families | not started |
 | 4 | `matrix_exponential` lanes | not started |
@@ -414,6 +414,44 @@ The 91 committed artifacts that carried the old fields were rewritten in place, 
 `just validation` was then run against them: it regenerated 13 of them with other content (fields
 added by earlier work whose artifacts had not been refreshed) and none with a different
 `execution` or policy shape. The gate treats this as a declared wire change (section 1).
+
+### Parallel efficiency: adaptive Gauss-Hermite before and after
+
+The adaptive Gauss-Hermite objective was the workload whose efficiency the issue's plan singled
+out: 24 subjects on 8 threads reached 50 to 78%, and the explanation on record was that the
+subject is the only unit of work. `just agq-parallel-scaling` re-measures the grid
+(`validation/agq/efficiency.md` has every thread count, the value and the observed Hessian, and
+complete fits); the report from before the layer is kept beside it.
+
+<!-- generated:layer-agq:begin -->
+| Cell | n | 8 threads before (ms) | After (ms) | Efficiency at 8 before | After | Ceiling of one task per subject |
+|---|---:|---:|---:|---:|---:|---:|
+| q=2 matrix_exponential, 24 subjects | 3 | 11.7 | 7.2 | 50% | 78% | 97% |
+| q=2 matrix_exponential, 24 subjects | 5 | 14.5 | 9.8 | 58% | 82% | 99% |
+| q=2 matrix_exponential, 24 subjects | 9 | 24.9 | 19.0 | 68% | 86% | 98% |
+| q=2 matrix_exponential, 24 subjects | 15 | 49.1 | 43.0 | 78% | 88% | 99% |
+| q=2 matrix_exponential, 96 subjects | 5 | 42.3 | 37.4 | 80% | 89% | 100% |
+| q=2 matrix_exponential, 96 subjects | 9 | 80.4 | 76.0 | 84% | 88% | 100% |
+| q=3 matrix_exponential, 24 subjects | 3 | 17.1 | 13.2 | 63% | 81% | 99% |
+| q=3 matrix_exponential, 24 subjects | 5 | 35.4 | 29.5 | 75% | 89% | 100% |
+| q=2 generic_ode, 24 subjects | 5 | 40.3 | 36.6 | 75% | 80% | 95% |
+| q=2 generic_ode, 24 subjects | 9 | 99.6 | 94.3 | 78% | 80% | 97% |
+<!-- generated:layer-agq:end -->
+
+![Adaptive Gauss-Hermite efficiency at 8 threads](assets/execution_layer_agq.svg)
+
+- **Keeping the pool recovered most of what was lost.** Nothing about the kernels or the unit of
+  work changed; each call used to build its own pool, and the caller's thread now keeps the one it
+  entered. Results are bitwise equal to the one-thread result in every cell, before and after.
+- **One task per subject is not the remaining limit.** The ceiling column assigns whole subjects
+  to threads as evenly as each subject's own one-thread gradient time allows (longest first onto
+  the least-loaded thread). It is 95 to 100% on every cell, so splitting subjects into
+  quadrature-node tasks could recover at most the few points between that ceiling and 100%.
+- **The 10 to 20 points between measured and the ceiling are not explained here.** The machine
+  delivers 8.0x on 8 threads for pure computation (section 3), and the Laplace closure shows the
+  same shortfall at two threads already (finding 1 of section 4). Granularity is ruled out by the
+  ceiling; allocation and per-subject plan binding, which stage 2 removes, are candidates and
+  have not been isolated.
 
 ### Wall time against the previous build
 

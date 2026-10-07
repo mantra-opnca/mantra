@@ -13,6 +13,7 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_baseline_memory.json  `just execution-baseline`
   execution_layer_counters.json   `just execution-layer-counters`
   execution_layer_timing.json     `just execution-layer-timing <rev>`
+  ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
 
 Usage: execution_evidence.py [ROOT]
 """
@@ -438,6 +439,45 @@ def layer_counters_block(report):
     ])
 
 
+def layer_agq_block(report, assets):
+    """Adaptive Gauss-Hermite gradient efficiency before and after the execution layer, against
+    the ceiling that one task per subject sets (computed by `agq_efficiency.py`)."""
+    if report is None or "execution_layer" not in report.get("parallel", {}):
+        return NOT_MEASURED.format(recipe="just agq-parallel-scaling")
+    cells = report["parallel"]["execution_layer"]["derivative_cells"]
+    labels = [f"{cell['cell']}, n = {cell['n']}" for cell in cells]
+    at8 = [cell["gradient_efficiency"]["8"] for cell in cells]
+    use_style()
+    figure, axis = plt.subplots(figsize=(10, 0.42 * len(cells) + 1.6))
+    positions = range(len(cells))
+    for offset, key, colour, label in ((-0.27, "before", style.ORANGE, "a pool per call"),
+                                       (0.0, "after", style.TEAL, "the caller keeps its pool"),
+                                       (0.27, "whole_subject_ceiling", style.TEXT_MUTED,
+                                        "ceiling of one task per subject")):
+        axis.barh([p + offset for p in positions], [100.0 * row[key] for row in at8], height=0.25,
+                  color=colour, label=label)
+    axis.set_yticks(list(positions))
+    axis.set_yticklabels(labels)
+    axis.invert_yaxis()
+    axis.set_xlim(0, 100)
+    axis.set_xlabel("Parallel efficiency of the exact gradient at 8 threads (%)")
+    axis.set_title("Adaptive Gauss-Hermite: efficiency at 8 threads")
+    axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=8)
+    axis.grid(True, axis="x")
+    figure.tight_layout()
+    save(figure, assets / "execution_layer_agq.svg", tight=True)
+    plt.close(figure)
+    return table(
+        ["Cell", "n", "8 threads before (ms)", "After (ms)", "Efficiency at 8 before", "After",
+         "Ceiling of one task per subject"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:"],
+        [[cell["cell"], cell["n"],
+          f"{1e3 * cell['gradient_seconds_8_threads']['before']:.1f}",
+          f"{1e3 * cell['gradient_seconds_8_threads']['after']:.1f}",
+          pct(row["before"]), pct(row["after"]), pct(row["whole_subject_ceiling"])]
+         for cell, row in zip(cells, at8)])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -529,6 +569,9 @@ def main():
     blocks["memory"] = memory_block(memory)
     blocks["findings"] = findings_block(census, baseline, attribution, memory)
     blocks["layer-counters"] = layer_counters_block(load(reports, "execution_layer_counters.json"))
+    agq = root / "validation/agq/reports/agq_efficiency.json"
+    blocks["layer-agq"] = layer_agq_block(json.loads(agq.read_text()) if agq.exists() else None,
+                                          assets)
     blocks["layer-timing"] = layer_timing_block(load(reports, "execution_layer_timing.json"), assets)
 
     readme = root / "validation/execution/README.md"

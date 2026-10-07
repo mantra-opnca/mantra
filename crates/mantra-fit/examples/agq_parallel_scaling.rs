@@ -2,11 +2,16 @@
 //!
 //! `agq_parallel_scaling [OUTPUT.json]` times the value, the exact gradient and the exact observed
 //! Hessian at every `(cell, n, threads)` of a grid (median of repeats after a warm-up), the cost of
-//! building the rayon pool that `RuntimePolicy::num_threads` creates on every call, and complete
-//! `rtr` and `lbfgs` fits across threads at several node counts. Every result is also compared
-//! bitwise with the one-thread result of the same cell, so a speed-up that changed an answer
-//! cannot be reported. Subjects are the unit of parallelism (`par_iter` over subjects, reduced in
-//! canonical order), so the cells vary the subject count and `q` as well as `n`.
+//! building a thread pool, and complete `rtr` and `lbfgs` fits across threads at several node
+//! counts. Every result is also compared bitwise with the one-thread result of the same cell, so a
+//! speed-up that changed an answer cannot be reported. Subjects are the unit of parallelism (one
+//! leaf task per subject, reduced in canonical order), so the cells vary the subject count and `q`
+//! as well as `n`, and the report carries the ceiling that unit sets: each subject's own
+//! one-thread gradient time, and the speed-up of the best assignment of whole subjects to threads.
+//!
+//! A requested thread count is a region the calling thread enters and keeps (`mantra_exec`,
+//! issue #17), so the repeated calls timed here share one pool; before that every call built its
+//! own. `agq_parallel_scaling_before_execution_layer.json` is this report from before the change.
 //!
 //! Efficiency, speed-up and the fitted Amdahl serial fraction are derived from this report by
 //! `validation/scripts/agq_efficiency.py`.
@@ -191,7 +196,60 @@ fn derivative_rows() -> Vec<Value> {
     rows
 }
 
-/// The per-call cost of `RuntimePolicy::num_threads`: building (and dropping) the rayon pool.
+/// Each subject's one-thread gradient time, and the speed-up of assigning whole subjects to
+/// threads as evenly as their times allow (longest first onto the least-loaded thread). No
+/// schedule that keeps a subject on one thread can beat the time of the slowest thread, so this
+/// is what "one task per subject" can reach before any other cost.
+fn granularity_rows() -> Vec<Value> {
+    let mut rows = Vec::new();
+    for cell in cells() {
+        let truth = plan(cell.config);
+        let people = population(cell.config, &truth);
+        for &n in cell.nodes {
+            let p = policy(1);
+            let seconds: Vec<f64> = people
+                .subjects
+                .iter()
+                .map(|subject| {
+                    let alone = mantra_data::SegmentedPopulation {
+                        subjects: vec![subject.clone()],
+                        ..people.clone()
+                    };
+                    median_seconds(3, || {
+                        population_agq_nll_gradient_cached(&truth, &alone, &p, n, None).unwrap();
+                    })
+                })
+                .collect();
+            let total: f64 = seconds.iter().sum();
+            let mut longest_first = seconds.clone();
+            longest_first.sort_by(|a, b| b.total_cmp(a));
+            let ceiling: serde_json::Map<String, Value> = THREADS
+                .iter()
+                .map(|&threads| {
+                    let mut load = vec![0.0_f64; threads];
+                    for &time in &longest_first {
+                        let lightest = (0..threads)
+                            .min_by(|&a, &b| load[a].total_cmp(&load[b]))
+                            .unwrap();
+                        load[lightest] += time;
+                    }
+                    let slowest = load.iter().copied().fold(0.0, f64::max);
+                    (threads.to_string(), json!(total / slowest))
+                })
+                .collect();
+            rows.push(json!({
+                "cell": cell.label, "nodes_per_dimension": n, "subjects": cell.config.subjects,
+                "gradient_seconds_per_subject": seconds,
+                "whole_subject_speedup_ceiling": ceiling,
+            }));
+            eprintln!("{} n={n}: granularity", cell.label);
+        }
+    }
+    rows
+}
+
+/// What building (and dropping) a thread pool costs. A calling thread now pays it once per
+/// width; before the execution layer every call that named a thread count paid it.
 fn pool_rows() -> Vec<Value> {
     THREADS
         .iter()
@@ -260,10 +318,11 @@ fn main() {
     let output = std::env::args().nth(1);
     let report = json!({
         "schema": "agq-parallel-scaling/v1",
-        "note": "median wall seconds of the whole call, including the per-call rayon pool build that RuntimePolicy::num_threads performs; subjects are the unit of parallelism",
+        "note": "median wall seconds of the whole call; the calling thread keeps the pool of its thread request between calls; subjects are the unit of parallelism",
         "available_parallelism": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
         "threads": THREADS,
         "derivative_cells": derivative_rows(),
+        "granularity": granularity_rows(),
         "pool_build": pool_rows(),
         "fits": fit_rows(),
     });

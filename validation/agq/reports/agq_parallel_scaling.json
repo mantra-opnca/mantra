@@ -8,16 +8,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.0467965,
+      "gradient_seconds": 0.04503425,
       "kernel": "matrix_exponential",
       "node_evaluations": 216,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.079851917,
+      "observed_hessian_seconds": 0.078320708,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.035087292
+      "value_seconds": 0.033562416
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -26,16 +26,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.026643917,
+      "gradient_seconds": 0.023609291,
       "kernel": "matrix_exponential",
       "node_evaluations": 216,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.043708542,
+      "observed_hessian_seconds": 0.041023958,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.020083458
+      "value_seconds": 0.01722675
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -44,16 +44,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.016335291,
+      "gradient_seconds": 0.01286125,
       "kernel": "matrix_exponential",
       "node_evaluations": 216,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.025334375,
+      "observed_hessian_seconds": 0.022111541,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.012327167
+      "value_seconds": 0.009361833
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -62,16 +62,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.011685958,
+      "gradient_seconds": 0.007248959,
       "kernel": "matrix_exponential",
       "node_evaluations": 216,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.01705275,
+      "observed_hessian_seconds": 0.012244208,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.008726542
+      "value_seconds": 0.0054445
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -80,16 +80,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.011023625,
+      "gradient_seconds": 0.005410166,
       "kernel": "matrix_exponential",
       "node_evaluations": 216,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.015763667,
+      "observed_hessian_seconds": 0.009743042,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.008324958
+      "value_seconds": 0.004266958
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -98,16 +98,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.0674885,
+      "gradient_seconds": 0.064445292,
       "kernel": "matrix_exponential",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.121971416,
+      "observed_hessian_seconds": 0.121561417,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.056225083
+      "value_seconds": 0.052066083
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -116,16 +116,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.037120167,
+      "gradient_seconds": 0.033267083,
       "kernel": "matrix_exponential",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.065785209,
+      "observed_hessian_seconds": 0.062547542,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.030029833
+      "value_seconds": 0.028345541
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -134,16 +134,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.0213075,
+      "gradient_seconds": 0.017325541,
       "kernel": "matrix_exponential",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.036581875,
+      "observed_hessian_seconds": 0.032527708,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.017362667
+      "value_seconds": 0.014340167
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -152,16 +152,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.0144555,
+      "gradient_seconds": 0.0098145,
       "kernel": "matrix_exponential",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.023172791,
+      "observed_hessian_seconds": 0.018414459,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.011897125
+      "value_seconds": 0.008002042
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -170,16 +170,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.013648542,
+      "gradient_seconds": 0.007410208,
       "kernel": "matrix_exponential",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.02144975,
+      "observed_hessian_seconds": 0.01392625,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.011138541
+      "value_seconds": 0.006773875
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -188,16 +188,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.134706,
+      "gradient_seconds": 0.131614709,
       "kernel": "matrix_exponential",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.261693625,
+      "observed_hessian_seconds": 0.260800833,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.1233935
+      "value_seconds": 0.12021575
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -206,16 +206,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.071553209,
+      "gradient_seconds": 0.067887708,
       "kernel": "matrix_exponential",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.137136583,
+      "observed_hessian_seconds": 0.133980916,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.065559583
+      "value_seconds": 0.062407167
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -224,16 +224,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.038875083,
+      "gradient_seconds": 0.035404416,
       "kernel": "matrix_exponential",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.073497959,
+      "observed_hessian_seconds": 0.070950209,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.035564958
+      "value_seconds": 0.031981625
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -242,16 +242,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.02488225,
+      "gradient_seconds": 0.019024875,
       "kernel": "matrix_exponential",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.042890458,
+      "observed_hessian_seconds": 0.0398615,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.021911125
+      "value_seconds": 0.017319708
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -260,16 +260,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.022623833,
+      "gradient_seconds": 0.014284709,
       "kernel": "matrix_exponential",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.03869125,
+      "observed_hessian_seconds": 0.032527833,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.018677584
+      "value_seconds": 0.012910334
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -278,16 +278,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.306588084,
+      "gradient_seconds": 0.30335625,
       "kernel": "matrix_exponential",
       "node_evaluations": 5400,
       "nodes_per_dimension": 15,
-      "observed_hessian_seconds": 0.623096125,
+      "observed_hessian_seconds": 0.621812,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.293161709
+      "value_seconds": 0.291630292
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -296,16 +296,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.159266,
+      "gradient_seconds": 0.155305541,
       "kernel": "matrix_exponential",
       "node_evaluations": 5400,
       "nodes_per_dimension": 15,
-      "observed_hessian_seconds": 0.323919166,
+      "observed_hessian_seconds": 0.322701875,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.15572775
+      "value_seconds": 0.150397125
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -314,16 +314,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.084867541,
+      "gradient_seconds": 0.078677834,
       "kernel": "matrix_exponential",
       "node_evaluations": 5400,
       "nodes_per_dimension": 15,
-      "observed_hessian_seconds": 0.17043425,
+      "observed_hessian_seconds": 0.166690125,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.081751334
+      "value_seconds": 0.077030708
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -332,16 +332,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.049061125,
+      "gradient_seconds": 0.043027667,
       "kernel": "matrix_exponential",
       "node_evaluations": 5400,
       "nodes_per_dimension": 15,
-      "observed_hessian_seconds": 0.093749167,
+      "observed_hessian_seconds": 0.092534875,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.046092083
+      "value_seconds": 0.040751166
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -350,16 +350,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.046008042,
+      "gradient_seconds": 0.034629209,
       "kernel": "matrix_exponential",
       "node_evaluations": 5400,
       "nodes_per_dimension": 15,
-      "observed_hessian_seconds": 0.079150041,
+      "observed_hessian_seconds": 0.072267708,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.040693584
+      "value_seconds": 0.033896458
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -368,16 +368,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.271111416,
+      "gradient_seconds": 0.264737125,
       "kernel": "matrix_exponential",
       "node_evaluations": 2400,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.497605542,
+      "observed_hessian_seconds": 0.4930205,
       "q": 2,
       "repeats": 5,
       "subjects": 96,
       "threads": 1,
-      "value_seconds": 0.225021375
+      "value_seconds": 0.218635666
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -386,16 +386,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.142138667,
+      "gradient_seconds": 0.135797792,
       "kernel": "matrix_exponential",
       "node_evaluations": 2400,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.256517125,
+      "observed_hessian_seconds": 0.251955083,
       "q": 2,
       "repeats": 5,
       "subjects": 96,
       "threads": 2,
-      "value_seconds": 0.114975709
+      "value_seconds": 0.111255292
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -404,16 +404,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.0758125,
+      "gradient_seconds": 0.06994325,
       "kernel": "matrix_exponential",
       "node_evaluations": 2400,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.135796167,
+      "observed_hessian_seconds": 0.132023708,
       "q": 2,
       "repeats": 5,
       "subjects": 96,
       "threads": 4,
-      "value_seconds": 0.061661792
+      "value_seconds": 0.057470625
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -422,16 +422,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.042330042,
+      "gradient_seconds": 0.037370291,
       "kernel": "matrix_exponential",
       "node_evaluations": 2400,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.075507708,
+      "observed_hessian_seconds": 0.070826542,
       "q": 2,
       "repeats": 5,
       "subjects": 96,
       "threads": 8,
-      "value_seconds": 0.035861375
+      "value_seconds": 0.030108084
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -440,16 +440,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.0350635,
+      "gradient_seconds": 0.027481625,
       "kernel": "matrix_exponential",
       "node_evaluations": 2400,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.060102875,
+      "observed_hessian_seconds": 0.052299416,
       "q": 2,
       "repeats": 5,
       "subjects": 96,
       "threads": 14,
-      "value_seconds": 0.028969333
+      "value_seconds": 0.022741667
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -458,16 +458,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.537922,
+      "gradient_seconds": 0.532264458,
       "kernel": "matrix_exponential",
       "node_evaluations": 7776,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 1.061786542,
+      "observed_hessian_seconds": 1.069603917,
       "q": 2,
       "repeats": 3,
       "subjects": 96,
       "threads": 1,
-      "value_seconds": 0.491386583
+      "value_seconds": 0.486871042
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -476,16 +476,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.280348667,
+      "gradient_seconds": 0.275082417,
       "kernel": "matrix_exponential",
       "node_evaluations": 7776,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.541723334,
+      "observed_hessian_seconds": 0.541391083,
       "q": 2,
       "repeats": 3,
       "subjects": 96,
       "threads": 2,
-      "value_seconds": 0.254493875
+      "value_seconds": 0.252062417
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -494,16 +494,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.145242,
+      "gradient_seconds": 0.138860917,
       "kernel": "matrix_exponential",
       "node_evaluations": 7776,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.284425708,
+      "observed_hessian_seconds": 0.282601167,
       "q": 2,
       "repeats": 3,
       "subjects": 96,
       "threads": 4,
-      "value_seconds": 0.131822167
+      "value_seconds": 0.127889333
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -512,16 +512,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.080428583,
+      "gradient_seconds": 0.075953416,
       "kernel": "matrix_exponential",
       "node_evaluations": 7776,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.154194292,
+      "observed_hessian_seconds": 0.154756833,
       "q": 2,
       "repeats": 3,
       "subjects": 96,
       "threads": 8,
-      "value_seconds": 0.072307417
+      "value_seconds": 0.067052083
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -530,16 +530,16 @@
         "objective": true
       },
       "cell": "q=2 matrix_exponential, 96 subjects",
-      "gradient_seconds": 0.063006333,
+      "gradient_seconds": 0.054672334,
       "kernel": "matrix_exponential",
       "node_evaluations": 7776,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.11846425,
+      "observed_hessian_seconds": 0.114709583,
       "q": 2,
       "repeats": 3,
       "subjects": 96,
       "threads": 14,
-      "value_seconds": 0.056574791
+      "value_seconds": 0.048877583
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -548,16 +548,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.0865505,
+      "gradient_seconds": 0.085358792,
       "kernel": "matrix_exponential",
       "node_evaluations": 648,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.190131458,
+      "observed_hessian_seconds": 0.188627666,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.069404625
+      "value_seconds": 0.064877584
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -566,16 +566,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.047796459,
+      "gradient_seconds": 0.043441625,
       "kernel": "matrix_exponential",
       "node_evaluations": 648,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.105144,
+      "observed_hessian_seconds": 0.096665417,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.037845916
+      "value_seconds": 0.034244125
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -584,16 +584,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.027153209,
+      "gradient_seconds": 0.023838542,
       "kernel": "matrix_exponential",
       "node_evaluations": 648,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.056710625,
+      "observed_hessian_seconds": 0.052550667,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.020897709
+      "value_seconds": 0.018276875
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -602,16 +602,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.017116583,
+      "gradient_seconds": 0.013166625,
       "kernel": "matrix_exponential",
       "node_evaluations": 648,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.035243291,
+      "observed_hessian_seconds": 0.029527584,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.013395084
+      "value_seconds": 0.009631666
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -620,16 +620,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.0152505,
+      "gradient_seconds": 0.009422875,
       "kernel": "matrix_exponential",
       "node_evaluations": 648,
       "nodes_per_dimension": 3,
-      "observed_hessian_seconds": 0.030869083,
+      "observed_hessian_seconds": 0.02347075,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.012801208
+      "value_seconds": 0.007739458
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -638,16 +638,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.212429458,
+      "gradient_seconds": 0.209924,
       "kernel": "matrix_exponential",
       "node_evaluations": 3000,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.510978625,
+      "observed_hessian_seconds": 0.505362333,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.196132792
+      "value_seconds": 0.192062917
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -656,16 +656,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.1112125,
+      "gradient_seconds": 0.106354625,
       "kernel": "matrix_exponential",
       "node_evaluations": 3000,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.272050583,
+      "observed_hessian_seconds": 0.262446458,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.103126459
+      "value_seconds": 0.099740708
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -674,16 +674,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.060320625,
+      "gradient_seconds": 0.055623666,
       "kernel": "matrix_exponential",
       "node_evaluations": 3000,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.150865792,
+      "observed_hessian_seconds": 0.140223,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.055587583
+      "value_seconds": 0.051341375
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -692,16 +692,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.035393542,
+      "gradient_seconds": 0.029491416,
       "kernel": "matrix_exponential",
       "node_evaluations": 3000,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.092896791,
+      "observed_hessian_seconds": 0.087308708,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.032045792
+      "value_seconds": 0.026933583
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -710,16 +710,16 @@
         "objective": true
       },
       "cell": "q=3 matrix_exponential, 24 subjects",
-      "gradient_seconds": 0.031050458,
+      "gradient_seconds": 0.024092541,
       "kernel": "matrix_exponential",
       "node_evaluations": 3000,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.079774541,
+      "observed_hessian_seconds": 0.066068625,
       "q": 3,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.028071625
+      "value_seconds": 0.020709458
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -728,16 +728,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.240716416,
+      "gradient_seconds": 0.234237625,
       "kernel": "generic_ode",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.339328959,
+      "observed_hessian_seconds": 0.338659333,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.099056625
+      "value_seconds": 0.096404709
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -746,16 +746,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.128720625,
+      "gradient_seconds": 0.123896792,
       "kernel": "generic_ode",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.181613875,
+      "observed_hessian_seconds": 0.178038,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.054018958
+      "value_seconds": 0.052292166
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -764,16 +764,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.067253083,
+      "gradient_seconds": 0.064970834,
       "kernel": "generic_ode",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.098102291,
+      "observed_hessian_seconds": 0.09610725,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.028731292
+      "value_seconds": 0.027479625
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -782,16 +782,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.040348917,
+      "gradient_seconds": 0.036591208,
       "kernel": "generic_ode",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.055383709,
+      "observed_hessian_seconds": 0.052029875,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.017099375
+      "value_seconds": 0.016066541
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -800,16 +800,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.031805208,
+      "gradient_seconds": 0.028971792,
       "kernel": "generic_ode",
       "node_evaluations": 600,
       "nodes_per_dimension": 5,
-      "observed_hessian_seconds": 0.042304208,
+      "observed_hessian_seconds": 0.039916834,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.014258292
+      "value_seconds": 0.012268667
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -818,16 +818,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.623599542,
+      "gradient_seconds": 0.6026725,
       "kernel": "generic_ode",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.834999,
+      "observed_hessian_seconds": 0.830991542,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 1,
-      "value_seconds": 0.232128791
+      "value_seconds": 0.227570791
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -836,16 +836,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.335706542,
+      "gradient_seconds": 0.320491875,
       "kernel": "generic_ode",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.446711792,
+      "observed_hessian_seconds": 0.4392555,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 2,
-      "value_seconds": 0.126573333
+      "value_seconds": 0.121562541
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -854,16 +854,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.173779584,
+      "gradient_seconds": 0.165858,
       "kernel": "generic_ode",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.247808333,
+      "observed_hessian_seconds": 0.236053042,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 4,
-      "value_seconds": 0.066356875
+      "value_seconds": 0.06375125
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -872,16 +872,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.099637708,
+      "gradient_seconds": 0.094294625,
       "kernel": "generic_ode",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.131774458,
+      "observed_hessian_seconds": 0.131387041,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 8,
-      "value_seconds": 0.038375792
+      "value_seconds": 0.036961333
     },
     {
       "bitwise_equal_to_one_thread": {
@@ -890,16 +890,16 @@
         "objective": true
       },
       "cell": "q=2 generic_ode, 24 subjects",
-      "gradient_seconds": 0.086546708,
+      "gradient_seconds": 0.068570084,
       "kernel": "generic_ode",
       "node_evaluations": 1944,
       "nodes_per_dimension": 9,
-      "observed_hessian_seconds": 0.120836916,
+      "observed_hessian_seconds": 0.096919666,
       "q": 2,
       "repeats": 5,
       "subjects": 24,
       "threads": 14,
-      "value_seconds": 0.032967
+      "value_seconds": 0.027464792
     }
   ],
   "fits": [
@@ -913,7 +913,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 1,
-      "wall_seconds": 1.132718625
+      "wall_seconds": 1.017026792
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -925,7 +925,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 2,
-      "wall_seconds": 0.6324085
+      "wall_seconds": 0.525494291
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -937,7 +937,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 4,
-      "wall_seconds": 0.374929792
+      "wall_seconds": 0.29007975
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -949,7 +949,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 8,
-      "wall_seconds": 0.290268792
+      "wall_seconds": 0.172181083
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -961,7 +961,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 1,
-      "wall_seconds": 1.781687166
+      "wall_seconds": 1.6570390000000002
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -973,7 +973,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 2,
-      "wall_seconds": 0.983479833
+      "wall_seconds": 0.87666
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -985,7 +985,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 4,
-      "wall_seconds": 0.557448875
+      "wall_seconds": 0.456338584
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -997,7 +997,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 8,
-      "wall_seconds": 0.38433575
+      "wall_seconds": 0.258390166
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1009,7 +1009,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 1,
-      "wall_seconds": 3.991479292
+      "wall_seconds": 3.787048583
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1021,7 +1021,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 2,
-      "wall_seconds": 2.112209625
+      "wall_seconds": 1.958435083
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1033,7 +1033,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 4,
-      "wall_seconds": 1.132759166
+      "wall_seconds": 1.026569208
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1045,7 +1045,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 8,
-      "wall_seconds": 0.701135417
+      "wall_seconds": 0.566961417
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1057,7 +1057,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 1,
-      "wall_seconds": 2.416942041
+      "wall_seconds": 2.278375542
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1069,7 +1069,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 2,
-      "wall_seconds": 1.386539917
+      "wall_seconds": 1.195374958
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1081,7 +1081,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 4,
-      "wall_seconds": 0.822502292
+      "wall_seconds": 0.637619958
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1093,7 +1093,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 8,
-      "wall_seconds": 0.594156083
+      "wall_seconds": 0.3667955
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1105,7 +1105,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 1,
-      "wall_seconds": 3.233453584
+      "wall_seconds": 3.080172834
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1117,7 +1117,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 2,
-      "wall_seconds": 1.768556792
+      "wall_seconds": 1.59329
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1129,7 +1129,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 4,
-      "wall_seconds": 1.033227
+      "wall_seconds": 0.854048375
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1141,7 +1141,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 8,
-      "wall_seconds": 0.686414916
+      "wall_seconds": 0.487071917
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1153,7 +1153,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 1,
-      "wall_seconds": 7.002454458
+      "wall_seconds": 6.709851459
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1165,7 +1165,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 2,
-      "wall_seconds": 3.738366
+      "wall_seconds": 3.451244209
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1177,7 +1177,7 @@
       "q": 2,
       "subjects": 24,
       "threads": 4,
-      "wall_seconds": 2.056836125
+      "wall_seconds": 1.821040542
     },
     {
       "bitwise_equal_to_one_thread": true,
@@ -1189,29 +1189,555 @@
       "q": 2,
       "subjects": 24,
       "threads": 8,
-      "wall_seconds": 1.244776042
+      "wall_seconds": 0.969984667
     }
   ],
-  "note": "median wall seconds of the whole call, including the per-call rayon pool build that RuntimePolicy::num_threads performs; subjects are the unit of parallelism",
+  "granularity": [
+    {
+      "cell": "q=2 matrix_exponential, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.002513334,
+        0.001778709,
+        0.001929334,
+        0.001751625,
+        0.001822583,
+        0.002058792,
+        0.001776875,
+        0.001767542,
+        0.001763708,
+        0.002024166,
+        0.00204225,
+        0.002043416,
+        0.001720375,
+        0.001682875,
+        0.001816625,
+        0.002000667,
+        0.001875583,
+        0.001814917,
+        0.001948917,
+        0.002129,
+        0.001708834,
+        0.00193125,
+        0.001563416,
+        0.002062958
+      ],
+      "nodes_per_dimension": 3,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999999,
+        "14": 12.196022234128044,
+        "2": 1.9960759146089762,
+        "4": 3.964680553574423,
+        "8": 7.775265952677663
+      }
+    },
+    {
+      "cell": "q=2 matrix_exponential, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.003265125,
+        0.002512916,
+        0.002703,
+        0.002540042,
+        0.002676041,
+        0.002922917,
+        0.002631,
+        0.002615125,
+        0.002610209,
+        0.00297875,
+        0.002814125,
+        0.002863375,
+        0.002560125,
+        0.002492083,
+        0.002686833,
+        0.002793625,
+        0.002753166,
+        0.002679542,
+        0.002855416,
+        0.00297025,
+        0.002550917,
+        0.00278925,
+        0.002418,
+        0.002897875
+      ],
+      "nodes_per_dimension": 5,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999998,
+        "14": 12.216030416896718,
+        "2": 1.998203650159718,
+        "4": 3.998224811955172,
+        "8": 7.887746094748393
+      }
+    },
+    {
+      "cell": "q=2 matrix_exponential, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.006323209,
+        0.005191209,
+        0.0054685,
+        0.005308334,
+        0.005515334,
+        0.005865084,
+        0.005435208,
+        0.005401042,
+        0.005337875,
+        0.006018166,
+        0.00552075,
+        0.005738208,
+        0.00537525,
+        0.005053125,
+        0.005426833,
+        0.005290541,
+        0.005425833,
+        0.005304959,
+        0.0055105,
+        0.005377708,
+        0.00508325,
+        0.005434334,
+        0.005077375,
+        0.005419209
+      ],
+      "nodes_per_dimension": 9,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 1.0000000000000002,
+        "14": 12.126762073022835,
+        "2": 1.9997033942205193,
+        "4": 3.974375022353648,
+        "8": 7.814296009260975
+      }
+    },
+    {
+      "cell": "q=2 matrix_exponential, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.014372,
+        0.012011584,
+        0.012447625,
+        0.012346417,
+        0.01270775,
+        0.01294625,
+        0.012602708,
+        0.01233025,
+        0.01219425,
+        0.013348667,
+        0.012396125,
+        0.012935291,
+        0.012613583,
+        0.011800042,
+        0.013069958,
+        0.01240525,
+        0.012885042,
+        0.012475792,
+        0.013322583,
+        0.012524541,
+        0.012625583,
+        0.012517792,
+        0.013540708,
+        0.012866
+      ],
+      "nodes_per_dimension": 15,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999997,
+        "14": 12.107168578495937,
+        "2": 1.9993530059746107,
+        "4": 3.991035596569803,
+        "8": 7.899169485151483
+      }
+    },
+    {
+      "cell": "q=2 matrix_exponential, 96 subjects",
+      "gradient_seconds_per_subject": [
+        0.002987625,
+        0.002805042,
+        0.002663208,
+        0.002569417,
+        0.002495083,
+        0.002980458,
+        0.002768709,
+        0.003085458,
+        0.002579583,
+        0.002629334,
+        0.002507458,
+        0.00265775,
+        0.003044625,
+        0.002750875,
+        0.002462542,
+        0.002582583,
+        0.002840791,
+        0.00291675,
+        0.00263625,
+        0.002736459,
+        0.002966875,
+        0.002965417,
+        0.002350333,
+        0.002840667,
+        0.003052583,
+        0.002629833,
+        0.002590334,
+        0.003216292,
+        0.002875042,
+        0.002661625,
+        0.002510959,
+        0.002786875,
+        0.00260125,
+        0.002646792,
+        0.002896375,
+        0.002681417,
+        0.002562875,
+        0.002657,
+        0.002794708,
+        0.002922833,
+        0.002872208,
+        0.002679875,
+        0.002858708,
+        0.002864333,
+        0.00271325,
+        0.00274675,
+        0.003169416,
+        0.002448166,
+        0.002421708,
+        0.002678042,
+        0.003065666,
+        0.003077708,
+        0.002736291,
+        0.002655208,
+        0.00269425,
+        0.003008625,
+        0.002645458,
+        0.002727417,
+        0.002710125,
+        0.002925708,
+        0.002767125,
+        0.002683166,
+        0.002650875,
+        0.002734542,
+        0.002858166,
+        0.00258375,
+        0.0029465,
+        0.00264175,
+        0.002892,
+        0.002767958,
+        0.002633709,
+        0.002706417,
+        0.002612667,
+        0.002988667,
+        0.00261625,
+        0.002710583,
+        0.002766083,
+        0.002509459,
+        0.002922,
+        0.002759208,
+        0.002543167,
+        0.002562333,
+        0.002473583,
+        0.002883917,
+        0.002938542,
+        0.003192,
+        0.00248225,
+        0.002820167,
+        0.002765166,
+        0.00299575,
+        0.002726459,
+        0.002576625,
+        0.002645333,
+        0.002669959,
+        0.002678417,
+        0.00306725
+      ],
+      "nodes_per_dimension": 5,
+      "subjects": 96,
+      "whole_subject_speedup_ceiling": {
+        "1": 1.0000000000000007,
+        "14": 13.703575312137932,
+        "2": 1.9995219101280888,
+        "4": 3.9982146765072453,
+        "8": 7.992445864325208
+      }
+    },
+    {
+      "cell": "q=2 matrix_exponential, 96 subjects",
+      "gradient_seconds_per_subject": [
+        0.006132875,
+        0.005840584,
+        0.005528333,
+        0.005295167,
+        0.005300709,
+        0.006267041,
+        0.005650416,
+        0.006168917,
+        0.005518667,
+        0.005461625,
+        0.005651,
+        0.005937875,
+        0.006060292,
+        0.005654208,
+        0.005309375,
+        0.005425375,
+        0.005749209,
+        0.005539875,
+        0.005421292,
+        0.005538625,
+        0.00586575,
+        0.005858292,
+        0.0050735,
+        0.005616584,
+        0.006013459,
+        0.005469625,
+        0.005450375,
+        0.006338542,
+        0.005659167,
+        0.005395708,
+        0.005269375,
+        0.005836916,
+        0.005540334,
+        0.005509375,
+        0.005850834,
+        0.005407625,
+        0.00533875,
+        0.005434875,
+        0.005649208,
+        0.005755125,
+        0.005688,
+        0.005410958,
+        0.005722667,
+        0.005769709,
+        0.005550083,
+        0.005850167,
+        0.006251208,
+        0.005169084,
+        0.005133666,
+        0.005610916,
+        0.005964875,
+        0.005881667,
+        0.005399375,
+        0.00532475,
+        0.005562167,
+        0.005853625,
+        0.005448625,
+        0.006053334,
+        0.005337459,
+        0.005958125,
+        0.005706083,
+        0.005412917,
+        0.005380209,
+        0.005508917,
+        0.005769292,
+        0.005431708,
+        0.005922917,
+        0.0052135,
+        0.00575275,
+        0.005391167,
+        0.00514375,
+        0.005484792,
+        0.005489208,
+        0.006061,
+        0.00552825,
+        0.005577042,
+        0.005666375,
+        0.005449166,
+        0.005659417,
+        0.005506416,
+        0.005334709,
+        0.005429125,
+        0.00498875,
+        0.005441375,
+        0.005629125,
+        0.005809583,
+        0.005188166,
+        0.005745791,
+        0.005652667,
+        0.005989458,
+        0.005668417,
+        0.005577625,
+        0.005558792,
+        0.0054765,
+        0.005407334,
+        0.005811417
+      ],
+      "nodes_per_dimension": 9,
+      "subjects": 96,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999998,
+        "14": 13.702287911305685,
+        "2": 1.9997228517155106,
+        "4": 3.998948303478329,
+        "8": 7.988078740471684
+      }
+    },
+    {
+      "cell": "q=3 matrix_exponential, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.003609833,
+        0.003470709,
+        0.004056291,
+        0.003648,
+        0.003227708,
+        0.003503791,
+        0.003665208,
+        0.003651333,
+        0.003844125,
+        0.003400334,
+        0.00352875,
+        0.0035375,
+        0.003774041,
+        0.003436041,
+        0.003821916,
+        0.003816125,
+        0.003185959,
+        0.003830125,
+        0.003226875,
+        0.003809292,
+        0.003260875,
+        0.00346325,
+        0.003507583,
+        0.00323
+      ],
+      "nodes_per_dimension": 3,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 1.0,
+        "14": 12.131329758209528,
+        "2": 1.9978134854131775,
+        "4": 3.9900917884310685,
+        "8": 7.9320335616896465
+      }
+    },
+    {
+      "cell": "q=3 matrix_exponential, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.008969,
+        0.008493666,
+        0.009015584,
+        0.008425208,
+        0.00859925,
+        0.00873125,
+        0.009028333,
+        0.008771792,
+        0.009190375,
+        0.008371291,
+        0.00855975,
+        0.0087655,
+        0.009570708,
+        0.009041459,
+        0.00921975,
+        0.008931541,
+        0.008344291,
+        0.009442875,
+        0.008258375,
+        0.009683375,
+        0.008575,
+        0.008854875,
+        0.009099667,
+        0.0084175
+      ],
+      "nodes_per_dimension": 5,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999999,
+        "14": 12.137134896480775,
+        "2": 1.9994578143095216,
+        "4": 3.997767591150184,
+        "8": 7.975404098619608
+      }
+    },
+    {
+      "cell": "q=2 generic_ode, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.014980208,
+        0.008103958,
+        0.008824833,
+        0.008568875,
+        0.010257625,
+        0.012067667,
+        0.010256833,
+        0.009087125,
+        0.009518292,
+        0.012339041,
+        0.007939459,
+        0.010932375,
+        0.0093195,
+        0.007977541,
+        0.011357542,
+        0.007212083,
+        0.009822542,
+        0.008347166,
+        0.011504458,
+        0.007377042,
+        0.008614292,
+        0.009802291,
+        0.009791458,
+        0.010659916
+      ],
+      "nodes_per_dimension": 5,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999997,
+        "14": 12.616667065425581,
+        "2": 1.9987447356047299,
+        "4": 3.9658858818460265,
+        "8": 7.565566749515524
+      }
+    },
+    {
+      "cell": "q=2 generic_ode, 24 subjects",
+      "gradient_seconds_per_subject": [
+        0.037487417,
+        0.020715458,
+        0.022586584,
+        0.022247167,
+        0.0269325,
+        0.0311385,
+        0.026752834,
+        0.023834208,
+        0.024529875,
+        0.03156375,
+        0.020039083,
+        0.028081708,
+        0.024843042,
+        0.021389083,
+        0.030915542,
+        0.018597875,
+        0.026035083,
+        0.022451792,
+        0.032337667,
+        0.018718959,
+        0.023130125,
+        0.026179459,
+        0.026643208,
+        0.025945292
+      ],
+      "nodes_per_dimension": 9,
+      "subjects": 24,
+      "whole_subject_speedup_ceiling": {
+        "1": 0.9999999999999998,
+        "14": 12.382425777643256,
+        "2": 1.9998199237631054,
+        "4": 3.9877397416501053,
+        "8": 7.739607190352856
+      }
+    }
+  ],
+  "note": "median wall seconds of the whole call; the calling thread keeps the pool of its thread request between calls; subjects are the unit of parallelism",
   "pool_build": [
     {
-      "pool_build_seconds": 0.000018792,
+      "pool_build_seconds": 0.000017208,
       "threads": 1
     },
     {
-      "pool_build_seconds": 0.000029958,
+      "pool_build_seconds": 0.000024084,
       "threads": 2
     },
     {
-      "pool_build_seconds": 0.000048584,
+      "pool_build_seconds": 0.000044,
       "threads": 4
     },
     {
-      "pool_build_seconds": 0.000097208,
+      "pool_build_seconds": 0.00010225,
       "threads": 8
     },
     {
-      "pool_build_seconds": 0.000156042,
+      "pool_build_seconds": 0.000223541,
       "threads": 14
     }
   ],

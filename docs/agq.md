@@ -139,9 +139,10 @@ at the same iteration count; the gradient costs about 1.2 times the value on a c
 free improvement: in the weak/sparse simulation it removes most of the random-effect-variance bias and raises Wald coverage but does not reduce the RMSE, and
 in near-Gaussian data it changes nothing.
 
-Parallelism is over subjects and the results are bitwise identical at every thread count. Efficiency rises with `n` because each subject task does more work: at 8 threads (24 subjects,
-`q = 2`) the gradient reaches 50% at `n = 3`, 58% at `n = 5`, 68% at `n = 9` and 78% at `n = 15`, and 80-84% with 96 subjects; complete `rtr` fits reach 49%, 58% and 71% at `n = 3, 5, 9`
-(`validation/agq/efficiency.md`).
+Parallelism is over subjects and the results are bitwise identical at every thread count. At 8 threads (24 subjects, `q = 2`) the gradient reaches 78% efficiency at `n = 3`, 82% at
+`n = 5`, 86% at `n = 9` and 88% at `n = 15`, and 88-89% with 96 subjects; complete `rtr` fits reach 74%, 80% and 83% at `n = 3, 5, 9`. Those were 50%, 58%, 68% and 78% (fits 49%, 58%,
+71%) while every call built its own thread pool; a thread request is now a region its caller keeps (issue #17). One task per subject is not what limits the rest: the best assignment of
+whole subjects to 8 threads reaches 95-100% on these cells (`validation/agq/efficiency.md`).
 
 ## R and other bindings
 

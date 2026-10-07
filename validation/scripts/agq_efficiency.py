@@ -10,8 +10,11 @@ Infers cost-versus-accuracy from the evidence that already exists; it runs nothi
   validation/explore/reports/agq_surface_evidence.json, validation/agq/reports/agq_consumer_evidence.json
                                                    what the consumers (explore, geometry, identifiability) gain from n
   validation/agq/reports/agq_parallel_scaling.json parallel efficiency: a (cell, n, threads) grid of value/gradient/Hessian times,
-                                                   the per-call rayon pool build, and complete fits across threads, each compared
-                                                   bitwise with its one-thread result
+                                                   the cost of building a pool, each subject's own gradient time, and complete
+                                                   fits across threads, each compared bitwise with its one-thread result
+  validation/agq/reports/agq_parallel_scaling_before_execution_layer.json
+                                                   the same grid from before a thread request became a region its caller keeps
+                                                   (issue #17), when every call built its own pool
 
 Writes validation/agq/efficiency.md, validation/agq/assets/agq_efficiency.png and validation/agq/reports/agq_efficiency.json.
 Every number in the markdown is computed here from those reports, so the document cannot drift from the evidence it cites.
@@ -45,6 +48,7 @@ audit = json.loads((root / "validation/ferx/reports/agq_audit.json").read_text()
 explore = json.loads((root / "validation/explore/reports/agq_surface_evidence.json").read_text())
 consumers = json.loads((reports / "agq_consumer_evidence.json").read_text())
 par = json.loads((reports / "agq_parallel_scaling.json").read_text())
+par_before = json.loads((reports / "agq_parallel_scaling_before_execution_layer.json").read_text())
 before_fo = json.loads((reports / "agq_benchmark_before_first_order_nodes.json").read_text())
 
 TOLERANCES = (1e-1, 1e-2, 1e-3, 1e-4)
@@ -363,6 +367,32 @@ out["parallel"]["fits"] = fit_json
 out["parallel"]["bitwise_invariance"] = {"derivative_cells": invariance, "fits": fit_invariance}
 pool_rows = [[t, f"{pool_build[t] * 1e3:.2f} ms"] for t in par["threads"]]
 
+# Before and after the execution layer (issue #17), and the ceiling whole-subject tasks set.
+grid_before = {}
+for r in par_before["derivative_cells"]:
+    grid_before.setdefault((r["cell"], r["nodes_per_dimension"]), {})[r["threads"]] = r
+ceiling = {(r["cell"], r["nodes_per_dimension"]): r["whole_subject_speedup_ceiling"] for r in par["granularity"]}
+layer_rows, layer_json = [], []
+for (cell, n), by_t in grid.items():
+    before = grid_before[(cell, n)]
+    eff = lambda rows, t: rows[1]["gradient_seconds"] / rows[t]["gradient_seconds"] / t
+    top = ceiling[(cell, n)]
+    layer_json.append({"cell": cell, "n": n,
+                       "gradient_seconds_8_threads": {"before": before[8]["gradient_seconds"], "after": by_t[8]["gradient_seconds"]},
+                       "gradient_efficiency": {str(t): {"before": eff(before, t), "after": eff(by_t, t), "whole_subject_ceiling": top[str(t)] / t}
+                                               for t in (4, 8)}})
+    layer_rows.append([cell, n, f"{before[8]['gradient_seconds'] * 1e3:.1f}", f"{by_t[8]['gradient_seconds'] * 1e3:.1f}",
+                       f"{eff(before, 4):.0%}", f"{eff(by_t, 4):.0%}", f"{top['4'] / 4:.0%}",
+                       f"{eff(before, 8):.0%}", f"{eff(by_t, 8):.0%}", f"{top['8'] / 8:.0%}"])
+fits_before = {}
+for r in par_before["fits"]:
+    fits_before.setdefault((r["optimizer"], r["nodes_per_dimension"]), {})[r["threads"]] = r
+layer_fit_rows = [[optimizer, n, f"{fits_before[(optimizer, n)][8]['wall_seconds']:.2f}", f"{by_t[8]['wall_seconds']:.2f}",
+                   f"{fits_before[(optimizer, n)][1]['wall_seconds'] / fits_before[(optimizer, n)][8]['wall_seconds'] / 8:.0%}",
+                   f"{by_t[1]['wall_seconds'] / by_t[8]['wall_seconds'] / 8:.0%}"]
+                  for (optimizer, n), by_t in by_fit.items()]
+out["parallel"]["execution_layer"] = {"derivative_cells": layer_json}
+
 # figure: efficiency against threads and n
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
 ax = axes[0]
@@ -432,10 +462,21 @@ if (cell96, 5) in grid:
         f"Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.")
 serial = [r["amdahl_serial_fraction"] for r in par_json if r["operation"] == "gradient" and r["cell"] == base_cell]
 parallel_findings.append(
-    f"The fitted Amdahl serial fraction of the gradient falls from {serial[0]:.3f} at n = 3 to {serial[-1]:.3f} at n = 15 (24 subjects). The per-call rayon pool build is not it: it costs "
-    f"{pool_build[8] * 1e3:.2f} ms at 8 threads against a one-thread gradient of {g24[3][1]['gradient_seconds'] * 1e3:.0f} ms at n = 3 "
-    f"({100 * pool_build[8] / g24[3][1]['gradient_seconds']:.1f}%). What the remaining serial-looking time is (allocation contention, task granularity, the ordered reduction, the "
-    f"cores themselves) was not isolated by this measurement.")
+    f"The fitted Amdahl serial fraction of the gradient falls from {serial[0]:.3f} at n = 3 to {serial[-1]:.3f} at n = 15 (24 subjects).")
+b3, a3 = grid_before[(base_cell, 3)], grid[(base_cell, 3)]
+e8 = lambda rows: rows[1]["gradient_seconds"] / rows[8]["gradient_seconds"] / 8
+top3 = ceiling[(base_cell, 3)]["8"] / 8
+parallel_findings.append(
+    f"A pool per call was a large part of the lost efficiency, and the earlier reading of this report was wrong about it. Building an idle 8-thread pool costs "
+    f"{pool_build[8] * 1e3:.2f} ms, which is {100 * pool_build[8] / g24[3][1]['gradient_seconds']:.1f}% of a one-thread gradient at n = 3, and that was taken to rule the pool out. "
+    f"With the pool kept by its caller (issue #17) the same 8-thread gradient takes {a3[8]['gradient_seconds'] * 1e3:.1f} ms instead of "
+    f"{b3[8]['gradient_seconds'] * 1e3:.1f} ms: efficiency {e8(b3):.0%} -> {e8(a3):.0%} at n = 3, {e8(grid_before[(base_cell, 9)]):.0%} -> "
+    f"{e8(grid[(base_cell, 9)]):.0%} at n = 9, bitwise unchanged, with one-thread times within a few percent. The saving is tens of times the idle build cost, so a pool "
+    f"per call cost more than building it; running the workload on threads that had only just started is a candidate, and was not isolated.")
+parallel_findings.append(
+    f"What is left is partly the unit of work. Assigning whole subjects to 8 threads as evenly as their own gradient times allow reaches {top3:.0%} at n = 3 "
+    f"(24 subjects), against {e8(a3):.0%} measured; the table in section 0 gives that ceiling for every cell. The gap between the ceiling and 100% is what a finer unit "
+    f"(quadrature nodes) could recover; the gap between measured and the ceiling is not explained by granularity and was not isolated here.")
 parallel_findings.append(
     f"The machine has {par['available_parallelism']} logical cores (10 performance, 4 efficiency): past 10 threads the added cores are slower, so the 14-thread rows measure that "
     f"asymmetry as well as the algorithm. Every objective, gradient and Hessian in the grid is bitwise equal to its one-thread result ({'all' if invariance else 'NOT all'} {len(par['derivative_cells'])} cells), and so is every complete fit "
@@ -506,9 +547,18 @@ Amdahl serial fraction is solved from each speed-up and averaged. Cells vary the
 
 {md(['cell', 'n', 'operation', 'one thread (s)'] + [f'speed-up at {t} (efficiency)' for t in PTS] + ['Amdahl serial fraction'], par_rows)}
 
-The cost of the pool itself (`num_threads` builds one per call), a constant that every call pays:
+What building a pool costs. A calling thread pays it once per thread request and keeps the pool (issue #17); before that, every call paid it and ran on the new threads:
 
 {md(['threads', 'pool build (median)'], pool_rows)}
+
+Before and after that change, same machine and grid (`agq_parallel_scaling_before_execution_layer.json` against `agq_parallel_scaling.json`), exact gradient. The ceiling column
+is the best that one task per subject can do: each subject's own one-thread gradient time, assigned longest-first to the least-loaded thread.
+
+{md(['cell', 'n', '8 threads before (ms)', '8 threads after (ms)', 'efficiency at 4 before', 'after', 'whole-subject ceiling', 'efficiency at 8 before', 'after', 'whole-subject ceiling'], layer_rows)}
+
+Complete fits, 8 threads:
+
+{md(['optimizer', 'n', 'before (s)', 'after (s)', 'efficiency before', 'after'], layer_fit_rows)}
 
 Complete fits (q = 2, 24 subjects, same start, same iteration count at every thread count; `bitwise` equality of the final objective and iteration count with the one-thread fit is checked for every row):
 
