@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `3c78606527`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `c5f7c2a960`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1198,7 +1198,7 @@ How to read it:
   the heap and whose shape (its width, and which mixed derivatives it keeps) is set per pass.
   Section 3 puts most of a fit's time there.
 
-### Where the time is after these steps
+### Where the time was after the carrier steps
 
 Section 3 is sampled on the current tree, so it shows what the two steps above left:
 
@@ -1209,6 +1209,104 @@ Section 3 is sampled on the current tree, so it shows what the two steps above l
   lowering and scheduling (16% of the fit's). That work is the prepared event stream stage 2
   left unbuilt when it measured a few percent. These are sample counts, not timings: section 3
   says why a share is confirmed by removing the work before anything is built on it.
+
+Section 3 has since been sampled again, after the step below; the shares above are the ones the
+step was chosen from.
+
+### The one-compartment step: each rate once, and no term that is known
+
+The closure's fourth-order pass is one kernel loop taking one propagation step per event record.
+Read as a list of operations on fourth-order values, the step of an oral model with no infusion
+running was five products, three quotients and three exponentials. Two of the eleven repeated
+an earlier result and two acted on zeros:
+
+- **Rates formed on every step.** `k = cl / v` was a quotient per step, and `ka - k` a difference
+  formed twice per step, though the parameters change only at a covariate breakpoint or an
+  occasion switch.
+- **A decay computed twice.** `exp(-ka t)` was formed for the absorption term and again for the
+  depot.
+- **A term computed with nothing in it.** With no infusion running, the infusion term
+  `(rate / k) (1 - exp(-k t))` was still a quotient, a difference and a product, of zeros.
+  Without a depot the absorption term was a zero constant of full width, built and added.
+
+What changed:
+
+- **One place turns the three parameters into rates** (`OneCompartmentRates`), and the five
+  one-compartment loops (plain, lumped, and the occasion loops at three derivative orders) hold
+  that instead of the three parameters. A loop cannot propagate on a rate it forgot to rebuild,
+  because it holds no parameters to rebuild it from.
+- **The step adds a term it knows as what it is.** The step is now four products, one quotient
+  and two exponentials.
+
+Why the result cannot move, which needs care because a zero has a sign:
+
+- **A rate formed once is the rate formed each time**: the same operation on the same operands.
+- **The infusion term with no infusion running is `+0.0` in every entry.** Every entry of it is
+  a sum of signed zeros, and one of them is `+0.0` times a value that is not negative, which
+  makes the sum `+0.0` whatever the signs of the others.
+- **Adding `+0.0` is not doing nothing.** It turns an entry that is `-0.0` into `+0.0`. So the
+  step does not leave the term out: it adds `+0.0` to every entry
+  (`add_positive_zero_owned`), which is what computing the term and adding it did.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| On each of the five carriers, adding positive zero gives the bits of adding a zero constant, gradings and order included | `mantra-model`: `adding_positive_zero_gives_the_bits_of_adding_a_zero_constant` | the value it is added to holds negative zeros, and the result must differ from it: an implementation that returned its argument fails |
+| Only a value whose every stored entry is `+0.0` is recognised as one | `mantra-model`: `only_a_value_with_every_entry_positive_zero_is_positive_zero` | each entry in turn set to `-0.0`, a tiny number, a negative number and a NaN |
+| With a rate that never ran, or ran and stopped, the infusion term is `+0.0` in every entry on each carrier, whatever the signs of the other factors' entries | `mantra-model`: `a_positive_zero_rate_gives_a_positive_zero_infusion_term` | with the other factor's value negative, which the kernel's cannot be, the term holds a `-0.0` and the test sees it |
+| Every one-compartment pass gives the bits of the step that formed every rate and computed every term: value, first order, second order over both carriers, fourth order at each grading | `mantra-engine`: `the_step_gives_the_bits_of_the_step_that_computed_every_term` (a bolus; an infusion running, stopped and started again; a depot; equal and nearly equal rates; a declared initial state; several routes; a dose resolved at execution; a covariate that changes the rates mid-stream) | every pass of every case has a nonzero derivative entry |
+| From a state that decays to a negative zero, the step gives the reference step's positive zero, for all 32 sign patterns of the zero derivatives | `mantra-engine`: `a_step_from_a_negative_zero_derivative_gives_the_reference_steps_positive_zero` | the passes of the row above never hold a negative zero, so a step that left both terms out agrees with them; it fails this test. On the fourth-order carrier none of these states decays to a negative zero (its products sum from `+0.0`), which the test asserts instead |
+| The occasion loops (value, second order in the full and truncated scopes, directed third order) and the lumped loop at every order give the reference step's bits | `mantra-engine`: `occasion_passes_give_the_bits_of_the_step_that_computed_every_term`, `lumped_passes_give_the_bits_of_the_step_that_computed_every_term` | these compare the step, not whether a loop rebuilt its rates at a switch: the finite-difference and oracle tests of those passes and the gate of section 1 hold that |
+
+<!-- generated:kernel-step-timing:begin -->
+Baseline `c5f7c2a960` against a dirty working tree on `c5f7c2a960`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.064 | 0.059 | 1.10x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.118 | 0.097 | 1.21x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.052 | 0.046 | 1.12x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.050 | 0.046 | 1.09x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.068 | 0.064 | 1.07x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.125 | 0.112 | 1.11x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.054 | 0.051 | 1.07x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.113 | 0.110 | 1.02x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.315 | 0.281 | 1.12x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.105 | 0.100 | 1.05x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.095 | 0.091 | 1.05x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.321 | 0.275 | 1.17x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.093 | 0.085 | 1.09x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.103 | 0.103 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.183 | 0.179 | 1.02x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.107 | 0.106 | 1.01x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.101 | 0.100 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.130 | 0.128 | 1.02x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.137 | 0.138 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.122 | 0.122 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.032 | 0.030 | 1.05x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.054 | 0.045 | 1.19x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.030 | 0.027 | 1.09x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.053 | 0.050 | 1.06x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.149 | 0.123 | 1.22x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.048 | 0.043 | 1.11x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 1.399 | 1.000 | 1.40x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 10.550 | 7.550 | 1.40x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.792 | 1.280 | 1.40x | identical |
+<!-- generated:kernel-step-timing:end -->
+
+![Wall time of fits before and after the one-compartment step](assets/execution_kernel_step_timing.svg)
+
+How to read it:
+
+- **The 300-subject fit is 1.40x faster at one thread, at eight and on every core**, and every
+  fit writes identical output. The work removed is per subject, so it leaves the scaling where
+  it was.
+- **The smaller fits gain 1.1x to 1.2x on one thread** and less on several, where their serial
+  parts weigh more.
+- **The occasion fits barely move** (1.00x to 1.02x): their loops take the same step, and what
+  share of those fits the step is was not examined.
+- **Only this kernel.** The other closed-form kernels have steps of their own. The
+  `mammillary_linear` step forms a spectral decomposition of its parameters on every step and
+  at every observation, which is the same repeat at a larger price; it is not changed here.
 
 ## Regenerating
 

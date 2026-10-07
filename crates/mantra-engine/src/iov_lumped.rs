@@ -166,8 +166,8 @@ crate::simulate_subject_forward for a model without one"
     // Series-backed covariates (issue #245): `seed` receives `model` with the values in force
     // bound, and a breakpoint reseeds the group in force.
     let mut covariates = crate::occasion_execution::CovariateTrack::new(model, subject)?;
-    let (mut cl, mut v, mut ka) = seed(active_group, &*covariates.plan(model)?)?;
-    let dimension = cl.dimension();
+    let mut rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
+    let dimension = rates.v.dimension();
     let initial = baseline(active_group)?;
     let mut state = State {
         gut: initial_state::amount_or_zero(&initial, 1, dimension),
@@ -179,9 +179,9 @@ crate::simulate_subject_forward for a model without one"
     let mut predictions = Vec::new();
     loop {
         if let Some(at) = covariates.due(feed.peek_time()) {
-            propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+            propagate(&mut state, at, &rates)?;
             covariates.advance(at);
-            (cl, v, ka) = seed(active_group, &*covariates.plan(model)?)?;
+            rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
             continue;
         }
         let Some((step, group)) = feed.pop()? else {
@@ -193,12 +193,12 @@ crate::simulate_subject_forward for a model without one"
             // the whole of its own occasion (including the stretch after its last record) and
             // reaches later records only through carried-over state — mirroring
             // `occasion_execution::simulate_subject_occasion_aware`'s own group-switch handling.
-            propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+            propagate(&mut state, step.time.value, &rates)?;
             active_group = group;
-            (cl, v, ka) = seed(active_group, &*covariates.plan(model)?)?;
+            rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
         }
-        propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
-        let has_depot = ka.is_some();
+        propagate(&mut state, step.time.value, &rates)?;
+        let has_depot = rates.ka.is_some();
         let Some(slot) = feed.settle(group, &contexts, step.slot, &step.time, &mut || {
             crate::one_compartment_amounts(&state, has_depot)
         })?
@@ -224,7 +224,7 @@ crate::simulate_subject_forward for a model without one"
             }
             mantra_data::EventKind::AnalysisProbe { side } => {
                 if let Some(sink) = probes.as_mut() {
-                    let ratio = state.central.divide(&v);
+                    let ratio = state.central.divide(&rates.v);
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
                         amounts: None,
@@ -262,7 +262,7 @@ crate::simulate_subject_forward for a model without one"
                 )?;
             }
             mantra_data::EventKind::Observation { value } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -282,7 +282,7 @@ crate::simulate_subject_forward for a model without one"
                 ));
             }
             mantra_data::EventKind::CensoredObservation { lloq, uloq, .. } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -304,7 +304,7 @@ crate::simulate_subject_forward for a model without one"
             mantra_data::EventKind::AggregateObservation {
                 value, lloq, uloq, ..
             } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -324,7 +324,7 @@ crate::simulate_subject_forward for a model without one"
                 ));
             }
             mantra_data::EventKind::MissingObservation => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -344,7 +344,7 @@ crate::simulate_subject_forward for a model without one"
                 ));
             }
             mantra_data::EventKind::ExcludedObservation { value, reason } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -2741,5 +2741,102 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
             [4, 5, 6, 7, 8]
         );
         assert_eq!(too_wide, Vec::<(&str, bool, usize)>::new());
+    }
+
+    /// Issue #17: the one-compartment lumped loop takes the same step as the plain loop and is
+    /// held to the same reference (`crate::reference_step`), at every derivative order it runs,
+    /// from the states it reaches under masked seeds. That a rate set is rebuilt at every group
+    /// switch is not what this compares (both steps read the rates the loop holds); the oracle
+    /// tests of these passes and the gate against the earlier build hold that.
+    #[test]
+    fn lumped_passes_give_the_bits_of_the_step_that_computed_every_term() {
+        let of = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        let oral_events = mantra_data::compile_event_document(
+            &mantra_data::load_event_document(include_bytes!(
+                "../../../fixtures/one_compartment_oral_iov_lumped.events.json"
+            ))
+            .unwrap()
+            .document,
+        )
+        .unwrap();
+        let cases = [
+            ("bolus", test_model(), subject_three_occasions()),
+            (
+                "oral",
+                mantra_model::load_model_package(include_bytes!(
+                    "../../../fixtures/one_compartment_oral_iov_lumped.model.json"
+                ))
+                .unwrap()
+                .package
+                .compile()
+                .unwrap(),
+                oral_events.subjects[0].clone(),
+            ),
+        ];
+        let mut compared = 0usize;
+        for (name, plan, subject) in &cases {
+            let eta: Vec<f64> = (0..plan.eta_dimension())
+                .map(|i| 0.11 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+                .collect();
+            let direction: Vec<f64> = (0..plan.fixed_parameter_ids.len())
+                .map(|i| 0.3 - 0.2 * i as f64)
+                .collect();
+            let passes = || -> Vec<Vec<u64>> {
+                let mut out = Vec::new();
+                let values: Vec<f64> = simulate_subject_with_iov_lumped(plan, subject, &eta)
+                    .unwrap()
+                    .iter()
+                    .map(|prediction| prediction.prediction)
+                    .collect();
+                out.push(of(&values));
+                for sensitivity in simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
+                    plan, subject, &eta,
+                )
+                .unwrap()
+                {
+                    out.push(of(&sensitivity.fixed_log_derivatives));
+                    out.push(of(&sensitivity.eta_derivatives));
+                }
+                for joint in [false, true] {
+                    for pass in
+                        second_order(plan, subject, &eta, joint, None, CarrierChoice::ByWidth)
+                            .unwrap()
+                    {
+                        out.push(of(&pass.gradient));
+                        out.push(of(&pass.hessian.concat()));
+                    }
+                }
+                for (policy, direction) in [
+                    (GradingPolicy::Dense, None),
+                    (GradingPolicy::HessianVector, Some(direction.as_slice())),
+                ] {
+                    for sensitivity in
+                        simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+                            plan, subject, &eta, 4, policy, direction,
+                        )
+                        .unwrap()
+                    {
+                        let dual = sensitivity.dual;
+                        out.push(of(&[dual.value]));
+                        out.push(of(&dual.d1));
+                        out.push(of(dual.d2.as_flat_slice()));
+                        out.push(of(dual.d3.as_packed_slice()));
+                        out.push(of(dual.d4.as_packed_slice()));
+                    }
+                }
+                out
+            };
+            let production = passes();
+            let reference = crate::reference_step::with(passes);
+            assert_eq!(production, reference, "{name}");
+            assert!(
+                production
+                    .iter()
+                    .any(|row| row.len() > 1 && row.iter().any(|bits| *bits != 0)),
+                "{name}"
+            );
+            compared += production.len();
+        }
+        assert!(compared > 100, "only {compared} rows compared");
     }
 }

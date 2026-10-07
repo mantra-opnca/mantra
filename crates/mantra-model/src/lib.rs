@@ -9,6 +9,8 @@ pub mod held;
 mod higher_order_dual;
 pub mod linalg;
 pub mod mbma;
+#[cfg(test)]
+mod positive_zero;
 pub mod quadrature;
 pub mod routes;
 mod seeding;
@@ -9386,6 +9388,28 @@ pub trait DualNumber: Clone {
         let dimension = self.dimension();
         self.add_owned(&Self::constant(c, dimension))
     }
+
+    /// Whether the value and every derivative entry this carrier stores is exactly `+0.0` (not
+    /// `-0.0`). A kernel asks it of a term's source to recognise a term every entry of which is
+    /// then provably `+0.0`, and adds that with [`Self::add_positive_zero_owned`] instead of
+    /// computing it (issue #17). Answering `false` is always correct: the kernel then computes
+    /// the term.
+    fn is_positive_zero(&self) -> bool {
+        false
+    }
+
+    /// `self + z` for a `z` whose value and every derivative entry is `+0.0`: every entry `x`
+    /// becomes `x + 0.0`, which is `x` unless `x` is `-0.0` and then `+0.0`. The default adds a
+    /// zero constant; an override produces the same bits without building one.
+    fn add_positive_zero_owned(self) -> Self {
+        let dimension = self.dimension();
+        self.add_owned(&Self::constant(0.0, dimension))
+    }
+}
+
+/// `+0.0` exactly: `-0.0` compares equal to zero and is not it.
+pub(crate) fn is_positive_zero(value: f64) -> bool {
+    value.to_bits() == 0
 }
 
 /// Closed-form derivative sequences `[phi(x0), phi'(x0), phi''(x0), phi'''(x0), phi''''(x0)]` for
@@ -9962,6 +9986,18 @@ impl DualNumber for ForwardValue {
         self.value += c;
         self
     }
+
+    fn is_positive_zero(&self) -> bool {
+        is_positive_zero(self.value) && self.derivatives.iter().copied().all(is_positive_zero)
+    }
+
+    fn add_positive_zero_owned(mut self) -> Self {
+        self.value += 0.0;
+        for derivative in &mut self.derivatives {
+            *derivative += 0.0;
+        }
+        self
+    }
 }
 
 /// Second-order forward-mode dual number ("hyper-dual number"): `value` plus its exact gradient
@@ -10490,6 +10526,23 @@ impl DualNumber for SecondOrderDual {
     // (equal under `==`; `HigherOrderDual::add_scalar_owned` makes the same choice).
     fn add_scalar_owned(mut self, c: f64) -> Self {
         self.value += c;
+        self
+    }
+
+    fn is_positive_zero(&self) -> bool {
+        is_positive_zero(self.value)
+            && self.gradient.iter().copied().all(is_positive_zero)
+            && self.hessian.as_flat().iter().copied().all(is_positive_zero)
+    }
+
+    fn add_positive_zero_owned(mut self) -> Self {
+        self.value += 0.0;
+        for entry in &mut self.gradient {
+            *entry += 0.0;
+        }
+        for entry in self.hessian.as_flat_mut() {
+            *entry += 0.0;
+        }
         self
     }
 }

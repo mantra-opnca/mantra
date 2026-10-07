@@ -601,23 +601,65 @@ pub(crate) fn one_compartment_amounts<T: DualNumber>(
     amounts
 }
 
+/// The parameters of the one-compartment kernel with the two rates every propagation step reads.
+///
+/// `k = cl / v` and `ka - k` depend on the parameters alone, and a loop propagates many steps
+/// between two changes of them (a covariate breakpoint, an occasion or period switch). They are
+/// formed here, once per parameter set, by the operations the step used to repeat, so a step
+/// reads the same values it used to compute (issue #17).
+#[derive(Debug, Clone)]
+pub(crate) struct OneCompartmentRates<T: DualNumber> {
+    pub v: T,
+    pub ka: Option<T>,
+    k: T,
+    ka_minus_k: Option<T>,
+}
+
+impl<T: DualNumber> OneCompartmentRates<T> {
+    pub(crate) fn new((cl, v, ka): (T, T, Option<T>)) -> Self {
+        let k = cl.divide(&v);
+        let ka_minus_k = ka.as_ref().map(|ka| ka.subtract(&k));
+        Self {
+            v,
+            ka,
+            k,
+            ka_minus_k,
+        }
+    }
+}
+
 fn propagate<T: DualNumber>(
     state: &mut State<T>,
     target: f64,
-    cl: &T,
-    v: &T,
-    ka: Option<&T>,
+    rates: &OneCompartmentRates<T>,
 ) -> Result<()> {
-    propagate_to(state, &dose_events::EventTime::fixed(target), cl, v, ka)
+    propagate_to(state, &dose_events::EventTime::fixed(target), rates)
 }
 
+/// Advances `state` to `target` under `rates`.
+///
+/// Two terms are not computed when they are known. Each is then `+0.0` in every entry, and it is
+/// added as that (`DualNumber::add_positive_zero_owned`), which gives the bits of computing it
+/// and adding it:
+///
+/// - **No infusion running.** `state.infusion_rate` is `+0.0` in every entry (it never ran, or
+///   ran and stopped). The term is `(rate / k) * (1 - exp(-k t))`, or `rate * t` when `k` is not
+///   positive; every entry of either is a sum of signed zeros one of which is `+0.0` times a
+///   value that is not negative, and such a sum is `+0.0`
+///   (`a_positive_zero_rate_gives_a_positive_zero_infusion_term` in `mantra-model`).
+/// - **No depot.** The absorption term is the zero constant.
+///
+/// `the_step_gives_the_bits_of_the_step_that_computed_every_term` holds the whole step to the
+/// one that computed both, on every carrier.
 fn propagate_to<T: DualNumber>(
     state: &mut State<T>,
     target: &dose_events::EventTime<T>,
-    cl: &T,
-    v: &T,
-    ka: Option<&T>,
+    rates: &OneCompartmentRates<T>,
 ) -> Result<()> {
+    #[cfg(test)]
+    if reference_step::in_force() {
+        return reference_step::propagate_to(state, target, rates);
+    }
     let from = dose_events::EventTime {
         value: state.time,
         dual: state.dual_time.clone(),
@@ -626,45 +668,130 @@ fn propagate_to<T: DualNumber>(
     if elapsed.is_exactly_zero() {
         return Ok(());
     }
-    let dimension = cl.dimension();
-    let one = T::constant(1.0, dimension);
-    let k = cl.divide(v);
-    let exp_k = elapsed.decay(&k);
-    let infusion = if k.value() > 0.0 {
-        state
-            .infusion_rate
-            .divide(&k)
-            .multiply_owned(&one.subtract(&exp_k))
+    let k = &rates.k;
+    let exp_k = elapsed.decay(k);
+    let decayed = state.central.multiply(&exp_k);
+    let with_infusion = if state.infusion_rate.is_positive_zero() {
+        decayed.add_positive_zero_owned()
+    } else if k.value() > 0.0 {
+        let one = T::constant(1.0, k.dimension());
+        decayed.add_owned(
+            &state
+                .infusion_rate
+                .divide(k)
+                .multiply_owned(&one.subtract(&exp_k)),
+        )
     } else {
-        elapsed.times(&state.infusion_rate)
+        decayed.add_owned(&elapsed.times(&state.infusion_rate))
     };
-    let absorption = if let Some(ka) = ka {
-        let scaled_rate_difference = elapsed.times_owned(ka.subtract(&k));
-        if scaled_rate_difference.value().abs() <= 1e-4 {
-            elapsed
-                .times_owned(ka.multiply(&state.gut).multiply_owned(&exp_k))
-                .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
-        } else {
-            // Preserve the established analytical evaluation order away from the cancellation
-            // boundary; forward arithmetic still differentiates this expression exactly.
-            ka.multiply(&state.gut)
-                .multiply_owned(&exp_k.subtract(&elapsed.decay(ka)))
-                .divide_owned(&ka.subtract(&k))
-        }
+    let (Some(ka), Some(ka_minus_k)) = (&rates.ka, &rates.ka_minus_k) else {
+        state.central = with_infusion.add_positive_zero_owned();
+        state.time = target.value;
+        state.dual_time = target.dual.clone();
+        return Ok(());
+    };
+    let exp_ka = elapsed.decay(ka);
+    let scaled_rate_difference = elapsed.times(ka_minus_k);
+    let absorption = if scaled_rate_difference.value().abs() <= 1e-4 {
+        elapsed
+            .times_owned(ka.multiply(&state.gut).multiply_owned(&exp_k))
+            .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
     } else {
-        T::constant(0.0, dimension)
+        // Preserve the established analytical evaluation order away from the cancellation
+        // boundary; forward arithmetic still differentiates this expression exactly.
+        ka.multiply(&state.gut)
+            .multiply_owned(&exp_k.subtract(&exp_ka))
+            .divide_owned(ka_minus_k)
     };
-    state.central = state
-        .central
-        .multiply(&exp_k)
-        .add_owned(&infusion)
-        .add_owned(&absorption);
-    if let Some(ka) = ka {
-        state.gut = state.gut.multiply(&elapsed.decay(ka));
-    }
+    state.central = with_infusion.add_owned(&absorption);
+    state.gut = state.gut.multiply(&exp_ka);
     state.time = target.value;
     state.dual_time = target.dual.clone();
     Ok(())
+}
+
+/// The one-compartment step as it was before issue #17 took the repeated and the known-zero
+/// work out of it: every rate formed on every step, every term computed and added. Tests switch
+/// it in to hold the step above to its bits.
+#[cfg(test)]
+pub(crate) mod reference_step {
+    use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        static IN_FORCE: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub(crate) fn in_force() -> bool {
+        IN_FORCE.with(Cell::get)
+    }
+
+    /// Runs `body` with every one-compartment step on this thread taken by the reference.
+    pub(crate) fn with<R>(body: impl FnOnce() -> R) -> R {
+        struct Restore;
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                IN_FORCE.with(|flag| flag.set(false));
+            }
+        }
+        IN_FORCE.with(|flag| flag.set(true));
+        let _restore = Restore;
+        body()
+    }
+
+    pub(super) fn propagate_to<T: DualNumber>(
+        state: &mut State<T>,
+        target: &dose_events::EventTime<T>,
+        rates: &OneCompartmentRates<T>,
+    ) -> Result<()> {
+        // The step took `cl` and `v` and divided them itself; `rates.k` is that quotient, and
+        // the reference repeats every operation downstream of it.
+        let (k, ka) = (&rates.k, rates.ka.as_ref());
+        let from = dose_events::EventTime {
+            value: state.time,
+            dual: state.dual_time.clone(),
+        };
+        let elapsed = from.until(target)?;
+        if elapsed.is_exactly_zero() {
+            return Ok(());
+        }
+        let dimension = k.dimension();
+        let one = T::constant(1.0, dimension);
+        let exp_k = elapsed.decay(k);
+        let infusion = if k.value() > 0.0 {
+            state
+                .infusion_rate
+                .divide(k)
+                .multiply_owned(&one.subtract(&exp_k))
+        } else {
+            elapsed.times(&state.infusion_rate)
+        };
+        let absorption = if let Some(ka) = ka {
+            let scaled_rate_difference = elapsed.times_owned(ka.subtract(k));
+            if scaled_rate_difference.value().abs() <= 1e-4 {
+                elapsed
+                    .times_owned(ka.multiply(&state.gut).multiply_owned(&exp_k))
+                    .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
+            } else {
+                ka.multiply(&state.gut)
+                    .multiply_owned(&exp_k.subtract(&elapsed.decay(ka)))
+                    .divide_owned(&ka.subtract(k))
+            }
+        } else {
+            T::constant(0.0, dimension)
+        };
+        state.central = state
+            .central
+            .multiply(&exp_k)
+            .add_owned(&infusion)
+            .add_owned(&absorption);
+        if let Some(ka) = ka {
+            state.gut = state.gut.multiply(&elapsed.decay(ka));
+        }
+        state.time = target.value;
+        state.dual_time = target.dual.clone();
+        Ok(())
+    }
 }
 
 /// The directional (JVP), checkpointed-adjoint and conditional-mode sensitivity primitives seed
@@ -3693,7 +3820,7 @@ fn simulate_subject_forward<T: DualNumber>(
     recompute: &RecomputeClearanceVolume<'_, T>,
     // Issue #64 stage 1: when `Some`, an `EventKind::AnalysisProbe` record (injected only by
     // `derived_metrics::probe::lower_probes_for_execution`) pushes a `TrajectoryPoint` here
-    // instead of a `Prediction`, using the exact same `state.central.divide(&v)` readout an
+    // instead of a `Prediction`, using the exact same `state.central.divide(&rates.v)` readout an
     // `Observation` of the same endpoint would use. Every existing caller passes `None`.
     mut probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
@@ -3725,9 +3852,7 @@ fn simulate_subject_forward<T: DualNumber>(
     // the pre-dose amounts (issue #99); every other model is lowered statically as before.
     let events = dose_events::events_for_execution(model, subject)?;
     let mut scheduler = dose_events::EventScheduler::new(model, &events, dose_context)?;
-    let mut cl = cl;
-    let mut v = v;
-    let mut ka = ka;
+    let mut rates = OneCompartmentRates::new((cl, v, ka));
     loop {
         // A pending series-covariate breakpoint at or before the next scheduled record's time ends
         // the current segment early (issue #60, Stage 2): propagate up to the breakpoint on the
@@ -3738,25 +3863,22 @@ fn simulate_subject_forward<T: DualNumber>(
         // `breakpoints` is then always empty.
         if let Some(bp_time) = next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
             if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
-                propagate(&mut state, bp_time, &cl, &v, ka.as_ref())?;
+                propagate(&mut state, bp_time, &rates)?;
                 apply_due_series_breakpoints_map(
                     &mut breakpoints,
                     &mut categorical_breakpoints,
                     &mut active_covariates,
                     bp_time,
                 );
-                let (new_cl, new_v, new_ka) = recompute(&active_covariates)?;
-                cl = new_cl;
-                v = new_v;
-                ka = new_ka;
+                rates = OneCompartmentRates::new(recompute(&active_covariates)?);
                 continue;
             }
         }
         let Some(step) = scheduler.pop() else {
             break;
         };
-        propagate_to(&mut state, &step.time, &cl, &v, ka.as_ref())?;
-        let has_depot = ka.is_some();
+        propagate_to(&mut state, &step.time, &rates)?;
+        let has_depot = rates.ka.is_some();
         let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
             one_compartment_amounts(&state, has_depot)
         })?
@@ -3784,7 +3906,7 @@ fn simulate_subject_forward<T: DualNumber>(
             // pushed to the caller's probe sink instead of a `Prediction` — never scored, never
             // in a `SimulationReport`.
             EventKind::AnalysisProbe { side } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 if let Some(sink) = probes.as_mut() {
                     sink.push(derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
@@ -3819,7 +3941,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 })?;
             }
             EventKind::Observation { value } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -3839,7 +3961,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 ));
             }
             EventKind::CensoredObservation { lloq, uloq, .. } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -3861,7 +3983,7 @@ fn simulate_subject_forward<T: DualNumber>(
             EventKind::AggregateObservation {
                 value, lloq, uloq, ..
             } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -3881,7 +4003,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 ));
             }
             EventKind::MissingObservation => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -3901,7 +4023,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 ));
             }
             EventKind::ExcludedObservation { value, ref reason } => {
-                let ratio = state.central.divide(&v);
+                let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -10417,6 +10539,398 @@ mod tests {
                 .iter()
                 .any(|pass| pass.hessian[p + 1][p + 1] != 0.0 && pass.hessian[0][0] != 0.0));
         }
+    }
+
+    /// Every entry of every prediction a one-compartment pass returns, over each carrier the
+    /// kernel loop runs on: the value pass, the first-order pass, the second-order pass in both
+    /// coordinates over the fixed-width and the dynamic carrier, and the higher-order pass at
+    /// each grading policy (with its gradings and order, which a sum can change).
+    fn one_compartment_pass_bits(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Vec<(String, Vec<u64>)> {
+        use crate::carrier::CarrierChoice;
+        let solver = GenericOdeSolverPolicy::default();
+        let of = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        let mut out = Vec::new();
+        let values: Vec<f64> = simulate_subject(plan, subject, eta, solver)
+            .unwrap()
+            .iter()
+            .map(|prediction| prediction.prediction)
+            .collect();
+        out.push(("value".to_string(), of(&values)));
+        for sensitivity in simulate_subject_with_sensitivities(plan, subject, eta, solver).unwrap()
+        {
+            let entries: Vec<f64> = std::iter::once(sensitivity.prediction.prediction)
+                .chain(sensitivity.fixed_log_derivatives)
+                .chain(sensitivity.eta_derivatives)
+                .collect();
+            out.push(("first order".to_string(), of(&entries)));
+        }
+        for seeding in [SecondOrderSeeding::Eta, SecondOrderSeeding::Joint] {
+            for carrier in [CarrierChoice::ByWidth, CarrierChoice::Dynamic] {
+                for pass in kernel_dispatch(&plan.kernel)
+                    .second_order_pass(plan, subject, eta, seeding, solver, None, carrier)
+                    .unwrap()
+                {
+                    let entries: Vec<f64> = std::iter::once(pass.prediction.prediction)
+                        .chain(pass.gradient)
+                        .chain(pass.hessian.into_iter().flatten())
+                        .collect();
+                    out.push((
+                        format!("second order, {seeding:?}, {carrier:?}"),
+                        of(&entries),
+                    ));
+                }
+            }
+        }
+        let direction: Vec<f64> = (0..plan.fixed_parameter_ids.len())
+            .map(|i| 0.3 - 0.2 * i as f64)
+            .collect();
+        for (max_order, policy, direction) in [
+            (4, GradingPolicy::Dense, None),
+            (4, GradingPolicy::Hessian, None),
+            (3, GradingPolicy::Gradient, None),
+            (4, GradingPolicy::HessianVector, Some(direction.as_slice())),
+        ] {
+            for sensitivity in kernel_dispatch(&plan.kernel)
+                .simulate_subject_with_joint_derivatives_through_order_directed(
+                    plan, subject, eta, max_order, policy, direction, solver,
+                )
+                .unwrap()
+            {
+                let dual = sensitivity.dual;
+                let entries: Vec<f64> = std::iter::once(dual.value)
+                    .chain(dual.d1.iter().copied())
+                    .chain(dual.d2.as_flat_slice().iter().copied())
+                    .chain(dual.d3.as_packed_slice().iter().copied())
+                    .chain(dual.d4.as_packed_slice().iter().copied())
+                    .collect();
+                out.push((
+                    format!(
+                        "order {max_order}, {policy:?}: {:?} {:?} order {}",
+                        dual.d3.grading(),
+                        dual.d4.grading(),
+                        dual.max_order
+                    ),
+                    of(&entries),
+                ));
+            }
+        }
+        out
+    }
+
+    /// Issue #17: the one-compartment step forms its two rates once per parameter set, adds a
+    /// term it knows to be `+0.0` in every entry as that instead of computing it, and computes
+    /// the absorption decay once. Every pass over every carrier gives the bits of the step that
+    /// formed every rate and computed every term on every step (`reference_step`). The cases
+    /// reach each branch of the step: no infusion, an infusion running, one that has stopped, a
+    /// depot, the equal-rate series, a declared initial state, a dose resolved at execution and a
+    /// covariate that changes the rates mid-stream.
+    #[test]
+    fn the_step_gives_the_bits_of_the_step_that_computed_every_term() {
+        let infusion = |rate| EventKind::InfusionStart {
+            rate,
+            administration: DoseAdministration::Iv,
+        };
+        let stop = |rate| EventKind::InfusionStop {
+            rate,
+            administration: DoseAdministration::Iv,
+        };
+        let observe = |row, time| record(row, time, Some(0), EventKind::Observation { value: 1.0 });
+        let mut equal_rates = model(AdministrationRoute::ExtravascularFirstOrder);
+        equal_rates
+            .model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "Ka")
+            .unwrap()
+            .value = 0.2;
+        let equal_rates = equal_rates.model.compile().unwrap();
+        let oral = vec![
+            record(0, 0.0, None, EventKind::ExtravascularDose { amount: 100.0 }),
+            observe(1, 0.5),
+            observe(2, 3.0),
+            record(3, 12.0, None, EventKind::ExtravascularDose { amount: 80.0 }),
+            observe(4, 13.0),
+        ];
+        let mut cases: Vec<(String, ExecutableModelPlan, SubjectEvents, Vec<f64>)> = Vec::new();
+        let mut push =
+            |name: &str, plan: ExecutableModelPlan, records: &[EventRecord], eta: &[f64]| {
+                let subject = compile_events(records).unwrap().subjects[0].clone();
+                assert_eq!(eta.len(), plan.eta_dimension(), "{name}");
+                cases.push((name.to_string(), plan, subject, eta.to_vec()));
+            };
+        push(
+            "bolus",
+            model(AdministrationRoute::IvBolus),
+            &[
+                record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+                observe(1, 1.0),
+                observe(2, 4.0),
+                record(3, 12.0, None, EventKind::BolusDose { amount: 50.0 }),
+                observe(4, 13.0),
+            ],
+            &[0.1, -0.2],
+        );
+        push(
+            "infusion, running, stopped and started again",
+            model(AdministrationRoute::Infusion),
+            &[
+                record(0, 0.0, None, infusion(10.0)),
+                observe(1, 1.0),
+                observe(2, 2.0),
+                record(3, 2.0, Some(1), stop(10.0)),
+                observe(4, 3.0),
+                observe(5, 5.0),
+                record(6, 6.0, None, infusion(4.0)),
+                observe(7, 7.0),
+                record(8, 8.0, Some(1), stop(4.0)),
+                observe(9, 9.0),
+            ],
+            &[0.1, -0.2],
+        );
+        push(
+            "depot",
+            model(AdministrationRoute::ExtravascularFirstOrder),
+            &oral,
+            &[0.1, -0.2, 0.15],
+        );
+        push(
+            "depot, equal rates",
+            equal_rates.clone(),
+            &oral,
+            &[0.0, 0.0, 0.0],
+        );
+        push(
+            "depot, nearly equal rates",
+            equal_rates,
+            &oral,
+            &[0.02, -0.01, 0.03],
+        );
+        macro_rules! fixture {
+            ($model:literal, $events:literal) => {{
+                let plan = load_model_package(include_bytes!(concat!("../../../", $model)))
+                    .unwrap()
+                    .package
+                    .compile()
+                    .unwrap();
+                let population = mantra_data::compile_event_document(
+                    &mantra_data::load_event_document(include_bytes!(concat!(
+                        "../../../",
+                        $events
+                    )))
+                    .unwrap()
+                    .document,
+                )
+                .unwrap();
+                let plan =
+                    covariates::bind_series_backed_covariates(plan, &population.declarations)
+                        .unwrap();
+                let subject = population.subjects[0].clone();
+                let plan = covariates::bind_subject_covariates(&plan, &subject)
+                    .unwrap()
+                    .unwrap_or(plan);
+                let eta: Vec<f64> = (0..plan.eta_dimension())
+                    .map(|i| 0.07 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+                    .collect();
+                cases.push(($model.to_string(), plan, subject, eta));
+            }};
+        }
+        fixture!(
+            "fixtures/one_compartment_iv_initial_state.model.json",
+            "fixtures/one_compartment_iv_initial_state.events.json"
+        );
+        fixture!(
+            "fixtures/one_compartment_multi_route.model.json",
+            "fixtures/one_compartment_multi_route.events.json"
+        );
+        fixture!(
+            "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json",
+            "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json"
+        );
+        fixture!(
+            "validation/covariates_time_varying/fixtures/oracle_one_compartment_linear.model.json",
+            "validation/covariates_time_varying/fixtures/oracle_series.events.json"
+        );
+
+        let mut compared = 0usize;
+        for (name, plan, subject, eta) in &cases {
+            let production = one_compartment_pass_bits(plan, subject, eta);
+            let reference = reference_step::with(|| one_compartment_pass_bits(plan, subject, eta));
+            assert_eq!(production.len(), reference.len(), "{name}");
+            for (row, (production, reference)) in production.iter().zip(&reference).enumerate() {
+                assert_eq!(
+                    production, reference,
+                    "{name}, row {row} ({})",
+                    production.0
+                );
+            }
+            // Control: no pass is all zeros, which would agree whatever the step did.
+            let mut with_derivatives = std::collections::BTreeMap::new();
+            for (label, entries) in &production {
+                *with_derivatives.entry(label.as_str()).or_insert(false) |=
+                    entries[1..].iter().any(|entry| *entry != 0);
+            }
+            assert!(
+                with_derivatives.values().all(|any| *any),
+                "{name}: a pass with no nonzero entry holds the step to nothing: {with_derivatives:?}"
+            );
+            compared += production.len();
+        }
+        assert!(compared > 400, "only {compared} rows compared");
+    }
+
+    use mantra_model::SecondOrderDual;
+
+    /// The stored entries of a carrier, value first, for the step test below.
+    trait StepEntries: DualNumber {
+        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self;
+        fn entry_bits(&self) -> Vec<u64>;
+    }
+
+    impl StepEntries for ForwardValue {
+        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
+            ForwardValue {
+                value,
+                derivatives: derivatives.to_vec(),
+            }
+        }
+
+        fn entry_bits(&self) -> Vec<u64> {
+            std::iter::once(&self.value)
+                .chain(&self.derivatives)
+                .map(|entry| entry.to_bits())
+                .collect()
+        }
+    }
+
+    impl StepEntries for SecondOrderDual {
+        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
+            let mut out = SecondOrderDual::constant(value, derivatives.len());
+            out.gradient.copy_from_slice(derivatives);
+            out
+        }
+
+        fn entry_bits(&self) -> Vec<u64> {
+            std::iter::once(&self.value)
+                .chain(&self.gradient)
+                .chain(self.hessian.as_flat())
+                .map(|entry| entry.to_bits())
+                .collect()
+        }
+    }
+
+    impl<const N: usize> StepEntries for mantra_model::SecondOrderFixed<N> {
+        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
+            Self::from_dynamic(&SecondOrderDual::with_first_derivatives(value, derivatives))
+        }
+
+        fn entry_bits(&self) -> Vec<u64> {
+            self.to_dynamic().entry_bits()
+        }
+    }
+
+    impl StepEntries for HigherOrderDual {
+        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
+            let mut out = HigherOrderDual::constant(value, derivatives.len());
+            out.d1.copy_from_slice(derivatives);
+            out
+        }
+
+        fn entry_bits(&self) -> Vec<u64> {
+            std::iter::once(&self.value)
+                .chain(&self.d1)
+                .chain(self.d2.as_flat_slice())
+                .chain(self.d3.as_packed_slice())
+                .chain(self.d4.as_packed_slice())
+                .map(|entry| entry.to_bits())
+                .collect()
+        }
+    }
+
+    /// Issue #17: the sign of a zero. With no infusion running the step does not compute the
+    /// infusion term, and without a depot it does not build the zero absorption term; the step
+    /// that did added them, and adding `+0.0` turns a `-0.0` entry into `+0.0`. The passes of the
+    /// test above never hold a negative zero at that point, so a step that simply left the terms
+    /// out agrees with them. These states do: a coordinate no rate depends on, with a `-0.0`
+    /// derivative of the central amount, decays to `-0.0`.
+    #[test]
+    fn a_step_from_a_negative_zero_derivative_gives_the_reference_steps_positive_zero() {
+        fn check<T: StepEntries>(name: &str, product_keeps_negative_zero: bool) {
+            let negative_zero = (-0.0_f64).to_bits();
+            let mut left_out_would_differ = 0;
+            // Coordinates 0 and 2 move no rate and coordinate 1 moves all of them. Every choice
+            // of sign for the zero derivatives of the three parameters and the two amounts.
+            for signs in 0..32u32 {
+                let zero = |bit: u32| if signs >> bit & 1 == 1 { -0.0 } else { 0.0 };
+                let jet = |value: f64, slope: f64, bit: u32| {
+                    T::with_first_derivatives(value, &[zero(bit), slope, zero(bit)])
+                };
+                for depot in [false, true] {
+                    let rates = OneCompartmentRates::new((
+                        jet(2.0, 0.4, 0),
+                        jet(10.0, -0.7, 1),
+                        depot.then(|| jet(1.3, 0.2, 2)),
+                    ));
+                    let state = State {
+                        gut: jet(40.0, 3.0, 3),
+                        central: jet(5.0, 1.5, 4),
+                        infusion_rate: T::constant(0.0, 3),
+                        time: 0.0,
+                        dual_time: None,
+                    };
+                    let step = |state: &State<T>| {
+                        let mut state = state.clone();
+                        propagate(&mut state, 1.5, &rates).unwrap();
+                        (state.central.entry_bits(), state.gut.entry_bits())
+                    };
+                    let production = step(&state);
+                    let reference = reference_step::with(|| step(&state));
+                    assert_eq!(
+                        production, reference,
+                        "{name}, depot {depot}, signs {signs:05b}"
+                    );
+                    // What the step adds its terms to, and whether leaving the zero terms out
+                    // would have shown: without a depot the result is that amount plus zeros.
+                    let decayed = state
+                        .central
+                        .multiply(&dose_events::Elapsed::<T>::Fixed(1.5).decay(&rates.k));
+                    if !depot && decayed.entry_bits() != production.0 {
+                        assert!(decayed.entry_bits().contains(&negative_zero));
+                        assert!(!production.0.contains(&negative_zero));
+                        left_out_would_differ += 1;
+                    }
+                }
+            }
+            // Control: on a carrier whose product sums its terms from the first one, some of
+            // these states decay to a negative zero, and there a step that left the zero terms
+            // out would not give the reference's bits. The higher-order carrier's sums start
+            // from `+0.0`, so its product never returns a negative zero and the two coincide.
+            assert_eq!(
+                left_out_would_differ > 0,
+                product_keeps_negative_zero,
+                "{name}"
+            );
+        }
+        check::<ForwardValue>("ForwardValue", true);
+        check::<SecondOrderDual>("SecondOrderDual", true);
+        check::<mantra_model::SecondOrderFixed<3>>("SecondOrderFixed", true);
+        check::<HigherOrderDual>("HigherOrderDual", false);
+    }
+
+    /// The switch the two tests above rely on: in force inside `with`, not after it, and not after a
+    /// body that panicked (a failing assertion must not leave the reference in force for the
+    /// next test this thread runs).
+    #[test]
+    fn the_reference_step_is_switched_in_and_out() {
+        assert!(!reference_step::in_force());
+        reference_step::with(|| assert!(reference_step::in_force()));
+        assert!(!reference_step::in_force());
+        let unwound = std::panic::catch_unwind(|| reference_step::with(|| panic!("inside")));
+        assert!(unwound.is_err());
+        assert!(!reference_step::in_force());
     }
 
     #[test]

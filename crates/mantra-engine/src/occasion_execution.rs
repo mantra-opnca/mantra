@@ -355,7 +355,11 @@ per occasion group, not per (occasion, period) pair"
                     individual.absorption_rate,
                 ))
             };
-            let (mut cl, mut v, mut ka) = seed(active_group, active_period_group, &covariates)?;
+            let mut rates = crate::OneCompartmentRates::new(seed(
+                active_group,
+                active_period_group,
+                &covariates,
+            )?);
             // A baseline is (re)evaluated with the *active* group's kappa: here for the first
             // record's group, and again at every reset below (issue #105).
             let initial = model.initial_state_with_kappa_and_period_and_group_value(
@@ -374,9 +378,13 @@ per occasion group, not per (occasion, period) pair"
             let mut predictions = Vec::new();
             loop {
                 if let Some(at) = covariates.due(feed.peek_time()) {
-                    propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, at, &rates)?;
                     covariates.advance(at);
-                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                    rates = crate::OneCompartmentRates::new(seed(
+                        active_group,
+                        active_period_group,
+                        &covariates,
+                    )?);
                     continue;
                 }
                 let Some((step, group)) = feed.pop()? else {
@@ -388,13 +396,17 @@ per occasion group, not per (occasion, period) pair"
                     // period) pair: integrate it under that pair's parameters before reseeding
                     // (issue #81 Stage 2a phase 3b's combined reseed rule — see
                     // `OccasionFeed::pop`'s own doc comment).
-                    propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, step.time.value, &rates)?;
                     active_group = group;
                     active_period_group = period_group;
-                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                    rates = crate::OneCompartmentRates::new(seed(
+                        active_group,
+                        active_period_group,
+                        &covariates,
+                    )?);
                 }
-                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
-                let has_depot = ka.is_some();
+                propagate(&mut state, step.time.value, &rates)?;
+                let has_depot = rates.ka.is_some();
                 let Some(slot) =
                     feed.settle(group, &contexts, step.slot, &step.time, &mut || {
                         crate::one_compartment_amounts(&state, has_depot)
@@ -421,7 +433,7 @@ per occasion group, not per (occasion, period) pair"
                     }
                     EventKind::AnalysisProbe { side } => {
                         if let Some(sink) = probes.as_mut() {
-                            let ratio = state.central.divide(&v);
+                            let ratio = state.central.divide(&rates.v);
                             sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                                 time: record.time,
                                 amounts: None,
@@ -469,7 +481,7 @@ per occasion group, not per (occasion, period) pair"
                             time: record.time,
                             source_row: record.source_row,
                             endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                            prediction: state.central.divide(&v).value(),
+                            prediction: state.central.divide(&rates.v).value(),
                             record_state: PredictionRecordState::Observed,
                             observation: Some(*value),
                             lloq: None,
@@ -485,7 +497,7 @@ per occasion group, not per (occasion, period) pair"
                             time: record.time,
                             source_row: record.source_row,
                             endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                            prediction: state.central.divide(&v).value(),
+                            prediction: state.central.divide(&rates.v).value(),
                             record_state: PredictionRecordState::Censored,
                             observation: None,
                             lloq: *lloq,
@@ -503,7 +515,7 @@ per occasion group, not per (occasion, period) pair"
                             time: record.time,
                             source_row: record.source_row,
                             endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                            prediction: state.central.divide(&v).value(),
+                            prediction: state.central.divide(&rates.v).value(),
                             record_state: PredictionRecordState::Aggregate,
                             observation: *value,
                             lloq: *lloq,
@@ -519,7 +531,7 @@ per occasion group, not per (occasion, period) pair"
                             time: record.time,
                             source_row: record.source_row,
                             endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                            prediction: state.central.divide(&v).value(),
+                            prediction: state.central.divide(&rates.v).value(),
                             record_state: PredictionRecordState::Missing,
                             observation: None,
                             lloq: None,
@@ -535,7 +547,7 @@ per occasion group, not per (occasion, period) pair"
                             time: record.time,
                             source_row: record.source_row,
                             endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                            prediction: state.central.divide(&v).value(),
+                            prediction: state.central.divide(&rates.v).value(),
                             record_state: PredictionRecordState::Excluded,
                             observation: *value,
                             lloq: None,
@@ -1417,7 +1429,8 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
         }
         let mut active_group = feed.first_group()?;
         let mut active_period_group = feed.first_period_group()?;
-        let (mut cl, mut v, mut ka) = seed(active_group, active_period_group, &covariates)?;
+        let mut rates =
+            crate::OneCompartmentRates::new(seed(active_group, active_period_group, &covariates)?);
         let initial = baseline(active_group, active_period_group)?;
         let mut state = State {
             gut: initial_state::amount_or_zero(&initial, 1, width),
@@ -1488,9 +1501,13 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
         };
         loop {
             if let Some(at) = covariates.due(feed.peek_time()) {
-                propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                propagate(&mut state, at, &rates)?;
                 covariates.advance(at);
-                (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                rates = crate::OneCompartmentRates::new(seed(
+                    active_group,
+                    active_period_group,
+                    &covariates,
+                )?);
                 continue;
             }
             let Some((step, group)) = feed.pop()? else {
@@ -1508,7 +1525,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 // window shifts on a period-only switch exactly like the kappa window's own
                 // mechanism, but resets to a single fresh block on an occasion switch, since a
                 // period group never spans two occasions (issue #81 Stage 2a phase 7).
-                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                propagate(&mut state, step.time.value, &rates)?;
                 carry_over.observe([&state.gut, &state.central]);
                 let occasion_changed = group != active_group;
                 if let Some(live) = &mut live {
@@ -1555,10 +1572,14 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 }
                 active_group = group;
                 active_period_group = period_group;
-                (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                rates = crate::OneCompartmentRates::new(seed(
+                    active_group,
+                    active_period_group,
+                    &covariates,
+                )?);
             }
-            propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
-            let has_depot = ka.is_some();
+            propagate(&mut state, step.time.value, &rates)?;
+            let has_depot = rates.ka.is_some();
             let Some(slot) = feed.settle(group, &contexts, step.slot, &step.time, &mut || {
                 crate::one_compartment_amounts(&state, has_depot)
             })?
@@ -1584,7 +1605,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 }
                 EventKind::AnalysisProbe { side } => {
                     if let Some(sink) = probes.as_mut() {
-                        let ratio = state.central.divide(&v);
+                        let ratio = state.central.divide(&rates.v);
                         sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                             time: record.time,
                             amounts: None,
@@ -1622,7 +1643,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     )?;
                 }
                 EventKind::Observation { value } => {
-                    let ratio = state.central.divide(&v);
+                    let ratio = state.central.divide(&rates.v);
                     push(
                         &mut sensitivities,
                         &live,
@@ -1637,7 +1658,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     )?;
                 }
                 EventKind::CensoredObservation { lloq, uloq, .. } => {
-                    let ratio = state.central.divide(&v);
+                    let ratio = state.central.divide(&rates.v);
                     push(
                         &mut sensitivities,
                         &live,
@@ -1654,7 +1675,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 EventKind::AggregateObservation {
                     value, lloq, uloq, ..
                 } => {
-                    let ratio = state.central.divide(&v);
+                    let ratio = state.central.divide(&rates.v);
                     push(
                         &mut sensitivities,
                         &live,
@@ -1669,7 +1690,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     )?;
                 }
                 EventKind::MissingObservation => {
-                    let ratio = state.central.divide(&v);
+                    let ratio = state.central.divide(&rates.v);
                     push(
                         &mut sensitivities,
                         &live,
@@ -1684,7 +1705,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     )?;
                 }
                 EventKind::ExcludedObservation { value, reason } => {
-                    let ratio = state.central.divide(&v);
+                    let ratio = state.central.divide(&rates.v);
                     push(
                         &mut sensitivities,
                         &live,
@@ -2676,7 +2697,7 @@ fn occasion_aware_directed_third_order_pass(
             })?;
             let mut feed = OccasionFeed::<HigherOrderDual>::new(model, &stream, subject, schedule)?;
             let mut active_group = feed.first_group()?;
-            let (mut cl, mut v, mut ka) = seed(active_group, &covariates)?;
+            let mut rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);
             let initial = baseline(active_group)?;
             let amount_at = |initial: &[Option<HigherOrderDual>], index: usize| {
                 initial
@@ -2695,21 +2716,21 @@ fn occasion_aware_directed_third_order_pass(
             let mut sensitivities = Vec::new();
             loop {
                 if let Some(at) = covariates.due(feed.peek_time()) {
-                    propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, at, &rates)?;
                     covariates.advance(at);
-                    (cl, v, ka) = seed(active_group, &covariates)?;
+                    rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);
                     continue;
                 }
                 let Some((step, group)) = feed.pop()? else {
                     break;
                 };
                 if group != active_group {
-                    propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, step.time.value, &rates)?;
                     active_group = group;
-                    (cl, v, ka) = seed(active_group, &covariates)?;
+                    rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);
                 }
-                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
-                let has_depot = ka.is_some();
+                propagate(&mut state, step.time.value, &rates)?;
+                let has_depot = rates.ka.is_some();
                 let Some(slot) =
                     feed.settle(group, &contexts, step.slot, &step.time, &mut || {
                         crate::one_compartment_amounts(&state, has_depot)
@@ -2764,7 +2785,7 @@ fn occasion_aware_directed_third_order_pass(
                         )?;
                     }
                     EventKind::Observation { value } => {
-                        let ratio = state.central.divide(&v);
+                        let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
                                 subject: subject.subject.clone(),
@@ -2784,7 +2805,7 @@ fn occasion_aware_directed_third_order_pass(
                         });
                     }
                     EventKind::CensoredObservation { lloq, uloq, .. } => {
-                        let ratio = state.central.divide(&v);
+                        let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
                                 subject: subject.subject.clone(),
@@ -2806,7 +2827,7 @@ fn occasion_aware_directed_third_order_pass(
                     EventKind::AggregateObservation {
                         value, lloq, uloq, ..
                     } => {
-                        let ratio = state.central.divide(&v);
+                        let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
                                 subject: subject.subject.clone(),
@@ -2826,7 +2847,7 @@ fn occasion_aware_directed_third_order_pass(
                         });
                     }
                     EventKind::MissingObservation => {
-                        let ratio = state.central.divide(&v);
+                        let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
                                 subject: subject.subject.clone(),
@@ -2846,7 +2867,7 @@ fn occasion_aware_directed_third_order_pass(
                         });
                     }
                     EventKind::ExcludedObservation { value, reason } => {
-                        let ratio = state.central.divide(&v);
+                        let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
                                 subject: subject.subject.clone(),
@@ -7854,5 +7875,139 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                 ("one-compartment, period block and group vector", true, 10),
             ]
         );
+    }
+
+    /// Issue #17: the three one-compartment occasion loops (value, second order, directed third
+    /// order) take the same step as the plain loop, so they are held to the same reference: the
+    /// step that computed every term (`crate::reference_step`), from the states these loops
+    /// reach: amounts reseeded at a switch, seeds embedded at the subject's width, and
+    /// derivative blocks moved or dropped by a truncated scope. That a rate set is rebuilt at
+    /// every switch is not what this compares (both steps read the rates the loop holds); the
+    /// finite-difference tests of these passes and the gate against the earlier build hold that.
+    #[test]
+    fn occasion_passes_give_the_bits_of_the_step_that_computed_every_term() {
+        use crate::carrier::CarrierChoice;
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let analytical = crate::iov_test_support::Kernel::Analytical;
+        let of = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        let cases = [
+            (
+                "per-occasion baseline and resets",
+                baseline_iov_plan(),
+                baseline_iov_subject(),
+                baseline_iov_latent(),
+                Vec::new(),
+            ),
+            (
+                "period block",
+                period_iov_plan(4.0, analytical),
+                period_iov_subject(),
+                period_iov_latent(),
+                Vec::new(),
+            ),
+            (
+                "period block and group vector",
+                group_period_iov_plan(4.0, analytical),
+                period_iov_subject(),
+                period_iov_latent(),
+                group_period_iov_group(),
+            ),
+        ];
+        let mut compared = 0usize;
+        for (name, plan, subject, latent, group) in &cases {
+            let schedule =
+                build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject)
+                    .unwrap();
+            let period_schedule = plan.period_block.as_ref().map(|block| {
+                build_subject_period_schedule(&schedule, &block.rule, subject).unwrap()
+            });
+            let p = plan.fixed_parameter_ids.len();
+            let mut scopes = vec![(DerivativeScope::Full, 0), (DerivativeScope::Full, p)];
+            if group.is_empty() {
+                for lookahead in [0, 1] {
+                    scopes.push((
+                        DerivativeScope::Truncated {
+                            lookahead,
+                            period_lookahead: 0,
+                        },
+                        0,
+                    ));
+                }
+            }
+            let passes = || -> Vec<Vec<u64>> {
+                let mut out = Vec::new();
+                let values: Vec<f64> = simulate_subject_occasion_aware_with_period_and_group(
+                    plan,
+                    subject,
+                    &schedule,
+                    period_schedule.as_ref(),
+                    latent,
+                    group,
+                    solver,
+                )
+                .unwrap()
+                .iter()
+                .map(|prediction| prediction.prediction)
+                .collect();
+                out.push(of(&values));
+                for (scope, fixed_dim) in &scopes {
+                    let pass = occasion_aware_second_order_pass_over(
+                        plan,
+                        subject,
+                        &schedule,
+                        period_schedule.as_ref(),
+                        latent,
+                        group,
+                        solver,
+                        *scope,
+                        *fixed_dim,
+                        None,
+                        CarrierChoice::ByWidth,
+                    )
+                    .unwrap();
+                    for record in &pass.records {
+                        out.push(of(&[record.dual.value]));
+                        out.push(of(&record.dual.gradient));
+                        out.push(of(record.dual.hessian.as_flat()));
+                    }
+                    out.push(of(&pass.dropped_carry_over_sensitivity));
+                }
+                if period_schedule.is_none() && group.is_empty() {
+                    let direction: Vec<f64> =
+                        (0..latent.len()).map(|i| 0.2 - 0.1 * i as f64).collect();
+                    for sensitivity in occasion_aware_directed_third_order_pass(
+                        plan,
+                        subject,
+                        &schedule,
+                        latent,
+                        Some(&vec![0.3; p]),
+                        &direction,
+                        3,
+                        GradingPolicy::HessianVector,
+                        GradingPolicy::HessianVector,
+                    )
+                    .unwrap()
+                    {
+                        let dual = sensitivity.dual;
+                        out.push(of(&[dual.value]));
+                        out.push(of(&dual.d1));
+                        out.push(of(dual.d2.as_flat_slice()));
+                        out.push(of(dual.d3.as_packed_slice()));
+                    }
+                }
+                out
+            };
+            let production = passes();
+            let reference = crate::reference_step::with(passes);
+            assert_eq!(production, reference, "{name}");
+            assert!(
+                production
+                    .iter()
+                    .any(|row| row.len() > 1 && row.iter().any(|bits| *bits != 0)),
+                "{name}"
+            );
+            compared += production.len();
+        }
+        assert!(compared > 150, "only {compared} rows compared");
     }
 }

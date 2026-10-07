@@ -367,6 +367,28 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
         self.value += c;
         self
     }
+
+    fn is_positive_zero(&self) -> bool {
+        crate::is_positive_zero(self.value)
+            && self.gradient.iter().copied().all(crate::is_positive_zero)
+            && self
+                .hessian
+                .iter()
+                .flatten()
+                .copied()
+                .all(crate::is_positive_zero)
+    }
+
+    fn add_positive_zero_owned(mut self) -> Self {
+        self.value += 0.0;
+        for entry in &mut self.gradient {
+            *entry += 0.0;
+        }
+        for entry in self.hessian.iter_mut().flatten() {
+            *entry += 0.0;
+        }
+        self
+    }
 }
 
 /// `[sin x, cos x]` with each call kept apart. [`crate::sin_outer`] computes both in one function, and on a platform whose libm has a
@@ -685,6 +707,23 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     // A constant's derivatives are zero, so only the value moves (as in `ForwardValue`).
     fn add_scalar_owned(mut self, c: f64) -> Self {
         self.value += c;
+        self
+    }
+
+    fn is_positive_zero(&self) -> bool {
+        crate::is_positive_zero(self.value)
+            && self
+                .derivatives
+                .iter()
+                .copied()
+                .all(crate::is_positive_zero)
+    }
+
+    fn add_positive_zero_owned(mut self) -> Self {
+        self.value += 0.0;
+        for derivative in &mut self.derivatives {
+            *derivative += 0.0;
+        }
         self
     }
 }

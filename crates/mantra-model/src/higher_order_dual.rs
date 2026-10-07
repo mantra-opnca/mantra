@@ -1218,6 +1218,37 @@ impl DualNumber for HigherOrderDual {
         self.value += c;
         self
     }
+
+    fn is_positive_zero(&self) -> bool {
+        crate::is_positive_zero(self.value)
+            && [
+                self.d1.as_slice(),
+                self.d2.as_flat_slice(),
+                self.d3.as_packed_slice(),
+                self.d4.as_packed_slice(),
+            ]
+            .into_iter()
+            .flatten()
+            .copied()
+            .all(crate::is_positive_zero)
+    }
+
+    // The sum with a zero constant keeps this value's gradings and order (a constant is dense
+    // and of full order, and `combine_owned` takes the other operand's shape then), so only the
+    // stored entries move.
+    fn add_positive_zero_owned(mut self) -> Self {
+        self.value += 0.0;
+        for entry in self
+            .d1
+            .iter_mut()
+            .chain(self.d2.as_flat_mut_slice())
+            .chain(self.d3.as_packed_mut_slice())
+            .chain(self.d4.as_packed_mut_slice())
+        {
+            *entry += 0.0;
+        }
+        self
+    }
 }
 
 #[cfg(test)]
