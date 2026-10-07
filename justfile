@@ -167,8 +167,9 @@ execution-prepared-timing baseline:
 # its own: `just execution-step-timing <commit-before> jet_sum` (the sum plan of the higher-order
 # derivative tensors), `... record_entries` (an operator's numbers apart from its report),
 # `... fixed_carrier` (closed-form second-order passes over the fixed-width carrier),
-# `... occasion_carrier` (the occasion, lumped and held-zero passes through the same choice) or
-# `... kernel_step` (the one-compartment step forming each rate once). Writes
+# `... occasion_carrier` (the occasion, lumped and held-zero passes through the same choice),
+# `... kernel_step` (the one-compartment step forming each rate once) or `... mammillary_step` (the
+# mammillary step keeping its spectral decomposition). Writes
 # validation/execution/reports/execution_<step>_timing.json. On demand (~10 min); needs an otherwise idle
 # machine.
 execution-step-timing baseline step:

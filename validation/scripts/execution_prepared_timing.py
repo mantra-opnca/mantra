@@ -36,6 +36,7 @@ LARGE = "validation/large_scale/fixtures"
 GEOMETRIC = "validation/geometric_uncertainty/fixtures"
 OCCASION = "validation/iov_lumped_eta/fixtures"
 NESTED = "validation/nested_random_effects/fixtures"
+SCALING = "validation/optimizer_scaling/fixtures"
 
 # name -> (what the model binds per subject, arguments, thread requests, repetitions).
 CASES = {
@@ -80,6 +81,18 @@ CASES = {
         ["fit", f"{GEOMETRIC}/positive_initial.model.json", f"{GEOMETRIC}/population.events.json",
          "--no-uncertainty"],
         [None, 1, 8], 7),
+    "fit, two compartments, 16 subjects": (
+        "nothing",
+        ["fit", f"{SCALING}/tier4_2cmt_mammillary_initial.model.json",
+         f"{SCALING}/tier4_2cmt_mammillary.events.json", "--no-uncertainty",
+         "--max-iterations", "10"],
+        [None, 1, 8], 5),
+    "fit, three compartments, 16 subjects": (
+        "nothing",
+        ["fit", f"{SCALING}/tier5_3cmt_mammillary_initial.model.json",
+         f"{SCALING}/tier5_3cmt_mammillary.events.json", "--no-uncertainty",
+         "--max-iterations", "10"],
+        [None, 1, 8], 5),
     "fit, no covariate, 300 subjects": (
         "nothing",
         ["fit", f"{LARGE}/sparse_multidose_study_initial.model.json",

@@ -33,6 +33,9 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_kernel_step_timing.json    `just execution-step-timing <rev> kernel_step` (against the
                                        commit before the one-compartment step stopped repeating
                                        its rates and computing terms it knows)
+  execution_mammillary_step_timing.json  `just execution-step-timing <rev> mammillary_step`
+                                       (against the commit before the mammillary step kept its
+                                       spectral decomposition and left its zero-rate terms out)
   execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
                                        change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -857,6 +860,11 @@ def main():
         figure_name="execution_kernel_step_timing.svg",
         title="The one-compartment step: wall time against the commit before",
         recipe="just execution-step-timing <rev> kernel_step")
+    blocks["mammillary-step-timing"] = prepared_timing_block(
+        load(reports, "execution_mammillary_step_timing.json"), assets,
+        figure_name="execution_mammillary_step_timing.svg",
+        title="The mammillary step: wall time against the commit before",
+        recipe="just execution-step-timing <rev> mammillary_step")
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,

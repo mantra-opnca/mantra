@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `e0e08d05da`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `7c5fe6da33`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1312,7 +1312,104 @@ How to read it:
   share of those fits the step is was not examined.
 - **Only this kernel.** The other closed-form kernels have steps of their own. The
   `mammillary_linear` step forms a spectral decomposition of its parameters on every step and
-  at every observation, which is the same repeat at a larger price; it is not changed here.
+  at every observation, which is the same repeat at a larger price; the next subsection takes
+  it.
+
+### The mammillary step: one decomposition per parameter set
+
+A mammillary disposition is propagated through the eigenvalues and projectors of its rate matrix.
+Both depend on the parameters alone, and forming them is the costly part of the kernel: roots of
+the characteristic polynomial (trigonometric for three compartments) and, for each root, a
+projector built as a product of matrices, all in the carrier of the pass.
+
+- **What was repeated.** The decomposition was formed on every propagation step, again at every
+  observation of an absorption model, and again for every dose of one that reads the amounts
+  before it. Inside a
+  step, each depot's convolution with a mode was formed once per row of that mode's projector,
+  though it does not depend on the row.
+- **What was computed with nothing in it.** With no infusion running, the infusion term was two
+  products per mode and row, of zeros; with a depot whose zero-order input is not running, so
+  was its forcing term.
+- **What changed.** The parameters and their decomposition are one value (`Disposition`), which
+  the loop replaces where it used to reassign the parameters, and which forms the decomposition
+  on first use and keeps it. A depot's convolution is formed once per mode. A term whose rate
+  is zero is left out.
+
+Why the result cannot move:
+
+- **A decomposition kept is the one formed each time**: the same function of the same
+  parameters, and the loop holds no parameters outside the value that keeps it.
+- **It still fails where it failed.** Forming the decomposition returns an error for some
+  parameters (a square root of a negative number, for instance). It is
+  formed on first use, not when the parameters are set, so a pass that never propagated under
+  a parameter set still does not see its error.
+- **A term left out here is exactly a term added.** Unlike the one-compartment step, this one
+  need not add a positive zero. The amount a term is added to starts from the zero constant, a
+  sum with `+0.0` in it is `-0.0` only if every other addend is, so the amount is never `-0.0`;
+  and a zero of either sign added to a value that is not `-0.0` returns that value. The terms
+  left out are zeros of both signs (a projector entry is negative for one of the modes), which
+  is why the argument is needed.
+- **Where a factor of the term is not finite, the term is computed**, for the reason given
+  above.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A pass forms one decomposition per parameter set: one with fixed parameters, one more per covariate breakpoint, one per occasion | `mantra-engine`: `a_pass_forms_one_spectral_decomposition_per_parameter_set` (8, 8, 99 and 6 records give 1, 1, 2 and 3) | a count per record is what forming it on every step gives, and a count of one where the parameters change is what never forming it again gives; both fail |
+| Every mammillary pass gives the bits of the step that formed each convolution for each row and computed every term: value, first order, second order over both carriers, fourth order at each grading | `mantra-engine`: `the_mammillary_step_gives_the_bits_of_the_step_that_computed_every_term` (one to three peripheral compartments; an infusion running, stopped and started again; depots with first-order and zero-order input; several routes; absorption models; a covariate that changes the disposition mid-stream; the occasion loop) | every pass of every case has a nonzero derivative entry |
+| From states built to make negative zeros, the step gives the reference step's bits for all 64 sign patterns of the zero derivatives, with and without a depot | `mantra-engine`: `a_mammillary_step_from_negative_zero_derivatives_gives_the_reference_steps_bits` | the terms left out are shown to be zeros, and to hold a negative zero in some of them, on every carrier |
+| With an infinite entry in a projector, the step computes the term and gives the reference step's result | `mantra-engine`: `a_mammillary_step_with_an_entry_that_is_not_finite_computes_its_zero_rate_terms` | the reference's amount holds a NaN there; with the projector entry not checked the test fails. The same check on the convolution has no test of its own |
+
+<!-- generated:mammillary-step-timing:begin -->
+Baseline `7c5fe6da33` against a dirty working tree on `7c5fe6da33`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.057 | 0.060 | 0.96x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.105 | 0.106 | 0.99x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.050 | 0.050 | 1.00x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.046 | 0.046 | 1.00x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.067 | 0.064 | 1.04x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.113 | 0.115 | 0.99x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.051 | 0.052 | 0.99x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.108 | 0.109 | 0.99x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.285 | 0.285 | 1.00x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.098 | 0.098 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.090 | 0.092 | 0.98x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.280 | 0.280 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.089 | 0.088 | 1.01x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.105 | 0.105 | 1.01x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.179 | 0.180 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.105 | 0.107 | 0.98x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.100 | 0.101 | 0.99x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.130 | 0.130 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.136 | 0.136 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.123 | 0.123 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.030 | 0.030 | 0.98x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.045 | 0.046 | 0.99x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.027 | 0.027 | 0.99x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.049 | 0.047 | 1.04x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.123 | 0.123 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.042 | 0.041 | 1.02x | identical |
+| fit, two compartments, 16 subjects | nothing | ambient | 0.184 | 0.127 | 1.45x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0.685 | 0.415 | 1.65x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0.173 | 0.112 | 1.54x | identical |
+| fit, three compartments, 16 subjects | nothing | ambient | 0.851 | 0.328 | 2.60x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 5.395 | 1.983 | 2.72x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0.865 | 0.331 | 2.61x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 1.003 | 1.018 | 0.99x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 7.644 | 7.624 | 1.00x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.315 | 1.302 | 1.01x | identical |
+<!-- generated:mammillary-step-timing:end -->
+
+![Wall time of fits before and after the mammillary step](assets/execution_mammillary_step_timing.svg)
+
+How to read it:
+
+- **The three-compartment fit is 2.6x to 2.7x faster and the two-compartment fit 1.45x to
+  1.65x**, at one thread, at eight and on every core, and both write identical output. The
+  gain grows with the number of compartments because the decomposition does.
+- **The other rows are fits of other kernels**, which this step does not change: they are its
+  control.
 
 ## Regenerating
 

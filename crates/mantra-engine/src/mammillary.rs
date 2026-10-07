@@ -1160,14 +1160,11 @@ fn pre_dose_amounts<T: DualNumber>(
     state: &MammillaryState<T>,
     doses: &[ResolvedDose<T>],
     time: f64,
-    central_clearance: &T,
-    central_volume: &T,
-    peripherals: &[(T, T)],
+    disposition: &Disposition<T>,
     compartment_names: &[String],
 ) -> Result<std::collections::BTreeMap<mantra_model::SemanticId, T>> {
-    let dimension = central_clearance.dimension();
-    let (eigenvalues, projectors) =
-        mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
+    let dimension = disposition.central_clearance.dimension();
+    let (eigenvalues, projectors) = disposition.spectral()?;
     let mut amounts = std::collections::BTreeMap::new();
     for (row, name) in compartment_names
         .iter()
@@ -1179,8 +1176,8 @@ fn pre_dose_amounts<T: DualNumber>(
             amount = amount.add(&absorption_response(
                 dose,
                 time,
-                &eigenvalues,
-                &projectors,
+                eigenvalues,
+                projectors,
                 row,
             )?);
         }
@@ -1203,25 +1200,22 @@ fn concentration_with_absorption<T: DualNumber>(
     absorption: Option<&AbsorptionModel>,
     histories: &[ResolvedDose<T>],
     time: f64,
-    central_clearance: &T,
-    central_volume: &T,
-    peripherals: &[(T, T)],
+    disposition: &Disposition<T>,
 ) -> Result<T> {
     let mut central = state.compartments[0].clone();
     if absorption.is_some() {
-        let (eigenvalues, projectors) =
-            mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
+        let (eigenvalues, projectors) = disposition.spectral()?;
         for dose in histories {
             central = central.add(&absorption_response(
                 dose,
                 time,
-                &eigenvalues,
-                &projectors,
+                eigenvalues,
+                projectors,
                 0,
             )?);
         }
     }
-    Ok(central.divide(central_volume))
+    Ok(central.divide(&disposition.central_volume))
 }
 
 fn identity<T: DualNumber>(size: usize, dimension: usize) -> Matrix<T> {
@@ -1590,33 +1584,112 @@ pub(crate) fn mammillary_spectral_decomposition<T: DualNumber>(
     Ok((e, p))
 }
 
+/// The disposition parameters of a mammillary kernel with their spectral decomposition.
+///
+/// The eigenvalues and projectors depend on the parameters alone, and a loop takes many steps
+/// and reads many observations between two changes of them (a covariate breakpoint, an occasion
+/// or period switch). They are formed on first use and kept, by the function a step used to
+/// call every time, so a step reads the values it used to compute (issue #17). On first use
+/// rather than on construction: the decomposition can fail, and it fails where it used to, for
+/// the caller that used to see it.
+pub(crate) struct Disposition<T: DualNumber> {
+    pub central_clearance: T,
+    pub central_volume: T,
+    pub peripherals: Vec<(T, T)>,
+    spectral: std::cell::OnceCell<(Vec<T>, Vec<Matrix<T>>)>,
+}
+
+impl<T: DualNumber> Disposition<T> {
+    pub(crate) fn new(central_clearance: T, central_volume: T, peripherals: Vec<(T, T)>) -> Self {
+        Self {
+            central_clearance,
+            central_volume,
+            peripherals,
+            spectral: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// `(eigenvalues, projectors)` of these parameters' rate matrix.
+    pub(crate) fn spectral(&self) -> Result<&(Vec<T>, Vec<Matrix<T>>)> {
+        if let Some(spectral) = self.spectral.get() {
+            return Ok(spectral);
+        }
+        #[cfg(test)]
+        spectral_count::record();
+        let spectral = mammillary_spectral_decomposition(
+            &self.central_clearance,
+            &self.central_volume,
+            &self.peripherals,
+        )?;
+        Ok(self.spectral.get_or_init(|| spectral))
+    }
+}
+
+/// How many spectral decompositions this thread has formed, for the test that a pass forms one
+/// per parameter set and not one per step.
+#[cfg(test)]
+pub(crate) mod spectral_count {
+    use std::cell::Cell;
+
+    thread_local! {
+        static FORMED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub(super) fn record() {
+        FORMED.with(|formed| formed.set(formed.get() + 1));
+    }
+
+    /// The decompositions `body` formed on this thread.
+    pub(crate) fn during<R>(body: impl FnOnce() -> R) -> (R, usize) {
+        let before = FORMED.with(Cell::get);
+        let out = body();
+        (out, FORMED.with(Cell::get) - before)
+    }
+}
+
 #[cfg(test)]
 fn propagate<T: DualNumber>(
     state: &mut MammillaryState<T>,
     target: f64,
-    central_clearance: &T,
-    central_volume: &T,
-    peripherals: &[(T, T)],
+    disposition: &Disposition<T>,
     depots: &[DepotSpec<T>],
 ) -> Result<()> {
     propagate_to(
         state,
         &crate::dose_events::EventTime::fixed(target),
-        central_clearance,
-        central_volume,
-        peripherals,
+        disposition,
         depots,
     )
 }
 
+/// Advances `state` to `target` under `disposition`.
+///
+/// Three things the step used to do on every call are not done where they are known (issue
+/// #17), each with the bits of doing it:
+///
+/// - **A convolution per row.** A depot's convolution with a mode, and its difference from the
+///   constant-input one, depend on the mode and the depot, not on the row of the projector they
+///   then multiply. They are formed once per mode and depot.
+/// - **The infusion term with no infusion running**, and **a depot's forcing term with no
+///   zero-order input running.** The rate is `+0.0` in every entry, so every entry of the term
+///   is a zero, provided the projector entry and the convolution it multiplies are finite (a
+///   zero times an infinity is a NaN). The amount the term is added to is never `-0.0`: it
+///   starts from the zero constant, and a sum with `+0.0` in it is `-0.0` only if every other
+///   addend is. Adding a zero of either sign to a value that is not `-0.0` returns that value,
+///   so the term is left out.
+///
+/// `the_mammillary_step_gives_the_bits_of_the_step_that_computed_every_term` holds the step to
+/// the one that computed everything (`reference_step`), on every carrier.
 fn propagate_to<T: DualNumber>(
     state: &mut MammillaryState<T>,
     target: &crate::dose_events::EventTime<T>,
-    central_clearance: &T,
-    central_volume: &T,
-    peripherals: &[(T, T)],
+    disposition: &Disposition<T>,
     depots: &[DepotSpec<T>],
 ) -> Result<()> {
+    #[cfg(test)]
+    if crate::reference_step::in_force() {
+        return reference_step::propagate_to(state, target, disposition, depots);
+    }
     let from = crate::dose_events::EventTime {
         value: state.time,
         dual: state.dual_time.clone(),
@@ -1625,15 +1698,34 @@ fn propagate_to<T: DualNumber>(
     if elapsed.is_exactly_zero() {
         return Ok(());
     }
-    let dimension = central_clearance.dimension();
-    let size = peripherals.len() + 1;
-    let (eigenvalues, projectors) =
-        mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
+    let dimension = disposition.central_clearance.dimension();
+    let size = disposition.peripherals.len() + 1;
+    let (eigenvalues, projectors) = disposition.spectral()?;
     let zero = T::constant(0.0, dimension);
     let mut new_state = vec![zero.clone(); size];
+    let no_infusion = state.infusion_rate.is_positive_zero();
+    let no_forcing: Vec<bool> = state
+        .depot_forcing_rate
+        .iter()
+        .map(T::is_positive_zero)
+        .collect();
     for (lambda, projector) in eigenvalues.iter().zip(projectors.iter()) {
         let exp_lambda_dt = elapsed.grow(lambda);
         let infusion_convolution = segment_convolution(lambda, &zero, &elapsed, &exp_lambda_dt);
+        let infusion_term_is_zero = no_infusion && infusion_convolution.is_finite();
+        // Per depot: its convolution with this mode, the difference the forcing term multiplies,
+        // and whether that term is a zero.
+        let depot_modes: Vec<(T, T, bool)> = depots
+            .iter()
+            .enumerate()
+            .map(|(i, depot)| {
+                let depot_convolution =
+                    segment_convolution(lambda, &depot.rate_constant, &elapsed, &exp_lambda_dt);
+                let forcing_diff = infusion_convolution.subtract(&depot_convolution);
+                let forcing_term_is_zero = no_forcing[i] && forcing_diff.is_finite();
+                (depot_convolution, forcing_diff, forcing_term_is_zero)
+            })
+            .collect();
         for (k, row) in projector.iter().enumerate() {
             let mut homogeneous = zero.clone();
             for (j, entry) in row.iter().enumerate() {
@@ -1643,25 +1735,30 @@ fn propagate_to<T: DualNumber>(
                 .clone()
                 .add_owned(&homogeneous.multiply(&exp_lambda_dt));
 
-            let infusion_term = row[0]
-                .multiply(&state.infusion_rate)
-                .multiply_owned(&infusion_convolution);
-            new_state[k] = new_state[k].clone().add_owned(&infusion_term);
+            // Read only where a zero term is about to be left out.
+            let row_is_finite = std::cell::OnceCell::new();
+            let row_is_finite = || *row_is_finite.get_or_init(|| row[0].is_finite());
+            if !(infusion_term_is_zero && row_is_finite()) {
+                let infusion_term = row[0]
+                    .multiply(&state.infusion_rate)
+                    .multiply_owned(&infusion_convolution);
+                new_state[k] = new_state[k].clone().add_owned(&infusion_term);
+            }
 
             for (i, depot) in depots.iter().enumerate() {
-                let depot_convolution =
-                    segment_convolution(lambda, &depot.rate_constant, &elapsed, &exp_lambda_dt);
+                let (depot_convolution, forcing_diff, forcing_term_is_zero) = &depot_modes[i];
                 let bolus_term = row[0]
                     .multiply(&depot.rate_constant)
                     .multiply_owned(&state.depot_amounts[i])
-                    .multiply_owned(&depot_convolution);
+                    .multiply_owned(depot_convolution);
                 new_state[k] = new_state[k].clone().add_owned(&bolus_term);
 
-                let forcing_diff = infusion_convolution.subtract(&depot_convolution);
-                let forcing_term = row[0]
-                    .multiply(&state.depot_forcing_rate[i])
-                    .multiply_owned(&forcing_diff);
-                new_state[k] = new_state[k].clone().add_owned(&forcing_term);
+                if !(*forcing_term_is_zero && row_is_finite()) {
+                    let forcing_term = row[0]
+                        .multiply(&state.depot_forcing_rate[i])
+                        .multiply_owned(forcing_diff);
+                    new_state[k] = new_state[k].clone().add_owned(&forcing_term);
+                }
             }
         }
     }
@@ -1684,6 +1781,86 @@ fn propagate_to<T: DualNumber>(
     Ok(())
 }
 
+/// The mammillary step as it was before issue #17: every convolution formed for every row and
+/// every term computed and added. Tests switch it in (`crate::reference_step::with`) to hold
+/// the step above to its bits.
+#[cfg(test)]
+mod reference_step {
+    use super::*;
+
+    pub(super) fn propagate_to<T: DualNumber>(
+        state: &mut MammillaryState<T>,
+        target: &crate::dose_events::EventTime<T>,
+        disposition: &Disposition<T>,
+        depots: &[DepotSpec<T>],
+    ) -> Result<()> {
+        let from = crate::dose_events::EventTime {
+            value: state.time,
+            dual: state.dual_time.clone(),
+        };
+        let elapsed = from.until(target)?;
+        if elapsed.is_exactly_zero() {
+            return Ok(());
+        }
+        let dimension = disposition.central_clearance.dimension();
+        let size = disposition.peripherals.len() + 1;
+        let (eigenvalues, projectors) = disposition.spectral()?;
+        let zero = T::constant(0.0, dimension);
+        let mut new_state = vec![zero.clone(); size];
+        for (lambda, projector) in eigenvalues.iter().zip(projectors.iter()) {
+            let exp_lambda_dt = elapsed.grow(lambda);
+            let infusion_convolution = segment_convolution(lambda, &zero, &elapsed, &exp_lambda_dt);
+            for (k, row) in projector.iter().enumerate() {
+                let mut homogeneous = zero.clone();
+                for (j, entry) in row.iter().enumerate() {
+                    homogeneous = homogeneous.add_owned(&entry.multiply(&state.compartments[j]));
+                }
+                new_state[k] = new_state[k]
+                    .clone()
+                    .add_owned(&homogeneous.multiply(&exp_lambda_dt));
+
+                let infusion_term = row[0]
+                    .multiply(&state.infusion_rate)
+                    .multiply_owned(&infusion_convolution);
+                new_state[k] = new_state[k].clone().add_owned(&infusion_term);
+
+                for (i, depot) in depots.iter().enumerate() {
+                    let depot_convolution =
+                        segment_convolution(lambda, &depot.rate_constant, &elapsed, &exp_lambda_dt);
+                    let bolus_term = row[0]
+                        .multiply(&depot.rate_constant)
+                        .multiply_owned(&state.depot_amounts[i])
+                        .multiply_owned(&depot_convolution);
+                    new_state[k] = new_state[k].clone().add_owned(&bolus_term);
+
+                    let forcing_diff = infusion_convolution.subtract(&depot_convolution);
+                    let forcing_term = row[0]
+                        .multiply(&state.depot_forcing_rate[i])
+                        .multiply_owned(&forcing_diff);
+                    new_state[k] = new_state[k].clone().add_owned(&forcing_term);
+                }
+            }
+        }
+        state.compartments = new_state;
+
+        // Each depot's own amount evolves independently of everything above (a 1-D system: bolus
+        // decays at `rate`, constant forcing `F` ramps it toward `F/rate`).
+        for (i, depot) in depots.iter().enumerate() {
+            let decay = elapsed.decay(&depot.rate_constant);
+            let steady_state = elapsed.times_owned(state.depot_forcing_rate[i].multiply(
+                &one_minus_exp_neg_over(&elapsed.times(&depot.rate_constant)),
+            ));
+            state.depot_amounts[i] = state.depot_amounts[i]
+                .clone()
+                .multiply_owned(&decay)
+                .add_owned(&steady_state);
+        }
+        state.time = target.value;
+        state.dual_time = target.dual.clone();
+        Ok(())
+    }
+}
+
 /// Resolves one `Dose` record of an `absorption` model into its history entry, at the dose's
 /// nominal time (issue #99 Part B). Event-scoped sources read the pre-dose amounts, computed once
 /// and only if a source needs them.
@@ -1699,9 +1876,7 @@ fn resolve_history_entry<T: DualNumber>(
     state: &MammillaryState<T>,
     histories: &[ResolvedDose<T>],
     compartment_names: &[String],
-    central_clearance: &T,
-    central_volume: &T,
-    peripherals: &[(T, T)],
+    disposition: &Disposition<T>,
 ) -> Result<ResolvedDose<T>> {
     let EventKind::Dose {
         administration,
@@ -1732,7 +1907,7 @@ fn resolve_history_entry<T: DualNumber>(
     }
     // Event-supplied quantities carry the decision seed of their (source row, field), or an
     // explicit error when a seed names a field the record does not carry (issue #66).
-    let dimension = central_clearance.dimension();
+    let dimension = disposition.central_clearance.dimension();
     let supplied = |name: &str, recorded: Option<f64>| {
         crate::dose_events::event_supplied::<T>(model, record, name, recorded, dimension)
     };
@@ -1754,9 +1929,7 @@ fn resolve_history_entry<T: DualNumber>(
                 state,
                 histories,
                 record.time,
-                central_clearance,
-                central_volume,
-                peripherals,
+                disposition,
                 compartment_names,
             )?);
         }
@@ -1765,7 +1938,7 @@ fn resolve_history_entry<T: DualNumber>(
     let mut cursor = SourceCursor {
         individual: shared,
         index: 0,
-        dimension: central_clearance.dimension(),
+        dimension: disposition.central_clearance.dimension(),
         event_scoped: &kernel.event_scoped_absorption,
         evaluate: &mut evaluate,
     };
@@ -1858,9 +2031,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, MammillaryParams<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    let mut central_clearance = central_clearance;
-    let mut central_volume = central_volume;
-    let mut peripherals = peripherals;
+    let mut disposition = Disposition::new(central_clearance, central_volume, peripherals);
     let mut depots = depots;
     let mut absorption_values = absorption_values;
     let compartment_names = model.kernel.compartment_names();
@@ -1908,18 +2079,16 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     let mut initial_store;
     let mut initial = initial;
     if let Some(drive) = occasion.as_mut() {
-        (
-            central_clearance,
-            central_volume,
-            peripherals,
-            depots,
-            absorption_values,
-        ) = (drive.params)(active.0, active.1, &active_covariates)?;
+        let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
+            (drive.params)(active.0, active.1, &active_covariates)?;
+        disposition = Disposition::new(new_cl, new_v, new_peripherals);
+        depots = new_depots;
+        absorption_values = new_absorption;
         initial_store = (drive.baseline)(active.0, active.1)?;
         initial = &initial_store;
     }
-    let dimension = central_clearance.dimension();
-    let size = peripherals.len() + 1;
+    let dimension = disposition.central_clearance.dimension();
+    let size = disposition.peripherals.len() + 1;
     // Compartment order is `CompiledComponent::compartment_names` (issue #105): `central`,
     // `peripheral_1..P`, then `depot_1..M` for `Depot` dosing. Absorption-model dosing keeps no
     // persistent depot state (dose histories are the state), so it has no depot slots.
@@ -1975,9 +2144,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 propagate_to(
                     &mut state,
                     &crate::dose_events::EventTime::fixed(bp_time),
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                     &depots,
                 )?;
                 crate::apply_due_series_breakpoints_map(
@@ -1992,9 +2159,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                         Some(drive) => (drive.params)(active.0, active.1, &active_covariates)?,
                         None => recompute(&active_covariates)?,
                     };
-                central_clearance = new_cl;
-                central_volume = new_v;
-                peripherals = new_peripherals;
+                disposition = Disposition::new(new_cl, new_v, new_peripherals);
                 depots = new_depots;
                 absorption_values = new_absorption;
                 // The dose-fraction targets are built from the depots just replaced.
@@ -2005,14 +2170,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         let Some((step, group, period)) = source.pop()? else {
             break;
         };
-        propagate_to(
-            &mut state,
-            &step.time,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
-            &depots,
-        )?;
+        propagate_to(&mut state, &step.time, &disposition, &depots)?;
         if (group, period) != active {
             // The interval ending at the boundary was integrated under the outgoing pair; reseed
             // the structural values and baseline for the incoming one.
@@ -2023,19 +2181,15 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 // re-express each live dose as the inputs that remain (frozen kinetics, issue
                 // #100), so the incoming occasion's disposition continues from exactly here.
                 let boundary = step.time.value;
-                let (eigenvalues, projectors) = mammillary_spectral_decomposition(
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
-                )?;
+                let (eigenvalues, projectors) = disposition.spectral()?;
                 for row in 0..state.compartments.len() {
                     let mut amount = state.compartments[row].clone();
                     for dose in &dose_histories {
                         amount = amount.add(&absorption_response(
                             dose,
                             boundary,
-                            &eigenvalues,
-                            &projectors,
+                            eigenvalues,
+                            projectors,
                             row,
                         )?);
                     }
@@ -2047,13 +2201,11 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     .collect();
             }
             if let Some(drive) = occasion.as_mut() {
-                (
-                    central_clearance,
-                    central_volume,
-                    peripherals,
-                    depots,
-                    absorption_values,
-                ) = (drive.params)(group, period, &active_covariates)?;
+                let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
+                    (drive.params)(group, period, &active_covariates)?;
+                disposition = Disposition::new(new_cl, new_v, new_peripherals);
+                depots = new_depots;
+                absorption_values = new_absorption;
                 initial_store = (drive.baseline)(group, period)?;
                 initial = &initial_store;
                 (bolus_depot_targets, zero_order_depot_targets) = depot_targets(&depots);
@@ -2101,9 +2253,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     &state,
                     &dose_histories,
                     &compartment_names,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 dose_histories.push(entry);
                 continue;
@@ -2123,9 +2273,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     &state,
                     &dose_histories,
                     step.time.value,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                     &compartment_names,
                 )
                 .unwrap_or_default();
@@ -2227,9 +2375,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     &state,
                     &dose_histories,
                     &compartment_names,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 dose_histories.push(entry);
             }
@@ -2245,9 +2391,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     absorption,
                     &dose_histories,
                     record.time,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 if let Some(sink) = probes.as_mut() {
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
@@ -2262,9 +2406,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                                 &state,
                                 &dose_histories,
                                 record.time,
-                                &central_clearance,
-                                &central_volume,
-                                &peripherals,
+                                &disposition,
                                 &compartment_names,
                             )
                             .ok()
@@ -2383,9 +2525,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     absorption,
                     &dose_histories,
                     record.time,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 predictions.push((
                     Prediction {
@@ -2411,9 +2551,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     absorption,
                     &dose_histories,
                     record.time,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 predictions.push((
                     Prediction {
@@ -2441,9 +2579,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     absorption,
                     &dose_histories,
                     record.time,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 predictions.push((
                     Prediction {
@@ -2469,9 +2605,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     absorption,
                     &dose_histories,
                     record.time,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 predictions.push((
                     Prediction {
@@ -2497,9 +2631,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     absorption,
                     &dose_histories,
                     record.time,
-                    &central_clearance,
-                    &central_volume,
-                    &peripherals,
+                    &disposition,
                 )?;
                 predictions.push((
                     Prediction {
@@ -3034,9 +3166,11 @@ mod tests {
         propagate(
             &mut state,
             3.0,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
+            &Disposition::new(
+                central_clearance.clone(),
+                central_volume.clone(),
+                peripherals.clone(),
+            ),
             &[],
         )
         .unwrap();
@@ -3060,9 +3194,11 @@ mod tests {
         propagate(
             &mut state,
             3.0,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
+            &Disposition::new(
+                central_clearance.clone(),
+                central_volume.clone(),
+                peripherals.clone(),
+            ),
             &[],
         )
         .unwrap();
@@ -3097,9 +3233,11 @@ mod tests {
         propagate(
             &mut state,
             3.0,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
+            &Disposition::new(
+                central_clearance.clone(),
+                central_volume.clone(),
+                peripherals.clone(),
+            ),
             &depots,
         )
         .unwrap();
@@ -3136,9 +3274,11 @@ mod tests {
         propagate(
             &mut state,
             3.0,
-            &central_clearance,
-            &central_volume,
-            &[],
+            &Disposition::new(
+                central_clearance.clone(),
+                central_volume.clone(),
+                Vec::new(),
+            ),
             &depots,
         )
         .unwrap();
@@ -3162,9 +3302,11 @@ mod tests {
         propagate(
             &mut state,
             2.0,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
+            &Disposition::new(
+                central_clearance.clone(),
+                central_volume.clone(),
+                peripherals.clone(),
+            ),
             &[],
         )
         .unwrap();
@@ -3198,9 +3340,11 @@ mod tests {
         propagate(
             &mut state,
             1.5,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
+            &Disposition::new(
+                central_clearance.clone(),
+                central_volume.clone(),
+                peripherals.clone(),
+            ),
             &[],
         )
         .unwrap();
@@ -3251,9 +3395,11 @@ mod tests {
                         let result = propagate(
                             &mut state,
                             target,
-                            &central_clearance,
-                            &central_volume,
-                            &peripherals,
+                            &Disposition::new(
+                                central_clearance.clone(),
+                                central_volume.clone(),
+                                peripherals.clone(),
+                            ),
                             &[],
                         );
                         assert!(
@@ -3278,5 +3424,491 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
                 }
             }
         }
+    }
+
+    /// Issue #17: a pass forms the spectral decomposition of its disposition once per parameter
+    /// set, where it formed one on every propagation step, at every observation of an
+    /// absorption model and for every dose resolved at execution. One per pass with fixed
+    /// parameters, one more per covariate breakpoint, and one per occasion under an occasion
+    /// drive. That the cached decomposition is the one the parameters in force give is held by
+    /// the oracles of these passes (the series-covariate and occasion tests compare them with
+    /// independent solutions); this holds how often it is formed.
+    #[test]
+    fn a_pass_forms_one_spectral_decomposition_per_parameter_set() {
+        macro_rules! case {
+            ($model:literal, $events:literal) => {
+                (
+                    $model,
+                    include_bytes!(concat!("../../../", $model)).as_slice(),
+                    include_bytes!(concat!("../../../", $events)).as_slice(),
+                )
+            };
+        }
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let mut counts = Vec::new();
+        for (name, model, events) in [
+            case!(
+                "fixtures/mammillary_three_compartment.model.json",
+                "fixtures/mammillary_three_compartment.events.json"
+            ),
+            case!(
+                "fixtures/mammillary_dual_absorption.model.json",
+                "fixtures/mammillary_dual_absorption.events.json"
+            ),
+            case!(
+                "validation/covariates_time_varying/fixtures/oracle_mammillary_linear.model.json",
+                "validation/covariates_time_varying/fixtures/oracle_series.events.json"
+            ),
+            case!(
+                "validation/output_traces/fixtures/mammillary_occasion.model.json",
+                "validation/output_traces/fixtures/kernels.events.json"
+            ),
+        ] {
+            let plan = mantra_model::load_model_package(model)
+                .unwrap()
+                .package
+                .compile()
+                .unwrap();
+            let population = mantra_data::compile_event_document(
+                &mantra_data::load_event_document(events).unwrap().document,
+            )
+            .unwrap();
+            let plan =
+                crate::covariates::bind_series_backed_covariates(plan, &population.declarations)
+                    .unwrap();
+            let subject = &population.subjects[0];
+            let records = subject.events.len();
+            let (predictions, formed) = spectral_count::during(|| {
+                if let Some(block) = &plan.occasion_block {
+                    let schedule =
+                        crate::occasions::build_subject_schedule(&block.rule, subject).unwrap();
+                    let latent = vec![
+                        0.05;
+                        plan.eta_dimension()
+                            + plan.kappa_dimension() * schedule.group_count()
+                    ];
+                    crate::occasion_execution::simulate_subject_occasion_aware(
+                        &plan, subject, &schedule, &latent, solver,
+                    )
+                    .unwrap()
+                    .len()
+                } else {
+                    let eta = vec![0.05; plan.eta_dimension()];
+                    crate::simulate_subject(&plan, subject, &eta, solver)
+                        .unwrap()
+                        .len()
+                }
+            });
+            assert!(predictions > 0, "{name}");
+            counts.push((name, records, formed));
+        }
+        // (model, records of the subject, decompositions formed). A count of one per record is
+        // what forming it on every step gives; a count of one where the parameters change is
+        // what never forming it again gives.
+        assert_eq!(
+            counts,
+            [
+                ("fixtures/mammillary_three_compartment.model.json", 8, 1),
+                // An absorption model: every observation read the decomposition as well.
+                ("fixtures/mammillary_dual_absorption.model.json", 8, 1),
+                // One covariate breakpoint inside the subject's records: two parameter sets.
+                (
+                    "validation/covariates_time_varying/fixtures/oracle_mammillary_linear.model.json",
+                    99,
+                    2
+                ),
+                // Three doses open three occasions.
+                (
+                    "validation/output_traces/fixtures/mammillary_occasion.model.json",
+                    6,
+                    3
+                ),
+            ]
+        );
+    }
+
+    /// Issue #17: the mammillary step forms a depot's convolution once per mode and leaves out
+    /// an infusion or forcing term whose rate is zero. Every pass over every carrier gives the
+    /// bits of the step that formed each convolution for each row and computed every term
+    /// (`reference_step`). The cases reach each branch: direct dosing with one to three
+    /// peripheral compartments, an infusion running, stopped and started again, depots with
+    /// first-order and with zero-order input (forcing running and not), several routes,
+    /// absorption models, a covariate that changes the disposition mid-stream, and the occasion
+    /// loop.
+    #[test]
+    fn the_mammillary_step_gives_the_bits_of_the_step_that_computed_every_term() {
+        use crate::step_test_support::pass_bits;
+        macro_rules! fixture {
+            ($model:literal, $events:literal) => {{
+                let plan = load_model_package(include_bytes!(concat!("../../../", $model)))
+                    .unwrap()
+                    .package
+                    .compile()
+                    .unwrap();
+                let population = mantra_data::compile_event_document(
+                    &load_event_document(include_bytes!(concat!("../../../", $events)))
+                        .unwrap()
+                        .document,
+                )
+                .unwrap();
+                let plan = crate::covariates::bind_series_backed_covariates(
+                    plan,
+                    &population.declarations,
+                )
+                .unwrap();
+                let subject = population.subjects[0].clone();
+                let plan = crate::covariates::bind_subject_covariates(&plan, &subject)
+                    .unwrap()
+                    .unwrap_or(plan);
+                ($model.to_string(), plan, subject)
+            }};
+        }
+        let mut cases = vec![
+            fixture!(
+                "fixtures/mammillary_two_compartment.model.json",
+                "fixtures/mammillary_two_compartment.events.json"
+            ),
+            fixture!(
+                "fixtures/mammillary_three_compartment.model.json",
+                "fixtures/mammillary_three_compartment.events.json"
+            ),
+            fixture!(
+                "fixtures/mammillary_four_compartment_extravascular.model.json",
+                "fixtures/mammillary_four_compartment_extravascular.events.json"
+            ),
+            fixture!(
+                "fixtures/mammillary_dual_absorption.model.json",
+                "fixtures/mammillary_dual_absorption.events.json"
+            ),
+            fixture!(
+                "fixtures/mammillary_multi_depot_absorption.model.json",
+                "fixtures/mammillary_multi_depot_absorption.events.json"
+            ),
+            fixture!(
+                "fixtures/mammillary_k0ka_linked.model.json",
+                "fixtures/mammillary_k0ka.events.json"
+            ),
+            fixture!(
+                "fixtures/mammillary_multi_route_absorption.model.json",
+                "fixtures/mammillary_multi_route.events.json"
+            ),
+            fixture!(
+                "validation/covariates_time_varying/fixtures/oracle_mammillary_linear.model.json",
+                "validation/covariates_time_varying/fixtures/oracle_series.events.json"
+            ),
+        ];
+        // The two-compartment model with its route made an infusion: running, stopped, started
+        // again and stopped, with observations in each state.
+        let mut infusion: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/mammillary_two_compartment.model.json"
+        ))
+        .unwrap();
+        infusion["scientific_model"]["components"][0]["dosing"]["route"] = "infusion".into();
+        let infusion = load_model_package(&serde_json::to_vec(&infusion).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let record =
+            |row: usize, time: f64, order: i32, event: EventKind| mantra_data::EventRecord {
+                endpoint: None,
+                subject: mantra_types::SubjectId("s1".into()),
+                time,
+                order: Some(order),
+                source_row: row,
+                event,
+            };
+        let start = |rate| EventKind::InfusionStart {
+            rate,
+            administration: mantra_data::DoseAdministration::Iv,
+        };
+        let stop = |rate| EventKind::InfusionStop {
+            rate,
+            administration: mantra_data::DoseAdministration::Iv,
+        };
+        let observe = EventKind::Observation { value: 1.0 };
+        let infusion_subject = compile_events(&[
+            record(0, 0.0, 0, start(10.0)),
+            record(1, 1.0, 0, observe.clone()),
+            record(2, 2.0, 0, observe.clone()),
+            record(3, 2.0, 1, stop(10.0)),
+            record(4, 3.0, 0, observe.clone()),
+            record(5, 5.0, 0, observe.clone()),
+            record(6, 6.0, 0, start(4.0)),
+            record(7, 7.0, 0, observe.clone()),
+            record(8, 8.0, 1, stop(4.0)),
+            record(9, 9.0, 0, observe),
+        ])
+        .unwrap()
+        .subjects[0]
+            .clone();
+        cases.push(("infusion".to_string(), infusion, infusion_subject));
+
+        let mut compared = 0usize;
+        for (name, plan, subject) in &cases {
+            let eta: Vec<f64> = (0..plan.eta_dimension())
+                .map(|i| 0.07 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+                .collect();
+            let production = pass_bits(plan, subject, &eta);
+            let reference = crate::reference_step::with(|| pass_bits(plan, subject, &eta));
+            assert_eq!(production.len(), reference.len(), "{name}");
+            for (row, (production, reference)) in production.iter().zip(&reference).enumerate() {
+                assert_eq!(
+                    production, reference,
+                    "{name}, row {row} ({})",
+                    production.0
+                );
+            }
+            // Control: no pass is all zeros, which would agree whatever the step did.
+            let mut with_derivatives = std::collections::BTreeMap::new();
+            for (label, entries) in &production {
+                *with_derivatives.entry(label.as_str()).or_insert(false) |=
+                    entries[1..].iter().any(|entry| *entry != 0);
+            }
+            assert!(
+                with_derivatives.values().all(|any| *any),
+                "{name}: {with_derivatives:?}"
+            );
+            compared += production.len();
+        }
+        assert!(compared > 800, "only {compared} rows compared");
+
+        // The occasion loop takes the same step.
+        let (_, plan, subject) = fixture!(
+            "validation/output_traces/fixtures/mammillary_occasion.model.json",
+            "validation/output_traces/fixtures/kernels.events.json"
+        );
+        let schedule = crate::occasions::build_subject_schedule(
+            &plan.occasion_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        let latent: Vec<f64> = (0..plan.eta_dimension()
+            + plan.kappa_dimension() * schedule.group_count())
+            .map(|i| 0.09 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+            .collect();
+        let occasion_bits = || -> Vec<Vec<u64>> {
+            let mut out = Vec::new();
+            for fixed_dim in [0, plan.fixed_parameter_ids.len()] {
+                let pass = crate::occasion_execution::occasion_aware_second_order_pass_over(
+                    &plan,
+                    &subject,
+                    &schedule,
+                    None,
+                    &latent,
+                    &[],
+                    mantra_model::GenericOdeSolverPolicy::default(),
+                    crate::ode::DerivativeScope::Full,
+                    fixed_dim,
+                    None,
+                    crate::carrier::CarrierChoice::ByWidth,
+                )
+                .unwrap();
+                for record in &pass.records {
+                    out.push(
+                        std::iter::once(&record.dual.value)
+                            .chain(&record.dual.gradient)
+                            .chain(record.dual.hessian.as_flat())
+                            .map(|entry| entry.to_bits())
+                            .collect(),
+                    );
+                }
+            }
+            out
+        };
+        let production = occasion_bits();
+        assert_eq!(production, crate::reference_step::with(occasion_bits));
+        assert!(production.len() >= 6);
+    }
+
+    /// One step of a two-compartment disposition from a hand-built state, by the production
+    /// step and by the reference: `(production, reference)` compartment and depot entries.
+    fn one_step<T: crate::step_test_support::StepEntries>(
+        disposition: &Disposition<T>,
+        depots: &[DepotSpec<T>],
+        state: &MammillaryState<T>,
+    ) -> (Vec<Vec<u64>>, Vec<Vec<u64>>) {
+        let step = || {
+            let mut state = MammillaryState {
+                compartments: state.compartments.clone(),
+                infusion_rate: state.infusion_rate.clone(),
+                depot_amounts: state.depot_amounts.clone(),
+                depot_forcing_rate: state.depot_forcing_rate.clone(),
+                time: state.time,
+                dual_time: state.dual_time.clone(),
+            };
+            propagate(&mut state, 1.5, disposition, depots).unwrap();
+            state
+                .compartments
+                .iter()
+                .chain(&state.depot_amounts)
+                .map(|amount| amount.entry_bits())
+                .collect::<Vec<_>>()
+        };
+        (step(), crate::reference_step::with(step))
+    }
+
+    /// Issue #17: the sign of a zero in the mammillary step. A term whose rate is zero is left
+    /// out, which is the bits of adding it only because the amount it is added to is never
+    /// `-0.0`. Held from states built to make negative zeros wherever the arithmetic can: every
+    /// sign pattern of the zero derivatives of the four parameters and of the amounts, with and
+    /// without a depot whose zero-order input is not running.
+    #[test]
+    fn a_mammillary_step_from_negative_zero_derivatives_gives_the_reference_steps_bits() {
+        fn check<T: crate::step_test_support::StepEntries>(name: &str) {
+            let negative_zero = (-0.0_f64).to_bits();
+            let mut terms_with_a_negative_zero = 0;
+            // Coordinates 0 and 2 move no parameter and coordinate 1 moves all of them.
+            for signs in 0..64u32 {
+                let zero = |bit: u32| if signs >> bit & 1 == 1 { -0.0 } else { 0.0 };
+                let jet = |value: f64, slope: f64, bit: u32| {
+                    T::with_first_derivatives(value, &[zero(bit), slope, zero(bit)])
+                };
+                for with_depot in [false, true] {
+                    let disposition = Disposition::new(
+                        jet(2.0, 0.4, 0),
+                        jet(10.0, -0.7, 1),
+                        vec![(jet(1.5, 0.3, 2), jet(20.0, 0.5, 3))],
+                    );
+                    let depots: Vec<DepotSpec<T>> = with_depot
+                        .then(|| DepotSpec {
+                            rate_constant: jet(0.8, 0.2, 5),
+                            dosing: DepotDosing::Both,
+                            dose_fraction: None,
+                            event_scoped_fraction: None,
+                        })
+                        .into_iter()
+                        .collect();
+                    let state = MammillaryState {
+                        compartments: vec![jet(5.0, 1.5, 4), jet(3.0, -0.5, 5)],
+                        infusion_rate: T::constant(0.0, 3),
+                        depot_amounts: depots.iter().map(|_| jet(40.0, 3.0, 4)).collect(),
+                        depot_forcing_rate: depots.iter().map(|_| T::constant(0.0, 3)).collect(),
+                        time: 0.0,
+                        dual_time: None,
+                    };
+                    let (production, reference) = one_step(&disposition, &depots, &state);
+                    assert_eq!(
+                        production, reference,
+                        "{name}, depot {with_depot}, signs {signs:06b}"
+                    );
+                    // The infusion term the step left out, as the reference computed it.
+                    let (eigenvalues, projectors) = disposition.spectral().unwrap();
+                    let elapsed = crate::dose_events::Elapsed::<T>::Fixed(1.5);
+                    for (lambda, projector) in eigenvalues.iter().zip(projectors) {
+                        let exp_lambda_dt = elapsed.grow(lambda);
+                        let convolution = segment_convolution(
+                            lambda,
+                            &T::constant(0.0, 3),
+                            &elapsed,
+                            &exp_lambda_dt,
+                        );
+                        for row in projector {
+                            let term = row[0]
+                                .multiply(&state.infusion_rate)
+                                .multiply_owned(&convolution);
+                            assert!(
+                                term.entry_bits()
+                                    .iter()
+                                    .all(|bits| f64::from_bits(*bits) == 0.0),
+                                "{name}: the term left out is not a zero"
+                            );
+                            if term.entry_bits().contains(&negative_zero) {
+                                terms_with_a_negative_zero += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            // Control: the terms left out are zeros of both signs (a projector entry is negative
+            // for one of the modes), so "adds nothing" is not "adds `+0.0`" here, and the equality
+            // above rests on the amount never being `-0.0`.
+            assert!(terms_with_a_negative_zero > 0, "{name}");
+        }
+        check::<ForwardValue>("ForwardValue");
+        check::<mantra_model::SecondOrderDual>("SecondOrderDual");
+        check::<mantra_model::SecondOrderFixed<3>>("SecondOrderFixed");
+        check::<mantra_model::HigherOrderDual>("HigherOrderDual");
+    }
+
+    /// Issue #17: a zero-rate term is a zero only where what it multiplies is finite. Here one
+    /// derivative entry of a projector entry is infinite. The amount the term is added to is then
+    /// an infinity there (the infinite entry times an amount), and the term is a NaN (the
+    /// infinite entry times the zero rate), so the step that computes the term returns a NaN
+    /// where one that left it out would return an infinity. The step computes it. NaNs are
+    /// compared as one value: the sign a NaN carries out of an operation on two NaNs is not fixed
+    /// between two compilations of the same expression.
+    #[test]
+    fn a_mammillary_step_with_an_entry_that_is_not_finite_computes_its_zero_rate_terms() {
+        fn check<T: crate::step_test_support::StepEntries>(name: &str) {
+            let jet = |value: f64, slope: f64| T::with_first_derivatives(value, &[0.0, slope, 0.0]);
+            let parameters = || {
+                (
+                    jet(2.0, 0.4),
+                    jet(10.0, -0.7),
+                    vec![(jet(1.5, 0.3), jet(20.0, 0.5))],
+                )
+            };
+            // The decomposition of finite parameters, with one entry made infinite by hand: an
+            // infinite parameter entry would make the whole decomposition NaN there, and a NaN
+            // amount hides whether the term was added.
+            let (cl, v, peripherals) = parameters();
+            let (eigenvalues, mut projectors) = Disposition::new(cl, v, peripherals)
+                .spectral()
+                .unwrap()
+                .clone();
+            let entry = projectors[0][0][0].entry_bits();
+            projectors[0][0][0] = T::with_first_derivatives(
+                f64::from_bits(entry[0]),
+                &[
+                    f64::from_bits(entry[1]),
+                    f64::from_bits(entry[2]),
+                    f64::INFINITY,
+                ],
+            );
+            let (cl, v, peripherals) = parameters();
+            let disposition = Disposition {
+                central_clearance: cl,
+                central_volume: v,
+                peripherals,
+                spectral: std::cell::OnceCell::from((eigenvalues, projectors)),
+            };
+            let state = MammillaryState {
+                compartments: vec![jet(5.0, 1.5), jet(3.0, -0.5)],
+                infusion_rate: T::constant(0.0, 3),
+                depot_amounts: Vec::new(),
+                depot_forcing_rate: Vec::new(),
+                time: 0.0,
+                dual_time: None,
+            };
+            let (production, reference) = one_step(&disposition, &[], &state);
+            let is_nan = |bits: &u64| f64::from_bits(*bits).is_nan();
+            let one_nan = |rows: &[Vec<u64>]| -> Vec<Vec<u64>> {
+                rows.iter()
+                    .map(|row| {
+                        row.iter()
+                            .map(|entry| {
+                                if is_nan(entry) {
+                                    f64::NAN.to_bits()
+                                } else {
+                                    *entry
+                                }
+                            })
+                            .collect()
+                    })
+                    .collect()
+            };
+            assert_eq!(one_nan(&production), one_nan(&reference), "{name}");
+            // Control: the reference's central amount holds a NaN, which only the term gives it.
+            assert!(
+                reference[0].iter().any(is_nan),
+                "{name}: {:?}",
+                reference[0]
+            );
+        }
+        check::<ForwardValue>("ForwardValue");
+        check::<mantra_model::SecondOrderDual>("SecondOrderDual");
+        check::<mantra_model::SecondOrderFixed<3>>("SecondOrderFixed");
+        check::<mantra_model::HigherOrderDual>("HigherOrderDual");
     }
 }

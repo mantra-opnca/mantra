@@ -14,6 +14,8 @@ pub mod distribution_sampler;
 mod dose_events;
 mod dose_route;
 pub mod eval_counts;
+#[cfg(test)]
+mod step_test_support;
 pub use dose_events::EventScopedValues;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
@@ -10548,85 +10550,8 @@ mod tests {
         }
     }
 
-    /// Every entry of every prediction a one-compartment pass returns, over each carrier the
-    /// kernel loop runs on: the value pass, the first-order pass, the second-order pass in both
-    /// coordinates over the fixed-width and the dynamic carrier, and the higher-order pass at
-    /// each grading policy (with its gradings and order, which a sum can change).
-    fn one_compartment_pass_bits(
-        plan: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-    ) -> Vec<(String, Vec<u64>)> {
-        use crate::carrier::CarrierChoice;
-        let solver = GenericOdeSolverPolicy::default();
-        let of = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
-        let mut out = Vec::new();
-        let values: Vec<f64> = simulate_subject(plan, subject, eta, solver)
-            .unwrap()
-            .iter()
-            .map(|prediction| prediction.prediction)
-            .collect();
-        out.push(("value".to_string(), of(&values)));
-        for sensitivity in simulate_subject_with_sensitivities(plan, subject, eta, solver).unwrap()
-        {
-            let entries: Vec<f64> = std::iter::once(sensitivity.prediction.prediction)
-                .chain(sensitivity.fixed_log_derivatives)
-                .chain(sensitivity.eta_derivatives)
-                .collect();
-            out.push(("first order".to_string(), of(&entries)));
-        }
-        for seeding in [SecondOrderSeeding::Eta, SecondOrderSeeding::Joint] {
-            for carrier in [CarrierChoice::ByWidth, CarrierChoice::Dynamic] {
-                for pass in kernel_dispatch(&plan.kernel)
-                    .second_order_pass(plan, subject, eta, seeding, solver, None, carrier)
-                    .unwrap()
-                {
-                    let entries: Vec<f64> = std::iter::once(pass.prediction.prediction)
-                        .chain(pass.gradient)
-                        .chain(pass.hessian.into_iter().flatten())
-                        .collect();
-                    out.push((
-                        format!("second order, {seeding:?}, {carrier:?}"),
-                        of(&entries),
-                    ));
-                }
-            }
-        }
-        let direction: Vec<f64> = (0..plan.fixed_parameter_ids.len())
-            .map(|i| 0.3 - 0.2 * i as f64)
-            .collect();
-        for (max_order, policy, direction) in [
-            (4, GradingPolicy::Dense, None),
-            (4, GradingPolicy::Hessian, None),
-            (3, GradingPolicy::Gradient, None),
-            (4, GradingPolicy::HessianVector, Some(direction.as_slice())),
-        ] {
-            for sensitivity in kernel_dispatch(&plan.kernel)
-                .simulate_subject_with_joint_derivatives_through_order_directed(
-                    plan, subject, eta, max_order, policy, direction, solver,
-                )
-                .unwrap()
-            {
-                let dual = sensitivity.dual;
-                let entries: Vec<f64> = std::iter::once(dual.value)
-                    .chain(dual.d1.iter().copied())
-                    .chain(dual.d2.as_flat_slice().iter().copied())
-                    .chain(dual.d3.as_packed_slice().iter().copied())
-                    .chain(dual.d4.as_packed_slice().iter().copied())
-                    .collect();
-                out.push((
-                    format!(
-                        "order {max_order}, {policy:?}: {:?} {:?} order {}",
-                        dual.d3.grading(),
-                        dual.d4.grading(),
-                        dual.max_order
-                    ),
-                    of(&entries),
-                ));
-            }
-        }
-        out
-    }
+    use crate::step_test_support::{pass_bits, StepEntries};
+    use mantra_model::SecondOrderDual;
 
     /// Issue #17: the one-compartment step forms its two rates once per parameter set, adds a
     /// term it knows to be `+0.0` in every entry as that instead of computing it, and computes
@@ -10764,8 +10689,8 @@ mod tests {
 
         let mut compared = 0usize;
         for (name, plan, subject, eta) in &cases {
-            let production = one_compartment_pass_bits(plan, subject, eta);
-            let reference = reference_step::with(|| one_compartment_pass_bits(plan, subject, eta));
+            let production = pass_bits(plan, subject, eta);
+            let reference = reference_step::with(|| pass_bits(plan, subject, eta));
             assert_eq!(production.len(), reference.len(), "{name}");
             for (row, (production, reference)) in production.iter().zip(&reference).enumerate() {
                 assert_eq!(
@@ -10787,74 +10712,6 @@ mod tests {
             compared += production.len();
         }
         assert!(compared > 400, "only {compared} rows compared");
-    }
-
-    use mantra_model::SecondOrderDual;
-
-    /// The stored entries of a carrier, value first, for the step test below.
-    trait StepEntries: DualNumber {
-        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self;
-        fn entry_bits(&self) -> Vec<u64>;
-    }
-
-    impl StepEntries for ForwardValue {
-        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
-            ForwardValue {
-                value,
-                derivatives: derivatives.to_vec(),
-            }
-        }
-
-        fn entry_bits(&self) -> Vec<u64> {
-            std::iter::once(&self.value)
-                .chain(&self.derivatives)
-                .map(|entry| entry.to_bits())
-                .collect()
-        }
-    }
-
-    impl StepEntries for SecondOrderDual {
-        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
-            let mut out = SecondOrderDual::constant(value, derivatives.len());
-            out.gradient.copy_from_slice(derivatives);
-            out
-        }
-
-        fn entry_bits(&self) -> Vec<u64> {
-            std::iter::once(&self.value)
-                .chain(&self.gradient)
-                .chain(self.hessian.as_flat())
-                .map(|entry| entry.to_bits())
-                .collect()
-        }
-    }
-
-    impl<const N: usize> StepEntries for mantra_model::SecondOrderFixed<N> {
-        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
-            Self::from_dynamic(&SecondOrderDual::with_first_derivatives(value, derivatives))
-        }
-
-        fn entry_bits(&self) -> Vec<u64> {
-            self.to_dynamic().entry_bits()
-        }
-    }
-
-    impl StepEntries for HigherOrderDual {
-        fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
-            let mut out = HigherOrderDual::constant(value, derivatives.len());
-            out.d1.copy_from_slice(derivatives);
-            out
-        }
-
-        fn entry_bits(&self) -> Vec<u64> {
-            std::iter::once(&self.value)
-                .chain(&self.d1)
-                .chain(self.d2.as_flat_slice())
-                .chain(self.d3.as_packed_slice())
-                .chain(self.d4.as_packed_slice())
-                .map(|entry| entry.to_bits())
-                .collect()
-        }
     }
 
     /// Issue #17: the sign of a zero. With no infusion running the step does not compute the
