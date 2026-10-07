@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against `b48020df91`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `a3b89d3924`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -395,12 +395,13 @@ if they drift from this table):
 |---|---:|---:|---:|
 | Pools built | 1 | 3 | 4 |
 | Regions entered from the caller's thread | 1 | 0 | 2 |
-| Regions that inherited the enclosing one | 29 | 180 | 24 |
+| Regions that inherited the enclosing one | 36 | 222 | 24 |
 | Outer axes | 0 | 1 | 1 |
 | Outer-axis workers | 0 | 3 | 3 |
 | Leaf axes mapped | 36 | 216 | 26 |
 | Subject tasks | 1,728 | 10,368 | 1,248 |
 | Regions opened inside a leaf task | 0 | 0 | 0 |
+| Leaf axes mapped outside every region | 0 | 0 | 0 |
 | Thread requests not honoured | 0 | 0 | 0 |
 <!-- generated:layer-counters:end -->
 
@@ -538,6 +539,39 @@ How to read it:
 This table is wall time of whole commands on small fixtures, taken when the pools and outer axes
 moved behind the layer and before the leaf axes did. It does not measure pool builds per fit or
 parallel efficiency; those are the stage 1 gate's measurements.
+
+### A correction: leaf axes that ran outside every region
+
+Stage 1 reported that a thread request is honoured, on the evidence of two counters: no region
+opened inside a leaf task, and no request met on a foreign pool's thread. Neither counts a leaf
+axis mapped by a thread that is in no pool and in no region at all, and such an axis runs on the
+ambient pool, every core, whatever thread count the work above it was given. The wall-clock
+sampler of section 3 exposed it: an occasion fit under a one-thread request showed fourteen
+parked threads beside the one worker.
+
+- **What was affected.** A function that maps subjects but takes no runtime policy relies on its
+  caller to have opened the region: the occasion-aware and group-aware population evaluations, the
+  `eta = 0` expected FIM and the Gauss-Newton operator at supplied modes. `mantra fit` was not
+  affected, because the optimizer dispatch runs the whole fit inside one region. The occasion,
+  group, group-chain and group-and-occasion fits and their uncertainty estimators opened none, so
+  their objective evaluations and parts of their metrics ran on every core; so did the
+  information dispatcher's `eta = 0` and Gauss-Newton kinds under a policy (geometry,
+  identifiability), and the uncertainty metric fields.
+- **What it did not affect.** No result: every one of these is thread-count invariant and the
+  gate of section 1 compares them at one and four threads. It affected how many cores were used,
+  and therefore the one-thread rows of any timing of those commands.
+- **What changed.** Those fits and estimators now run inside one region each, as `mantra fit`
+  does, and each policy-taking function that reaches a policy-less operator opens the region
+  itself. The execution layer counts every leaf axis mapped outside a region
+  (`leaf_axes_outside_regions`), and the tests of the table above and of section 7 hold it at
+  zero for the Rtr fit, the simultaneous fit, importance sampling, the covariate fits and the
+  occasion fit. A command that takes no `--threads` at all (`evaluate-population`,
+  `information`, `diagnostics`) still runs on the ambient pool, which is what it is asked.
+
+| Property | Test | Control |
+|---|---|---|
+| A leaf axis mapped outside every region is counted; inside a region with a request, or one entered with none, it is not; leaving the region ends its cover | `mantra-exec`: `tests/unscoped_leaf_axes.rs` | the three unscoped maps of the test are the positive control: they are counted |
+| The fits and importance sampling map no leaf axis outside a region | `mantra-fit`: `tests/execution_layer.rs`, `tests/plan_binding.rs` | before the change the occasion fit of the second test mapped its objective's subjects outside every region |
 
 ## 7. Stage 2: per-subject work that is no longer repeated
 
@@ -682,39 +716,39 @@ on the current one to within 2%.
 ### Wall time against the stage 1 build
 
 <!-- generated:prepared-timing:begin -->
-Baseline `3f2b25011c` against a dirty working tree on `73c0d782a8`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`.
+Baseline `3f2b25011c` against a dirty working tree on `a3b89d3924`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
 
 | Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
 |---|---|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.094 | 0.070 | 1.35x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.335 | 0.149 | 2.24x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.124 | 0.063 | 1.98x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.094 | 0.056 | 1.68x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.101 | 0.075 | 1.36x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.368 | 0.165 | 2.24x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.102 | 0.062 | 1.64x | identical |
-| fit, marker covariate | whether a marker series has occurred | ambient | 0.229 | 0.142 | 1.61x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 1.040 | 0.459 | 2.27x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0.251 | 0.136 | 1.85x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.182 | 0.123 | 1.48x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.853 | 0.460 | 1.85x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.201 | 0.123 | 1.64x | identical |
-| fit-occasion, 50 subjects | nothing | ambient | 0.321 | 0.119 | 2.69x | identical |
-| fit-occasion, 50 subjects | nothing | 1 | 1.255 | 0.202 | 6.20x | identical |
-| fit-occasion, 50 subjects | nothing | 4 | 0.505 | 0.129 | 3.90x | identical |
-| fit-occasion, 50 subjects | nothing | 8 | 0.375 | 0.124 | 3.02x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.199 | 0.129 | 1.55x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.649 | 0.141 | 4.61x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.195 | 0.130 | 1.50x | identical |
-| fit, no covariate, 8 subjects | nothing | ambient | 0.036 | 0.034 | 1.07x | identical |
-| fit, no covariate, 8 subjects | nothing | 1 | 0.082 | 0.065 | 1.26x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0.034 | 0.031 | 1.07x | identical |
-| fit, no covariate, 48 subjects | nothing | ambient | 0.074 | 0.064 | 1.17x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 0.278 | 0.203 | 1.37x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 0.073 | 0.057 | 1.28x | identical |
-| fit, no covariate, 300 subjects | nothing | ambient | 2.460 | 2.370 | 1.04x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 19.063 | 18.202 | 1.05x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 3.198 | 3.083 | 1.04x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.102 | 0.073 | 1.40x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.350 | 0.157 | 2.23x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.141 | 0.071 | 1.99x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.097 | 0.059 | 1.64x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.108 | 0.076 | 1.43x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.376 | 0.171 | 2.19x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.103 | 0.063 | 1.63x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.229 | 0.145 | 1.58x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 1.051 | 0.463 | 2.27x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.252 | 0.137 | 1.84x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.185 | 0.120 | 1.54x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.864 | 0.464 | 1.86x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.207 | 0.124 | 1.66x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.317 | 0.119 | 2.68x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 1.271 | 0.213 | 5.96x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.504 | 0.123 | 4.09x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.371 | 0.115 | 3.23x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.201 | 0.135 | 1.49x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.650 | 0.140 | 4.66x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.194 | 0.128 | 1.51x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.037 | 0.035 | 1.05x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.083 | 0.067 | 1.24x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.034 | 0.032 | 1.05x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.076 | 0.065 | 1.17x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.283 | 0.207 | 1.37x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.074 | 0.059 | 1.26x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 2.521 | 2.386 | 1.06x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 19.473 | 18.582 | 1.05x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3.201 | 3.086 | 1.04x | identical |
 <!-- generated:prepared-timing:end -->
 
 ![Wall time of fits before and after stage 2](assets/execution_prepared_timing.svg)

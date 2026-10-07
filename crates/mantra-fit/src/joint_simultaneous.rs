@@ -466,6 +466,22 @@ fn evaluate(
     logdet_curvature: LogDetCurvature,
     etas: &[Vec<f64>],
 ) -> Result<Evaluation> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        evaluate_in_region(model, population, policy, merit, logdet_curvature, etas)
+    })?
+}
+
+/// [`evaluate`], inside the region it opened.
+fn evaluate_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    merit: SimultaneousMerit,
+    logdet_curvature: LogDetCurvature,
+    etas: &[Vec<f64>],
+) -> Result<Evaluation> {
     if model.population_mixture.is_some() {
         return evaluate_mixture(model, population, policy, merit, logdet_curvature, etas);
     }

@@ -118,6 +118,7 @@ fn execution_counters_count_what_an_evaluation_repeats() {
         with_pool.conditional_nll_value_calls,
         with_pool.line_searches + with_pool.line_search_trials
     );
+    assert_eq!(with_pool.leaf_axes_outside_regions, 0);
     assert_eq!(with_pool.covariate_plan_binds, 0);
     assert_eq!(with_pool.mixture_class_plan_binds, 0);
 

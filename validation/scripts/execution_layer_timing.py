@@ -92,12 +92,16 @@ CASES = {
 }
 
 
-def measure(root, baseline, cases):
+def measure(root, baseline, cases, cap_ambient_pool=False):
     """Times `cases` on the build of `baseline` and on the working tree, interleaved.
 
     `cases` maps a name to `(arguments, thread requests, repetitions)`; `None` among the requests
     is no `--threads`. Returns the baseline's full revision and one row per case and request,
     holding the medians, the raw samples and whether the two builds wrote identical outputs.
+
+    `cap_ambient_pool` also holds the ambient pool of both builds to the request
+    (`RAYON_NUM_THREADS`). A build that maps a loop outside every region runs that loop on the
+    ambient pool whatever `--threads` says; capped, both builds use the cores the row names.
     """
     baseline_rev = base.sh(["git", "rev-parse", "--verify", f"{baseline}^{{commit}}"], root,
                            capture=True)
@@ -124,10 +128,14 @@ def measure(root, baseline, cases):
                         output = tmp / f"{side}.json"
                         output.unlink(missing_ok=True)
                         command = [str(binary), *arguments, "--output", str(output)]
+                        environment = dict(os.environ)
                         if threads is not None:
                             command += ["--threads", str(threads)]
+                            if cap_ambient_pool:
+                                environment["RAYON_NUM_THREADS"] = str(threads)
                         start = time.perf_counter()
-                        done = subprocess.run(command, cwd=root, capture_output=True)
+                        done = subprocess.run(command, cwd=root, capture_output=True,
+                                              env=environment)
                         samples[side].append(time.perf_counter() - start)
                         if done.returncode or not output.exists():
                             sys.exit(f"{name} ({side}, threads {threads}) failed:\n"
@@ -143,6 +151,7 @@ def measure(root, baseline, cases):
                     "after_s": statistics.median(samples["after"]),
                     "samples_s": samples,
                     "outputs_identical": identical,
+                    "ambient_pool_capped": cap_ambient_pool and threads is not None,
                 }
                 rows.append(row)
                 print(f"{name:40s} threads {str(threads):>4s}  before {row['before_s']:8.3f} s  "

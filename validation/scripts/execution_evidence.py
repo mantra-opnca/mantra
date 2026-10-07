@@ -445,11 +445,15 @@ def layer_counters_block(report):
              ("Leaf axes mapped", "leaf_axes"),
              ("Subject tasks", "subject_tasks"),
              ("Regions opened inside a leaf task", "regions_inside_leaf_tasks"),
+             ("Leaf axes mapped outside every region", "leaf_axes_outside_regions"),
              ("Thread requests not honoured", "thread_requests_not_honoured")]
     rows = report["rows"]
     for row in rows:
-        if row["counters"]["regions_inside_leaf_tasks"] or row["counters"]["thread_requests_not_honoured"]:
-            fail(f"`{row['workload']}` opened a region inside a leaf task or lost a thread request")
+        if any(row["counters"][key] for key in ("regions_inside_leaf_tasks",
+                                                "leaf_axes_outside_regions",
+                                                "thread_requests_not_honoured")):
+            fail(f"`{row['workload']}` opened a region inside a leaf task, mapped a leaf axis "
+                 "outside every region, or lost a thread request")
     header = ["Quantity"] + [f"{row['workload']} ({row['threads_requested']} threads requested)"
                              for row in rows]
     return "\n".join([
@@ -545,9 +549,11 @@ def prepared_run_times_block(stage0, now):
                  ["---", "---:", "---:", "---:"], rows)
 
 
-def prepared_timing_block(report, assets):
+def prepared_timing_block(report, assets, figure_name="execution_prepared_timing.svg",
+                          title="Stage 2: wall time of fits against the stage 1 build",
+                          recipe="just execution-prepared-timing <rev>"):
     if report is None:
-        return NOT_MEASURED.format(recipe="just execution-prepared-timing <rev>")
+        return NOT_MEASURED.format(recipe=recipe)
     rows = report["rows"]
     if not all(row["outputs_identical"] for row in rows):
         fail("the stage-2 timing report holds a command whose output changed")
@@ -578,7 +584,7 @@ def prepared_timing_block(report, assets):
     axis.axvline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
     axis.invert_yaxis()
     axis.set_xlabel("Wall time before / after (right of the line is faster)")
-    axis.set_title("Stage 2: wall time of fits against the stage 1 build")
+    axis.set_title(title)
     axis.legend(handles=[
         Patch(color=style.TEAL, label="the model binds something per subject"),
         Patch(color=style.TEXT_MUTED, label="the model binds nothing"),
@@ -586,7 +592,7 @@ def prepared_timing_block(report, assets):
     axis.grid(True, axis="x")
     axis.minorticks_off()
     figure.tight_layout()
-    save(figure, assets / "execution_prepared_timing.svg", tight=True)
+    save(figure, assets / figure_name, tight=True)
     plt.close(figure)
 
     return "\n".join([
@@ -594,7 +600,11 @@ def prepared_timing_block(report, assets):
         f"{'a dirty working tree on ' if report['working_tree_dirty'] else ''}"
         f"`{report['head'][:10]}`, {report['logical_cores']} logical cores. Each cell is the "
         "median wall time of the release CLI over the row's repetitions (raw samples in the "
-        "report); `ambient` is no `--threads`.",
+        "report); `ambient` is no `--threads`."
+        + (" Under a thread request the ambient pool of both builds is held to the request as "
+           "well: the baseline's occasion fits mapped part of their work outside every region "
+           "(section 6), and a row compares the cores it names."
+           if any(row.get("ambient_pool_capped") for row in rows) else ""),
         "",
         body,
     ])

@@ -324,6 +324,27 @@ pub(crate) fn group_fixed_information_at_conditional_modes_decomposition(
     Vec<crate::SubjectInformationContribution>,
     Vec<crate::RecordInformationContribution>,
 )> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        group_fixed_information_at_conditional_modes_decomposition_in_region(
+            model, population, policy, cache,
+        )
+    })?
+}
+
+/// [`group_fixed_information_at_conditional_modes_decomposition`], inside the region it opened.
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+fn group_fixed_information_at_conditional_modes_decomposition_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&mantra_engine::group_execution::GroupModeCache>,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_hub_scope(model, "group_fixed_information_at_conditional_modes")?;
     // Issue #81 axis 3 phase 9c: `fixed_effect_subject_record_decomposition` (shared with the
     // occasion/group-occasion modules) reads the declared base residual scale — it has no
@@ -472,6 +493,21 @@ fn sub_matrix(
 /// is the finite-difference step the residual-error block's derivative uses.
 #[allow(clippy::needless_range_loop)]
 pub fn group_expected_information_blocks_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<GroupExpectedInformationBlocks> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        group_expected_information_blocks_cached_in_region(model, population, policy, step)
+    })?
+}
+
+/// [`group_expected_information_blocks_cached`], inside the region it opened.
+#[allow(clippy::needless_range_loop)]
+fn group_expected_information_blocks_cached_in_region(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

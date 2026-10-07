@@ -269,6 +269,21 @@ fn objective_at(
     cache: Option<&OccasionSubjectModeCache>,
     counters: &mut OccasionFitCounters,
 ) -> Result<(f64, OccasionPopulationEvaluation)> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        objective_at_in_region(model, population, policy, cache, counters)
+    })?
+}
+
+/// [`objective_at`], inside the region it opened.
+fn objective_at_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&OccasionSubjectModeCache>,
+    counters: &mut OccasionFitCounters,
+) -> Result<(f64, OccasionPopulationEvaluation)> {
     let evaluation = evaluate_population_occasion_aware_with_cache(
         model,
         population,
@@ -617,6 +632,20 @@ impl TrustRegionProblem for OccasionProblem<'_> {
 
 /// Fits a model with an occasion-level random-effect block (see the module doc).
 pub fn fit_trust_region_occasion_experimental(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &OccasionFitConfig,
+) -> Result<OccasionFitResult> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        fit_trust_region_occasion_experimental_in_region(initial, population, policy, config)
+    })?
+}
+
+/// [`fit_trust_region_occasion_experimental`], inside the region it opened.
+fn fit_trust_region_occasion_experimental_in_region(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

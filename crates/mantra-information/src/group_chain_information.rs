@@ -326,6 +326,27 @@ pub(crate) fn group_chain_fixed_information_at_conditional_modes_decomposition(
     Vec<crate::SubjectInformationContribution>,
     Vec<crate::RecordInformationContribution>,
 )> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        group_chain_fixed_information_at_conditional_modes_decomposition_in_region(
+            model, population, policy, cache,
+        )
+    })?
+}
+
+/// [`group_chain_fixed_information_at_conditional_modes_decomposition`], inside the region it opened.
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+fn group_chain_fixed_information_at_conditional_modes_decomposition_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&mantra_engine::group_chain_execution::GroupChainModeCache>,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_chain_hub_scope(model, "group_chain_fixed_information_at_conditional_modes")?;
     // Issue #81 axis 3 phase 9c: mirrors `group_fixed_information_at_conditional_modes`'s identical
     // guard one tier deeper — `fixed_effect_subject_record_decomposition` has no per-record latent
@@ -455,6 +476,21 @@ pub struct GroupChainExpectedInformationBlocks {
 /// the finite-difference step the residual-error block's derivative uses.
 #[allow(clippy::needless_range_loop)]
 pub fn group_chain_expected_information_blocks_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<GroupChainExpectedInformationBlocks> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        group_chain_expected_information_blocks_cached_in_region(model, population, policy, step)
+    })?
+}
+
+/// [`group_chain_expected_information_blocks_cached`], inside the region it opened.
+#[allow(clippy::needless_range_loop)]
+fn group_chain_expected_information_blocks_cached_in_region(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

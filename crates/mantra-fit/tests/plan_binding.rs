@@ -139,6 +139,15 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         "{occasion:?}"
     );
 
+    // Every one of these fits ran each of its leaf axes inside the region its thread request
+    // opened. The occasion fit's objective is evaluated by a function that takes no policy, and
+    // used to run on the ambient pool whatever thread count the fit was given.
+    for snapshot in [&numeric, &categorical, &plain, &occasion] {
+        assert!(snapshot.leaf_axes > 0);
+        assert_eq!(snapshot.leaf_axes_outside_regions, 0, "{snapshot:?}");
+        assert_eq!(snapshot.thread_requests_not_honoured, 0, "{snapshot:?}");
+    }
+
     // The counts are deterministic, so the README's table is this test's own output: written
     // with `MANTRA_WRITE_EVIDENCE` set, compared with the committed report otherwise.
     let row = |workload: &str, population: &SegmentedPopulation, snapshot: &ExecutionTelemetry| {

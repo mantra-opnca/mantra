@@ -133,6 +133,8 @@ thread_local! {
     static MANAGED: Cell<bool> = const { Cell::new(false) };
     /// How many leaf tasks are on this thread's stack.
     static LEAF_DEPTH: Cell<u32> = const { Cell::new(0) };
+    /// How many regions entered with no thread request are on this thread's stack.
+    static AMBIENT_DEPTH: Cell<u32> = const { Cell::new(0) };
     /// The pool this thread last entered from outside, kept so the next region it enters at the
     /// same width costs a hand-off instead of a build. One slot: a caller alternating between
     /// widths rebuilds, which bounds the idle threads a long-lived caller can hold to one pool.
@@ -148,13 +150,15 @@ static REQUESTS_NOT_HONOURED: AtomicU64 = AtomicU64::new(0);
 static OUTER_MAPS: AtomicU64 = AtomicU64::new(0);
 static OUTER_WORKERS: AtomicU64 = AtomicU64::new(0);
 static LEAF_MAPS: AtomicU64 = AtomicU64::new(0);
+static LEAF_MAPS_OUTSIDE_REGIONS: AtomicU64 = AtomicU64::new(0);
 static REGIONS_INSIDE_LEAF_TASKS: AtomicU64 = AtomicU64::new(0);
 #[allow(clippy::declare_interior_mutable_const)]
 const ZERO: AtomicU64 = AtomicU64::new(0);
 static LEAF_TASKS: [AtomicU64; Axis::ALL.len()] = [ZERO; Axis::ALL.len()];
 
-const COUNTERS: [&AtomicU64; 9] = [
+const COUNTERS: [&AtomicU64; 10] = [
     &LEAF_MAPS,
+    &LEAF_MAPS_OUTSIDE_REGIONS,
     &REGIONS_INSIDE_LEAF_TASKS,
     &POOL_BUILDS,
     &REGIONS_ENTERED,
@@ -185,6 +189,10 @@ pub struct ExecutionCounters {
     pub outer_workers: u64,
     /// Leaf axes run by [`map`], [`map_indexed`] and [`try_map`].
     pub leaf_maps: u64,
+    /// Leaf axes mapped by a thread that was in no pool and in no region: they ran on the ambient
+    /// pool whatever thread count the work above them was given. An entry point that maps a leaf
+    /// axis without opening a region, or being called inside one, shows up here.
+    pub leaf_maps_outside_regions: u64,
     /// Tasks those leaf axes ran, per axis, in [`Axis::ALL`] order. A product of axes counts its
     /// tasks once under each of its axes.
     pub leaf_tasks: [u64; Axis::ALL.len()],
@@ -222,6 +230,7 @@ pub fn counters() -> ExecutionCounters {
         outer_maps: load(&OUTER_MAPS),
         outer_workers: load(&OUTER_WORKERS),
         leaf_maps: load(&LEAF_MAPS),
+        leaf_maps_outside_regions: load(&LEAF_MAPS_OUTSIDE_REGIONS),
         leaf_tasks: std::array::from_fn(|axis| load(&LEAF_TASKS[axis])),
         regions_inside_leaf_tasks: load(&REGIONS_INSIDE_LEAF_TASKS),
     }
@@ -314,6 +323,7 @@ pub fn scope<R: Send>(threads: Option<usize>, work: impl FnOnce() -> R + Send) -
     }
     let Some(threads) = threads else {
         count(&REGIONS_AMBIENT, 1);
+        let _ambient = AmbientRegion::enter();
         return Ok(work());
     };
     let pool = entered_pool(threads)?;
@@ -411,9 +421,32 @@ pub fn map_outer<R: Send>(
         .collect())
 }
 
+/// A region entered with no thread request on a thread that belongs to no pool: its leaf axes
+/// run on the ambient pool because the caller said so.
+struct AmbientRegion;
+
+impl AmbientRegion {
+    fn enter() -> Self {
+        AMBIENT_DEPTH.with(|depth| depth.set(depth.get() + 1));
+        Self
+    }
+}
+
+impl Drop for AmbientRegion {
+    fn drop(&mut self) {
+        AMBIENT_DEPTH.with(|depth| depth.set(depth.get() - 1));
+    }
+}
+
 fn count_leaf(axes: Axes, tasks: usize) {
     count_if_inside_leaf_task();
     if COUNTING.load(Ordering::Relaxed) {
+        // A leaf axis mapped by a thread that is in no pool and in no region runs on the ambient
+        // pool whatever thread count its caller was asked for: some entry point above it forgot
+        // to open a region.
+        if !on_pool_thread() && AMBIENT_DEPTH.with(Cell::get) == 0 {
+            LEAF_MAPS_OUTSIDE_REGIONS.fetch_add(1, Ordering::Relaxed);
+        }
         LEAF_MAPS.fetch_add(1, Ordering::Relaxed);
         for axis in axes.0 {
             LEAF_TASKS[axis.index()].fetch_add(tasks as u64, Ordering::Relaxed);

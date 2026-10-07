@@ -5,11 +5,12 @@
     {
       "counters": {
         "leaf_axes": 36,
+        "leaf_axes_outside_regions": 0,
         "outer_axes": 0,
         "outer_axis_workers": 0,
         "pool_builds": 1,
         "regions_entered": 1,
-        "regions_inherited": 29,
+        "regions_inherited": 36,
         "regions_inside_leaf_tasks": 0,
         "subject_tasks": 1728,
         "thread_requests_not_honoured": 0
@@ -20,11 +21,12 @@
     {
       "counters": {
         "leaf_axes": 216,
+        "leaf_axes_outside_regions": 0,
         "outer_axes": 1,
         "outer_axis_workers": 3,
         "pool_builds": 3,
         "regions_entered": 0,
-        "regions_inherited": 180,
+        "regions_inherited": 222,
         "regions_inside_leaf_tasks": 0,
         "subject_tasks": 10368,
         "thread_requests_not_honoured": 0
@@ -35,6 +37,7 @@
     {
       "counters": {
         "leaf_axes": 26,
+        "leaf_axes_outside_regions": 0,
         "outer_axes": 1,
         "outer_axis_workers": 3,
         "pool_builds": 4,

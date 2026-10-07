@@ -229,6 +229,21 @@ pub(crate) fn fixed_effect_metric(
     config: &FitConfig,
     evaluation: Option<&PopulationEvaluation>,
 ) -> Result<Vec<Vec<f64>>> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        fixed_effect_metric_in_region(model, population, policy, config, evaluation)
+    })?
+}
+
+/// [`fixed_effect_metric`], inside the region it opened.
+fn fixed_effect_metric_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    evaluation: Option<&PopulationEvaluation>,
+) -> Result<Vec<Vec<f64>>> {
     if model.uses_monte_carlo_information() {
         if !config.fixed_effect_metric.is_default() {
             return Err(MantraError::Validation(format!(

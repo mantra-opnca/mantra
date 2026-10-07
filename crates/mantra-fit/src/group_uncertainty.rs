@@ -206,6 +206,21 @@ pub fn estimate_group_parameter_uncertainty(
     policy: &RuntimePolicy,
     request: &GroupParameterUncertaintyRequest,
 ) -> Result<GroupParameterUncertaintyReport> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        estimate_group_parameter_uncertainty_in_region(package, fit, population, policy, request)
+    })?
+}
+
+/// [`estimate_group_parameter_uncertainty`], inside the region it opened.
+fn estimate_group_parameter_uncertainty_in_region(
+    package: &ModelPackage,
+    fit: &GroupFitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &GroupParameterUncertaintyRequest,
+) -> Result<GroupParameterUncertaintyReport> {
     request.validate()?;
     let (source_model_hash, fitted_model_hash, model) =
         compile_unheld_fit(package, &fit.model, population)?;

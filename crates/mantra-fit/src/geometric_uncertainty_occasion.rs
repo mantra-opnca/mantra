@@ -365,8 +365,11 @@ impl<'a> OccasionMetricField<'a> {
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
         let candidate = self.apply_coordinates(coordinates)?;
         let settings = crate::occasion_fit::settings_for(self.policy);
-        let evaluation =
-            evaluate_population_occasion_aware(&candidate, self.population, &settings)?;
+        // The evaluation takes no policy: the region is opened here so it runs on the requested
+        // threads.
+        let evaluation = mantra_exec::scope(self.policy.num_threads, || {
+            evaluate_population_occasion_aware(&candidate, self.population, &settings)
+        })??;
         evaluation.objective.ok_or_else(|| {
             MantraError::Numerical(format!(
                 "{} of {} subjects failed evaluation at this point",

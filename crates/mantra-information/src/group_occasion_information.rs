@@ -469,6 +469,27 @@ pub(crate) fn group_occasion_fixed_information_at_conditional_modes_decompositio
     Vec<crate::SubjectInformationContribution>,
     Vec<crate::RecordInformationContribution>,
 )> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        group_occasion_fixed_information_at_conditional_modes_decomposition_in_region(
+            model, population, policy, cache,
+        )
+    })?
+}
+
+/// [`group_occasion_fixed_information_at_conditional_modes_decomposition`], inside the region it opened.
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+fn group_occasion_fixed_information_at_conditional_modes_decomposition_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&GroupOccasionModeCache>,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_occasion_hub_scope(
         model,
         "group_occasion_fixed_information_at_conditional_modes",
@@ -650,6 +671,21 @@ pub struct GroupOccasionExpectedInformationBlocks {
 /// `step` is the finite-difference step the residual-error block's derivative uses.
 #[allow(clippy::needless_range_loop)]
 pub fn group_occasion_expected_information_blocks_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<GroupOccasionExpectedInformationBlocks> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        group_occasion_expected_information_blocks_cached_in_region(model, population, policy, step)
+    })?
+}
+
+/// [`group_occasion_expected_information_blocks_cached`], inside the region it opened.
+#[allow(clippy::needless_range_loop)]
+fn group_occasion_expected_information_blocks_cached_in_region(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

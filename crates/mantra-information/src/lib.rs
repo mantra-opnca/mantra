@@ -754,6 +754,20 @@ pub fn conditional_gauss_newton_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        conditional_gauss_newton_decomposition_in_region(model, population, policy, step)
+    })?
+}
+
+/// [`conditional_gauss_newton_decomposition`], inside the region it opened.
+fn conditional_gauss_newton_decomposition_in_region(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
     let labels = WeightedJacobianLabels {
         kind: InformationKind::ConditionalGaussNewton,
         expectation: "continuous observation model at each subject's conditional mode",
@@ -2164,6 +2178,21 @@ fn variance_component_expected_information_decomposition(
 /// Single dispatch point used by `mantra-geometry` and `mantra-cli` so callers never need to
 /// know which operator's distinct signature to call.
 pub fn information_decomposition(
+    kind: InformationKind,
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        information_decomposition_in_region(kind, model, population, policy, step)
+    })?
+}
+
+/// [`information_decomposition`], inside the region it opened.
+fn information_decomposition_in_region(
     kind: InformationKind,
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,

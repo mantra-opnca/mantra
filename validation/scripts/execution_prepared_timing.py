@@ -10,10 +10,17 @@ commit of stage 1), per model kind and per thread request, with the method of
 `execution_layer_timing.py`: both builds interleaved on this machine, medians with the raw samples
 kept, and the two builds' outputs compared so a row cannot be faster by computing something else.
 
+Under a thread request the ambient pool of both builds is held to the request as well. The
+baseline's occasion fits mapped their objective's subjects outside every region, on every core
+whatever `--threads` said (README section 6), and a one-thread row must compare one thread with
+one thread.
+
 Run it on an idle machine.
 
-Usage: execution_prepared_timing.py ROOT BASELINE_REV
-Writes ROOT/validation/execution/reports/execution_prepared_timing.json.
+Usage: execution_prepared_timing.py ROOT BASELINE_REV [REPORT_NAME]
+Writes ROOT/validation/execution/reports/REPORT_NAME (default execution_prepared_timing.json). A
+second report name measures one step of the stage against the commit before it, on the same
+commands.
 """
 
 import sys
@@ -87,10 +94,12 @@ def main():
     baseline_rev, rows = measure(
         root, sys.argv[2],
         {name: (arguments, requests, repetitions)
-         for name, (_, arguments, requests, repetitions) in CASES.items()})
+         for name, (_, arguments, requests, repetitions) in CASES.items()},
+        cap_ambient_pool=True)
     for row in rows:
         row["binds"] = CASES[row["case"]][0]
-    write_report(root, "execution_prepared_timing.json", 2, baseline_rev, rows)
+    name = sys.argv[3] if len(sys.argv) > 3 else "execution_prepared_timing.json"
+    write_report(root, name, 2, baseline_rev, rows)
 
 
 if __name__ == "__main__":

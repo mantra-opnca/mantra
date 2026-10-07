@@ -355,6 +355,9 @@ pub struct ExecutionTelemetry {
     pub outer_axis_workers: u64,
     /// Leaf axes mapped in parallel, and the tasks they ran on the subject and group axes.
     pub leaf_axes: u64,
+    /// Leaf axes mapped outside every region (`mantra_exec`): they ran on the ambient pool
+    /// whatever thread count was requested. An analysis under a thread request should map none.
+    pub leaf_axes_outside_regions: u64,
     pub subject_tasks: u64,
     pub group_tasks: u64,
     /// Regions and axes opened from inside a leaf task (`mantra_exec`): a leaf task should open
@@ -410,6 +413,7 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
         outer_axes: regions.outer_maps,
         outer_axis_workers: regions.outer_workers,
         leaf_axes: regions.leaf_maps,
+        leaf_axes_outside_regions: regions.leaf_maps_outside_regions,
         subject_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Subject),
         group_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Group),
         regions_inside_leaf_tasks: regions.regions_inside_leaf_tasks,

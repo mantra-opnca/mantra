@@ -133,6 +133,20 @@ pub fn fit_trust_region_group_chain_experimental(
     policy: &RuntimePolicy,
     config: &GroupChainFitConfig,
 ) -> Result<GroupChainFitResult> {
+    // One region for everything below, so a leaf axis mapped by a callee that takes no
+    // policy runs on the requested threads and not on the ambient pool.
+    mantra_exec::scope(policy.num_threads, || {
+        fit_trust_region_group_chain_experimental_in_region(initial, population, policy, config)
+    })?
+}
+
+/// [`fit_trust_region_group_chain_experimental`], inside the region it opened.
+fn fit_trust_region_group_chain_experimental_in_region(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &GroupChainFitConfig,
+) -> Result<GroupChainFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
     config.fit.stopping.validate_for(

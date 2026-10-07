@@ -61,6 +61,10 @@ fn a_fit_enters_one_region_and_outer_fits_equal_the_fit_run_alone() {
         "an 8-iteration fit evaluates the population at least once per iteration: {counters:?}"
     );
     assert_eq!(counters.thread_requests_not_honoured, 0);
+    // No leaf axis of the fit runs outside the region: the fixed-effect metric maps subjects
+    // through an operator that takes no policy, and used to run on the ambient pool whatever
+    // thread count the fit was given.
+    assert_eq!(counters.leaf_axes_outside_regions, 0);
     assert_eq!(counters.outer_axes, 0);
     // Subjects are the only leaf axis of this fit, mapped whole every time, and no subject task
     // opens parallel work of its own.
@@ -96,6 +100,7 @@ fn a_fit_enters_one_region_and_outer_fits_equal_the_fit_run_alone() {
     );
     assert_eq!(outer.regions_entered, 0);
     assert_eq!(outer.thread_requests_not_honoured, 0);
+    assert_eq!(outer.leaf_axes_outside_regions, 0);
     assert_eq!(outer.subject_tasks, 6 * counters.subject_tasks);
     assert_eq!(outer.regions_inside_leaf_tasks, 0);
 
@@ -126,6 +131,25 @@ fn a_fit_enters_one_region_and_outer_fits_equal_the_fit_run_alone() {
         "the caller's region and three draw workers: {sir:?}"
     );
     assert_eq!(sir.thread_requests_not_honoured, 0);
+    assert_eq!(sir.leaf_axes_outside_regions, 0);
+
+    // The simultaneous fitter evaluates its merit through its own subject loop.
+    let (_, simultaneous) = counted(|| {
+        fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &plan,
+            &population,
+            &threads(2),
+            &FitConfig {
+                max_iterations: 3,
+                ..FitConfig::default()
+            },
+        )
+        .unwrap()
+    });
+    assert!(simultaneous.leaf_axes > 0);
+    assert_eq!(simultaneous.leaf_axes_outside_regions, 0);
+    assert_eq!(simultaneous.thread_requests_not_honoured, 0);
     assert_eq!(sir.regions_inside_leaf_tasks, 0);
 
     // The counts are deterministic, so the README's table is this test's own output: written
@@ -140,6 +164,7 @@ fn a_fit_enters_one_region_and_outer_fits_equal_the_fit_run_alone() {
             "leaf_axes": snapshot.leaf_axes,
             "subject_tasks": snapshot.subject_tasks,
             "regions_inside_leaf_tasks": snapshot.regions_inside_leaf_tasks,
+            "leaf_axes_outside_regions": snapshot.leaf_axes_outside_regions,
             "thread_requests_not_honoured": snapshot.thread_requests_not_honoured,
         })
     };

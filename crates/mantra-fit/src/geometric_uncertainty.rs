@@ -326,12 +326,16 @@ impl<'a> PopulationMetricField<'a> {
                 FixedEffectMetric::EtaZeroExpected
             }
             ExperimentalMetricKind::ExpectedBlockProduct => {
-                let eta_zero = expected_fim_eta_zero(
-                    self.model,
-                    self.population,
-                    self.finite_difference_step,
-                    self.policy.generic_ode_solver,
-                )?;
+                // This operator takes no policy: the region is opened here so it runs on the
+                // requested threads.
+                let eta_zero = mantra_exec::scope(self.policy.num_threads, || {
+                    expected_fim_eta_zero(
+                        self.model,
+                        self.population,
+                        self.finite_difference_step,
+                        self.policy.generic_ode_solver,
+                    )
+                })??;
                 if fixed_effect_metric_is_degenerate(&eta_zero.values) {
                     FixedEffectMetric::ConditionalGaussNewton
                 } else {
@@ -628,23 +632,27 @@ impl<'a> PopulationMetricField<'a> {
                         let with_modes = self
                             .population
                             .filter_subjects(|subject| modes.contains_key(&subject.subject));
-                        conditional_gauss_newton_at_modes_decomposition(
-                            &candidate,
-                            &with_modes,
-                            &modes,
-                            self.finite_difference_step,
-                            self.policy.generic_ode_solver,
-                        )?
+                        mantra_exec::scope(self.policy.num_threads, || {
+                            conditional_gauss_newton_at_modes_decomposition(
+                                &candidate,
+                                &with_modes,
+                                &modes,
+                                self.finite_difference_step,
+                                self.policy.generic_ode_solver,
+                            )
+                        })??
                         .information
                         .values
                     }
                     _ => {
-                        expected_fim_eta_zero(
-                            &candidate,
-                            self.population,
-                            self.finite_difference_step,
-                            self.policy.generic_ode_solver,
-                        )?
+                        mantra_exec::scope(self.policy.num_threads, || {
+                            expected_fim_eta_zero(
+                                &candidate,
+                                self.population,
+                                self.finite_difference_step,
+                                self.policy.generic_ode_solver,
+                            )
+                        })??
                         .values
                     }
                 };
