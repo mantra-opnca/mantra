@@ -454,7 +454,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.03315165745717629,
+        "symmetric_mean_objective_change": 0.043785197590696656,
+        "antisymmetric_objective_change": 0.009154145598700536,
+        "ratio": 1.3207544041276444,
+        "metric_is_objective_curvature": false
+      }
     },
     {
       "direction_index": 2,
@@ -713,7 +720,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.49999999999999983,
+        "symmetric_mean_objective_change": 0.6583259532783732,
+        "antisymmetric_objective_change": 0.04387759586664641,
+        "ratio": 1.3166519065567468,
+        "metric_is_objective_curvature": false
+      }
     },
     {
       "direction_index": 1,
@@ -972,7 +986,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.07161562928927173,
+        "symmetric_mean_objective_change": 0.09560756472861054,
+        "antisymmetric_objective_change": -0.13933062790002526,
+        "ratio": 1.3350097692003788,
+        "metric_is_objective_curvature": false
+      }
     },
     {
       "direction_index": 1,
@@ -1231,7 +1252,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.5000000000000001,
+        "symmetric_mean_objective_change": 0.6672875598918453,
+        "antisymmetric_objective_change": -0.3653698689471794,
+        "ratio": 1.3345751197836904,
+        "metric_is_objective_curvature": false
+      }
     }
   ]
 }

@@ -1551,6 +1551,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/curvature_geometry/fixtures/oral.curvature-request.json",
                     "validation/curvature_geometry/fixtures/oral.curvature-request.monte-carlo.json",
                     "validation/curvature_geometry/fixtures/mm.curvature-request.json",
+                    "validation/weak_direction_probes/fixtures/pkpd.profile-probes-request.json",
                 ],
             ),
             (
@@ -3271,7 +3272,9 @@ fn run(cli: Cli) -> Result<()> {
                 Some(path) => read_json(&path)?,
                 None => geometry::GeometryRequest::default(),
             };
-            let result = geometry::analyze_geometry(
+            // Profile probes (issue #47) need the explore optimizer, so the composing entry point
+            // runs; without `profile_probes` in the request it is exactly `analyze_geometry`.
+            let result = mantra_api::geometry_probes::analyze_geometry_with_profile_probes(
                 &package,
                 &population,
                 &model::RuntimePolicy {

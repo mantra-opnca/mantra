@@ -6,6 +6,7 @@
 //! evaluand. Every point is evaluated through the compiled `ExecutableModelPlan` via the same
 //! chart-coordinate field the uncertainty and geometry code use.
 
+mod directional;
 mod field;
 mod local_sensitivity;
 mod minimize;
@@ -17,6 +18,7 @@ mod run;
 mod sensitivity;
 mod sobol;
 
+pub use directional::*;
 pub use local_sensitivity::*;
 pub use minimize::{least_squares, minimize, MinimizeResult, MinimizeSettings, StallReason};
 pub use report::*;

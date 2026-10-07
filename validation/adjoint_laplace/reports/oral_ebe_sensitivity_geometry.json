@@ -992,7 +992,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.15040606101458506,
+        "symmetric_mean_objective_change": 0.045808613478586446,
+        "antisymmetric_objective_change": -0.030408804537638945,
+        "ratio": 0.30456627325772684,
+        "metric_is_objective_curvature": false
+      }
     },
     {
       "direction_index": 2,
@@ -1251,7 +1258,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.49999999999999994,
+        "symmetric_mean_objective_change": 0.15214166929795447,
+        "antisymmetric_objective_change": -0.053916823845457484,
+        "ratio": 0.304283338595909,
+        "metric_is_objective_curvature": false
+      }
     }
   ],
   "ebe_sensitivity": {

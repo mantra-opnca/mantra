@@ -222,6 +222,37 @@
         }
       ]
     },
+    "ProfileProbeRequest": {
+      "additionalProperties": false,
+      "description": "Opt-in profile probes of the weak eigendirections the report already selects. The chart radius of\neach probe is the one the straight probes use (`fixed_chart_radius`, and the capped unit\ninformation distance), so a profile and a straight probe are compared at the same `t`.",
+      "properties": {
+        "finite_difference_step": {
+          "default": 0.00001,
+          "format": "double",
+          "type": "number"
+        },
+        "gradient_tolerance": {
+          "default": 0.00001,
+          "description": "Max-norm of the nuisance chart gradient accepted as converged.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 200,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_per_side": {
+          "default": 4,
+          "description": "Each probe is scanned on `2 * points_per_side + 1` points, `t = 0` and `+-radius` included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "SectionalPlaneRule": {
       "oneOf": [
         {
@@ -279,6 +310,17 @@
     "information_scaled_chart_radius_cap": {
       "format": "double",
       "type": "number"
+    },
+    "profile_probes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProfileProbeRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Opt-in profile-likelihood probes along the weak eigendirections (issue #47). Executed by the\ncomposing entry point in `mantra-api`, never by `analyze_geometry`, which refuses it."
     },
     "rank_relative_tolerance": {
       "format": "double",

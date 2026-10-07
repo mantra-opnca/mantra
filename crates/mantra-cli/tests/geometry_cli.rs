@@ -209,3 +209,122 @@ fn the_previous_request_version_is_rejected() {
     assert!(!ok);
     assert!(report.is_null());
 }
+
+const BASIC_MODEL: &str = "validation/basic/fixtures/simple_initial.model.json";
+const BASIC_EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
+
+/// `simple_initial` fitted with the default optimizer, as a model package at its maximum-likelihood
+/// point: a profile probe is only meaningful where the first-order term vanishes.
+fn fitted_basic_model(label: &str) -> PathBuf {
+    let fit = temporary_path(&format!("{label}-fit"));
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["fit", BASIC_MODEL, BASIC_EVENTS, "--output"])
+        .arg(&fit)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let fitted: Value = serde_json::from_slice(&fs::read(&fit).unwrap()).unwrap();
+    fs::remove_file(fit).unwrap();
+    let mut package: Value =
+        serde_json::from_slice(&fs::read(root().join(BASIC_MODEL)).unwrap()).unwrap();
+    package["scientific_model"] = fitted["model"].clone();
+    let path = temporary_path(&format!("{label}-model"));
+    fs::write(&path, serde_json::to_vec(&package).unwrap()).unwrap();
+    path
+}
+
+const PROFILE_REQUEST: &str = r#"{"schema_version":"mantra.geometry-request/v1alpha2",
+    "information_kind":"population_laplace_nll_observed_hessian",
+    "finite_difference_step":1e-4,"rank_relative_tolerance":1e-10,"ill_condition_threshold":1e8,
+    "fixed_chart_radius":0.1,"information_distance":1.0,
+    "information_scaled_chart_radius_cap":0.5,"weak_direction_count":1,
+    "profile_probes":{"points_per_side":2}}"#;
+
+#[test]
+fn profile_probes_follow_the_straight_probes_at_a_fitted_point() {
+    let model = fitted_basic_model("profile-probes");
+    let (ok, report) = run_geometry(
+        model.to_str().unwrap(),
+        BASIC_EVENTS,
+        PROFILE_REQUEST,
+        "profile",
+    );
+    fs::remove_file(model).unwrap();
+    assert!(ok);
+    let straight = report["weak_direction_probes"].as_array().unwrap();
+    let profiles = report["profile_probes"].as_array().unwrap();
+    // One profile per straight probe (two scalings of one weak direction), same direction and radius.
+    assert_eq!(profiles.len(), straight.len());
+    for (profile, straight) in profiles.iter().zip(straight) {
+        assert_eq!(profile["direction_index"], straight["direction_index"]);
+        assert_eq!(profile["scaling"], straight["scaling"]);
+        assert_eq!(profile["chart_radius"], straight["chart_radius"]);
+        assert_eq!(profile["status"], "ok", "{profile}");
+        let denominators = &profile["denominators"];
+        assert_eq!(denominators["requested"], 5);
+        assert_eq!(denominators["evaluated"], 5);
+        let points = profile["points"].as_array().unwrap();
+        // The grid contains t = 0 and both ends exactly.
+        assert_eq!(points[2]["t"], 0.0);
+        let radius = profile["chart_radius"].as_f64().unwrap();
+        assert!((points[4]["t"].as_f64().unwrap() - radius).abs() < 1e-12);
+        // The profile minimizes over a set containing the straight endpoint, so it can never exceed
+        // the straight objective there: p(t) <= f(x0 + t u) = anchor + straight change.
+        let anchor = profile["anchor_objective"].as_f64().unwrap();
+        for branch in straight["branches"].as_array().unwrap() {
+            let endpoint = anchor + branch["objective_change"].as_f64().unwrap();
+            let sign = branch["sign"].as_i64().unwrap();
+            let point = if sign > 0 { &points[4] } else { &points[0] };
+            let profiled = point["profiled_objective"].as_f64().unwrap();
+            assert!(profiled <= endpoint + 1e-6, "{profiled} > {endpoint}");
+        }
+        // At the maximum of the likelihood with the exact Hessian of the scored objective, the
+        // symmetric mean of the profile is the quadratic prediction up to O(radius^2).
+        let ratio = profile["symmetric_mean_over_prediction"].as_f64().unwrap();
+        assert!(
+            (ratio - 1.0).abs() < 0.1,
+            "profile / quadratic prediction = {ratio}"
+        );
+        assert!(profile["nuisance_treatment"]
+            .as_str()
+            .unwrap()
+            .contains("orthogonal complement"));
+        assert_eq!(profile["unit_direction"].as_array().unwrap().len(), 11);
+    }
+}
+
+fn profile_request(profile_probes: Option<Value>) -> String {
+    let mut request: Value = serde_json::from_str(PROFILE_REQUEST).unwrap();
+    match profile_probes {
+        Some(value) => request["profile_probes"] = value,
+        None => {
+            request.as_object_mut().unwrap().remove("profile_probes");
+        }
+    }
+    request.to_string()
+}
+
+#[test]
+fn profile_probes_are_absent_unless_requested() {
+    let (ok, report) = run_geometry(
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        &profile_request(None),
+        "no-profile",
+    );
+    assert!(ok);
+    assert!(report.get("profile_probes").is_none());
+}
+
+#[test]
+fn an_invalid_profile_probe_request_is_rejected_without_output() {
+    let (ok, report) = run_geometry(
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        &profile_request(Some(serde_json::json!({"points_per_side": 0}))),
+        "bad-profile",
+    );
+    assert!(!ok);
+    assert!(report.is_null());
+}

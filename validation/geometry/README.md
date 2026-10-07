@@ -16,6 +16,14 @@ cap. Each plus/minus branch reports eta-zero prediction changes and the realized
 `LaplaceContinuous` objective change; these are not presented as the expected
 information operator itself.
 
+Each probe also carries a `quadratic_check` (issue #47): the declared metric's own prediction
+`1/2 eps^2 lambda`, the symmetric mean `(d+ + d-)/2` of the two realized changes (which cancels the
+first-order term exactly) and its ratio to the prediction, plus whether the declared information is the
+curvature of the scored objective at all. Only for an observed-Hessian kind is a ratio near 1 expected;
+for an expected-information, Gauss-Newton or score kind it measures how far that metric is from the
+objective's own curvature. An opt-in `profile_probes` request re-optimizes every other coordinate along
+each weak direction (see `validation/weak_direction_probes/`).
+
 The fixture contains one censored record. Its sampling time is retained under the
 explicit uncensored continuous-outcome design approximation, its LLOQ is ignored,
 and the report status is therefore `warning`. This is not an LLOQ-aware expected

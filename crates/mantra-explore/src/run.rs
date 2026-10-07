@@ -75,6 +75,24 @@ pub fn run_exploration_with(
     options: &ExploreOptions,
 ) -> Result<Exploration, String> {
     request.validate()?;
+    let model_hash = lineage.model_sha256.clone();
+    with_surface_context(plan, population, request, policy, &model_hash, |context| {
+        explore_surface_with(request, context, lineage, options)
+    })
+}
+
+/// Builds the [`SurfaceContext`] a validated `request` names (its evaluand, marginal approximation
+/// and radial metric choose the field) and hands it to `run`. The context borrows closures over the
+/// field, so it cannot be returned; a caller that needs the same surface under another driver (the
+/// directional profile of issue #47) supplies it here rather than rebuilding the field.
+pub(crate) fn with_surface_context<R>(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: &ExplorationRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    run: impl FnOnce(&SurfaceContext<'_>) -> Result<R, String>,
+) -> Result<R, String> {
     let evaluand = &request.evaluands[0];
     // The metric the field is built with: the evaluand's own for a metric functional, the design's
     // for the radial audit, the optimizer's otherwise (never read for a value then).
@@ -110,7 +128,6 @@ pub fn run_exploration_with(
     let labels = field.parameter_names().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
     let natural_names = field.natural_parameter_names().map_err(|e| e.to_string())?;
-    let model_hash = lineage.model_sha256.clone();
     let objective = |c: &[f64]| -> Result<f64, String> {
         match evaluand.kind {
             EvaluandKind::LaplaceContinuousObservedNll
@@ -139,7 +156,7 @@ pub fn run_exploration_with(
                     population,
                     &spec.request,
                     policy,
-                    &model_hash,
+                    model_hash,
                 )
                 .map_err(|e| e.to_string())?;
                 let realisation = report
@@ -285,7 +302,7 @@ pub fn run_exploration_with(
         metric: evaluand.kind.is_nll().then_some(&metric as &crate::radial::MetricFn),
         metric_description,
     };
-    explore_surface_with(request, &context, lineage, options)
+    run(&context)
 }
 
 /// Eigenvalues of the symmetrized metric matrix (a metric that is not exactly symmetric to

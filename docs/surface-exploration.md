@@ -255,3 +255,32 @@ and of the closed forms, figures), `cargo test -p mantra-explore --test local_se
 An eFAST comparator (validation only, `validation/scripts/explore_efast.py`) sits beside the Sobol'/LHS/Monte Carlo rows
 of the closed-form calibration in `sensitivity.md`; it is not a production design (a failed evaluation cannot stay a typed
 row on a periodic search curve, and its truncation bias floors the error).
+
+## Directional profile (implemented, issue #47)
+
+A coordinate profile fixes one chart coordinate and re-optimizes the rest. The weak eigendirection of
+an information matrix is generally a combination of coordinates, so `mantra-explore` also profiles
+along a declared **direction** `u` of the chart: `t = u . (x - x0)` is fixed and every other degree
+of freedom (the Euclidean orthogonal complement of `u` in the model's chart coordinates) is
+re-optimized with the same nuisance optimizer, warm starts and convergence labels as a coordinate
+profile. It is a change of basis of the surface, not a second optimizer: the existing grid/profile
+driver runs unmodified on the rotated frame `[u, q_1, ..., q_{n-1}]`. The profile does not depend on
+the choice of the complement's basis, because the constraint set does not.
+
+* **Entry points.** `run_directional_profile` (a model, a population, a `DirectionalProfileRequest`)
+  and `directional_profile_on` (any `SurfaceContext`, used by the analytic oracles). The request
+  names the direction by chart-coordinate label (normalized to unit Euclidean chart norm and echoed),
+  `half_range`, and `points_per_side` (the grid has `2 * points_per_side + 1` points, `t = 0` exactly).
+* **The curvature of a profile is a Schur complement.** For `f = 1/2 x^T H x`, the profile along `u`
+  is `t^2 / (2 u^T H^-1 u)`, not the straight slice `t^2 u^T H u / 2`. They agree when `u` is an
+  eigenvector of the *full* Hessian, and only then. The tests use non-eigenvector directions and a
+  cubic term in `t` (which the profile carries through unchanged) so that a profile that held the
+  complement at the anchor fails them.
+* **Explicit rejections, never approximations.** Chart-coordinate `bounds` and `extra_starts` name
+  model coordinates a rotated frame has no counterpart for, so a directional request with either is
+  an error. A failed point stays in the denominators with its `failure`.
+* **Geometry reports.** `mantra geometry` composes it: a request with `profile_probes` profiles each
+  weak eigendirection the report selects, at the same chart radius as the straight probe, and
+  attaches `profile_probes` to the report (`mantra_api::geometry_probes`). `mantra-geometry` cannot
+  call it itself (explore depends on geometry through `mantra-fit`), so plain `analyze_geometry`
+  refuses a request that asks for profile probes. Evidence: `validation/weak_direction_probes/`.

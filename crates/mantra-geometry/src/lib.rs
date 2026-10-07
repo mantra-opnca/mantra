@@ -2,6 +2,7 @@
 
 pub mod curvature;
 pub mod laplace_adequacy;
+pub mod profile_probes;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;
@@ -48,6 +49,10 @@ pub struct GeometryRequest {
     /// (issue #48). Much more expensive than the pointwise report, so never unconditional.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub curvature: Option<curvature::CurvatureRequest>,
+    /// Opt-in profile-likelihood probes along the weak eigendirections (issue #47). Executed by the
+    /// composing entry point in `mantra-api`, never by `analyze_geometry`, which refuses it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_probes: Option<profile_probes::ProfileProbeRequest>,
 }
 
 impl Default for GeometryRequest {
@@ -64,6 +69,7 @@ impl Default for GeometryRequest {
             weak_direction_count: 1,
             ebe_sensitivity_diagnostic: false,
             curvature: None,
+            profile_probes: None,
         }
     }
 }
@@ -100,6 +106,9 @@ impl GeometryRequest {
         }
         if let Some(curvature) = &self.curvature {
             curvature.validate()?;
+        }
+        if let Some(profile_probes) = &self.profile_probes {
+            profile_probes.validate()?;
         }
         Ok(())
     }
@@ -248,6 +257,68 @@ pub struct WeakDirectionProbe {
     pub achieved_information_distance: f64,
     pub capped: bool,
     pub branches: Vec<ProbeBranch>,
+    /// The declared metric's own prediction of the realized objective change, beside the realized
+    /// change (issue #47). Absent when either branch failed: a failed branch has no realized change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quadratic_check: Option<QuadraticCheck>,
+}
+
+/// Compares the quadratic model `1/2 eps^2 lambda` of the declared information metric with the
+/// realized `LaplaceContinuous` (or declared-approximation) objective change along one weak
+/// direction. The two branches are combined as the symmetric mean `(d+ + d-) / 2`, which cancels
+/// the first-order (gradient) term exactly, so away from a stationary point the mean still
+/// isolates the second-order term up to an `O(eps^2)` remainder; the antisymmetric part
+/// `(d+ - d-) / 2` is the gradient term itself, kept so a non-stationary anchor is visible.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct QuadraticCheck {
+    /// `1/2 chart_radius^2 eigenvalue`.
+    pub predicted_objective_change: f64,
+    pub symmetric_mean_objective_change: f64,
+    pub antisymmetric_objective_change: f64,
+    /// `symmetric_mean / predicted`; absent when the prediction is not positive.
+    pub ratio: Option<f64>,
+    /// Whether the declared information is the curvature of the scored objective itself. Only then
+    /// is a ratio near 1 expected as the radius shrinks; for an expected-information, Gauss-Newton or
+    /// score-outer-product kind the ratio measures how far that metric is from the objective's own
+    /// curvature at this point and is not a failure when it differs from 1.
+    pub metric_is_objective_curvature: bool,
+}
+
+/// Whether `kind` is the curvature of the objective that `branch_at_coordinates` scores.
+pub(crate) fn information_is_objective_curvature(kind: InformationKind) -> bool {
+    matches!(
+        kind,
+        InformationKind::PopulationObservedHessian
+            | InformationKind::PopulationLaplaceNllObservedHessian
+            | InformationKind::PopulationAgqNllObservedHessian { .. }
+            | InformationKind::PopulationMixtureLaplaceNllObservedHessian
+            | InformationKind::PopulationMixtureAgqNllObservedHessian { .. }
+    )
+}
+
+fn quadratic_check(
+    eigenvalue: f64,
+    radius: f64,
+    branches: &[ProbeBranch],
+    metric_is_objective_curvature: bool,
+) -> Option<QuadraticCheck> {
+    let change = |sign: i8| {
+        branches
+            .iter()
+            .find(|branch| branch.sign == sign && branch.status != Status::Failed)
+            .and_then(|branch| branch.objective_change)
+    };
+    let (minus, plus) = (change(-1)?, change(1)?);
+    let predicted = 0.5 * radius * radius * eigenvalue;
+    let mean = 0.5 * (plus + minus);
+    Some(QuadraticCheck {
+        predicted_objective_change: predicted,
+        symmetric_mean_objective_change: mean,
+        antisymmetric_objective_change: 0.5 * (plus - minus),
+        ratio: (predicted > 0.0 && predicted.is_finite()).then(|| mean / predicted),
+        metric_is_objective_curvature,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -278,6 +349,9 @@ pub struct GeometryReport {
     pub curvature: Option<curvature::CurvatureReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub geodesic_probes: Option<curvature::GeodesicProbesReport>,
+    /// Profile-likelihood probes along the weak eigendirections (issue #47); empty unless requested.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profile_probes: Vec<profile_probes::WeakDirectionProfileProbe>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -740,7 +814,7 @@ enum GeometryChart {
 /// The marginal approximation the declared information kind differentiates: the probes and the
 /// baseline score exactly that objective, never the Laplace one beside an adaptive operator
 /// (issue #252).
-pub(crate) fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
+pub fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
     match kind {
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
@@ -1460,6 +1534,7 @@ fn build_probe(
         achieved_information_distance: radius * eigenvalue.max(0.0).sqrt(),
         capped,
         branches,
+        quadratic_check: None,
     }
 }
 
@@ -1471,6 +1546,15 @@ pub fn analyze_geometry(
 ) -> Result<GeometryReport> {
     package.validate()?;
     request.validate()?;
+    if request.profile_probes.is_some() {
+        return Err(MantraError::Unsupported(
+            "profile_probes re-optimize the nuisance coordinates with the mantra-explore \
+             optimizer, which this crate cannot depend on; call \
+             `mantra_api::geometry_probes::analyze_geometry_with_profile_probes` (or the `mantra \
+             geometry` command) instead of `analyze_geometry`"
+                .into(),
+        ));
+    }
     let model = package.compile()?;
     // Issue #81 axis 1 item C, phase C-xiv: real geometry support for the two fixed-effect
     // kinds (occasion/group-aware Gauss-Newton blocks, whose `parameters`/dimension are exactly
@@ -1720,6 +1804,16 @@ pub fn analyze_geometry(
             &information.parameters,
             &mut mode_cache,
         ));
+    }
+    let metric_is_objective_curvature =
+        information_is_objective_curvature(request.information_kind);
+    for probe in &mut weak_direction_probes {
+        probe.quadratic_check = quadratic_check(
+            probe.eigenvalue,
+            probe.chart_radius,
+            &probe.branches,
+            metric_is_objective_curvature,
+        );
     }
     if weak_direction_probes
         .iter()
@@ -2018,6 +2112,7 @@ pub fn analyze_geometry(
         metric_field_provenance,
         curvature: curvature_report,
         geodesic_probes,
+        profile_probes: Vec::new(),
     })
 }
 

@@ -50452,7 +50452,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.0,
+        "symmetric_mean_objective_change": -8.526512829121202e-14,
+        "antisymmetric_objective_change": 0.0,
+        "ratio": null,
+        "metric_is_objective_curvature": false
+      }
     },
     {
       "direction_index": 11,
@@ -54497,7 +54504,14 @@
           ],
           "error": null
         }
-      ]
+      ],
+      "quadratic_check": {
+        "predicted_objective_change": 0.0,
+        "symmetric_mean_objective_change": -8.526512829121202e-14,
+        "antisymmetric_objective_change": 0.0,
+        "ratio": null,
+        "metric_is_objective_curvature": false
+      }
     }
   ]
 }

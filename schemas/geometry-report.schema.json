@@ -809,6 +809,17 @@
           "format": "double",
           "type": "number"
         },
+        "profile_probes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfileProbeRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Opt-in profile-likelihood probes along the weak eigendirections (issue #47). Executed by the\ncomposing entry point in `mantra-api`, never by `analyze_geometry`, which refuses it."
+        },
         "rank_relative_tolerance": {
           "format": "double",
           "type": "number"
@@ -1416,6 +1427,148 @@
       ],
       "type": "string"
     },
+    "ProfileProbeDenominators": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluation_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "profile_at_bound": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "profile_not_converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "evaluated",
+        "profile_not_converged",
+        "profile_at_bound",
+        "evaluation_failed"
+      ],
+      "type": "object"
+    },
+    "ProfileProbePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "change_from_profile_at_zero": {
+          "description": "`profiled_objective(t) - profiled_objective(0)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gradient_max_norm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "profiled_objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quadratic_prediction": {
+          "description": "`1/2 t^2 lambda`: the declared information metric's quadratic prediction, beside the profile.",
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/ProfileProbePointStatus"
+        },
+        "t": {
+          "description": "Chart distance along the unit eigenvector from the evaluation point.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "status",
+        "quadratic_prediction"
+      ],
+      "type": "object"
+    },
+    "ProfileProbePointStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "evaluated",
+            "evaluation_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "profile_not_converged",
+          "description": "Evaluated, but the nuisance optimization did not meet its gradient tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "profile_at_bound",
+          "description": "A nuisance coordinate sits on a declared bound.",
+          "type": "string"
+        }
+      ]
+    },
+    "ProfileProbeRequest": {
+      "additionalProperties": false,
+      "description": "Opt-in profile probes of the weak eigendirections the report already selects. The chart radius of\neach probe is the one the straight probes use (`fixed_chart_radius`, and the capped unit\ninformation distance), so a profile and a straight probe are compared at the same `t`.",
+      "properties": {
+        "finite_difference_step": {
+          "default": 0.00001,
+          "format": "double",
+          "type": "number"
+        },
+        "gradient_tolerance": {
+          "default": 0.00001,
+          "description": "Max-norm of the nuisance chart gradient accepted as converged.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 200,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_per_side": {
+          "default": 4,
+          "description": "Each probe is scanned on `2 * points_per_side + 1` points, `t = 0` and `+-radius` included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "Provenance": {
       "additionalProperties": false,
       "properties": {
@@ -1453,6 +1606,44 @@
         "model_hash",
         "coordinate_chart",
         "deterministic"
+      ],
+      "type": "object"
+    },
+    "QuadraticCheck": {
+      "additionalProperties": false,
+      "description": "Compares the quadratic model `1/2 eps^2 lambda` of the declared information metric with the\nrealized `LaplaceContinuous` (or declared-approximation) objective change along one weak\ndirection. The two branches are combined as the symmetric mean `(d+ + d-) / 2`, which cancels\nthe first-order (gradient) term exactly, so away from a stationary point the mean still\nisolates the second-order term up to an `O(eps^2)` remainder; the antisymmetric part\n`(d+ - d-) / 2` is the gradient term itself, kept so a non-stationary anchor is visible.",
+      "properties": {
+        "antisymmetric_objective_change": {
+          "format": "double",
+          "type": "number"
+        },
+        "metric_is_objective_curvature": {
+          "description": "Whether the declared information is the curvature of the scored objective itself. Only then\nis a ratio near 1 expected as the radius shrinks; for an expected-information, Gauss-Newton or\nscore-outer-product kind the ratio measures how far that metric is from the objective's own\ncurvature at this point and is not a failure when it differs from 1.",
+          "type": "boolean"
+        },
+        "predicted_objective_change": {
+          "description": "`1/2 chart_radius^2 eigenvalue`.",
+          "format": "double",
+          "type": "number"
+        },
+        "ratio": {
+          "description": "`symmetric_mean / predicted`; absent when the prediction is not positive.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "symmetric_mean_objective_change": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "predicted_objective_change",
+        "symmetric_mean_objective_change",
+        "antisymmetric_objective_change",
+        "metric_is_objective_curvature"
       ],
       "type": "object"
     },
@@ -1899,6 +2090,17 @@
           "format": "double",
           "type": "number"
         },
+        "quadratic_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuadraticCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declared metric's own prediction of the realized objective change, beside the realized\nchange (issue #47). Absent when either branch failed: a failed branch has no realized change."
+        },
         "requested_distance": {
           "format": "double",
           "type": "number"
@@ -1916,6 +2118,99 @@
         "achieved_information_distance",
         "capped",
         "branches"
+      ],
+      "type": "object"
+    },
+    "WeakDirectionProfileProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "capped": {
+          "type": "boolean"
+        },
+        "chart_radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "denominators": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfileProbeDenominators"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direction_index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "error": {
+          "description": "Set when the whole probe could not run (e.g. a label the explore chart does not have).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nuisance_treatment": {
+          "description": "The nuisance coordinates are every other chart coordinate of the model, including the ones\nthis report's information block does not contain.",
+          "type": "string"
+        },
+        "objective": {
+          "description": "The objective scored: the same approximation the straight probes score.",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ProfileProbePoint"
+          },
+          "type": "array"
+        },
+        "scaling": {
+          "$ref": "#/$defs/ProbeScaling"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "symmetric_mean_over_prediction": {
+          "description": "The symmetric mean `(p(+r) + p(-r)) / 2` over the quadratic prediction `1/2 r^2 lambda`, at\nthe outermost `t`; the first-order term cancels in the mean, as in `QuadraticCheck`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit_direction": {
+          "description": "The unit eigenvector, by the information chart's own coordinate labels.",
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "direction_index",
+        "eigenvalue",
+        "scaling",
+        "chart_radius",
+        "capped",
+        "unit_direction",
+        "status",
+        "nuisance_treatment",
+        "objective",
+        "points"
       ],
       "type": "object"
     }
@@ -1984,6 +2279,13 @@
       "description": "Per-class attribution of the theta block, present only for a `population_mixture` plan\n(issue #260).",
       "items": {
         "$ref": "#/$defs/MixtureClassGeometryContribution"
+      },
+      "type": "array"
+    },
+    "profile_probes": {
+      "description": "Profile-likelihood probes along the weak eigendirections (issue #47); empty unless requested.",
+      "items": {
+        "$ref": "#/$defs/WeakDirectionProfileProbe"
       },
       "type": "array"
     },
