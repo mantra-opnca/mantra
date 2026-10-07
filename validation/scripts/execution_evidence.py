@@ -23,6 +23,10 @@ validation/execution/assets/. A report that has not been produced yet renders as
                                        commands against the commit before the sum plan)
   execution_record_entries_timing.json `just execution-step-timing <rev> record_entries` (against
                                        the commit before a fit stopped building report entries)
+  execution_carrier_width.json         `just execution-carrier-width` (one kernel pass over the
+                                       dynamic and the fixed-width carrier at each width)
+  execution_fixed_carrier_timing.json  `just execution-step-timing <rev> fixed_carrier` (against
+                                       the commit before the closed-form passes chose a carrier)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
 
 Usage: execution_evidence.py [ROOT]
@@ -614,6 +618,63 @@ def prepared_timing_block(report, assets, figure_name="execution_prepared_timing
     ])
 
 
+def carrier_width_block(report, assets):
+    """The fixed-width carrier against the dynamic one, by coordinate width."""
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-carrier-width")
+    rows = report["widths"]
+    limit = report["fixed_carrier_limit"]
+    if not all(row["bitwise_identical"] for row in rows):
+        fail("the carrier width report holds a width at which the two carriers differ")
+    ratio = lambda row: row["dynamic_s"] / row["fixed_s"]
+    slower = [row["width"] for row in rows if row["width"] <= limit and ratio(row) <= 1.0]
+    if slower:
+        fail(f"the fixed-width carrier is selected at widths {slower} where it is not faster")
+    beyond = [row for row in rows if row["width"] > limit]
+    if not beyond or ratio(beyond[0]) > 1.0:
+        fail("the carrier width report does not show the fixed-width carrier losing just past "
+             "its limit: the limit is not the measured crossover")
+    body = table(
+        ["Width", "Dynamic carrier (us)", "Fixed-width carrier (us)", "Dynamic / fixed",
+         "Carrier a pass of this width runs over", "Result"],
+        ["---:", "---:", "---:", "---:", "---", "---"],
+        [[row["width"], f"{row['dynamic_s'] * 1e6:.2f}", f"{row['fixed_s'] * 1e6:.2f}",
+          f"{ratio(row):.2f}x", "fixed-width" if row["width"] <= limit else "dynamic",
+          "identical bits"] for row in rows])
+
+    use_style()
+    figure, axis = plt.subplots(figsize=(8, 4.2))
+    widths = [row["width"] for row in rows]
+    axis.axvspan(0.5, limit + 0.5, color=style.TEAL, alpha=0.10,
+                 label=f"widths run over the fixed-width carrier (up to {limit})")
+    axis.axhline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1,
+                 label="equal time (above it the fixed-width carrier is faster)")
+    axis.plot(widths, [ratio(row) for row in rows], marker="o", color=style.TEAL)
+    axis.set_yscale("log")
+    axis.set_yticks([0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0])
+    axis.set_yticklabels(["0.5x", "0.75x", "1x", "1.5x", "2x", "3x", "5x"])
+    axis.minorticks_off()
+    axis.set_xlabel("Width of the pass's coordinate")
+    axis.set_ylabel("Dynamic time / fixed-width time")
+    axis.set_title("One kernel pass over the two carriers, by width")
+    axis.legend(loc="upper right", fontsize=8)
+    axis.grid(True)
+    figure.tight_layout()
+    save(figure, assets / "execution_carrier_width.svg", tight=True)
+    plt.close(figure)
+
+    return "\n".join([
+        f"One second-order pass of the `one_compartment_linear` forward loop over "
+        f"{report['events_per_pass']} event records (`{report['fixture']}`), one thread, with a "
+        f"dense gradient and Hessian in every seed. Each time is the median of {report['batches']} "
+        f"batches of {report['passes_per_batch']:,} passes, the two carriers' batches alternating "
+        "(raw samples in the report). The last column is checked at every width, the ones the "
+        "production rule leaves on the dynamic carrier included.",
+        "",
+        body,
+    ])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -725,6 +786,14 @@ def main():
         figure_name="execution_record_entries_timing.svg",
         title="Numbers apart from reports: wall time of fits against the commit before",
         recipe="just execution-step-timing <rev> record_entries")
+
+    blocks["carrier-width"] = carrier_width_block(
+        load(reports, "execution_carrier_width.json"), assets)
+    blocks["fixed-carrier-timing"] = prepared_timing_block(
+        load(reports, "execution_fixed_carrier_timing.json"), assets,
+        figure_name="execution_fixed_carrier_timing.svg",
+        title="Fixed-width carriers: wall time against the commit before",
+        recipe="just execution-step-timing <rev> fixed_carrier")
 
     readme = root / "validation/execution/README.md"
     text = readme.read_text()

@@ -5,6 +5,7 @@ pub use agq::{
     SubjectQuadrature,
 };
 pub mod block_elimination;
+mod carrier;
 pub mod composed_latent_treatment;
 pub mod covariates;
 pub mod derived_metrics;
@@ -46,6 +47,7 @@ pub mod rng;
 mod rodas4;
 mod rodas4_jet;
 mod rodas4_jet_primal;
+mod second_order_pass;
 mod shared_block_solver;
 pub mod shrink_to_prior_mean;
 pub mod simulate;
@@ -108,15 +110,17 @@ mod hidden_markov_generator;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
+use carrier::{CarrierChoice, SecondOrderCarrier, SecondOrderPrediction};
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, CompiledComponent, CompiledResidualEffectBinding, DualNumber, EtaOptimizerMode,
     ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
     HigherOrderDual, PopulationMixture, ResidualEffectLevel, ResidualError, RuntimePolicy,
-    SecondOrderDual, UnidentifiableEtaPolicy,
+    UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use schemars::JsonSchema;
+use second_order_pass::SecondOrderSeeding;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
@@ -1210,20 +1214,67 @@ pub(crate) trait KernelDispatch {
             None,
         )
     }
+    /// The kernel's second-order pass in the coordinate `seeding` names (issue #17). A closed-form
+    /// kernel describes it once and `carrier::run_second_order` picks the carrier it runs over;
+    /// `generic_ode` runs its augmented solve. The three methods below are this pass under the
+    /// field names their callers read.
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>>;
     fn simulate_subject_with_second_order_sensitivities(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>>;
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        Ok(self
+            .second_order_pass(
+                model,
+                subject,
+                eta,
+                SecondOrderSeeding::Eta,
+                generic_ode_solver,
+                None,
+                CarrierChoice::ByWidth,
+            )?
+            .into_iter()
+            .map(|pass| PredictionSecondOrderSensitivity {
+                prediction: pass.prediction,
+                eta_gradient: pass.gradient,
+                eta_hessian: pass.hessian,
+            })
+            .collect())
+    }
     fn simulate_subject_with_joint_second_order_sensitivities(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>>;
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        Ok(self
+            .second_order_pass(
+                model,
+                subject,
+                eta,
+                SecondOrderSeeding::Joint,
+                generic_ode_solver,
+                None,
+                CarrierChoice::ByWidth,
+            )?
+            .into_iter()
+            .map(PredictionJointSecondOrderSensitivity::from)
+            .collect())
+    }
     /// Group-aware sibling of `simulate_subject_with_joint_second_order_sensitivities` (issue #81
     /// axis 1 phase 4b-ii-A): exact gradient/Hessian in the joint `[fixed_log; eta; group]`
     /// coordinate — the prerequisite `conditional_nll_with_group_joint_gradient_hessian` needs to
@@ -1239,7 +1290,21 @@ pub(crate) trait KernelDispatch {
         group: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>>;
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        Ok(self
+            .second_order_pass(
+                model,
+                subject,
+                eta,
+                SecondOrderSeeding::JointWithGroup(group),
+                generic_ode_solver,
+                probes,
+                CarrierChoice::ByWidth,
+            )?
+            .into_iter()
+            .map(PredictionJointSecondOrderSensitivity::from)
+            .collect())
+    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -1432,181 +1497,6 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let individual = covariate_model.second_order_individual_values(eta)?;
-        let cl = individual.clearance;
-        let v = individual.volume;
-        let ka = individual.absorption_rate;
-        let initial = initial_state::second_order(model, eta)?;
-        let dose_context = dose_events::styles::second_order(model, eta);
-        let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
-            let individual = model
-                .with_covariates(&covariate_values.numeric)?
-                .with_categorical_covariates(&covariate_values.categorical)?
-                .second_order_individual_values(eta)?;
-            Ok((individual.clearance, individual.volume, individual.absorption_rate))
-        };
-        Ok(simulate_subject_forward(
-            model,
-            subject,
-            cl,
-            v,
-            ka,
-            &initial,
-            dose_context.as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            None,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let individual = covariate_model.joint_second_order_individual_values(eta)?;
-        let cl = individual.clearance;
-        let v = individual.volume;
-        let ka = individual.absorption_rate;
-        let initial = initial_state::joint_second_order(model, eta)?;
-        let dose_context = dose_events::styles::joint_second_order(model, eta);
-        let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
-            let individual = model
-                .with_covariates(&covariate_values.numeric)?
-                .with_categorical_covariates(&covariate_values.categorical)?
-                .joint_second_order_individual_values(eta)?;
-            Ok((individual.clearance, individual.volume, individual.absorption_rate))
-        };
-        Ok(simulate_subject_forward(
-            model,
-            subject,
-            cl,
-            v,
-            ka,
-            &initial,
-            dose_context.as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            None,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        group: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let individual =
-            covariate_model.joint_second_order_individual_values_with_group(eta, group)?;
-        let cl = individual.clearance;
-        let v = individual.volume;
-        let ka = individual.absorption_rate;
-        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
-        let dose_context = dose_events::styles::joint_second_order_with_group(model, eta, group);
-        let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
-            let individual = model
-                .with_covariates(&covariate_values.numeric)?
-                .with_categorical_covariates(&covariate_values.categorical)?
-                .joint_second_order_individual_values_with_group(eta, group)?;
-            Ok((individual.clearance, individual.volume, individual.absorption_rate))
-        };
-        Ok(simulate_subject_forward(
-            model,
-            subject,
-            cl,
-            v,
-            ka,
-            &initial,
-            dose_context.as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            probes,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -1683,6 +1573,19 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
         .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        second_order_pass::one_compartment(model, subject, eta, seeding, probes, carrier)
     }
 }
 impl KernelDispatch for GenericOdeDispatch {
@@ -1772,56 +1675,6 @@ impl KernelDispatch for GenericOdeDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let (fixed, random) = ode::seed_eta_second_order(model, eta);
-        Ok(ode::simulate_subject_ode_forward_second_order(
-            model,
-            subject,
-            &fixed,
-            &random,
-            generic_ode_solver,
-            telemetry::SolveOrder::Second,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let (fixed, random) = ode::seed_joint_second_order(model, eta);
-        Ok(ode::simulate_subject_ode_forward_second_order(
-            model,
-            subject,
-            &fixed,
-            &random,
-            generic_ode_solver,
-            telemetry::SolveOrder::Second,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -1851,19 +1704,21 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
-        group: &[f64],
+        seeding: SecondOrderSeeding<'_>,
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        // Same widened-`random`-map pattern as `simulate_subject_with_group`'s own comment above:
-        // `initial_state_forward`/every ODE leaf resolves a group id exactly like any other,
-        // no solver-level change needed (issue #81 axis 1 phase 4b-ii-A).
-        let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
+        _carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        // The augmented solve has its own fixed-width path (`ode::FixedWidthRhs`). A group vector
+        // widens the seeded `random` map and nothing else: every leaf resolves a group id like
+        // any other (issue #81 axis 1 phase 4b-ii-A).
+        let (fixed, random) = seeding.leaf_maps(model, eta);
         Ok(ode::simulate_subject_ode_forward_second_order_probing(
             model,
             subject,
@@ -1874,13 +1729,14 @@ impl KernelDispatch for GenericOdeDispatch {
             probes,
         )?
         .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+        .map(|(prediction, value)| {
+            let (gradient, hessian) = value.into_gradient_and_hessian();
+            SecondOrderPrediction {
                 prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
+                gradient,
+                hessian,
+            }
+        })
         .collect())
     }
 }
@@ -2061,192 +1917,6 @@ impl KernelDispatch for MammillaryLinearDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
-            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
-        };
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let values = covariate_model.second_order_mammillary_values(eta)?;
-        let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values, kernel);
-        let initial = initial_state::second_order(model, eta)?;
-        let recompute =
-            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<SecondOrderDual>> {
-                let values = model
-                    .with_covariates(&covariate_values.numeric)?
-                    .with_categorical_covariates(&covariate_values.categorical)?
-                    .second_order_mammillary_values(eta)?;
-                Ok(mammillary::unpack(values, kernel))
-            };
-        Ok(mammillary::simulate_subject_forward(
-            model,
-            subject,
-            central_cl,
-            central_v,
-            peripherals,
-            depots,
-            absorption_values,
-            &initial,
-            dose_events::styles::second_order(model, eta).as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            None,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
-            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
-        };
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let values = covariate_model.joint_second_order_mammillary_values(eta)?;
-        let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values, kernel);
-        let initial = initial_state::joint_second_order(model, eta)?;
-        let recompute =
-            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<SecondOrderDual>> {
-                let values = model
-                    .with_covariates(&covariate_values.numeric)?
-                    .with_categorical_covariates(&covariate_values.categorical)?
-                    .joint_second_order_mammillary_values(eta)?;
-                Ok(mammillary::unpack(values, kernel))
-            };
-        Ok(mammillary::simulate_subject_forward(
-            model,
-            subject,
-            central_cl,
-            central_v,
-            peripherals,
-            depots,
-            absorption_values,
-            &initial,
-            dose_events::styles::joint_second_order(model, eta).as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            None,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        group: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
-            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
-        };
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let values = covariate_model.joint_second_order_mammillary_values_with_group(eta, group)?;
-        let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values, kernel);
-        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
-        let recompute =
-            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<SecondOrderDual>> {
-                let values = model
-                    .with_covariates(&covariate_values.numeric)?
-                    .with_categorical_covariates(&covariate_values.categorical)?
-                    .joint_second_order_mammillary_values_with_group(eta, group)?;
-                Ok(mammillary::unpack(values, kernel))
-            };
-        Ok(mammillary::simulate_subject_forward(
-            model,
-            subject,
-            central_cl,
-            central_v,
-            peripherals,
-            depots,
-            absorption_values,
-            &initial,
-            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            probes,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -2331,6 +2001,19 @@ impl KernelDispatch for MammillaryLinearDispatch {
         })
         .collect())
     }
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        second_order_pass::mammillary(model, subject, eta, seeding, probes, carrier)
+    }
 }
 impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     fn simulate_subject(
@@ -2413,96 +2096,6 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let values = model.second_order_michaelis_menten_values(eta)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = initial_state::second_order(model, eta)?;
-        Ok(michaelis_menten::simulate_subject_forward(
-            model,
-            subject,
-            vmax,
-            km,
-            volume,
-            &initial,
-            dose_events::styles::second_order(model, eta).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let values = model.joint_second_order_michaelis_menten_values(eta)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = initial_state::joint_second_order(model, eta)?;
-        Ok(michaelis_menten::simulate_subject_forward(
-            model,
-            subject,
-            vmax,
-            km,
-            volume,
-            &initial,
-            dose_events::styles::joint_second_order(model, eta).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        group: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let values = model.joint_second_order_michaelis_menten_values_with_group(eta, group)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
-        Ok(michaelis_menten::simulate_subject_forward(
-            model,
-            subject,
-            vmax,
-            km,
-            volume,
-            &initial,
-            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            probes,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -2554,6 +2147,19 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             },
         })
         .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        second_order_pass::michaelis_menten(model, subject, eta, seeding, probes, carrier)
     }
 }
 impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
@@ -2634,94 +2240,6 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let values = model.second_order_zero_order_elimination_values(eta)?;
-        let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = initial_state::second_order(model, eta)?;
-        Ok(zero_order_elimination::simulate_subject_forward(
-            model,
-            subject,
-            k0,
-            volume,
-            &initial,
-            dose_events::styles::second_order(model, eta).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let values = model.joint_second_order_zero_order_elimination_values(eta)?;
-        let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = initial_state::joint_second_order(model, eta)?;
-        Ok(zero_order_elimination::simulate_subject_forward(
-            model,
-            subject,
-            k0,
-            volume,
-            &initial,
-            dose_events::styles::joint_second_order(model, eta).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        group: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let values =
-            model.joint_second_order_zero_order_elimination_values_with_group(eta, group)?;
-        let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
-        Ok(zero_order_elimination::simulate_subject_forward(
-            model,
-            subject,
-            k0,
-            volume,
-            &initial,
-            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            probes,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -2773,6 +2291,19 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             },
         })
         .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        second_order_pass::zero_order_elimination(model, subject, eta, seeding, probes, carrier)
     }
 }
 impl KernelDispatch for TransitAbsorptionLinearDispatch {
@@ -2862,102 +2393,6 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let values = model.second_order_transit_absorption_values(eta)?;
-        let initial = initial_state::second_order(model, eta)?;
-        Ok(transit_absorption::simulate_subject_forward(
-            model,
-            subject,
-            values.central_clearance,
-            values.central_volume,
-            values.peripherals,
-            values.transit_rate,
-            values.transit_shape,
-            values.bioavailability,
-            &initial,
-            dose_events::styles::second_order(model, eta).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let values = model.joint_second_order_transit_absorption_values(eta)?;
-        let initial = initial_state::joint_second_order(model, eta)?;
-        Ok(transit_absorption::simulate_subject_forward(
-            model,
-            subject,
-            values.central_clearance,
-            values.central_volume,
-            values.peripherals,
-            values.transit_rate,
-            values.transit_shape,
-            values.bioavailability,
-            &initial,
-            dose_events::styles::joint_second_order(model, eta).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        group: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let values = model.joint_second_order_transit_absorption_values_with_group(eta, group)?;
-        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
-        Ok(transit_absorption::simulate_subject_forward(
-            model,
-            subject,
-            values.central_clearance,
-            values.central_volume,
-            values.peripherals,
-            values.transit_rate,
-            values.transit_shape,
-            values.bioavailability,
-            &initial,
-            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            probes,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -3011,6 +2446,19 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             },
         })
         .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        second_order_pass::transit_absorption(model, subject, eta, seeding, probes, carrier)
     }
 }
 impl KernelDispatch for MatrixExponentialDispatch {
@@ -3082,84 +2530,6 @@ impl KernelDispatch for MatrixExponentialDispatch {
         })
         .collect())
     }
-    fn simulate_subject_with_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let (fixed, random) = ode::seed_eta_second_order(model, eta);
-        Ok(matrix_exponential::simulate_subject_forward(
-            model,
-            subject,
-            &fixed,
-            &random,
-            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian.to_rows(),
-        })
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let (fixed, random) = ode::seed_joint_second_order(model, eta);
-        Ok(matrix_exponential::simulate_subject_forward(
-            model,
-            subject,
-            &fixed,
-            &random,
-            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            None,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
-        &self,
-        model: &ExecutableModelPlan,
-        subject: &SubjectEvents,
-        eta: &[f64],
-        group: &[f64],
-        _generic_ode_solver: GenericOdeSolverPolicy,
-        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
-        Ok(matrix_exponential::simulate_subject_forward(
-            model,
-            subject,
-            &fixed,
-            &random,
-            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            probes,
-        )?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
-                gradient: value.gradient,
-                hessian: value.hessian.to_rows(),
-            },
-        )
-        .collect())
-    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -3196,6 +2566,19 @@ impl KernelDispatch for MatrixExponentialDispatch {
             },
         })
         .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn second_order_pass(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        seeding: SecondOrderSeeding<'_>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+        carrier: CarrierChoice,
+    ) -> Result<Vec<SecondOrderPrediction>> {
+        second_order_pass::matrix_exponential(model, subject, eta, seeding, probes, carrier)
     }
 }
 pub fn simulate_subject_with_sensitivities(
@@ -3849,6 +3232,16 @@ pub struct PredictionJointSecondOrderSensitivity {
     pub prediction: Prediction,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
+}
+
+impl From<SecondOrderPrediction> for PredictionJointSecondOrderSensitivity {
+    fn from(pass: SecondOrderPrediction) -> Self {
+        Self {
+            prediction: pass.prediction,
+            gradient: pass.gradient,
+            hessian: pass.hessian,
+        }
+    }
 }
 
 /// Exact gradient/Hessian of every prediction in the joint `[fixed_log; eta]` coordinate,

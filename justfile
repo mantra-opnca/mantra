@@ -165,11 +165,20 @@ execution-prepared-timing baseline:
 
 # Issue #17 stage 2: the same fits against the commit before one step, so that the step is measured on
 # its own: `just execution-step-timing <commit-before> jet_sum` (the sum plan of the higher-order
-# derivative tensors) or `... record_entries` (an operator's numbers apart from its report). Writes
+# derivative tensors), `... record_entries` (an operator's numbers apart from its report) or
+# `... fixed_carrier` (closed-form second-order passes over the fixed-width carrier). Writes
 # validation/execution/reports/execution_<step>_timing.json. On demand (~10 min); needs an otherwise idle
 # machine.
 execution-step-timing baseline step:
     python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
+# Issue #17 stage 3: one closed-form kernel pass over the dynamic and the fixed-width second-order carrier
+# at each coordinate width, which is the measurement the fixed carrier's width limit is read from. Writes
+# validation/execution/reports/execution_carrier_width.json. On demand (~1 min after the release test
+# build); needs an otherwise idle machine.
+execution-carrier-width:
+    MANTRA_WRITE_EVIDENCE=1 cargo test --release -q -p mantra-engine --lib carrier_width_timing -- --ignored
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
 # Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /

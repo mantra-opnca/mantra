@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `611fd14983`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `3a203992ac`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -952,6 +952,140 @@ How to read it:
 - **At 300 subjects the gain is the sum plan's.** The recompilations were a small share of that
   fit (about 1.05x); the rest of its 1.3x to 1.4x is the table of the sum plan above.
 
+## 8. Stage 3: carriers of fixed width
+
+Stage 3 makes the derivative carriers the place a lane or a device backend attaches. Its first
+step is the carrier a closed-form kernel's second-order pass runs over.
+
+### One pass per kernel and one place that chooses
+
+Every closed-form kernel is one forward loop, generic over the number type it propagates. Its
+second-order passes ran that loop over a carrier that keeps its gradient and Hessian on the heap,
+so each arithmetic operation of each propagation step allocated, zeroed and freed them. The width
+of a pass (the random effects, or the fixed effects and the random effects) is fixed for the whole
+pass and small. A carrier that holds the same entries on the stack already existed and already
+evaluated the same floating-point expressions in the same order; only the `generic_ode` kernel
+used it.
+
+- **What was repeated.** Each of the six closed-form kernels carried three second-order passes
+  (in the random effects, jointly in the fixed and random effects, and jointly with the group
+  effects probed), each seeding its own leaves and running its own copy of the loop's prelude:
+  eighteen bodies, and three more for `generic_ode`.
+- **What changed.** A kernel describes its second-order pass once, as a value that can be run
+  over any carrier (`SecondOrderPass`). The three coordinates are one seeding
+  (`SecondOrderSeeding`), so a kernel has one pass where it had three. One function
+  (`run_second_order`) picks the carrier from the pass's width. The eighteen bodies are six
+  passes, in `mantra-engine/src/second_order_pass.rs`.
+- **Why the result cannot move.** The seeds are built over the heap carrier exactly as before and
+  copied entry for entry into the chosen carrier; the loop is the same source; the stack carrier's
+  arithmetic is the heap carrier's, operation for operation. The first table below is the test of
+  each of those three statements, and the gate of section 1 compares its 349 cases identical
+  outside the seven differences that section declares.
+- **Where a lane or device carrier attaches.** At `run_second_order`. A further carrier is one
+  more implementation of the trait a pass is generic over and one more arm of that function; no
+  kernel and no seeding changes.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| The stack carrier's arithmetic gives the heap carrier's bits, operation by operation | `mantra-model`: `fixed_second_order_matches_the_dynamic_carrier_bit_for_bit` | none: an equality over every operation of the number trait |
+| Every closed-form kernel family's pass gives the same predictions, gradients, Hessians and probes to the bit over either carrier, in the random effects and jointly, or jointly with the group effects where the model has them | `mantra-engine`: `closed_form_second_order_passes_agree_across_carriers` (22 fixtures over the six families: an absorption depot, up to three peripheral compartments, several depots and routes, linked zero- and first-order absorption, a declared initial state, a dose resolved at execution, series-backed numeric and categorical covariates, a marker series, group effects) | a pass must carry curvature, so a kernel that dropped its Hessian compares nothing; the three fixtures whose joint coordinate is wider than the limit are named, because both choices ran the heap carrier there and nothing was compared |
+| A pass of each width up to the limit runs over the stack carrier of exactly that width | `mantra-engine`: `each_width_up_to_the_limit_runs_over_its_own_fixed_carrier` | the type the pass was run over is read back by name |
+| A wider pass and the reference choice run over the heap carrier | `mantra-engine`: `a_wider_pass_a_width_of_zero_and_the_dynamic_choice_run_over_the_dynamic_carrier` | at every width that has a stack carrier the reference choice is shown not to be it, so the comparison above compares two carriers |
+
+### Where the fixed-width carrier stops paying
+
+The stack carrier is not faster at every width. It returns its whole value from every operation,
+where the heap carrier updates an operand it consumes in place. What the stack carrier saves is a
+fixed number of allocations per operation; what it adds is copies of a value whose size grows with
+the square of the width, and past a width the copies cost more. The width limit is read from this
+measurement, and the script that renders the table fails if the stack carrier is selected at a
+width where it is slower, or if it is not slower at the first width past the limit.
+
+<!-- generated:carrier-width:begin -->
+One second-order pass of the `one_compartment_linear` forward loop over 7 event records (`fixtures/one_compartment_oral.model.json`), one thread, with a dense gradient and Hessian in every seed. Each time is the median of 7 batches of 2,000 passes, the two carriers' batches alternating (raw samples in the report). The last column is checked at every width, the ones the production rule leaves on the dynamic carrier included.
+
+| Width | Dynamic carrier (us) | Fixed-width carrier (us) | Dynamic / fixed | Carrier a pass of this width runs over | Result |
+|---:|---:|---:|---:|---|---|
+| 1 | 3.32 | 0.87 | 3.83x | fixed-width | identical bits |
+| 2 | 3.89 | 1.15 | 3.38x | fixed-width | identical bits |
+| 3 | 4.36 | 1.57 | 2.77x | fixed-width | identical bits |
+| 4 | 5.14 | 2.48 | 2.07x | fixed-width | identical bits |
+| 5 | 5.87 | 3.22 | 1.82x | fixed-width | identical bits |
+| 6 | 7.31 | 4.17 | 1.75x | fixed-width | identical bits |
+| 7 | 7.40 | 5.22 | 1.42x | fixed-width | identical bits |
+| 8 | 8.04 | 6.26 | 1.28x | fixed-width | identical bits |
+| 9 | 8.23 | 7.42 | 1.11x | fixed-width | identical bits |
+| 10 | 9.27 | 10.69 | 0.87x | dynamic | identical bits |
+| 11 | 10.01 | 10.26 | 0.98x | dynamic | identical bits |
+| 12 | 11.56 | 15.48 | 0.75x | dynamic | identical bits |
+| 14 | 14.30 | 20.19 | 0.71x | dynamic | identical bits |
+| 16 | 17.03 | 26.67 | 0.64x | dynamic | identical bits |
+| 20 | 22.94 | 36.19 | 0.63x | dynamic | identical bits |
+| 24 | 31.40 | 51.23 | 0.61x | dynamic | identical bits |
+| 32 | 51.87 | 92.18 | 0.56x | dynamic | identical bits |
+<!-- generated:carrier-width:end -->
+
+![One kernel pass over the two carriers, by width](assets/execution_carrier_width.svg)
+
+### Wall time against the commit before
+
+<!-- generated:fixed-carrier-timing:begin -->
+Baseline `3a203992ac` against a dirty working tree on `3a203992ac`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.066 | 0.064 | 1.02x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.124 | 0.117 | 1.06x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.055 | 0.054 | 1.03x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.052 | 0.050 | 1.03x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.070 | 0.069 | 1.01x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.135 | 0.126 | 1.07x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.057 | 0.055 | 1.03x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.121 | 0.115 | 1.05x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.358 | 0.314 | 1.14x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.112 | 0.106 | 1.06x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.101 | 0.099 | 1.02x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.359 | 0.322 | 1.11x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.100 | 0.096 | 1.04x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.117 | 0.118 | 0.99x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.212 | 0.211 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.121 | 0.121 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.111 | 0.113 | 0.98x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.131 | 0.135 | 0.97x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.140 | 0.142 | 0.99x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.124 | 0.126 | 0.98x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.034 | 0.032 | 1.05x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.057 | 0.055 | 1.04x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.031 | 0.029 | 1.07x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.059 | 0.056 | 1.04x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.165 | 0.152 | 1.09x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.051 | 0.048 | 1.06x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 1.678 | 1.431 | 1.17x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 12.736 | 10.507 | 1.21x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 2.113 | 1.791 | 1.18x | identical |
+<!-- generated:fixed-carrier-timing:end -->
+
+![Wall time of fits before and after the fixed-width carrier](assets/execution_fixed_carrier_timing.svg)
+
+How to read it:
+
+- **Every fit that changed is faster and every fit writes identical output.** The fits that bind
+  nothing per subject and the covariate fits run their conditional-mode search and their joint
+  blocks through the passes above.
+- **The 300-subject fit gains most** (1.2x on one thread, its joint coordinate eight wide). What
+  remains of its time is mostly Hessian-vector products, which this step does not touch.
+- **The occasion fits do not move.** Their passes are the first item of the list below; the rows
+  are the control that the change reaches only what it names.
+
+### What does not run through this hook yet
+
+- **Occasion and period passes.** The occasion kernels' second-order loops, the held-zero and the
+  lumped inter-occasion passes seed and run their own loops over the heap carrier.
+- **`generic_ode`.** Its integrators select a fixed width in two places of their own, with their
+  own lists of widths.
+- **Hessian-vector products.** They propagate a higher-order carrier that has no fixed-shape form;
+  section 3 puts most of a fit's time there.
+
 ## Regenerating
 
 ```sh
@@ -962,5 +1096,7 @@ just execution-layer-counters                        # section 6: what a fit ask
 just execution-layer-timing <baseline-rev>           # section 6: commands before and after stage 1
 just execution-prepared-counters                     # section 7: what binding a subject costs a fit
 just execution-prepared-timing <stage-1-rev>         # section 7: fits before and after stage 2
+just execution-step-timing <commit-before> <step>    # sections 7 and 8: fits before and after one step
+just execution-carrier-width                         # section 8: the two carriers by width
 just validation                                      # the shape census, checks, tables and plots
 ```

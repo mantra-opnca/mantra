@@ -257,6 +257,22 @@ impl<T: DualNumber> DoseContext<T> {
         self
     }
 
+    /// The same context with every seed converted by `lower` into another derivative type that
+    /// holds the same entries (issue #17: the carrier a kernel's pass runs over).
+    pub fn lowered<U: DualNumber>(self, lower: impl Fn(T) -> U) -> DoseContext<U> {
+        let convert = |map: BTreeMap<SemanticId, T>| -> BTreeMap<SemanticId, U> {
+            map.into_iter()
+                .map(|(id, value)| (id, lower(value)))
+                .collect()
+        };
+        DoseContext {
+            fixed: convert(self.fixed),
+            random: convert(self.random),
+            dimension: self.dimension,
+            plan: self.plan,
+        }
+    }
+
     /// Evaluates an individual parameter with `state` in scope. Used for both event-scoped
     /// parameters (real amounts) and ordinary ones (an empty map is enough for them).
     pub fn evaluate(
