@@ -28,7 +28,10 @@
     "objective": "LaplaceContinuous",
     "information_kind": "individual_expected_fim_at_eta_zero",
     "coordinate_chart": "log-positive",
-    "deterministic": true
+    "execution": {
+      "numerical_mode": "strict",
+      "reduction": "ordered_left_fold"
+    }
   },
   "request": {
     "schema_version": "mantra.geometry-request/v1alpha2",
@@ -43,7 +46,6 @@
     "ebe_sensitivity_diagnostic": false
   },
   "runtime_policy": {
-    "deterministic": true,
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",

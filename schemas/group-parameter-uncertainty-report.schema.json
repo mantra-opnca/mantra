@@ -188,6 +188,17 @@
         }
       ]
     },
+    "ExecutionPolicy": {
+      "additionalProperties": false,
+      "description": "How a result may be computed, as opposed to what is computed (issue #17). The number of\nthreads is not here on purpose: it never changes a result.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode",
+          "default": "strict"
+        }
+      },
+      "type": "object"
+    },
     "GenericOdeSolverMethod": {
       "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the conservative,\nuniversally applicable method and the default at every order except `second_order`; `Auto`\n(issue #251) is the default there. `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures.\n`Tsit45`/`Esdirk34`/`Rodas4` remain explicit research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.\n\n`Auto` (issue #251) runs the explicit `Tsit45` stepper and, if that solve fails with a typed\nstiffness symptom (`OdeSolverFailureKind::StepBudgetExceeded` or `MinimumStepSizeReached`),\nre-solves the same segment with `Bdf`. It is stateless and deterministic: the same inputs\nalways take the same path, and a non-stiffness failure (a non-finite state, say) propagates\nunchanged. The reason it exists: at the same `rtol`, `bdf`'s global error is roughly 100x\n`tsit45`'s on a non-stiff model, and the conditional-mode search runs on the second-order\nsolve, so `bdf` there moves the reported mode (`validation/generic_ode_stepper_default/`).\nA stiff model pays for the failed explicit attempt before falling back. Supported at\n`value_only`, `first_order`, `second_order` and `higher_order` solves; the paths that cannot\nbe retried (window integrals, output integrals) reject it explicitly, and the checkpointed\nadjoint still requires `bdf` at `first_order`.",
       "oneOf": [
@@ -706,6 +717,16 @@
       ],
       "type": "object"
     },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation, so a result is the same bits at every thread count and under every\nscheduling of the work. The only mode there is; `validation/execution` is its evidence.",
+          "type": "string"
+        }
+      ]
+    },
     "OccasionLatentTreatmentMode": {
       "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — `mantra fit-occasion`'s fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
       "oneOf": [
@@ -807,9 +828,6 @@
           "default": false,
           "type": "boolean"
         },
-        "deterministic": {
-          "type": "boolean"
-        },
         "eta_max_iterations": {
           "format": "uint",
           "minimum": 0,
@@ -826,6 +844,10 @@
         "eta_tolerance": {
           "format": "double",
           "type": "number"
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionPolicy",
+          "description": "How results may be computed (issue #17): the numerical mode. Never part of the model\npackage or its hashes."
         },
         "generic_ode_solver": {
           "$ref": "#/$defs/GenericOdeSolverPolicy",
@@ -883,7 +905,6 @@
         }
       },
       "required": [
-        "deterministic",
         "eta_tolerance",
         "eta_max_iterations"
       ],

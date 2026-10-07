@@ -64,6 +64,63 @@ pub struct Diagnostic {
     pub context: BTreeMap<String, String>,
 }
 
+/// What the floating-point result of a computation is allowed to depend on (issue #17).
+///
+/// This is runtime policy: it never enters the model package or its hashes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NumericalMode {
+    /// Every reduction is a left fold in canonical index order, with no fused multiply-add and no
+    /// reassociation, so a result is the same bits at every thread count and under every
+    /// scheduling of the work. The only mode there is; `validation/execution` is its evidence.
+    #[default]
+    Strict,
+}
+
+/// The order in which per-task results are combined.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReductionOrder {
+    /// Tasks are mapped in parallel into an index-ordered list and folded serially from the left.
+    #[default]
+    OrderedLeftFold,
+}
+
+/// How a result may be computed, as opposed to what is computed (issue #17). The number of
+/// threads is not here on purpose: it never changes a result.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExecutionPolicy {
+    #[serde(default)]
+    pub numerical_mode: NumericalMode,
+}
+
+impl ExecutionPolicy {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// What a report records about how its numbers were computed under this policy.
+    pub fn provenance(&self) -> ExecutionProvenance {
+        ExecutionProvenance {
+            numerical_mode: self.numerical_mode,
+            reduction: match self.numerical_mode {
+                NumericalMode::Strict => ReductionOrder::OrderedLeftFold,
+            },
+        }
+    }
+}
+
+/// How a report's numbers were computed: enough to say what they may be compared with bit for
+/// bit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,
+/// whatever thread counts produced them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExecutionProvenance {
+    pub numerical_mode: NumericalMode,
+    pub reduction: ReductionOrder,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
@@ -73,7 +130,7 @@ pub struct Provenance {
     pub objective: Option<String>,
     pub information_kind: Option<String>,
     pub coordinate_chart: String,
-    pub deterministic: bool,
+    pub execution: ExecutionProvenance,
 }
 
 /// Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]

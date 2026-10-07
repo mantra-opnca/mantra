@@ -10,7 +10,10 @@ use mantra_model::{
     cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, LikelihoodRecord,
     ResidualError, RuntimePolicy,
 };
-use mantra_types::{CensoringDirection, MantraError, ObservedLag, Result, SemanticId, SubjectId};
+use mantra_types::{
+    CensoringDirection, ExecutionProvenance, MantraError, ObservedLag, Result, SemanticId,
+    SubjectId,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -126,8 +129,9 @@ pub struct SimulationProvenance {
     pub replicates: usize,
     pub with_random_effects: bool,
     pub with_residual_noise: bool,
-    pub deterministic: bool,
-    pub scheduler: String,
+    /// The numerical mode and reduction order the records were computed under (issue #17).
+    pub execution: ExecutionProvenance,
+    /// The width of the pool the simulation was scheduled on. It never changes a record.
     pub threads: usize,
 }
 
@@ -1225,8 +1229,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
             replicates: num_replicates,
             with_random_effects: config.with_random_effects,
             with_residual_noise: config.with_residual_noise,
-            deterministic: policy.deterministic,
-            scheduler: "rayon_canonical_reduction".into(),
+            execution: policy.execution.provenance(),
             threads,
         },
         records: all_records,
@@ -1464,8 +1467,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
             replicates: num_replicates,
             with_random_effects: config.with_random_effects,
             with_residual_noise: config.with_residual_noise,
-            deterministic: policy.deterministic,
-            scheduler: "rayon_canonical_reduction".into(),
+            execution: policy.execution.provenance(),
             threads,
         },
         records: all_records,

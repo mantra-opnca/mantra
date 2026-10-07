@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "ExecutionProvenance": {
+      "additionalProperties": false,
+      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode"
+        },
+        "reduction": {
+          "$ref": "#/$defs/ReductionOrder"
+        }
+      },
+      "required": [
+        "numerical_mode",
+        "reduction"
+      ],
+      "type": "object"
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation, so a result is the same bits at every thread count and under every\nscheduling of the work. The only mode there is; `validation/execution` is its evidence.",
+          "type": "string"
+        }
+      ]
+    },
     "PredictionRecordState": {
       "description": "The distinct states a record can be in. `aggregate` (issue #206) is a record that summarizes\nan underlying sample rather than being one observation of it; it is its own state, not a\nflavour of `observed`, because what scores it, what a residual means for it and what simulating\nit requires all differ — every exhaustive match here has to decide, rather than inheriting the\nindividual-observation answer by default.",
       "enum": [
@@ -10,6 +37,16 @@
         "excluded"
       ],
       "type": "string"
+    },
+    "ReductionOrder": {
+      "description": "The order in which per-task results are combined.",
+      "oneOf": [
+        {
+          "const": "ordered_left_fold",
+          "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        }
+      ]
     },
     "SimulatedRecord": {
       "additionalProperties": false,
@@ -149,8 +186,9 @@
     "SimulationProvenance": {
       "additionalProperties": false,
       "properties": {
-        "deterministic": {
-          "type": "boolean"
+        "execution": {
+          "$ref": "#/$defs/ExecutionProvenance",
+          "description": "The numerical mode and reduction order the records were computed under (issue #17)."
         },
         "replicates": {
           "format": "uint",
@@ -160,15 +198,13 @@
         "rng_algorithm": {
           "type": "string"
         },
-        "scheduler": {
-          "type": "string"
-        },
         "seed": {
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "threads": {
+          "description": "The width of the pool the simulation was scheduled on. It never changes a record.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -186,8 +222,7 @@
         "replicates",
         "with_random_effects",
         "with_residual_noise",
-        "deterministic",
-        "scheduler",
+        "execution",
         "threads"
       ],
       "type": "object"

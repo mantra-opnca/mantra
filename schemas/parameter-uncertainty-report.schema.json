@@ -207,6 +207,17 @@
         }
       ]
     },
+    "ExecutionPolicy": {
+      "additionalProperties": false,
+      "description": "How a result may be computed, as opposed to what is computed (issue #17). The number of\nthreads is not here on purpose: it never changes a result.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode",
+          "default": "strict"
+        }
+      },
+      "type": "object"
+    },
     "ExperimentalMetricKind": {
       "oneOf": [
         {
@@ -597,6 +608,16 @@
         }
       ]
     },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation, so a result is the same bits at every thread count and under every\nscheduling of the work. The only mode there is; `validation/execution` is its evidence.",
+          "type": "string"
+        }
+      ]
+    },
     "OccasionLatentTreatmentMode": {
       "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — `mantra fit-occasion`'s fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
       "oneOf": [
@@ -889,9 +910,6 @@
           "default": false,
           "type": "boolean"
         },
-        "deterministic": {
-          "type": "boolean"
-        },
         "eta_max_iterations": {
           "format": "uint",
           "minimum": 0,
@@ -908,6 +926,10 @@
         "eta_tolerance": {
           "format": "double",
           "type": "number"
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionPolicy",
+          "description": "How results may be computed (issue #17): the numerical mode. Never part of the model\npackage or its hashes."
         },
         "generic_ode_solver": {
           "$ref": "#/$defs/GenericOdeSolverPolicy",
@@ -965,7 +987,6 @@
         }
       },
       "required": [
-        "deterministic",
         "eta_tolerance",
         "eta_max_iterations"
       ],

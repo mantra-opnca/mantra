@@ -17,6 +17,7 @@ validation/execution/assets/. A report that has not been produced yet renders as
 Usage: execution_evidence.py [ROOT]
 """
 
+import fnmatch
 import json
 import sys
 from pathlib import Path
@@ -71,10 +72,26 @@ def invariance_block(report):
     lines = [
         f"Baseline `{report['baseline'][:10]}` against "
         f"{'a dirty working tree on ' if report['working_tree_dirty'] else ''}`{report['head'][:10]}`: "
-        f"**{report['identical']} of {report['cases']} cases byte-identical**"
-        + (f"; declared intentional differences: {len(report['expected_differences'])}."
+        f"**{report['identical']} of {report['cases']} cases identical**"
+        + (f"; {len(report['expected_differences'])} differ as declared."
            if report["expected_patterns"] else "."),
     ]
+    if report["expected_patterns"]:
+        reasons = report.get("declared_differences", {})
+        lines += [
+            "",
+            "Before comparison both builds' outputs are parsed and the declared wire change is "
+            "applied to them (`migrate_wire`: `deterministic` left the runtime policy and became "
+            "`execution` in report and simulation provenance), so every value the two formats "
+            "share must still be identical. What remains different is content hashes of documents "
+            "whose bytes changed:",
+            "",
+            table(["Cases", "Differ", "Why"], ["---", "---:", "---"],
+                  [[f"`{pattern}`",
+                    sum(fnmatch.fnmatch(name, pattern) for name in report["expected_differences"]),
+                    reasons.get(pattern, "declared on the command line")]
+                   for pattern in report["expected_patterns"]]),
+        ]
     control = report.get("control")
     if control is None:
         lines += ["", "The reassociation control was not run for this report."]

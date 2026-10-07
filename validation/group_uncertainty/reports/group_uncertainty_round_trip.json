@@ -32,7 +32,6 @@
     }
   },
   "runtime_policy": {
-    "deterministic": true,
     "eta_tolerance": 1e-10,
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",

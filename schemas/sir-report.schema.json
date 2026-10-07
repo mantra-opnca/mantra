@@ -207,6 +207,17 @@
         }
       ]
     },
+    "ExecutionPolicy": {
+      "additionalProperties": false,
+      "description": "How a result may be computed, as opposed to what is computed (issue #17). The number of\nthreads is not here on purpose: it never changes a result.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode",
+          "default": "strict"
+        }
+      },
+      "type": "object"
+    },
     "ExperimentalMetricKind": {
       "oneOf": [
         {
@@ -593,6 +604,16 @@
         {
           "const": "mixture_weight",
           "description": "A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue\n#175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).",
+          "type": "string"
+        }
+      ]
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation, so a result is the same bits at every thread count and under every\nscheduling of the work. The only mode there is; `validation/execution` is its evidence.",
           "type": "string"
         }
       ]
@@ -997,9 +1018,6 @@
           "default": false,
           "type": "boolean"
         },
-        "deterministic": {
-          "type": "boolean"
-        },
         "eta_max_iterations": {
           "format": "uint",
           "minimum": 0,
@@ -1016,6 +1034,10 @@
         "eta_tolerance": {
           "format": "double",
           "type": "number"
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionPolicy",
+          "description": "How results may be computed (issue #17): the numerical mode. Never part of the model\npackage or its hashes."
         },
         "generic_ode_solver": {
           "$ref": "#/$defs/GenericOdeSolverPolicy",
@@ -1073,7 +1095,6 @@
         }
       },
       "required": [
-        "deterministic",
         "eta_tolerance",
         "eta_max_iterations"
       ],

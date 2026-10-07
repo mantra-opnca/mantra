@@ -24,8 +24,11 @@ guarantees.
 
 Restructuring how work is scheduled, stored and batched must not change a bit of any strict-mode
 result. `just execution-invariance <rev>` builds a baseline commit and the working tree and compares
-every case byte for byte. A JSON number is printed as the shortest text that reads back to the same
-double, so byte equality of a report is bit equality of every number in it. The cases are
+every case. A JSON number is printed as the shortest text that reads back to the same double, and
+reading it back is exact, so equality of two reports' texts is bit equality of every number in
+them. Each output is parsed and printed again with sorted keys before it is compared: that is
+where a declared wire change is applied to both sides, and it means the order of a report's fields
+is not part of what is compared. The cases are
 
 - the `fit_characterization` example of issue #231: every optimizer, the occasion, group,
   group-and-occasion and group-chain fitters and their uncertainty reports, each at 1 and 4 threads;
@@ -40,7 +43,14 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `093440b642`: **349 of 349 cases byte-identical**.
+Baseline `503bc80b8b` against a dirty working tree on `87efc24734`: **342 of 349 cases identical**; 7 differ as declared.
+
+Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
+
+| Cases | Differ | Why |
+|---|---:|---|
+| `explore/*` | 6 | `lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, which no longer carries `deterministic` |
+| `recipe/fit/run-bundle.golden_bundle` | 1 | the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -380,6 +390,30 @@ collect that test fails, naming one of the sixteen.
 Results are unchanged: the gate in section 1 is run against the commit before this stage, and now
 also covers SIR at one and four threads and a scrambled Sobol' decision scan, the one decision
 strategy whose candidates run in parallel.
+
+### The numerical mode in the wire format
+
+`RuntimePolicy` carried `deterministic: true`, a required flag that no code branched on, and
+report and simulation provenance copied it out. It is gone. In its place:
+
+- `RuntimePolicy.execution` is an `ExecutionPolicy` with one field, `numerical_mode`, whose only
+  value is `strict`: every reduction is a left fold in canonical index order, with no fused
+  multiply-add and no reassociation. A default policy serializes without the field. A policy that
+  still carries `deterministic` is rejected as an unknown field, as is any other numerical mode;
+  neither is accepted and ignored.
+- Reports that stated `deterministic` now state `execution: {numerical_mode, reduction}`
+  (`ExecutionProvenance`), which is the claim the gate in section 1 actually tests. The simulation
+  report's free-text `scheduler` label went with it; its `threads` field stays, as a record of the
+  pool width and nothing a result depends on.
+
+Thread counts are deliberately not part of `ExecutionPolicy` or `ExecutionProvenance`: they never
+change a result. A relaxed mode and a batching choice are later stages of this issue and will be
+added to these types when they exist, not named in advance.
+
+The 91 committed artifacts that carried the old fields were rewritten in place, and
+`just validation` was then run against them: it regenerated 13 of them with other content (fields
+added by earlier work whose artifacts had not been refreshed) and none with a different
+`execution` or policy shape. The gate treats this as a declared wire change (section 1).
 
 ### Wall time against the previous build
 

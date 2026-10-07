@@ -2079,7 +2079,7 @@ pub fn analyze_geometry(
             }),
             information_kind: Some(information_kind_label(information.kind)),
             coordinate_chart: information.chart.clone(),
-            deterministic: policy.deterministic,
+            execution: policy.execution.provenance(),
         },
         request: request.clone(),
         runtime_policy: policy.clone(),

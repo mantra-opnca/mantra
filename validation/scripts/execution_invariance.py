@@ -218,20 +218,92 @@ VOLATILE = [
 ]
 
 
+# Declared wire changes: field renames and removals made on purpose after the baseline revision.
+# Each is applied to the parsed outputs of both builds, so the comparison still demands that every
+# value the two formats share is identical; only the declared difference is forgiven. An entry
+# is dead weight once the gate's baseline is past the commit that made the change.
+EXECUTION = {"numerical_mode": "strict", "reduction": "ordered_left_fold"}
+
+
+# What the declared wire changes leave different after `migrate_wire`: content hashes of documents
+# whose bytes changed. pattern -> why. Passed to the gate as expected differences, so a case
+# listed here that stops differing fails the gate too.
+DECLARED_DIFFERENCES = {
+    "explore/*": "`lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, "
+                 "which no longer carries `deterministic`",
+    "recipe/fit/run-bundle.golden_bundle": "the bundle manifest records the size and hash of the "
+                                           "runtime policy and of the two reports that embed it",
+}
+
+
+def migrate_wire(value):
+    """Issue #17, stage 1: `deterministic` (a flag nothing branched on) left `RuntimePolicy`; in
+    report and simulation provenance it became `execution`, and the simulation `scheduler` label
+    went with it."""
+    if isinstance(value, list):
+        return [migrate_wire(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if "deterministic" in value and "eta_tolerance" in value:
+        value = {k: v for k, v in value.items() if k != "deterministic"}
+    elif "deterministic" in value and ("rng_algorithm" in value or "engine" in value):
+        value = {("execution" if k == "deterministic" else k): (EXECUTION if k == "deterministic" else v)
+                 for k, v in value.items() if k != "scheduler"}
+    return {key: migrate_wire(item) for key, item in value.items()}
+
+
+def canonical_text(text):
+    """A JSON document, or one per line, re-serialized after `migrate_wire`; other text as is.
+    Parsing and printing a double is exact in both directions, so equality of the canonical texts
+    is still bit equality of every number."""
+    if not isinstance(text, str):
+        return text
+    try:
+        return json.dumps(migrate_wire(json.loads(text)), sort_keys=True)
+    except ValueError:
+        pass
+    lines = text.splitlines()
+    try:
+        return "\n".join(json.dumps(migrate_wire(json.loads(line)), sort_keys=True) for line in lines)
+    except ValueError:
+        return text
+
+
+def canonical_case(data):
+    try:
+        document = json.loads(data)
+    except ValueError:
+        return data
+    if not (isinstance(document, dict) and "returncode" in document and "stdout" in document):
+        # A report written by the `fit_characterization` example.
+        return json.dumps(migrate_wire(document), sort_keys=True).encode()
+    for key in ("stdout", "output"):
+        value = document.get(key)
+        document[key] = ({name: canonical_text(text) for name, text in value.items()}
+                         if isinstance(value, dict) else canonical_text(value))
+    if "outputs" in document:
+        document["outputs"] = {
+            label: ({name: canonical_text(text) for name, text in value.items()}
+                    if isinstance(value, dict) else canonical_text(value))
+            for label, value in document["outputs"].items()}
+    return json.dumps(document, sort_keys=True).encode()
+
+
 def scrub(data):
     for pattern, replacement in VOLATILE:
         data = pattern.sub(replacement, data)
-    return data
+    return canonical_case(data)
 
 
 def control(args, root, worktree, baseline_target, baseline, tmp, cases):
     """Rebuilds the baseline with the reassociation patch and counts the cases that notice."""
+    declared = {"declared_differences": DECLARED_DIFFERENCES}
     if not args.control:
         # The control is a property of the gate, not of the commit under test: a routine run
         # keeps the last recorded one (with the baseline it was run against) instead of erasing it.
         previous = root / SUITE["report"]
         kept = json.loads(previous.read_text()).get("control") if previous.exists() else None
-        return {"control": kept} if kept else {}
+        return {**declared, "control": kept} if kept else declared
     patch = root / CONTROL_PATCH
     base.sh(["git", "apply", "--check", str(patch)], worktree)
     base.sh(["git", "apply", str(patch)], worktree)
@@ -250,6 +322,7 @@ def control(args, root, worktree, baseline_target, baseline, tmp, cases):
         groups[group_of(name)] = (total + 1, changed + (name in noticed))
     print(f"control: {len(noticed)}/{len(baseline)} cases differ under a reversed subject fold")
     return {
+        **declared,
         "passed": bool(noticed),
         "control": {
             "patch": CONTROL_PATCH,
@@ -278,4 +351,5 @@ SUITE = {
 }
 
 if __name__ == "__main__":
-    base.run(SUITE)
+    base.run(SUITE, sys.argv[1:] + [flag for pattern in DECLARED_DIFFERENCES
+                                    for flag in ("--expect", pattern)])

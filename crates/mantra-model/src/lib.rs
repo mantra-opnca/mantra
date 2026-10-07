@@ -58,7 +58,8 @@ pub use tensor::{
 };
 
 pub use mantra_types::{
-    CensoringDirection, CensoringLimits, MantraError, ObservedLag, Result, SemanticId, Unit,
+    CensoringDirection, CensoringLimits, ExecutionPolicy, ExecutionProvenance, MantraError,
+    NumericalMode, ObservedLag, ReductionOrder, Result, SemanticId, Unit,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -22860,7 +22861,10 @@ fn is_default_max_quadrature_points_per_subject(value: &usize) -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimePolicy {
-    pub deterministic: bool,
+    /// How results may be computed (issue #17): the numerical mode. Never part of the model
+    /// package or its hashes.
+    #[serde(default, skip_serializing_if = "ExecutionPolicy::is_default")]
+    pub execution: ExecutionPolicy,
     pub eta_tolerance: f64,
     pub eta_max_iterations: usize,
     #[serde(default)]
@@ -22907,7 +22911,7 @@ pub struct RuntimePolicy {
 impl Default for RuntimePolicy {
     fn default() -> Self {
         Self {
-            deterministic: true,
+            execution: ExecutionPolicy::default(),
             eta_tolerance: 1e-5,
             // 50 was too tight for multi-dimensional eta blocks under realistic (non-eta=0)
             // fixed effects and Omega: the damped-Newton conditional-mode search reaches an
@@ -28810,7 +28814,7 @@ got {a1}"
         // never mutate the scientific model or its canonical hash.
         let default_policy = RuntimePolicy::default();
         let custom_policy = RuntimePolicy {
-            deterministic: false,
+            execution: ExecutionPolicy::default(),
             eta_tolerance: 1e-8,
             eta_max_iterations: 500,
             eta_optimizer: EtaOptimizerMode::FisherScoring,
@@ -32500,19 +32504,57 @@ but the order-{} entry is {}",
         assert_eq!(higher_values.transit_shape.value, 2.5);
     }
 
+    /// The numerical mode is runtime policy with one value, so a default policy serializes without
+    /// it, and the flag it replaced is an explicit error rather than a silently ignored field: it
+    /// claimed a determinism nothing ever branched on.
+    #[test]
+    fn runtime_policy_execution_serde() {
+        let default_policy = RuntimePolicy::default();
+        assert_eq!(
+            default_policy.execution.numerical_mode,
+            NumericalMode::Strict
+        );
+        let text = serde_json::to_string(&default_policy).unwrap();
+        assert!(!text.contains("execution"), "{text}");
+        assert_eq!(
+            serde_json::from_str::<RuntimePolicy>(&text).unwrap(),
+            default_policy
+        );
+        let named: RuntimePolicy = serde_json::from_str(
+            r#"{"execution":{"numerical_mode":"strict"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
+        )
+        .unwrap();
+        assert_eq!(named.execution, ExecutionPolicy::default());
+        assert_eq!(
+            serde_json::to_value(named.execution.provenance()).unwrap(),
+            serde_json::json!({"numerical_mode": "strict", "reduction": "ordered_left_fold"})
+        );
+
+        for rejected in [
+            r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
+            r#"{"execution":{"numerical_mode":"relaxed"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
+            r#"{"execution":{"batching":"lanes"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<RuntimePolicy>(rejected).is_err(),
+                "{rejected}"
+            );
+        }
+    }
+
     #[test]
     fn runtime_policy_retry_captured_subjects_serde() {
         let default_policy = RuntimePolicy::default();
         assert!(default_policy.retry_captured_subjects);
 
         // Deserializing without the field defaults to true
-        let json_without =
-            r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200}"#;
+        let json_without = r#"{"eta_tolerance":1e-5,"eta_max_iterations":200}"#;
         let parsed: RuntimePolicy = serde_json::from_str(json_without).unwrap();
         assert!(parsed.retry_captured_subjects);
 
         // Deserializing with explicit false is respected
-        let json_with_false = r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200,"retry_captured_subjects":false}"#;
+        let json_with_false =
+            r#"{"eta_tolerance":1e-5,"eta_max_iterations":200,"retry_captured_subjects":false}"#;
         let parsed_false: RuntimePolicy = serde_json::from_str(json_with_false).unwrap();
         assert!(!parsed_false.retry_captured_subjects);
     }

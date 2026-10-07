@@ -4660,8 +4660,7 @@ mod tests {
                 "replicates": 1,
                 "with_random_effects": true,
                 "with_residual_noise": true,
-                "deterministic": true,
-                "scheduler": "rayon_canonical_reduction",
+                "execution": {"numerical_mode": "strict", "reduction": "ordered_left_fold"},
                 "threads": 4
             },
             "records": []
