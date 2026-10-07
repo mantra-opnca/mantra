@@ -13,7 +13,6 @@ use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertain
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
-use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 use super::report::{
@@ -36,6 +35,71 @@ fn z_value(level: f64) -> Result<f64> {
     .ok_or_else(|| {
         MantraError::Validation("simulation_estimation.level must be 0.90, 0.95 or 0.99".into())
     })
+}
+
+/// `task(0..count)` on `workers` independent workers, results in index order.
+///
+/// Each worker is a plain thread that owns a private pool of `threads_each` threads and runs its
+/// share of the indices inside it, so whatever a task parallelizes on the ambient pool stays within
+/// that worker's threads and no pool is built per task.
+///
+/// The workers are not tasks of one shared pool, because every replicate fit fans out in turn. A
+/// rayon worker that waits on nested work keeps executing its own pool's queued jobs in the
+/// meantime, so a pool whose queue holds the other replicates starts the next replicate on top of
+/// the waiting one's stack: with 400 replicates on two threads the nesting reached 124 fits deep
+/// and overflowed the worker stack. Here each private pool's queue holds one job, the worker's own
+/// loop, so there is nothing to nest.
+fn map_replicates<R: Send>(
+    workers: usize,
+    threads_each: usize,
+    count: usize,
+    task: impl Fn(usize) -> R + Sync,
+) -> Result<Vec<R>> {
+    let workers = workers.clamp(1, count.max(1));
+    let pools = (0..workers)
+        .map(|_| {
+            mantra_engine::telemetry::counted_pool_builder()
+                .num_threads(threads_each.max(1))
+                .build()
+                .map_err(|e| MantraError::Numerical(format!("thread pool: {e}")))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut slots: Vec<Option<R>> = (0..count).map(|_| None).collect();
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = pools
+            .iter()
+            .map(|pool| {
+                let (next, task) = (&next, &task);
+                scope.spawn(move || {
+                    pool.install(|| {
+                        let mut done = Vec::new();
+                        loop {
+                            let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if index >= count {
+                                break done;
+                            }
+                            done.push((index, task(index)));
+                        }
+                    })
+                })
+            })
+            .collect();
+        for handle in handles {
+            match handle.join() {
+                Ok(done) => {
+                    for (index, value) in done {
+                        slots[index] = Some(value);
+                    }
+                }
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+    });
+    Ok(slots
+        .into_iter()
+        .map(|slot| slot.expect("every replicate index was claimed by exactly one worker"))
+        .collect())
 }
 
 fn start_plan(package: &ModelPackage, multiplier: f64) -> Result<ExecutableModelPlan> {
@@ -138,9 +202,25 @@ pub fn simulate_and_estimate(
         }
         let failed_replicates: std::collections::BTreeSet<usize> =
             report.failures.iter().map(|f| f.replicate).collect();
-        let outcomes: Vec<ReplicateOutcome> = (0..spec.replicates)
-            .into_par_iter()
-            .map(|replicate| {
+        // Replicates are the outer axis: `workers` of them run at once, each inside a private
+        // pool holding its share of the thread budget (one thread once there are at least as many
+        // replicates as threads). The fits therefore run on their worker's ambient pool and
+        // request no thread count of their own. A fit is bitwise independent of its thread count,
+        // so the split changes no result.
+        let budget = policy
+            .num_threads
+            .unwrap_or_else(rayon::current_num_threads)
+            .max(1);
+        let workers = budget.min(spec.replicates).max(1);
+        let replicate_policy = RuntimePolicy {
+            num_threads: None,
+            ..policy.clone()
+        };
+        let outcomes: Vec<ReplicateOutcome> = map_replicates(
+            workers,
+            budget / workers,
+            spec.replicates,
+            |replicate| {
                 let fail = |status, message: String| ReplicateOutcome {
                     replicate,
                     status,
@@ -171,7 +251,7 @@ pub fn simulate_and_estimate(
                     OptimizerKind::Rtr,
                     &start,
                     &population,
-                    policy,
+                    &replicate_policy,
                     &fit_config,
                 ) {
                     Ok(result) => {
@@ -190,7 +270,7 @@ pub fn simulate_and_estimate(
                                 package,
                                 &result,
                                 &population,
-                                policy,
+                                &replicate_policy,
                                 &ParameterUncertaintyRequest::default(),
                             ) {
                                 Ok(report) => {
@@ -242,8 +322,8 @@ pub fn simulate_and_estimate(
                     }
                     Err(e) => fail(ReplicateStatus::FitError, e.to_string()),
                 }
-            })
-            .collect();
+            },
+        )?;
 
         let count = |s: ReplicateStatus| outcomes.iter().filter(|o| o.status == s).count();
         let denominators = ReplicateDenominators {
@@ -381,4 +461,76 @@ fn replicate_document(
         }
     }
     Some(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::map_replicates;
+    use rayon::prelude::*;
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    thread_local! {
+        static DEPTH: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// One "replicate": like a replicate fit, it waits on a thread pool of its own. Returns the
+    /// number of replicates running on this thread's stack while it ran, itself included.
+    fn waits_on_its_own_pool(deepest: &AtomicUsize) {
+        let depth = DEPTH.with(|d| {
+            d.set(d.get() + 1);
+            d.get()
+        });
+        deepest.fetch_max(depth, Ordering::Relaxed);
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap();
+        pool.install(|| std::thread::sleep(std::time::Duration::from_millis(2)));
+        DEPTH.with(|d| d.set(d.get() - 1));
+    }
+
+    #[test]
+    fn replicates_are_returned_in_index_order() {
+        let squares = map_replicates(3, 1, 50, |index| index * index).unwrap();
+        assert_eq!(squares, (0..50).map(|i| i * i).collect::<Vec<_>>());
+        assert_eq!(
+            map_replicates(4, 1, 0, |index| index).unwrap(),
+            Vec::<usize>::new()
+        );
+        assert_eq!(map_replicates(8, 2, 2, |index| index).unwrap(), vec![0, 1]);
+    }
+
+    /// A task's own parallel work runs on its worker's private pool, at that pool's width.
+    #[test]
+    fn a_task_sees_its_workers_private_pool() {
+        let widths = map_replicates(2, 3, 8, |_| rayon::current_num_threads()).unwrap();
+        assert_eq!(widths, vec![3; 8]);
+    }
+
+    /// The defect this replaces: a replicate that waits on nested work must not have another
+    /// replicate started on top of it. With one private pool per worker the depth is one; the
+    /// shared-pool control shows the same workload nesting, which is what overflowed the stack at
+    /// 400 replicates.
+    #[test]
+    fn a_replicate_waiting_on_its_own_pool_is_never_nested_under_another() {
+        let deepest = AtomicUsize::new(0);
+        map_replicates(2, 1, 64, |_| waits_on_its_own_pool(&deepest)).unwrap();
+        assert_eq!(deepest.load(Ordering::Relaxed), 1);
+
+        let control = AtomicUsize::new(0);
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(2)
+            .build()
+            .unwrap()
+            .install(|| {
+                (0..64usize)
+                    .into_par_iter()
+                    .for_each(|_| waits_on_its_own_pool(&control))
+            });
+        assert!(
+            control.load(Ordering::Relaxed) > 1,
+            "the rayon control no longer nests replicates; this test no longer shows the defect"
+        );
+    }
 }
