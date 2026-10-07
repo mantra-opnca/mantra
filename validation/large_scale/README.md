@@ -60,11 +60,11 @@ budget, so the final objectives are trajectory snapshots, not optima:
 <!-- generated:trajectories:begin -->
 | Regime | Initial NLL | Final NLL | Reduction | Iterations | CL (truth 1.0) | V (truth 10.0) | Ka (truth 0.8) | Wall clock at 14 threads (s) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.64 |
-| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 1.30 |
-| `underestimated_0_1x` | 35545.25 | 3361.47 | 32183.78 | 2 | 0.100 | 6.14 | 0.466 | 0.93 |
-| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 1.49 |
-| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.82 |
+| `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.43 |
+| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 1.03 |
+| `underestimated_0_1x` | 35545.25 | 3361.47 | 32183.78 | 2 | 0.100 | 6.14 | 0.466 | 0.69 |
+| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 1.15 |
+| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.55 |
 <!-- generated:trajectories:end -->
 
 The wall clocks are machine-specific and are not portable guarantees. Before the #190 damped-Newton
@@ -74,7 +74,7 @@ now converge in roughly ten iterations used to hit the 200-iteration cap.
 ### Memory Characterization
 
 <!-- generated:memory:begin -->
-A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of **0.60 MiB** for population evaluation and **91.06 MiB** for the exact full `LaplaceContinuous` gradient/observed-Hessian closure.
+A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of **0.57 MiB** for population evaluation and **83.23 MiB** for the exact full `LaplaceContinuous` gradient/observed-Hessian closure.
 <!-- generated:memory:end -->
 
 Its timings are discarded because allocation accounting adds overhead. The metric excludes thread
