@@ -121,8 +121,8 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     assert_eq!(with_pool.covariate_plan_binds, 0);
     assert_eq!(with_pool.mixture_class_plan_binds, 0);
 
-    // A covariate model clones the whole plan to bind the subject on every value-only evaluation
-    // of that subject, which is every line-search trial.
+    // A covariate model binds the subject on every value-only evaluation of that subject, which
+    // is every line-search trial.
     let covariate = plan("validation/covariates/fixtures/initial_covariate.model.json");
     let covariate_population = population("validation/covariates/fixtures/population.events.json");
     let bound = counted(|| {
@@ -130,6 +130,13 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     });
     assert!(bound.conditional_nll_value_calls > covariate_population.subjects.len() as u64);
     assert!(bound.covariate_plan_binds >= bound.conditional_nll_value_calls);
+    // Binding a subject's covariate values shares the compiled plan: thousands of binds, and
+    // not one copy of the plan's body.
+    assert!(bound.covariate_plan_binds > 100);
+    assert_eq!(bound.plan_body_copies, 0);
+    // Whether the model reads a covariate is asked on every bind and answered from one scan of
+    // the plan's expressions, made at most once after the plan was compiled.
+    assert!(bound.plan_data_read_scans <= 1);
     assert_eq!(
         bound.event_stream_lowerings,
         bound.conditional_nll_value_calls + bound.conditional_nll_hessian_calls

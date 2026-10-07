@@ -1,0 +1,127 @@
+//! What binding a subject's covariates costs a fit (issue #17, stage 2).
+//!
+//! The execution and plan counters are process-global, so this file holds exactly one test.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::telemetry::{self, ExecutionTelemetry};
+use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+
+fn plan(bytes: &[u8]) -> ExecutableModelPlan {
+    load_model_package(bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn population(bytes: &[u8]) -> SegmentedPopulation {
+    compile_event_document(&load_event_document(bytes).unwrap().document).unwrap()
+}
+
+fn counted<R>(operation: impl FnOnce() -> R) -> (R, ExecutionTelemetry) {
+    telemetry::reset();
+    telemetry::enable();
+    let result = operation();
+    telemetry::disable();
+    (result, telemetry::execution_snapshot())
+}
+
+#[test]
+fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
+    let policy = RuntimePolicy {
+        num_threads: Some(2),
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 8,
+        ..FitConfig::default()
+    };
+    let fit = |plan: &ExecutableModelPlan, population: &SegmentedPopulation| -> FitResult {
+        fit_with_optimizer(OptimizerKind::Rtr, plan, population, &policy, &config).unwrap()
+    };
+
+    // A numeric covariate: a bind sets two small maps beside the shared plan body. The body is
+    // copied only where the fit itself writes a new parameter point into it, which happens per
+    // candidate point, never per subject.
+    let numeric_plan = plan(include_bytes!(
+        "../../../validation/covariates/fixtures/initial_covariate.model.json"
+    ));
+    let numeric_population = population(include_bytes!(
+        "../../../validation/covariates/fixtures/population.events.json"
+    ));
+    let (_, numeric) = counted(|| fit(&numeric_plan, &numeric_population));
+    let subjects = numeric_population.subjects.len() as u64;
+    assert!(numeric.covariate_plan_binds > 100 * subjects);
+    assert!(
+        numeric.plan_body_copies * subjects < numeric.covariate_plan_binds,
+        "body copies must not scale with subject binds: {numeric:?}"
+    );
+    // Whether the model reads a covariate is asked several times on every bind and answered
+    // from one scan per body, so a body that is never asked is never scanned. The bodies scanned
+    // here are almost all recompilations: the fit's metric recompiles the plan per subject.
+    assert!(numeric.plan_data_read_scans < numeric.covariate_plan_binds);
+
+    // A categorical covariate is resolved by rewriting the expressions that read it, so each
+    // bind still copies the body and the copy is scanned again when it is asked what it reads.
+    // That is the cost a per-subject prepared binding removes; it is recorded here, not hidden.
+    let categorical_plan = plan(include_bytes!(
+        "../../../validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json"
+    ));
+    let categorical_population = population(include_bytes!(
+        "../../../validation/categorical_covariates/fixtures/population_sex.events.json"
+    ));
+    let (_, categorical) = counted(|| fit(&categorical_plan, &categorical_population));
+    assert!(categorical.covariate_plan_binds > 0);
+    assert!(categorical.plan_body_copies >= categorical.covariate_plan_binds);
+
+    // A model that reads no covariate binds nothing and scans nothing after compilation.
+    let plain_plan = plan(include_bytes!(
+        "../../../validation/basic/fixtures/simple_initial.model.json"
+    ));
+    let plain_population = population(include_bytes!(
+        "../../../validation/basic/fixtures/simple_population.events.json"
+    ));
+    let (_, plain) = counted(|| fit(&plain_plan, &plain_population));
+    assert_eq!(plain.covariate_plan_binds, 0);
+
+    // The counts are deterministic, so the README's table is this test's own output: written
+    // with `MANTRA_WRITE_EVIDENCE` set, compared with the committed report otherwise.
+    let row = |workload: &str, population: &SegmentedPopulation, snapshot: &ExecutionTelemetry| {
+        serde_json::json!({
+            "workload": workload,
+            "subjects": population.subjects.len(),
+            "covariate_plan_binds": snapshot.covariate_plan_binds,
+            "plan_body_copies": snapshot.plan_body_copies,
+            "plan_compiles": snapshot.plan_compiles,
+            "plan_data_read_scans": snapshot.plan_data_read_scans,
+        })
+    };
+    let evidence = serde_json::json!({
+        "issue": 17,
+        "stage": 2,
+        "fit": "rtr, 8 iterations, 2 threads",
+        "rows": [
+            row("numeric covariate (validation/covariates)", &numeric_population, &numeric),
+            row("categorical covariate (validation/categorical_covariates, sex)",
+                &categorical_population, &categorical),
+            row("no covariate (validation/basic)", &plain_population, &plain),
+        ],
+    });
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../validation/execution/reports/execution_prepared_counters.json");
+    if std::env::var_os("MANTRA_WRITE_EVIDENCE").is_some() {
+        std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&evidence).unwrap() + "\n",
+        )
+        .unwrap();
+    } else {
+        let committed: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            committed, evidence,
+            "the plan-binding counters changed: rerun `just execution-prepared-counters`"
+        );
+    }
+}

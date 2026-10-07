@@ -609,7 +609,7 @@ pub(crate) fn finalize_result(
         optimizer: method.0.into(),
         metric,
         objective: population_evaluation.objective_value()?,
-        model: model.model,
+        model: model.model.clone(),
         converged,
         iterations,
         uncertainty: None,

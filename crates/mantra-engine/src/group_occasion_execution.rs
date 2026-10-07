@@ -529,7 +529,7 @@ mod tests {
     }
 
     fn group_occasion_plan_with_residual_binding(effect: &str) -> ExecutableModelPlan {
-        let mut model = group_occasion_plan().model;
+        let mut model = group_occasion_plan().model.clone();
         model
             .residual_effects
             .push(mantra_model::ResidualEffectBinding {

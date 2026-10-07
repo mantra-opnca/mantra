@@ -492,7 +492,7 @@ large_variance): tiny={tiny_variance}, large={large_variance}"
 fn an_occasion_level_residual_effect_binding_is_still_rejected_by_name() {
     use mantra_model::{OccasionRule, OccasionSharing, OccasionTrigger, PreBoundaryPolicy};
 
-    let mut model = subject_level_model().model;
+    let mut model = subject_level_model().model.clone();
     model.random_effects.push(RandomEffectBlock {
         id: SemanticId("IOV_CL".into()),
         effects: vec![SemanticId("KAPPA_CL".into())],

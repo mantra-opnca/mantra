@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Issue #17, stage 2: wall time of fits before and after per-subject work stopped being repeated.
+
+Stage 2 changes nothing a fit computes: a subject's covariate binding shares the compiled plan
+instead of copying it, what the plan reads is scanned once per plan instead of on every bind, and
+work that does not depend on the subject is done once per evaluation instead of once per subject.
+This script measures what that did to wall time against the build of a baseline revision (the last
+commit of stage 1), per model kind and per thread request, with the method of
+`execution_layer_timing.py`: both builds interleaved on this machine, medians with the raw samples
+kept, and the two builds' outputs compared so a row cannot be faster by computing something else.
+
+Run it on an idle machine.
+
+Usage: execution_prepared_timing.py ROOT BASELINE_REV
+Writes ROOT/validation/execution/reports/execution_prepared_timing.json.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from execution_layer_timing import measure, write_report  # noqa: E402
+
+BASIC = "validation/basic/fixtures"
+COVARIATE = "validation/covariates/fixtures"
+CATEGORICAL = "validation/categorical_covariates/fixtures"
+LARGE = "validation/large_scale/fixtures"
+GEOMETRIC = "validation/geometric_uncertainty/fixtures"
+
+# name -> (what the model binds per subject, arguments, thread requests, repetitions).
+CASES = {
+    "fit, numeric covariate, 60 subjects": (
+        "numeric covariate values",
+        ["fit", f"{COVARIATE}/initial_covariate.model.json", f"{COVARIATE}/population.events.json",
+         "--no-uncertainty"],
+        [None, 1, 4, 8], 7),
+    "fit, categorical covariate, 60 subjects": (
+        "a categorical level, by rewriting the expressions that read it",
+        ["fit", f"{CATEGORICAL}/initial_sex_categorical_ocl.model.json",
+         f"{CATEGORICAL}/population_sex.events.json", "--no-uncertainty"],
+        [None, 1, 8], 7),
+    "fit, marker covariate": (
+        "whether a marker series has occurred",
+        ["fit", f"{CATEGORICAL}/initial_marker_aware.model.json",
+         f"{CATEGORICAL}/population_marker.events.json", "--no-uncertainty"],
+        [None, 1, 8], 7),
+    "fit, series-backed categorical covariate": (
+        "a categorical level that changes in time",
+        ["fit", f"{CATEGORICAL}/initial_form_step_forward.model.json",
+         f"{CATEGORICAL}/population_form.events.json", "--no-uncertainty"],
+        [None, 1, 8], 7),
+    "fit, no covariate, 8 subjects": (
+        "nothing",
+        ["fit", f"{BASIC}/simple_initial.model.json", f"{BASIC}/simple_population.events.json",
+         "--no-uncertainty"],
+        [None, 1, 8], 7),
+    "fit, no covariate, 48 subjects": (
+        "nothing",
+        ["fit", f"{GEOMETRIC}/positive_initial.model.json", f"{GEOMETRIC}/population.events.json",
+         "--no-uncertainty"],
+        [None, 1, 8], 7),
+    "fit, no covariate, 300 subjects": (
+        "nothing",
+        ["fit", f"{LARGE}/sparse_multidose_study_initial.model.json",
+         f"{LARGE}/sparse_multidose_study.events.json", "--no-uncertainty",
+         "--max-iterations", "10"],
+        [None, 1, 8], 3),
+}
+
+
+def main():
+    root = Path(sys.argv[1]).resolve()
+    baseline_rev, rows = measure(
+        root, sys.argv[2],
+        {name: (arguments, requests, repetitions)
+         for name, (_, arguments, requests, repetitions) in CASES.items()})
+    for row in rows:
+        row["binds"] = CASES[row["case"]][0]
+    write_report(root, "execution_prepared_timing.json", 2, baseline_rev, rows)
+
+
+if __name__ == "__main__":
+    main()

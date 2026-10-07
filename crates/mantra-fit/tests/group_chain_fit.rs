@@ -212,12 +212,13 @@ fn a_forest_of_unrelated_root_tiers_is_rejected_by_name() {
     .compile()
     .unwrap();
     // Add a second, unrelated root tier -- a forest, not a tree.
-    plan.group_chain.push(CompiledGroupTier {
+    let second_tier = CompiledGroupTier {
         group_effect_ids: plan.group_chain[0].group_effect_ids.clone(),
         sigma_group: plan.group_chain[0].sigma_group.clone(),
         covariate: Sid("REGION".into()),
         parent: None,
-    });
+    };
+    plan.group_chain.push(second_tier);
     let config = fit_config();
     let error =
         fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)

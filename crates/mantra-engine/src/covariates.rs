@@ -1926,8 +1926,9 @@ mod tests {
             }),
             otherwise: Box::new(Expression::Constant { value: 2.0 }),
         };
+        let definition = plan.model.individual_parameters[1].expression.clone();
         plan.individual_parameter_definitions
-            .insert(v_i, plan.model.individual_parameters[1].expression.clone());
+            .insert(v_i, definition);
         plan
     }
 
@@ -2270,8 +2271,9 @@ mod tests {
                 },
             ],
         };
+        let definition = plan.model.individual_parameters[1].expression.clone();
         plan.individual_parameter_definitions
-            .insert(v_i, plan.model.individual_parameters[1].expression.clone());
+            .insert(v_i, definition);
         plan
     }
 

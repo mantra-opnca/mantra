@@ -369,7 +369,7 @@ impl ExecutableModelPlan {
         // above, so a perturbed-coordinate plan built from `with_fixed_coordinates`/
         // `with_fixed_log_coordinates` (used by every finite-difference/uncertainty caller) still
         // resolves the same covariate a caller already bound via `with_covariates`.
-        recompiled.resolved_covariates = self.resolved_covariates.clone();
+        recompiled.binding.resolved_covariates = self.binding.resolved_covariates.clone();
         // Same reasoning for a series-backed covariate id's binding (issue #60, Stage 2): the
         // *id -> series* mapping, not a value, but equally dropped by a fresh `compile()` and
         // equally needed by every finite-difference/uncertainty caller downstream.

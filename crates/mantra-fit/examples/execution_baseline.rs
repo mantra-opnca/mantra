@@ -843,7 +843,11 @@ fn attribute(name: &str, operation: impl Fn()) -> Result<Value, Box<dyn std::err
 }
 
 #[cfg(not(feature = "memory-benchmark"))]
-fn attribution_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::error::Error>> {
+fn attribution_run(
+    root: &Path,
+    reports: &Path,
+    report_name: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let serial = policy(1);
     let large = load_plan(
         root,
@@ -900,7 +904,7 @@ fn attribution_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::error
         "rule": "A structural frame (plan binding, event lowering and scheduling, covariate-use guards) anywhere in the stack claims the sample; otherwise the innermost frame naming a category decides, a MANTRA frame naming none is `other`, and a thread-pool frame reached before any MANTRA frame is pool build, wake and teardown.",
         "workloads": workloads,
     });
-    let out = reports.join("execution_attribution.json");
+    let out = reports.join(report_name);
     fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
     println!("wrote {}", out.display());
     Ok(())
@@ -933,7 +937,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "memory-benchmark"))]
     {
         if arguments.iter().any(|argument| argument == "--attribution") {
-            attribution_run(&root, &reports)
+            // `--report NAME` writes a later measurement beside the stage-0 one instead of
+            // over it.
+            let report_name = arguments
+                .iter()
+                .position(|argument| argument == "--report")
+                .map(|position| {
+                    arguments
+                        .get(position + 1)
+                        .ok_or("--report needs a file name")
+                })
+                .transpose()?
+                .map_or("execution_attribution.json", String::as_str);
+            attribution_run(&root, &reports, report_name)
         } else {
             scaling_run(&root, &reports, &cohorts)
         }

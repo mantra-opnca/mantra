@@ -1003,7 +1003,7 @@ mod tests {
         sigma_group_variance: f64,
         effect: &str,
     ) -> ExecutableModelPlan {
-        let mut model = group_model(sigma_group_variance).model;
+        let mut model = group_model(sigma_group_variance).model.clone();
         model
             .residual_effects
             .push(mantra_model::ResidualEffectBinding {

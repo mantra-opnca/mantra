@@ -149,6 +149,20 @@ execution-layer-timing baseline:
     python3 validation/scripts/execution_layer_timing.py . {{baseline}}
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #17 stage 2: what binding a subject costs a fit (bindings, plan copies, compilations, scans). The
+# counts are deterministic; `just check` fails if they drift from the committed report.
+execution-prepared-counters:
+    MANTRA_WRITE_EVIDENCE=1 cargo test -q -p mantra-fit --test plan_binding
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
+# Issue #17 stage 2: wall time of fits against the build of a baseline revision (the last commit of stage
+# 1), with their outputs compared, and the sampled single-thread attribution of stage 0 taken again. On
+# demand (~10 min): needs an idle machine.
+execution-prepared-timing baseline:
+    python3 validation/scripts/execution_prepared_timing.py . {{baseline}}
+    cargo run -q --profile profiling -p mantra-fit --example execution_baseline -- --attribution --report execution_prepared_attribution.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 # Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /
 # 10,000-subject cohorts; a sampled attribution of single-thread time; peak heap; then the README's tables
 # and plots. On demand (~15 min): the timing rows need an otherwise idle machine.

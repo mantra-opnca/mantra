@@ -2620,7 +2620,7 @@ alongside others"
             RandomEffectTransformDeclaration,
         };
         use mantra_types::{SemanticId, Unit};
-        let mut model = iv_plan(false, 0.3, 0.5).model;
+        let mut model = iv_plan(false, 0.3, 0.5).model.clone();
         model.parameters.push(PopulationParameter {
             id: SemanticId("KAPPA_EPS".into()),
             value: epsilon,

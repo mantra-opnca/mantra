@@ -75,11 +75,11 @@ CASES = {
         ["design", f"{DECISION}/decision_oral.model.json", f"{DECISION}/decision_oral.events.json",
          "validation/execution/fixtures/sobol_scan.decision-request.json"],
         [None, 1, 4], 5, "machine"),
-    "fit, 24 subjects": (
+    "fit, 8 subjects": (
         "none: one fit",
         ["fit", *SIMPLE, "--no-uncertainty"],
         [None, 1, 4, 8], 5, "request"),
-    "fit, 24 subjects, AGQ 5 nodes": (
+    "fit, 8 subjects, AGQ 5 nodes": (
         "none: one fit",
         ["fit", *SIMPLE, "--agq-nodes", "5", "--max-iterations", "6", "--no-uncertainty"],
         [None, 4, 8], 5, "request"),
@@ -92,11 +92,17 @@ CASES = {
 }
 
 
-def main():
-    root = Path(sys.argv[1]).resolve()
-    baseline_rev = base.sh(["git", "rev-parse", "--verify", f"{sys.argv[2]}^{{commit}}"], root,
+def measure(root, baseline, cases):
+    """Times `cases` on the build of `baseline` and on the working tree, interleaved.
+
+    `cases` maps a name to `(arguments, thread requests, repetitions)`; `None` among the requests
+    is no `--threads`. Returns the baseline's full revision and one row per case and request,
+    holding the medians, the raw samples and whether the two builds wrote identical outputs.
+    """
+    baseline_rev = base.sh(["git", "rev-parse", "--verify", f"{baseline}^{{commit}}"], root,
                            capture=True)
     worktree = base.baseline_worktree(root, baseline_rev)
+    rows = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         # Copied aside, as in the gate: the comparison is of the tree as it stood at the start.
@@ -109,8 +115,7 @@ def main():
         # Both builds read the working tree's fixtures: the inputs are the same by construction.
         binaries = {"before": before, "after": after}
 
-        rows = []
-        for name, (outer, arguments, requests, repetitions, before_outer_width) in CASES.items():
+        for name, (arguments, requests, repetitions) in cases.items():
             for threads in requests:
                 samples = {side: [] for side in binaries}
                 digests = {side: set() for side in binaries}
@@ -131,10 +136,8 @@ def main():
                 identical = digests["before"] == digests["after"] and len(digests["after"]) == 1
                 row = {
                     "case": name,
-                    "outer_axis": outer,
                     "arguments": arguments,
                     "threads": threads,
-                    "before_outer_width": "machine" if threads is None else before_outer_width,
                     "repetitions": repetitions,
                     "before_s": statistics.median(samples["before"]),
                     "after_s": statistics.median(samples["after"]),
@@ -142,12 +145,16 @@ def main():
                     "outputs_identical": identical,
                 }
                 rows.append(row)
-                print(f"{name:32s} threads {str(threads):>4s}  before {row['before_s']:8.3f} s  "
+                print(f"{name:40s} threads {str(threads):>4s}  before {row['before_s']:8.3f} s  "
                       f"after {row['after_s']:8.3f} s  identical {identical}", flush=True)
+    return baseline_rev, rows
 
+
+def write_report(root, name, stage, baseline_rev, rows):
+    """Writes the timing report and fails if any command's output differs between the builds."""
     report = {
         "issue": 17,
-        "stage": 1,
+        "stage": stage,
         "baseline": baseline_rev,
         "head": base.sh(["git", "rev-parse", "HEAD"], root, capture=True),
         "working_tree_dirty": bool(base.sh(["git", "status", "--porcelain", "--untracked-files=no"],
@@ -157,11 +164,24 @@ def main():
                   "repetitions; outputs compared with wall-clock fields removed",
         "rows": rows,
     }
-    out = root / "validation/execution/reports/execution_layer_timing.json"
+    out = root / "validation/execution/reports" / name
     out.write_text(json.dumps(report, indent=1) + "\n")
     if not all(row["outputs_identical"] for row in rows):
         sys.exit("a command's output differs between the two builds")
     print(f"wrote {out.relative_to(root)}")
+
+
+def main():
+    root = Path(sys.argv[1]).resolve()
+    baseline_rev, rows = measure(
+        root, sys.argv[2],
+        {name: (arguments, requests, repetitions)
+         for name, (_, arguments, requests, repetitions, _) in CASES.items()})
+    for row in rows:
+        outer, _, _, _, before_outer_width = CASES[row["case"]]
+        row["outer_axis"] = outer
+        row["before_outer_width"] = "machine" if row["threads"] is None else before_outer_width
+    write_report(root, "execution_layer_timing.json", 1, baseline_rev, rows)
 
 
 if __name__ == "__main__":

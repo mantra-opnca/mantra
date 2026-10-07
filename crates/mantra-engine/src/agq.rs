@@ -456,7 +456,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
         mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
             let seed = resolve_seed(&subject.subject);
             if let Some(mixture) = &model.population_mixture {
-                if model.resolved_mixture_class.is_empty() {
+                if model.binding.resolved_mixture_class.is_empty() {
                     return evaluate_subject_mixture_agq(
                         model,
                         mixture,

@@ -1624,7 +1624,9 @@ pub(crate) mod tests {
         shape: &[(&str, f64, mantra_model::ParameterDomain)],
     ) -> ExecutableModelPlan {
         use mantra_model::{ParameterRole, PopulationParameter, RandomEffectTransformDeclaration};
-        let mut model = iov_plan(start.0, start.1, start.2, start.3, start.4).model;
+        let mut model = iov_plan(start.0, start.1, start.2, start.3, start.4)
+            .model
+            .clone();
         for (id, value, domain) in shape {
             model.parameters.push(PopulationParameter {
                 id: SemanticId((*id).into()),

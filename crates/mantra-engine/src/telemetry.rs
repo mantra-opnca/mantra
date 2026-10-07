@@ -159,6 +159,11 @@ static DIRECTIONAL_JAC_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
 // Flat counters, read by [`execution_snapshot`]; kept out of [`TelemetrySnapshot`] so the
 // `--solver-telemetry` document does not change shape.
 static COVARIATE_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
+/// `mantra_model::plan_body_copies()` at the last `reset`: that counter only grows.
+static PLAN_BODY_COPIES_AT_RESET: AtomicU64 = AtomicU64::new(0);
+static PLAN_COMPILES_AT_RESET: AtomicU64 = AtomicU64::new(0);
+/// `mantra_model::plan_data_read_scans()` at the last `reset`, likewise.
+static PLAN_DATA_READ_SCANS_AT_RESET: AtomicU64 = AtomicU64::new(0);
 static MIXTURE_CLASS_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
 static EVENT_STREAM_LOWERINGS: AtomicU64 = AtomicU64::new(0);
 static CONDITIONAL_NLL_CALLS: [AtomicU64; CONDITIONAL_ORDER_COUNT] =
@@ -190,6 +195,9 @@ pub fn is_enabled() -> bool {
 /// Clears every counter. Does not change the enabled flag.
 pub fn reset() {
     mantra_exec::reset_counters();
+    PLAN_BODY_COPIES_AT_RESET.store(mantra_model::plan_body_copies(), Ordering::Relaxed);
+    PLAN_DATA_READ_SCANS_AT_RESET.store(mantra_model::plan_data_read_scans(), Ordering::Relaxed);
+    PLAN_COMPILES_AT_RESET.store(mantra_model::plan_compiles(), Ordering::Relaxed);
     for order in 0..ORDER_COUNT {
         for counter in [
             &SOLVES,
@@ -263,7 +271,7 @@ impl ConditionalOrder {
     }
 }
 
-/// Records one whole-plan clone made to bind a subject's covariates.
+/// Records one subject bound to its covariate values.
 pub fn record_covariate_plan_bind() {
     if is_enabled() {
         COVARIATE_PLAN_BINDS.fetch_add(1, Ordering::Relaxed);
@@ -352,8 +360,20 @@ pub struct ExecutionTelemetry {
     /// Regions and axes opened from inside a leaf task (`mantra_exec`): a leaf task should open
     /// none.
     pub regions_inside_leaf_tasks: u64,
-    /// Whole-plan clones made to bind a subject's covariates.
+    /// Subjects bound to their covariate values. Each used to copy the whole compiled plan; a
+    /// bind now shares the plan's body (see `plan_body_copies`).
     pub covariate_plan_binds: u64,
+    /// Compiled plan bodies copied because a plan sharing one was written to
+    /// (`mantra_model::plan_body_copies`), since the last `reset`. Counted whether or not
+    /// recording is on, and by every thread of the process.
+    pub plan_body_copies: u64,
+    /// Model compilations (`mantra_model::plan_compiles`), since the last `reset`: the first
+    /// one and every recompiling setter. Counted like `plan_body_copies`.
+    pub plan_compiles: u64,
+    /// Scans of a plan body's expressions for the covariate leaves they read
+    /// (`mantra_model::plan_data_read_scans`), since the last `reset`. A bind used to make
+    /// several; a body is now scanned once. Counted like `plan_body_copies`.
+    pub plan_data_read_scans: u64,
     /// Plans bound to a mixture class.
     pub mixture_class_plan_binds: u64,
     /// Subject event streams lowered for execution.
@@ -394,6 +414,11 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
         group_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Group),
         regions_inside_leaf_tasks: regions.regions_inside_leaf_tasks,
         covariate_plan_binds: load(&COVARIATE_PLAN_BINDS),
+        plan_body_copies: mantra_model::plan_body_copies()
+            .saturating_sub(load(&PLAN_BODY_COPIES_AT_RESET)),
+        plan_compiles: mantra_model::plan_compiles().saturating_sub(load(&PLAN_COMPILES_AT_RESET)),
+        plan_data_read_scans: mantra_model::plan_data_read_scans()
+            .saturating_sub(load(&PLAN_DATA_READ_SCANS_AT_RESET)),
         mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
         event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),
         conditional_nll_value_calls: calls(ConditionalOrder::Value),

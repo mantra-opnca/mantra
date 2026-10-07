@@ -9,7 +9,7 @@ adds no GPU code and makes no accelerator claim.
 |---|---|---|
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
-| 2 | Plan/binding split, prepared population | not started |
+| 2 | Plan/binding split, prepared population | in progress, section 7: the plan is shared across subject bindings; the prepared population is not built |
 | 3 | Lane kernels for the closed-form families | not started |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `87efc24734`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `3f2b25011c`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -272,7 +272,7 @@ Each line is computed from the reports above by `execution_evidence.py`.
 2. **Subject granularity is not the limit at these sizes.** The scheduling ceiling at 14 threads is 13.8x or better in every cohort, well above what is achieved.
 3. **Trial steps are not worth batching.** 98% of conditional-mode line searches accept their first trial, so evaluating several trial steps at once would mostly compute steps that are thrown away.
 4. **Every evaluation repeats the same preparation.** A subject's event stream is lowered and re-sorted 20 times per population evaluation.
-5. **Binding a covariate model by cloning the plan is expensive.** It takes 26 to 39% of the sampled time on the covariate model, against 0 to 4% on the covariate-free pooled design.
+5. **Binding a subject of a covariate model is expensive.** It takes 26 to 39% of the sampled time on the covariate model, against 0 to 4% on the covariate-free pooled design. (Section 7 finds where: mostly in working out again what the plan reads, not in copying the plan.)
 6. **Heap allocation is a large share of the arithmetic itself.** 21 to 24% of the sampled time on the pooled design is allocation and copying, beside 38 to 53% in the derivative arithmetic it serves.
 7. **A pool per call is costly on small populations.** One evaluation with a requested pool of 14 threads takes 217 to 220% of the time the same evaluation takes on the ambient pool of the same width.
 8. **The population is held in a wasteful form.** It occupies 457 bytes per event record (820 MiB at 10,000 subjects), and one closure peaks at 3.0 GiB there.
@@ -477,13 +477,13 @@ Baseline `503bc80b8b` against a dirty working tree on `503bc80b8b`, 14 logical c
 | design, Sobol' scan | 128 decision candidates | ambient | every core | 0.043 | 0.041 | 1.05x | identical |
 | design, Sobol' scan | 128 decision candidates | 1 | every core, request ignored | 0.058 | 0.191 | 0.30x | identical |
 | design, Sobol' scan | 128 decision candidates | 4 | every core, request ignored | 0.067 | 0.069 | 0.98x | identical |
-| fit, 24 subjects | none: one fit | ambient | every core | 0.037 | 0.037 | 0.99x | identical |
-| fit, 24 subjects | none: one fit | 1 | the request | 0.088 | 0.082 | 1.08x | identical |
-| fit, 24 subjects | none: one fit | 4 | the request | 0.051 | 0.034 | 1.48x | identical |
-| fit, 24 subjects | none: one fit | 8 | the request | 0.052 | 0.033 | 1.58x | identical |
-| fit, 24 subjects, AGQ 5 nodes | none: one fit | ambient | every core | 0.079 | 0.080 | 0.99x | identical |
-| fit, 24 subjects, AGQ 5 nodes | none: one fit | 4 | the request | 0.124 | 0.096 | 1.29x | identical |
-| fit, 24 subjects, AGQ 5 nodes | none: one fit | 8 | the request | 0.108 | 0.073 | 1.47x | identical |
+| fit, 8 subjects | none: one fit | ambient | every core | 0.037 | 0.037 | 0.99x | identical |
+| fit, 8 subjects | none: one fit | 1 | the request | 0.088 | 0.082 | 1.08x | identical |
+| fit, 8 subjects | none: one fit | 4 | the request | 0.051 | 0.034 | 1.48x | identical |
+| fit, 8 subjects | none: one fit | 8 | the request | 0.052 | 0.033 | 1.58x | identical |
+| fit, 8 subjects, AGQ 5 nodes | none: one fit | ambient | every core | 0.079 | 0.080 | 0.99x | identical |
+| fit, 8 subjects, AGQ 5 nodes | none: one fit | 4 | the request | 0.124 | 0.096 | 1.29x | identical |
+| fit, 8 subjects, AGQ 5 nodes | none: one fit | 8 | the request | 0.108 | 0.073 | 1.47x | identical |
 | fit, 300 subjects | none: one fit | ambient | every core | 2.498 | 2.487 | 1.00x | identical |
 | fit, 300 subjects | none: one fit | 1 | the request | 19.379 | 19.350 | 1.00x | identical |
 | fit, 300 subjects | none: one fit | 4 | the request | 5.956 | 5.728 | 1.04x | identical |
@@ -510,6 +510,118 @@ This table is wall time of whole commands on small fixtures, taken when the pool
 moved behind the layer and before the leaf axes did. It does not measure pool builds per fit or
 parallel efficiency; those are the stage 1 gate's measurements.
 
+## 7. Stage 2: per-subject work that is no longer repeated
+
+Stage 2 changes what an evaluation repeats for every subject and nothing it computes. Each step
+replaces the path before it, which the decision recorded for this issue allows only when the gate of
+section 1 finds every case identical.
+
+### A shared plan and a per-subject binding
+
+A compiled model used to be one value that was also the subject's binding: giving a subject its
+covariate values copied the whole plan, and so did naming the mixture class of an evaluation pass.
+`ExecutableModelPlan` is now a shared compiled body and a small binding beside it (the subject's
+resolved covariate values and the mixture class of the pass). Cloning a plan shares the body; a
+write to a body field copies the body first if another plan still shares it, which is what
+`let mut plan = other.clone(); plan.field = ...` always did, so no caller changed meaning.
+
+The copy turned out to be the smaller cost. Before binding, the engine asks the plan whether it
+reads a numeric covariate, a categorical covariate or a marker series, several times per bind, and
+each answer was worked out from scratch by serializing every endpoint's likelihood to JSON and
+walking the result. Those answers depend on the body alone, so they are now scanned once per body,
+shared by every plan on that body, and dropped by any write to it. Finding 5 of section 4 measured
+the cost correctly and section 4 now words it as binding, not copying: the samples behind it were
+in that serialization.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A clone and a covariate binding share the body; a write copies it once and leaves the other holders untouched; a recompiling setter keeps the binding | `mantra-model`: `a_plan_shares_its_body_with_its_clones_and_bindings` | none: the assertions are the sharing itself |
+| What a plan reads is one scan per body, equals a fresh scan at every step, and never outlives a write | `mantra-model`: `what_a_plan_reads_is_scanned_once_per_body_and_never_outlives_a_write` | with the reads kept across a write, a plan whose categorical level was already resolved still reports the covariate: the test fails |
+| A covariate population evaluation makes thousands of bindings, copies no body and scans at most once | `mantra-engine`: `tests/execution_telemetry.rs` | none: counts |
+| The counts below | `mantra-fit`: `tests/plan_binding.rs`, compared with the committed report by `just check` | none: counts |
+
+<!-- generated:prepared-counters:begin -->
+One fit of each model (rtr, 8 iterations, 2 threads).
+
+| Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
+|---|---:|---:|---:|---:|---:|
+| numeric covariate (validation/covariates) | 60 | 8,206 | 0 | 2,211 | 2,229 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 | 2,580 | 1,968 | 3,185 |
+| no covariate (validation/basic) | 8 | 0 | 0 | 301 | 317 |
+<!-- generated:prepared-counters:end -->
+
+How to read it:
+
+- **A numeric covariate no longer copies anything per subject**: thousands of bindings, no body
+  copied.
+- **A categorical covariate still copies the body on every binding.** Its level is resolved by
+  rewriting the expressions that read it, which is a write. Binding each subject once per
+  evaluation, instead of once per conditional-likelihood call, is what removes that, and it is not
+  built yet.
+- **The compilation column is a second finding.** A fit compiles its model thousands of times,
+  with or without covariates. A recompiling setter is expected once per candidate parameter point;
+  almost all of these come from the residual block of the fit's metric, which perturbs each
+  residual coordinate and recompiles the perturbed plan inside the loop over subjects, although the
+  perturbed plan does not depend on the subject. Each recompilation is also a new body, which is
+  why the scans track the compilations. This is the next step of stage 2.
+
+### Single-thread time, stage 0 against now
+
+The sampled workloads of section 3 again, on the same machine. This compares stage 0 with the
+current tree, so it holds stage 1's change (no pool per call) as well as stage 2's. The time
+column is one timed run of each workload, not a median; the next table is the timing evidence.
+
+<!-- generated:prepared-attribution:begin -->
+| Workload | One run at stage 0 (ms) | Now (ms) | Stage 0 / now | Share in plan binding | Share in event lowering and scheduling |
+|---|---:|---:|---:|---:|---:|
+| pooled design, 300 subjects: evaluation | 426.26 | 417.72 | 1.02x | 4% to 0% | 17% to 16% |
+| pooled design, 300 subjects: closure | 1801.23 | 1854.78 | 0.97x | 0% to 0% | 3% to 3% |
+| covariate model, 60 subjects: evaluation | 7.93 | 3.39 | 2.34x | 39% to 3% | 4% to 8% |
+| covariate model, 60 subjects: closure | 17.63 | 11.50 | 1.53x | 26% to 2% | 3% to 4% |
+| two-class mixture: evaluation | 1.01 | 0.47 | 2.13x | 7% to 1% | 1% to 1% |
+<!-- generated:prepared-attribution:end -->
+
+### Wall time against the stage 1 build
+
+<!-- generated:prepared-timing:begin -->
+Baseline `3f2b25011c` against a dirty working tree on `3f2b25011c`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.096 | 0.084 | 1.15x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.337 | 0.272 | 1.24x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.120 | 0.098 | 1.23x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.093 | 0.079 | 1.18x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.102 | 0.093 | 1.09x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.368 | 0.318 | 1.16x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.102 | 0.091 | 1.12x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.225 | 0.188 | 1.20x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 1.044 | 0.770 | 1.36x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.254 | 0.202 | 1.26x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.184 | 0.159 | 1.15x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.865 | 0.724 | 1.20x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.204 | 0.178 | 1.15x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.036 | 0.036 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.082 | 0.078 | 1.06x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.034 | 0.033 | 1.02x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.080 | 0.081 | 0.99x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.283 | 0.264 | 1.07x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.073 | 0.070 | 1.05x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 2.456 | 2.447 | 1.00x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 19.235 | 19.178 | 1.00x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3.227 | 3.202 | 1.01x | identical |
+<!-- generated:prepared-timing:end -->
+
+![Wall time of fits before and after stage 2](assets/execution_prepared_timing.svg)
+
+How to read it:
+
+- **Fits of models that bind something per subject are faster at every thread request**, by the
+  ratio in each row, and write identical output.
+- **Fits that bind nothing are the control.** At 300 subjects the two builds agree to about 1%.
+  The small one-thread rows read a few percent faster; that is not separated from run-to-run
+  variation here and no claim is made on it.
+
 ## Regenerating
 
 ```sh
@@ -517,5 +629,7 @@ just execution-invariance <baseline-rev> --control   # the gate and its control
 just execution-baseline                              # timings, counters, attribution, memory
 just execution-layer-counters                        # section 6: what a fit asks of the layer
 just execution-layer-timing <baseline-rev>           # section 6: commands before and after stage 1
+just execution-prepared-counters                     # section 7: what binding a subject costs a fit
+just execution-prepared-timing <stage-1-rev>         # section 7: fits before and after stage 2
 just validation                                      # the shape census, checks, tables and plots
 ```

@@ -276,7 +276,7 @@ fn group_full_nll_at(base: &ExecutableModelPlan, members: &[&SubjectEvents], the
 /// [`group_model`] with `SIGMA` bound to `effect` (issue #81 axis 3 phase 9): `"ETA_CL"` gives a
 /// `Subject`-level binding, `"KAPPA_SITE"` a `Group`-level one.
 fn group_model_with_residual_binding(effect: &str) -> ExecutableModelPlan {
-    let mut model = group_model().model;
+    let mut model = group_model().model.clone();
     model
         .residual_effects
         .push(mantra_model::ResidualEffectBinding {

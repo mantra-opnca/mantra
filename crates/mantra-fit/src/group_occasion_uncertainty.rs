@@ -646,7 +646,7 @@ mod tests {
     /// trip, mirroring `group_uncertainty.rs`'s own phase 9e test one axis over.
     #[test]
     fn estimates_uncertainty_for_a_group_level_residual_effect_binding() {
-        let mut model = perturbed_start_plan().model;
+        let mut model = perturbed_start_plan().model.clone();
         model
             .residual_effects
             .push(mantra_model::ResidualEffectBinding {

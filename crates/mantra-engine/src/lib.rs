@@ -4233,7 +4233,7 @@ fn next_breakpoint_time(
 /// #60, Stage 2; issue #187 Stage 3's series-backed-categorical follow-up): every breakpoint due at
 /// or before t=0 is folded in immediately, since a closed-form kernel computes cl/v/ka once up
 /// front rather than consulting a live map during propagation like `generic_ode` does. Returns
-/// `model.resolved_covariates` itself, unmodified, and an empty categorical map, when the model
+/// `model.binding.resolved_covariates` itself, unmodified, and an empty categorical map, when the model
 /// reads neither kind of series-backed covariate — a provable no-op for every model that doesn't
 /// use either feature, matching every other empty-is-inert precedent in this landing.
 ///
@@ -4263,7 +4263,7 @@ fn initial_series_covariate_state(
             Vec::new(),
             Vec::new(),
             ActiveCovariates {
-                numeric: model.resolved_covariates.clone(),
+                numeric: model.binding.resolved_covariates.clone(),
                 categorical: BTreeMap::new(),
             },
         ));
@@ -4273,7 +4273,7 @@ fn initial_series_covariate_state(
     let mut categorical_breakpoints =
         covariates::merged_categorical_series_breakpoints(model, subject)?;
     let mut active = ActiveCovariates {
-        numeric: model.resolved_covariates.clone(),
+        numeric: model.binding.resolved_covariates.clone(),
         categorical: BTreeMap::new(),
     };
     apply_due_series_breakpoints_map(
@@ -8556,7 +8556,7 @@ pub fn evaluate_subject_seeded(
     // mixture-of-the-mixture's MAP-class mode instead of that one class's own mode — wrong, but
     // not loudly so, since it still returned a plausible-looking `SubjectEvaluation`.
     if let Some(mixture) = &model.population_mixture {
-        if model.resolved_mixture_class.is_empty() {
+        if model.binding.resolved_mixture_class.is_empty() {
             return evaluate_subject_seeded_mixture(
                 model, mixture, subject, policy, seed, None, None,
             );
@@ -9093,7 +9093,7 @@ pub fn evaluate_population_with_predicted_seed(
                     // rather than routed through it, exactly as `evaluate_subject_seeded` itself
                     // special-cases mixture before ever reaching `evaluate_subject_detailed_seeded`.
                     if let Some(mixture) = &model.population_mixture {
-                        if model.resolved_mixture_class.is_empty() {
+                        if model.binding.resolved_mixture_class.is_empty() {
                             return evaluate_subject_seeded_mixture(
                                 model,
                                 mixture,

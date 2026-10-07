@@ -520,7 +520,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects",
+   "case": "fit, 8 subjects",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",
@@ -552,7 +552,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects",
+   "case": "fit, 8 subjects",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",
@@ -584,7 +584,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects",
+   "case": "fit, 8 subjects",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",
@@ -616,7 +616,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects",
+   "case": "fit, 8 subjects",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",
@@ -648,7 +648,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects, AGQ 5 nodes",
+   "case": "fit, 8 subjects, AGQ 5 nodes",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",
@@ -684,7 +684,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects, AGQ 5 nodes",
+   "case": "fit, 8 subjects, AGQ 5 nodes",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",
@@ -720,7 +720,7 @@
    "outputs_identical": true
   },
   {
-   "case": "fit, 24 subjects, AGQ 5 nodes",
+   "case": "fit, 8 subjects, AGQ 5 nodes",
    "outer_axis": "none: one fit",
    "arguments": [
     "fit",

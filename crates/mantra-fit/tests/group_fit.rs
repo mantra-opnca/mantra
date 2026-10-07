@@ -370,12 +370,13 @@ fn a_chained_group_model_is_rejected_by_name() {
     .unwrap();
     // Synthesize a (structurally invalid but sufficient for this guard check) second tier so
     // `group_chain.len() != 1` without needing a second real covariate/model.
-    plan.group_chain.push(CompiledGroupTier {
+    let second_tier = CompiledGroupTier {
         group_effect_ids: plan.group_chain[0].group_effect_ids.clone(),
         sigma_group: plan.group_chain[0].sigma_group.clone(),
         covariate: plan.group_chain[0].covariate.clone(),
         parent: None,
-    });
+    };
+    plan.group_chain.push(second_tier);
     let config = GroupFitConfig {
         fit: FitConfig::default(),
         logdet_step: 1e-4,

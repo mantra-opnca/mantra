@@ -1176,7 +1176,7 @@ mod tests {
     /// OCC1 is *inactive* come out bit-identical to `test_model`'s own — any leak of that nonzero
     /// constant into another segment would show up as a discrepancy.
     fn test_model_with_shash_on_occ1() -> ExecutableModelPlan {
-        let mut model = test_model().model;
+        let mut model = test_model().model.clone();
         model.parameters.push(PopulationParameter {
             id: SemanticId("ETA_CL_OCC1_EPSILON".into()),
             value: 0.3,
@@ -1248,7 +1248,7 @@ mod tests {
         use mantra_model::{RandomEffectBlock, RandomEffectLevel};
 
         let (epsilon, delta) = (0.45, 1.3);
-        let mut lumped = test_model().model;
+        let mut lumped = test_model().model.clone();
         add_shared_shash_shape(&mut lumped, epsilon, delta);
         lumped.random_effect_transforms = vec![
             shared_shash("T1", "ETA_CL_OCC1"),
@@ -1257,7 +1257,7 @@ mod tests {
         ];
         let lumped = lumped.compile().unwrap();
 
-        let mut occasion = test_model().model;
+        let mut occasion = test_model().model.clone();
         add_shared_shash_shape(&mut occasion, epsilon, delta);
         occasion.iov_lumped = Vec::new();
         occasion.random_effects = vec![
@@ -2246,7 +2246,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
 
     #[test]
     fn a_reset_restores_the_active_occasions_masked_baseline() {
-        let plan = with_baseline(test_model().model);
+        let plan = with_baseline(test_model().model.clone());
         let subject = subject_three_occasions_with_resets();
         let eta = [0.10, 0.30, -0.40, 0.15];
         let predictions = simulate_subject_with_iov_lumped(&plan, &subject, &eta).unwrap();
@@ -2269,8 +2269,8 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
         // After the reset at t = 17 the state is the occasion-1 baseline alone, so the t = 18 and
         // t = 25 predictions cannot depend on OCC1's transform. They must match the untransformed
         // model bit for bit; a baseline that let sinh(epsilon / delta) leak through would not.
-        let plain = with_baseline(test_model().model);
-        let transformed = with_baseline(test_model_with_shash_on_occ1().model);
+        let plain = with_baseline(test_model().model.clone());
+        let transformed = with_baseline(test_model_with_shash_on_occ1().model.clone());
         let subject = subject_three_occasions_with_resets();
         let eta = [0.10, 0.30, -0.40, 0.15];
         let a = observed_at(
@@ -2291,7 +2291,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
 
     #[test]
     fn baseline_sensitivities_match_finite_differences_at_every_derivative_order() {
-        let plan = with_baseline(test_model().model);
+        let plan = with_baseline(test_model().model.clone());
         let subject = subject_three_occasions_with_resets();
         let eta = [0.10, 0.30, -0.40, 0.15];
         let value = |x: &[f64]| -> Vec<f64> {
@@ -2407,7 +2407,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
     #[test]
     fn a_dose_resolves_under_the_masked_transform_definitions_of_its_group() {
         let build = |transformed: bool| {
-            let mut model = test_model().model;
+            let mut model = test_model().model.clone();
             for (id, value, unit, domain) in [
                 ("F0", 0.9, "1", ParameterDomain::Positive),
                 ("D50", 30.0, "mg", ParameterDomain::Positive),

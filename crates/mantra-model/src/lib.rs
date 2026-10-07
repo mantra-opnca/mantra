@@ -4450,8 +4450,11 @@ pub struct RegimenSeeds {
     pub fields: BTreeMap<(usize, DoseSeedField), Vec<f64>>,
 }
 
+/// Everything a compiled plan holds that a subject does not change: the model, its kernel, the
+/// covariance blocks and every table `compile()` derives from them. Shared between the clones of
+/// an [`ExecutableModelPlan`]; see that type.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ExecutableModelPlan {
+pub struct PlanBody {
     pub model: ScientificModel,
     /// What the dimensional check (issue #71) could not verify; definite conflicts already failed
     /// compilation.
@@ -4604,27 +4607,6 @@ pub struct ExecutableModelPlan {
     /// estimation (issue #81 Stage 2a phase 5e). Same shape and no-op-when-empty precedent as
     /// `pi_held`; `same` does not reach period-level blocks either.
     pub rho_held: Vec<held::CompiledHeldGroup>,
-    /// A subject's resolved declared covariate values (issue #60, Stage 1), keyed by covariate id.
-    /// Empty for every plan `compile()` produces — a provable no-op for every consumer, since
-    /// nothing reads a `covariate` leaf unless the model declares one, and unresolved lookups are
-    /// an explicit error (never a silent default) — set only by `with_covariates`, once per
-    /// subject, exactly like `eta` is supplied once per subject to `individual_values` and its
-    /// siblings. Every "individual values" entry point's own `fixed`-map assembly from
-    /// `model.parameters` chains this in, because `Expression::Covariate` resolves through the
-    /// same runtime map as `Expression::Fixed` (see its doc comment) — so a covariate id must
-    /// never collide with a declared `PopulationParameter` id; `with_covariates` rejects that
-    /// explicitly rather than letting one silently shadow the other.
-    pub resolved_covariates: BTreeMap<SemanticId, f64>,
-    /// Which `population_mixture` class the current evaluation pass belongs to (issue #175),
-    /// keyed by `mixture_class_equality_synthetic_id(mixture, class)` for every declared class —
-    /// exactly one entry at `1.0`, the rest at `0.0`. Empty for every plan `compile()` produces
-    /// and for every model without a `population_mixture` — a provable no-op for every consumer.
-    /// Kept as its own field rather than folded into `resolved_covariates`
-    /// (`ExecutableModelPlan::with_mixture_class`'s own doc comment explains why: unlike a
-    /// covariate, which resolution binds once per subject, a mixture class changes every
-    /// evaluation pass within the same subject, and `with_covariates` *replaces* its map wholesale
-    /// — reusing it here would silently wipe a subject's already-bound covariate values).
-    pub resolved_mixture_class: BTreeMap<SemanticId, f64>,
     /// Values of every `Expression::Omega` cell the model reads, keyed by
     /// `omega_leaf_synthetic_id` (issue #97). Computed by `compile()` from the plan's own Omega, so
     /// `with_omega` (which recompiles) keeps it current. Constants (zero derivative row) in every
@@ -4688,6 +4670,152 @@ pub struct ExecutableModelPlan {
     /// 0-to-1 flip at the first occurrence) — there is no per-id choice to carry the way
     /// `covariate_imputations` does for a numeric series-backed covariate.
     pub has_covariate_occurred_series: BTreeMap<SemanticId, String>,
+}
+
+/// What one subject, or one evaluation pass within a subject, binds on a compiled plan: values
+/// that resolve expression leaves without changing anything the plan compiled. Carried beside
+/// the shared [`PlanBody`], so binding a subject copies two small maps and nothing else.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubjectBinding {
+    /// A subject's resolved declared covariate values (issue #60, Stage 1), keyed by covariate id.
+    /// Empty for every plan `compile()` produces — a provable no-op for every consumer, since
+    /// nothing reads a `covariate` leaf unless the model declares one, and unresolved lookups are
+    /// an explicit error (never a silent default) — set only by `with_covariates`, once per
+    /// subject, exactly like `eta` is supplied once per subject to `individual_values` and its
+    /// siblings. Every "individual values" entry point's own `fixed`-map assembly from
+    /// `model.parameters` chains this in, because `Expression::Covariate` resolves through the
+    /// same runtime map as `Expression::Fixed` (see its doc comment) — so a covariate id must
+    /// never collide with a declared `PopulationParameter` id; `with_covariates` rejects that
+    /// explicitly rather than letting one silently shadow the other.
+    pub resolved_covariates: BTreeMap<SemanticId, f64>,
+    /// Which `population_mixture` class the current evaluation pass belongs to (issue #175),
+    /// keyed by `mixture_class_equality_synthetic_id(mixture, class)` for every declared class —
+    /// exactly one entry at `1.0`, the rest at `0.0`. Empty for every plan `compile()` produces
+    /// and for every model without a `population_mixture` — a provable no-op for every consumer.
+    /// Kept as its own field rather than folded into `resolved_covariates`
+    /// (`ExecutableModelPlan::with_mixture_class`'s own doc comment explains why: unlike a
+    /// covariate, which resolution binds once per subject, a mixture class changes every
+    /// evaluation pass within the same subject, and `with_covariates` *replaces* its map wholesale
+    /// — reusing it here would silently wipe a subject's already-bound covariate values).
+    pub resolved_mixture_class: BTreeMap<SemanticId, f64>,
+}
+
+/// How many times a plan's shared body was copied because a plan that shared it was written to
+/// (issue #17). Binding a subject's covariates or a mixture class must not move it.
+static PLAN_BODY_COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Plan bodies copied on write since the process started. See [`ExecutableModelPlan`].
+pub fn plan_body_copies() -> u64 {
+    PLAN_BODY_COPIES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// How many times a model was compiled into a plan body (issue #17). A setter that recompiles
+/// (`with_omega`, `with_free_fixed_coordinates`, ...) counts like a first compilation.
+static PLAN_COMPILES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Model compilations since the process started.
+pub fn plan_compiles() -> u64 {
+    PLAN_COMPILES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// How many times the data a plan body reads was worked out from its expressions (issue #17).
+static PLAN_DATA_READ_SCANS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Scans of a plan body's expressions for the covariate leaves they read, since the process
+/// started. One per body that is asked, however many subjects are then bound to it.
+pub fn plan_data_read_scans() -> u64 {
+    PLAN_DATA_READ_SCANS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Which subject data a plan body's expressions read. A function of the body alone, so it is
+/// worked out once per body, on first use, and dropped whenever the body is written to.
+#[derive(Debug, Clone)]
+struct DataReads {
+    covariate_ids: BTreeSet<SemanticId>,
+    has_covariate_occurred_ids: BTreeSet<SemanticId>,
+    categorical_covariate_value_references: BTreeMap<SemanticId, BTreeSet<String>>,
+}
+
+/// A plan body and what was derived from it, behind one shared pointer.
+#[derive(Debug, Clone)]
+struct SharedBody {
+    body: PlanBody,
+    data_reads: std::sync::OnceLock<DataReads>,
+}
+
+/// A compiled model: a shared, immutable-by-default [`PlanBody`] and the [`SubjectBinding`] of
+/// whoever holds this copy (issue #17).
+///
+/// Cloning a plan shares the body and copies the binding, so the per-subject and per-class
+/// bindings every population evaluation makes cost two small maps instead of the whole compiled
+/// model. Reads go straight through to the body (`plan.kernel`, `plan.omega`); a write to a body
+/// field copies the body first when another plan still shares it, which is what
+/// `let mut plan = other.clone(); plan.field = ...` always did.
+#[derive(Debug, Clone)]
+pub struct ExecutableModelPlan {
+    shared: std::sync::Arc<SharedBody>,
+    pub binding: SubjectBinding,
+}
+
+/// Two plans are equal when their bodies and bindings are; what is derived from a body is not
+/// compared.
+impl PartialEq for ExecutableModelPlan {
+    fn eq(&self, other: &Self) -> bool {
+        self.shared.body == other.shared.body && self.binding == other.binding
+    }
+}
+
+impl ExecutableModelPlan {
+    fn from_body(body: PlanBody) -> Self {
+        Self {
+            shared: std::sync::Arc::new(SharedBody {
+                body,
+                data_reads: std::sync::OnceLock::new(),
+            }),
+            binding: SubjectBinding::default(),
+        }
+    }
+
+    /// True when `self` and `other` share one compiled body, as a plan and its clones do until
+    /// one of them is written to.
+    pub fn shares_body_with(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.shared, &other.shared)
+    }
+
+    /// The data this plan's body reads, scanned from its expressions the first time it is asked
+    /// for and then shared by every plan on the same body.
+    fn data_reads(&self) -> &DataReads {
+        self.shared.data_reads.get_or_init(|| {
+            PLAN_DATA_READ_SCANS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            DataReads {
+                covariate_ids: self.scan_covariate_ids(),
+                has_covariate_occurred_ids: self.scan_has_covariate_occurred_ids(),
+                categorical_covariate_value_references: self
+                    .scan_categorical_covariate_value_references(),
+            }
+        })
+    }
+}
+
+impl std::ops::Deref for ExecutableModelPlan {
+    type Target = PlanBody;
+
+    fn deref(&self) -> &PlanBody {
+        &self.shared.body
+    }
+}
+
+impl std::ops::DerefMut for ExecutableModelPlan {
+    fn deref_mut(&mut self) -> &mut PlanBody {
+        if std::sync::Arc::strong_count(&self.shared) > 1 {
+            PLAN_BODY_COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        let shared = std::sync::Arc::make_mut(&mut self.shared);
+        // The caller may change any expression, so nothing derived from the body survives a
+        // write: a copied body would otherwise keep the reads of the body it was copied from.
+        shared.data_reads.take();
+        &mut shared.body
+    }
 }
 
 /// One series-backed covariate's binding (issue #60, Stage 2/3): which declared series it reads
@@ -5648,7 +5776,7 @@ block"
     /// scoped to that one subject — the same "clone, mutate one field, return" shape as
     /// `with_chart_scale`/`with_pi`. Called once per subject, exactly like `eta` is supplied once
     /// per subject to `individual_values` and its siblings; every "individual values" entry point
-    /// reads `self.resolved_covariates` when it builds its own `fixed` map from `model.parameters`.
+    /// reads `self.binding.resolved_covariates` when it builds its own `fixed` map from `model.parameters`.
     /// Rejects a covariate id that collides with a declared `PopulationParameter` id, since both
     /// resolve through the same runtime map (see `Expression::Covariate`'s doc comment) — an
     /// explicit error rather than one silently shadowing the other.
@@ -5666,7 +5794,7 @@ block"
             )));
         }
         let mut plan = self.clone();
-        plan.resolved_covariates = covariates.clone();
+        plan.binding.resolved_covariates = covariates.clone();
         Ok(plan)
     }
 
@@ -5694,7 +5822,7 @@ block"
             )));
         }
         let mut plan = self.clone();
-        plan.resolved_mixture_class = mixture
+        plan.binding.resolved_mixture_class = mixture
             .classes
             .iter()
             .map(|declared| {
@@ -6196,7 +6324,8 @@ fitter never touches"
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
         fixed.extend(
-            self.resolved_covariates
+            self.binding
+                .resolved_covariates
                 .iter()
                 .map(|(id, value)| (id.clone(), *value)),
         );
@@ -6710,6 +6839,7 @@ fitter never touches"
         // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
         // `SecondOrderDual`, which have no grading concept to mismatch.
         for (id, value) in self
+            .binding
             .resolved_covariates
             .iter()
             .chain(&self.omega_leaf_values)
@@ -6735,7 +6865,7 @@ fitter never touches"
         // parameter or covariate __mixture_eq::..." — point evaluation never hit this because
         // `evaluate_subject_detailed_seeded`'s conditional-mode search only needs up to
         // `SecondOrderDual`, whose own seeding path already merges this map.
-        for (id, value) in &self.resolved_mixture_class {
+        for (id, value) in &self.binding.resolved_mixture_class {
             fixed.insert(
                 id.clone(),
                 HigherOrderDual::constant_through_order_graded(
@@ -6836,6 +6966,7 @@ fitter never touches"
         // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
         // `SecondOrderDual`, which have no grading concept to mismatch.
         for (id, value) in self
+            .binding
             .resolved_covariates
             .iter()
             .chain(&self.omega_leaf_values)
@@ -6976,6 +7107,7 @@ fitter never touches"
         // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
         // `SecondOrderDual`, which have no grading concept to mismatch.
         for (id, value) in self
+            .binding
             .resolved_covariates
             .iter()
             .chain(&self.omega_leaf_values)
@@ -14687,6 +14819,7 @@ the endpoint's structural prediction would never enter the likelihood"
     /// composition by `desugar_random_effect_transforms`, so this body — otherwise identical to
     /// `compile()` prior to issue #110 — never needs to know the feature exists.
     fn compile_desugared(&self) -> Result<ExecutableModelPlan> {
+        PLAN_COMPILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // `occasion_block()`/`period_block()` fully validate their own block (rule consistency,
         // empty/duplicate effects, covariance, and that no likelihood expression reaches it);
         // this is the single source of truth compile() also relies on below (issues #52, #81).
@@ -15928,7 +16061,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 )));
             }
         }
-        let plan = ExecutableModelPlan {
+        let plan = ExecutableModelPlan::from_body(PlanBody {
             model: self.clone(),
             unit_report,
             kernel,
@@ -15956,8 +16089,6 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             omega_held: Vec::new(),
             pi_held: Vec::new(),
             rho_held: Vec::new(),
-            resolved_covariates: BTreeMap::new(),
-            resolved_mixture_class: BTreeMap::new(),
             omega_leaf_values,
             // Set by `compile()` from the authored model: by here `sigma` has desugared into a
             // plain `fixed` read.
@@ -15966,7 +16097,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
             has_covariate_occurred_series: BTreeMap::new(),
-        };
+        });
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
         // `individual_values` self-check below.
@@ -20887,6 +21018,10 @@ impl ExecutableModelPlan {
     /// like an `Endpoint` id — so this is what a binding-time check
     /// (`mantra_engine::covariates::validate_plan_against_declarations`) walks.
     pub fn covariate_ids(&self) -> BTreeSet<SemanticId> {
+        self.data_reads().covariate_ids.clone()
+    }
+
+    fn scan_covariate_ids(&self) -> BTreeSet<SemanticId> {
         let mut ids = BTreeSet::new();
         for expression in self.individual_parameter_definitions.values() {
             ids.extend(expression_leaf_ids(expression, "covariate"));
@@ -20910,7 +21045,7 @@ impl ExecutableModelPlan {
 
     /// True when the model reads any declared covariate.
     pub fn uses_covariates(&self) -> bool {
-        !self.covariate_ids().is_empty()
+        !self.data_reads().covariate_ids.is_empty()
     }
 
     /// Every declared marker series id the model transitively reads through a
@@ -20918,6 +21053,10 @@ impl ExecutableModelPlan {
     /// sibling, walking the exact same three contexts since `HasCovariateOccurred` is legal
     /// everywhere `Covariate` is.
     pub fn has_covariate_occurred_ids(&self) -> BTreeSet<SemanticId> {
+        self.data_reads().has_covariate_occurred_ids.clone()
+    }
+
+    fn scan_has_covariate_occurred_ids(&self) -> BTreeSet<SemanticId> {
         let mut ids = BTreeSet::new();
         for expression in self.individual_parameter_definitions.values() {
             ids.extend(expression_leaf_ids(expression, "has_covariate_occurred"));
@@ -20941,7 +21080,7 @@ impl ExecutableModelPlan {
 
     /// True when the model reads any declared marker series' occurrence state.
     pub fn uses_has_covariate_occurred(&self) -> bool {
-        !self.has_covariate_occurred_ids().is_empty()
+        !self.data_reads().has_covariate_occurred_ids.is_empty()
     }
 
     /// Every declared categorical covariate id any `categorical_select` or
@@ -20966,6 +21105,14 @@ impl ExecutableModelPlan {
     /// since the model package itself never sees what levels a covariate declares (model and data
     /// stay separate artifacts).
     pub fn categorical_covariate_value_references(&self) -> BTreeMap<SemanticId, BTreeSet<String>> {
+        self.data_reads()
+            .categorical_covariate_value_references
+            .clone()
+    }
+
+    fn scan_categorical_covariate_value_references(
+        &self,
+    ) -> BTreeMap<SemanticId, BTreeSet<String>> {
         let mut out: BTreeMap<SemanticId, BTreeSet<String>> = BTreeMap::new();
         for expression in self.individual_parameter_definitions.values() {
             for (id, values) in categorical_covariate_value_references(expression) {
@@ -21003,14 +21150,19 @@ impl ExecutableModelPlan {
     /// `categorical_select` or `categorical_covariate_equals` node — the categorical analogue of
     /// [`Self::covariate_ids`].
     pub fn categorical_covariate_ids(&self) -> BTreeSet<SemanticId> {
-        self.categorical_covariate_value_references()
-            .into_keys()
+        self.data_reads()
+            .categorical_covariate_value_references
+            .keys()
+            .cloned()
             .collect()
     }
 
     /// True when the model reads any declared categorical covariate.
     pub fn uses_categorical_covariates(&self) -> bool {
-        !self.categorical_covariate_ids().is_empty()
+        !self
+            .data_reads()
+            .categorical_covariate_value_references
+            .is_empty()
     }
 
     /// Every declared categorical covariate id a `categorical_covariate_equals` leaf inside an
@@ -21407,7 +21559,7 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
         })
     }
 
-    /// Merges `self.resolved_covariates` and `self.resolved_mixture_class` (issue #175) into a
+    /// Merges `self.binding.resolved_covariates` and `self.binding.resolved_mixture_class` (issue #175) into a
     /// `fixed`-shaped value map, at the same derivative width the map already carries (issue #60,
     /// Stage 1) — every "individual values" entry point's own `fixed` assembly from
     /// `model.parameters` calls this, since `Expression::Covariate`/`Expression::
@@ -21419,17 +21571,18 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
     /// zero-point self-check, or a model that reads neither) — a provable no-op for every existing
     /// caller until `with_covariates`/`with_mixture_class` is used.
     pub fn extend_fixed_with_covariates<T: DualNumber>(&self, fixed: &mut BTreeMap<SemanticId, T>) {
-        if self.resolved_covariates.is_empty()
-            && self.resolved_mixture_class.is_empty()
+        if self.binding.resolved_covariates.is_empty()
+            && self.binding.resolved_mixture_class.is_empty()
             && self.omega_leaf_values.is_empty()
         {
             return;
         }
         let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
         fixed.extend(
-            self.resolved_covariates
+            self.binding
+                .resolved_covariates
                 .iter()
-                .chain(self.resolved_mixture_class.iter())
+                .chain(self.binding.resolved_mixture_class.iter())
                 .chain(self.omega_leaf_values.iter())
                 .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
         );
@@ -26825,10 +26978,9 @@ got {a1}"
                 },
             ],
         };
-        plan.individual_parameter_definitions.insert(
-            SemanticId("CL_i".into()),
-            plan.model.individual_parameters[0].expression.clone(),
-        );
+        let definition = plan.model.individual_parameters[0].expression.clone();
+        plan.individual_parameter_definitions
+            .insert(SemanticId("CL_i".into()), definition);
         plan.model.dose_values = Some(DoseValueSources {
             amount: Some(DoseValueSource::Individual {
                 id: SemanticId("CL_i".into()),
@@ -26946,7 +27098,7 @@ got {a1}"
     /// engine actually evaluates).
     #[test]
     fn categorical_condition_desugars_inside_a_likelihood() {
-        let mut plan_model = generic_ode_reading_covariate_plan().model;
+        let mut plan_model = generic_ode_reading_covariate_plan().model.clone();
         plan_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
             parameters: vec![SemanticId("SIGMA_ADD".into())],
             observed_nll: Expression::Multiply {
@@ -32502,6 +32654,129 @@ but the order-{} entry is {}",
             .higher_order_dual_transit_absorption_values(&eta)
             .unwrap();
         assert_eq!(higher_values.transit_shape.value, 2.5);
+    }
+
+    /// A plan and its clones share one compiled body until one of them writes to a body field;
+    /// a subject or class binding never does. `plan_body_copies` is process-global, so the
+    /// counts here are lower bounds taken around this test's own writes.
+    #[test]
+    fn a_plan_shares_its_body_with_its_clones_and_bindings() {
+        let plan = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let clone = plan.clone();
+        assert!(clone.shares_body_with(&plan));
+        assert_eq!(clone, plan);
+
+        // Binding covariate values copies the binding, not the body, and is visible only on the
+        // bound copy.
+        let covariates: BTreeMap<SemanticId, f64> =
+            [(SemanticId("WT".into()), 70.0)].into_iter().collect();
+        let bound = plan.with_covariates(&covariates).unwrap();
+        assert!(bound.shares_body_with(&plan));
+        assert_eq!(bound.binding.resolved_covariates, covariates);
+        assert!(plan.binding.resolved_covariates.is_empty());
+        assert_ne!(bound, plan);
+
+        // A write to a body field of a shared plan copies the body once and leaves the other
+        // holders untouched; further writes to the now-unshared plan copy nothing.
+        let before = plan_body_copies();
+        let mut written = bound.clone();
+        written.omega[0][0] *= 2.0;
+        assert!(plan_body_copies() > before);
+        assert!(!written.shares_body_with(&plan));
+        assert_eq!(written.omega[0][0], 2.0 * plan.omega[0][0]);
+        assert_eq!(written.binding.resolved_covariates, covariates);
+        assert_eq!(bound.omega, plan.omega);
+        assert!(bound.shares_body_with(&plan));
+
+        // A recompiling setter builds a new body and keeps the covariate binding.
+        let reshaped = bound.with_omega(&written.omega).unwrap();
+        assert!(!reshaped.shares_body_with(&plan));
+        assert_eq!(reshaped.omega, written.omega);
+        assert_eq!(reshaped.binding.resolved_covariates, covariates);
+    }
+
+    /// Which data a plan reads is scanned from its body once and shared by every plan on that
+    /// body, and a write to the body drops it. A copied body must not keep the reads of the body
+    /// it was copied from: binding a categorical level rewrites the expressions that read it.
+    #[test]
+    fn what_a_plan_reads_is_scanned_once_per_body_and_never_outlives_a_write() {
+        let sex = SemanticId("SEX".into());
+        let weight = SemanticId("WT".into());
+        let age = SemanticId("AGE".into());
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                covariate("WT"),
+                categorical_select("SEX", "F", const_expr(1.2), const_expr(1.0)),
+            ],
+        };
+        let plan = package.compile().unwrap();
+        // The accessors answer what a fresh scan of the body answers.
+        let agrees_with_a_scan = |plan: &ExecutableModelPlan| {
+            assert_eq!(plan.covariate_ids(), plan.scan_covariate_ids());
+            assert_eq!(
+                plan.has_covariate_occurred_ids(),
+                plan.scan_has_covariate_occurred_ids()
+            );
+            assert_eq!(
+                plan.categorical_covariate_value_references(),
+                plan.scan_categorical_covariate_value_references()
+            );
+        };
+        agrees_with_a_scan(&plan);
+        assert_eq!(plan.covariate_ids(), BTreeSet::from([weight.clone()]));
+        assert_eq!(
+            plan.categorical_covariate_ids(),
+            BTreeSet::from([sex.clone()])
+        );
+        assert!(plan.uses_covariates() && plan.uses_categorical_covariates());
+        assert!(!plan.uses_has_covariate_occurred());
+
+        // One scan serves the plan, its clones and its covariate bindings.
+        let bound = plan
+            .with_covariates(&BTreeMap::from([(weight.clone(), 70.0)]))
+            .unwrap();
+        assert!(std::ptr::eq(plan.data_reads(), plan.clone().data_reads()));
+        assert!(std::ptr::eq(plan.data_reads(), bound.data_reads()));
+
+        // Binding a level resolves the select away on a copied body. The copy was made from a
+        // body whose reads were already known, and must not report them.
+        let levelled = bound
+            .with_categorical_covariates(&BTreeMap::from([(sex.clone(), "F".to_string())]))
+            .unwrap();
+        assert!(!levelled.shares_body_with(&plan));
+        assert!(!levelled.uses_categorical_covariates());
+        assert!(levelled.categorical_covariate_ids().is_empty());
+        assert_eq!(levelled.covariate_ids(), BTreeSet::from([weight.clone()]));
+        agrees_with_a_scan(&levelled);
+        // The plan it was copied from is untouched.
+        assert_eq!(
+            plan.categorical_covariate_ids(),
+            BTreeSet::from([sex.clone()])
+        );
+
+        // A direct write to a body nobody else shares drops its reads just the same.
+        let mut written = levelled.clone();
+        written
+            .individual_parameter_definitions
+            .insert(SemanticId("AGE_FACTOR".into()), covariate("AGE"));
+        assert_eq!(
+            written.covariate_ids(),
+            BTreeSet::from([age.clone(), weight.clone()])
+        );
+        written
+            .individual_parameter_definitions
+            .remove(&SemanticId("AGE_FACTOR".into()));
+        assert_eq!(written.covariate_ids(), BTreeSet::from([weight.clone()]));
+        agrees_with_a_scan(&written);
+        assert_eq!(levelled.covariate_ids(), BTreeSet::from([weight]));
     }
 
     /// The numerical mode is runtime policy with one value, so a default policy serializes without

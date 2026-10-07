@@ -2176,7 +2176,7 @@ fn evaluate_subject(
                         let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
                         let constant =
                             |value: f64| mantra_model::ForwardValue::constant(value, dimension);
-                        for (id, value) in &bound_plan.resolved_covariates {
+                        for (id, value) in &bound_plan.binding.resolved_covariates {
                             fixed.insert(id.clone(), constant(*value));
                         }
                         for (id, value) in overlay {

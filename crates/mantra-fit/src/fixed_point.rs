@@ -255,7 +255,9 @@ pub fn retracted_model_experimental(
         *c -= alpha * d;
     }
     crate::canonicalize_fixed_coordinates(initial, coordinates.fixed_mut());
-    Ok(crate::apply_coordinates(initial, &coordinates)?.model)
+    Ok(crate::apply_coordinates(initial, &coordinates)?
+        .model
+        .clone())
 }
 
 #[cfg(test)]

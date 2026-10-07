@@ -13,6 +13,9 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_baseline_memory.json  `just execution-baseline`
   execution_layer_counters.json   `just execution-layer-counters`
   execution_layer_timing.json     `just execution-layer-timing <rev>`
+  execution_prepared_counters.json     `just execution-prepared-counters`
+  execution_prepared_attribution.json  `just execution-prepared-timing <rev>`
+  execution_prepared_timing.json       `just execution-prepared-timing <rev>`
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
 
 Usage: execution_evidence.py [ROOT]
@@ -478,6 +481,104 @@ def layer_agq_block(report, assets):
          for cell, row in zip(cells, at8)])
 
 
+# --- stage 2: per-subject work that is no longer repeated ----------------------------------------
+
+
+def prepared_counters_block(report):
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-prepared-counters")
+    return "\n".join([
+        f"One fit of each model ({report['fit']}).",
+        "",
+        table(["Model", "Subjects", "Subject bindings", "Plan bodies copied", "Model compilations",
+               "Scans of what the plan reads"],
+              ["---", "---:", "---:", "---:", "---:", "---:"],
+              [[row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}",
+                f"{row['plan_body_copies']:,}", f"{row['plan_compiles']:,}",
+                f"{row['plan_data_read_scans']:,}"] for row in report["rows"]]),
+    ])
+
+
+def prepared_attribution_block(before, after):
+    """One single-thread run of each stage-0 attribution workload, then and now."""
+    if before is None or after is None:
+        return NOT_MEASURED.format(recipe="just execution-prepared-timing <rev>")
+    then = {w["workload"]: w for w in before["workloads"]}
+    # The guards a bind runs are sampled under the bind, so "plan binding" holds them.
+    structural = ["plan binding", "event lowering and scheduling"]
+
+    def share(workload, category):
+        return {r["category"]: r["share"] for r in workload["categories"]}.get(category, 0.0)
+
+    rows = []
+    for now in after["workloads"]:
+        was = then.get(now["workload"])
+        if was is None:
+            fail(f"`{now['workload']}` has no stage-0 attribution to compare with")
+        rows.append([now["workload"], f"{1e3 * was['single_run_time_s']:.2f}",
+                     f"{1e3 * now['single_run_time_s']:.2f}",
+                     f"{was['single_run_time_s'] / now['single_run_time_s']:.2f}x"]
+                    + [f"{pct(share(was, c))} to {pct(share(now, c))}" for c in structural])
+    return table(["Workload", "One run at stage 0 (ms)", "Now (ms)", "Stage 0 / now"]
+                 + [f"Share in {c}" for c in structural],
+                 ["---", "---:", "---:", "---:"] + ["---:"] * len(structural), rows)
+
+
+def prepared_timing_block(report, assets):
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-prepared-timing <rev>")
+    rows = report["rows"]
+    if not all(row["outputs_identical"] for row in rows):
+        fail("the stage-2 timing report holds a command whose output changed")
+    threads = lambda row: "ambient" if row["threads"] is None else str(row["threads"])
+    body = table(
+        ["Command", "Bound per subject", "Threads requested", "Before (s)", "After (s)",
+         "Before / after", "Output"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---"],
+        [[row["case"], row["binds"], threads(row), f"{row['before_s']:.3f}",
+          f"{row['after_s']:.3f}", f"{row['before_s'] / row['after_s']:.2f}x", "identical"]
+         for row in rows])
+
+    use_style()
+    figure, axis = plt.subplots(figsize=(10, 0.27 * len(rows) + 1.5))
+    labels = [f"{row['case']}, {threads(row)}" for row in rows]
+    ratios = [row["before_s"] / row["after_s"] for row in rows]
+    # Bars grow from the no-change line, so a bar's length is the change and its side the sign.
+    axis.barh(labels, [abs(ratio - 1.0) for ratio in ratios],
+              left=[min(ratio, 1.0) for ratio in ratios],
+              color=[style.TEXT_MUTED if row["binds"] == "nothing" else style.TEAL for row in rows])
+    axis.set_xscale("log")
+    low = min(0.8, min(ratios) / 1.05)
+    high = max(1.5, max(ratios) * 1.05)
+    axis.set_xlim(low, high)
+    ticks = [tick for tick in (0.5, 0.8, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0) if low <= tick <= high]
+    axis.set_xticks(ticks)
+    axis.set_xticklabels([f"{tick:g}x" for tick in ticks])
+    axis.axvline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
+    axis.invert_yaxis()
+    axis.set_xlabel("Wall time before / after (right of the line is faster)")
+    axis.set_title("Stage 2: wall time of fits against the stage 1 build")
+    axis.legend(handles=[
+        Patch(color=style.TEAL, label="the model binds something per subject"),
+        Patch(color=style.TEXT_MUTED, label="the model binds nothing"),
+    ], loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=8)
+    axis.grid(True, axis="x")
+    axis.minorticks_off()
+    figure.tight_layout()
+    save(figure, assets / "execution_prepared_timing.svg", tight=True)
+    plt.close(figure)
+
+    return "\n".join([
+        f"Baseline `{report['baseline'][:10]}` against "
+        f"{'a dirty working tree on ' if report['working_tree_dirty'] else ''}"
+        f"`{report['head'][:10]}`, {report['logical_cores']} logical cores. Each cell is the "
+        "median wall time of the release CLI over the row's repetitions (raw samples in the "
+        "report); `ambient` is no `--threads`.",
+        "",
+        body,
+    ])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -524,10 +625,11 @@ def findings_block(census, baseline, attribution, memory):
         f"mostly compute steps that are thrown away.",
         f"4. **Every evaluation repeats the same preparation.** A subject's event stream is lowered "
         f"and re-sorted {span(lowerings)} times per population evaluation.",
-        f"5. **Binding a covariate model by cloning the plan is expensive.** It takes "
+        f"5. **Binding a subject of a covariate model is expensive.** It takes "
         f"{span([share(w, 'plan binding') for w in covariate], 100, '%')} of the sampled time on the "
         f"covariate model, against {span([share(w, 'plan binding') for w in pooled], 100, '%')} on the "
-        f"covariate-free pooled design.",
+        f"covariate-free pooled design. (Section 7 finds where: mostly in working out again what "
+        f"the plan reads, not in copying the plan.)",
         f"6. **Heap allocation is a large share of the arithmetic itself.** "
         f"{span([share(w, 'allocation and copying') for w in pooled], 100, '%')} of the sampled time "
         f"on the pooled design is allocation and copying, beside "
@@ -573,6 +675,12 @@ def main():
     blocks["layer-agq"] = layer_agq_block(json.loads(agq.read_text()) if agq.exists() else None,
                                           assets)
     blocks["layer-timing"] = layer_timing_block(load(reports, "execution_layer_timing.json"), assets)
+    blocks["prepared-counters"] = prepared_counters_block(
+        load(reports, "execution_prepared_counters.json"))
+    blocks["prepared-attribution"] = prepared_attribution_block(
+        attribution, load(reports, "execution_prepared_attribution.json"))
+    blocks["prepared-timing"] = prepared_timing_block(
+        load(reports, "execution_prepared_timing.json"), assets)
 
     readme = root / "validation/execution/README.md"
     text = readme.read_text()

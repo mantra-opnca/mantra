@@ -2817,7 +2817,8 @@ mod tests {
                 values: vec![0.4, 0.6],
             },
         )
-        .model;
+        .model
+        .clone();
         model
             .residual_effects
             .push(mantra_model::ResidualEffectBinding {

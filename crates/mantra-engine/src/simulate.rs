@@ -2638,7 +2638,7 @@ mod tests {
         /// than "any group_chain", and phase C-xiv only lifted the single-tier restriction.
         #[test]
         fn occasion_aware_population_loop_rejects_a_chained_group_tier() {
-            let mut source = group_occasion_plan().model;
+            let mut source = group_occasion_plan().model.clone();
             // Reparent the existing `IOG` tier under a new, unparented `STUDY` tier, mirroring
             // `group_chain_execution.rs`'s own `two_tier_model()` fixture construction.
             for block in &mut source.random_effects {
