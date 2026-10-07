@@ -1,0 +1,39 @@
+{
+  "fit": "rtr, 8 iterations, 2 threads",
+  "issue": 17,
+  "rows": [
+    {
+      "covariate_plan_binds": 8206,
+      "plan_body_copies": 0,
+      "plan_compiles": 2211,
+      "plan_data_read_scans": 2229,
+      "subjects": 60,
+      "workload": "numeric covariate (validation/covariates)"
+    },
+    {
+      "covariate_plan_binds": 2580,
+      "plan_body_copies": 2580,
+      "plan_compiles": 1968,
+      "plan_data_read_scans": 3185,
+      "subjects": 60,
+      "workload": "categorical covariate (validation/categorical_covariates, sex)"
+    },
+    {
+      "covariate_plan_binds": 0,
+      "plan_body_copies": 0,
+      "plan_compiles": 301,
+      "plan_data_read_scans": 317,
+      "subjects": 8,
+      "workload": "no covariate (validation/basic)"
+    },
+    {
+      "covariate_plan_binds": 0,
+      "plan_body_copies": 0,
+      "plan_compiles": 10516,
+      "plan_data_read_scans": 2505,
+      "subjects": 50,
+      "workload": "occasion model, 4 iterations (validation/iov_lumped_eta)"
+    }
+  ],
+  "stage": 2
+}

@@ -14,6 +14,8 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_layer_counters.json   `just execution-layer-counters`
   execution_layer_timing.json     `just execution-layer-timing <rev>`
   execution_prepared_counters.json     `just execution-prepared-counters`
+  execution_prepared_counters_before_shared_perturbations.json  the same counts, taken once on the
+                                       code before the perturbed plans were shared (not regenerated)
   execution_prepared_attribution.json  `just execution-prepared-timing <rev>`
   execution_prepared_timing.json       `just execution-prepared-timing <rev>`
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -484,18 +486,30 @@ def layer_agq_block(report, assets):
 # --- stage 2: per-subject work that is no longer repeated ----------------------------------------
 
 
-def prepared_counters_block(report):
-    if report is None:
+def prepared_counters_block(report, before):
+    """`before` holds the same counts taken with the perturbed plans rebuilt for every subject."""
+    if report is None or before is None:
         return NOT_MEASURED.format(recipe="just execution-prepared-counters")
+    was = {row["workload"]: row for row in before["rows"]}
+    rows = []
+    for row in report["rows"]:
+        old = was.get(row["workload"])
+        if old is None:
+            fail(f"`{row['workload']}` has no count from before the shared perturbed plans")
+        for key in ("subjects", "covariate_plan_binds", "plan_body_copies"):
+            if old[key] != row[key]:
+                fail(f"`{row['workload']}`: {key} changed with the shared perturbed plans")
+        rows.append([row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}",
+                     f"{row['plan_body_copies']:,}", f"{old['plan_compiles']:,}",
+                     f"{row['plan_compiles']:,}", f"{old['plan_data_read_scans']:,}",
+                     f"{row['plan_data_read_scans']:,}"])
     return "\n".join([
-        f"One fit of each model ({report['fit']}).",
+        f"One fit of each model ({report['fit']} unless the row says otherwise).",
         "",
-        table(["Model", "Subjects", "Subject bindings", "Plan bodies copied", "Model compilations",
-               "Scans of what the plan reads"],
-              ["---", "---:", "---:", "---:", "---:", "---:"],
-              [[row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}",
-                f"{row['plan_body_copies']:,}", f"{row['plan_compiles']:,}",
-                f"{row['plan_data_read_scans']:,}"] for row in report["rows"]]),
+        table(["Model", "Subjects", "Subject bindings", "Plan bodies copied",
+               "Model compilations, perturbed plans per subject", "Shared",
+               "Scans of what the plan reads, perturbed plans per subject", "Shared"],
+              ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows),
     ])
 
 
@@ -676,7 +690,8 @@ def main():
                                           assets)
     blocks["layer-timing"] = layer_timing_block(load(reports, "execution_layer_timing.json"), assets)
     blocks["prepared-counters"] = prepared_counters_block(
-        load(reports, "execution_prepared_counters.json"))
+        load(reports, "execution_prepared_counters.json"),
+        load(reports, "execution_prepared_counters_before_shared_perturbations.json"))
     blocks["prepared-attribution"] = prepared_attribution_block(
         attribution, load(reports, "execution_prepared_attribution.json"))
     blocks["prepared-timing"] = prepared_timing_block(

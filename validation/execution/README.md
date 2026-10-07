@@ -9,7 +9,7 @@ adds no GPU code and makes no accelerator claim.
 |---|---|---|
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
-| 2 | Plan/binding split, prepared population | in progress, section 7: the plan is shared across subject bindings; the prepared population is not built |
+| 2 | Plan/binding split, prepared population | in progress, section 7: the plan is shared across subject bindings and perturbed plans across subjects; the prepared population is not built |
 | 3 | Lane kernels for the closed-form families | not started |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `3f2b25011c`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `0115132af2`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -538,16 +538,19 @@ in that serialization.
 | A clone and a covariate binding share the body; a write copies it once and leaves the other holders untouched; a recompiling setter keeps the binding | `mantra-model`: `a_plan_shares_its_body_with_its_clones_and_bindings` | none: the assertions are the sharing itself |
 | What a plan reads is one scan per body, equals a fresh scan at every step, and never outlives a write | `mantra-model`: `what_a_plan_reads_is_scanned_once_per_body_and_never_outlives_a_write` | with the reads kept across a write, a plan whose categorical level was already resolved still reports the covariate: the test fails |
 | A covariate population evaluation makes thousands of bindings, copies no body and scans at most once | `mantra-engine`: `tests/execution_telemetry.rs` | none: counts |
+| A perturbed plan is the setter's own plan at one coordinate moved by the step, built on the first request and never again; a plan that cannot be built fails whenever it is asked for and only then; a request at another step is refused | `mantra-information`: `perturbed_plans` unit tests | the setter is the reference: each shared plan is compared with a plan built directly |
+| A fit's compilations do not scale with its subjects | `mantra-fit`: `tests/plan_binding.rs` | with the plans rebuilt per subject the 60-subject fit compiles 2,211 times against 301 for 8 subjects, and the occasion fit 10,516 times: both assertions fail |
 | The counts below | `mantra-fit`: `tests/plan_binding.rs`, compared with the committed report by `just check` | none: counts |
 
 <!-- generated:prepared-counters:begin -->
-One fit of each model (rtr, 8 iterations, 2 threads).
+One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise).
 
-| Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
-|---|---:|---:|---:|---:|---:|
-| numeric covariate (validation/covariates) | 60 | 8,206 | 0 | 2,211 | 2,229 |
-| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 | 2,580 | 1,968 | 3,185 |
-| no covariate (validation/basic) | 8 | 0 | 0 | 301 | 317 |
+| Model | Subjects | Subject bindings | Plan bodies copied | Model compilations, perturbed plans per subject | Shared | Scans of what the plan reads, perturbed plans per subject | Shared |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| numeric covariate (validation/covariates) | 60 | 8,206 | 0 | 2,211 | 87 | 2,229 | 105 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 | 2,580 | 1,968 | 80 | 3,185 | 1,297 |
+| no covariate (validation/basic) | 8 | 0 | 0 | 301 | 77 | 317 | 93 |
+| occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 | 0 | 10,516 | 226 | 2,505 | 55 |
 <!-- generated:prepared-counters:end -->
 
 How to read it:
@@ -558,12 +561,26 @@ How to read it:
   rewriting the expressions that read it, which is a write. Binding each subject once per
   evaluation, instead of once per conditional-likelihood call, is what removes that, and it is not
   built yet.
-- **The compilation column is a second finding.** A fit compiles its model thousands of times,
-  with or without covariates. A recompiling setter is expected once per candidate parameter point;
-  almost all of these come from the residual block of the fit's metric, which perturbs each
-  residual coordinate and recompiles the perturbed plan inside the loop over subjects, although the
-  perturbed plan does not depend on the subject. Each recompilation is also a new body, which is
-  why the scans track the compilations. This is the next step of stage 2.
+- **The compilation columns are the second finding, and the larger one.** A recompiling setter
+  is expected once per candidate parameter point. A fit was compiling its model thousands of
+  times instead, with or without covariates, because of the next subsection.
+
+### Perturbed plans, built once per evaluation
+
+Several derivatives are central differences in a plan's own coordinates: the residual block of
+the expected information, which is the fit's metric, and the log-determinant term of the occasion,
+group, group-chain and group-and-occasion closures. Each difference needs the plan at a coordinate
+plus and minus a step, and placing a plan there recompiles the model. All of these built the
+perturbed plans inside the loop over subjects (or groups), although a perturbed plan depends on
+the plan and the step and on nothing about the subject. One shared set per evaluation replaces
+them: a plan is built the first time any subject asks for it, a failure to build one is kept and
+handed to every subject that asks, and nothing is built ahead of a request, so each subject sees
+the plans and the errors it would have produced itself, in the same order.
+
+The two right-hand column pairs of the table above are the same fits before and after that
+change. Bindings and body copies are identical in both, as they must be: the fits compute the
+same thing. One recompilation costs about 50 microseconds on the models of the first three rows
+(measured once by hand, not regenerated).
 
 ### Single-thread time, stage 0 against now
 
@@ -574,53 +591,62 @@ column is one timed run of each workload, not a median; the next table is the ti
 <!-- generated:prepared-attribution:begin -->
 | Workload | One run at stage 0 (ms) | Now (ms) | Stage 0 / now | Share in plan binding | Share in event lowering and scheduling |
 |---|---:|---:|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 426.26 | 417.72 | 1.02x | 4% to 0% | 17% to 16% |
-| pooled design, 300 subjects: closure | 1801.23 | 1854.78 | 0.97x | 0% to 0% | 3% to 3% |
-| covariate model, 60 subjects: evaluation | 7.93 | 3.39 | 2.34x | 39% to 3% | 4% to 8% |
-| covariate model, 60 subjects: closure | 17.63 | 11.50 | 1.53x | 26% to 2% | 3% to 4% |
-| two-class mixture: evaluation | 1.01 | 0.47 | 2.13x | 7% to 1% | 1% to 1% |
+| pooled design, 300 subjects: evaluation | 426.26 | 412.10 | 1.03x | 4% to 0% | 17% to 15% |
+| pooled design, 300 subjects: closure | 1801.23 | 1830.20 | 0.98x | 0% to 0% | 3% to 3% |
+| covariate model, 60 subjects: evaluation | 7.93 | 3.18 | 2.49x | 39% to 3% | 4% to 9% |
+| covariate model, 60 subjects: closure | 17.63 | 11.32 | 1.56x | 26% to 1% | 3% to 3% |
+| two-class mixture: evaluation | 1.01 | 0.51 | 1.97x | 7% to 0% | 1% to 0% |
 <!-- generated:prepared-attribution:end -->
 
 ### Wall time against the stage 1 build
 
 <!-- generated:prepared-timing:begin -->
-Baseline `3f2b25011c` against a dirty working tree on `3f2b25011c`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`.
+Baseline `3f2b25011c` against a dirty working tree on `0115132af2`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`.
 
 | Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
 |---|---|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.096 | 0.084 | 1.15x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.337 | 0.272 | 1.24x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.120 | 0.098 | 1.23x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.093 | 0.079 | 1.18x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.102 | 0.093 | 1.09x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.368 | 0.318 | 1.16x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.102 | 0.091 | 1.12x | identical |
-| fit, marker covariate | whether a marker series has occurred | ambient | 0.225 | 0.188 | 1.20x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 1.044 | 0.770 | 1.36x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0.254 | 0.202 | 1.26x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.184 | 0.159 | 1.15x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.865 | 0.724 | 1.20x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.204 | 0.178 | 1.15x | identical |
-| fit, no covariate, 8 subjects | nothing | ambient | 0.036 | 0.036 | 1.00x | identical |
-| fit, no covariate, 8 subjects | nothing | 1 | 0.082 | 0.078 | 1.06x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0.034 | 0.033 | 1.02x | identical |
-| fit, no covariate, 48 subjects | nothing | ambient | 0.080 | 0.081 | 0.99x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 0.283 | 0.264 | 1.07x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 0.073 | 0.070 | 1.05x | identical |
-| fit, no covariate, 300 subjects | nothing | ambient | 2.456 | 2.447 | 1.00x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 19.235 | 19.178 | 1.00x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 3.227 | 3.202 | 1.01x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.093 | 0.067 | 1.40x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.335 | 0.149 | 2.25x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.121 | 0.062 | 1.95x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.094 | 0.056 | 1.69x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.103 | 0.073 | 1.42x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.371 | 0.176 | 2.11x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.103 | 0.065 | 1.58x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.232 | 0.155 | 1.49x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 1.043 | 0.529 | 1.97x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.254 | 0.156 | 1.63x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.182 | 0.141 | 1.29x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.855 | 0.564 | 1.51x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.205 | 0.148 | 1.39x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.320 | 0.120 | 2.68x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 1.258 | 0.203 | 6.20x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.519 | 0.132 | 3.92x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.376 | 0.124 | 3.03x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.200 | 0.130 | 1.54x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.646 | 0.139 | 4.64x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.195 | 0.129 | 1.50x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.036 | 0.034 | 1.07x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.081 | 0.065 | 1.25x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.033 | 0.031 | 1.08x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.076 | 0.061 | 1.23x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.281 | 0.202 | 1.39x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.073 | 0.057 | 1.27x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 2.472 | 2.379 | 1.04x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 19.030 | 18.333 | 1.04x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3.215 | 3.116 | 1.03x | identical |
 <!-- generated:prepared-timing:end -->
 
 ![Wall time of fits before and after stage 2](assets/execution_prepared_timing.svg)
 
 How to read it:
 
-- **Fits of models that bind something per subject are faster at every thread request**, by the
-  ratio in each row, and write identical output.
-- **Fits that bind nothing are the control.** At 300 subjects the two builds agree to about 1%.
-  The small one-thread rows read a few percent faster; that is not separated from run-to-run
-  variation here and no claim is made on it.
+- **Every fit is faster and writes identical output.** Models that bind something per subject
+  gain from both changes; models that bind nothing gain from the shared perturbed plans alone.
+- **Occasion fits gain most**, because their log-determinant difference rebuilt a plan for every
+  coordinate of theta, twice, for every subject.
+- **The gain is largest on one thread and shrinks with threads.** The removed work was
+  per-subject and ran in parallel, while a fit's serial parts are unchanged.
+- **At 300 subjects the gain is small**: the recompilations were a small share of that fit.
 
 ## Regenerating
 

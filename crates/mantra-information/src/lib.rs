@@ -8,6 +8,7 @@ pub use agq_closure::{
     subject_agq_closure_cached, PopulationAgqGradient, SubjectAgqClosure,
 };
 mod omega_cell_fold;
+mod perturbed_plans;
 mod third_order_jet_memo;
 pub use third_order_jet_memo::ThirdOrderJetMemo;
 
@@ -1723,6 +1724,12 @@ fn expected_information_residual_log_positive_decomposition_impl(
     // leaves every held parameter's declared value completely untouched) rather than
     // `residual_log_coordinates`/`with_residual_log_coordinates`.
     let coordinates = model.free_residual_log_coordinates();
+    // Built once for the evaluation, on first use, not once per subject.
+    let perturbed = crate::perturbed_plans::PerturbedPlans::new(
+        step,
+        || Ok(coordinates.clone()),
+        |at| model.with_free_residual_log_coordinates(at),
+    );
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
     let mut failed_subjects: Vec<SubjectId> = Vec::new();
@@ -1736,12 +1743,8 @@ fn expected_information_residual_log_positive_decomposition_impl(
                         let m = linearization.included_predictions.len();
                         let mut derivatives = Vec::with_capacity(dimension);
                         for b in 0..dimension {
-                            let mut plus = coordinates.clone();
-                            let mut minus = coordinates.clone();
-                            plus[b] += step;
-                            minus[b] -= step;
-                            let model_plus = model.with_free_residual_log_coordinates(&plus)?;
-                            let model_minus = model.with_free_residual_log_coordinates(&minus)?;
+                            let model_plus = perturbed.plus(b, step)?;
+                            let model_minus = perturbed.minus(b, step)?;
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                                 // Only the endpoint that owns coordinate `b` changes; every other
@@ -1792,12 +1795,8 @@ fn expected_information_residual_log_positive_decomposition_impl(
                         let m = linearization.included_predictions.len();
                         let mut derivatives = Vec::with_capacity(dimension);
                         for b in 0..dimension {
-                            let mut plus = coordinates.clone();
-                            let mut minus = coordinates.clone();
-                            plus[b] += step;
-                            minus[b] -= step;
-                            let model_plus = model.with_free_residual_log_coordinates(&plus)?;
-                            let model_minus = model.with_free_residual_log_coordinates(&minus)?;
+                            let model_plus = perturbed.plus(b, step)?;
+                            let model_minus = perturbed.minus(b, step)?;
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                                 // Only the endpoint that owns coordinate `b` changes; every other

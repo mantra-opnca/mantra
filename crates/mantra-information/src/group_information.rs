@@ -484,6 +484,12 @@ pub fn group_expected_information_blocks_cached(
     let m_omega = model.omega_coordinate_dimension();
     let m_sigma_group = r * (r + 1) / 2;
     let residual_coordinates = model.residual_log_coordinates();
+    // Built once for the evaluation, on first use, not once per subject.
+    let perturbed = crate::perturbed_plans::PerturbedPlans::new(
+        step,
+        || Ok(residual_coordinates.clone()),
+        |at| model.with_residual_log_coordinates(at),
+    );
     let residual_dim = residual_coordinates.len();
     let dimension = m_omega + m_sigma_group + residual_dim;
 
@@ -604,12 +610,8 @@ pub fn group_expected_information_blocks_cached(
                 derivatives.push(derivative);
             }
             for b in 0..residual_dim {
-                let mut plus = residual_coordinates.clone();
-                let mut minus = residual_coordinates.clone();
-                plus[b] += step;
-                minus[b] -= step;
-                let model_plus = model.with_residual_log_coordinates(&plus)?;
-                let model_minus = model.with_residual_log_coordinates(&minus)?;
+                let model_plus = perturbed.plus(b, step)?;
+                let model_minus = perturbed.minus(b, step)?;
                 let mut derivative = vec![vec![0.0; n]; n];
                 for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                     let endpoint = linearization.included_endpoints[row];

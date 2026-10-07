@@ -55,6 +55,7 @@ use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePoli
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
+use crate::perturbed_plans::PerturbedPlans;
 use crate::population_conditional_nll_closure::{
     all_subjects_failed_error, theta_parameter_names, OmegaPrecomputedDerivatives,
     PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
@@ -305,7 +306,7 @@ pub(crate) fn add_spd_prior_block(
 /// One subject's closure (see the module doc). `seed` warm-starts the mode search.
 /// `rho_precomputed` is `None` when the model has no period-level block (issue #81 Stage 2a
 /// phase 4), mirroring how `pi_precomputed` degenerates when there is no occasion block.
-#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+#[allow(clippy::too_many_arguments)]
 pub fn subject_occasion_laplace_closure(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -317,6 +318,59 @@ pub fn subject_occasion_laplace_closure(
     pi_precomputed: &OmegaPrecomputedDerivatives,
     rho_precomputed: Option<&OmegaPrecomputedDerivatives>,
     seed: Option<&[f64]>,
+) -> Result<SubjectOccasionLaplaceClosure> {
+    subject_occasion_laplace_closure_sharing(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        policy,
+        settings,
+        omega_precomputed,
+        pi_precomputed,
+        rho_precomputed,
+        seed,
+        &theta_perturbations(model, settings),
+    )
+}
+
+/// The plans at `theta` plus and minus the step that `settings`' log-determinant difference
+/// evaluates. They are the same for every subject, so a population evaluation shares one.
+fn theta_perturbations<'a>(
+    model: &'a ExecutableModelPlan,
+    settings: &OccasionClosureSettings,
+) -> PerturbedPlans<'a> {
+    let step = match settings.logdet_gradient {
+        // Never asked for a plan.
+        LogdetGradientCandidate::Excluded => 0.0,
+        LogdetGradientCandidate::CentralFiniteDifference { step }
+        | LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => step,
+        LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
+            fallback_step
+        }
+    };
+    PerturbedPlans::new(
+        step,
+        move || occasion_theta_coordinates(model),
+        move |point| occasion_model_at_theta(model, point),
+    )
+}
+
+/// [`subject_occasion_laplace_closure`] on perturbed plans shared with the other subjects of the
+/// evaluation (`theta_plans`, from [`theta_perturbations`] of the same `model` and `settings`).
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+fn subject_occasion_laplace_closure_sharing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    policy: &RuntimePolicy,
+    settings: &OccasionClosureSettings,
+    omega_precomputed: &OmegaPrecomputedDerivatives,
+    pi_precomputed: &OmegaPrecomputedDerivatives,
+    rho_precomputed: Option<&OmegaPrecomputedDerivatives>,
+    seed: Option<&[f64]>,
+    theta_plans: &PerturbedPlans<'_>,
 ) -> Result<SubjectOccasionLaplaceClosure> {
     // Issue #199: occasion-aware fitting is explicitly out of scope for this closure extension
     // — unlike the eta-only closure (`population_conditional_nll_closure.rs`), this function's
@@ -465,17 +519,12 @@ period-level block"
     let logdet_gradient = match settings.logdet_gradient {
         LogdetGradientCandidate::Excluded => vec![0.0; theta_dim],
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
-            let theta = occasion_theta_coordinates(model)?;
+            theta_plans.coordinates()?;
             let mut logdet_gradient = vec![0.0; theta_dim];
             for c in 0..theta_dim {
-                let mut plus = theta.clone();
-                plus[c] += step;
-                let mut minus = theta.clone();
-                minus[c] -= step;
-                let logdet_at = |point: &[f64]| -> Result<f64> {
-                    let perturbed = occasion_model_at_theta(model, point)?;
+                let logdet_at = |perturbed: &ExecutableModelPlan| -> Result<f64> {
                     let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
-                        &perturbed,
+                        perturbed,
                         subject,
                         schedule,
                         period_schedule,
@@ -486,25 +535,31 @@ period-level block"
                     )?;
                     Ok(logdet_of(&detailed))
                 };
-                logdet_gradient[c] = 0.5 * (logdet_at(&plus)? - logdet_at(&minus)?) / (2.0 * step);
+                // Each side's plan is asked for just before that side is evaluated.
+                logdet_gradient[c] = 0.5
+                    * (logdet_at(theta_plans.plus(c, step)?)?
+                        - logdet_at(theta_plans.minus(c, step)?)?)
+                    / (2.0 * step);
             }
             logdet_gradient
         }
         LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => {
-            let theta = occasion_theta_coordinates(model)?;
+            theta_plans.coordinates()?;
             let mut logdet_gradient = vec![0.0; theta_dim];
             for c in 0..theta_dim {
                 // Total derivative along (e_c, S_c): the perturbed model's latent point is the
                 // base mode moved along the IFT sensitivity, never re-solved.
                 let logdet_at = |sign: f64| -> Result<f64> {
-                    let mut point = theta.clone();
-                    point[c] += sign * step;
-                    let perturbed = occasion_model_at_theta(model, &point)?;
+                    let perturbed = if sign > 0.0 {
+                        theta_plans.plus(c, step)?
+                    } else {
+                        theta_plans.minus(c, step)?
+                    };
                     let latent: Vec<f64> = (0..n_x)
                         .map(|kx| mode[kx] + sign * step * latent_theta_sensitivity[kx][c])
                         .collect();
                     occasion_aware_latent_hessian_logdet(
-                        &perturbed,
+                        perturbed,
                         subject,
                         schedule,
                         period_schedule,
@@ -549,16 +604,11 @@ period-level block"
             // columns don't scale with K, so a plain re-solve is not the cost problem this
             // candidate targets.
             if p + s < theta_dim {
-                let theta = occasion_theta_coordinates(model)?;
+                theta_plans.coordinates()?;
                 for c in (p + s)..theta_dim {
-                    let mut plus = theta.clone();
-                    plus[c] += fallback_step;
-                    let mut minus = theta.clone();
-                    minus[c] -= fallback_step;
-                    let logdet_at = |point: &[f64]| -> Result<f64> {
-                        let perturbed = occasion_model_at_theta(model, point)?;
+                    let logdet_at = |perturbed: &ExecutableModelPlan| -> Result<f64> {
                         let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
-                            &perturbed,
+                            perturbed,
                             subject,
                             schedule,
                             period_schedule,
@@ -569,8 +619,10 @@ period-level block"
                         )?;
                         Ok(logdet_of(&detailed))
                     };
-                    logdet_gradient[c] =
-                        0.5 * (logdet_at(&plus)? - logdet_at(&minus)?) / (2.0 * fallback_step);
+                    logdet_gradient[c] = 0.5
+                        * (logdet_at(theta_plans.plus(c, fallback_step)?)?
+                            - logdet_at(theta_plans.minus(c, fallback_step)?)?)
+                        / (2.0 * fallback_step);
                 }
             }
             logdet_gradient
@@ -643,9 +695,10 @@ the default CentralFiniteDifference candidate instead"
         .map(|period_block| OmegaPrecomputedDerivatives::new(&period_block.rho))
         .transpose()?;
 
+    let theta_plans = theta_perturbations(model, settings);
     let evaluate_one = |subject: &SubjectEvents| -> Result<SubjectOccasionLaplaceClosure> {
         let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
-        subject_occasion_laplace_closure(
+        subject_occasion_laplace_closure_sharing(
             model,
             subject,
             &schedule,
@@ -656,6 +709,7 @@ the default CentralFiniteDifference candidate instead"
             &pi_precomputed,
             rho_precomputed.as_ref(),
             cache.and_then(|cache| cache.seed_for(&subject.subject)),
+            &theta_plans,
         )
     };
     let evaluate_all = || -> Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)> {
@@ -879,9 +933,10 @@ pub fn population_occasion_laplace_nll_closure_batched(
         .map(|period_block| OmegaPrecomputedDerivatives::new(&period_block.rho))
         .transpose()?;
 
+    let theta_plans = theta_perturbations(model, settings);
     let evaluate_one = |subject: &SubjectEvents| -> Result<SubjectOccasionLaplaceClosure> {
         let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
-        subject_occasion_laplace_closure(
+        subject_occasion_laplace_closure_sharing(
             model,
             subject,
             &schedule,
@@ -892,6 +947,7 @@ pub fn population_occasion_laplace_nll_closure_batched(
             &pi_precomputed,
             rho_precomputed.as_ref(),
             cache.and_then(|cache| cache.seed_for(&subject.subject)),
+            &theta_plans,
         )
     };
 

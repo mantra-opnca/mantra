@@ -154,7 +154,7 @@ pub enum OdeSolverFailureKind {
     Other,
 }
 
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 pub enum MantraError {
     #[error("validation error: {0}")]
     Validation(String),

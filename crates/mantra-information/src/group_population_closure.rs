@@ -43,6 +43,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::occasion_population_closure::add_spd_prior_block;
+use crate::perturbed_plans::PerturbedPlans;
 use crate::population_conditional_nll_closure::{
     theta_parameter_names, OmegaPrecomputedDerivatives,
 };
@@ -121,6 +122,16 @@ pub struct GroupLaplaceClosure {
     pub gradient_norm: f64,
 }
 
+/// The plans at `theta` plus and minus `logdet_step` that the log-determinant difference
+/// evaluates. They are the same for every group, so a population evaluation shares one.
+fn theta_perturbations(model: &ExecutableModelPlan, logdet_step: f64) -> PerturbedPlans<'_> {
+    PerturbedPlans::new(
+        logdet_step,
+        move || group_theta_coordinates(model),
+        move |point| group_model_at_theta(model, point),
+    )
+}
+
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
 fn group_laplace_closure(
     model: &ExecutableModelPlan,
@@ -131,6 +142,7 @@ fn group_laplace_closure(
     omega_precomputed: &OmegaPrecomputedDerivatives,
     sigma_group_precomputed: &OmegaPrecomputedDerivatives,
     seed: Option<&[f64]>,
+    theta_plans: &PerturbedPlans<'_>,
 ) -> Result<GroupLaplaceClosure> {
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
@@ -221,17 +233,12 @@ fn group_laplace_closure(
         }
     }
 
-    let theta = group_theta_coordinates(model)?;
+    theta_plans.coordinates()?;
     let mut logdet_gradient = vec![0.0; theta_dim];
     for c in 0..theta_dim {
-        let mut plus = theta.clone();
-        plus[c] += logdet_step;
-        let mut minus = theta.clone();
-        minus[c] -= logdet_step;
-        let raw_logdet = |point: &[f64]| -> Result<f64> {
-            let perturbed = group_model_at_theta(model, point)?;
+        let raw_logdet = |perturbed: &ExecutableModelPlan| -> Result<f64> {
             let result = group_joint_mode_search(
-                &perturbed,
+                perturbed,
                 members,
                 policy.eta_tolerance,
                 policy.eta_max_iterations,
@@ -243,7 +250,11 @@ fn group_laplace_closure(
             Ok(2.0 * (result.laplace_nll - result.conditional_nll)
                 + n_x as f64 * (2.0 * std::f64::consts::PI).ln())
         };
-        logdet_gradient[c] = 0.5 * (raw_logdet(&plus)? - raw_logdet(&minus)?) / (2.0 * logdet_step);
+        // Each side's plan is asked for just before that side is evaluated.
+        logdet_gradient[c] = 0.5
+            * (raw_logdet(theta_plans.plus(c, logdet_step)?)?
+                - raw_logdet(theta_plans.minus(c, logdet_step)?)?)
+            / (2.0 * logdet_step);
     }
 
     Ok(GroupLaplaceClosure {
@@ -304,6 +315,8 @@ pub fn population_group_laplace_nll_closure(
         OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
+    // One set of perturbed plans for the whole evaluation: they do not depend on the group.
+    let theta_plans = theta_perturbations(model, logdet_step);
     let evaluate_all = || {
         mantra_exec::map(
             mantra_exec::Axis::Group,
@@ -326,6 +339,7 @@ pub fn population_group_laplace_nll_closure(
                     &omega_precomputed,
                     &sigma_group_precomputed,
                     warm_start.and_then(|cache| cache.seed_for(label)),
+                    &theta_plans,
                 )
             },
         )
@@ -441,6 +455,8 @@ pub fn population_group_laplace_nll_closure_batched(
             });
         }
     }
+    // One set of perturbed plans for the whole evaluation: they do not depend on the group.
+    let theta_plans = theta_perturbations(model, logdet_step);
     let evaluate_all = || {
         mantra_exec::map(mantra_exec::Axis::Group, &work, |item| {
             let result = group_laplace_closure(
@@ -452,6 +468,7 @@ pub fn population_group_laplace_nll_closure_batched(
                 &omega_precomputed,
                 &sigma_group_precomputed,
                 warm_start.and_then(|cache| cache.seed_for(item.label)),
+                &theta_plans,
             );
             (item.p_idx, result)
         })
@@ -860,6 +877,7 @@ mod tests {
             let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(&perturbed).unwrap();
             let sigma_group_precomputed =
                 OmegaPrecomputedDerivatives::new(&perturbed.group_chain[0].sigma_group).unwrap();
+            let theta_plans = theta_perturbations(&perturbed, 1e-4);
             group_laplace_closure(
                 &perturbed,
                 &members,
@@ -869,6 +887,7 @@ mod tests {
                 &omega_precomputed,
                 &sigma_group_precomputed,
                 None,
+                &theta_plans,
             )
             .unwrap()
             .conditional_gradient
@@ -883,6 +902,7 @@ mod tests {
             &omega_precomputed,
             &sigma_group_precomputed,
             None,
+            &theta_perturbations(&model, 1e-4),
         )
         .unwrap();
         let step = 1e-4;

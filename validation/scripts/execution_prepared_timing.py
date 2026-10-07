@@ -3,7 +3,8 @@
 
 Stage 2 changes nothing a fit computes: a subject's covariate binding shares the compiled plan
 instead of copying it, what the plan reads is scanned once per plan instead of on every bind, and
-work that does not depend on the subject is done once per evaluation instead of once per subject.
+the perturbed plans a finite difference evaluates are built once per evaluation instead of once
+per subject.
 This script measures what that did to wall time against the build of a baseline revision (the last
 commit of stage 1), per model kind and per thread request, with the method of
 `execution_layer_timing.py`: both builds interleaved on this machine, medians with the raw samples
@@ -26,6 +27,8 @@ COVARIATE = "validation/covariates/fixtures"
 CATEGORICAL = "validation/categorical_covariates/fixtures"
 LARGE = "validation/large_scale/fixtures"
 GEOMETRIC = "validation/geometric_uncertainty/fixtures"
+OCCASION = "validation/iov_lumped_eta/fixtures"
+NESTED = "validation/nested_random_effects/fixtures"
 
 # name -> (what the model binds per subject, arguments, thread requests, repetitions).
 CASES = {
@@ -49,6 +52,17 @@ CASES = {
         ["fit", f"{CATEGORICAL}/initial_form_step_forward.model.json",
          f"{CATEGORICAL}/population_form.events.json", "--no-uncertainty"],
         [None, 1, 8], 7),
+    "fit-occasion, 50 subjects": (
+        "nothing",
+        ["fit-occasion", f"{OCCASION}/initial_occasion.model.json",
+         f"{OCCASION}/population.events.json", "--no-uncertainty", "--max-iterations", "20"],
+        [None, 1, 4, 8], 5),
+    "fit-occasion with a period block, 8 subjects": (
+        "nothing",
+        ["fit-occasion", f"{NESTED}/one_compartment_period_recovery.model.json",
+         f"{NESTED}/one_compartment_period_recovery.events.json", "--no-uncertainty",
+         "--max-iterations", "300"],
+        [None, 1, 8], 5),
     "fit, no covariate, 8 subjects": (
         "nothing",
         ["fit", f"{BASIC}/simple_initial.model.json", f"{BASIC}/simple_population.events.json",

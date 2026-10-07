@@ -1,10 +1,15 @@
-//! What binding a subject's covariates costs a fit (issue #17, stage 2).
+//! What binding a subject's covariates costs a fit, and how often a fit compiles its model
+//! (issue #17, stage 2).
 //!
 //! The execution and plan counters are process-global, so this file holds exactly one test.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::telemetry::{self, ExecutionTelemetry};
+use mantra_fit::occasion_fit::{
+    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+};
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
+use mantra_information::LogdetGradientCandidate;
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 
 fn plan(bytes: &[u8]) -> ExecutableModelPlan {
@@ -58,9 +63,8 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         "body copies must not scale with subject binds: {numeric:?}"
     );
     // Whether the model reads a covariate is asked several times on every bind and answered
-    // from one scan per body, so a body that is never asked is never scanned. The bodies scanned
-    // here are almost all recompilations: the fit's metric recompiles the plan per subject.
-    assert!(numeric.plan_data_read_scans < numeric.covariate_plan_binds);
+    // from one scan per body.
+    assert!(numeric.plan_data_read_scans * subjects < numeric.covariate_plan_binds);
 
     // A categorical covariate is resolved by rewriting the expressions that read it, so each
     // bind still copies the body and the copy is scanned again when it is asked what it reads.
@@ -85,6 +89,51 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     let (_, plain) = counted(|| fit(&plain_plan, &plain_population));
     assert_eq!(plain.covariate_plan_binds, 0);
 
+    // A fit recompiles its model at each candidate parameter point and at each point its
+    // metric differences, never per subject: the same number of iterations on 60 subjects and
+    // on 8 compiles a similar number of times. (The residual block of the metric used to
+    // recompile the perturbed plan inside its loop over subjects: 2,211 against 301 here.)
+    assert!(plain_population.subjects.len() * 7 < numeric_population.subjects.len());
+    assert!(
+        numeric.plan_compiles < 2 * plain.plan_compiles,
+        "compilations must not scale with subjects: {numeric:?} against {plain:?}"
+    );
+    assert!(numeric.plan_data_read_scans < 2 * plain.plan_data_read_scans);
+
+    // An occasion fit differences the log-determinant term in every coordinate of theta. The
+    // plans at theta plus and minus the step are shared by the subjects of an evaluation.
+    let occasion_plan = plan(include_bytes!(
+        "../../../validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
+    ));
+    let occasion_population = population(include_bytes!(
+        "../../../validation/iov_lumped_eta/fixtures/population.events.json"
+    ));
+    let occasion_config = OccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 4,
+            ..FitConfig::default()
+        },
+        inner: OccasionInnerTreatment::WarmStart,
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
+    };
+    let (_, occasion) = counted(|| {
+        fit_trust_region_occasion_experimental(
+            &occasion_plan,
+            &occasion_population,
+            &policy,
+            &occasion_config,
+        )
+        .unwrap()
+    });
+    // Fewer compilations in the whole fit than ten per subject; rebuilding the plans for every
+    // subject cost 10,516 here.
+    assert!(
+        occasion.plan_compiles < 10 * occasion_population.subjects.len() as u64,
+        "{occasion:?}"
+    );
+
     // The counts are deterministic, so the README's table is this test's own output: written
     // with `MANTRA_WRITE_EVIDENCE` set, compared with the committed report otherwise.
     let row = |workload: &str, population: &SegmentedPopulation, snapshot: &ExecutionTelemetry| {
@@ -106,6 +155,8 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
             row("categorical covariate (validation/categorical_covariates, sex)",
                 &categorical_population, &categorical),
             row("no covariate (validation/basic)", &plain_population, &plain),
+            row("occasion model, 4 iterations (validation/iov_lumped_eta)",
+                &occasion_population, &occasion),
         ],
     });
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
