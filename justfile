@@ -131,6 +131,23 @@ agq-ferx:
 schemas:
     cargo run -p mantra-cli -- schema
 
+# Issue #47 predeclared weak-direction probe gate: 12 scenarios of fit + two geometry runs (profile
+# probes; geodesics) + nuisance-profiled LaplaceContinuous NLL along log IC50, release build. Writes
+# validation/weak_direction_probes/reports/gate.json; `just validation` regenerates README/plots.
+weak-direction-probes-gate:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/weak_direction_probes_gate.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/weak_direction_probes_evidence.py .
+
+# Issue #47 second declaration: uncertainty (30 replicate fits + Wilks profiles per scenario), convergence
+# (12 perturbed starts per scenario) and model-discrimination (nested no-drug-effect competitor) outcomes on
+# the same 12 scenarios, release build, about 20 minutes (the profiles dominate). Writes
+# validation/weak_direction_probes/reports/outcomes.json and outcome_runs.jsonl.
+weak-direction-probes-outcomes:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/weak_direction_probes_outcomes.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/weak_direction_probes_evidence.py .
+
 # Issue #48 PKPD strong-nonlinearity gate (both declared designs): 9 + 12 scenarios of fit + curvature
 # geometry + nuisance-profiled LaplaceContinuous NLL, ~20 minutes (release). Writes
 # validation/curvature_geometry/reports/pkpd_gate*.json; `just validation` regenerates the README/plots.
@@ -483,6 +500,7 @@ validation:
     ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/curvature_geometry/fixtures/oral.curvature-request.monte-carlo.json --output validation/curvature_geometry/reports/oral_curvature_report.monte_carlo.json
     cargo run -q --release -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/weak_direction_probes_evidence.py .
     python3 validation/scripts/plot_adjoint_laplace.py .
     ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     ./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json

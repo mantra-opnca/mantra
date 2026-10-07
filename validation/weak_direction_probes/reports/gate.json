@@ -1,0 +1,1463 @@
+{
+ "design": {
+  "anchor": "mle",
+  "residual_scales": [
+   1.0,
+   3.0,
+   10.0
+  ],
+  "ic50_anchors": [
+   10.0,
+   30.0,
+   100.0,
+   300.0
+  ],
+  "outcome_delta": 0.7,
+  "seed": 7,
+  "subjects": 6,
+  "observation_times": [
+   0.5,
+   1,
+   2,
+   4,
+   8,
+   12,
+   24
+  ],
+  "profile_points_per_side": 3,
+  "gradient_tolerance": 0.02
+ },
+ "scenarios": [
+  {
+   "tag": "s1_ic10",
+   "residual_scale": 1.0,
+   "ic50": 10.0,
+   "fit": {
+    "converged": true,
+    "objective": 106.50621543500057,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 11.353309528991343,
+    "log_ic50_wald_variance": 0.013806086076396872
+   },
+   "observed_status": "ok",
+   "expected_status": "ok",
+   "observed_diagnostics": [],
+   "expected_diagnostics": [],
+   "observed_spectrum": {
+    "lambda_min": 11.983715915620012,
+    "lambda_max": 77429.4017660438,
+    "log10_condition": 3.810314398686533
+   },
+   "expected_spectrum": {
+    "lambda_min": 38.55563909459249,
+    "lambda_max": 111962.97378082815,
+    "log10_condition": 3.462986518635941
+   },
+   "straight_ratio": 1.0278915487081122,
+   "straight_ratio_fixed": 1.0033109000043188,
+   "straight_capped": false,
+   "profile_ratio": 1.0278861121285843,
+   "profile_ratio_fixed": 1.0033109000043183,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "omega_log_cholesky_0_0",
+    "dominant_loading": 0.9999965841292915,
+    "log_ic50_loading": 0.00222448015636921
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.2888712012590315,
+     "status": "evaluated",
+     "change": 0.6115598432280649,
+     "predicted": 0.5
+    },
+    {
+     "t": -0.1925808008393543,
+     "status": "evaluated",
+     "change": 0.2536214027814765,
+     "predicted": 0.22222222222222218
+    },
+    {
+     "t": -0.09629040041967715,
+     "status": "evaluated",
+     "change": 0.05928942205187582,
+     "predicted": 0.055555555555555546
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.09629040041967718,
+     "status": "evaluated",
+     "change": 0.05216259368089027,
+     "predicted": 0.05555555555555558
+    },
+    {
+     "t": 0.19258080083935436,
+     "status": "evaluated",
+     "change": 0.19629825606384088,
+     "predicted": 0.22222222222222232
+    },
+    {
+     "t": 0.2888712012590315,
+     "status": "evaluated",
+     "change": 0.4163262689005194,
+     "predicted": 0.5
+    }
+   ],
+   "geodesic_departure": 0.009861100782978654,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.002626634146780769,
+   "P_straight": 0.027891548708112168,
+   "P_profile": 0.027886112128584273,
+   "wald_deficit": 17.745796936530496,
+   "profile_d_minus": 14.379490539270861,
+   "profile_d_plus": 11.62398836053434,
+   "outcome": 0.3110655432242954,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    120.88570598980724,
+    113.81284526088287,
+    108.4848561455252,
+    106.50621545053637,
+    108.30540787970672,
+    112.68654966091061,
+    118.13020381107071
+   ]
+  },
+  {
+   "tag": "s1_ic30",
+   "residual_scale": 1.0,
+   "ic50": 30.0,
+   "fit": {
+    "converged": true,
+    "objective": 106.59459974711012,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 28.24882039462297,
+    "log_ic50_wald_variance": 0.019335418368928683
+   },
+   "observed_status": "ok",
+   "expected_status": "warning",
+   "observed_diagnostics": [],
+   "expected_diagnostics": [],
+   "observed_spectrum": {
+    "lambda_min": 11.983012952889254,
+    "lambda_max": 89718.8524261464,
+    "log10_condition": 3.8743176812198854
+   },
+   "expected_spectrum": {
+    "lambda_min": 36.125240856315955,
+    "lambda_max": 111852.71539902831,
+    "log10_condition": 3.490835780408382
+   },
+   "straight_ratio": 1.0278816133292141,
+   "straight_ratio_fixed": 1.0033095802776546,
+   "straight_capped": false,
+   "profile_ratio": 1.0278774463039329,
+   "profile_ratio_fixed": 1.003309580277654,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "omega_log_cholesky_0_0",
+    "dominant_loading": 0.9999961620346127,
+    "log_ic50_loading": 0.002296157057768901
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.28887967419948624,
+     "status": "evaluated",
+     "change": 0.6115456961640007,
+     "predicted": 0.49999999999999994
+    },
+    {
+     "t": -0.19258644946632414,
+     "status": "evaluated",
+     "change": 0.25361792933574634,
+     "predicted": 0.22222222222222215
+    },
+    {
+     "t": -0.09629322473316207,
+     "status": "evaluated",
+     "change": 0.05928911711087892,
+     "predicted": 0.05555555555555554
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.0962932247331621,
+     "status": "evaluated",
+     "change": 0.05216301225426889,
+     "predicted": 0.055555555555555566
+    },
+    {
+     "t": 0.19258644946632414,
+     "status": "evaluated",
+     "change": 0.19630043275094522,
+     "predicted": 0.22222222222222215
+    },
+    {
+     "t": 0.28887967419948624,
+     "status": "evaluated",
+     "change": 0.41633175013993196,
+     "predicted": 0.49999999999999994
+    }
+   ],
+   "geodesic_departure": 0.013372467754951604,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.0077760977971151595,
+   "P_straight": 0.027881613329214128,
+   "P_profile": 0.02787744630393285,
+   "wald_deficit": 12.671047262866889,
+   "profile_d_minus": 10.907625150971,
+   "profile_d_plus": 9.264535434074105,
+   "outcome": 0.22816336340041357,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    117.5022249432293,
+    111.9480403405548,
+    108.00857812466035,
+    106.5945997922583,
+    107.91340173422324,
+    111.31673044443644,
+    115.8591352263324
+   ]
+  },
+  {
+   "tag": "s1_ic100",
+   "residual_scale": 1.0,
+   "ic50": 100.0,
+   "fit": {
+    "converged": true,
+    "objective": 105.96690799597054,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 78.34556524660881,
+    "log_ic50_wald_variance": 0.045122805396602655
+   },
+   "observed_status": "ok",
+   "expected_status": "ok",
+   "observed_diagnostics": [],
+   "expected_diagnostics": [],
+   "observed_spectrum": {
+    "lambda_min": 11.982086166066958,
+    "lambda_max": 114064.08912997837,
+    "log10_condition": 3.9786164983461187
+   },
+   "expected_spectrum": {
+    "lambda_min": 18.472659162386304,
+    "lambda_max": 120133.12401174485,
+    "log10_condition": 3.8131333536932717
+   },
+   "straight_ratio": 1.0278639801163083,
+   "straight_ratio_fixed": 1.0033072903999298,
+   "straight_capped": false,
+   "profile_ratio": 1.027848855807534,
+   "profile_ratio_fixed": 1.0033072903999292,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "omega_log_cholesky_0_0",
+    "dominant_loading": 0.9999365046414895,
+    "log_ic50_loading": 0.009210939448968107
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.28889084607284343,
+     "status": "evaluated",
+     "change": 0.6114992713559104,
+     "predicted": 0.49999999999999994
+    },
+    {
+     "t": -0.19259389738189564,
+     "status": "evaluated",
+     "change": 0.2536064893359793,
+     "predicted": 0.2222222222222222
+    },
+    {
+     "t": -0.09629694869094782,
+     "status": "evaluated",
+     "change": 0.05928788522010109,
+     "predicted": 0.05555555555555555
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.09629694869094779,
+     "status": "evaluated",
+     "change": 0.052163848332526186,
+     "predicted": 0.05555555555555552
+    },
+    {
+     "t": 0.19259389738189564,
+     "status": "evaluated",
+     "change": 0.1963063955443829,
+     "predicted": 0.2222222222222222
+    },
+    {
+     "t": 0.28889084607284343,
+     "status": "evaluated",
+     "change": 0.4163495844516234,
+     "predicted": 0.49999999999999994
+    }
+   ],
+   "geodesic_departure": 0.027120192373876778,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.03415031289391724,
+   "P_straight": 0.027863980116308307,
+   "P_profile": 0.027848855807534045,
+   "wald_deficit": 5.429626944659037,
+   "profile_d_minus": 5.315998294670749,
+   "profile_d_plus": 4.334182598282126,
+   "outcome": 0.11804094894567387,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    111.28290629135216,
+    108.40887887183942,
+    106.58232251846292,
+    105.96690799668141,
+    106.54037996438284,
+    108.09175277182301,
+    110.30109059496354
+   ]
+  },
+  {
+   "tag": "s1_ic300",
+   "residual_scale": 1.0,
+   "ic50": 300.0,
+   "fit": {
+    "converged": true,
+    "objective": 106.05323532360259,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 175.88186158149688,
+    "log_ic50_wald_variance": 0.21436134746886676
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [],
+   "observed_spectrum": {
+    "lambda_min": 2.9824663690065667,
+    "lambda_max": 135138.14454379005,
+    "log10_condition": 4.656202396573077
+   },
+   "expected_spectrum": {
+    "lambda_min": 4.296439402454048,
+    "lambda_max": 136056.67940840955,
+    "log10_condition": 4.500611176562185
+   },
+   "straight_ratio": 1.6160769295614459,
+   "straight_ratio_fixed": 1.0252640982611125,
+   "straight_capped": true,
+   "profile_ratio": 0.9909999424105466,
+   "profile_ratio_fixed": 0.9995254712688771,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.7974071704678388,
+    "log_ic50_loading": 0.7974071704678388
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.41799980979578777,
+     "predicted": 0.37280829612582084
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.17954486102162548,
+     "predicted": 0.16569257605592042
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.04320969470964542,
+     "predicted": 0.041423144013980104
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.03955395785239091,
+     "predicted": 0.041423144013980076
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.15049397234724893,
+     "predicted": 0.16569257605592042
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.32090619018593713,
+     "predicted": 0.37280829612582084
+    }
+   ],
+   "geodesic_departure": 0.09417572793514108,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.049868111198511714,
+   "P_straight": 0.6160769295614459,
+   "P_profile": 0.009000057589453436,
+   "wald_deficit": 1.1429299306657097,
+   "profile_d_minus": 1.3187635839154126,
+   "profile_d_plus": 0.8745548419530706,
+   "outcome": 0.04132660055936307,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    107.37200129203838,
+    106.61910427285194,
+    106.18804991408294,
+    106.05323770812296,
+    106.17067555738006,
+    106.48300631846138,
+    106.92779255007603
+   ]
+  },
+  {
+   "tag": "s3_ic10",
+   "residual_scale": 3.0,
+   "ic50": 10.0,
+   "fit": {
+    "converged": true,
+    "objective": 192.59122515351743,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 13.522297245189414,
+    "log_ic50_wald_variance": 0.09329208507860096
+   },
+   "observed_status": "ok",
+   "expected_status": "warning",
+   "observed_diagnostics": [],
+   "expected_diagnostics": [],
+   "observed_spectrum": {
+    "lambda_min": 7.361964718620642,
+    "lambda_max": 8511.802869192952,
+    "log10_condition": 3.0630278251285366
+   },
+   "expected_spectrum": {
+    "lambda_min": 4.6461777812959815,
+    "lambda_max": 12503.886466260252,
+    "log10_condition": 3.429949198067472
+   },
+   "straight_ratio": 1.0934270168703508,
+   "straight_ratio_fixed": 1.0069266851598413,
+   "straight_capped": false,
+   "profile_ratio": 0.9909935251022547,
+   "profile_ratio_fixed": 0.9993337920772138,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.817778258961069,
+    "log_ic50_loading": 0.817778258961069
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.36855570153319106,
+     "status": "evaluated",
+     "change": 0.5242024027755008,
+     "predicted": 0.49999999999999994
+    },
+    {
+     "t": -0.24570380102212735,
+     "status": "evaluated",
+     "change": 0.2299821185238784,
+     "predicted": 0.22222222222222213
+    },
+    {
+     "t": -0.12285190051106368,
+     "status": "evaluated",
+     "change": 0.05659249556609325,
+     "predicted": 0.05555555555555553
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.1228519005110637,
+     "status": "evaluated",
+     "change": 0.05440689494230355,
+     "predicted": 0.05555555555555556
+    },
+    {
+     "t": 0.2457038010221274,
+     "status": "evaluated",
+     "change": 0.21267762353670605,
+     "predicted": 0.22222222222222224
+    },
+    {
+     "t": 0.36855570153319106,
+     "status": "evaluated",
+     "change": 0.4667911223267538,
+     "predicted": 0.49999999999999994
+    }
+   ],
+   "geodesic_departure": 0.02948495541962612,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.002394109915917416,
+   "P_straight": 0.09342701687035082,
+   "P_profile": 0.009006474897745309,
+   "wald_deficit": 2.6261606200952765,
+   "profile_d_minus": 2.7527882966654715,
+   "profile_d_plus": 2.2226549667545896,
+   "outcome": 0.05415565506024776,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    195.34401359279985,
+    193.81632145087866,
+    192.8925999016992,
+    192.59122529613438,
+    192.86978767983825,
+    193.644019792509,
+    194.81388026288897
+   ]
+  },
+  {
+   "tag": "s3_ic30",
+   "residual_scale": 3.0,
+   "ic50": 30.0,
+   "fit": {
+    "converged": true,
+    "objective": 192.63316522302065,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 26.339289442294948,
+    "log_ic50_wald_variance": 0.12253795307117471
+   },
+   "observed_status": "ok",
+   "expected_status": "warning",
+   "observed_diagnostics": [],
+   "expected_diagnostics": [],
+   "observed_spectrum": {
+    "lambda_min": 5.484291269697085,
+    "lambda_max": 9911.552025107609,
+    "log10_condition": 3.257021152865643
+   },
+   "expected_spectrum": {
+    "lambda_min": 4.401641890636028,
+    "lambda_max": 12511.594294123413,
+    "log10_condition": 3.4536979470738456
+   },
+   "straight_ratio": 1.1718385210568272,
+   "straight_ratio_fixed": 1.009547940174925,
+   "straight_capped": false,
+   "profile_ratio": 0.9940469223240029,
+   "profile_ratio_fixed": 0.9996689616510377,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.8101338149571226,
+    "log_ic50_loading": 0.8101338149571226
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.4270116697665387,
+     "status": "evaluated",
+     "change": 0.5306901705019129,
+     "predicted": 0.5
+    },
+    {
+     "t": -0.2846744465110258,
+     "status": "evaluated",
+     "change": 0.23176650224530704,
+     "predicted": 0.2222222222222222
+    },
+    {
+     "t": -0.1423372232555129,
+     "status": "evaluated",
+     "change": 0.05679174291034883,
+     "predicted": 0.05555555555555555
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.1423372232555129,
+     "status": "evaluated",
+     "change": 0.05423563506087703,
+     "predicted": 0.05555555555555555
+    },
+    {
+     "t": 0.2846744465110257,
+     "status": "evaluated",
+     "change": 0.21150677674845042,
+     "predicted": 0.22222222222222202
+    },
+    {
+     "t": 0.4270116697665387,
+     "status": "evaluated",
+     "change": 0.46335675182209,
+     "predicted": 0.5
+    }
+   ],
+   "geodesic_departure": 0.03808915557521464,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 6.356265090698819e-05,
+   "P_straight": 0.17183852105682718,
+   "P_profile": 0.005953077675997065,
+   "wald_deficit": 1.9993805499402675,
+   "profile_d_minus": 2.1555178047199206,
+   "profile_d_plus": 1.70787932546844,
+   "outcome": 0.0344377061457616,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    194.78868302872837,
+    193.57946292522337,
+    192.86371449639302,
+    192.63316522400845,
+    192.84520028132448,
+    193.4374732935329,
+    194.3410445494769
+   ]
+  },
+  {
+   "tag": "s3_ic100",
+   "residual_scale": 3.0,
+   "ic50": 100.0,
+   "fit": {
+    "converged": true,
+    "objective": 191.98881450798388,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 53.28183120760288,
+    "log_ic50_wald_variance": 0.28401855125334163
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "observed_spectrum": {
+    "lambda_min": 2.360705116699017,
+    "lambda_max": 12504.604441604879,
+    "log10_condition": 3.7240282168978287
+   },
+   "expected_spectrum": {
+    "lambda_min": 2.48572220169033,
+    "lambda_max": 13286.609278758373,
+    "log10_condition": 3.7279615725163664
+   },
+   "straight_ratio": 1.3507821733460954,
+   "straight_ratio_fixed": 1.0143644852230786,
+   "straight_capped": true,
+   "profile_ratio": 1.0027716553965687,
+   "profile_ratio_fixed": 1.000123071844565,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.8115945662972638,
+    "log_ic50_loading": 0.8115945662972638
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.3244362620755794,
+     "predicted": 0.2950881395873771
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.13980078076957625,
+     "predicted": 0.13115028426105652
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.03385961260752879,
+     "predicted": 0.03278757106526413
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.03173739085980287,
+     "predicted": 0.03278757106526411
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.12284817429360828,
+     "predicted": 0.13115028426105652
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.2673757823682763,
+     "predicted": 0.2950881395873771
+    }
+   ],
+   "geodesic_departure": 0.0718803560046928,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.013153764041344183,
+   "P_straight": 0.3507821733460954,
+   "P_profile": 0.002771655396568651,
+   "wald_deficit": 0.8626197088846583,
+   "profile_d_minus": 0.9894316350727763,
+   "profile_d_plus": 0.7283401324093006,
+   "outcome": 0.00433786682377215,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    192.97824631394758,
+    192.41099010872654,
+    192.0895642504067,
+    191.9888146788748,
+    192.0796274089259,
+    192.33226248776816,
+    192.7171548112841
+   ]
+  },
+  {
+   "tag": "s3_ic300",
+   "residual_scale": 3.0,
+   "ic50": 300.0,
+   "fit": {
+    "converged": true,
+    "objective": 191.90866124726836,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 69.0383809968149,
+    "log_ic50_wald_variance": 0.9799703145810191
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "observed_spectrum": {
+    "lambda_min": 0.6943405982549706,
+    "lambda_max": 14866.385852578847,
+    "log10_condition": 4.330632841298516
+   },
+   "expected_spectrum": {
+    "lambda_min": 0.8486193777321048,
+    "lambda_max": 15014.274861348504,
+    "log10_condition": 4.247791417681291
+   },
+   "straight_ratio": 1.4250091174313477,
+   "straight_ratio_fixed": 1.0174423370300267,
+   "straight_capped": true,
+   "profile_ratio": 1.0128723816504355,
+   "profile_ratio_fixed": 1.0004694017860842,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.8192285437017749,
+    "log_ic50_loading": 0.8192285437017749
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.09965820641136247,
+     "predicted": 0.08679257478187133
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.042266167766229046,
+     "predicted": 0.038574477680831706
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.010090128120396002,
+     "predicted": 0.009643619420207927
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.009225416484099469,
+     "predicted": 0.009643619420207921
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.03533084330376823,
+     "predicted": 0.038574477680831706
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.0761613974464126,
+     "predicted": 0.08679257478187133
+    }
+   ],
+   "geodesic_departure": 0.16273478039583897,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.016749195593869157,
+   "P_straight": 0.4250091174313477,
+   "P_profile": 0.012872381650435472,
+   "wald_deficit": 0.2500075730403613,
+   "profile_d_minus": 0.31024138424825765,
+   "profile_d_plus": 0.20125816586249812,
+   "outcome": 0.022708315717590983,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    192.218902635184,
+    192.03699578065104,
+    191.938482490221,
+    191.90866125093575,
+    191.9344614901351,
+    192.00475744141295,
+    192.10991941679825
+   ]
+  },
+  {
+   "tag": "s10_ic10",
+   "residual_scale": 10.0,
+   "ic50": 10.0,
+   "fit": {
+    "converged": true,
+    "objective": 287.7048563783528,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 17.51905800731478,
+    "log_ic50_wald_variance": 0.5059630821275033
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "observed_spectrum": {
+    "lambda_min": 1.336419723597246,
+    "lambda_max": 753.9024150003257,
+    "log10_condition": 2.7513722579405235
+   },
+   "expected_spectrum": {
+    "lambda_min": 0.5387563600575993,
+    "lambda_max": 1148.5232391433562,
+    "log10_condition": 3.3287473770291482
+   },
+   "straight_ratio": 1.1108606287866454,
+   "straight_ratio_fixed": 1.004502922259041,
+   "straight_capped": true,
+   "profile_ratio": 0.9965481659997647,
+   "profile_ratio_fixed": 0.9997685954882763,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.8051101504531343,
+    "log_ic50_loading": 0.8051101504531343
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.17697436113201093,
+     "predicted": 0.16705246544965574
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.07728430569801503,
+     "predicted": 0.07424554019984701
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.01895019747206561,
+     "predicted": 0.018561385049961753
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.018158932268249828,
+     "predicted": 0.01856138504996174
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.07098797050809935,
+     "predicted": 0.07424554019984701
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.15597729500717605,
+     "predicted": 0.16705246544965574
+    }
+   ],
+   "geodesic_departure": 0.09536408823676361,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.005165782480767368,
+   "P_straight": 0.11086062878664538,
+   "P_profile": 0.0034518340002352987,
+   "wald_deficit": 0.48422505248764314,
+   "profile_d_minus": 0.5185433211149757,
+   "profile_d_plus": 0.43133009717837467,
+   "outcome": 0.019368231868302936,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    288.22340319550017,
+    287.93175166727974,
+    287.7602802635126,
+    287.7048598743852,
+    287.7568114870731,
+    287.9047520797285,
+    288.13618997156357
+   ]
+  },
+  {
+   "tag": "s10_ic30",
+   "residual_scale": 10.0,
+   "ic50": 30.0,
+   "fit": {
+    "converged": true,
+    "objective": 287.6819012524766,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 24.643223006546748,
+    "log_ic50_wald_variance": 0.6250967560812825
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "observed_spectrum": {
+    "lambda_min": 1.0687902922437331,
+    "lambda_max": 877.7671041423084,
+    "log10_condition": 2.9144868003891107
+   },
+   "expected_spectrum": {
+    "lambda_min": 0.5115441915843127,
+    "lambda_max": 1149.9095067208686,
+    "log10_condition": 3.3517805067003557
+   },
+   "straight_ratio": 1.1264137468482343,
+   "straight_ratio_fixed": 1.0051503401443043,
+   "straight_capped": true,
+   "profile_ratio": 1.0000838208364449,
+   "profile_ratio_fixed": 1.0004656913744083,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.8006722803675423,
+    "log_ic50_loading": 0.8006722803675423
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.14468345352054257,
+     "predicted": 0.13359878653046664
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.06268211233310694,
+     "predicted": 0.05937723845798518
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.015254634138727852,
+     "predicted": 0.014844309614496296
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.014425309363105043,
+     "predicted": 0.014844309614496287
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.05607461337518771,
+     "predicted": 0.05937723845798518
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.12253651626446072,
+     "predicted": 0.13359878653046664
+    }
+   ],
+   "geodesic_departure": 0.11058703456434979,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.008635346792753913,
+   "P_straight": 0.12641374684823425,
+   "P_profile": 8.382083644487004e-05,
+   "wald_deficit": 0.391939323979058,
+   "profile_d_minus": 0.43966150160986217,
+   "profile_d_plus": 0.33631797469939784,
+   "outcome": 0.010128150823759932,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    288.1215627654912,
+    287.87117111500095,
+    287.72741672183264,
+    287.68190126388134,
+    287.7233942572429,
+    287.839570163526,
+    288.01821923858074
+   ]
+  },
+  {
+   "tag": "s10_ic100",
+   "residual_scale": 10.0,
+   "ic50": 100.0,
+   "fit": {
+    "converged": true,
+    "objective": 287.1453286030812,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 32.11770468129339,
+    "log_ic50_wald_variance": 1.1071451128841845
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "observed_spectrum": {
+    "lambda_min": 0.6090259923051543,
+    "lambda_max": 1079.7153506959967,
+    "log10_condition": 3.2486734478772568
+   },
+   "expected_spectrum": {
+    "lambda_min": 0.3304193545732359,
+    "lambda_max": 1186.6741076464095,
+    "log10_condition": 3.555265987949405
+   },
+   "straight_ratio": 1.1357871515410844,
+   "straight_ratio_fixed": 1.0055454615650556,
+   "straight_capped": true,
+   "profile_ratio": 1.0036570340571378,
+   "profile_ratio_fixed": 1.0013926332388663,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.8044943025061659,
+    "log_ic50_loading": 0.8044943025061659
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.08492218356218473,
+     "predicted": 0.07612824903814429
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.03642754165895212,
+     "predicted": 0.03383477735028636
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.008782397809511622,
+     "predicted": 0.00845869433757159
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.008150302386354724,
+     "predicted": 0.008458694337571585
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.031348593852158047,
+     "predicted": 0.03383477735028636
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.06789112171298939,
+     "predicted": 0.07612824903814429
+    }
+   ],
+   "geodesic_departure": 0.18761520363144246,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.012296413653208264,
+   "P_straight": 0.13578715154108445,
+   "P_profile": 0.003657034057137798,
+   "wald_deficit": 0.22128987171497252,
+   "profile_d_minus": 0.26207329071280583,
+   "profile_d_plus": 0.18054914568313052,
+   "outcome": 9.645924286532383e-05,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    287.407401947668,
+    287.25610681545726,
+    287.1714881943442,
+    287.1453286569552,
+    287.1683472803473,
+    287.23134672057466,
+    287.32587780263833
+   ]
+  },
+  {
+   "tag": "s10_ic300",
+   "residual_scale": 10.0,
+   "ic50": 300.0,
+   "fit": {
+    "converged": true,
+    "objective": 286.96259853286347,
+    "uncertainty_status": "ok",
+    "fitted_ic50": 29.7120785283022,
+    "log_ic50_wald_variance": 1.9621202079156024
+   },
+   "observed_status": "warning",
+   "expected_status": "warning",
+   "observed_diagnostics": [
+    "information_distance_probe_capped"
+   ],
+   "expected_diagnostics": [
+    "information_distance_probe_capped",
+    "information_distance_probe_capped"
+   ],
+   "observed_spectrum": {
+    "lambda_min": 0.3453042394592496,
+    "lambda_max": 1273.703776298302,
+    "log10_condition": 3.5668665259999446
+   },
+   "expected_spectrum": {
+    "lambda_min": 0.14673451295301346,
+    "lambda_max": 1301.5793997849316,
+    "log10_condition": 3.9479383914981003
+   },
+   "straight_ratio": 1.0877684128256473,
+   "straight_ratio_fixed": 1.0035842416744243,
+   "straight_capped": true,
+   "profile_ratio": 1.0021461565515106,
+   "profile_ratio_fixed": 1.0012412316982053,
+   "profile_status": "ok",
+   "weakest_direction": {
+    "dominant": "log_IC50",
+    "dominant_loading": 0.7995627030480873,
+    "log_ic50_loading": 0.7995627030480873
+   },
+   "profile_error": null,
+   "profile_denominators": {
+    "requested": 7,
+    "evaluated": 7,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "evaluation_failed": 0
+   },
+   "profile_points": [
+    {
+     "t": -0.5,
+     "status": "evaluated",
+     "change": 0.04844553461811074,
+     "predicted": 0.0431630299324062
+    },
+    {
+     "t": -0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.020750565414346056,
+     "predicted": 0.019183568858847203
+    },
+    {
+     "t": -0.16666666666666669,
+     "status": "evaluated",
+     "change": 0.004990084104974812,
+     "predicted": 0.004795892214711801
+    },
+    {
+     "t": 0.0,
+     "status": "evaluated",
+     "change": 0.0,
+     "predicted": 0.0
+    },
+    {
+     "t": 0.16666666666666663,
+     "status": "evaluated",
+     "change": 0.004603327839220128,
+     "predicted": 0.004795892214711798
+    },
+    {
+     "t": 0.33333333333333337,
+     "status": "evaluated",
+     "change": 0.017665602523720736,
+     "predicted": 0.019183568858847203
+    },
+    {
+     "t": 0.5,
+     "status": "evaluated",
+     "change": 0.03806579448564662,
+     "predicted": 0.0431630299324062
+    }
+   ],
+   "geodesic_departure": 0.35111339905680433,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "straight_probe_asymmetry": 0.018667261704922757,
+   "P_straight": 0.08776841282564729,
+   "P_profile": 0.002146156551510625,
+   "wald_deficit": 0.12486492877022459,
+   "profile_d_minus": 0.14995556583761527,
+   "profile_d_plus": 0.09886562029532797,
+   "outcome": 0.0036452532803979637,
+   "outcome_profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "outcome_profile_values": [
+    287.11255414495355,
+    287.0258194267723,
+    286.9774552451097,
+    286.96259857911593,
+    286.9754816664328,
+    287.01023247961774,
+    287.06146419941126
+   ]
+  }
+ ]
+}

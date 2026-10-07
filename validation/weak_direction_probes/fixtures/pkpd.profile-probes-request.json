@@ -1,0 +1,15 @@
+{
+  "schema_version": "mantra.geometry-request/v1alpha2",
+  "information_kind": "population_laplace_nll_observed_hessian",
+  "finite_difference_step": 0.0001,
+  "rank_relative_tolerance": 1e-10,
+  "ill_condition_threshold": 100000000.0,
+  "fixed_chart_radius": 0.1,
+  "information_distance": 1.0,
+  "information_scaled_chart_radius_cap": 0.5,
+  "weak_direction_count": 1,
+  "profile_probes": {
+    "points_per_side": 3,
+    "gradient_tolerance": 0.02
+  }
+}
