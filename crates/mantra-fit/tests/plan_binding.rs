@@ -66,9 +66,10 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     // from one scan per body.
     assert!(numeric.plan_data_read_scans * subjects < numeric.covariate_plan_binds);
 
-    // A categorical covariate is resolved by rewriting the expressions that read it, so each
-    // bind still copies the body and the copy is scanned again when it is asked what it reads.
-    // That is the cost a per-subject prepared binding removes; it is recorded here, not hidden.
+    // A categorical covariate is resolved by rewriting the expressions that read it, which
+    // copies the body. The rewritten body is kept per set of levels, so the copies follow the
+    // number of level sets and of candidate parameter points, not the number of subject
+    // bindings (every binding used to copy: 2,580 here).
     let categorical_plan = plan(include_bytes!(
         "../../../validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json"
     ));
@@ -76,8 +77,12 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         "../../../validation/categorical_covariates/fixtures/population_sex.events.json"
     ));
     let (_, categorical) = counted(|| fit(&categorical_plan, &categorical_population));
-    assert!(categorical.covariate_plan_binds > 0);
-    assert!(categorical.plan_body_copies >= categorical.covariate_plan_binds);
+    assert!(categorical.covariate_plan_binds > 10 * subjects);
+    assert!(categorical.plan_body_copies > 0);
+    assert!(
+        categorical.plan_body_copies * subjects < categorical.covariate_plan_binds,
+        "body copies must not scale with subject binds: {categorical:?}"
+    );
 
     // A model that reads no covariate binds nothing and scans nothing after compilation.
     let plain_plan = plan(include_bytes!(

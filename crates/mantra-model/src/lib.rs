@@ -4736,11 +4736,36 @@ struct DataReads {
     categorical_covariate_value_references: BTreeMap<SemanticId, BTreeSet<String>>,
 }
 
+/// The bodies a plan body has already been rewritten into for a set of categorical levels
+/// (`ExecutableModelPlan::with_categorical_covariates`), keyed by those levels.
+type LevelledBodies = BTreeMap<BTreeMap<SemanticId, String>, std::sync::Arc<SharedBody>>;
+
+/// A body keeps at most this many levelled bodies; further level sets are rewritten on demand
+/// as before. Subjects of one population share few distinct level sets.
+const LEVELLED_BODIES_KEPT: usize = 256;
+
+/// What was derived from a plan body and is valid only for that body as it stands.
+#[derive(Debug, Default)]
+struct Derived {
+    data_reads: std::sync::OnceLock<DataReads>,
+    levelled: std::sync::RwLock<LevelledBodies>,
+}
+
 /// A plan body and what was derived from it, behind one shared pointer.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct SharedBody {
     body: PlanBody,
-    data_reads: std::sync::OnceLock<DataReads>,
+    derived: Derived,
+}
+
+/// A copy of a body starts with nothing derived: it is made in order to be written to.
+impl Clone for SharedBody {
+    fn clone(&self) -> Self {
+        Self {
+            body: self.body.clone(),
+            derived: Derived::default(),
+        }
+    }
 }
 
 /// A compiled model: a shared, immutable-by-default [`PlanBody`] and the [`SubjectBinding`] of
@@ -4770,7 +4795,7 @@ impl ExecutableModelPlan {
         Self {
             shared: std::sync::Arc::new(SharedBody {
                 body,
-                data_reads: std::sync::OnceLock::new(),
+                derived: Derived::default(),
             }),
             binding: SubjectBinding::default(),
         }
@@ -4785,7 +4810,7 @@ impl ExecutableModelPlan {
     /// The data this plan's body reads, scanned from its expressions the first time it is asked
     /// for and then shared by every plan on the same body.
     fn data_reads(&self) -> &DataReads {
-        self.shared.data_reads.get_or_init(|| {
+        self.shared.derived.data_reads.get_or_init(|| {
             PLAN_DATA_READ_SCANS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             DataReads {
                 covariate_ids: self.scan_covariate_ids(),
@@ -4812,8 +4837,9 @@ impl std::ops::DerefMut for ExecutableModelPlan {
         }
         let shared = std::sync::Arc::make_mut(&mut self.shared);
         // The caller may change any expression, so nothing derived from the body survives a
-        // write: a copied body would otherwise keep the reads of the body it was copied from.
-        shared.data_reads.take();
+        // write. A body nobody else shares is written in place and still holds what was
+        // derived from it before the write.
+        shared.derived = Derived::default();
         &mut shared.body
     }
 }
@@ -5917,6 +5943,38 @@ fitter never touches"
             .keys()
             .cloned()
             .collect();
+        // The rewritten body depends on this body and on `values` alone, and a population
+        // holds few distinct level sets, so it is kept: every further subject at the same levels
+        // shares it instead of copying and rewriting the body again. The binding is the
+        // caller's own and is never part of what is kept.
+        let kept = self
+            .shared
+            .derived
+            .levelled
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(values)
+            .cloned();
+        if let Some(shared) = kept {
+            return Ok(Self {
+                shared,
+                binding: self.binding.clone(),
+            });
+        }
+        // Rewritten under the lock, so two subjects at the same levels never both rewrite the
+        // body: the second finds the first one's.
+        let mut levelled = self
+            .shared
+            .derived
+            .levelled
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(shared) = levelled.get(values) {
+            return Ok(Self {
+                shared: std::sync::Arc::clone(shared),
+                binding: self.binding.clone(),
+            });
+        }
         let context = CategoricalResolution {
             values,
             deferred: &deferred,
@@ -5932,6 +5990,9 @@ fitter never touches"
                 ))
             })
             .collect::<Result<BTreeMap<_, _>>>()?;
+        if levelled.len() < LEVELLED_BODIES_KEPT {
+            levelled.insert(values.clone(), std::sync::Arc::clone(&plan.shared));
+        }
         Ok(plan)
     }
 
@@ -32777,6 +32838,100 @@ but the order-{} entry is {}",
         assert_eq!(written.covariate_ids(), BTreeSet::from([weight.clone()]));
         agrees_with_a_scan(&written);
         assert_eq!(levelled.covariate_ids(), BTreeSet::from([weight]));
+    }
+
+    /// A body rewritten for a set of categorical levels is kept and shared by every plan bound
+    /// to those levels. What is kept is the body for exactly those levels: another level set
+    /// gets its own rewrite, each caller keeps its own binding, and a write to the unlevelled
+    /// body discards what was kept.
+    #[test]
+    fn a_body_levelled_for_a_categorical_covariate_is_kept_per_level_set() {
+        let sex = SemanticId("SEX".into());
+        let weight = SemanticId("WT".into());
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                covariate("WT"),
+                categorical_select("SEX", "F", const_expr(1.2), const_expr(1.0)),
+            ],
+        };
+        let rewritten_parameter = package.scientific_model.individual_parameters[0].id.clone();
+        let plan = package.compile().unwrap();
+        let level = |value: &str| BTreeMap::from([(sex.clone(), value.to_string())]);
+        let clearance = |plan: &ExecutableModelPlan| {
+            plan.individual_values(&[0.0, 0.0, 0.0])
+                .unwrap()
+                .clearance
+                .value
+        };
+        // The reference: a plan nobody shares rewrites its own body, with nothing kept.
+        let rewritten_alone = |weight_value: f64, value: &str| {
+            let mut alone = plan
+                .with_covariates(&BTreeMap::from([(weight.clone(), weight_value)]))
+                .unwrap();
+            // A write, so `alone` owns a body of its own with nothing derived from it.
+            alone.eta_ids = alone.eta_ids.clone();
+            assert!(!alone.shares_body_with(&plan));
+            alone.with_categorical_covariates(&level(value)).unwrap()
+        };
+
+        let light = plan
+            .with_covariates(&BTreeMap::from([(weight.clone(), 50.0)]))
+            .unwrap();
+        let heavy = plan
+            .with_covariates(&BTreeMap::from([(weight.clone(), 90.0)]))
+            .unwrap();
+        let before = plan_body_copies();
+        let light_f = light.with_categorical_covariates(&level("F")).unwrap();
+        let after_first = plan_body_copies();
+        let heavy_f = heavy.with_categorical_covariates(&level("F")).unwrap();
+        let heavy_m = heavy.with_categorical_covariates(&level("M")).unwrap();
+
+        // The second subject at the same level shares the first one's body and keeps its own
+        // covariate values.
+        assert!(after_first > before);
+        assert!(heavy_f.shares_body_with(&light_f));
+        assert_eq!(light_f.binding.resolved_covariates[&weight], 50.0);
+        assert_eq!(heavy_f.binding.resolved_covariates[&weight], 90.0);
+        assert_eq!(light_f, rewritten_alone(50.0, "F"));
+        assert_eq!(heavy_f, rewritten_alone(90.0, "F"));
+        // Another level is another body, and resolves to that level's branch.
+        assert!(!heavy_m.shares_body_with(&heavy_f));
+        assert_eq!(heavy_m, rewritten_alone(90.0, "M"));
+        let ratio = |a: f64, b: f64, expected: f64| assert!((a / b - expected).abs() < 1e-12);
+        ratio(clearance(&heavy_f), clearance(&heavy_m), 1.2);
+        ratio(clearance(&heavy_f), clearance(&light_f), 90.0 / 50.0);
+
+        // A write to the unlevelled body discards what was kept for it: the next binding at the
+        // same level is a rewrite of the body as written.
+        let mut written = heavy.clone();
+        written.individual_parameter_definitions.insert(
+            rewritten_parameter.clone(),
+            Expression::Multiply {
+                args: vec![
+                    fixed("CL"),
+                    covariate("WT"),
+                    categorical_select("SEX", "F", const_expr(3.0), const_expr(1.0)),
+                ],
+            },
+        );
+        let written_f = written.with_categorical_covariates(&level("F")).unwrap();
+        assert!(!written_f.shares_body_with(&heavy_f));
+        ratio(clearance(&written_f), clearance(&heavy_m), 3.0);
+        ratio(clearance(&heavy_f), clearance(&heavy_m), 1.2);
+
+        // The same when the written body is shared with nobody and is changed in place.
+        let Some(Expression::Multiply { args }) = written
+            .individual_parameter_definitions
+            .get_mut(&rewritten_parameter)
+        else {
+            panic!("the parameter written above");
+        };
+        args[2] = categorical_select("SEX", "F", const_expr(5.0), const_expr(1.0));
+        let rewritten_f = written.with_categorical_covariates(&level("F")).unwrap();
+        ratio(clearance(&rewritten_f), clearance(&heavy_m), 5.0);
+        ratio(clearance(&written_f), clearance(&heavy_m), 3.0);
     }
 
     /// The numerical mode is runtime policy with one value, so a default policy serializes without

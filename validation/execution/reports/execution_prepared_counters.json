@@ -12,9 +12,9 @@
     },
     {
       "covariate_plan_binds": 2580,
-      "plan_body_copies": 2580,
+      "plan_body_copies": 34,
       "plan_compiles": 80,
-      "plan_data_read_scans": 1297,
+      "plan_data_read_scans": 131,
       "subjects": 60,
       "workload": "categorical covariate (validation/categorical_covariates, sex)"
     },

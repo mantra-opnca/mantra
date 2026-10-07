@@ -487,7 +487,7 @@ def layer_agq_block(report, assets):
 
 
 def prepared_counters_block(report, before):
-    """`before` holds the same counts taken with the perturbed plans rebuilt for every subject."""
+    """`before` holds the same counts taken when stage 2 had only shared the plan."""
     if report is None or before is None:
         return NOT_MEASURED.format(recipe="just execution-prepared-counters")
     was = {row["workload"]: row for row in before["rows"]}
@@ -496,20 +496,19 @@ def prepared_counters_block(report, before):
         old = was.get(row["workload"])
         if old is None:
             fail(f"`{row['workload']}` has no count from before the shared perturbed plans")
-        for key in ("subjects", "covariate_plan_binds", "plan_body_copies"):
+        for key in ("subjects", "covariate_plan_binds"):
             if old[key] != row[key]:
-                fail(f"`{row['workload']}`: {key} changed with the shared perturbed plans")
-        rows.append([row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}",
-                     f"{row['plan_body_copies']:,}", f"{old['plan_compiles']:,}",
-                     f"{row['plan_compiles']:,}", f"{old['plan_data_read_scans']:,}",
-                     f"{row['plan_data_read_scans']:,}"])
+                fail(f"`{row['workload']}`: {key} changed, so the two fits did different work")
+        rows.append([row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}"]
+                    + [f"{old[key]:,} to {row[key]:,}"
+                       for key in ("plan_body_copies", "plan_compiles", "plan_data_read_scans")])
     return "\n".join([
-        f"One fit of each model ({report['fit']} unless the row says otherwise).",
+        f"One fit of each model ({report['fit']} unless the row says otherwise). A cell `a to b` "
+        f"is the count with only the plan shared (the first step below), then the count now.",
         "",
         table(["Model", "Subjects", "Subject bindings", "Plan bodies copied",
-               "Model compilations, perturbed plans per subject", "Shared",
-               "Scans of what the plan reads, perturbed plans per subject", "Shared"],
-              ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows),
+               "Model compilations", "Scans of what the plan reads"],
+              ["---", "---:", "---:", "---:", "---:", "---:"], rows),
     ])
 
 
