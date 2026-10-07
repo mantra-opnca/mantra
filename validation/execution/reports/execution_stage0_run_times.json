@@ -1,0 +1,26 @@
+{
+ "issue": 17,
+ "description": "Wall time of one single-thread run of each attribution workload at stage 0 (commit 503bc80b), timed in process before any sampling started. Kept from the stage 0 attribution report when its sampled shares were withdrawn: the shares were not shares of time, these timings are.",
+ "workloads": [
+  {
+   "workload": "pooled design, 300 subjects: evaluation",
+   "single_run_time_s": 0.426259458
+  },
+  {
+   "workload": "pooled design, 300 subjects: closure",
+   "single_run_time_s": 1.801225834
+  },
+  {
+   "workload": "covariate model, 60 subjects: evaluation",
+   "single_run_time_s": 0.00792875
+  },
+  {
+   "workload": "covariate model, 60 subjects: closure",
+   "single_run_time_s": 0.017630084
+  },
+  {
+   "workload": "two-class mixture: evaluation",
+   "single_run_time_s": 0.001007167
+  }
+ ]
+}

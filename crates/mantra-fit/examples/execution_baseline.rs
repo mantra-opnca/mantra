@@ -8,9 +8,10 @@
 //!   execution counters (`mantra_engine::telemetry::execution_snapshot`), measured unit costs of the
 //!   per-call structural work, a longest-processing-time scheduling ceiling from per-subject costs,
 //!   and a calibrated machine ceiling from a pure parallel microbenchmark;
-//! * `--attribution` (`--profile profiling`) samples single-thread evaluations with `pprof` and
-//!   sorts every sample into what it was doing, on the synthetic cohort and on the checked-in
-//!   covariate and mixture fixtures;
+//! * `--workload NAME --seconds S` (`--profile profiling`) loops one single-thread workload, an
+//!   evaluation, a closure or a whole fit, so that `validation/scripts/execution_attribution.py`
+//!   can sample the process from outside and sort every sample into what it was doing
+//!   (`--list-workloads` names them);
 //! * built with `--features memory-benchmark`, it measures peak incremental heap instead.
 //!
 //! Nothing here is a correctness gate except the thread-count bitwise checks, which fail the run.
@@ -19,7 +20,7 @@
 // The memory build runs only `memory_run`; the timing and sampling helpers are unused there.
 #![cfg_attr(feature = "memory-benchmark", allow(dead_code, unused_imports))]
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -28,7 +29,15 @@ use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
 };
 use mantra_engine::{evaluate_population, evaluate_subject, telemetry};
+#[cfg(not(feature = "memory-benchmark"))]
+use mantra_fit::occasion_fit::{
+    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+};
+#[cfg(not(feature = "memory-benchmark"))]
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
+#[cfg(not(feature = "memory-benchmark"))]
+use mantra_information::LogdetGradientCandidate;
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
@@ -612,301 +621,183 @@ fn memory_run(
     Ok(())
 }
 
-/// What a sample was doing, decided from its stack. A structural frame anywhere in the stack
-/// claims the sample first, because that work is repeated per call and a prepared population or a
-/// plan/binding split removes it whatever it was doing inside; otherwise the innermost frame that
-/// names a category decides.
+/// The single-thread workloads whose time `validation/scripts/execution_attribution.py`
+/// attributes: evaluations and closures on the synthetic cohort and the checked-in covariate and
+/// mixture fixtures, and whole fits, because what a fit repeats around an evaluation is only
+/// visible from the fit.
 #[cfg(not(feature = "memory-benchmark"))]
-fn classify(symbols: &[String]) -> &'static str {
-    const STRUCTURAL: [(&str, &[&str]); 3] = [
-        (
-            "plan binding",
-            &[
-                "bind_subject_covariates",
-                "bind_mixture_class",
-                "with_covariates",
-                "with_categorical_covariates",
-                "with_mixture_class",
-                "with_omega",
-            ],
-        ),
-        (
-            "event lowering and scheduling",
-            &[
-                "lower_doses",
-                "nominal_events_for_execution",
-                "events_for_execution",
-                "EventScheduler",
-                "lower_for_execution",
-            ],
-        ),
-        (
-            "covariate-use guards",
-            &[
-                "uses_covariates",
-                "covariate_ids",
-                "has_covariate_occurred_ids",
-                "serde_json",
-            ],
-        ),
-    ];
-    const LEAF: [(&str, &[&str]); 8] = [
-        (
-            "allocation and copying",
-            &[
-                "alloc::alloc",
-                "__rust_alloc",
-                "__rust_dealloc",
-                "__rust_realloc",
-                "malloc",
-                "free",
-                "realloc",
-                "RawVec",
-                "nanov2",
-                "szone",
-                "_platform_mem",
-                "drop_in_place",
-                "as core::clone::Clone",
-                "to_vec",
-            ],
-        ),
-        (
-            "ordered maps and identifiers",
-            &["btree", "BTreeMap", "SemanticId"],
-        ),
-        (
-            "jet arithmetic",
-            &[
-                "HigherOrderDual",
-                "higher_order_dual",
-                "SecondOrderDual",
-                "ForwardValue",
-                "fixed_jet",
-                "leibniz",
-                "Tensor3",
-                "Tensor4",
-                "tensor::",
-                "FlatSquare",
-                "DualNumber",
-                "_outer",
-            ],
-        ),
-        (
-            "structural kernel",
-            &[
-                "propagate_to",
-                "simulate_subject",
-                "one_minus_exp",
-                "mammillary",
-                "kernel",
-            ],
-        ),
-        (
-            "likelihood",
-            &["observation_nll", "likelihood", "record_nll", "residual"],
-        ),
-        (
-            "expression evaluation",
-            &["evaluate_expression", "individual_values", "seed_value"],
-        ),
-        (
-            "mode search and linear algebra",
-            &[
-                "cholesky",
-                "eta_search",
-                "line_search",
-                "logdet",
-                "solve_",
-                "eta_prior",
-            ],
-        ),
-        (
-            "closure assembly",
-            &[
-                "population_conditional_nll_closure",
-                "implicit_function_theorem",
-                "laplace",
-            ],
-        ),
-    ];
-    const SCHEDULING: [&str; 6] = [
-        "rayon",
-        "crossbeam",
-        "pthread",
-        "thread_start",
-        "std::thread",
-        "semaphore",
-    ];
-    // Elementary functions arrive as bare libm symbols.
-    const LIBM: [&str; 12] = [
-        "exp", "log", "pow", "expm1", "log1p", "erf", "erfc", "lgamma", "sqrt", "sin", "cos",
-        "tgamma",
-    ];
-    for (category, patterns) in STRUCTURAL {
-        if symbols
-            .iter()
-            .any(|symbol| patterns.iter().any(|pattern| symbol.contains(pattern)))
-        {
-            return category;
-        }
-    }
-    for symbol in symbols {
-        let bare = symbol.trim_start_matches('_');
-        if LIBM.contains(&bare) {
-            return "elementary functions";
-        }
-        for (category, patterns) in LEAF {
-            if patterns.iter().any(|pattern| symbol.contains(pattern)) {
-                return category;
-            }
-        }
-        // Every evaluation runs below a pool's worker frames, so a pool frame deeper in the
-        // stack says nothing: once a MANTRA frame is reached the sample was doing MANTRA work
-        // that no category above names.
-        if symbol.contains("mantra_") {
-            return "other";
-        }
-        if SCHEDULING.iter().any(|pattern| symbol.contains(pattern)) {
-            return "thread pool build, wake and teardown";
-        }
-    }
-    "other"
-}
+const WORKLOADS: [&str; 9] = [
+    "pooled design, 300 subjects: evaluation",
+    "pooled design, 300 subjects: closure",
+    "covariate model, 60 subjects: evaluation",
+    "covariate model, 60 subjects: closure",
+    "two-class mixture: evaluation",
+    "fit: no covariate, 48 subjects",
+    "fit: covariate model, 60 subjects",
+    "fit: pooled design, 300 subjects",
+    "fit-occasion: 50 subjects",
+];
 
+/// Runs workload `name` once, announces `ready`, then loops it for `seconds` and reports how many
+/// runs fit and their mean time. The sampling happens outside this process.
 #[cfg(not(feature = "memory-benchmark"))]
-fn attribute(name: &str, operation: impl Fn()) -> Result<Value, Box<dyn std::error::Error>> {
-    // Enough repetitions for a few thousand samples at 1 kHz.
-    let start = Instant::now();
-    operation();
-    let once = start.elapsed().as_secs_f64();
-    let repetitions = ((4.0 / once.max(1e-6)).ceil() as usize).clamp(1, 20_000);
-    let guard = pprof::ProfilerGuardBuilder::default()
-        .frequency(1000)
-        .build()?;
-    for _ in 0..repetitions {
-        operation();
-    }
-    let report = guard.report().build()?;
-    let mut categories: HashMap<&'static str, isize> = HashMap::new();
-    let mut leaves: HashMap<&'static str, HashMap<String, isize>> = HashMap::new();
-    let mut total = 0isize;
-    for (frames, count) in report.data.iter() {
-        // Innermost first, inlined frames included.
-        let symbols: Vec<String> = frames
-            .frames
-            .iter()
-            .flat_map(|inlined| inlined.iter().map(|symbol| symbol.name()))
-            .collect();
-        let category = classify(&symbols);
-        *categories.entry(category).or_insert(0) += count;
-        if let Some(leaf) = symbols.first() {
-            *leaves
-                .entry(category)
-                .or_default()
-                .entry(leaf.clone())
-                .or_insert(0) += count;
-        }
-        total += count;
-    }
-    // The innermost frames behind each category, so a share can be checked against what the
-    // samples actually were.
-    let top_leaves = |category: &str| -> Vec<Value> {
-        let mut ranked: Vec<_> = leaves
-            .get(category)
-            .map(|map| map.iter().collect())
-            .unwrap_or_default();
-        ranked.sort_by_key(|(symbol, samples)| (std::cmp::Reverse(**samples), (*symbol).clone()));
-        ranked
-            .into_iter()
-            .take(6)
-            .map(|(symbol, samples)| json!({ "frame": symbol, "samples": samples }))
-            .collect()
-    };
-    let mut ranked: Vec<_> = categories.into_iter().collect();
-    ranked.sort_by_key(|(category, samples)| (std::cmp::Reverse(*samples), *category));
-    println!("  {name}: {total} samples over {repetitions} repetitions");
-    Ok(json!({
-        "workload": name,
-        "repetitions": repetitions,
-        "single_run_time_s": once,
-        "samples": total,
-        "categories": ranked
-            .into_iter()
-            .map(|(category, samples)| json!({
-                "category": category,
-                "samples": samples,
-                "share": samples as f64 / total.max(1) as f64,
-                "top_innermost_frames": top_leaves(category),
-            }))
-            .collect::<Vec<_>>(),
-    }))
-}
+fn workload_run(root: &Path, name: &str, seconds: f64) -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::Write;
 
-#[cfg(not(feature = "memory-benchmark"))]
-fn attribution_run(
-    root: &Path,
-    reports: &Path,
-    report_name: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
     let serial = policy(1);
-    let large = load_plan(
-        root,
-        "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
-    );
-    let cohort = build_cohort(300);
-    let covariate = load_plan(
-        root,
-        "validation/covariates/fixtures/initial_covariate.model.json",
-    );
-    let covariate_population = load_population(
-        root,
-        "validation/covariates/fixtures/population.events.json",
-    );
-    let mixture = load_plan(
-        root,
-        "validation/population_mixture/fixtures/two_class_recovery.model.json",
-    );
-    let oral = load_population(root, "fixtures/one_compartment_oral.events.json");
-
-    println!("sampling ...");
-    let mut workloads = Vec::new();
-    workloads.push(attribute(
-        "pooled design, 300 subjects: evaluation",
-        || {
-            evaluate_population(&large, &cohort, &serial).expect("evaluation");
-        },
-    )?);
-    workloads.push(attribute("pooled design, 300 subjects: closure", || {
-        population_laplace_nll_implicit_function_theorem_closure(&large, &cohort, &serial)
-            .expect("closure");
-    })?);
-    workloads.push(attribute(
-        "covariate model, 60 subjects: evaluation",
-        || {
-            evaluate_population(&covariate, &covariate_population, &serial).expect("evaluation");
-        },
-    )?);
-    workloads.push(attribute("covariate model, 60 subjects: closure", || {
-        population_laplace_nll_implicit_function_theorem_closure(
-            &covariate,
-            &covariate_population,
-            &serial,
+    let fit = |plan: ExecutableModelPlan, population: SegmentedPopulation, iterations: usize| {
+        let serial = serial.clone();
+        Box::new(move || {
+            fit_with_optimizer(
+                OptimizerKind::Rtr,
+                &plan,
+                &population,
+                &serial,
+                &FitConfig {
+                    max_iterations: iterations,
+                    ..FitConfig::default()
+                },
+            )
+            .expect("fit");
+        }) as Box<dyn Fn()>
+    };
+    let large = || {
+        load_plan(
+            root,
+            "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
         )
-        .expect("closure");
-    })?);
-    workloads.push(attribute("two-class mixture: evaluation", || {
-        evaluate_population(&mixture, &oral, &serial).expect("evaluation");
-    })?);
+    };
+    let covariate = || {
+        (
+            load_plan(
+                root,
+                "validation/covariates/fixtures/initial_covariate.model.json",
+            ),
+            load_population(
+                root,
+                "validation/covariates/fixtures/population.events.json",
+            ),
+        )
+    };
+    let operation: Box<dyn Fn()> = match name {
+        "pooled design, 300 subjects: evaluation" => {
+            let (plan, cohort, serial) = (large(), build_cohort(300), serial.clone());
+            Box::new(move || {
+                evaluate_population(&plan, &cohort, &serial).expect("evaluation");
+            })
+        }
+        "pooled design, 300 subjects: closure" => {
+            let (plan, cohort, serial) = (large(), build_cohort(300), serial.clone());
+            Box::new(move || {
+                population_laplace_nll_implicit_function_theorem_closure(&plan, &cohort, &serial)
+                    .expect("closure");
+            })
+        }
+        "covariate model, 60 subjects: evaluation" => {
+            let ((plan, population), serial) = (covariate(), serial.clone());
+            Box::new(move || {
+                evaluate_population(&plan, &population, &serial).expect("evaluation");
+            })
+        }
+        "covariate model, 60 subjects: closure" => {
+            let ((plan, population), serial) = (covariate(), serial.clone());
+            Box::new(move || {
+                population_laplace_nll_implicit_function_theorem_closure(
+                    &plan,
+                    &population,
+                    &serial,
+                )
+                .expect("closure");
+            })
+        }
+        "two-class mixture: evaluation" => {
+            let plan = load_plan(
+                root,
+                "validation/population_mixture/fixtures/two_class_recovery.model.json",
+            );
+            let population = load_population(root, "fixtures/one_compartment_oral.events.json");
+            let serial = serial.clone();
+            Box::new(move || {
+                evaluate_population(&plan, &population, &serial).expect("evaluation");
+            })
+        }
+        "fit: no covariate, 48 subjects" => fit(
+            load_plan(
+                root,
+                "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+            ),
+            load_population(
+                root,
+                "validation/geometric_uncertainty/fixtures/population.events.json",
+            ),
+            12,
+        ),
+        "fit: covariate model, 60 subjects" => {
+            let (plan, population) = covariate();
+            fit(plan, population, 12)
+        }
+        "fit: pooled design, 300 subjects" => fit(large(), build_cohort(300), 3),
+        "fit-occasion: 50 subjects" => {
+            let plan = load_plan(
+                root,
+                "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+            );
+            let population = load_population(
+                root,
+                "validation/iov_lumped_eta/fixtures/population.events.json",
+            );
+            let serial = serial.clone();
+            Box::new(move || {
+                fit_trust_region_occasion_experimental(
+                    &plan,
+                    &population,
+                    &serial,
+                    &OccasionFitConfig {
+                        fit: FitConfig {
+                            max_iterations: 8,
+                            ..FitConfig::default()
+                        },
+                        inner: OccasionInnerTreatment::WarmStart,
+                        logdet_gradient:
+                            LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                                step: 1e-4,
+                            },
+                    },
+                )
+                .expect("occasion fit");
+            })
+        }
+        other => return Err(format!("no workload named `{other}`").into()),
+    };
 
-    let report = json!({
-        "issue": 17,
-        "description": "Where single-thread time goes, by sampling (pprof, 1 kHz, profiling profile). Sampling varies run to run: shares are evidence of which kind of work dominates, not exact numbers.",
-        "rule": "A structural frame (plan binding, event lowering and scheduling, covariate-use guards) anywhere in the stack claims the sample; otherwise the innermost frame naming a category decides, a MANTRA frame naming none is `other`, and a thread-pool frame reached before any MANTRA frame is pool build, wake and teardown.",
-        "workloads": workloads,
-    });
-    let out = reports.join(report_name);
-    fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
-    println!("wrote {}", out.display());
+    // Once first, so first-use costs fall outside everything measured.
+    operation();
+    // The run time is taken here, before the sampler attaches: being suspended a thousand times
+    // a second slows the sampled runs.
+    let start = Instant::now();
+    let mut timed = 0usize;
+    while timed == 0 || start.elapsed().as_secs_f64() < 2.0 {
+        operation();
+        timed += 1;
+    }
+    let mean_time_s = start.elapsed().as_secs_f64() / timed as f64;
+    println!("ready");
+    std::io::stdout().flush()?;
+    let start = Instant::now();
+    let mut repetitions = 0usize;
+    while repetitions == 0 || start.elapsed().as_secs_f64() < seconds {
+        operation();
+        repetitions += 1;
+    }
+    println!(
+        "{}",
+        json!({
+            "workload": name,
+            "timed_repetitions": timed,
+            "mean_time_s": mean_time_s,
+            "sampled_repetitions": repetitions,
+        })
+    );
     Ok(())
 }
 
@@ -936,20 +827,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     #[cfg(not(feature = "memory-benchmark"))]
     {
-        if arguments.iter().any(|argument| argument == "--attribution") {
-            // `--report NAME` writes a later measurement beside the stage-0 one instead of
-            // over it.
-            let report_name = arguments
+        let value_of = |flag: &str| {
+            arguments
                 .iter()
-                .position(|argument| argument == "--report")
-                .map(|position| {
-                    arguments
-                        .get(position + 1)
-                        .ok_or("--report needs a file name")
-                })
-                .transpose()?
-                .map_or("execution_attribution.json", String::as_str);
-            attribution_run(&root, &reports, report_name)
+                .position(|argument| argument == flag)
+                .and_then(|position| arguments.get(position + 1))
+        };
+        if arguments
+            .iter()
+            .any(|argument| argument == "--list-workloads")
+        {
+            for name in WORKLOADS {
+                println!("{name}");
+            }
+            Ok(())
+        } else if let Some(name) = value_of("--workload") {
+            let seconds = value_of("--seconds").map_or(Ok(6.0), |text| text.parse::<f64>())?;
+            workload_run(&root, name, seconds)
         } else {
             scaling_run(&root, &reports, &cohorts)
         }

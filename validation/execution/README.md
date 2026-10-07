@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against `b6c0bca7e0`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against `b48020df91`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -233,23 +233,52 @@ The measured cost of lowering one subject's event stream, times how often it hap
 
 ### Where single-thread time goes
 
-Sampled with `pprof` at 1 kHz under the `profiling` profile. A structural frame (plan binding,
-event lowering and scheduling, covariate-use guards) anywhere in the stack claims the sample,
-because that work is repeated per call whatever it was doing inside; otherwise the innermost frame
-that names a category decides. Sampling varies from run to run: read the shares as which kind of
-work dominates, not as exact numbers.
+Measured on the current tree, not at stage 0. Each workload is looped in its own process while
+macOS `sample(1)` suspends it every millisecond and records every thread's stack
+(`validation/scripts/execution_attribution.py`). Only samples of a thread that was working are
+counted; a thread parked in a wait is counted apart and enters no share. A structural frame (model
+compilation, plan binding, event lowering and scheduling, record placeholders) anywhere in the
+stack claims the sample, because that work is repeated per call whatever it was doing inside;
+otherwise the innermost frame that names a category decides.
+
+**The stage 0 version of this table is withdrawn.** It was taken with a SIGPROF sampler inside the
+process, and its shares turned out not to be shares of time. The signal lands on whichever thread
+the kernel picks, so the caller's thread waiting on its one worker was sampled as work (its "thread
+pool" column reached 61%), and allocator frames were counted far above their cost: with one
+allocation site removed as an experiment, the sampled allocation share of the 300-subject fit fell
+from 42% to 16% while the fit's wall time moved 2%, and the wall-clock sampler below gives that
+site about 1%.
+Two things follow. The one-run timings of that report were taken before sampling started and are
+kept (section 7 uses them). And a share in the table below is still a count of samples, so a
+finding that matters is confirmed by timing the code with the work removed before anything is
+built on it; sections 6 and 7 do that for every change they report.
 
 <!-- generated:attribution:begin -->
-| Workload | Samples | jet arithmetic | thread pool build, wake and teardown | plan binding | allocation and copying | other | event lowering and scheduling | ordered maps and identifiers | likelihood | structural kernel | closure assembly | mode search and linear algebra | covariate-use guards | expression evaluation |
+| Workload | Mean run (ms) | Working samples | jet arithmetic | allocation and copying | jet index arithmetic | event lowering and scheduling | other | ordered maps and identifiers | thread pool | plan binding | mode search and linear algebra | model compilation | elementary functions | everything else |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 1,194 | 38% | 1% | 4% | 21% | 19% | 17% | 1% | 0% | 0% | 0% | 0% | 0% | 0% |
-| pooled design, 300 subjects: closure | 1,707 | 53% | 0% | 0% | 24% | 18% | 3% | 0% | 0% | 0% | 1% | 0% | 0% | 0% |
-| covariate model, 60 subjects: evaluation | 1,303 | 8% | 29% | 39% | 11% | 6% | 4% | 2% | 1% | 0% | 0% | 0% | 0% | 0% |
-| covariate model, 60 subjects: closure | 1,011 | 25% | 19% | 26% | 16% | 7% | 3% | 2% | 2% | 1% | 1% | 0% | 0% | 0% |
-| two-class mixture: evaluation | 2,746 | 23% | 61% | 7% | 3% | 3% | 1% | 1% | 0% | 1% | 0% | 0% | 0% | 0% |
+| pooled design, 300 subjects: evaluation | 395.62 | 4,962 | 51% | 36% | 0% | 11% | 1% | 0% | 0% | 0% | 0% | 0% | 1% | 0% |
+| pooled design, 300 subjects: closure | 1893.74 | 5,008 | 47% | 19% | 30% | 3% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 1% |
+| covariate model, 60 subjects: evaluation | 2.96 | 4,967 | 25% | 44% | 0% | 9% | 4% | 6% | 0% | 6% | 1% | 0% | 2% | 3% |
+| covariate model, 60 subjects: closure | 11.15 | 4,967 | 30% | 32% | 24% | 4% | 2% | 3% | 0% | 2% | 1% | 0% | 0% | 3% |
+| two-class mixture: evaluation | 0.42 | 4,913 | 27% | 43% | 0% | 5% | 8% | 6% | 1% | 4% | 2% | 0% | 1% | 2% |
+| fit: no covariate, 48 subjects | 205.26 | 4,948 | 36% | 25% | 28% | 2% | 2% | 1% | 0% | 0% | 2% | 1% | 0% | 2% |
+| fit: covariate model, 60 subjects | 151.13 | 4,938 | 27% | 36% | 20% | 3% | 3% | 2% | 0% | 2% | 1% | 3% | 0% | 3% |
+| fit: pooled design, 300 subjects | 8484.67 | 4,919 | 48% | 22% | 23% | 4% | 1% | 0% | 0% | 0% | 0% | 0% | 1% | 1% |
+| fit-occasion: 50 subjects | 140.67 | 7,587 | 18% | 42% | 0% | 3% | 8% | 4% | 17% | 0% | 2% | 5% | 0% | 1% |
 <!-- generated:attribution:end -->
 
 ![Attribution of single-thread samples](assets/attribution.svg)
+
+Which part of a fit the same samples were in:
+
+<!-- generated:attribution-phases:begin -->
+| Fit | Hessian-vector products | metric: expected information | model compilation | outside the fit | gradient closure | objective evaluation and mode search | fit driver |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| fit: no covariate, 48 subjects | 87% | 11% | 1% | 0% | 0% | 0% | 0% |
+| fit: covariate model, 60 subjects | 84% | 14% | 3% | 0% | 0% | 0% | 0% |
+| fit: pooled design, 300 subjects | 83% | 17% | 0% | 0% | 0% | 0% | 0% |
+| fit-occasion: 50 subjects | 0% | 13% | 5% | 14% | 41% | 26% | 1% |
+<!-- generated:attribution-phases:end -->
 
 ### Memory
 
@@ -272,8 +301,8 @@ Each line is computed from the reports above by `execution_evidence.py`.
 2. **Subject granularity is not the limit at these sizes.** The scheduling ceiling at 14 threads is 13.8x or better in every cohort, well above what is achieved.
 3. **Trial steps are not worth batching.** 98% of conditional-mode line searches accept their first trial, so evaluating several trial steps at once would mostly compute steps that are thrown away.
 4. **Every evaluation repeats the same preparation.** A subject's event stream is lowered and re-sorted 20 times per population evaluation.
-5. **Binding a subject of a covariate model is expensive.** It takes 26 to 39% of the sampled time on the covariate model, against 0 to 4% on the covariate-free pooled design. (Section 7 finds where: mostly in working out again what the plan reads, not in copying the plan.)
-6. **Heap allocation is a large share of the arithmetic itself.** 21 to 24% of the sampled time on the pooled design is allocation and copying, beside 38 to 53% in the derivative arithmetic it serves.
+5. **Binding a subject of a covariate model repeated work on every bind.** Stage 0 put a share on this from an in-process sampler; those shares are withdrawn (section 3). What removing the work gained is measured by timing in section 7.
+6. **A fit's single-thread time is higher-order derivative arithmetic and the storage around it.** Measured on the current tree by wall-clock sampling, not at stage 0: on the 300-subject fit 48% of the working thread's samples are jet arithmetic, 23% the index arithmetic that locates a jet's entries, and 22% allocation and copying.
 7. **A pool per call is costly on small populations.** One evaluation with a requested pool of 14 threads takes 217 to 220% of the time the same evaluation takes on the ambient pool of the same width.
 8. **The population is held in a wasteful form.** It occupies 457 bytes per event record (820 MiB at 10,000 subjects), and one closure peaks at 3.0 GiB there.
 9. **Exact shape buckets do not survive realistic sampling, length buckets do.** On the #16 cohort 16% of subjects fill whole four-lane groups under an exact match and 99% under a length match; sorting by length and padding costs 0.1% extra steps.
@@ -529,9 +558,11 @@ The copy turned out to be the smaller cost. Before binding, the engine asks the 
 reads a numeric covariate, a categorical covariate or a marker series, several times per bind, and
 each answer was worked out from scratch by serializing every endpoint's likelihood to JSON and
 walking the result. Those answers depend on the body alone, so they are now scanned once per body,
-shared by every plan on that body, and dropped by any write to it. Finding 5 of section 4 measured
-the cost correctly and section 4 now words it as binding, not copying: the samples behind it were
-in that serialization.
+shared by every plan on that body, and dropped by any write to it. Stage 0's sampler pointed at
+binding and its shares are withdrawn (section 3); that the serialization was the larger cost is
+a timing result: on one thread a covariate fit took 332 ms, 309 ms with the plan shared, and
+269 ms with the scan made once (measured by hand at that step, not regenerated; the table at
+the end of this section is the regenerated total).
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -631,18 +662,21 @@ its own scheduler over the stream it is handed.
 
 ### Single-thread time, stage 0 against now
 
-The sampled workloads of section 3 again, on the same machine. This compares stage 0 with the
-current tree, so it holds stage 1's change (no pool per call) as well as stage 2's. The time
-column is one timed run of each workload, not a median; the next table is the timing evidence.
+One run of each stage 0 workload, timed in process at stage 0, against the mean run of the same
+workload on the current tree. This compares stage 0 with now, so it holds stage 1's change (no
+pool per call) as well as stage 2's; the next table separates stage 2. Each side is one run or a
+few on different days, so a difference of a few percent either way is not resolved here: timed
+through the CLI on all cores, the 300-subject closure takes the same time on the stage 1 build and
+on the current one to within 2%.
 
 <!-- generated:prepared-attribution:begin -->
-| Workload | One run at stage 0 (ms) | Now (ms) | Stage 0 / now | Share in plan binding | Share in event lowering and scheduling |
-|---|---:|---:|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 426.26 | 412.10 | 1.03x | 4% to 0% | 17% to 15% |
-| pooled design, 300 subjects: closure | 1801.23 | 1830.20 | 0.98x | 0% to 0% | 3% to 3% |
-| covariate model, 60 subjects: evaluation | 7.93 | 3.18 | 2.49x | 39% to 3% | 4% to 9% |
-| covariate model, 60 subjects: closure | 17.63 | 11.32 | 1.56x | 26% to 1% | 3% to 3% |
-| two-class mixture: evaluation | 1.01 | 0.51 | 1.97x | 7% to 0% | 1% to 0% |
+| Workload | One run at stage 0 (ms) | Mean run now (ms) | Stage 0 / now |
+|---|---:|---:|---:|
+| pooled design, 300 subjects: evaluation | 426.26 | 395.62 | 1.08x |
+| pooled design, 300 subjects: closure | 1801.23 | 1893.74 | 0.95x |
+| covariate model, 60 subjects: evaluation | 7.93 | 2.96 | 2.68x |
+| covariate model, 60 subjects: closure | 17.63 | 11.15 | 1.58x |
+| two-class mixture: evaluation | 1.01 | 0.42 | 2.40x |
 <!-- generated:prepared-attribution:end -->
 
 ### Wall time against the stage 1 build
@@ -700,6 +734,7 @@ How to read it:
 ```sh
 just execution-invariance <baseline-rev> --control   # the gate and its control
 just execution-baseline                              # timings, counters, attribution, memory
+python3 validation/scripts/execution_attribution.py . # the attribution alone (macOS sample(1))
 just execution-layer-counters                        # section 6: what a fit asks of the layer
 just execution-layer-timing <baseline-rev>           # section 6: commands before and after stage 1
 just execution-prepared-counters                     # section 7: what binding a subject costs a fit
