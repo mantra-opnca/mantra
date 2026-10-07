@@ -67,13 +67,17 @@ LEAF = [
 ]
 SCHEDULING = ["rayon", "crossbeam", "pthread", "thread_start", "sched_yield", "swtch_pri"]
 
-# Which part of a fit a sample was in: the first rule any frame of the stack satisfies.
+# Which part of a fit a sample was in: the first rule any frame of the stack satisfies. A pattern
+# must name the phase's own code and nothing above it: the default optimizer's entry point is
+# `fit_rtr_with_hessian_action`, and a pattern that matched it once labelled every sample of a
+# fit as a Hessian-vector product (`test_execution_attribution.py`).
 PHASES = [
     ("model compilation", ["compile_desugared"]),
     ("metric: expected information", ["expected_information", "metric_blocks", "expected_block"]),
-    ("Hessian-vector products", ["hessian_vector", "HessianVector", "hessian_action"]),
-    ("gradient closure", ["implicit_function_theorem_closure", "laplace_closure",
-                          "_laplace_nll_closure"]),
+    ("Hessian-vector products", ["laplace_hessian_vector", "LaplaceHessianVector",
+                                 "hessian_vector_jet"]),
+    ("Laplace closure: gradient and Hessian", ["implicit_function_theorem_closure",
+                                               "laplace_closure", "_laplace_nll_closure"]),
     ("objective evaluation and mode search", ["evaluate_population", "evaluate_subject",
                                               "joint_mode_search"]),
     ("fit driver", ["10mantra_fit"]),

@@ -195,6 +195,7 @@ execution-carrier-width:
 # and plots. On demand (~15 min): the timing rows need an otherwise idle machine.
 execution-baseline:
     cargo run -q --release -p mantra-fit --example execution_baseline
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py
     python3 validation/scripts/execution_attribution.py .
     cargo run -q --release -p mantra-fit --features memory-benchmark --example execution_baseline
     cargo run -q --release -p mantra-engine --example execution_shape_census
@@ -657,6 +658,7 @@ validation:
     ./target/release/mantra verify-bundle validation/run-bundle/golden_bundle
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/render_parallel_readmes.py . --check
     ./target/release/examples/execution_shape_census

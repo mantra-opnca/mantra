@@ -10,7 +10,7 @@ adds no GPU code and makes no accelerator claim.
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
 | 2 | Plan/binding split, prepared population | in progress, section 7: the plan is shared across subject bindings, categorical levels and perturbed plans; the prepared population is not built |
-| 3 | Lane kernels for the closed-form families | not started |
+| 3 | Lane kernels for the closed-form families | in progress, section 8: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fourth-order pass and the lane carriers are not built |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
 | 6 | Relaxed numerical mode | not started |
@@ -254,17 +254,17 @@ finding that matters is confirmed by timing the code with the work removed befor
 built on it; sections 6 and 7 do that for every change they report.
 
 <!-- generated:attribution:begin -->
-| Workload | Mean run (ms) | Working samples | jet arithmetic | allocation and copying | jet index arithmetic | event lowering and scheduling | other | ordered maps and identifiers | plan binding | model compilation | mode search and linear algebra | everything else |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 401.58 | 4,947 | 45% | 43% | 0% | 9% | 1% | 0% | 0% | 0% | 0% | 2% |
-| pooled design, 300 subjects: closure | 1358.67 | 4,989 | 64% | 24% | 5% | 4% | 0% | 0% | 0% | 0% | 0% | 2% |
-| covariate model, 60 subjects: evaluation | 3.03 | 4,970 | 24% | 44% | 0% | 9% | 3% | 6% | 6% | 0% | 1% | 5% |
-| covariate model, 60 subjects: closure | 9.59 | 4,976 | 35% | 39% | 11% | 3% | 2% | 3% | 3% | 0% | 1% | 4% |
-| two-class mixture: evaluation | 0.42 | 4,914 | 26% | 42% | 0% | 6% | 9% | 6% | 4% | 0% | 2% | 5% |
-| fit: no covariate, 48 subjects | 173.80 | 4,937 | 43% | 30% | 15% | 2% | 2% | 2% | 0% | 1% | 2% | 3% |
-| fit: covariate model, 60 subjects | 132.39 | 4,953 | 30% | 42% | 9% | 3% | 3% | 3% | 2% | 3% | 1% | 3% |
-| fit: pooled design, 300 subjects | 6486.87 | 4,938 | 60% | 27% | 5% | 5% | 0% | 0% | 0% | 0% | 0% | 2% |
-| fit-occasion: 50 subjects | 161.21 | 4,995 | 22% | 51% | 0% | 3% | 9% | 4% | 0% | 7% | 3% | 2% |
+| Workload | Mean run (ms) | Working samples | jet arithmetic | allocation and copying | event lowering and scheduling | jet index arithmetic | other | ordered maps and identifiers | plan binding | model compilation | mode search and linear algebra | elementary functions | everything else |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pooled design, 300 subjects: evaluation | 207.42 | 4,478 | 34% | 8% | 52% | 0% | 2% | 1% | 0% | 0% | 0% | 3% | 0% |
+| pooled design, 300 subjects: closure | 1068.60 | 4,528 | 63% | 14% | 13% | 7% | 0% | 0% | 0% | 0% | 0% | 1% | 2% |
+| covariate model, 60 subjects: evaluation | 2.41 | 4,504 | 18% | 38% | 16% | 0% | 4% | 7% | 8% | 0% | 2% | 2% | 5% |
+| covariate model, 60 subjects: closure | 8.42 | 4,515 | 33% | 35% | 6% | 13% | 2% | 3% | 3% | 0% | 1% | 1% | 4% |
+| two-class mixture: evaluation | 0.32 | 4,467 | 21% | 36% | 10% | 0% | 11% | 8% | 6% | 0% | 3% | 2% | 4% |
+| fit: no covariate, 48 subjects | 149.12 | 4,492 | 43% | 25% | 4% | 17% | 3% | 2% | 0% | 2% | 2% | 1% | 2% |
+| fit: covariate model, 60 subjects | 113.08 | 4,483 | 31% | 36% | 5% | 10% | 4% | 3% | 3% | 3% | 1% | 1% | 3% |
+| fit: pooled design, 300 subjects | 4840.25 | 4,489 | 61% | 14% | 16% | 6% | 1% | 0% | 0% | 0% | 0% | 1% | 1% |
+| fit-occasion: 50 subjects | 134.75 | 4,525 | 20% | 46% | 9% | 0% | 7% | 5% | 0% | 8% | 3% | 0% | 1% |
 <!-- generated:attribution:end -->
 
 ![Attribution of single-thread samples](assets/attribution.svg)
@@ -272,13 +272,22 @@ built on it; sections 6 and 7 do that for every change they report.
 Which part of a fit the same samples were in:
 
 <!-- generated:attribution-phases:begin -->
-| Fit | Hessian-vector products | metric: expected information | model compilation | outside the fit | fit driver | gradient closure | objective evaluation and mode search |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| fit: no covariate, 48 subjects | 85% | 13% | 1% | 0% | 0% | 0% | 0% |
-| fit: covariate model, 60 subjects | 81% | 16% | 3% | 0% | 0% | 0% | 0% |
-| fit: pooled design, 300 subjects | 81% | 19% | 0% | 0% | 0% | 0% | 0% |
-| fit-occasion: 50 subjects | 0% | 18% | 7% | 0% | 1% | 56% | 17% |
+| Fit | Laplace closure: gradient and Hessian | metric: expected information | objective evaluation and mode search | model compilation | fit driver | outside the fit |
+|---|---:|---:|---:|---:|---:|---:|
+| fit: no covariate, 48 subjects | 75% | 12% | 9% | 2% | 1% | 0% |
+| fit: covariate model, 60 subjects | 62% | 15% | 17% | 3% | 3% | 0% |
+| fit: pooled design, 300 subjects | 76% | 11% | 12% | 0% | 1% | 0% |
+| fit-occasion: 50 subjects | 55% | 19% | 17% | 8% | 1% | 0% |
 <!-- generated:attribution-phases:end -->
+
+**An earlier version of this table was wrong.** Its rule for a Hessian-vector product matched the
+name of the default optimizer's entry point (`fit_rtr_with_hessian_action`), which is on every
+stack of such a fit. It reported 81% to 85% of the three default-optimizer fits as Hessian-vector
+products and none of them as closure. These fits form no Hessian-vector product at all: at each
+accepted step the optimizer takes the exact gradient and Hessian from the Laplace closure, and the
+closure's fourth-order pass over each subject is where the time is. A phase is now named by its
+own frames only, and `validation/scripts/test_execution_attribution.py` holds the rule to that
+with the stacks that misled it.
 
 ### Memory
 
@@ -302,7 +311,7 @@ Each line is computed from the reports above by `execution_evidence.py`.
 3. **Trial steps are not worth batching.** 98% of conditional-mode line searches accept their first trial, so evaluating several trial steps at once would mostly compute steps that are thrown away.
 4. **Every evaluation repeats the same preparation.** A subject's event stream is lowered and re-sorted 20 times per population evaluation.
 5. **Binding a subject of a covariate model repeated work on every bind.** Stage 0 put a share on this from an in-process sampler; those shares are withdrawn (section 3). What removing the work gained is measured by timing in section 7.
-6. **A fit's single-thread time is higher-order derivative arithmetic and the storage around it.** Measured on the current tree by wall-clock sampling, not at stage 0: on the 300-subject fit 60% of the working thread's samples are jet arithmetic, 5% the index arithmetic that locates a jet's entries, and 27% allocation and copying.
+6. **A fit's single-thread time is higher-order derivative arithmetic and the storage around it.** Measured on the current tree by wall-clock sampling, not at stage 0: on the 300-subject fit 61% of the working thread's samples are jet arithmetic, 6% the index arithmetic that locates a jet's entries, and 14% allocation and copying.
 7. **A pool per call is costly on small populations.** One evaluation with a requested pool of 14 threads takes 217 to 220% of the time the same evaluation takes on the ambient pool of the same width.
 8. **The population is held in a wasteful form.** It occupies 457 bytes per event record (820 MiB at 10,000 subjects), and one closure peaks at 3.0 GiB there.
 9. **Exact shape buckets do not survive realistic sampling, length buckets do.** On the #16 cohort 16% of subjects fill whole four-lane groups under an exact match and 99% under a length match; sorting by length and padding costs 0.1% extra steps.
@@ -884,20 +893,20 @@ One function carries that state across (`carry_held_into`), from a list maintain
 ### Single-thread time, stage 0 against now
 
 One run of each stage 0 workload, timed in process at stage 0, against the mean run of the same
-workload on the current tree. This compares stage 0 with now, so it holds stage 1's change (no
-pool per call) as well as stage 2's; the next table separates stage 2. Each side is one run or a
-few on different days, so a difference of a few percent either way is not resolved here: timed
-through the CLI on all cores, the 300-subject closure takes the same time on the stage 1 build and
-on the current one to within 2%.
+workload on the current tree. The current tree is past stage 2: the ratio holds stage 1's change
+(no pool per call), stage 2's, and the fixed-width carriers of section 8. At the end of stage 2
+the five rows read 1.06x, 1.33x, 2.61x, 1.84x and 2.40x; what they gained since is section 8's.
+The next table separates stage 2. Each side is one run or a few on different days, so a
+difference of a few percent either way is not resolved here.
 
 <!-- generated:prepared-attribution:begin -->
 | Workload | One run at stage 0 (ms) | Mean run now (ms) | Stage 0 / now |
 |---|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 426.26 | 401.58 | 1.06x |
-| pooled design, 300 subjects: closure | 1801.23 | 1358.67 | 1.33x |
-| covariate model, 60 subjects: evaluation | 7.93 | 3.03 | 2.61x |
-| covariate model, 60 subjects: closure | 17.63 | 9.59 | 1.84x |
-| two-class mixture: evaluation | 1.01 | 0.42 | 2.40x |
+| pooled design, 300 subjects: evaluation | 426.26 | 207.42 | 2.06x |
+| pooled design, 300 subjects: closure | 1801.23 | 1068.60 | 1.69x |
+| covariate model, 60 subjects: evaluation | 7.93 | 2.41 | 3.29x |
+| covariate model, 60 subjects: closure | 17.63 | 8.42 | 2.09x |
+| two-class mixture: evaluation | 1.01 | 0.32 | 3.10x |
 <!-- generated:prepared-attribution:end -->
 
 ### Wall time against the stage 1 build
@@ -1091,7 +1100,8 @@ How to read it:
   nothing per subject and the covariate fits run their conditional-mode search and their joint
   blocks through the passes above.
 - **The 300-subject fit gains most** (1.2x on one thread, its joint coordinate eight wide). What
-  remains of its time is mostly Hessian-vector products, which this step does not touch.
+  remains of its time is mostly the closure's fourth-order pass (section 3), which this step
+  does not touch.
 - **The occasion fits do not move.** Their passes are the first item of the list below; the rows
   are the control that the change reaches only what it names.
 
@@ -1184,8 +1194,21 @@ How to read it:
   pass of this kind: each builds a right-hand-side evaluator that is kept for a whole solve, one
   of them first order, and each has a width limit measured on its own workload (8 and 12). They
   belong with the `generic_ode` stage of this work.
-- **Hessian-vector products.** They propagate a higher-order carrier that has no fixed-shape form;
-  section 3 puts most of a fit's time there.
+- **The closure's fourth-order pass.** It propagates a higher-order carrier whose entries are on
+  the heap and whose shape (its width, and which mixed derivatives it keeps) is set per pass.
+  Section 3 puts most of a fit's time there.
+
+### Where the time is after these steps
+
+Section 3 is sampled on the current tree, so it shows what the two steps above left:
+
+- **A fit is its closure.** 62% to 76% of a default-optimizer fit's samples are in the Laplace
+  closure, whose fourth-order pass no step here touches.
+- **An evaluation is now half event preparation.** With the second-order passes on the stack, a
+  300-subject evaluation takes 207 ms where it took 402 ms before them, and 52% of its samples are event
+  lowering and scheduling (16% of the fit's). That work is the prepared event stream stage 2
+  left unbuilt when it measured a few percent. These are sample counts, not timings: section 3
+  says why a share is confirmed by removing the work before anything is built on it.
 
 ## Regenerating
 
