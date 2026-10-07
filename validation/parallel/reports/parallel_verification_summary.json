@@ -1,33 +1,56 @@
 {
   "status": "PASSED",
-  "total_checks": 26,
-  "passed_checks": 26,
+  "total_checks": 31,
+  "passed_checks": 31,
   "failed_checks": 0,
-  "amdahl_parallel_fraction": 0.951060917954183,
+  "amdahl_parallel_fraction": 0.9571603205294782,
   "amdahl_fit": {
     "model": "T(n) = T_serial + T_parallel / n",
-    "serial_time_s": 0.06067714590702572,
-    "parallel_time_s": 1.1791733655966312,
-    "parallel_fraction": 0.951060917954183,
-    "serial_fraction": 0.048939082045816984,
-    "r_squared": 0.9979125183783909,
+    "serial_time_s": 0.05268541457103276,
+    "parallel_time_s": 1.1771420543129434,
+    "parallel_fraction": 0.9571603205294782,
+    "serial_fraction": 0.04283967947052181,
+    "r_squared": 0.997010426449097,
     "predicted_times_s": [
-      1.2398505115036569,
-      0.6502638287053413,
-      0.3554704873061835,
-      0.20807381660660462,
-      0.14490381487821366
+      1.229827468883976,
+      0.6412564417275044,
+      0.3469709281492686,
+      0.19982817136015069,
+      0.13676698987910013
     ],
     "residuals_s": [
-      -0.014534344503656982,
-      0.029974296294658753,
-      0.009977637693816488,
-      -0.021124524606604633,
-      -0.004293064878213654
+      -0.017794635883976007,
+      0.03556697527249564,
+      0.01410227985073137,
+      -0.023103046360150675,
+      -0.008771572879100131
+    ]
+  },
+  "amdahl_serial_time_bound_s": 0.08878000000000001,
+  "closure_report_amdahl_fit": {
+    "model": "T(n) = T_serial + T_parallel / n",
+    "serial_time_s": 0.061033892885859864,
+    "parallel_time_s": 1.1754057678528371,
+    "parallel_fraction": 0.9506373866643878,
+    "serial_fraction": 0.049362613335612204,
+    "r_squared": 0.9958790375656515,
+    "predicted_times_s": [
+      1.236439660738697,
+      0.6487367768122785,
+      0.35488533484906915,
+      0.2079596138674645,
+      0.14499144773249106
+    ],
+    "residuals_s": [
+      -0.021191618738696905,
+      0.043873515187721535,
+      0.012640915150930854,
+      -0.025803113867464506,
+      -0.009519697732491061
     ]
   },
   "max_threads_evaluated": 14,
-  "max_speedup": 8.714242453013016,
+  "max_speedup": 9.46934555477092,
   "checks": [
     {
       "test": "bitwise_agreement_threads_1",
@@ -40,6 +63,13 @@
       "test": "closure_bitwise_agreement_threads_1",
       "description": "Exact full Laplace NLL gradient and observed Hessian are bitwise identical to 1T",
       "threads": 1,
+      "passed": true
+    },
+    {
+      "test": "closure_report_matches_numbers_threads_1",
+      "description": "The closure's report carries the timed closure's gradient and observed Hessian bit for bit, plus its record entries",
+      "threads": 1,
+      "record_entries": 56401,
       "passed": true
     },
     {
@@ -56,6 +86,13 @@
       "passed": true
     },
     {
+      "test": "closure_report_matches_numbers_threads_2",
+      "description": "The closure's report carries the timed closure's gradient and observed Hessian bit for bit, plus its record entries",
+      "threads": 2,
+      "record_entries": 56401,
+      "passed": true
+    },
+    {
       "test": "bitwise_agreement_threads_4",
       "description": "Objective difference from 1T to 4T is 0.0 within precision",
       "threads": 4,
@@ -66,6 +103,13 @@
       "test": "closure_bitwise_agreement_threads_4",
       "description": "Exact full Laplace NLL gradient and observed Hessian are bitwise identical to 1T",
       "threads": 4,
+      "passed": true
+    },
+    {
+      "test": "closure_report_matches_numbers_threads_4",
+      "description": "The closure's report carries the timed closure's gradient and observed Hessian bit for bit, plus its record entries",
+      "threads": 4,
+      "record_entries": 56401,
       "passed": true
     },
     {
@@ -82,6 +126,13 @@
       "passed": true
     },
     {
+      "test": "closure_report_matches_numbers_threads_8",
+      "description": "The closure's report carries the timed closure's gradient and observed Hessian bit for bit, plus its record entries",
+      "threads": 8,
+      "record_entries": 56401,
+      "passed": true
+    },
+    {
       "test": "bitwise_agreement_threads_14",
       "description": "Objective difference from 1T to 14T is 0.0 within precision",
       "threads": 14,
@@ -95,6 +146,13 @@
       "passed": true
     },
     {
+      "test": "closure_report_matches_numbers_threads_14",
+      "description": "The closure's report carries the timed closure's gradient and observed Hessian bit for bit, plus its record entries",
+      "threads": 14,
+      "record_entries": 56401,
+      "passed": true
+    },
+    {
       "test": "scaling_efficiency_threads_1",
       "threads": 1,
       "speedup": 1.0,
@@ -105,47 +163,48 @@
     {
       "test": "scaling_efficiency_threads_2",
       "threads": 2,
-      "speedup": 1.801304751920513,
-      "efficiency_pct": 90.06523759602565,
+      "speedup": 1.7907666941730533,
+      "efficiency_pct": 89.53833470865267,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_4",
       "threads": 4,
-      "speedup": 3.352914088695899,
-      "efficiency_pct": 83.82285221739747,
+      "speedup": 3.3567509473037394,
+      "efficiency_pct": 83.91877368259348,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_8",
       "threads": 8,
-      "speedup": 6.554270165409346,
-      "efficiency_pct": 81.92837706761682,
+      "speedup": 6.858293822114994,
+      "efficiency_pct": 85.72867277643742,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_14",
       "threads": 14,
-      "speedup": 8.714242453013016,
-      "efficiency_pct": 62.244588950092975,
+      "speedup": 9.46934555477092,
+      "efficiency_pct": 67.638182534078,
       "min_required_efficiency": 55.0,
       "passed": true
     },
     {
-      "test": "amdahl_parallel_fraction",
-      "description": "Least-squares fitted Amdahl parallel fraction p >= 0.95",
-      "estimated_p": 0.951060917954183,
-      "minimum_required_p": 0.95,
-      "fit_r_squared": 0.9979125183783909,
+      "test": "amdahl_serial_time",
+      "description": "Least-squares fitted Amdahl serial time of the closure is within the bound",
+      "serial_time_s": 0.05268541457103276,
+      "maximum_serial_time_s": 0.08878000000000001,
+      "parallel_fraction": 0.9571603205294782,
+      "fit_r_squared": 0.997010426449097,
       "passed": true
     },
     {
       "test": "optimizer_parallel_natural-gradient",
       "optimizer": "natural-gradient",
-      "speedup": 6.7322499178528545,
+      "speedup": 6.803756878996757,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -153,7 +212,7 @@
     {
       "test": "optimizer_parallel_fisher",
       "optimizer": "fisher",
-      "speedup": 7.048388859459558,
+      "speedup": 7.331611002659478,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -161,7 +220,7 @@
     {
       "test": "optimizer_parallel_bfgs",
       "optimizer": "bfgs",
-      "speedup": 7.743155452949764,
+      "speedup": 7.790730567928834,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -169,7 +228,7 @@
     {
       "test": "optimizer_parallel_lbfgs",
       "optimizer": "lbfgs",
-      "speedup": 7.862715887026046,
+      "speedup": 7.868492807700655,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -177,7 +236,7 @@
     {
       "test": "optimizer_parallel_rbfgs",
       "optimizer": "rbfgs",
-      "speedup": 7.197201489597516,
+      "speedup": 7.370578289623449,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -185,7 +244,7 @@
     {
       "test": "optimizer_parallel_rtr",
       "optimizer": "rtr",
-      "speedup": 7.421715048539638,
+      "speedup": 7.316550005308239,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -193,7 +252,7 @@
     {
       "test": "optimizer_parallel_rtr-matrix-free",
       "optimizer": "rtr-matrix-free",
-      "speedup": 7.278580861106638,
+      "speedup": 6.01931957168919,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -201,7 +260,7 @@
     {
       "test": "optimizer_parallel_rtr-conditional-gauss-newton",
       "optimizer": "rtr-conditional-gauss-newton",
-      "speedup": 7.471790090654513,
+      "speedup": 7.212509536739954,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -209,7 +268,7 @@
     {
       "test": "optimizer_parallel_euclidean",
       "optimizer": "euclidean",
-      "speedup": 6.679470611440936,
+      "speedup": 7.008906171654136,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
@@ -217,7 +276,7 @@
     {
       "test": "optimizer_parallel_joint-simultaneous",
       "optimizer": "joint-simultaneous",
-      "speedup": 5.725006538255289,
+      "speedup": 5.649906497351676,
       "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true

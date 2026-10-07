@@ -21,7 +21,7 @@
     },
     {
       "test": "closure_peak_rust_heap_recorded",
-      "peak_incremental_bytes": 87273129,
+      "peak_incremental_bytes": 859812,
       "passed": true
     },
     {

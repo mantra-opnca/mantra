@@ -802,6 +802,12 @@ eight workers slept, and what it did was free per-record report entries.
 - **What did not change.** Every report: the gate of section 1 compares the information,
   geometry and identifiability reports among its 349 cases, identical outside the seven
   differences that section declares.
+- **What the scaling benchmark measures now.** `validation/parallel` timed the report call, so
+  the change above did not move it. It now times the numbers a fit calls for with the report
+  beside them, checks that the two carry the same gradient and matrix at every thread count,
+  and gates the fitted serial time in seconds instead of the parallel fraction (a ratio that
+  falls whenever the parallel work gets cheaper). Its README has the table, the reason for the
+  criterion and the peak heap of the closure with and without its report.
 - **Where a device backend attaches.** This is the split a batched or device backend needs
   anyway: the backend returns numeric buffers, and the host assembles a report from them when a
   report is asked for.

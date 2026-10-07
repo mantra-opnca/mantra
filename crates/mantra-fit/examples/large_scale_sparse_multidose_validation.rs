@@ -16,9 +16,13 @@ use std::path::Path;
 use std::time::Instant;
 
 use mantra_data::compile_events;
-use mantra_engine::evaluate_population;
+use mantra_engine::{evaluate_population, PopulationEvaluation};
 use mantra_fit::{fit_with_optimizer, FitConfig, FixedEffectMetric, OptimizerKind};
-use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
+use mantra_information::{
+    population_laplace_nll_implicit_function_theorem_closure,
+    population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
+    InformationDecomposition, PopulationGradientDecomposition, SubjectLevelInformation,
+};
 use mantra_model::{
     load_model_package, EtaOptimizerMode, ExecutableModelPlan, LaplaceGradientBackend,
     RuntimePolicy,
@@ -75,6 +79,21 @@ struct InitialRegime {
     sigma_add: f64,
     sigma_prop: f64,
     omega: [[f64; 3]; 3],
+}
+
+/// One thread count of the strong-scaling sweep: its raw samples and the last result of each
+/// timed operation.
+struct SweepPoint {
+    threads: usize,
+    evaluation_samples: Vec<f64>,
+    closure_samples: Vec<f64>,
+    closure_report_samples: Vec<f64>,
+    evaluation: PopulationEvaluation,
+    closure: (PopulationGradientDecomposition, SubjectLevelInformation),
+    closure_report: (PopulationGradientDecomposition, InformationDecomposition),
+    evaluation_memory: Option<serde_json::Value>,
+    closure_memory: Option<serde_json::Value>,
+    closure_report_memory: Option<serde_json::Value>,
 }
 
 fn make_regime_model(
@@ -153,7 +172,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("--------------------------------------------------------------------------------");
 
     // Every reported number below is measured by this executable. "Closure" is one
-    // population-wide exact gradient + observed-Hessian pass, not an iterative fit.
+    // population-wide exact gradient + observed-Hessian pass, not an iterative fit: the numbers a
+    // fit calls for (the matrix, the gradient and each subject's contribution). The report of the
+    // same closure adds one entry per source record, built on the calling thread, and is timed
+    // beside it (issue #17).
     let mut thread_counts = if cfg!(feature = "memory-benchmark") {
         vec![1]
     } else {
@@ -176,10 +198,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let mut evaluation_samples = Vec::with_capacity(repetitions);
         let mut closure_samples = Vec::with_capacity(repetitions);
+        let mut closure_report_samples = Vec::with_capacity(repetitions);
         let mut evaluation_memory = None;
         let mut closure_memory = None;
+        let mut closure_report_memory = None;
         let mut evaluation = None;
         let mut closure = None;
+        let mut closure_report = None;
         for _ in 0..repetitions {
             let start = Instant::now();
             let (current_evaluation, memory) =
@@ -191,48 +216,74 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let start = Instant::now();
             let (current_closure, memory) = run_benchmark(|| {
+                population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+                    &initial_plan,
+                    &population,
+                    &policy,
+                    None,
+                )
+            });
+            let current_closure = current_closure?;
+            closure_samples.push(start.elapsed().as_secs_f64());
+            closure = Some((current_closure.0, current_closure.1));
+            closure_memory = memory;
+
+            let start = Instant::now();
+            let (current_report, memory) = run_benchmark(|| {
                 population_laplace_nll_implicit_function_theorem_closure(
                     &initial_plan,
                     &population,
                     &policy,
                 )
             });
-            let current_closure = current_closure?;
-            closure_samples.push(start.elapsed().as_secs_f64());
-            closure = Some(current_closure);
-            closure_memory = memory;
+            let current_report = current_report?;
+            closure_report_samples.push(start.elapsed().as_secs_f64());
+            closure_report = Some(current_report);
+            closure_report_memory = memory;
         }
-        raw_scaling.push((
+        raw_scaling.push(SweepPoint {
             threads,
             evaluation_samples,
             closure_samples,
-            evaluation.expect("at least one evaluation repetition"),
-            closure.expect("at least one closure repetition"),
+            closure_report_samples,
+            evaluation: evaluation.expect("at least one evaluation repetition"),
+            closure: closure.expect("at least one closure repetition"),
+            closure_report: closure_report.expect("at least one closure report repetition"),
             evaluation_memory,
             closure_memory,
-        ));
+            closure_report_memory,
+        });
     }
 
-    let baseline_evaluation_time = median(raw_scaling[0].1.clone());
-    let baseline_closure_time = median(raw_scaling[0].2.clone());
-    let baseline_objective = raw_scaling[0].3.objective_value()?;
-    let baseline_gradient = raw_scaling[0].4 .0.gradient.values.clone();
-    let baseline_hessian = raw_scaling[0].4 .1.information.values.clone();
+    let baseline_evaluation_time = median(raw_scaling[0].evaluation_samples.clone());
+    let baseline_closure_time = median(raw_scaling[0].closure_samples.clone());
+    let baseline_objective = raw_scaling[0].evaluation.objective_value()?;
+    let baseline_gradient = raw_scaling[0].closure.0.gradient.values.clone();
+    let baseline_hessian = raw_scaling[0].closure.1.information.values.clone();
     let mut scaling_sweep_results = Vec::new();
 
-    for (
+    for SweepPoint {
         threads,
         evaluation_samples,
         closure_samples,
+        closure_report_samples,
         evaluation,
         closure,
+        closure_report,
         evaluation_memory,
         closure_memory,
-    ) in raw_scaling
+        closure_report_memory,
+    } in raw_scaling
     {
         let repetitions = evaluation_samples.len();
         let t_eval = median(evaluation_samples.clone());
         let t_closure = median(closure_samples.clone());
+        let t_closure_report = median(closure_report_samples.clone());
+        // The report is the numbers with the record entries: the same gradient and matrix, to the
+        // bit, and one entry per source record of the population.
+        let report_matches_numbers = closure_report.0.gradient.values == closure.0.gradient.values
+            && closure_report.1.information.values == closure.1.information.values;
+        let report_record_entries = closure_report.1.records.len();
         let s_eval = baseline_evaluation_time / t_eval;
         let s_closure = baseline_closure_time / t_closure;
         let e_eval = 100.0 * s_eval / threads as f64;
@@ -262,12 +313,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "closure_gradient_max_abs_diff_from_single_thread": gradient_diff,
             "closure_hessian_max_abs_diff_from_single_thread": hessian_diff,
             "closure_bitwise_agreement": gradient_diff == 0.0 && hessian_diff == 0.0,
+            "closure_report_time_samples_s": closure_report_samples,
+            "closure_report_time_s": t_closure_report,
+            "closure_report_matches_numbers": report_matches_numbers,
+            "closure_report_record_entries": report_record_entries,
         });
         if let Some(memory) = evaluation_memory {
             entry["evaluation_memory"] = memory;
         }
         if let Some(memory) = closure_memory {
             entry["closure_memory"] = memory;
+        }
+        if let Some(memory) = closure_report_memory {
+            entry["closure_report_memory"] = memory;
         }
         scaling_sweep_results.push(entry);
     }
@@ -639,6 +697,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "method": {
             "timing_repetitions": if cfg!(feature = "memory-benchmark") { 1 } else { BENCHMARK_REPETITIONS },
             "timing_aggregation": "median",
+            "closure": "population_laplace_nll_implicit_function_theorem_closure_subject_level_cached: the gradient, the observed Hessian and each subject's contribution, which is what a fit calls",
+            "closure_report": "population_laplace_nll_implicit_function_theorem_closure: the same numbers plus one report entry per source record",
             "optimizer_single_core_times": "measured",
             "memory_measurement": if cfg!(feature = "memory-benchmark") {
                 serde_json::json!({

@@ -60,6 +60,8 @@ def parallel_blocks(report, verification):
     sweep = report["scaling_sweep"]
     optimizers = report["optimizer_scaling"]
     amdahl = verification["amdahl_fit"]
+    report_fit = verification["closure_report_amdahl_fit"]
+    bound = verification["amdahl_serial_time_bound_s"]
     first, last = sweep[0], sweep[-1]
     widest = last["threads"]
     speedups = [o["parallel_speedup"] for o in optimizers]
@@ -68,8 +70,9 @@ def parallel_blocks(report, verification):
 
     headline = "\n".join([
         f"- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's "
-        f"model gives parallel fraction $p = {amdahl['parallel_fraction']:.4f}$ "
-        f"(target $p \\ge 0.95$). The exact closure runs {last['closure_speedup']:.2f}x faster on "
+        f"model gives a serial time of {amdahl['serial_time_s']:.3f} s (bound {bound:.3f} s) and a "
+        f"parallel fraction $p = {amdahl['parallel_fraction']:.4f}$ (reported, not gated). "
+        f"The exact closure runs {last['closure_speedup']:.2f}x faster on "
         f"{widest} threads than on one ({last['closure_efficiency_pct']:.1f}% efficiency) and the "
         f"population evaluation {last['evaluation_speedup']:.2f}x.",
         f"- **Optimizers.** One outer step of each of the {len(optimizers)} population optimizer "
@@ -82,11 +85,13 @@ def parallel_blocks(report, verification):
 
     sweep_table = table(
         ["Threads", "Evaluation (s)", "Speed-up", "Efficiency", "Closure (s)", "Speed-up",
-         "Efficiency", "Objective difference from one thread", "Closure bitwise"],
-        [":---:"] * 9,
+         "Efficiency", "Closure with its report (s)", "Objective difference from one thread",
+         "Closure bitwise"],
+        [":---:"] * 10,
         [[row["threads"], f"{row['evaluation_time_s']:.3f}", f"{row['evaluation_speedup']:.2f}x",
           f"{row['evaluation_efficiency_pct']:.1f}%", f"{row['closure_time_s']:.3f}",
           f"{row['closure_speedup']:.2f}x", f"{row['closure_efficiency_pct']:.1f}%",
+          f"{row['closure_report_time_s']:.3f}",
           f"{row['objective_diff_from_single_thread']:.1e}",
           "yes" if row["closure_bitwise_agreement"] else "NO"] for row in sweep])
     sweep_block = "\n".join([
@@ -96,14 +101,19 @@ def parallel_blocks(report, verification):
         f"are in the report. The fit $T(n) = T_{{serial}} + T_{{parallel}}/n$ to the closure medians "
         f"gives $T_{{serial}} = {amdahl['serial_time_s']:.3f}$ s, "
         f"$T_{{parallel}} = {amdahl['parallel_time_s']:.3f}$ s, "
-        f"$p = {amdahl['parallel_fraction']:.4f}$ and $R^2 = {amdahl['r_squared']:.4f}$.",
+        f"$p = {amdahl['parallel_fraction']:.4f}$ and $R^2 = {amdahl['r_squared']:.4f}$. "
+        f"The same fit to the closure with its report gives "
+        f"$T_{{serial}} = {report_fit['serial_time_s']:.3f}$ s and "
+        f"$p = {report_fit['parallel_fraction']:.4f}$: its "
+        f"{first['closure_report_record_entries']:,} record entries are built on the calling thread.",
     ])
 
     memory = "\n".join([
         f"The allocator-instrumented one-thread pass measured "
         f"**{first['evaluation_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** incremental peak "
         f"live Rust heap for the population evaluation and "
-        f"**{first['closure_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** for the exact closure.",
+        f"**{first['closure_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** for the exact closure "
+        f"(**{first['closure_report_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** with its report).",
     ]) if "evaluation_memory" in first else "No memory pass is recorded in this report."
 
     optimizer_table = table(
@@ -147,7 +157,9 @@ def large_scale_blocks(report):
         f"heap of **{first['evaluation_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** for "
         f"population evaluation and "
         f"**{first['closure_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** for the exact full "
-        f"`LaplaceContinuous` gradient/observed-Hessian closure."
+        f"`LaplaceContinuous` gradient/observed-Hessian closure "
+        f"(**{first['closure_report_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** when its "
+        f"report, with one entry per source record, is asked for)."
     ) if "evaluation_memory" in first else "No memory pass is recorded in this report."
     return {"trajectories": trajectories, "memory": memory}
 

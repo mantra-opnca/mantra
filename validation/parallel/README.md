@@ -4,15 +4,15 @@ This layer provides theoretical analysis, rigorous numerical proof, and empirica
 
 It validates that:
 1. **Numerical invariance.** Multi-threaded execution at any thread count produces results bitwise identical to single-thread execution ($\Delta \mathcal{L} \equiv 0.0$).
-2. **Strong scaling.** A least-squares fit of the measured median wall times to Amdahl's model must give a parallel fraction above the repository's $p \ge 0.95$ target.
+2. **Strong scaling.** A least-squares fit of the measured median wall times to Amdahl's model must give a serial time under a fixed bound in seconds; the parallel fraction is reported beside it (see "Reading the sweep" for why the criterion is seconds and not a fraction).
 3. **Every optimizer parallelizes.** All 10 population optimizer configurations in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `rtr-matrix-free`, `rtr-conditional-gauss-newton`, `euclidean`, `joint-simultaneous`) run their population work across cores under `RuntimePolicy.num_threads`, with bitwise agreement. `rtr-matrix-free` (`rtr` with issue #152's matrix-free `RtrHessianAction`) was a disclosed parallel-efficiency outlier until issues [#159](https://github.com/jprybylski/mantra/issues/159) and [#160](https://github.com/jprybylski/mantra/issues/160) fixed its construction- and apply()-time serial bottlenecks — see §4. `joint-simultaneous` (issue #21, opt-in only — `rtr` remains `OptimizerKind`'s default) has its own layer in `validation/joint_simultaneous_step/README.md`.
 4. **Fitter metric parallelism for a `MonteCarloScore`-tagged likelihood** (no closed-form Fisher weight, e.g. `hidden_markov_likelihood`) is a distinct code path from the 10 optimizer rows above — none of which exercise it — with its own dispatch-granularity failure mode: issue [#229](https://github.com/jprybylski/mantra/issues/229) found `monte_carlo_score_information` and its four siblings (occasion/group/group-chain/group-occasion) issuing one small rayon dispatch *per Monte Carlo replicate* rather than one dispatch across all replicates, so fixed per-dispatch join/wake overhead dominated over the (small, per-replicate) actual compute. Fixing that — batching every replicate's evaluation into a single dispatch, bitwise-identical to the pre-fix algorithm — is evidenced in `validation/hidden_markov_likelihoods/README.md` (not here, since this layer's own scenarios don't exercise a `MonteCarloScore` likelihood): a real, if modest, wall-time reduction (~0.44s → ~0.34s per isolated 16-replicate assembly, ~17-19% off the 9-seed recovery total/median).
 
 The current measured headline, regenerated from the checked-in report by `validation/scripts/render_parallel_readmes.py` (as is every table below):
 
 <!-- generated:headline:begin -->
-- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's model gives parallel fraction $p = 0.9511$ (target $p \ge 0.95$). The exact closure runs 8.71x faster on 14 threads than on one (62.2% efficiency) and the population evaluation 8.51x.
-- **Optimizers.** One outer step of each of the 10 population optimizer configurations is 5.73x to 7.86x faster on 14 threads than on one.
+- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's model gives a serial time of 0.053 s (bound 0.089 s) and a parallel fraction $p = 0.9572$ (reported, not gated). The exact closure runs 9.47x faster on 14 threads than on one (67.6% efficiency) and the population evaluation 8.75x.
+- **Optimizers.** One outer step of each of the 10 population optimizer configurations is 5.65x to 7.87x faster on 14 threads than on one.
 - **Bitwise agreement.** Objective, gradient, observed Hessian and every optimizer's objective are identical to the one-thread result at every thread count.
 <!-- generated:headline:end -->
 
@@ -59,30 +59,32 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 ### Strong Scaling Sweep Across Thread Counts
 
 <!-- generated:sweep:begin -->
-| Threads | Evaluation (s) | Speed-up | Efficiency | Closure (s) | Speed-up | Efficiency | Objective difference from one thread | Closure bitwise |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 0.352 | 1.00x | 100.0% | 1.225 | 1.00x | 100.0% | 0.0e+00 | yes |
-| 2 | 0.199 | 1.77x | 88.6% | 0.680 | 1.80x | 90.1% | 0.0e+00 | yes |
-| 4 | 0.103 | 3.44x | 85.9% | 0.365 | 3.35x | 83.8% | 0.0e+00 | yes |
-| 8 | 0.052 | 6.81x | 85.1% | 0.187 | 6.55x | 81.9% | 0.0e+00 | yes |
-| 14 | 0.041 | 8.51x | 60.8% | 0.141 | 8.71x | 62.2% | 0.0e+00 | yes |
+| Threads | Evaluation (s) | Speed-up | Efficiency | Closure (s) | Speed-up | Efficiency | Closure with its report (s) | Objective difference from one thread | Closure bitwise |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 0.351 | 1.00x | 100.0% | 1.212 | 1.00x | 100.0% | 1.215 | 0.0e+00 | yes |
+| 2 | 0.199 | 1.76x | 88.2% | 0.677 | 1.79x | 89.5% | 0.693 | 0.0e+00 | yes |
+| 4 | 0.096 | 3.67x | 91.7% | 0.361 | 3.36x | 83.9% | 0.368 | 0.0e+00 | yes |
+| 8 | 0.052 | 6.82x | 85.2% | 0.177 | 6.86x | 85.7% | 0.182 | 0.0e+00 | yes |
+| 14 | 0.040 | 8.75x | 62.5% | 0.128 | 9.47x | 67.6% | 0.135 | 0.0e+00 | yes |
 
-Each time is the median of 3 runs; the raw samples are in the report. The fit $T(n) = T_{serial} + T_{parallel}/n$ to the closure medians gives $T_{serial} = 0.061$ s, $T_{parallel} = 1.179$ s, $p = 0.9511$ and $R^2 = 0.9979$.
+Each time is the median of 3 runs; the raw samples are in the report. The fit $T(n) = T_{serial} + T_{parallel}/n$ to the closure medians gives $T_{serial} = 0.053$ s, $T_{parallel} = 1.177$ s, $p = 0.9572$ and $R^2 = 0.9970$. The same fit to the closure with its report gives $T_{serial} = 0.061$ s and $p = 0.9506$: its 56,401 record entries are built on the calling thread.
 <!-- generated:sweep:end -->
 
-"Closure" is a single `population_laplace_nll_implicit_function_theorem_closure` call (one population-wide gradient + observed-Hessian pass), not an iterative fit.
+"Closure" is a single `population_laplace_nll_implicit_function_theorem_closure_subject_level_cached` call (one population-wide gradient + observed-Hessian pass with each subject's contribution), not an iterative fit. It is the call a fit makes. "Closure with its report" is `population_laplace_nll_implicit_function_theorem_closure`, which returns the same gradient and matrix (checked bit for bit at every thread count) plus one report entry per source record.
 
 ### Reading the sweep
 
 1. **Bitwise agreement.** The objective, the closure gradient and the declared observed Hessian are compared with the one-thread result at every thread count; `verify_parallel_scaling.py` fails on any nonzero difference in the gradient or Hessian.
 2. **Measured, not embedded.** Each time is a median emitted with its raw samples by the benchmark executable.
 3. **Amdahl fit.** The fit is to all median closure times at once. An earlier $p = 0.9235$ result averaged a nonlinear per-speedup transformation over hard-coded timings; issue #95 replaced that evidence path.
-4. **The widest row mixes core types.** This machine has 10 performance and 4 efficiency cores, so the 14-thread row cannot reach 14x on any workload. `validation/execution/README.md` measures that ceiling directly and reports efficiency against it.
+4. **The criterion is serial seconds.** Until issue #17 the gate was a floor on the fitted parallel fraction, $p \ge 0.95$. A fraction is a ratio: when stage 2 of that issue made the per-subject work of the closure 30% cheaper, the fitted serial time did not grow (0.067 s to 0.061 s) and $p$ fell from 0.962 to 0.951 for that reason alone, to within run-to-run noise of the floor. What the gate exists to catch is a new serial section or new contention, and either shows as serial seconds. The bound is what the old floor allowed at the last benchmark recorded under it: 5% of that benchmark's fitted one-thread closure time of 1.776 s, which is 0.089 s. It is a number for this cohort on this machine, as every time in this layer is. `test_verify_parallel_scaling.py` holds the criterion to both sides: the same serial time around parallel work made twice as cheap passes although its $p$ is under 0.95, and 40 ms of added serial work fails.
+5. **The report is timed beside the numbers and gates nothing.** Its record entries are built on the calling thread, so its serial time is higher by construction; `validation/execution/README.md` (section 7, "An operator's numbers apart from its report") has the measurement that separated the two.
+6. **The widest row mixes core types.** This machine has 10 performance and 4 efficiency cores, so the 14-thread row cannot reach 14x on any workload. `validation/execution/README.md` measures that ceiling directly and reports efficiency against it.
 
 ### Peak Rust-heap characterization
 
 <!-- generated:memory:begin -->
-The allocator-instrumented one-thread pass measured **0.57 MiB** incremental peak live Rust heap for the population evaluation and **83.23 MiB** for the exact closure.
+The allocator-instrumented one-thread pass measured **0.57 MiB** incremental peak live Rust heap for the population evaluation and **0.82 MiB** for the exact closure (**83.14 MiB** with its report).
 <!-- generated:memory:end -->
 
 The memory pass runs separately because allocation accounting perturbs time. These values exclude thread stacks, native-library allocations, allocator bookkeeping, and process RSS; they are memory characterization, not a system-memory limit.
@@ -111,16 +113,16 @@ Every population optimizer in `mantra-fit` consumes parallelized gradient and He
 <!-- generated:optimizers:begin -->
 | Optimizer | Metric or preconditioner | 14 threads (s) | One thread (s) | Speed-up | Efficiency | Objective vs one thread |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|
-| `natural-gradient` | Block-diagonal Fisher FIM and observed curvature | 0.307 | 2.070 | 6.73x | 48.1% | bitwise identical |
-| `fisher` | Dense REML expected FIM across all blocks | 0.400 | 2.820 | 7.05x | 50.3% | bitwise identical |
-| `bfgs` | Dense quasi-Newton (Powell damped) | 0.931 | 7.210 | 7.74x | 55.3% | bitwise identical |
-| `lbfgs` | Limited-memory BFGS (m = 10, Powell damped) | 0.923 | 7.261 | 7.86x | 56.2% | bitwise identical |
-| `rbfgs` | Riemannian BFGS (isometric vector transport) | 0.533 | 3.833 | 7.20x | 51.4% | bitwise identical |
-| `rtr` | Riemannian trust region (Steihaug-Toint tCG), dense `HessianAction` | 0.501 | 3.715 | 7.42x | 53.0% | bitwise identical |
-| `rtr-matrix-free` | Riemannian trust region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 0.501 | 3.644 | 7.28x | 52.0% | bitwise identical |
-| `rtr-conditional-gauss-newton` | Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190) | 0.495 | 3.700 | 7.47x | 53.4% | bitwise identical |
-| `euclidean` | Unconditioned steepest descent | 0.356 | 2.375 | 6.68x | 47.7% | bitwise identical |
-| `joint-simultaneous` | Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in) | 0.225 | 1.289 | 5.73x | 40.9% | bitwise identical |
+| `natural-gradient` | Block-diagonal Fisher FIM and observed curvature | 0.307 | 2.086 | 6.80x | 48.6% | bitwise identical |
+| `fisher` | Dense REML expected FIM across all blocks | 0.388 | 2.847 | 7.33x | 52.4% | bitwise identical |
+| `bfgs` | Dense quasi-Newton (Powell damped) | 0.938 | 7.311 | 7.79x | 55.6% | bitwise identical |
+| `lbfgs` | Limited-memory BFGS (m = 10, Powell damped) | 0.926 | 7.288 | 7.87x | 56.2% | bitwise identical |
+| `rbfgs` | Riemannian BFGS (isometric vector transport) | 0.525 | 3.871 | 7.37x | 52.6% | bitwise identical |
+| `rtr` | Riemannian trust region (Steihaug-Toint tCG), dense `HessianAction` | 0.516 | 3.773 | 7.32x | 52.3% | bitwise identical |
+| `rtr-matrix-free` | Riemannian trust region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 0.606 | 3.649 | 6.02x | 43.0% | bitwise identical |
+| `rtr-conditional-gauss-newton` | Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190) | 0.525 | 3.785 | 7.21x | 51.5% | bitwise identical |
+| `euclidean` | Unconditioned steepest descent | 0.347 | 2.431 | 7.01x | 50.1% | bitwise identical |
+| `joint-simultaneous` | Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in) | 0.232 | 1.309 | 5.65x | 40.4% | bitwise identical |
 <!-- generated:optimizers:end -->
 
 Both columns are separately measured one-iteration fits; no single-core time or optimizer speedup is extrapolated. `joint-simultaneous`'s one timed outer iteration is directly comparable to every other row despite its structurally different internal work: like `rtr`, whose own outer loop already bundles a full per-subject conditional-mode search inside each timed step, `joint-simultaneous`'s one step already bundles its one simultaneous arrow-sparse solve across all subjects — both timings mean "cost of one full outer step, inner work included," not a partial measurement of either method.

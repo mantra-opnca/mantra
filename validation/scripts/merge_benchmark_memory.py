@@ -33,6 +33,7 @@ def merge_large_scale(root):
             continue
         entry["evaluation_memory"] = measured["evaluation_memory"]
         entry["closure_memory"] = measured["closure_memory"]
+        entry["closure_report_memory"] = measured["closure_report_memory"]
 
     memory_optimizers = {entry["optimizer"]: entry for entry in memory["optimizer_scaling"]}
     for entry in timing["optimizer_scaling"]:
