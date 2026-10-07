@@ -254,17 +254,17 @@ finding that matters is confirmed by timing the code with the work removed befor
 built on it; sections 6 and 7 do that for every change they report.
 
 <!-- generated:attribution:begin -->
-| Workload | Mean run (ms) | Working samples | jet arithmetic | allocation and copying | jet index arithmetic | event lowering and scheduling | other | ordered maps and identifiers | thread pool | plan binding | mode search and linear algebra | model compilation | elementary functions | everything else |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 395.62 | 4,962 | 51% | 36% | 0% | 11% | 1% | 0% | 0% | 0% | 0% | 0% | 1% | 0% |
-| pooled design, 300 subjects: closure | 1893.74 | 5,008 | 47% | 19% | 30% | 3% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 1% |
-| covariate model, 60 subjects: evaluation | 2.96 | 4,967 | 25% | 44% | 0% | 9% | 4% | 6% | 0% | 6% | 1% | 0% | 2% | 3% |
-| covariate model, 60 subjects: closure | 11.15 | 4,967 | 30% | 32% | 24% | 4% | 2% | 3% | 0% | 2% | 1% | 0% | 0% | 3% |
-| two-class mixture: evaluation | 0.42 | 4,913 | 27% | 43% | 0% | 5% | 8% | 6% | 1% | 4% | 2% | 0% | 1% | 2% |
-| fit: no covariate, 48 subjects | 205.26 | 4,948 | 36% | 25% | 28% | 2% | 2% | 1% | 0% | 0% | 2% | 1% | 0% | 2% |
-| fit: covariate model, 60 subjects | 151.13 | 4,938 | 27% | 36% | 20% | 3% | 3% | 2% | 0% | 2% | 1% | 3% | 0% | 3% |
-| fit: pooled design, 300 subjects | 8484.67 | 4,919 | 48% | 22% | 23% | 4% | 1% | 0% | 0% | 0% | 0% | 0% | 1% | 1% |
-| fit-occasion: 50 subjects | 140.67 | 7,587 | 18% | 42% | 0% | 3% | 8% | 4% | 17% | 0% | 2% | 5% | 0% | 1% |
+| Workload | Mean run (ms) | Working samples | jet arithmetic | allocation and copying | jet index arithmetic | event lowering and scheduling | other | ordered maps and identifiers | plan binding | model compilation | mode search and linear algebra | everything else |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pooled design, 300 subjects: evaluation | 401.58 | 4,947 | 45% | 43% | 0% | 9% | 1% | 0% | 0% | 0% | 0% | 2% |
+| pooled design, 300 subjects: closure | 1358.67 | 4,989 | 64% | 24% | 5% | 4% | 0% | 0% | 0% | 0% | 0% | 2% |
+| covariate model, 60 subjects: evaluation | 3.03 | 4,970 | 24% | 44% | 0% | 9% | 3% | 6% | 6% | 0% | 1% | 5% |
+| covariate model, 60 subjects: closure | 9.59 | 4,976 | 35% | 39% | 11% | 3% | 2% | 3% | 3% | 0% | 1% | 4% |
+| two-class mixture: evaluation | 0.42 | 4,914 | 26% | 42% | 0% | 6% | 9% | 6% | 4% | 0% | 2% | 5% |
+| fit: no covariate, 48 subjects | 173.80 | 4,937 | 43% | 30% | 15% | 2% | 2% | 2% | 0% | 1% | 2% | 3% |
+| fit: covariate model, 60 subjects | 132.39 | 4,953 | 30% | 42% | 9% | 3% | 3% | 3% | 2% | 3% | 1% | 3% |
+| fit: pooled design, 300 subjects | 6486.87 | 4,938 | 60% | 27% | 5% | 5% | 0% | 0% | 0% | 0% | 0% | 2% |
+| fit-occasion: 50 subjects | 161.21 | 4,995 | 22% | 51% | 0% | 3% | 9% | 4% | 0% | 7% | 3% | 2% |
 <!-- generated:attribution:end -->
 
 ![Attribution of single-thread samples](assets/attribution.svg)
@@ -272,12 +272,12 @@ built on it; sections 6 and 7 do that for every change they report.
 Which part of a fit the same samples were in:
 
 <!-- generated:attribution-phases:begin -->
-| Fit | Hessian-vector products | metric: expected information | model compilation | outside the fit | gradient closure | objective evaluation and mode search | fit driver |
+| Fit | Hessian-vector products | metric: expected information | model compilation | outside the fit | fit driver | gradient closure | objective evaluation and mode search |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| fit: no covariate, 48 subjects | 87% | 11% | 1% | 0% | 0% | 0% | 0% |
-| fit: covariate model, 60 subjects | 84% | 14% | 3% | 0% | 0% | 0% | 0% |
-| fit: pooled design, 300 subjects | 83% | 17% | 0% | 0% | 0% | 0% | 0% |
-| fit-occasion: 50 subjects | 0% | 13% | 5% | 14% | 41% | 26% | 1% |
+| fit: no covariate, 48 subjects | 85% | 13% | 1% | 0% | 0% | 0% | 0% |
+| fit: covariate model, 60 subjects | 81% | 16% | 3% | 0% | 0% | 0% | 0% |
+| fit: pooled design, 300 subjects | 81% | 19% | 0% | 0% | 0% | 0% | 0% |
+| fit-occasion: 50 subjects | 0% | 18% | 7% | 0% | 1% | 56% | 17% |
 <!-- generated:attribution-phases:end -->
 
 ### Memory
@@ -302,7 +302,7 @@ Each line is computed from the reports above by `execution_evidence.py`.
 3. **Trial steps are not worth batching.** 98% of conditional-mode line searches accept their first trial, so evaluating several trial steps at once would mostly compute steps that are thrown away.
 4. **Every evaluation repeats the same preparation.** A subject's event stream is lowered and re-sorted 20 times per population evaluation.
 5. **Binding a subject of a covariate model repeated work on every bind.** Stage 0 put a share on this from an in-process sampler; those shares are withdrawn (section 3). What removing the work gained is measured by timing in section 7.
-6. **A fit's single-thread time is higher-order derivative arithmetic and the storage around it.** Measured on the current tree by wall-clock sampling, not at stage 0: on the 300-subject fit 48% of the working thread's samples are jet arithmetic, 23% the index arithmetic that locates a jet's entries, and 22% allocation and copying.
+6. **A fit's single-thread time is higher-order derivative arithmetic and the storage around it.** Measured on the current tree by wall-clock sampling, not at stage 0: on the 300-subject fit 60% of the working thread's samples are jet arithmetic, 5% the index arithmetic that locates a jet's entries, and 27% allocation and copying.
 7. **A pool per call is costly on small populations.** One evaluation with a requested pool of 14 threads takes 217 to 220% of the time the same evaluation takes on the ambient pool of the same width.
 8. **The population is held in a wasteful form.** It occupies 457 bytes per event record (820 MiB at 10,000 subjects), and one closure peaks at 3.0 GiB there.
 9. **Exact shape buckets do not survive realistic sampling, length buckets do.** On the #16 cohort 16% of subjects fill whole four-lane groups under an exact match and 99% under a length match; sorting by length and padding costs 0.1% extra steps.
@@ -694,6 +694,76 @@ its own scheduler over the stream it is handed.
 | The reciprocal-weight derivative is zero off the diagonal and the analytic derivative of a weight chosen to differ by coordinate and record; on the real Fisher weight it equals, bit for bit, plans built for one record | `mantra-information`: `perturbed_plans` unit tests | the per-record rebuild is the code each path had |
 | The log-determinant difference fills exactly the coordinates asked for, passes the coordinate and side, and evaluates plus before minus | `mantra-information`: `perturbed_plans` unit tests | the evaluator checks the plan it is handed against the coordinate and side it is told |
 
+### Sums of derivative tensors of different gradings replay a plan
+
+Before this change the wall-clock attribution of section 3 put 23% of the 300-subject fit's
+working samples, and 28% of the 48-subject fit's, in the arithmetic that locates a derivative
+tensor's entries. Most of it was in one place. A third- or fourth-order derivative tensor is
+stored packed, and where an entry sits depends on the tensor's grading (which mixed theta and eta
+slots it retains). Adding or subtracting two tensors of the same grading was already a
+slot-for-slot loop. Two tensors of different gradings, which is every sum of a model quantity and
+a literal constant, resolved each retained index in both tensors, several binomial coefficients
+per entry.
+
+- **What changed.** The offsets of one (dimension, order, left grading, right grading, result
+  grading) combination are computed once per thread and replayed (`SumPlan` in
+  `mantra-model/src/tensor.rs`, cached like the product plan beside it). The same entries are
+  combined by the same operation, so the result is the same to the bit.
+- **One body.** `add_owned` and `subtract_owned` were two copies of the same four-branch
+  function. Both now call `combine_owned`, which hands each tensor pair to
+  `Tensor3::combine_with` / `Tensor4::combine_with`: the one place a sum or difference of two
+  derivative tensors is formed, and so the one place a lane or device version of it attaches.
+- **This contradicts a note in the code only in appearance.** `Grading::offset` records that a
+  lookup table inside the index resolution was tried and regressed. A plan does not make the
+  resolution cheaper; it removes the calls.
+- **What it gained**, against the commit before it and with identical outputs (table below): the
+  300-subject fit is 1.37x faster on one thread and 1.23x to 1.25x on eight threads and on every
+  core; fits of 48 to 60 subjects gain 1.14x to 1.20x on one thread; the occasion fits do not
+  move, because their time is not in these sums. In the table of section 3, taken after the
+  change, the index arithmetic is 5% of the 300-subject fit and 15% of the 48-subject fit.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A sum and a difference of two duals equal the per-index reference bit for bit, for every pair of gradings a solve produces (same, graded with dense, dense with graded) | `mantra-model`: `planned_products_are_bitwise_identical_to_the_indexed_leibniz_sum` | reading either operand at the result's offset instead of its own fails the mixed pairs |
+
+<!-- generated:jet-sum-timing:begin -->
+Baseline `27c9e5af36` against a dirty working tree on `27c9e5af36`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.072 | 0.068 | 1.06x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.153 | 0.135 | 1.14x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.064 | 0.060 | 1.06x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.058 | 0.056 | 1.04x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.076 | 0.071 | 1.07x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.167 | 0.146 | 1.14x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.065 | 0.061 | 1.06x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.143 | 0.136 | 1.05x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.463 | 0.392 | 1.18x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.137 | 0.125 | 1.10x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.124 | 0.115 | 1.08x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.466 | 0.393 | 1.19x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.123 | 0.114 | 1.08x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.120 | 0.118 | 1.02x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.213 | 0.213 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.122 | 0.122 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.114 | 0.113 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.132 | 0.129 | 1.02x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.139 | 0.138 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.124 | 0.122 | 1.02x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.035 | 0.034 | 1.02x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.066 | 0.057 | 1.15x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.032 | 0.031 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.063 | 0.059 | 1.05x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.206 | 0.172 | 1.20x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.058 | 0.054 | 1.08x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 2.396 | 1.954 | 1.23x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 18.526 | 13.543 | 1.37x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3.082 | 2.466 | 1.25x | identical |
+<!-- generated:jet-sum-timing:end -->
+
+![Wall time of fits before and after the sum plan](assets/execution_jet_sum_timing.svg)
+
 ### Single-thread time, stage 0 against now
 
 One run of each stage 0 workload, timed in process at stage 0, against the mean run of the same
@@ -706,49 +776,49 @@ on the current one to within 2%.
 <!-- generated:prepared-attribution:begin -->
 | Workload | One run at stage 0 (ms) | Mean run now (ms) | Stage 0 / now |
 |---|---:|---:|---:|
-| pooled design, 300 subjects: evaluation | 426.26 | 395.62 | 1.08x |
-| pooled design, 300 subjects: closure | 1801.23 | 1893.74 | 0.95x |
-| covariate model, 60 subjects: evaluation | 7.93 | 2.96 | 2.68x |
-| covariate model, 60 subjects: closure | 17.63 | 11.15 | 1.58x |
+| pooled design, 300 subjects: evaluation | 426.26 | 401.58 | 1.06x |
+| pooled design, 300 subjects: closure | 1801.23 | 1358.67 | 1.33x |
+| covariate model, 60 subjects: evaluation | 7.93 | 3.03 | 2.61x |
+| covariate model, 60 subjects: closure | 17.63 | 9.59 | 1.84x |
 | two-class mixture: evaluation | 1.01 | 0.42 | 2.40x |
 <!-- generated:prepared-attribution:end -->
 
 ### Wall time against the stage 1 build
 
 <!-- generated:prepared-timing:begin -->
-Baseline `3f2b25011c` against a dirty working tree on `a3b89d3924`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+Baseline `3f2b25011c` against a dirty working tree on `27c9e5af36`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
 
 | Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
 |---|---|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.102 | 0.073 | 1.40x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.350 | 0.157 | 2.23x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.141 | 0.071 | 1.99x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.097 | 0.059 | 1.64x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.108 | 0.076 | 1.43x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.376 | 0.171 | 2.19x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.103 | 0.063 | 1.63x | identical |
-| fit, marker covariate | whether a marker series has occurred | ambient | 0.229 | 0.145 | 1.58x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 1.051 | 0.463 | 2.27x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0.252 | 0.137 | 1.84x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.185 | 0.120 | 1.54x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.864 | 0.464 | 1.86x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.207 | 0.124 | 1.66x | identical |
-| fit-occasion, 50 subjects | nothing | ambient | 0.317 | 0.119 | 2.68x | identical |
-| fit-occasion, 50 subjects | nothing | 1 | 1.271 | 0.213 | 5.96x | identical |
-| fit-occasion, 50 subjects | nothing | 4 | 0.504 | 0.123 | 4.09x | identical |
-| fit-occasion, 50 subjects | nothing | 8 | 0.371 | 0.115 | 3.23x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.201 | 0.135 | 1.49x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.650 | 0.140 | 4.66x | identical |
-| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.194 | 0.128 | 1.51x | identical |
-| fit, no covariate, 8 subjects | nothing | ambient | 0.037 | 0.035 | 1.05x | identical |
-| fit, no covariate, 8 subjects | nothing | 1 | 0.083 | 0.067 | 1.24x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0.034 | 0.032 | 1.05x | identical |
-| fit, no covariate, 48 subjects | nothing | ambient | 0.076 | 0.065 | 1.17x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 0.283 | 0.207 | 1.37x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 0.074 | 0.059 | 1.26x | identical |
-| fit, no covariate, 300 subjects | nothing | ambient | 2.521 | 2.386 | 1.06x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 19.473 | 18.582 | 1.05x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 3.201 | 3.086 | 1.04x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.096 | 0.066 | 1.46x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.338 | 0.134 | 2.51x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.125 | 0.059 | 2.13x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.095 | 0.054 | 1.76x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.102 | 0.071 | 1.44x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.376 | 0.145 | 2.60x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.102 | 0.059 | 1.73x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.231 | 0.135 | 1.71x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 1.059 | 0.393 | 2.69x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.254 | 0.125 | 2.03x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.184 | 0.114 | 1.61x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.863 | 0.390 | 2.21x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.205 | 0.114 | 1.80x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.321 | 0.120 | 2.68x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 1.292 | 0.219 | 5.90x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.505 | 0.120 | 4.20x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.376 | 0.114 | 3.30x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.202 | 0.132 | 1.53x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.649 | 0.138 | 4.72x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.191 | 0.125 | 1.53x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.038 | 0.034 | 1.10x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.082 | 0.057 | 1.43x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.034 | 0.031 | 1.09x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.076 | 0.060 | 1.27x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.283 | 0.173 | 1.64x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.074 | 0.053 | 1.38x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 2.493 | 1.931 | 1.29x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 19.273 | 13.500 | 1.43x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3.216 | 2.428 | 1.32x | identical |
 <!-- generated:prepared-timing:end -->
 
 ![Wall time of fits before and after stage 2](assets/execution_prepared_timing.svg)
@@ -756,12 +826,14 @@ Baseline `3f2b25011c` against a dirty working tree on `a3b89d3924`, 14 logical c
 How to read it:
 
 - **Every fit is faster and writes identical output.** Models that bind something per subject
-  gain from both changes; models that bind nothing gain from the shared perturbed plans alone.
+  gain from every change; models that bind nothing gain from the shared perturbed plans and the
+  sum plan.
 - **Occasion fits gain most**, because their log-determinant difference rebuilt a plan for every
   coordinate of theta, twice, for every subject.
 - **The gain is largest on one thread and shrinks with threads.** The removed work was
   per-subject and ran in parallel, while a fit's serial parts are unchanged.
-- **At 300 subjects the gain is small**: the recompilations were a small share of that fit.
+- **At 300 subjects the gain is the sum plan's.** The recompilations were a small share of that
+  fit (about 1.05x); the rest of its 1.3x to 1.4x is the table of the sum plan above.
 
 ## Regenerating
 

@@ -758,6 +758,120 @@ pub fn compose_plan(key: ComposePlanKey) -> Rc<ComposePlan> {
     })
 }
 
+/// The identity of one [`SumPlan`]: the gradings of the two tensors a sum or difference reads
+/// and of the tensor it writes, at one order (3 or 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SumPlanKey {
+    pub dim: usize,
+    pub order: usize,
+    pub left: Grading,
+    pub right: Grading,
+    pub result: Grading,
+}
+
+/// Packed offsets for the sum or difference of two tensors whose gradings differ, one entry per
+/// retained index of the result grading in `retained_indices_order{3,4}` order: where the entry
+/// is written and where each operand holds it. Two tensors of the same grading need no plan (a
+/// slot-for-slot zip is the same sum); this covers a dense literal meeting a graded dual.
+#[derive(Debug)]
+pub struct SumPlan {
+    pub out: Vec<u32>,
+    pub left: Vec<u32>,
+    pub right: Vec<u32>,
+}
+
+impl SumPlan {
+    fn build(key: SumPlanKey) -> Self {
+        let indices: Vec<Vec<usize>> = match key.order {
+            3 => retained_indices_order3(key.dim, key.result)
+                .iter()
+                .map(|idx| idx.to_vec())
+                .collect(),
+            4 => retained_indices_order4(key.dim, key.result)
+                .iter()
+                .map(|idx| idx.to_vec())
+                .collect(),
+            _ => unreachable!("sum plans cover orders 3 and 4"),
+        };
+        let at = |grading: Grading| -> Vec<u32> {
+            indices
+                .iter()
+                .map(|idx| grading.offset(idx, key.dim) as u32)
+                .collect()
+        };
+        SumPlan {
+            out: at(key.result),
+            left: at(key.left),
+            right: at(key.right),
+        }
+    }
+}
+
+type SumCache = Vec<(SumPlanKey, Rc<SumPlan>)>;
+
+thread_local! {
+    static SUM_CACHE: RefCell<SumCache> = const { RefCell::new(Vec::new()) };
+}
+
+/// The memoized [`SumPlan`] for `key` (same most-recently-used scan as [`leibniz_plan`]).
+pub fn sum_plan(key: SumPlanKey) -> Rc<SumPlan> {
+    SUM_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(position) = cache.iter().position(|(k, _)| *k == key) {
+            if position != 0 {
+                let entry = cache.remove(position);
+                cache.insert(0, entry);
+            }
+            return cache[0].1.clone();
+        }
+        let plan = Rc::new(SumPlan::build(key));
+        if cache.len() == PLAN_CACHE_CAPACITY {
+            cache.pop();
+        }
+        cache.insert(0, (key, plan.clone()));
+        plan
+    })
+}
+
+/// `left[i] <- op(left[i], right[i])` for every index `i` that `result` retains, over the packed
+/// storage of two order-`order` tensors. The one place a sum or difference of two tensors is
+/// formed, whatever their gradings: the same grading is a slot-for-slot zip, and two different
+/// ones replay a [`SumPlan`], so no entry resolves an index. Returns the result's storage when it
+/// is not laid out as `left` is, and writes `left` in place otherwise.
+fn combine_packed(
+    dim: usize,
+    order: usize,
+    (left_grading, left): (Grading, &mut [f64]),
+    (right_grading, right): (Grading, &[f64]),
+    result: Grading,
+    op: impl Fn(f64, f64) -> f64,
+) -> Option<Vec<f64>> {
+    if left_grading == right_grading {
+        for (left, right) in left.iter_mut().zip(right) {
+            *left = op(*left, *right);
+        }
+        return None;
+    }
+    let plan = sum_plan(SumPlanKey {
+        dim,
+        order,
+        left: left_grading,
+        right: right_grading,
+        result,
+    });
+    if left_grading == result {
+        for (&out, &right_slot) in plan.out.iter().zip(&plan.right) {
+            left[out as usize] = op(left[out as usize], right[right_slot as usize]);
+        }
+        return None;
+    }
+    let mut data = vec![0.0; result.packed_len(dim, order)];
+    for ((&out, &left_slot), &right_slot) in plan.out.iter().zip(&plan.left).zip(&plan.right) {
+        data[out as usize] = op(left[left_slot as usize], right[right_slot as usize]);
+    }
+    Some(data)
+}
+
 impl Tensor2 {
     pub fn zeros(dim: usize) -> Self {
         Tensor2 {
@@ -836,6 +950,29 @@ impl Tensor3 {
             }
         }
         packed
+    }
+
+    /// `self <- op(self, other)` entry by entry over the slots `result` retains, leaving `self`
+    /// graded as `result` (see [`combine_packed`]). `result` must retain only slots both
+    /// tensors hold.
+    pub fn combine_with(&mut self, other: &Self, result: Grading, op: impl Fn(f64, f64) -> f64) {
+        // Two tensors of one grading are zipped whatever their lengths, as they always were (an
+        // operand below this order carries an empty tensor).
+        assert!(
+            self.grading == other.grading || self.dim == other.dim,
+            "Tensor3::combine_with dimension mismatch"
+        );
+        if let Some(data) = combine_packed(
+            self.dim,
+            3,
+            (self.grading, &mut self.data),
+            (other.grading, &other.data),
+            result,
+            op,
+        ) {
+            self.data = data;
+            self.grading = result;
+        }
     }
 
     pub fn from_packed(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
@@ -942,6 +1079,29 @@ impl Tensor4 {
             }
         }
         packed
+    }
+
+    /// `self <- op(self, other)` entry by entry over the slots `result` retains, leaving `self`
+    /// graded as `result` (see [`combine_packed`]). `result` must retain only slots both
+    /// tensors hold.
+    pub fn combine_with(&mut self, other: &Self, result: Grading, op: impl Fn(f64, f64) -> f64) {
+        // Two tensors of one grading are zipped whatever their lengths, as they always were (an
+        // operand below this order carries an empty tensor).
+        assert!(
+            self.grading == other.grading || self.dim == other.dim,
+            "Tensor4::combine_with dimension mismatch"
+        );
+        if let Some(data) = combine_packed(
+            self.dim,
+            4,
+            (self.grading, &mut self.data),
+            (other.grading, &other.data),
+            result,
+            op,
+        ) {
+            self.data = data;
+            self.grading = result;
+        }
     }
 
     pub fn from_packed(data: Vec<f64>, dim: usize, grading: Grading) -> Self {

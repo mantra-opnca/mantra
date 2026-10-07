@@ -584,6 +584,35 @@ impl HigherOrderDual {
         out
     }
 
+    /// `self <- op(self, other)` at every order, `op` being the sum or the difference: the one
+    /// body of `add_owned` and `subtract_owned`. The result is graded by `effective_grading`, and
+    /// the tensors are combined in place unless `self` is the dense literal of a mixed pair.
+    fn combine_owned(mut self, other: &Self, op: impl Fn(f64, f64) -> f64 + Copy) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        self.max_order = self.max_order.min(other.max_order);
+        self.value = op(self.value, other.value);
+        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
+            *left = op(*left, *right);
+        }
+        for (left, right) in self
+            .d2
+            .as_flat_mut_slice()
+            .iter_mut()
+            .zip(other.d2.as_flat_slice())
+        {
+            *left = op(*left, *right);
+        }
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
+        self.d3.combine_with(&other.d3, d3_grading, op);
+        if self.max_order >= 4 {
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            self.d4.combine_with(&other.d4, d4_grading, op);
+        } else if self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
+        }
+        self
+    }
+
     /// The dual of `x -> self(x_local)` where local coordinate `i` *is* global coordinate
     /// `slot_map[i]` — [`Self::embed`] without the injectivity requirement (issue #97, stage 2).
     /// When several local coordinates share a global slot, every derivative sums over all the
@@ -922,143 +951,12 @@ impl DualNumber for HigherOrderDual {
         }
     }
 
-    fn add_owned(mut self, other: &Self) -> Self {
-        assert_eq!(self.dimension(), other.dimension());
-        let n = self.dimension();
-        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
-        self.max_order = self.max_order.min(other.max_order);
-        self.value += other.value;
-        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
-            *left += right;
-        }
-        for (left, right) in self
-            .d2
-            .as_flat_mut_slice()
-            .iter_mut()
-            .zip(other.d2.as_flat_slice())
-        {
-            *left += right;
-        }
-        // The common case is `self.d3.grading() == d3_grading` (both operands already share the
-        // same real grading, or this operand isn't the dense one) -- mutate in place then, no
-        // allocation, exactly like the pre-#119 raw-slice zip. Only reallocate on a genuine
-        // mismatch (a dense literal operand whose storage layout doesn't match the smaller graded
-        // one) -- see `effective_grading`'s doc comment.
-        if self.d3.grading() == other.d3.grading() {
-            // Same grading means the same packed layout, so a slot-for-slot zip is exactly the
-            // per-index sum without resolving any index.
-            for (left, right) in self
-                .d3
-                .as_packed_mut_slice()
-                .iter_mut()
-                .zip(other.d3.as_packed_slice())
-            {
-                *left += right;
-            }
-        } else if self.d3.grading() == d3_grading {
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                self.d3[idx] += other.d3[idx];
-            }
-        } else {
-            let mut new_d3 = Tensor3::zeros(n, d3_grading);
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                new_d3[idx] = self.d3[idx] + other.d3[idx];
-            }
-            self.d3 = new_d3;
-        }
-        if self.max_order >= 4 {
-            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            if self.d4.grading() == other.d4.grading() {
-                for (left, right) in self
-                    .d4
-                    .as_packed_mut_slice()
-                    .iter_mut()
-                    .zip(other.d4.as_packed_slice())
-                {
-                    *left += right;
-                }
-            } else if self.d4.grading() == d4_grading {
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    self.d4[idx] += other.d4[idx];
-                }
-            } else {
-                let mut new_d4 = Tensor4::zeros(n, d4_grading);
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    new_d4[idx] = self.d4[idx] + other.d4[idx];
-                }
-                self.d4 = new_d4;
-            }
-        } else if self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0, Grading::dense());
-        }
-        self
+    fn add_owned(self, other: &Self) -> Self {
+        self.combine_owned(other, |left, right| left + right)
     }
 
-    fn subtract_owned(mut self, other: &Self) -> Self {
-        assert_eq!(self.dimension(), other.dimension());
-        let n = self.dimension();
-        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
-        self.max_order = self.max_order.min(other.max_order);
-        self.value -= other.value;
-        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
-            *left -= right;
-        }
-        for (left, right) in self
-            .d2
-            .as_flat_mut_slice()
-            .iter_mut()
-            .zip(other.d2.as_flat_slice())
-        {
-            *left -= right;
-        }
-        // See `add_owned`'s comment on the in-place-vs-fresh-buffer split.
-        if self.d3.grading() == other.d3.grading() {
-            // See `add_owned`: same grading, same packed layout.
-            for (left, right) in self
-                .d3
-                .as_packed_mut_slice()
-                .iter_mut()
-                .zip(other.d3.as_packed_slice())
-            {
-                *left -= right;
-            }
-        } else if self.d3.grading() == d3_grading {
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                self.d3[idx] -= other.d3[idx];
-            }
-        } else {
-            let mut new_d3 = Tensor3::zeros(n, d3_grading);
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                new_d3[idx] = self.d3[idx] - other.d3[idx];
-            }
-            self.d3 = new_d3;
-        }
-        if self.max_order >= 4 {
-            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            if self.d4.grading() == other.d4.grading() {
-                for (left, right) in self
-                    .d4
-                    .as_packed_mut_slice()
-                    .iter_mut()
-                    .zip(other.d4.as_packed_slice())
-                {
-                    *left -= right;
-                }
-            } else if self.d4.grading() == d4_grading {
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    self.d4[idx] -= other.d4[idx];
-                }
-            } else {
-                let mut new_d4 = Tensor4::zeros(n, d4_grading);
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    new_d4[idx] = self.d4[idx] - other.d4[idx];
-                }
-                self.d4 = new_d4;
-            }
-        } else if self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0, Grading::dense());
-        }
-        self
+    fn subtract_owned(self, other: &Self) -> Self {
+        self.combine_owned(other, |left, right| left - right)
     }
 
     fn multiply_owned(mut self, other: &Self) -> Self {
@@ -1507,7 +1405,7 @@ mod tests {
     }
 
     /// The per-index sum/difference `add_owned`/`subtract_owned` used before the packed-slice
-    /// fast path.
+    /// zip and the sum plan.
     fn reference_sum(f: &HigherOrderDual, g: &HigherOrderDual, subtract: bool) -> HigherOrderDual {
         let n = f.dimension();
         let r3 = effective_grading(f.d3.grading(), g.d3.grading());
@@ -1545,6 +1443,7 @@ mod tests {
             (hessian, dense),
             (dense, hessian),
             (gradient, dense),
+            (dense, gradient),
         ];
         for (index, &(fg, gg)) in combos.iter().enumerate() {
             let f = filled(n, fg, fg, 0.3 + index as f64);
