@@ -54,6 +54,51 @@ class AmdahlFitTests(unittest.TestCase):
         fit = MODULE.fit_amdahl(scaling, key="closure_report_time_s")
         self.assertAlmostEqual(fit["serial_time_s"], 0.2, places=12)
 
+    @staticmethod
+    def optimizer_row(name, serial, parallel, threads=14):
+        single = serial + parallel
+        all_threads = serial + parallel / threads
+        return {"optimizer": name, "single_core_wall_clock_s": single,
+                "parallel_wall_clock_s": all_threads, "parallel_threads": threads,
+                "parallel_speedup": single / all_threads, "objective_absolute_diff": 0.0}
+
+    def test_an_optimizer_step_made_cheaper_passes_where_the_speedup_floor_failed(self):
+        # `euclidean` at its recorded serial time, with the parallel work its one-thread time
+        # held before issue #17's stage 3 (2.431 s in all) and after (1.324 s in all): the
+        # speed-up falls under the old 5.0x floor and nothing got worse.
+        serial = MODULE.OPTIMIZER_SERIAL_TIME_AT_3A203992_S["euclidean"]
+        before = MODULE.optimizer_check(self.optimizer_row("euclidean", serial, 2.431 - serial))
+        after = MODULE.optimizer_check(self.optimizer_row("euclidean", serial, 1.324 - serial))
+        self.assertGreater(before["speedup"], 5.0)
+        self.assertLess(after["speedup"], 5.0)
+        self.assertTrue(before["passed"])
+        self.assertTrue(after["passed"])
+        self.assertAlmostEqual(after["implied_serial_time_s"], serial, places=12)
+
+    def test_an_optimizer_step_with_new_serial_work_fails(self):
+        # Control: 30% more serial time is over the 1.25x bound, whatever the speed-up.
+        serial = MODULE.OPTIMIZER_SERIAL_TIME_AT_3A203992_S["rtr"]
+        check = MODULE.optimizer_check(self.optimizer_row("rtr", 1.3 * serial, 3.5))
+        self.assertGreater(check["speedup"], 5.0)
+        self.assertFalse(check["passed"])
+
+    def test_an_optimizer_that_disagrees_with_one_thread_fails(self):
+        row = self.optimizer_row("rtr", 0.1, 3.5)
+        row["objective_absolute_diff"] = 1e-9
+        self.assertFalse(MODULE.optimizer_check(row)["passed"])
+
+    def test_an_optimizer_with_no_recorded_serial_time_fails(self):
+        check = MODULE.optimizer_check(self.optimizer_row("a-new-optimizer", 0.01, 3.5))
+        self.assertIsNone(check["maximum_serial_time_s"])
+        self.assertFalse(check["passed"])
+
+    def test_every_catalog_optimizer_has_a_recorded_serial_time(self):
+        import sys
+        sys.path.insert(0, str(SCRIPT.parent))
+        import optimizer_catalog
+        optimizer_catalog.require_accounted_for(
+            list(MODULE.OPTIMIZER_SERIAL_TIME_AT_3A203992_S), what="the recorded serial times")
+
     def test_rejects_nonpositive_timings(self):
         with self.assertRaises(ValueError):
             MODULE.fit_amdahl([

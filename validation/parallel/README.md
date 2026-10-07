@@ -11,8 +11,8 @@ It validates that:
 The current measured headline, regenerated from the checked-in report by `validation/scripts/render_parallel_readmes.py` (as is every table below):
 
 <!-- generated:headline:begin -->
-- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's model gives a serial time of 0.053 s (bound 0.089 s) and a parallel fraction $p = 0.9572$ (reported, not gated). The exact closure runs 9.47x faster on 14 threads than on one (67.6% efficiency) and the population evaluation 8.75x.
-- **Optimizers.** One outer step of each of the 10 population optimizer configurations is 5.65x to 7.87x faster on 14 threads than on one.
+- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's model gives a serial time of 0.031 s (bound 0.089 s) and a parallel fraction $p = 0.9511$ (reported, not gated). The exact closure runs 9.19x faster on 14 threads than on one (65.6% efficiency) and the population evaluation 6.05x.
+- **Optimizers.** One outer step of each of the 10 population optimizer configurations is 4.69x to 6.93x faster on 14 threads than on one, and the serial time those two timings imply is within its bound in every row.
 - **Bitwise agreement.** Objective, gradient, observed Hessian and every optimizer's objective are identical to the one-thread result at every thread count.
 <!-- generated:headline:end -->
 
@@ -61,13 +61,13 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 <!-- generated:sweep:begin -->
 | Threads | Evaluation (s) | Speed-up | Efficiency | Closure (s) | Speed-up | Efficiency | Closure with its report (s) | Objective difference from one thread | Closure bitwise |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 0.351 | 1.00x | 100.0% | 1.212 | 1.00x | 100.0% | 1.215 | 0.0e+00 | yes |
-| 2 | 0.199 | 1.76x | 88.2% | 0.677 | 1.79x | 89.5% | 0.693 | 0.0e+00 | yes |
-| 4 | 0.096 | 3.67x | 91.7% | 0.361 | 3.36x | 83.9% | 0.368 | 0.0e+00 | yes |
-| 8 | 0.052 | 6.82x | 85.2% | 0.177 | 6.86x | 85.7% | 0.182 | 0.0e+00 | yes |
-| 14 | 0.040 | 8.75x | 62.5% | 0.128 | 9.47x | 67.6% | 0.135 | 0.0e+00 | yes |
+| 1 | 0.107 | 1.00x | 100.0% | 0.630 | 1.00x | 100.0% | 0.641 | 0.0e+00 | yes |
+| 2 | 0.063 | 1.70x | 84.8% | 0.360 | 1.75x | 87.7% | 0.370 | 0.0e+00 | yes |
+| 4 | 0.035 | 3.03x | 75.6% | 0.190 | 3.31x | 82.9% | 0.197 | 0.0e+00 | yes |
+| 8 | 0.019 | 5.66x | 70.8% | 0.096 | 6.58x | 82.3% | 0.105 | 0.0e+00 | yes |
+| 14 | 0.018 | 6.05x | 43.2% | 0.069 | 9.19x | 65.6% | 0.078 | 0.0e+00 | yes |
 
-Each time is the median of 3 runs; the raw samples are in the report. The fit $T(n) = T_{serial} + T_{parallel}/n$ to the closure medians gives $T_{serial} = 0.053$ s, $T_{parallel} = 1.177$ s, $p = 0.9572$ and $R^2 = 0.9970$. The same fit to the closure with its report gives $T_{serial} = 0.061$ s and $p = 0.9506$: its 56,401 record entries are built on the calling thread.
+Each time is the median of 3 runs; the raw samples are in the report. The fit $T(n) = T_{serial} + T_{parallel}/n$ to the closure medians gives $T_{serial} = 0.031$ s, $T_{parallel} = 0.610$ s, $p = 0.9511$ and $R^2 = 0.9959$. The same fit to the closure with its report gives $T_{serial} = 0.040$ s and $p = 0.9387$: its 56,401 record entries are built on the calling thread.
 <!-- generated:sweep:end -->
 
 "Closure" is a single `population_laplace_nll_implicit_function_theorem_closure_subject_level_cached` call (one population-wide gradient + observed-Hessian pass with each subject's contribution), not an iterative fit. It is the call a fit makes. "Closure with its report" is `population_laplace_nll_implicit_function_theorem_closure`, which returns the same gradient and matrix (checked bit for bit at every thread count) plus one report entry per source record.
@@ -84,7 +84,7 @@ Each time is the median of 3 runs; the raw samples are in the report. The fit $T
 ### Peak Rust-heap characterization
 
 <!-- generated:memory:begin -->
-The allocator-instrumented one-thread pass measured **0.57 MiB** incremental peak live Rust heap for the population evaluation and **0.82 MiB** for the exact closure (**83.14 MiB** with its report).
+The allocator-instrumented one-thread pass measured **0.57 MiB** incremental peak live Rust heap for the population evaluation and **0.73 MiB** for the exact closure (**83.14 MiB** with its report).
 <!-- generated:memory:end -->
 
 The memory pass runs separately because allocation accounting perturbs time. These values exclude thread stacks, native-library allocations, allocator bookkeeping, and process RSS; they are memory characterization, not a system-memory limit.
@@ -111,19 +111,32 @@ The scaling metrics are visualized below using vector diagrams generated directl
 Every population optimizer in `mantra-fit` consumes parallelized gradient and Hessian operators. The benchmark times one outer iteration of each on the 300-subject cohort, on one thread and on every available thread:
 
 <!-- generated:optimizers:begin -->
-| Optimizer | Metric or preconditioner | 14 threads (s) | One thread (s) | Speed-up | Efficiency | Objective vs one thread |
-|:---|:---|:---:|:---:|:---:|:---:|:---:|
-| `natural-gradient` | Block-diagonal Fisher FIM and observed curvature | 0.307 | 2.086 | 6.80x | 48.6% | bitwise identical |
-| `fisher` | Dense REML expected FIM across all blocks | 0.388 | 2.847 | 7.33x | 52.4% | bitwise identical |
-| `bfgs` | Dense quasi-Newton (Powell damped) | 0.938 | 7.311 | 7.79x | 55.6% | bitwise identical |
-| `lbfgs` | Limited-memory BFGS (m = 10, Powell damped) | 0.926 | 7.288 | 7.87x | 56.2% | bitwise identical |
-| `rbfgs` | Riemannian BFGS (isometric vector transport) | 0.525 | 3.871 | 7.37x | 52.6% | bitwise identical |
-| `rtr` | Riemannian trust region (Steihaug-Toint tCG), dense `HessianAction` | 0.516 | 3.773 | 7.32x | 52.3% | bitwise identical |
-| `rtr-matrix-free` | Riemannian trust region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 0.606 | 3.649 | 6.02x | 43.0% | bitwise identical |
-| `rtr-conditional-gauss-newton` | Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190) | 0.525 | 3.785 | 7.21x | 51.5% | bitwise identical |
-| `euclidean` | Unconditioned steepest descent | 0.347 | 2.431 | 7.01x | 50.1% | bitwise identical |
-| `joint-simultaneous` | Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in) | 0.232 | 1.309 | 5.65x | 40.4% | bitwise identical |
+| Optimizer | Metric or preconditioner | 14 threads (s) | One thread (s) | Speed-up | Serial time implied (s) | Its bound (s) | Objective vs one thread |
+|:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `natural-gradient` | Block-diagonal Fisher FIM and observed curvature | 0.149 | 0.934 | 6.25x | 0.089 | 0.212 | bitwise identical |
+| `fisher` | Dense REML expected FIM across all blocks | 0.188 | 1.164 | 6.20x | 0.113 | 0.249 | bitwise identical |
+| `bfgs` | Dense quasi-Newton (Powell damped) | 0.439 | 2.852 | 6.50x | 0.253 | 0.560 | bitwise identical |
+| `lbfgs` | Limited-memory BFGS (m = 10, Powell damped) | 0.438 | 2.853 | 6.52x | 0.252 | 0.546 | bitwise identical |
+| `rbfgs` | Riemannian BFGS (isometric vector transport) | 0.253 | 1.750 | 6.93x | 0.137 | 0.335 | bitwise identical |
+| `rtr` | Riemannian trust region (Steihaug-Toint tCG), dense `HessianAction` | 0.253 | 1.742 | 6.89x | 0.138 | 0.331 | bitwise identical |
+| `rtr-matrix-free` | Riemannian trust region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 0.249 | 1.537 | 6.17x | 0.150 | 0.465 | bitwise identical |
+| `rtr-conditional-gauss-newton` | Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190) | 0.262 | 1.741 | 6.63x | 0.149 | 0.343 | bitwise identical |
+| `euclidean` | Unconditioned steepest descent | 0.181 | 1.011 | 5.58x | 0.118 | 0.233 | bitwise identical |
+| `joint-simultaneous` | Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in) | 0.115 | 0.538 | 4.69x | 0.082 | 0.186 | bitwise identical |
 <!-- generated:optimizers:end -->
+
+**A row is judged by serial seconds, as the closure is.** Until issue #17 every row had to reach
+a 5.0x speed-up. A speed-up is a ratio: at the benchmark that prompted the change, stage 3 of
+that issue had made every optimizer's step about 1.8x cheaper on one thread and cheaper on every
+thread, and two rows read 4.99x and 4.86x while the serial time their timings imply had held or
+fallen in every row. With one step
+taking $T(n) = a + b/n$ on $n$ threads, the two timings of a row give
+$a = (n\,T(n) - T(1))/(n - 1)$, and a row passes while its $a$ is at most 1.25 times what it was
+at the last benchmark recorded under the floor (commit `3a203992`). The speed-up column is
+reported, not gated. A row is one sample per thread count and $a$ multiplies the all-thread time
+by $n/(n-1)$, so a slow all-thread run reads as serial time: a failure here is re-run on an idle
+machine before it is read as a regression. `test_verify_parallel_scaling.py` holds the rule to
+both sides: a step made cheaper passes where the floor failed it, and 30% more serial time fails.
 
 Both columns are separately measured one-iteration fits; no single-core time or optimizer speedup is extrapolated. `joint-simultaneous`'s one timed outer iteration is directly comparable to every other row despite its structurally different internal work: like `rtr`, whose own outer loop already bundles a full per-subject conditional-mode search inside each timed step, `joint-simultaneous`'s one step already bundles its one simultaneous arrow-sparse solve across all subjects — both timings mean "cost of one full outer step, inner work included," not a partial measurement of either method.
 
@@ -151,16 +164,15 @@ time, not why the *parallel* time barely improved from it):
   used, preserving bitwise order-of-summation across thread counts.
 
 With both fixed, `rtr-matrix-free` scales in line with every other row of the table above and is
-still bitwise identical. It is a permanent row in the checked-in benchmark sweep and is held to the
-same universal 5.0x floor as every other row by `verify_parallel_scaling.py` (the temporary 2.0x
-carve-out that gated this row pending #160 has been removed). `rtr` (not `rtr-matrix-free`) remains
+still bitwise identical. It is a permanent row in the checked-in benchmark sweep and is held to
+its serial-time bound like every other row by `verify_parallel_scaling.py` (the temporary 2.0x
+speed-up carve-out that gated this row pending #160 has been removed). `rtr` (not `rtr-matrix-free`) remains
 `mantra-fit`'s default `RtrHessianAction`, consistent with #152's own deferred
 RTR-default/matrix-free-default decision.
 
 One optimizer step scales less well than the closure alone because a step also runs work that is
-not spread over subjects (line searches, trust-region bookkeeping, metric factorizations) and
-builds a fresh thread pool for each population-level call. `validation/execution/README.md` counts
-those pool builds and attributes the single-thread time.
+not spread over subjects (line searches, trust-region bookkeeping, metric factorizations).
+`validation/execution/README.md` attributes the single-thread time.
 
 ---
 

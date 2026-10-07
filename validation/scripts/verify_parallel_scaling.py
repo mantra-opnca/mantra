@@ -6,7 +6,9 @@ Validates that:
 2. The serial time of a least-squares Amdahl fit to the median closure times stays under a fixed
    bound in seconds (see `SERIAL_TIME_BOUND_S`); the parallel fraction is reported, not gated.
 3. Scaling efficiency satisfies threshold bounds across all evaluated thread counts.
-4. Universal optimizer parallelization: every optimizer row of the report reaches the speed-up floor.
+4. Universal optimizer parallelization: the serial time each optimizer row's two timings imply
+   stays under that row's bound (see `OPTIMIZER_SERIAL_TIME_AT_3A203992_S`); its speed-up is
+   reported, not gated.
 
 Saves report to `validation/parallel/reports/parallel_verification_summary.json`.
 """
@@ -24,6 +26,30 @@ import sys
 # is what `p >= 0.95` allowed at the last benchmark recorded under that floor (commit 1773f843:
 # fitted one-thread closure time 1.7756 s, of which 5% is 0.0888 s).
 SERIAL_TIME_BOUND_S = 0.05 * 1.7756
+
+# An optimizer row is one step timed on one thread and on every thread. Until issue #17 the gate
+# was a floor of 5.0x on the ratio of the two, and it has the closure's flaw: stage 3 of that
+# issue made every optimizer's step about 1.8x cheaper on one thread and cheaper on fourteen,
+# and two rows fell under the floor (4.99x and 4.86x) while the serial time their timings imply
+# held or fell in every row. So the row is judged by that serial time: with `T(n) = a + b / n`
+# through the two points, `a = (n T(n) - T(1)) / (n - 1)`. Each row's bound is 1.25 times its
+# `a` at the last benchmark recorded under the floor (commit 3a203992, 14 threads), in seconds
+# on this cohort and this machine. A row is one sample per thread count, and `a` multiplies the
+# all-thread time by `n / (n - 1)`, so a slow all-thread run reads as serial time: re-run on an
+# idle machine before reading a failure here as a regression.
+OPTIMIZER_SERIAL_TIME_AT_3A203992_S = {
+    "natural-gradient": 0.1697,
+    "fisher": 0.1992,
+    "bfgs": 0.4482,
+    "lbfgs": 0.4369,
+    "rbfgs": 0.2678,
+    "rtr": 0.2651,
+    "rtr-matrix-free": 0.3721,
+    "rtr-conditional-gauss-newton": 0.2740,
+    "euclidean": 0.1865,
+    "joint-simultaneous": 0.1488,
+}
+OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 
 
 def fit_amdahl(scaling, key="closure_time_s"):
@@ -65,6 +91,40 @@ def serial_time_check(fit):
         "parallel_fraction": fit["parallel_fraction"],
         "fit_r_squared": fit["r_squared"],
         "passed": fit["serial_time_s"] <= SERIAL_TIME_BOUND_S,
+    }
+
+
+def implied_serial_time(single_core_s, parallel_s, threads):
+    """`a` of `T(n) = a + b / n` through `(1, single_core_s)` and `(threads, parallel_s)`."""
+    return (threads * parallel_s - single_core_s) / (threads - 1)
+
+
+def optimizer_serial_time_bound(name):
+    """The bound of optimizer `name`, or `None` for one with no recorded serial time."""
+    recorded = OPTIMIZER_SERIAL_TIME_AT_3A203992_S.get(name)
+    return None if recorded is None else OPTIMIZER_SERIAL_TIME_MARGIN * recorded
+
+
+def optimizer_check(row):
+    """One optimizer row: bitwise agreement with one thread, and implied serial time in bound.
+
+    An optimizer with no recorded serial time fails: a new row is given a bound when it is
+    added, not passed for want of one.
+    """
+    name = row["optimizer"]
+    diff = row.get("objective_absolute_diff", 0.0)
+    serial = implied_serial_time(row["single_core_wall_clock_s"], row["parallel_wall_clock_s"],
+                                 row["parallel_threads"])
+    bound = optimizer_serial_time_bound(name)
+    agrees = diff == 0.0 or abs(diff) < 1e-12
+    return {
+        "test": f"optimizer_parallel_{name}",
+        "optimizer": name,
+        "speedup": row["parallel_speedup"],
+        "implied_serial_time_s": serial,
+        "maximum_serial_time_s": bound,
+        "diff": diff,
+        "passed": agrees and bound is not None and serial <= bound,
     }
 
 
@@ -192,8 +252,6 @@ def main():
     report_fit = fit_amdahl(scaling, key="closure_report_time_s")
 
     # 4. Check optimizer parallel scaling
-    OPTIMIZER_SPEEDUP_MIN = 5.0
-
     opt_scaling = data.get("optimizer_scaling", [])
     # Issue #231: a catalog optimizer absent from the report fails here instead of passing by not
     # being looked at.
@@ -203,20 +261,17 @@ def main():
         [opt["optimizer"] for opt in opt_scaling], what="the parallel scaling report"
     )
     for opt in opt_scaling:
-        name = opt["optimizer"]
-        spd = opt["parallel_speedup"]
-        diff = opt.get("objective_absolute_diff", 0.0)
-        passes = (spd >= OPTIMIZER_SPEEDUP_MIN) and (diff == 0.0 or abs(diff) < 1e-12)
-        checks.append({
-            "test": f"optimizer_parallel_{name}",
-            "optimizer": name,
-            "speedup": spd,
-            "minimum_required_speedup": OPTIMIZER_SPEEDUP_MIN,
-            "diff": diff,
-            "passed": passes,
-        })
-        if not passes:
-            print(f"FAILED: Optimizer {name} check failed: speedup={spd} (min {OPTIMIZER_SPEEDUP_MIN}), diff={diff}", file=sys.stderr)
+        check = optimizer_check(opt)
+        checks.append(check)
+        if not check["passed"]:
+            bound = check["maximum_serial_time_s"]
+            print(
+                f"FAILED: Optimizer {check['optimizer']} check failed: implied serial time "
+                f"{check['implied_serial_time_s']:.4f} s against "
+                + ("no recorded bound" if bound is None else f"a bound of {bound:.4f} s")
+                + f" (speedup {check['speedup']:.2f}x), diff={check['diff']}",
+                file=sys.stderr,
+            )
             sys.exit(1)
 
     summary = {

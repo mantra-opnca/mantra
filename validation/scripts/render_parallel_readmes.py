@@ -18,6 +18,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify_parallel_scaling as verifier  # noqa: E402
+
 MIB = 1024 * 1024
 
 OPTIMIZER_METRIC = {
@@ -77,7 +80,8 @@ def parallel_blocks(report, verification):
         f"population evaluation {last['evaluation_speedup']:.2f}x.",
         f"- **Optimizers.** One outer step of each of the {len(optimizers)} population optimizer "
         f"configurations is {min(speedups):.2f}x to {max(speedups):.2f}x faster on {widest} threads "
-        f"than on one.",
+        f"than on one, and the serial time those two timings imply is within its bound in every "
+        f"row.",
         f"- **Bitwise agreement.** Objective, gradient, observed Hessian and every optimizer's "
         f"objective are {'identical' if all_bitwise else 'NOT identical'} to the one-thread result "
         f"at every thread count.",
@@ -116,14 +120,20 @@ def parallel_blocks(report, verification):
         f"(**{first['closure_report_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** with its report).",
     ]) if "evaluation_memory" in first else "No memory pass is recorded in this report."
 
+    def optimizer_row(o):
+        check = verifier.optimizer_check(o)
+        bound = check["maximum_serial_time_s"]
+        return [f"`{o['optimizer']}`", OPTIMIZER_METRIC.get(o["optimizer"], ""),
+                f"{o['parallel_wall_clock_s']:.3f}", f"{o['single_core_wall_clock_s']:.3f}",
+                f"{o['parallel_speedup']:.2f}x", f"{check['implied_serial_time_s']:.3f}",
+                "none recorded" if bound is None else f"{bound:.3f}",
+                "bitwise identical" if o["bitwise_agreement"] else "DIFFERS"]
+
     optimizer_table = table(
         ["Optimizer", "Metric or preconditioner", f"{widest} threads (s)", "One thread (s)",
-         "Speed-up", "Efficiency", "Objective vs one thread"],
-        [":---", ":---", ":---:", ":---:", ":---:", ":---:", ":---:"],
-        [[f"`{o['optimizer']}`", OPTIMIZER_METRIC.get(o["optimizer"], ""),
-          f"{o['parallel_wall_clock_s']:.3f}", f"{o['single_core_wall_clock_s']:.3f}",
-          f"{o['parallel_speedup']:.2f}x", f"{o['parallel_efficiency_pct']:.1f}%",
-          "bitwise identical" if o["bitwise_agreement"] else "DIFFERS"] for o in optimizers])
+         "Speed-up", "Serial time implied (s)", "Its bound (s)", "Objective vs one thread"],
+        [":---", ":---", ":---:", ":---:", ":---:", ":---:", ":---:", ":---:"],
+        [optimizer_row(o) for o in optimizers])
 
     agreement = table(
         ["Quantity", "Largest absolute difference from one thread, over every thread count"],
