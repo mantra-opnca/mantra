@@ -30,79 +30,31 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mantra_data::{
-    compile_event_document, load_event_document, lower_doses_for_execution, CensoringDirection,
-    EventKind, EventRecord, SegmentedPopulation,
-};
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::prepared::{PreparedPopulation, ShapeLevel, StreamColumns};
 use serde_json::{json, Value};
 
 const LANE_WIDTHS: [usize; 3] = [2, 4, 8];
 
-fn kind_tag(event: &EventKind) -> &'static str {
-    match event {
-        EventKind::Dose { .. } => "dose",
-        EventKind::SeriesEvent { .. } => "series_event",
-        EventKind::CovariateValue { .. } => "covariate_value",
-        EventKind::Reset { .. } => "reset",
-        EventKind::BolusDose { .. } => "bolus_dose",
-        EventKind::ExtravascularDose { .. } => "extravascular_dose",
-        EventKind::InfusionStart { .. } => "infusion_start",
-        EventKind::InfusionStop { .. } => "infusion_stop",
-        EventKind::OccasionSwitch { .. } => "occasion_switch",
-        EventKind::AnalysisProbe { .. } => "analysis_probe",
-        EventKind::Observation { .. } => "observation",
-        // The censoring direction selects a different likelihood branch, so it is part of the
-        // record's kind for control-flow purposes.
-        EventKind::CensoredObservation { direction, .. } => match direction {
-            CensoringDirection::Left => "censored_left",
-            CensoringDirection::Right => "censored_right",
-            CensoringDirection::Interval => "censored_interval",
-        },
-        EventKind::AggregateObservation { .. } => "aggregate_observation",
-        EventKind::MissingObservation => "missing_observation",
-        EventKind::ExcludedObservation { .. } => "excluded_observation",
-    }
-}
-
-fn topology_key(events: &[EventRecord]) -> String {
-    let mut key = String::new();
-    for record in events {
-        key.push_str(kind_tag(&record.event));
-        if let Some(endpoint) = &record.endpoint {
-            key.push('@');
-            key.push_str(&endpoint.0);
-        }
-        key.push('|');
-    }
-    key
-}
-
-fn exact_key(events: &[EventRecord]) -> String {
-    let mut key = String::new();
-    for record in events {
-        key.push_str(&format!("{:016x}", record.time.to_bits()));
-        key.push(':');
-        key.push_str(kind_tag(&record.event));
-        if let Some(endpoint) = &record.endpoint {
-            key.push('@');
-            key.push_str(&endpoint.0);
-        }
-        key.push('|');
-    }
-    key
-}
-
 /// Bucket sizes and the record count each bucket's subjects carry, largest bucket first.
-fn level_report(keys: &[String], lengths: &[usize]) -> Value {
-    let mut buckets: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-    for (key, length) in keys.iter().zip(lengths) {
-        let entry = buckets.entry(key.as_str()).or_insert((0, 0));
-        entry.0 += 1;
-        entry.1 += length;
-    }
-    let subjects = keys.len();
-    let records: usize = lengths.iter().sum();
-    let mut sizes: Vec<usize> = buckets.values().map(|(count, _)| *count).collect();
+fn level_report(columns: &StreamColumns, level: ShapeLevel) -> Value {
+    // (subjects, records) of every bucket.
+    let buckets: Vec<(usize, usize)> = columns
+        .buckets(level)
+        .iter()
+        .map(|members| {
+            (
+                members.len(),
+                members
+                    .iter()
+                    .map(|subject| columns.rows(*subject as usize).len())
+                    .sum(),
+            )
+        })
+        .collect();
+    let subjects = columns.subjects();
+    let records = columns.time.len();
+    let mut sizes: Vec<usize> = buckets.iter().map(|(count, _)| *count).collect();
     sizes.sort_unstable_by(|a, b| b.cmp(a));
     let coverage: BTreeMap<String, Value> = LANE_WIDTHS
         .iter()
@@ -111,7 +63,7 @@ fn level_report(keys: &[String], lengths: &[usize]) -> Value {
             // of a bucket (fewer than `L` subjects left over) would run on the scalar path.
             let (laned_subjects, laned_records) =
                 buckets
-                    .values()
+                    .iter()
                     .fold((0usize, 0usize), |(s, r), (count, bucket_records)| {
                         let full = count / width * width;
                         // Every subject of a bucket at the exact, topology and length levels has
@@ -164,21 +116,19 @@ fn sorted_packing(lengths: &[usize]) -> BTreeMap<String, Value> {
         .collect()
 }
 
+/// The census of one population, read from the flat columns and shape buckets of its prepared
+/// form (`mantra_engine::prepared`): the structure a lane kernel will read is what is counted.
 fn census(population: &SegmentedPopulation) -> Result<Value, String> {
-    let mut lengths = Vec::with_capacity(population.subjects.len());
-    let mut exact = Vec::with_capacity(population.subjects.len());
-    let mut topology = Vec::with_capacity(population.subjects.len());
+    let columns = PreparedPopulation::new(&population.subjects)
+        .lowered_columns()
+        .map_err(|error| error.to_string())?;
+    let lengths: Vec<usize> = (0..columns.subjects())
+        .map(|subject| columns.rows(subject).len())
+        .collect();
     let mut kinds: BTreeMap<&'static str, usize> = BTreeMap::new();
-    for subject in &population.subjects {
-        let lowered = lower_doses_for_execution(subject).map_err(|error| error.to_string())?;
-        lengths.push(lowered.events.len());
-        exact.push(exact_key(&lowered.events));
-        topology.push(topology_key(&lowered.events));
-        for record in &lowered.events {
-            *kinds.entry(kind_tag(&record.event)).or_insert(0) += 1;
-        }
+    for kind in &columns.kind {
+        *kinds.entry(kind.name()).or_insert(0) += 1;
     }
-    let length_keys: Vec<String> = lengths.iter().map(usize::to_string).collect();
     let records: usize = lengths.iter().sum();
     Ok(json!({
         "subjects": lengths.len(),
@@ -189,9 +139,9 @@ fn census(population: &SegmentedPopulation) -> Result<Value, String> {
             "mean": share(records, lengths.len()),
         },
         "kind_counts": kinds,
-        "exact": level_report(&exact, &lengths),
-        "topology": level_report(&topology, &lengths),
-        "length": level_report(&length_keys, &lengths),
+        "exact": level_report(&columns, ShapeLevel::Exact),
+        "topology": level_report(&columns, ShapeLevel::Topology),
+        "length": level_report(&columns, ShapeLevel::Length),
         "sorted_packing": sorted_packing(&lengths),
     }))
 }

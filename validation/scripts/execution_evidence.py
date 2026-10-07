@@ -39,6 +39,11 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_schedule_timing.json       `just execution-step-timing <rev> schedule` (against the
                                        commit before the event scheduler stepped through a
                                        sorted list of a subject's records)
+  execution_stream_lowerings.json      `just execution-stream-lowerings` (how often a fit of each
+                                       family lowers a subject's event stream)
+  execution_prepared_population_timing.json  `just execution-step-timing <rev>
+                                       prepared_population` (against the commit before a run
+                                       kept its subjects' streams)
   execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
                                        change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -739,6 +744,24 @@ def added_code_block(report, assets):
     ])
 
 
+def stream_lowerings_block(report):
+    """How often a fit of each family lowers a subject's event stream."""
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-stream-lowerings")
+    rows = report["rows"]
+    for row in rows:
+        if row["event_stream_lowerings"] % row["subjects"]:
+            fail(f"`{row['family']}` lowered a subject's stream a fractional number of times")
+    return table(
+        ["Fit", "Subjects", "Stream lowerings in the fit", "Per subject",
+         "Conditional-objective calls in the fit"],
+        ["---", "---:", "---:", "---:", "---:"],
+        [[row["family"], row["subjects"], f"{row['event_stream_lowerings']:,}",
+          row["event_stream_lowerings"] // row["subjects"],
+          f"{row['conditional_objective_calls']:,}" if row["conditional_objective_calls"]
+          else "not counted"] for row in rows])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -873,6 +896,13 @@ def main():
         figure_name="execution_schedule_timing.svg",
         title="The event schedule: wall time against the commit before",
         recipe="just execution-step-timing <rev> schedule")
+    blocks["stream-lowerings"] = stream_lowerings_block(
+        load(reports, "execution_stream_lowerings.json"))
+    blocks["prepared-population-timing"] = prepared_timing_block(
+        load(reports, "execution_prepared_population_timing.json"), assets,
+        figure_name="execution_prepared_population_timing.svg",
+        title="A population prepared once per run: wall time against the commit before",
+        recipe="just execution-step-timing <rev> prepared_population")
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,

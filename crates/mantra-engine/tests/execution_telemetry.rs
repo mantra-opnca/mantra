@@ -93,15 +93,18 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     };
     assert_eq!(without_regions, ambient);
 
-    // Every conditional-mode search runs at least one Hessian-carrying iteration, and every
-    // subject-level evaluation of the conditional objective lowers the subject's event stream
-    // again: that repetition is what a prepared population removes.
+    // Every conditional-mode search runs at least one Hessian-carrying iteration. Every
+    // subject-level evaluation of the conditional objective used to lower the subject's event
+    // stream again; an evaluation of the population now prepares it (`mantra_engine::prepared`)
+    // and lowers each subject's stream once, however many passes read it. Two evaluations that
+    // share no region each prepare their own.
     assert!(with_pool.conditional_nll_hessian_calls >= subjects);
     assert!(
-        with_pool.event_stream_lowerings
-            >= with_pool.conditional_nll_value_calls + with_pool.conditional_nll_hessian_calls
+        with_pool.conditional_nll_value_calls + with_pool.conditional_nll_hessian_calls
+            > 5 * subjects
     );
-    assert!(with_pool.event_stream_lowerings > subjects);
+    assert_eq!(with_pool.event_stream_lowerings, subjects);
+    assert_eq!(wider.event_stream_lowerings, 2 * subjects);
 
     // Line-search bookkeeping closes: every search ends in exactly one of four ways, each search
     // that was not a noise step evaluated the objective at its starting point, and each trial
@@ -138,9 +141,11 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     // Whether the model reads a covariate is asked on every bind and answered from one scan of
     // the plan's expressions, made at most once after the plan was compiled.
     assert!(bound.plan_data_read_scans <= 1);
+    // Binding a subject's covariates leaves its records where they are: its stream is still
+    // lowered once for the evaluation.
     assert_eq!(
         bound.event_stream_lowerings,
-        bound.conditional_nll_value_calls + bound.conditional_nll_hessian_calls
+        covariate_population.subjects.len() as u64
     );
 
     // A mixture model binds one plan per class per subject evaluation.

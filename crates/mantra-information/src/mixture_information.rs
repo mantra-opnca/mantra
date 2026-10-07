@@ -497,7 +497,8 @@ fn population_mixture_closure_cached(
             },
         )
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract (any subject's own error aborts the whole call)
     // from the per-subject `Result`s above -- kept as a separate step so the batched sibling below
     // can reduce each population's own subject results independently instead (issue #229).
@@ -933,7 +934,13 @@ fn population_mixture_closure_batched_cached(
             (p_idx, subject.subject.clone(), closure)
         })
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results = mantra_engine::prepared::region_over(
+        populations
+            .iter()
+            .map(|population| population.subjects.as_slice()),
+        policy.num_threads,
+        evaluate_all,
+    )?;
 
     let mut per_population: Vec<Vec<(SubjectId, Result<SubjectMixtureClosure>)>> =
         (0..populations.len()).map(|_| Vec::new()).collect();
@@ -1330,7 +1337,8 @@ population_mixture-bearing plan"
             },
         )
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)??;
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)??;
 
     let parts: Vec<GradientOnlySubject<'_>> = results
         .iter()
@@ -1542,7 +1550,8 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
             },
         )
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)??;
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)??;
 
     let parts: Vec<GradientOnlySubject<'_>> = results
         .iter()

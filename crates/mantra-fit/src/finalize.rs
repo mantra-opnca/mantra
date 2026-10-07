@@ -429,7 +429,9 @@ pub(crate) fn finalize_result(
     {
         let eval =
             evaluate_closing_population(&model, population, policy, config, cache, mixture_cache)?;
-        (population.clone(), eval)
+        // The caller's own population: nothing to copy, and the streams the run prepared for
+        // its subjects serve the closing passes too (issue #17).
+        (std::borrow::Cow::Borrowed(population), eval)
     } else {
         let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
         let mut eval =
@@ -448,7 +450,7 @@ pub(crate) fn finalize_result(
         if !eval.failures.is_empty() {
             eval.status = mantra_engine::PopulationStatus::Failed;
         }
-        (active, eval)
+        (std::borrow::Cow::Owned(active), eval)
     };
 
     let mut boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)

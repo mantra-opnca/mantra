@@ -984,7 +984,7 @@ pub fn lower_for_execution(
     let mut events = Vec::with_capacity(lowered.events.len());
     let mut record_group = Vec::with_capacity(lowered.events.len());
     let mut active: Option<usize> = None;
-    for record in lowered.events {
+    for record in lowered.events.iter().cloned() {
         let group = *group_by_source_row.get(&record.source_row).ok_or_else(|| {
             MantraError::Validation(format!(
                 "subject {}: lowered record at source row {} has no occasion schedule entry",
@@ -1044,7 +1044,7 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
     /// are the compiled subject and the schedule resolved from that same record list.
     pub fn new(
         model: &'a mantra_model::ExecutableModelPlan,
-        stream: &'a SubjectEvents,
+        stream: &'a crate::prepared::ExecutionStream,
         subject: &SubjectEvents,
         schedule: &SubjectOccasionSchedule,
     ) -> Result<Self> {
@@ -1222,7 +1222,7 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
     /// compiled record list the drive's schedules were resolved from.
     pub fn new<P>(
         model: &'a mantra_model::ExecutableModelPlan,
-        events: &'a SubjectEvents,
+        events: &'a crate::prepared::ExecutionStream,
         subject: &SubjectEvents,
         dose_context: Option<&'a crate::dose_events::DoseContext<T>>,
         drive: Option<&OccasionDrive<'_, T, P>>,
@@ -1300,7 +1300,7 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
 /// for a model without `dose_values`, nominal `Dose` records for one with them (issue #99).
 /// Groups come from the record's source row in the nominal schedule, as [`OccasionFeed`]'s do.
 pub(crate) struct GroupedStream {
-    pub events: SubjectEvents,
+    pub events: std::sync::Arc<crate::prepared::ExecutionStream>,
     pub groups: Vec<usize>,
 }
 
@@ -1638,7 +1638,7 @@ mod tests {
         // hand-built `GroupedStream` over the identical record list (issue #81 Stage 2a phase
         // 3b-ii) — the `generic_ode`-kernel sibling of `OccasionFeed::period_group_of`.
         let stream = GroupedStream {
-            events: events.clone(),
+            events: std::sync::Arc::new(crate::prepared::ExecutionStream::new(events.clone())),
             groups: occasion_schedule.record_occasion.clone(),
         };
         assert_eq!(

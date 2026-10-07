@@ -138,5 +138,5 @@ pub fn fit_with_optimizer(
             fit
         })
     };
-    mantra_exec::scope(policy.num_threads, run)?
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, run)?
 }

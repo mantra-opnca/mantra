@@ -232,7 +232,7 @@ pub(crate) fn fixed_effect_metric(
 ) -> Result<Vec<Vec<f64>>> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fixed_effect_metric_in_region(model, population, policy, config, evaluation)
     })?
 }

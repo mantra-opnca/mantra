@@ -198,7 +198,7 @@ pub fn estimate_group_chain_parameter_uncertainty(
 ) -> Result<GroupChainParameterUncertaintyReport> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         estimate_group_chain_parameter_uncertainty_in_region(
             package, fit, population, policy, request,
         )

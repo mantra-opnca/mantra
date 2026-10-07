@@ -14,6 +14,7 @@ pub mod distribution_sampler;
 mod dose_events;
 mod dose_route;
 pub mod eval_counts;
+pub mod prepared;
 #[cfg(test)]
 mod step_test_support;
 pub use dose_events::EventScopedValues;
@@ -8629,7 +8630,8 @@ pub fn evaluate_population_with_predicted_seed(
             outcomes.into_iter().collect()
         };
 
-        let subjects = mantra_exec::scope(policy.num_threads, evaluate_all)??;
+        let subjects =
+            crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)??;
 
         let mut objective = 0.0;
         let mut unconverged = 0;
@@ -8667,7 +8669,7 @@ pub fn evaluate_population_with_predicted_seed(
         })
     };
 
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results = crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();

@@ -1173,7 +1173,8 @@ pub fn simulate_population_stochastic_with_replicate_models(
                 )
             };
 
-        let results = mantra_exec::scope(policy.num_threads, execute_simulation)?;
+        let results =
+            crate::prepared::region(&population.subjects, policy.num_threads, execute_simulation)?;
 
         let mut records = Vec::new();
         let mut failures = Vec::new();
@@ -1206,7 +1207,8 @@ pub fn simulate_population_stochastic_with_replicate_models(
             )
         };
 
-        let results = mantra_exec::scope(policy.num_threads, execute_simulation)??;
+        let results =
+            crate::prepared::region(&population.subjects, policy.num_threads, execute_simulation)??;
 
         let mut records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
         for record_group in results {
@@ -1412,7 +1414,8 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                 )
             };
 
-        let results = mantra_exec::scope(policy.num_threads, execute_simulation)?;
+        let results =
+            crate::prepared::region(&population.subjects, policy.num_threads, execute_simulation)?;
 
         let mut records = Vec::new();
         let mut failures = Vec::new();
@@ -1444,7 +1447,8 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
             )
         };
 
-        let results = mantra_exec::scope(policy.num_threads, execute_simulation)??;
+        let results =
+            crate::prepared::region(&population.subjects, policy.num_threads, execute_simulation)??;
 
         let mut records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
         for record_group in results {

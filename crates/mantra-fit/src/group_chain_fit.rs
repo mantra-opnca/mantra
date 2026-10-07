@@ -135,7 +135,7 @@ pub fn fit_trust_region_group_chain_experimental(
 ) -> Result<GroupChainFitResult> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_trust_region_group_chain_experimental_in_region(initial, population, policy, config)
     })?
 }

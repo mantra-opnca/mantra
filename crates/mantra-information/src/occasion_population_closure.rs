@@ -705,7 +705,8 @@ the default CentralFiniteDifference candidate instead"
             |subject| (subject.subject.clone(), evaluate_one(subject)),
         )
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
     assemble_occasion_population_closure(
         model, population, &names, theta_dim, settings, policy, results,
     )
@@ -927,7 +928,13 @@ pub fn population_occasion_laplace_nll_closure_batched(
             (p_idx, subject.subject.clone(), evaluate_one(subject))
         })
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results = mantra_engine::prepared::region_over(
+        populations
+            .iter()
+            .map(|population| population.subjects.as_slice()),
+        policy.num_threads,
+        evaluate_all,
+    )?;
 
     let mut per_population: Vec<Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)>> =
         (0..populations.len()).map(|_| Vec::new()).collect();

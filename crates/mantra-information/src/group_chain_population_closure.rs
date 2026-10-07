@@ -404,7 +404,8 @@ pub fn population_group_chain_laplace_nll_closure(
             )
         })
     };
-    let unit_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let unit_closures =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract from the per-unit `Result`s above -- kept as a
     // separate step so the batched sibling below can reduce each population's own unit results
     // independently instead (issue #229).
@@ -546,7 +547,13 @@ pub fn population_group_chain_laplace_nll_closure_batched(
             (item.p_idx, result)
         })
     };
-    let unit_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let unit_closures = mantra_engine::prepared::region_over(
+        populations
+            .iter()
+            .map(|population| population.subjects.as_slice()),
+        policy.num_threads,
+        evaluate_all,
+    )?;
 
     let mut per_population: Vec<Vec<Result<GroupChainLaplaceClosure>>> =
         (0..populations.len()).map(|_| Vec::new()).collect();

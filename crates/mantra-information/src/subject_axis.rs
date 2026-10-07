@@ -24,21 +24,22 @@ pub(crate) fn map_subjects<'a, T: Send>(
     stage: &str,
     task: impl Fn(&SubjectEvents) -> Result<T> + Sync + Send,
 ) -> Result<(Vec<(&'a SubjectEvents, T)>, Vec<SubjectId>)> {
-    let results = mantra_exec::scope(policy.num_threads, || {
-        if policy.capture_subject_failures {
-            Ok(mantra_exec::map(
-                mantra_exec::Axis::Subject,
-                &population.subjects,
-                |subject| task(subject),
-            ))
-        } else {
-            mantra_exec::try_map(
-                mantra_exec::Axis::Subject,
-                &population.subjects,
-                |subject| task(subject).map(Ok),
-            )
-        }
-    })??;
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+            if policy.capture_subject_failures {
+                Ok(mantra_exec::map(
+                    mantra_exec::Axis::Subject,
+                    &population.subjects,
+                    |subject| task(subject),
+                ))
+            } else {
+                mantra_exec::try_map(
+                    mantra_exec::Axis::Subject,
+                    &population.subjects,
+                    |subject| task(subject).map(Ok),
+                )
+            }
+        })??;
     let mut successful = Vec::with_capacity(results.len());
     let mut failed = Vec::new();
     for (subject, result) in population.subjects.iter().zip(results) {

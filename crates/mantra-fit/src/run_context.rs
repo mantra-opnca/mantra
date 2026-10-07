@@ -16,6 +16,7 @@ use mantra_engine::{
 };
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A candidate point that evaluated to a finite-or-not objective.
@@ -32,8 +33,10 @@ pub(crate) struct FitRunContext<'a> {
     /// The last accepted model.
     pub(crate) model: ExecutableModelPlan,
     /// The population trials are evaluated on: everything, or everything but the permanently
-    /// excluded subjects when captured failures are not retried.
-    pub(crate) active_population: SegmentedPopulation,
+    /// excluded subjects when captured failures are not retried. The caller's own population
+    /// until a subject is excluded, so that nothing is copied per accepted step and the streams
+    /// a run prepares for its subjects are found at their addresses (issue #17).
+    pub(crate) active_population: Cow<'a, SegmentedPopulation>,
     pub(crate) cache: SubjectModeCache,
     pub(crate) mixture_cache: MixtureModeCache,
     pub(crate) permanently_excluded: BTreeMap<SubjectId, SubjectFailure>,
@@ -339,15 +342,18 @@ fn record_failures(
     }
 }
 
-fn active_population(
-    population: &SegmentedPopulation,
+fn active_population<'a>(
+    population: &'a SegmentedPopulation,
     policy: &RuntimePolicy,
     permanently_excluded: &BTreeMap<SubjectId, SubjectFailure>,
-) -> SegmentedPopulation {
-    if !policy.capture_subject_failures || policy.retry_captured_subjects {
-        population.clone()
+) -> Cow<'a, SegmentedPopulation> {
+    if !policy.capture_subject_failures
+        || policy.retry_captured_subjects
+        || permanently_excluded.is_empty()
+    {
+        Cow::Borrowed(population)
     } else {
-        population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+        Cow::Owned(population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject)))
     }
 }
 

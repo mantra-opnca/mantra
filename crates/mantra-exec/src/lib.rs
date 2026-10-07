@@ -29,6 +29,15 @@
 //! outer task**, because each worker is a plain thread that owns a private pool, and the only job
 //! that pool is ever handed from outside is that worker's own loop.
 //!
+//! # Task context
+//!
+//! [`with_context`] installs a value for the work a caller runs, and [`context`] reads it back
+//! from anywhere in that work: on the calling thread, and on whichever worker a region, a leaf
+//! axis or an outer axis started inside it hands a task to. It is how something built once per
+//! run (a prepared population) reaches a kernel loop many calls below without a parameter on
+//! every function between. A context is only ever a cache or an observer: a value read through
+//! it must not change a result, which a caller shows by running with and without it.
+//!
 //! # What does not change
 //!
 //! Nothing here reorders a reduction. Callers map in parallel into an index-ordered vector and
@@ -242,6 +251,78 @@ fn count(counter: &AtomicU64, by: u64) {
     }
 }
 
+/// One installed context value and the ones installed around it.
+struct ContextNode {
+    value: Arc<dyn std::any::Any + Send + Sync>,
+    outer: Option<Arc<ContextNode>>,
+}
+
+/// The contexts in force for the task a thread is running, innermost first.
+type ContextChain = Option<Arc<ContextNode>>;
+
+thread_local! {
+    static CONTEXT: RefCell<ContextChain> = const { RefCell::new(None) };
+}
+
+/// Puts a context chain in force on the calling thread until dropped, then restores the one it
+/// replaced (on unwind too).
+struct ContextInForce {
+    replaced: ContextChain,
+}
+
+impl ContextInForce {
+    fn enter(chain: ContextChain) -> Self {
+        Self {
+            replaced: CONTEXT.with(|context| context.replace(chain)),
+        }
+    }
+}
+
+impl Drop for ContextInForce {
+    fn drop(&mut self) {
+        CONTEXT.with(|context| *context.borrow_mut() = self.replaced.take());
+    }
+}
+
+/// The chain in force on the calling thread, for a task about to run on another one.
+fn context_chain() -> ContextChain {
+    CONTEXT.with(|context| context.borrow().clone())
+}
+
+/// Runs `work` with `value` installed as task context: [`context`] returns it on this thread
+/// and on every worker that runs a task of a region, leaf axis or outer axis `work` starts. A
+/// context already installed stays readable under its own type, and one of the same type is
+/// shadowed until `work` returns.
+pub fn with_context<T: Send + Sync + 'static, R>(value: Arc<T>, work: impl FnOnce() -> R) -> R {
+    let _in_force = ContextInForce::enter(Some(Arc::new(ContextNode {
+        value,
+        outer: context_chain(),
+    })));
+    work()
+}
+
+/// The innermost context of type `T` installed for the task the calling thread is running.
+pub fn context<T: Send + Sync + 'static>() -> Option<Arc<T>> {
+    find_context(|value: &Arc<T>| Some(Arc::clone(value)))
+}
+
+/// What `find` makes of the first context of type `T` it accepts, innermost first: a context of
+/// the same type installed further out stays reachable when the inner ones decline.
+pub fn find_context<T: Send + Sync + 'static, R>(
+    mut find: impl FnMut(&Arc<T>) -> Option<R>,
+) -> Option<R> {
+    let mut node = CONTEXT.with(|context| context.borrow().clone());
+    while let Some(current) = node {
+        if let Ok(value) = Arc::clone(&current.value).downcast::<T>() {
+            if let Some(found) = find(&value) {
+                return Some(found);
+            }
+        }
+        node = current.outer.clone();
+    }
+    None
+}
+
 /// Marks the calling thread as running a leaf task until dropped.
 struct LeafTask;
 
@@ -328,7 +409,11 @@ pub fn scope<R: Send>(threads: Option<usize>, work: impl FnOnce() -> R + Send) -
     };
     let pool = entered_pool(threads)?;
     count(&REGIONS_ENTERED, 1);
-    Ok(pool.install(work))
+    let chain = context_chain();
+    Ok(pool.install(move || {
+        let _context = ContextInForce::enter(chain);
+        work()
+    }))
 }
 
 /// How many threads [`map_outer`] may use: the enclosing pool's when called inside one, else the
@@ -385,13 +470,15 @@ pub fn map_outer<R: Send>(
         .collect::<Result<Vec<_>>>()?;
     let next = AtomicUsize::new(0);
     let mut slots: Vec<Option<R>> = (0..count).map(|_| None).collect();
+    let chain = context_chain();
     std::thread::scope(|threads| {
         let handles: Vec<_> = pools
             .iter()
             .map(|pool| {
-                let (next, task) = (&next, &task);
+                let (next, task, chain) = (&next, &task, chain.clone());
                 threads.spawn(move || {
                     pool.install(|| {
+                        let _context = ContextInForce::enter(chain);
                         let mut done = Vec::new();
                         loop {
                             let index = next.fetch_add(1, Ordering::Relaxed);
@@ -464,10 +551,12 @@ pub fn map<T: Sync, R: Send>(
     task: impl Fn(&T) -> R + Sync + Send,
 ) -> Vec<R> {
     count_leaf(axes.into(), items.len());
+    let chain = context_chain();
     items
         .par_iter()
         .map(|item| {
             let _leaf = LeafTask::enter();
+            let _context = ContextInForce::enter(chain.clone());
             task(item)
         })
         .collect()
@@ -480,10 +569,12 @@ pub fn map_indexed<R: Send>(
     task: impl Fn(usize) -> R + Sync + Send,
 ) -> Vec<R> {
     count_leaf(axes.into(), count);
+    let chain = context_chain();
     (0..count)
         .into_par_iter()
         .map(|index| {
             let _leaf = LeafTask::enter();
+            let _context = ContextInForce::enter(chain.clone());
             task(index)
         })
         .collect()
@@ -501,6 +592,7 @@ pub fn try_map<T: Sync, R: Send, E: Send>(
 ) -> std::result::Result<Vec<R>, E> {
     count_leaf(axes.into(), items.len());
     let lowest_failure = AtomicUsize::new(usize::MAX);
+    let chain = context_chain();
     let outcomes: Vec<Option<std::result::Result<R, E>>> = items
         .par_iter()
         .enumerate()
@@ -509,6 +601,7 @@ pub fn try_map<T: Sync, R: Send, E: Send>(
                 return None;
             }
             let _leaf = LeafTask::enter();
+            let _context = ContextInForce::enter(chain.clone());
             let outcome = task(item);
             if outcome.is_err() {
                 lowest_failure.fetch_min(index, Ordering::Relaxed);
@@ -874,6 +967,133 @@ mod tests {
     fn a_panicking_outer_task_panics_the_caller() {
         let _ = map_outer(Axis::Draw, Some(2), 8, |index| {
             assert!(index != 3, "task 3 failed");
+        });
+    }
+
+    /// What a task saw: the context value, and which thread it ran on.
+    fn seen() -> (Option<u32>, std::thread::ThreadId) {
+        // Long enough that one thread does not take every task before the others wake.
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        (
+            context::<u32>().map(|value| *value),
+            std::thread::current().id(),
+        )
+    }
+
+    fn threads_of(seen: &[(Option<u32>, std::thread::ThreadId)]) -> usize {
+        seen.iter()
+            .map(|(_, thread)| *thread)
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+    }
+
+    /// A context installed around a region reaches every task of the leaf axes inside it, on
+    /// whichever worker runs the task, and no task once the installing call has returned.
+    #[test]
+    fn a_context_reaches_every_task_of_a_region_and_none_after_it() {
+        let items: Vec<usize> = (0..64).collect();
+        let inside = with_context(Arc::new(7u32), || {
+            assert_eq!(context::<u32>().as_deref(), Some(&7));
+            scope(Some(4), || {
+                let mapped = map(Axis::Subject, &items, |_| seen());
+                let indexed = map_indexed(Axis::Subject, items.len(), |_| seen());
+                let tried: std::result::Result<Vec<_>, ()> =
+                    try_map(Axis::Subject, &items, |_| Ok(seen()));
+                (
+                    context::<u32>().map(|v| *v),
+                    mapped,
+                    indexed,
+                    tried.unwrap(),
+                )
+            })
+            .unwrap()
+        });
+        let (in_region, mapped, indexed, tried) = inside;
+        assert_eq!(in_region, Some(7), "the region's own thread");
+        for (axis, seen) in [
+            ("map", &mapped),
+            ("map_indexed", &indexed),
+            ("try_map", &tried),
+        ] {
+            assert!(seen.iter().all(|(value, _)| *value == Some(7)), "{axis}");
+            // Control: the tasks did run on several workers, none of which is the thread that
+            // installed the context, so a context kept in a thread-local alone would be absent.
+            assert!(threads_of(seen) > 1, "{axis} ran on one thread");
+            assert!(
+                seen.iter()
+                    .all(|(_, thread)| *thread != std::thread::current().id()),
+                "{axis}"
+            );
+        }
+        // The same pool, entered again without a context: no worker kept the value.
+        assert_eq!(context::<u32>(), None);
+        let after = scope(Some(4), || map(Axis::Subject, &items, |_| seen())).unwrap();
+        assert!(after.iter().all(|(value, _)| value.is_none()));
+        assert!(threads_of(&after) > 1);
+    }
+
+    /// The same for an outer axis, whose workers are plain threads with private pools, and for a
+    /// leaf axis a task of it opens.
+    #[test]
+    fn a_context_reaches_the_tasks_of_an_outer_axis_and_what_they_open() {
+        let items: Vec<usize> = (0..16).collect();
+        let seen_by_tasks = with_context(Arc::new(11u32), || {
+            map_outer(Axis::Replicate, Some(4), 8, |_| {
+                let own = seen();
+                let leaf = scope(None, || map(Axis::Subject, &items, |_| seen())).unwrap();
+                (own, leaf)
+            })
+            .unwrap()
+        });
+        let own: Vec<_> = seen_by_tasks.iter().map(|(own, _)| *own).collect();
+        assert!(own.iter().all(|(value, _)| *value == Some(11)));
+        assert!(threads_of(&own) > 1, "the outer tasks ran on one worker");
+        for (_, leaf) in &seen_by_tasks {
+            assert!(leaf.iter().all(|(value, _)| *value == Some(11)));
+        }
+        assert_eq!(context::<u32>(), None);
+    }
+
+    /// Contexts nest: an inner one shadows an outer one of its type until its work returns, one
+    /// of another type leaves it readable, and a panic inside restores what was in force.
+    #[test]
+    fn contexts_nest_by_type_and_are_restored() {
+        assert_eq!(context::<u32>(), None);
+        with_context(Arc::new(1u32), || {
+            with_context(Arc::new("outer"), || {
+                assert_eq!(context::<u32>().as_deref(), Some(&1));
+                assert_eq!(context::<&str>().as_deref(), Some(&"outer"));
+                with_context(Arc::new(2u32), || {
+                    assert_eq!(context::<u32>().as_deref(), Some(&2));
+                    assert_eq!(context::<&str>().as_deref(), Some(&"outer"));
+                });
+                assert_eq!(context::<u32>().as_deref(), Some(&1));
+                let unwound =
+                    std::panic::catch_unwind(|| with_context(Arc::new(3u32), || panic!("inside")));
+                assert!(unwound.is_err());
+                assert_eq!(context::<u32>().as_deref(), Some(&1));
+            });
+            assert_eq!(context::<&str>(), None);
+        });
+        assert_eq!(context::<u32>(), None);
+    }
+
+    /// A search sees every context of a type, innermost first, until one is taken: an outer
+    /// context stays reachable under an inner one of its type.
+    #[test]
+    fn a_search_reaches_an_outer_context_of_the_same_type() {
+        with_context(Arc::new(1u32), || {
+            with_context(Arc::new(2u32), || {
+                let mut seen = Vec::new();
+                let found = find_context(|value: &Arc<u32>| {
+                    seen.push(**value);
+                    (**value == 1).then_some("the outer one")
+                });
+                assert_eq!(found, Some("the outer one"));
+                assert_eq!(seen, [2, 1]);
+                assert_eq!(find_context(|_: &Arc<u32>| None::<()>), None);
+                assert_eq!(context::<u32>().as_deref(), Some(&2));
+            });
         });
     }
 }

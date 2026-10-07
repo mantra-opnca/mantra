@@ -346,7 +346,8 @@ plan"
                 },
             )
         };
-        let subjects = mantra_exec::scope(policy.num_threads, build_all)??;
+        let subjects =
+            mantra_engine::prepared::region(&population.subjects, policy.num_threads, build_all)??;
 
         let (weight_block, weight_free_dim) =
             if matches!(mixture.weights, MixtureWeights::Fit { .. }) {

@@ -1202,7 +1202,7 @@ struct OneCompartmentOccasionPass<'a> {
     subject: &'a SubjectEvents,
     schedule: &'a SubjectOccasionSchedule,
     period_schedule: Option<&'a SubjectPeriodSchedule>,
-    stream: &'a SubjectEvents,
+    stream: &'a crate::prepared::ExecutionStream,
     eta: &'a [f64],
     kappa_by_group: &'a [&'a [f64]],
     period_by_group: &'a [&'a [f64]],

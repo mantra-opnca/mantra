@@ -20,6 +20,9 @@ use std::collections::{BTreeMap, BinaryHeap};
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_model::{DoseValueSource, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
+use std::sync::Arc;
+
+use crate::prepared::{self, ExecutionStream, StreamKind};
 
 /// An event time: its value plus, when the time depends on a model parameter, its derivative
 /// carrier. `dual: None` is an exactly-known data time, so propagation over an interval between
@@ -302,10 +305,12 @@ pub(crate) fn resolves_doses_at_execution(model: &ExecutableModelPlan) -> bool {
 pub(crate) fn events_for_execution(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-) -> Result<SubjectEvents> {
+) -> Result<Arc<ExecutionStream>> {
     if resolves_doses_at_execution(model) {
-        crate::telemetry::record_event_stream_lowering();
-        Ok(mantra_data::nominal_events_for_execution(subject))
+        prepared::stream(subject, StreamKind::Nominal, || {
+            crate::telemetry::record_event_stream_lowering();
+            Ok(mantra_data::nominal_events_for_execution(subject))
+        })
     } else {
         lowered_events(subject)
     }
@@ -314,9 +319,11 @@ pub(crate) fn events_for_execution(
 /// The subject's statically lowered stream, whatever the model declares: every unified dose
 /// becomes its boundary actions. For the paths that reject or never meet execution-resolved
 /// doses, and for readers that only need where the stream's boundaries are.
-pub(crate) fn lowered_events(subject: &SubjectEvents) -> Result<SubjectEvents> {
-    crate::telemetry::record_event_stream_lowering();
-    mantra_data::lower_doses_for_execution(subject)
+pub(crate) fn lowered_events(subject: &SubjectEvents) -> Result<Arc<ExecutionStream>> {
+    prepared::stream(subject, StreamKind::Lowered, || {
+        crate::telemetry::record_event_stream_lowering();
+        mantra_data::lower_doses_for_execution(subject)
+    })
 }
 
 /// The stream of a kernel that consumes doses as an absorption history: the unified dose records
@@ -329,29 +336,37 @@ pub(crate) fn absorption_history_events(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     lower_iv: bool,
-) -> Result<SubjectEvents> {
-    crate::telemetry::record_event_stream_lowering();
-    let nominal = SubjectEvents {
-        subject: subject.subject.clone(),
-        events: subject
-            .events
-            .iter()
-            .filter(|record| {
-                !matches!(
-                    record.event,
-                    EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
-                )
-            })
-            .cloned()
-            .collect(),
-    };
-    if lower_iv && !resolves_doses_at_execution(model) {
-        mantra_data::lower_doses_where(&nominal, |administration| {
-            administration == mantra_data::DoseAdministration::Iv
-        })
+) -> Result<Arc<ExecutionStream>> {
+    let lower_iv = lower_iv && !resolves_doses_at_execution(model);
+    let kind = if lower_iv {
+        StreamKind::AbsorptionHistoryIvLowered
     } else {
-        Ok(nominal)
-    }
+        StreamKind::AbsorptionHistory
+    };
+    prepared::stream(subject, kind, || {
+        crate::telemetry::record_event_stream_lowering();
+        let nominal = SubjectEvents {
+            subject: subject.subject.clone(),
+            events: subject
+                .events
+                .iter()
+                .filter(|record| {
+                    !matches!(
+                        record.event,
+                        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+                    )
+                })
+                .cloned()
+                .collect(),
+        };
+        if lower_iv {
+            mantra_data::lower_doses_where(&nominal, |administration| {
+                administration == mantra_data::DoseAdministration::Iv
+            })
+        } else {
+            Ok(nominal)
+        }
+    })
 }
 
 struct Entry<'a, T: DualNumber> {
@@ -413,6 +428,28 @@ impl<T: DualNumber> Ord for Entry<'_, T> {
     }
 }
 
+/// The ordering key of record `index` of a stream: [`EntryKey::of`] the entry it becomes.
+fn record_key(events: &SubjectEvents, index: usize) -> EntryKey {
+    let record = &events.events[index];
+    EntryKey(
+        // A decision-seeded dose time carries a gradient at the recorded value.
+        record.time,
+        i64::from(record.order.unwrap_or(0)),
+        record.source_row,
+        rank_of(&record.event),
+        index,
+    )
+}
+
+/// The indices of a stream's records in the order a scheduler steps through them.
+pub(crate) fn record_step_order(events: &SubjectEvents) -> Vec<u32> {
+    let mut order: Vec<u32> = (0..events.events.len() as u32).collect();
+    order.sort_by(|left, right| {
+        record_key(events, *left as usize).cmp(&record_key(events, *right as usize))
+    });
+    order
+}
+
 /// The scheduler as it was before issue #17, with every record pushed through the heap. Tests
 /// switch it in to hold the sorted list to the heap's order.
 #[cfg(test)]
@@ -456,8 +493,9 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     events: &'a SubjectEvents,
     /// Whether a `Dose` record is resolved when the loop reaches it.
     defer: bool,
-    /// Indices into `events` in step order, and how many of them have been taken.
-    record_order: Vec<u32>,
+    /// Indices into `events` in step order (the stream's own, formed once for the stream), and
+    /// how many of them have been taken.
+    record_order: &'a [u32],
     taken: usize,
     /// Actions queued while the loop runs.
     heap: BinaryHeap<Reverse<Entry<'a, T>>>,
@@ -478,7 +516,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// records retained) for one with them, in which case `context` is required.
     pub fn new(
         model: &'a ExecutableModelPlan,
-        events: &'a SubjectEvents,
+        events: &'a ExecutionStream,
         context: Option<&'a DoseContext<T>>,
     ) -> Result<Self> {
         if resolves_doses_at_execution(model) && context.is_none() {
@@ -492,13 +530,13 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// A scheduler for a loop that supplies the dose context per call
     /// ([`Self::settle_in`]) because the parameters change with the occasion group, and whose
     /// event times are fixed data (occasion-aware and `iov_lumped` loops).
-    pub fn for_groups(model: &'a ExecutableModelPlan, events: &'a SubjectEvents) -> Self {
+    pub fn for_groups(model: &'a ExecutableModelPlan, events: &'a ExecutionStream) -> Self {
         Self::build(model, events, None, true)
     }
 
     fn build(
         model: &'a ExecutableModelPlan,
-        events: &'a SubjectEvents,
+        events: &'a ExecutionStream,
         context: Option<&'a DoseContext<T>>,
         fixed_timing: bool,
     ) -> Self {
@@ -507,7 +545,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             context,
             events,
             defer: resolves_doses_at_execution(model),
-            record_order: Vec::new(),
+            record_order: &[],
             taken: 0,
             heap: BinaryHeap::new(),
             next_sequence: events.events.len(),
@@ -525,25 +563,8 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             }
             return scheduler;
         }
-        let mut record_order: Vec<u32> = (0..events.events.len() as u32).collect();
-        record_order.sort_by(|left, right| {
-            Self::record_key(events, *left as usize).cmp(&Self::record_key(events, *right as usize))
-        });
-        scheduler.record_order = record_order;
+        scheduler.record_order = events.order();
         scheduler
-    }
-
-    /// The ordering key of record `index`: [`Entry::key`] of the entry it becomes.
-    fn record_key(events: &SubjectEvents, index: usize) -> EntryKey {
-        let record = &events.events[index];
-        EntryKey(
-            // A decision-seeded dose time carries a gradient at the recorded value.
-            record.time,
-            i64::from(record.order.unwrap_or(0)),
-            record.source_row,
-            rank_of(&record.event),
-            index,
-        )
     }
 
     /// The entry of record `index`.
@@ -572,11 +593,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     fn next_is_record(&self) -> Option<usize> {
         let index = *self.record_order.get(self.taken)? as usize;
         match self.heap.peek() {
-            Some(Reverse(queued))
-                if EntryKey::of(queued) < Self::record_key(self.events, index) =>
-            {
-                None
-            }
+            Some(Reverse(queued)) if EntryKey::of(queued) < record_key(self.events, index) => None,
             _ => Some(index),
         }
     }
@@ -1387,7 +1404,8 @@ mod tests {
     /// The steps a scheduler over `events` takes, each as what a loop can tell apart, with what
     /// the two peeks said before it.
     fn steps(model: &ExecutableModelPlan, events: &SubjectEvents) -> Vec<(u64, usize, String)> {
-        let mut scheduler = EventScheduler::<ForwardValue>::for_groups(model, events);
+        let stream = ExecutionStream::new(events.clone());
+        let mut scheduler = EventScheduler::<ForwardValue>::for_groups(model, &stream);
         let mut out = Vec::new();
         loop {
             let peeked = (scheduler.peek_time(), scheduler.peek_source_row());

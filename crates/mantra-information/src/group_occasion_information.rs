@@ -484,7 +484,7 @@ pub(crate) fn group_occasion_fixed_information_at_conditional_modes_decompositio
 )> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         group_occasion_fixed_information_at_conditional_modes_decomposition_in_region(
             model, population, policy, cache, records,
         )
@@ -693,7 +693,7 @@ pub fn group_occasion_expected_information_blocks_cached(
 ) -> Result<GroupOccasionExpectedInformationBlocks> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         group_occasion_expected_information_blocks_cached_in_region(model, population, policy, step)
     })?
 }

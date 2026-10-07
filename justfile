@@ -169,12 +169,19 @@ execution-prepared-timing baseline:
 # `... fixed_carrier` (closed-form second-order passes over the fixed-width carrier),
 # `... occasion_carrier` (the occasion, lumped and held-zero passes through the same choice),
 # `... kernel_step` (the one-compartment step forming each rate once), `... mammillary_step` (the
-# mammillary step keeping its spectral decomposition) or `... schedule` (the event scheduler stepping
-# through a sorted list). Writes
+# mammillary step keeping its spectral decomposition), `... schedule` (the event scheduler stepping
+# through a sorted list) or `... prepared_population` (a run keeping its subjects' streams). Writes
 # validation/execution/reports/execution_<step>_timing.json. On demand (~10 min); needs an otherwise idle
 # machine.
 execution-step-timing baseline step:
     python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
+# Issue #17 stage 3: how often a fit of each family lowers a subject's event stream, as counted by the
+# mantra-fit test that holds each to once per subject. Writes
+# validation/execution/reports/execution_stream_lowerings.json. Quick (the test, ~1 min built).
+execution-stream-lowerings:
+    python3 validation/scripts/execution_stream_lowerings.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
 # Issue #17 stage 3: what the code a step adds costs fits whose own path it does not change. Times a few

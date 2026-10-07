@@ -9,7 +9,7 @@ adds no GPU code and makes no accelerator claim.
 |---|---|---|
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
-| 2 | Plan/binding split, prepared population | in progress, section 7: the plan is shared across subject bindings, categorical levels and perturbed plans; the prepared population is not built |
+| 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
 | 3 | Lane kernels for the closed-form families | in progress, section 8: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fourth-order pass and the lane carriers are not built |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `ed7f12da44`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `6af003dcd3`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1492,6 +1492,169 @@ How to read it:
 - **The mammillary fits do not move**: sixteen subjects of twelve records, and a step that
   costs far more than its scheduling.
 
+## 9. A population prepared once per run
+
+Stage 2 left one piece unbuilt, the prepared population, because it measured a few percent. After
+section 8's steps it no longer did, and it is the structure a lane or device kernel reads.
+
+### What every pass repeated
+
+A kernel pass starts by turning its subject's records into the stream it executes: unified doses
+lowered to boundary actions (or kept whole for a model that resolves them at execution),
+declared-value records dropped, and the records put in step order. None of it depends on a
+parameter. Finding 4 of section 4 counted twenty lowerings per subject in one evaluation; a fit
+makes thousands of passes over each subject and repeated it in each.
+
+### What changed
+
+- **A run keeps each subject's streams.** A `PreparedPopulation` borrows the subjects it is made
+  for and holds, per subject, the stream of each kind a kernel asks for, built by the first pass
+  that asks and kept with its step order. A driver runs its work inside it.
+- **The execution layer carries it to the work.** `mantra-exec` gained a task context: a value
+  installed around a piece of work is readable on whichever worker a region, a leaf axis or an
+  outer axis inside it hands a task to, and nowhere once the work returns. That is what lets a
+  kernel loop many calls below a driver find the driver's streams without a parameter on every
+  function between.
+- **One function opens a region over a population.** Each population-level operation opened its
+  parallel region with the thread request alone. It now opens it through `prepared::region`
+  (40 sites; six operations that evaluate a batch of populations use `prepared::region_over`),
+  which puts the population's streams in force for the region unless an enclosing region already
+  did. So the outermost region over a population is what its streams live as long as: a fit, a
+  closure called on its own, or one evaluation.
+- **A pass finds its subject by address.** While a `PreparedPopulation` exists it holds a borrow
+  of its subjects, so nothing can move, change or free them, and a reference whose address is
+  one of theirs is that subject. A subject that is not one of them (a copy carrying analysis
+  probes, a truncated copy) is at another address and builds its stream for the pass, as before.
+- **A fit evaluates the population it was given.** The fitters evaluated trials on a copy of the
+  population, made again after every accepted step, and reported on another. Both are the
+  caller's own population now, unless a subject has been excluded. That removes a copy of every
+  record per accepted step, and it is what lets a fit's passes find the streams of its run.
+- **The three functions every kernel obtains its stream through ask the prepared population
+  first.** Stage 2 had already given the construction of a stream one home; nothing changed in
+  any kernel.
+
+### The streams as columns
+
+The same streams are available as the columns a lane or device kernel reads
+(`PreparedPopulation::lowered_columns`): one array per field, every subject's records end to
+end, an offset per subject. The fields are those a closed-form step and a likelihood branch on
+and compute with: time, declared order, source row, kind (the censoring direction is part of
+it), endpoint, the record's amount, rate or value, its censoring limits, and each subject's step
+order. `StreamColumns::buckets` groups the subjects at the three levels of section 2.
+
+No kernel reads the columns yet. Their first reader is the shape census of section 2, which
+counted from its own keys built over the records and now counts from these columns and buckets;
+its report over 146 fixtures is byte for byte what it was.
+
+Why no result can move: a stream read from a prepared population is built by the function that
+built it for each pass, from a subject that cannot have changed.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A context installed around a region reaches every task of every leaf axis in it, on workers that are not the installing thread, and no task once the installing call has returned | `mantra-exec`: `a_context_reaches_every_task_of_a_region_and_none_after_it` | the tasks are shown to run on several workers, none of them the installing thread, so a thread-local alone would be absent; the same pool entered again sees nothing |
+| The same for an outer axis and the leaf axes its tasks open; contexts nest by type, are restored after a panic, and one of the same type further out stays reachable | `mantra-exec`: `a_context_reaches_the_tasks_of_an_outer_axis_and_what_they_open`, `contexts_nest_by_type_and_are_restored`, `a_search_reaches_an_outer_context_of_the_same_type` | none beyond the assertions |
+| Every pass over every subject returns the same bits with a prepared population in force as without, on the round that builds the streams and on the round that reads them, for each of the four kinds of stream | `mantra-engine`: `a_prepared_population_changes_no_result` | one build per subject and kind however many passes read it, against more than five times that for one round without |
+| A copy of a prepared subject, with the subject's identifier and one record fewer, executes its own records | `mantra-engine`: `a_copy_of_a_prepared_subject_is_not_served_the_originals_stream` | a lookup by identifier would return the original's stream and one observation too many |
+| A region over a population whose streams are already in force reads them, on every worker, and makes none of its own | `mantra-engine`: `a_region_reads_the_streams_already_in_force_on_every_worker` | regions over a copy of the population do not find those streams and leave them unbuilt |
+| The columns hold every lowered record field for field, and each subject's step order is the order of the scheduler that pushes every record through a heap | `mantra-engine`: `the_columns_hold_every_lowered_record_field_for_field` | the cases are shown to hold doses, infusion boundaries, censored and aggregate records, resets and named endpoints, so no column is compared only where it is empty |
+| Subjects share a bucket exactly as far as their streams agree; each level refines the next | `mantra-engine`: `buckets_group_subjects_by_what_their_streams_share`, `each_shape_level_refines_the_next` | five subjects built so that each level separates a different pair |
+| Every fit family lowers each subject's stream once | `mantra-fit`: `tests/fit_lowers_once.rs` (every optimizer under both objectives, a mixture with fixed and fitted weights, and the occasion, group, group-chain and group-and-occasion fits) | two evaluations that share no region lower every subject twice. On the way to passing, this test found the fitters' copies of the population: with them the same fits lowered each subject 15 to 31 times |
+
+<!-- generated:stream-lowerings:begin -->
+| Fit | Subjects | Stream lowerings in the fit | Per subject | Conditional-objective calls in the fit |
+|---|---:|---:|---:|---:|
+| NaturalGradient | 8 | 8 | 1 | 705 |
+| NaturalGradient, adaptive Gauss-Hermite | 8 | 8 | 1 | 3,436 |
+| Fisher | 8 | 8 | 1 | 846 |
+| Fisher, adaptive Gauss-Hermite | 8 | 8 | 1 | 2,550 |
+| Euclidean | 8 | 8 | 1 | 1,790 |
+| Euclidean, adaptive Gauss-Hermite | 8 | 8 | 1 | 5,223 |
+| Bfgs | 8 | 8 | 1 | 9,278 |
+| Bfgs, adaptive Gauss-Hermite | 8 | 8 | 1 | 14,883 |
+| Lbfgs | 8 | 8 | 1 | 4,031 |
+| Lbfgs, adaptive Gauss-Hermite | 8 | 8 | 1 | 7,122 |
+| Rbfgs | 8 | 8 | 1 | 966 |
+| Rbfgs, adaptive Gauss-Hermite | 8 | 8 | 1 | 3,094 |
+| Rtr | 8 | 8 | 1 | 832 |
+| Rtr, adaptive Gauss-Hermite | 8 | 8 | 1 | 2,744 |
+| JointSimultaneous | 8 | 8 | 1 | 313 |
+| mixture, weights "fixed" | 10 | 650 | 65 | 32,081 |
+| mixture, weights "fit" | 10 | 650 | 65 | 33,765 |
+| occasion fit | 50 | 50 | 1 | not counted |
+| group fit | 48 | 48 | 1 | not counted |
+| group-chain fit | 48 | 48 | 1 | not counted |
+| group-and-occasion fit | 12 | 12 | 1 | not counted |
+<!-- generated:stream-lowerings:end -->
+
+A mixture's metric is a Monte Carlo score: it simulates populations and evaluates each once.
+Their subjects are new subjects, lowered once each for the region that evaluates them, which is
+why those two rows are a whole number of populations and not one.
+
+### Wall time against the commit before
+
+<!-- generated:prepared-population-timing:begin -->
+Baseline `6af003dcd3` against a dirty working tree on `6af003dcd3`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.059 | 0.059 | 1.01x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.094 | 0.090 | 1.05x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.045 | 0.043 | 1.05x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.044 | 0.043 | 1.01x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.064 | 0.064 | 0.99x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.108 | 0.103 | 1.05x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.049 | 0.048 | 1.02x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.106 | 0.103 | 1.03x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.263 | 0.245 | 1.07x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.095 | 0.091 | 1.04x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.086 | 0.086 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.263 | 0.248 | 1.06x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.082 | 0.079 | 1.04x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.100 | 0.095 | 1.05x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.167 | 0.159 | 1.05x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.100 | 0.098 | 1.02x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.096 | 0.094 | 1.02x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.127 | 0.126 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.134 | 0.135 | 0.99x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.119 | 0.120 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.030 | 0.031 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.045 | 0.045 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.026 | 0.026 | 0.98x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.049 | 0.047 | 1.04x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.119 | 0.117 | 1.02x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.042 | 0.041 | 1.01x | identical |
+| fit, two compartments, 16 subjects | nothing | ambient | 0.124 | 0.121 | 1.03x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0.409 | 0.408 | 1.00x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0.110 | 0.110 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | ambient | 0.325 | 0.326 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 1.958 | 1.953 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0.330 | 0.332 | 0.99x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 0.929 | 0.797 | 1.16x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 6.654 | 6.209 | 1.07x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.189 | 1.022 | 1.16x | identical |
+<!-- generated:prepared-population-timing:end -->
+
+![Wall time of fits before and after a run kept its subjects' streams](assets/execution_prepared_population_timing.svg)
+
+How to read it:
+
+- **The 300-subject fit is 1.07x faster on one thread and 1.16x on eight and on every core**,
+  and every fit writes identical output. It gains more on several threads than on one because
+  part of what went was serial: the copy of the population after every accepted step.
+- **The other fits gain up to 1.07x on one thread** and little on several. No row is slower
+  than 0.98x.
+- **The gain is modest because the work removed was**: lowering was a few percent of a fit's
+  samples when this was chosen (section 8). The reason to build it is the columns.
+
+### What this is not yet
+
+- **The columns have no kernel reading them.** That is the lane kernels of stage 3.
+- **A field that is not a number is not a column**: a reset's compartments, an exclusion's
+  reason, an aggregate record's summary statistics, a dose's tags. A reader that needs one reads
+  the record the row came from.
+- **Only the statically lowered kind has columns.** A model that resolves doses at execution
+  keeps whole dose records, and what they become depends on the state.
+
 ## Regenerating
 
 ```sh
@@ -1505,5 +1668,6 @@ just execution-prepared-timing <stage-1-rev>         # section 7: fits before an
 just execution-step-timing <commit-before> <step>    # sections 7 and 8: fits before and after one step
 just execution-carrier-width                         # section 8: the two carriers by width
 just execution-added-code <commit-before>            # section 8: fits a step does not change
+just execution-stream-lowerings                      # section 9: stream lowerings per fit family
 just validation                                      # the shape census, checks, tables and plots
 ```

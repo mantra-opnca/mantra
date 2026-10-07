@@ -835,7 +835,7 @@ fn population_agq_nll_closure_cached(
             )
         })
     };
-    let results = mantra_exec::scope(policy.num_threads, run)?;
+    let results = mantra_engine::prepared::region(&population.subjects, policy.num_threads, run)?;
 
     let total = results.len();
     let (successes, failed) = crate::subject_axis::settle(

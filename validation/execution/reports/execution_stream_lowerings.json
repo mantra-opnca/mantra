@@ -1,0 +1,132 @@
+{
+ "issue": 17,
+ "description": "Event-stream lowerings of one short fit per fit family (2 threads, 3 iterations), as counted and printed by the mantra-fit test fit_lowers_once. The conditional-objective calls are those the telemetry counts (the plain conditional objective and its derivative orders); the occasion and group fitters evaluate through other entry points and report zero.",
+ "rows": [
+  {
+   "family": "NaturalGradient",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 705
+  },
+  {
+   "family": "NaturalGradient, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 3436
+  },
+  {
+   "family": "Fisher",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 846
+  },
+  {
+   "family": "Fisher, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 2550
+  },
+  {
+   "family": "Euclidean",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 1790
+  },
+  {
+   "family": "Euclidean, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 5223
+  },
+  {
+   "family": "Bfgs",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 9278
+  },
+  {
+   "family": "Bfgs, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 14883
+  },
+  {
+   "family": "Lbfgs",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 4031
+  },
+  {
+   "family": "Lbfgs, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 7122
+  },
+  {
+   "family": "Rbfgs",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 966
+  },
+  {
+   "family": "Rbfgs, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 3094
+  },
+  {
+   "family": "Rtr",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 832
+  },
+  {
+   "family": "Rtr, adaptive Gauss-Hermite",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 2744
+  },
+  {
+   "family": "JointSimultaneous",
+   "subjects": 8,
+   "event_stream_lowerings": 8,
+   "conditional_objective_calls": 313
+  },
+  {
+   "family": "mixture, weights \"fixed\"",
+   "subjects": 10,
+   "event_stream_lowerings": 650,
+   "conditional_objective_calls": 32081
+  },
+  {
+   "family": "mixture, weights \"fit\"",
+   "subjects": 10,
+   "event_stream_lowerings": 650,
+   "conditional_objective_calls": 33765
+  },
+  {
+   "family": "occasion fit",
+   "subjects": 50,
+   "event_stream_lowerings": 50,
+   "conditional_objective_calls": 0
+  },
+  {
+   "family": "group fit",
+   "subjects": 48,
+   "event_stream_lowerings": 48,
+   "conditional_objective_calls": 0
+  },
+  {
+   "family": "group-chain fit",
+   "subjects": 48,
+   "event_stream_lowerings": 48,
+   "conditional_objective_calls": 0
+  },
+  {
+   "family": "group-and-occasion fit",
+   "subjects": 12,
+   "event_stream_lowerings": 12,
+   "conditional_objective_calls": 0
+  }
+ ]
+}

@@ -884,7 +884,7 @@ pub fn conditional_gauss_newton_decomposition(
 ) -> Result<InformationDecomposition> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         conditional_gauss_newton_in_region(model, population, policy, step, RecordMatrices::Report)
     })?
     .map(weighted_jacobian_report)
@@ -926,11 +926,19 @@ pub fn conditional_gauss_newton(
     step: f64,
 ) -> Result<InformationMatrix> {
     // One region, as the decomposition opens.
-    Ok(mantra_exec::scope(policy.num_threads, || {
-        conditional_gauss_newton_in_region(model, population, policy, step, RecordMatrices::Skip)
-    })??
-    .0
-    .information)
+    Ok(
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+            conditional_gauss_newton_in_region(
+                model,
+                population,
+                policy,
+                step,
+                RecordMatrices::Skip,
+            )
+        })??
+        .0
+        .information,
+    )
 }
 
 /// [`conditional_gauss_newton_decomposition`] linearized at caller-supplied conditional modes
@@ -2394,7 +2402,7 @@ pub fn information_decomposition(
 ) -> Result<InformationDecomposition> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_exec::scope(policy.num_threads, || {
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         information_decomposition_in_region(kind, model, population, policy, step)
     })?
 }

@@ -787,7 +787,7 @@ fn run(
     let execute = || -> Vec<Result<RealisationResult>> {
         mantra_exec::map(mantra_exec::Axis::Subject, &tasks, evaluate)
     };
-    let outcomes = mantra_exec::scope(policy.num_threads, execute)?;
+    let outcomes = crate::prepared::region(&population.subjects, policy.num_threads, execute)?;
 
     let mut results = Vec::new();
     let mut failures = Vec::new();

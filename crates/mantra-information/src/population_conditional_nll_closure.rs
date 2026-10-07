@@ -2426,7 +2426,8 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
             },
         )
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
     assemble_population_laplace_adjoint_gradient(
         model, population, &names, theta_dim, policy, results,
     )
@@ -2553,7 +2554,13 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
             (p_idx, subject_id, result)
         })
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results = mantra_engine::prepared::region_over(
+        populations
+            .iter()
+            .map(|population| population.subjects.as_slice()),
+        policy.num_threads,
+        evaluate_all,
+    )?;
 
     // Rayon's indexed `collect` preserves input order, so this is a plain partition by
     // population index, not a resort -- it reproduces exactly what calling the single-population

@@ -482,7 +482,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
             )
         })
     };
-    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
+    let results = crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();
