@@ -1890,34 +1890,9 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     };
     let table = model.kernel.route_table();
     let lowered = if absorption.is_some() {
-        crate::telemetry::record_event_stream_lowering();
-        // Absorption histories consume the unified dose record directly; series events carry no
-        // state action and are consumed by occasion rules, exactly as in lowered execution.
-        let nominal = mantra_data::SubjectEvents {
-            subject: subject.subject.clone(),
-            events: subject
-                .events
-                .iter()
-                .filter(|record| {
-                    !matches!(
-                        record.event,
-                        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
-                    )
-                })
-                .cloned()
-                .collect(),
-        };
-        // A route set that also declares an intravenous route (issue #259) sends those doses to
-        // the central compartment as state actions, not into the absorption history: lower them
-        // now, unless the plan resolves doses at execution, in which case the scheduler resolves
-        // them against their own route's sources.
-        if table.iv.is_some() && !crate::dose_events::resolves_doses_at_execution(model) {
-            mantra_data::lower_doses_where(&nominal, |administration| {
-                administration == DoseAdministration::Iv
-            })?
-        } else {
-            nominal
-        }
+        // Absorption histories consume the unified dose record directly; a route set's
+        // intravenous doses go to the central compartment as state actions (issue #259).
+        crate::dose_events::absorption_history_events(model, subject, table.iv.is_some())?
     } else {
         // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
         crate::dose_events::events_for_execution(model, subject)?

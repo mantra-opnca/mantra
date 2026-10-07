@@ -5076,8 +5076,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    crate::telemetry::record_event_stream_lowering();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let lowered = crate::dose_events::lowered_events(subject)?;
 
     let events = &lowered.events;
     let mut i = 0usize;
@@ -5483,8 +5482,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
     crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_adjoint")?;
-    crate::telemetry::record_event_stream_lowering();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let lowered = crate::dose_events::lowered_events(subject)?;
     let lags = model
         .uses_observed_lag()
         .then(|| crate::observed_lag::observed_lags(model, subject))
@@ -5772,8 +5770,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // `(time, amount)` history below, alongside the event loop that already walks every record.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
 
-    crate::telemetry::record_event_stream_lowering();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let lowered = crate::dose_events::lowered_events(subject)?;
     let events = &lowered.events;
 
     // issue #129 round 2: a subject's events may freely interleave observation-like records with

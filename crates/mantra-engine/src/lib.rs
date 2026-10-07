@@ -4330,12 +4330,7 @@ fn simulate_subject_forward<T: DualNumber>(
     let mut predictions = Vec::new();
     // A model with `dose_values` keeps each unified dose at its nominal time and resolves it from
     // the pre-dose amounts (issue #99); every other model is lowered statically as before.
-    crate::telemetry::record_event_stream_lowering();
-    let events = if dose_events::resolves_doses_at_execution(model) {
-        mantra_data::nominal_events_for_execution(subject)
-    } else {
-        mantra_data::lower_doses_for_execution(subject)?
-    };
+    let events = dose_events::events_for_execution(model, subject)?;
     let mut scheduler = dose_events::EventScheduler::new(model, &events, dose_context)?;
     let mut cl = cl;
     let mut v = v;

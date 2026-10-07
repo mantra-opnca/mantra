@@ -80,7 +80,7 @@ pub(crate) fn discontinuities(
     model: &ExecutableModelPlan,
     scenario: &SubjectEvents,
 ) -> Result<Vec<f64>> {
-    let lowered = mantra_data::lower_doses_for_execution(scenario)?;
+    let lowered = crate::dose_events::lowered_events(scenario)?;
     let mut times: Vec<f64> = lowered
         .events
         .iter()

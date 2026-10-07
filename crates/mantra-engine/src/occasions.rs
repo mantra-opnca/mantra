@@ -12,8 +12,8 @@
 //! analytically rather than estimating them.
 
 use mantra_data::{
-    lower_doses_for_execution, series_event_counts, DeclaredValueType, DoseAdministration,
-    EventDeclarations, EventKind, EventRecord, SegmentedPopulation, SeriesValue, SubjectEvents,
+    series_event_counts, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+    EventRecord, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
 use mantra_model::{
     ExecutableModelPlan, OccasionKey, OccasionMissingValue, OccasionRule, OccasionSharing,
@@ -980,8 +980,7 @@ pub fn lower_for_execution(
         .zip(schedule.record_group.iter())
         .map(|(record, &group)| (record.source_row, group))
         .collect();
-    crate::telemetry::record_event_stream_lowering();
-    let lowered = lower_doses_for_execution(subject)?;
+    let lowered = crate::dose_events::lowered_events(subject)?;
     let mut events = Vec::with_capacity(lowered.events.len());
     let mut record_group = Vec::with_capacity(lowered.events.len());
     let mut active: Option<usize> = None;

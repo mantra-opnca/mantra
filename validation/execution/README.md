@@ -610,9 +610,17 @@ where a lane or device implementation of that operation attaches:
   (`perturbed_plans::half_logdet_central_differences`): six sites in the four joint-Laplace
   closures; how the log-determinant is evaluated on a perturbed plan is the one argument.
 
+- **A subject's execution stream** (`mantra-engine/src/dose_events.rs`). Every kernel builds the
+  stream it executes through one of three functions there: the model's stream (nominal records
+  when doses are resolved at execution, lowered boundary actions otherwise), the statically
+  lowered stream, and the absorption-history stream of the kernels that consume doses whole. Nine
+  kernel sites lowered the stream themselves, one of them an inline copy of the model's stream and
+  one a hand-built absorption stream; they now call these. A prepared or batched stream replaces
+  these three functions, not the kernels.
+
 Not consolidated yet: the conditional-mode evaluation paths of `mantra-engine` keep their own
-subject loops (they return structured failure records, not errors), and about 38 call sites
-across the kernels each lower a subject's event stream and build their own scheduler.
+subject loops (they return structured failure records, not errors), and each kernel still builds
+its own scheduler over the stream it is handed.
 
 | Property | Where it is tested | Control |
 |---|---|---|

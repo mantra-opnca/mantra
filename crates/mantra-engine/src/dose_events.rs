@@ -277,17 +277,64 @@ pub(crate) fn resolves_doses_at_execution(model: &ExecutableModelPlan) -> bool {
     model.resolves_doses_at_execution()
 }
 
+// Every kernel builds the stream it executes through one of the three functions below, so the
+// construction of a subject's execution stream has one home (issue #17): what a prepared or
+// batched stream replaces is these functions, not the kernels' own lowering.
+
 /// The subject's execution stream: nominal records (doses kept whole) when the model resolves
 /// doses at execution time, statically lowered boundary actions otherwise.
 pub(crate) fn events_for_execution(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<SubjectEvents> {
-    crate::telemetry::record_event_stream_lowering();
     if resolves_doses_at_execution(model) {
+        crate::telemetry::record_event_stream_lowering();
         Ok(mantra_data::nominal_events_for_execution(subject))
     } else {
-        mantra_data::lower_doses_for_execution(subject)
+        lowered_events(subject)
+    }
+}
+
+/// The subject's statically lowered stream, whatever the model declares: every unified dose
+/// becomes its boundary actions. For the paths that reject or never meet execution-resolved
+/// doses, and for readers that only need where the stream's boundaries are.
+pub(crate) fn lowered_events(subject: &SubjectEvents) -> Result<SubjectEvents> {
+    crate::telemetry::record_event_stream_lowering();
+    mantra_data::lower_doses_for_execution(subject)
+}
+
+/// The stream of a kernel that consumes doses as an absorption history: the unified dose records
+/// stay whole, in the subject's own record order, and only declared-value records are dropped
+/// (occasion rules consume series events, exactly as in lowered execution). With `lower_iv`, the
+/// intravenous doses of a route set (issue #259) are lowered to state actions on the central
+/// compartment instead of entering the history, unless the plan resolves doses at execution, in
+/// which case the scheduler resolves them against their own route's sources.
+pub(crate) fn absorption_history_events(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    lower_iv: bool,
+) -> Result<SubjectEvents> {
+    crate::telemetry::record_event_stream_lowering();
+    let nominal = SubjectEvents {
+        subject: subject.subject.clone(),
+        events: subject
+            .events
+            .iter()
+            .filter(|record| {
+                !matches!(
+                    record.event,
+                    EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+                )
+            })
+            .cloned()
+            .collect(),
+    };
+    if lower_iv && !resolves_doses_at_execution(model) {
+        mantra_data::lower_doses_where(&nominal, |administration| {
+            administration == mantra_data::DoseAdministration::Iv
+        })
+    } else {
+        Ok(nominal)
     }
 }
 
