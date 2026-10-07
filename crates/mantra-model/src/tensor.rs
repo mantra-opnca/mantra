@@ -653,37 +653,60 @@ impl LeibnizPlan {
     }
 }
 
-type PlanCache = Vec<(LeibnizPlanKey, Rc<LeibnizPlan>)>;
+/// How many distinct plans of one kind a thread keeps. One `generic_ode` solve alternates
+/// between a handful of operand-grading combinations (graded x graded, graded x dense literal,
+/// and each at two orders), so the single-slot cache the index lists use would thrash here; a
+/// scan over a few entries compares small keys, never hashes.
+const PLAN_MEMO_CAPACITY: usize = 8;
 
-/// How many distinct plans a thread keeps. One `generic_ode` solve alternates between a handful
-/// of operand-grading combinations (graded x graded, graded x dense literal, and each at two
-/// orders), so the single-slot cache the index lists use would thrash here; an exhaustive
-/// most-recently-used scan over a few entries compares small keys, never hashes.
-const PLAN_CACHE_CAPACITY: usize = 8;
+/// The plans of one kind a thread has built, least recently used evicted. The one memo every
+/// plan kind goes through. A hit stamps the entry and moves nothing: a product asks for its
+/// order-4 and its order-3 plan in turn, so a memo that reordered its entries on a hit would
+/// shift them on every product.
+struct PlanMemo<K, P> {
+    clock: u64,
+    entries: Vec<(K, u64, Rc<P>)>,
+}
+
+impl<K: PartialEq + Copy, P> PlanMemo<K, P> {
+    const fn new() -> Self {
+        PlanMemo {
+            clock: 0,
+            entries: Vec::new(),
+        }
+    }
+
+    fn get(&mut self, key: K, build: impl FnOnce(K) -> P) -> Rc<P> {
+        self.clock += 1;
+        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.0 == key) {
+            entry.1 = self.clock;
+            return entry.2.clone();
+        }
+        let plan = Rc::new(build(key));
+        if self.entries.len() == PLAN_MEMO_CAPACITY {
+            let oldest = (0..self.entries.len())
+                .min_by_key(|&position| self.entries[position].1)
+                .expect("a full memo holds entries");
+            self.entries.swap_remove(oldest);
+        }
+        self.entries.push((key, self.clock, plan.clone()));
+        plan
+    }
+}
 
 thread_local! {
-    static PLAN_CACHE: RefCell<PlanCache> = const { RefCell::new(Vec::new()) };
+    static LEIBNIZ_MEMO: RefCell<PlanMemo<LeibnizPlanKey, LeibnizPlan>> =
+        const { RefCell::new(PlanMemo::new()) };
+    static COMPOSE_MEMO: RefCell<PlanMemo<ComposePlanKey, ComposePlan>> =
+        const { RefCell::new(PlanMemo::new()) };
+    static SUM_MEMO: RefCell<PlanMemo<SumPlanKey, SumPlan>> =
+        const { RefCell::new(PlanMemo::new()) };
 }
 
 /// The memoized [`LeibnizPlan`] for `key`, built on first use. Per-thread, so it cannot affect
 /// cross-thread bitwise invariance.
 pub fn leibniz_plan(key: LeibnizPlanKey) -> Rc<LeibnizPlan> {
-    PLAN_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if let Some(position) = cache.iter().position(|(k, _)| *k == key) {
-            if position != 0 {
-                let entry = cache.remove(position);
-                cache.insert(0, entry);
-            }
-            return cache[0].1.clone();
-        }
-        let plan = Rc::new(LeibnizPlan::build(key));
-        if cache.len() == PLAN_CACHE_CAPACITY {
-            cache.pop();
-        }
-        cache.insert(0, (key, plan.clone()));
-        plan
-    })
+    LEIBNIZ_MEMO.with(|memo| memo.borrow_mut().get(key, LeibnizPlan::build))
 }
 
 /// The identity of one [`ComposePlan`]: a scalar composition reads and writes the retained
@@ -732,30 +755,9 @@ impl ComposePlan {
     }
 }
 
-type ComposeCache = Vec<(ComposePlanKey, Rc<ComposePlan>)>;
-
-thread_local! {
-    static COMPOSE_CACHE: RefCell<ComposeCache> = const { RefCell::new(Vec::new()) };
-}
-
-/// The memoized [`ComposePlan`] for `key` (same most-recently-used scan as [`leibniz_plan`]).
+/// The memoized [`ComposePlan`] for `key` (the memo of [`leibniz_plan`]).
 pub fn compose_plan(key: ComposePlanKey) -> Rc<ComposePlan> {
-    COMPOSE_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if let Some(position) = cache.iter().position(|(k, _)| *k == key) {
-            if position != 0 {
-                let entry = cache.remove(position);
-                cache.insert(0, entry);
-            }
-            return cache[0].1.clone();
-        }
-        let plan = Rc::new(ComposePlan::build(key));
-        if cache.len() == PLAN_CACHE_CAPACITY {
-            cache.pop();
-        }
-        cache.insert(0, (key, plan.clone()));
-        plan
-    })
+    COMPOSE_MEMO.with(|memo| memo.borrow_mut().get(key, ComposePlan::build))
 }
 
 /// The identity of one [`SumPlan`]: the gradings of the two tensors a sum or difference reads
@@ -807,30 +809,9 @@ impl SumPlan {
     }
 }
 
-type SumCache = Vec<(SumPlanKey, Rc<SumPlan>)>;
-
-thread_local! {
-    static SUM_CACHE: RefCell<SumCache> = const { RefCell::new(Vec::new()) };
-}
-
-/// The memoized [`SumPlan`] for `key` (same most-recently-used scan as [`leibniz_plan`]).
+/// The memoized [`SumPlan`] for `key` (the memo of [`leibniz_plan`]).
 pub fn sum_plan(key: SumPlanKey) -> Rc<SumPlan> {
-    SUM_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if let Some(position) = cache.iter().position(|(k, _)| *k == key) {
-            if position != 0 {
-                let entry = cache.remove(position);
-                cache.insert(0, entry);
-            }
-            return cache[0].1.clone();
-        }
-        let plan = Rc::new(SumPlan::build(key));
-        if cache.len() == PLAN_CACHE_CAPACITY {
-            cache.pop();
-        }
-        cache.insert(0, (key, plan.clone()));
-        plan
-    })
+    SUM_MEMO.with(|memo| memo.borrow_mut().get(key, SumPlan::build))
 }
 
 /// `left[i] <- op(left[i], right[i])` for every index `i` that `result` retains, over the packed
@@ -1247,6 +1228,34 @@ impl IndexMut<[usize; 4]> for Tensor4 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A repeated key is served by the plan built for it, and a full memo gives up the key used
+    /// longest ago. Key 0 is the first inserted and then the most recently used, so a memo that
+    /// evicted in insertion order would rebuild it.
+    #[test]
+    fn a_plan_memo_builds_once_per_key_and_evicts_the_least_recently_used() {
+        let mut memo: PlanMemo<usize, usize> = PlanMemo::new();
+        let builds = std::cell::Cell::new(0);
+        let mut get = |key: usize| {
+            memo.get(key, |key| {
+                builds.set(builds.get() + 1);
+                key * 10
+            })
+        };
+        let first: Vec<_> = (0..PLAN_MEMO_CAPACITY).map(&mut get).collect();
+        for (key, plan) in first.iter().enumerate() {
+            assert_eq!(**plan, key * 10);
+            assert!(Rc::ptr_eq(plan, &get(key)));
+        }
+        assert_eq!(builds.get(), PLAN_MEMO_CAPACITY);
+        get(0);
+        get(100);
+        assert_eq!(builds.get(), PLAN_MEMO_CAPACITY + 1);
+        assert!(Rc::ptr_eq(&first[0], &get(0)));
+        assert_eq!(builds.get(), PLAN_MEMO_CAPACITY + 1);
+        assert!(!Rc::ptr_eq(&first[1], &get(1)));
+        assert_eq!(builds.get(), PLAN_MEMO_CAPACITY + 2);
+    }
 
     #[test]
     fn tensor2_round_trips_distinct_values() {

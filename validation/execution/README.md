@@ -707,7 +707,7 @@ per entry.
 
 - **What changed.** The offsets of one (dimension, order, left grading, right grading, result
   grading) combination are computed once per thread and replayed (`SumPlan` in
-  `mantra-model/src/tensor.rs`, cached like the product plan beside it). The same entries are
+  `mantra-model/src/tensor.rs`, memoized like the product plan beside it). The same entries are
   combined by the same operation, so the result is the same to the bit.
 - **One body.** `add_owned` and `subtract_owned` were two copies of the same four-branch
   function. Both now call `combine_owned`, which hands each tensor pair to
@@ -716,7 +716,14 @@ per entry.
 - **This contradicts a note in the code only in appearance.** `Grading::offset` records that a
   lookup table inside the index resolution was tried and regressed. A plan does not make the
   resolution cheaper; it removes the calls.
-- **What it gained**, against the commit before it and with identical outputs (table below): the
+- **One memo for every plan kind.** The product, composition and sum plans each kept their own
+  copy of a most-recently-used list that moved the entry it found to the front. A product asks
+  for its order-4 plan and then its order-3 plan, so every product shifted the list twice. The
+  three now share one memo (`PlanMemo`) that stamps the entry it finds and moves nothing, and
+  evicts the least recently used. Timed on one thread against the commit before, outputs
+  identical: 4% on the 48-subject fit, 5% on the 60-subject covariate fit, 2 to 4% on the
+  300-subject fit.
+- **What the sum plan gained**, against the commit before it and with identical outputs (table below): the
   300-subject fit is 1.37x faster on one thread and 1.23x to 1.25x on eight threads and on every
   core; fits of 48 to 60 subjects gain 1.14x to 1.20x on one thread; the occasion fits do not
   move, because their time is not in these sums. In the table of section 3, taken after the
@@ -725,6 +732,7 @@ per entry.
 | Property | Where it is tested | Control |
 |---|---|---|
 | A sum and a difference of two duals equal the per-index reference bit for bit, for every pair of gradings a solve produces (same, graded with dense, dense with graded) | `mantra-model`: `planned_products_are_bitwise_identical_to_the_indexed_leibniz_sum` | reading either operand at the result's offset instead of its own fails the mixed pairs |
+| The memo builds a plan once per key, serves the same plan on a repeat, and evicts the key used longest ago | `mantra-model`: `a_plan_memo_builds_once_per_key_and_evicts_the_least_recently_used` | the first key inserted is the most recently used when the memo fills: eviction in insertion order rebuilds it |
 
 <!-- generated:jet-sum-timing:begin -->
 Baseline `27c9e5af36` against a dirty working tree on `27c9e5af36`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
