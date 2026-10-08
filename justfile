@@ -187,6 +187,16 @@ execution-lane-pass:
     cargo run -q --release -p mantra-engine --example execution_lane_pass
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #17 stage 5: the measurement behind the decision to build `generic_ode` in lanes or not, on
+# the scalar steppers and eight fixtures: the repository's Rosenbrock stepper against the shipped
+# default at the same accuracy, the step attempts each lane would make (the nodes of one subject's
+# quadrature grid, and subjects), one shared step sequence on the production stage code, and the
+# compiled right-hand side walked in lanes. Writes validation/execution/reports/ode_gate.json. On
+# demand (~8 min built); needs an otherwise idle machine.
+execution-ode-gate:
+    cargo run -q --release -p mantra-fit --example execution_ode_gate
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 # Issue #17 stage 3: the fits of `execution-prepared-timing` and of two seeded pooled-design
 # cohorts with no lanes and with `--lanes` 2, 4 and 8, at one and eight threads, interleaved, with
 # the outputs compared and each fit's own record of how many passes were taken in lanes; then a

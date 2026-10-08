@@ -640,5 +640,9 @@ pub fn branch_on<T: JetAlgebra>(
     }
 }
 
+pub(crate) mod tape;
+
+#[cfg(test)]
+mod tape_tests;
 #[cfg(test)]
 mod tests;

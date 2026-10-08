@@ -62,6 +62,7 @@ mod shared_block_solver;
 pub mod shrink_to_prior_mean;
 pub mod simulate;
 mod staged_absorption;
+pub mod step_trace;
 pub mod structural_marginalization;
 pub mod summary_statistics;
 pub mod telemetry;

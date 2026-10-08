@@ -543,6 +543,7 @@ where
             physical_stride,
             physical_count,
         )?;
+        let err_norm = crate::step_trace::error_norm(err_norm);
 
         // Standard I-controller step-size update (Hairer & Wanner II.4), safety-factored and
         // clamped so one lucky/unlucky error estimate can't swing the next attempt by more than
@@ -630,6 +631,7 @@ where
     // Initial step-size guess: aim directly at the stop time, letting the controller shrink it on
     // the first rejection. Reasonable for a research spike's short, event-delimited segments.
     let mut dt_guess = t_stop - base_time;
+    let mut covered = crate::step_trace::is_tracing().then(Vec::new);
 
     while t < t_stop {
         accepted_steps += 1;
@@ -668,9 +670,23 @@ where
                 step.interpolate(target)
             };
             results.push(value);
+            if let Some(covered) = covered.as_mut() {
+                covered.push(accepted_steps + rejected_attempts);
+            }
             next_idx += 1;
         }
         y = step.y_end;
+    }
+
+    if let Some(attempts_at_target) = covered {
+        crate::step_trace::record(crate::step_trace::RunTrace {
+            order: solve_order,
+            base_time,
+            targets: targets.to_vec(),
+            attempts_at_target,
+            accepted: accepted_steps,
+            rejected: rejected_attempts,
+        });
     }
 
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;

@@ -471,6 +471,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
             });
         }
         let (y_new, stages, err_norm) = rodas4_jet_stages(rhs, y, dt, rtol, atol)?;
+        let err_norm = crate::step_trace::error_norm(err_norm);
 
         let safety = 0.9;
         let fac = if err_norm == 0.0 {
@@ -551,6 +552,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     let mut accepted_steps: u64 = 0;
     let mut rejected_attempts: u64 = 0;
     let mut dt_guess = t_stop - base_time;
+    let mut covered = crate::step_trace::is_tracing().then(Vec::new);
 
     while t < t_stop {
         accepted_steps += 1;
@@ -586,9 +588,23 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
                 step.interpolate(target)
             };
             results.push(value);
+            if let Some(covered) = covered.as_mut() {
+                covered.push(accepted_steps + rejected_attempts);
+            }
             next_idx += 1;
         }
         y = step.y_end;
+    }
+
+    if let Some(attempts_at_target) = covered {
+        crate::step_trace::record(crate::step_trace::RunTrace {
+            order: solve_order,
+            base_time,
+            targets: targets.to_vec(),
+            attempts_at_target,
+            accepted: accepted_steps,
+            rejected: rejected_attempts,
+        });
     }
 
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;

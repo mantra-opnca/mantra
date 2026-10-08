@@ -9084,6 +9084,71 @@ matrix_exponential_values family instead (see issue #37)"
         )
     }
 
+    /// Whether every op of a `generic_ode` tape has a lane form ([`Self::ode_tape_forward_in_lanes`]):
+    /// arithmetic, `exp`, `log` and a data-conditioned `select`. `false` for any other component kind.
+    pub fn ode_tape_has_a_lane_form(&self) -> bool {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => {
+                kernel.tape.ops.iter().all(lanes::tape::has_a_lane_form)
+            }
+            _ => false,
+        }
+    }
+
+    /// The slot of a `generic_ode` tape's scratch buffer that holds each compartment's derivative,
+    /// in compartment order. `None` for any other component kind.
+    pub fn ode_tape_output_slots(&self) -> Option<&[usize]> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => Some(&kernel.tape.output_slot),
+            _ => None,
+        }
+    }
+
+    /// [`Self::ode_tape_forward_indexed`] over a carrier of several lanes (issue #17, stage 5): each
+    /// lane of every slot is what the scalar walk writes there for that lane's leaves, bit for bit.
+    ///
+    /// The scalar walk stops at an op that is not finite or is outside its domain. A lane walk
+    /// cannot stop for one lane, so it carries on and returns the lanes that met no such op; a lane
+    /// left out holds no meaning, and the caller replays it through the scalar walk for its error.
+    /// A `select` runs the branch every lane takes, or both where lanes disagree, and an op in a
+    /// branch a lane did not take never counts against that lane. A tape with an op that has no
+    /// lane form ([`Self::ode_tape_has_a_lane_form`]) is an explicit `Unsupported`.
+    pub fn ode_tape_forward_in_lanes<T: lanes::JetAlgebra>(
+        &self,
+        fixed: &[T],
+        random: &[T],
+        state: &[T],
+        scratch: &mut Vec<T>,
+    ) -> Result<lanes::MaskOf<T>> {
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(MantraError::Unsupported(
+                "ode_tape_forward_in_lanes requires a generic_ode component".into(),
+            ));
+        };
+        let dimension = fixed
+            .first()
+            .or_else(|| random.first())
+            .or_else(|| state.first())
+            .map_or(0, lanes::JetAlgebra::dimension);
+        let op_count = kernel.tape.ops.len();
+        if scratch.len() != op_count {
+            *scratch = vec![<T as lanes::JetAlgebra>::constant(0.0, dimension); op_count];
+        }
+        lanes::tape::execute(
+            &kernel.tape.ops,
+            &kernel.tape.select_branch_starts,
+            0..op_count,
+            None,
+            dimension,
+            lanes::tape::Leaves {
+                fixed,
+                random,
+                state,
+            },
+            scratch,
+        )
+    }
+
     /// Reads compartment `compartment_index`'s derivative out of a `scratch` buffer already
     /// populated by `ode_tape_forward`.
     pub fn ode_tape_compartment<'a, T: DualNumber>(

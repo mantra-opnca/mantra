@@ -59,6 +59,9 @@ validation/execution/assets/. A report that has not been produced yet renders as
                                        function and through lane passes of 2, 4 and 8 lanes)
   execution_lane_fits.json             `just execution-lane-fits` (fits with no lanes and with
                                        `--lanes` 2, 4 and 8, outputs compared)
+  ode_gate.json                        `just execution-ode-gate` (the scalar steppers behind the
+                                       stage-5 decision: the Rosenbrock stepper against the
+                                       default, step attempts by lane, lockstep, the tape in lanes)
   execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
                                        change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -1149,6 +1152,247 @@ def lane_sweep(report, assets, lane_counts, ratio, in_lanes):
     ])
 
 
+# --- stage 5: the ODE gate --------------------------------------------------------------------
+
+ODE_ORDERS = [("value", "Value"), ("first", "First order"), ("second", "Second order"),
+              ("fourth", "Fourth order")]
+ODE_WAITS = [("waiting_at_every_record", "every record"), ("waiting_at_every_run", "every run"),
+             ("waiting_at_the_end", "the end only")]
+
+
+def ode_gate_blocks(report, assets):
+    """The stage-5 measurement laid against the thresholds the plan fixed before it."""
+    names = ["ode-gate-fixtures", "ode-gate-precondition", "ode-gate-utilisation",
+             "ode-gate-lockstep", "ode-gate-tape", "ode-gate-rule"]
+    if report is None:
+        return {name: NOT_MEASURED.format(recipe="just execution-ode-gate") for name in names}
+    limits = report["thresholds"]
+    fixtures = report["fixtures"]
+    lane_counts = [row["lanes"] for row in fixtures[0]["random_effect_lanes"]]
+    ratio = lambda value: "n/a" if value is None else f"{value:.2f}x"
+    share = lambda value: "n/a" if value is None else f"{value:.2f}"
+    small = lambda value: "n/a" if value is None else f"{value:.1e}"
+
+    for fixture in fixtures:
+        label = f"`{fixture['fixture']}`"
+        for key in ("random_effect_lanes", "subject_lanes"):
+            if [row["lanes"] for row in fixture[key]] != lane_counts:
+                fail(f"{label}: {key} is not at lane counts {lane_counts}")
+        for row in fixture["random_effect_lanes"]:
+            if row["lockstep"]["groups_that_left_step"]:
+                fail(f"{label}: a lockstep group of one subject's nodes left step")
+            if row["lockstep"]["groups_not_on_one_schedule"]:
+                fail(f"{label}: the nodes of one subject are not on one schedule")
+        tape = fixture["tape"]
+        for order, _ in ODE_ORDERS:
+            for cell in (tape.get(order) or []) if tape.get("lane_form") else []:
+                if not cell["identical"]:
+                    fail(f"{label}: the lane walk of the tape at {order} order, {cell['lanes']} "
+                         "lanes, does not hold the scalar walk's bits")
+
+    described = table(
+        ["Fixture", "From", "Subjects", "Records", "Compartments", "Random effects",
+         "Joint width", "Tape has a lane form", "Step attempts, first subject (value / second-order jet)"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---", "---:"],
+        [[f["fixture"], f"`{f['source']}`" if "/" in f["source"] else f["source"], f["subjects"],
+          f["records"], f["compartments"], f["random_effects"],
+          f["tape"].get("joint_width", "n/a"), "yes" if f["tape"].get("lane_form") else "no",
+          f"{f['first_subject_attempts']['value']} / {f['first_subject_attempts']['second_order_jet']}"]
+         for f in fixtures])
+
+    # The precondition, per fixture and order.
+    def precondition(fixture, order):
+        return next(cell for cell in fixture["precondition"] if cell["order"] == order)
+
+    def holds(cell):
+        return cell.get("matched_ratio") is not None and cell["matched_ratio"] <= limits["precondition_ratio"]
+
+    rows = []
+    for fixture in fixtures:
+        for order, title in ODE_ORDERS:
+            cell = precondition(fixture, order)
+            default = cell["default"]
+            at = cell["matched_rtol"]
+            rung = next((r for r in cell["rosenbrock"] if r["rtol"] == at), None)
+            milliseconds = lambda seconds: "n/a" if seconds is None else f"{seconds * 1e3:.2f}"
+            if default["failure"]:
+                reference, within = "n/a", "not measured: the default did not finish"
+            elif cell["reference"] is None:
+                reference, within = "no stepper finished a tight solve", "not measured"
+            else:
+                reference = f"{cell['reference']} at {cell['reference_rtol']:.0e}"
+                within = "yes" if holds(cell) else "no"
+            rows.append([
+                fixture["fixture"], title, reference,
+                "one tight solve only" if cell["reference"] and cell["reference_floor"] is None
+                else small(cell["reference_floor"]),
+                "did not finish" if default["failure"] else milliseconds(default["median_seconds"]),
+                small(default["error"]),
+                ("n/a" if cell["reference"] is None or default["failure"] else "none on the ladder")
+                if rung is None else f"{at:.0e}",
+                "n/a" if rung is None else milliseconds(rung["median_seconds"]),
+                ratio(cell["matched_ratio"]), ratio(cell["same_tolerance_ratio"]), within])
+    precondition_table = table(
+        ["Fixture", "Pass", "Reference", "Tight solves apart", "Default (ms)", "Default error",
+         "Rosenbrock tolerance of that accuracy", "Rosenbrock there (ms)",
+         "Rosenbrock / default, same accuracy", "Rosenbrock / default, same tolerance",
+         f"Within {limits['precondition_ratio']}x"],
+        ["---", "---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---"], rows)
+    held = {order: sum(holds(precondition(f, order)) for f in fixtures) for order, _ in ODE_ORDERS}
+    unmeasured = {order: sum(precondition(f, order).get("matched_ratio") is None for f in fixtures)
+                  for order, _ in ODE_ORDERS}
+
+    # Utilisation.
+    def lanes_of(fixture, key, lanes):
+        return next(row for row in fixture[key] if row["lanes"] == lanes)
+
+    utilisation = table(
+        ["Fixture", "Lanes"]
+        + [f"Nodes of one subject, waiting at {name}" for _, name in ODE_WAITS]
+        + [f"Subjects, waiting at {name}" for _, name in ODE_WAITS],
+        ["---", "---:"] + ["---:"] * 6,
+        [[f["fixture"], lanes]
+         + [share(lanes_of(f, "random_effect_lanes", lanes)["utilisation"][key]) for key, _ in ODE_WAITS]
+         + [share(lanes_of(f, "subject_lanes", lanes)["utilisation"][key]) for key, _ in ODE_WAITS]
+         for f in fixtures for lanes in lane_counts])
+
+    def waste(row, key):
+        lock = row["lockstep"]
+        if lock[key] is None:
+            return "not on one schedule" if lock["groups_not_on_one_schedule"] else "n/a"
+        return ratio(lock[key])
+
+    lockstep = table(
+        ["Fixture", "Lanes", "Nodes of one subject: stacked norm", "Nodes: largest norm",
+         "Subjects: stacked norm", "Subjects: largest norm"],
+        ["---", "---:", "---:", "---:", "---:", "---:"],
+        [[f["fixture"], lanes]
+         + [waste(lanes_of(f, key, lanes), norm)
+            for key in ("random_effect_lanes", "subject_lanes")
+            for norm in ("waste_stacked_norm", "waste_largest_norm")]
+         for f in fixtures for lanes in lane_counts])
+
+    def sigma(fixture, order, lanes):
+        cells = fixture["tape"].get(order) if fixture["tape"].get("lane_form") else None
+        if not cells:
+            return None
+        return next(cell["speedup"] for cell in cells if cell["lanes"] == lanes)
+
+    tape = table(
+        ["Fixture", "Joint width"]
+        + [f"{title}, {lanes} lanes" for _, title in ODE_ORDERS for lanes in lane_counts],
+        ["---", "---:"] + ["---:"] * (len(ODE_ORDERS) * len(lane_counts)),
+        [[f["fixture"], f["tape"].get("joint_width", "n/a")]
+         + [ratio(sigma(f, order, lanes)) for order, _ in ODE_ORDERS for lanes in lane_counts]
+         for f in fixtures])
+
+    # The rule: per order and lane count, over the fixtures.
+    def used(fixture, lanes, wait="waiting_at_every_record"):
+        return lanes_of(fixture, "random_effect_lanes", lanes)["utilisation"][wait]
+
+    def product(fixture, order, lanes):
+        s, u = sigma(fixture, order, lanes), used(fixture, lanes)
+        return None if s is None or u is None else s * u
+
+    def median(values):
+        values = sorted(values)
+        return values[len(values) // 2] if len(values) % 2 else (
+            values[len(values) // 2 - 1] + values[len(values) // 2]) / 2
+
+    needed = limits["share_of_fixtures"] * len(fixtures)
+    rule_rows, go = [], []
+    for order, title in ODE_ORDERS:
+        for lanes in lane_counts:
+            shares = [used(f, lanes) for f in fixtures if used(f, lanes) is not None]
+            products = [product(f, order, lanes) for f in fixtures]
+            enough = sum(p is not None and p >= limits["speedup_times_utilisation_floor"]
+                         for p in products)
+            # What a lane pass would be against the scalar default: its gain over the scalar
+            # Rosenbrock stepper, over what that stepper costs against the default.
+            nets = [product(f, order, lanes) / precondition(f, order)["matched_ratio"]
+                    for f in fixtures
+                    if product(f, order, lanes) is not None
+                    and precondition(f, order).get("matched_ratio") is not None]
+            met = (held[order] == len(fixtures) and median(shares) >= limits["utilisation_floor"]
+                   and enough >= needed)
+            go.append(met)
+            rule_rows.append([
+                title, lanes,
+                f"{held[order]} of {len(fixtures)}"
+                + (f" ({unmeasured[order]} not measured)" if unmeasured[order] else ""),
+                share(median(shares)),
+                f"{enough} of {len(fixtures)}",
+                f"{median(nets):.2f}x ({min(nets):.2f}x to {max(nets):.2f}x)" if nets else "n/a",
+                f"{sum(net >= 1.0 for net in nets)} of {len(nets)}",
+                "go" if met else "no go"])
+    rule = table(
+        ["Pass", "Lanes", f"Fixtures within {limits['precondition_ratio']}x",
+         f"Median utilisation (floor {limits['utilisation_floor']})",
+         f"Fixtures with speedup x utilisation at or above {limits['speedup_times_utilisation_floor']}",
+         "Lanes against the scalar default: median (range)",
+         "Fixtures where lanes reach the default", "Rule"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---"], rule_rows)
+
+    use_style()
+    figure, axes = plt.subplots(1, 3, figsize=(15.6, 4.6))
+    orders = [title for _, title in ODE_ORDERS]
+    for position, fixture in enumerate(fixtures):
+        again = position >= len(style.SERIES)
+        look = dict(marker="s" if again else "o", linestyle="--" if again else "-",
+                    color=style.SERIES[position % len(style.SERIES)], label=fixture["fixture"])
+        ratios = [precondition(fixture, order).get("matched_ratio") for order, _ in ODE_ORDERS]
+        axes[0].plot([o for o, r in zip(orders, ratios) if r is not None],
+                     [r for r in ratios if r is not None], **look)
+        axes[1].plot([str(lanes) for lanes in lane_counts],
+                     [used(fixture, lanes) for lanes in lane_counts], **look)
+        best = []
+        for order, _ in ODE_ORDERS:
+            matched = precondition(fixture, order).get("matched_ratio")
+            products = [product(fixture, order, lanes) for lanes in lane_counts]
+            products = [p for p in products if p is not None]
+            best.append(max(products) / matched if products and matched else None)
+        axes[2].plot([o for o, b in zip(orders, best) if b is not None],
+                     [b for b in best if b is not None], **look)
+    axes[0].axhline(limits["precondition_ratio"], color=style.TEXT_LIGHT, linestyle=":", linewidth=1)
+    axes[0].set_yscale("log")
+    axes[0].set_ylabel("Rosenbrock time / default time, same accuracy")
+    axes[0].set_title(f"The precondition (dotted: {limits['precondition_ratio']}x)", fontsize=10)
+    axes[1].axhline(limits["utilisation_floor"], color=style.TEXT_LIGHT, linestyle=":", linewidth=1)
+    axes[1].set_ylim(0.0, 1.05)
+    axes[1].set_xlabel("Lanes")
+    axes[1].set_ylabel("Lane slots that do work")
+    axes[1].set_title("Nodes of one subject in lanes, waiting at every record "
+                      f"(dotted: {limits['utilisation_floor']})", fontsize=10)
+    axes[2].axhline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
+    axes[2].set_yscale("log")
+    axes[2].set_ylabel("Tape speedup x utilisation / precondition ratio")
+    axes[2].set_title("Lanes of the Rosenbrock stepper against the scalar default, best lane count",
+                      fontsize=10)
+    for axis in axes:
+        axis.grid(True)
+        axis.tick_params(axis="x", labelsize=8)
+    axes[1].legend(loc="lower left", fontsize=7)
+    figure.suptitle("generic_ode in lanes: what the scalar steppers say before anything is built")
+    figure.tight_layout()
+    save(figure, assets / "execution_ode_gate.svg", tight=True)
+    plt.close(figure)
+
+    verdict = ("**The rule says go** at " + ", ".join(
+        f"{row[0].lower()} with {row[1]} lanes" for row, met in zip(rule_rows, go) if met) + "."
+        if any(go) else
+        "**The rule says no go at every pass order and lane count**, and the precondition is the "
+        "part that fails.")
+    return {
+        "ode-gate-fixtures": described,
+        "ode-gate-precondition": precondition_table,
+        "ode-gate-utilisation": utilisation,
+        "ode-gate-lockstep": lockstep,
+        "ode-gate-tape": tape,
+        "ode-gate-rule": "\n".join([rule, "", verdict, "",
+                                    "![The ODE gate](assets/execution_ode_gate.svg)"]),
+    }
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -1307,6 +1551,7 @@ def main():
     blocks["lane-pass"] = lane_pass_block(load(reports, "execution_lane_pass.json"), assets)
     blocks["lane-fits"], blocks["lane-fits-bar"], blocks["lane-fits-sweep"] = lane_fits_block(
         load(reports, "execution_lane_fits.json"), assets)
+    blocks.update(ode_gate_blocks(load(reports, "ode_gate.json"), assets))
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,
