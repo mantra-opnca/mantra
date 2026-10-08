@@ -82,7 +82,9 @@ pub(crate) trait AtJointPass {
 /// The joint conditional derivative a subject's task takes: its order (three or four) and the
 /// grading of its tensors.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct JointPass {
+pub(crate) struct JointPass<'a> {
+    /// The plan every subject's pass is taken under, before anything of a subject is bound.
+    pub model: &'a ExecutableModelPlan,
     pub max_order: u8,
     pub grading: GradingPolicy,
 }
@@ -96,7 +98,10 @@ pub(crate) struct JointPass {
 /// * with no lanes asked for, each subject runs its three parts in turn, as one task;
 /// * with lanes, every subject's `before` runs first, then the derivatives of all of them are
 ///   taken together, the kernel passes of subjects that can share one in lanes
-///   (`mantra_engine::lane_passes`), and each subject's `after` runs as its derivative arrives.
+///   (`mantra_engine::lane_passes`), and each subject's `after` runs as its derivative arrives;
+/// * with lanes asked for where no pass would be in them (a kernel with no lane form, too few
+///   subjects for the threads), each subject again runs its three parts as one task, so the
+///   request costs nothing there.
 ///
 /// Each part computes what it computes either way, so the results are the same bits, and so is
 /// the failure policy: a subject fails with the error of the first part of its own that fails,
@@ -106,7 +111,7 @@ pub(crate) fn map_subjects_around_joint_passes<'a, Held, T>(
     population: &'a SegmentedPopulation,
     policy: &RuntimePolicy,
     stage: &str,
-    pass: JointPass,
+    pass: JointPass<'_>,
     before: impl Fn(&SubjectEvents) -> Result<Held> + Sync + Send,
     after: impl Fn(&SubjectEvents, &Held, HigherOrderDual) -> Result<T> + Sync + Send,
 ) -> Result<(Vec<(&'a SubjectEvents, T)>, Vec<SubjectId>)>
@@ -115,23 +120,35 @@ where
     T: Send,
 {
     let lanes = mantra_engine::lane_passes::requested(policy)?;
+    let offered_in_turn = std::sync::atomic::AtomicUsize::new(0);
+    let in_turn = |subject: &SubjectEvents| {
+        let held = before(subject)?;
+        offered_in_turn.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let derivative = mantra_engine::conditional_nll_joint_derivatives(
+            held.plan(),
+            subject,
+            held.eta(),
+            pass.max_order,
+            pass.grading,
+            policy.generic_ode_solver,
+        )?;
+        after(subject, &held, derivative)
+    };
     if lanes == 1 {
-        return map_subjects(population, policy, stage, |subject| {
-            let held = before(subject)?;
-            let derivative = mantra_engine::conditional_nll_joint_derivatives(
-                held.plan(),
-                subject,
-                held.eta(),
-                pass.max_order,
-                pass.grading,
-                policy.generic_ode_solver,
-            )?;
-            after(subject, &held, derivative)
-        });
+        return map_subjects(population, policy, stage, in_turn);
     }
     let subjects = &population.subjects;
     let (results, offered, in_lanes) =
         mantra_engine::prepared::region(subjects, policy.num_threads, || {
+            if !mantra_engine::lane_passes::conditional_passes_would_share_lanes(
+                pass.model, subjects, lanes,
+            ) {
+                // Every subject runs, as it does around a batch, so that what was offered does
+                // not depend on which subject a failure stopped the others at.
+                let results = mantra_exec::map(mantra_exec::Axis::Subject, subjects, in_turn);
+                let offered = offered_in_turn.load(std::sync::atomic::Ordering::Relaxed);
+                return (results, offered, 0);
+            }
             let held = mantra_exec::map(mantra_exec::Axis::Subject, subjects, &before);
             let reached: Vec<(usize, &Held)> = held
                 .iter()
@@ -375,6 +392,7 @@ mod tests {
         .compile()
         .unwrap();
         let pass = JointPass {
+            model: &plan,
             max_order: 4,
             grading: GradingPolicy::Hessian,
         };
@@ -442,8 +460,10 @@ mod tests {
             expected.iter().map(|&(_, bits)| bits).collect();
         assert_eq!(distinct.len(), expected.len());
 
+        // On eight threads the eight subjects are a task each whatever lanes are asked for, so
+        // the task runs in turn under a lane request too.
         for lanes in [None, Some(2), Some(4), Some(8)] {
-            for threads in [1, 4] {
+            for threads in [1, 4, 8] {
                 let with = |capture: bool| RuntimePolicy {
                     lanes,
                     ..policy(threads, capture)
@@ -487,6 +507,115 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A request for lanes arranges the parts around a batch only where a pass would be in
+    /// lanes. Where none would (a pass with no lane form, more threads than passes to share),
+    /// each subject's parts run in turn as they do with no request.
+    #[test]
+    fn a_lane_request_that_reaches_no_pass_runs_each_subject_in_turn() {
+        let load = |model: &[u8], events: &[u8]| {
+            let plan = mantra_model::load_model_package(model)
+                .unwrap()
+                .package
+                .compile()
+                .unwrap();
+            let population =
+                compile_event_document(&load_event_document(events).unwrap().document).unwrap();
+            (plan, population)
+        };
+        let one_compartment = load(
+            include_bytes!("../../../validation/basic/fixtures/simple_initial.model.json"),
+            include_bytes!("../../../validation/basic/fixtures/simple_population.events.json"),
+        );
+        // A plan that reads a residual parameter structurally takes its kernel pass on a shadow
+        // plan, per subject (issue #97).
+        let no_lane_form = load(
+            include_bytes!(
+                "../../../validation/omega_sigma_leaves/fixtures/sigma_mean_scale_variance_form.model.json"
+            ),
+            include_bytes!(
+                "../../../validation/omega_sigma_leaves/fixtures/sigma_mean_scale.events.json"
+            ),
+        );
+        // The parts in the order they ran: (part, subject).
+        let order = |(plan, population): &(ExecutableModelPlan, SegmentedPopulation),
+                     lanes: Option<usize>,
+                     threads: usize| {
+            let ran = std::sync::Mutex::new(Vec::new());
+            let index_of = |subject: &SubjectEvents| {
+                population
+                    .subjects
+                    .iter()
+                    .position(|candidate| std::ptr::eq(candidate, subject))
+                    .unwrap()
+            };
+            map_subjects_around_joint_passes(
+                population,
+                &RuntimePolicy {
+                    lanes,
+                    ..policy(threads, false)
+                },
+                "a test stage",
+                JointPass {
+                    model: plan,
+                    max_order: 3,
+                    grading: GradingPolicy::Gradient,
+                },
+                |subject| {
+                    let index = index_of(subject);
+                    ran.lock().unwrap().push(("before", index));
+                    Ok(Held {
+                        plan,
+                        eta: vec![0.0; plan.eta_dimension()],
+                        index,
+                    })
+                },
+                |_, held, _| {
+                    ran.lock().unwrap().push(("after", held.index));
+                    Ok(())
+                },
+            )
+            .unwrap();
+            ran.into_inner().unwrap()
+        };
+        let in_turn = |subjects: usize| -> Vec<(&str, usize)> {
+            (0..subjects)
+                .flat_map(|index| [("before", index), ("after", index)])
+                .collect()
+        };
+        let around_a_batch = |subjects: usize| -> Vec<(&str, usize)> {
+            (0..subjects)
+                .map(|index| ("before", index))
+                .chain((0..subjects).map(|index| ("after", index)))
+                .collect()
+        };
+
+        // On one thread the order is the order of the work.
+        let subjects = one_compartment.1.subjects.len();
+        assert_eq!(order(&one_compartment, None, 1), in_turn(subjects));
+        assert_eq!(
+            order(&one_compartment, Some(4), 1),
+            around_a_batch(subjects)
+        );
+        let subjects = no_lane_form.1.subjects.len();
+        assert!(subjects > 1);
+        assert_eq!(order(&no_lane_form, None, 1), in_turn(subjects));
+        assert_eq!(order(&no_lane_form, Some(4), 1), in_turn(subjects));
+
+        // Eight subjects on eight threads are a task each: a subject's last part follows its
+        // first with no other subject's first part still to come only around a batch, so some
+        // first part after some last part shows the subjects ran in turn. Sixteen threads' worth
+        // of tries makes a run where every first part happened to precede every last part
+        // unlikely enough not to see.
+        let subjects = one_compartment.1.subjects.len();
+        assert_eq!(subjects, 8);
+        let interleaved = (0..16).any(|_| {
+            let ran = order(&one_compartment, Some(8), 8);
+            let first_after = ran.iter().position(|(part, _)| *part == "after").unwrap();
+            ran[first_after..].iter().any(|(part, _)| *part == "before")
+        });
+        assert!(interleaved);
     }
 
     /// Results dispatched elsewhere settle under the same policy, with the caller's own abort

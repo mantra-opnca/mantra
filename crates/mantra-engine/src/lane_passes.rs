@@ -164,8 +164,8 @@ fn in_batches<Rows: Send>(
 
 /// The lanes a lane pass of a batch carries: the most, up to the `lanes` asked for, that still
 /// gives every one of `threads` threads a task, and one (a pass per subject) where no lane count
-/// does. `single` passes are a task each and `sharing` holds how many passes share each record
-/// count, which a lane pass of `width` lanes takes `width` at a time.
+/// does or no pass can share one. `single` passes are a task each and `sharing` holds how many
+/// passes share each record count, which a lane pass of `width` lanes takes `width` at a time.
 ///
 /// A lane group is one task, so on a population small against the thread count lanes would take
 /// work off threads that are otherwise idle, and a thread is worth more than a lane.
@@ -182,6 +182,9 @@ fn width_that_leaves_no_thread_idle(
                 .map(|passes| passes.div_ceil(width))
                 .sum::<usize>()
     };
+    if sharing.is_empty() {
+        return 1;
+    }
     LANE_COUNTS
         .into_iter()
         .rev()
@@ -435,6 +438,51 @@ pub fn conditional_nll_joint_derivatives<Out: Send>(
                 .collect()
         },
     )
+}
+
+/// Whether a batch of [`conditional_nll_joint_derivatives`] over `subjects`, each under `model`
+/// with its own values bound, would take any pass in lanes at `lanes` lanes on the calling
+/// region's threads. Where it would not, a caller that has work of its own around each pass
+/// loses nothing by running a subject's work as one task, and need not arrange it around a
+/// batch.
+///
+/// It is decided on what a subject's binding and random effects do not change: the kernel, the
+/// subject's stream, the guards of the per-subject function and the thread rule of
+/// [`in_batches`], with every subject counted as offered. An `omega` cell read is not held
+/// against `model`, since the pass of such a plan is offered on the plan with the cell promoted
+/// to a coordinate (issue #97).
+pub fn conditional_passes_would_share_lanes(
+    model: &ExecutableModelPlan,
+    subjects: &[SubjectEvents],
+    lanes: usize,
+) -> bool {
+    let columns = LANE_COUNTS
+        .contains(&lanes)
+        .then(|| prepared::columns_in_force(subjects))
+        .flatten();
+    let Some(columns) = columns else {
+        return false;
+    };
+    let name = "conditional_nll_joint_higher_order_derivatives";
+    let mut sharing: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut single = 0;
+    for (column, subject) in subjects.iter().enumerate() {
+        let pass = SubjectPass {
+            model,
+            subject,
+            eta: &[],
+        };
+        if reaches_the_kernel_pass(&pass, name)
+            && model.structural_sigma_reads().is_empty()
+            && one_compartment_lane_eligible(model, subject)
+        {
+            *sharing.entry(columns.rows(column).len()).or_default() += 1;
+        } else {
+            single += 1;
+        }
+    }
+    let sharing: Vec<usize> = sharing.into_values().collect();
+    width_that_leaves_no_thread_idle(lanes, single, &sharing, mantra_exec::current_threads()) > 1
 }
 
 #[cfg(test)]
@@ -801,7 +849,9 @@ mod tests {
             (8, 0, &[3, 3, 3], 3, 8),
             (8, 0, &[3, 3, 3], 4, 2),
             (8, 6, &[8], 8, 4),
+            // Nothing to share is a pass per subject, however many tasks that is.
             (8, 0, &[], 8, 1),
+            (8, 40, &[], 1, 1),
         ] {
             assert_eq!(
                 width_that_leaves_no_thread_idle(lanes, single, sharing, threads),

@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `735204f2dd`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `d512143eab`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1937,6 +1937,12 @@ runtime policy's:
   task (`lane_passes::width_that_leaves_no_thread_idle`), and takes a pass per subject where no
   lane count does. Like every other choice here it changes no result, and the count of passes in
   lanes says what it came to.
+- **Lanes asked for where no pass would be in them**: each subject runs its three parts in turn
+  as one task, as with no request. Whether any pass would be in lanes is decided before any
+  subject's part 1, on what a subject's binding and mode do not change: the kernel, the
+  subject's stream, the guards of the per-subject function and the thread rule
+  (`lane_passes::conditional_passes_would_share_lanes`). So a request costs nothing where it
+  reaches nothing, and the fit still records how many passes it offered.
 
 Each part computes what it computes either way, so the closure is the same bits. Three things
 that could have differed, and why they do not:
@@ -1974,31 +1980,32 @@ shadow plan built for that call, and stays per subject.
 | The population closure is the same bits at 1, 2, 4 and 8 lanes and 1 and 4 threads: eight subjects, 60 with a covariate each, a kernel with no lane form, a plan with an `omega` read (folded after the pass), a plan with a `sigma` read (per subject), to fourth order and to third | `mantra-information`: `the_closure_is_the_same_bits_with_its_passes_in_lanes` | the passes offered and taken in lanes are asserted for each (all, all, none, all, none), so a comparison of the per-subject path with itself would fail; the same three wrong versions fail it |
 | A subject that cannot be evaluated fails the closure the same way with lanes, aborting or captured, and so does a population in which every subject fails | `mantra-information`: `a_failing_subject_fails_the_same_way_with_lanes` | the failing subject is shown not to be offered to lanes |
 | A lane pass carries the most lanes that leave every thread a task: the count for thirteen cases of lanes asked, passes sharing a record count, passes on their own and threads; and eight subjects of one record count asked for eight lanes are one lane pass on one thread, four of two lanes on four and a pass each on eight, with the same rows each time | `mantra-engine`: `a_lane_pass_carries_no_more_lanes_than_leave_every_thread_a_task` | with the rule removed the test fails, and so does the failing-subject test above, which expects two passes offered on four threads to be taken one each |
+| A lane request arranges the parts around a batch only where a pass would be in lanes: on one thread the order the parts ran in is every first part then every last for a one-compartment population, and each subject's parts in turn for a plan whose pass has no lane form and for either with no lanes asked; eight subjects on eight threads run in turn under a request for eight lanes | `mantra-information`: `a_lane_request_that_reaches_no_pass_runs_each_subject_in_turn` | the test failed as first written, against a decision that sent a population with nothing to share around a batch; with the decision always refusing, this test and the three count tests fail |
 | A fit with lanes is the fit without, in everything it writes but its record of lane use, under the exact and the adaptive curvature; a fit that takes no closure reports that it offered no pass; a fit that asks for none writes nothing about lanes | `mantra-fit`: `a_fit_with_lanes_is_the_fit_without_and_reports_its_lane_use` | the record is asserted (every closure offers every subject, all in lanes); a count of 3 is refused by both optimizers |
 
 <!-- generated:lane-fits:begin -->
-`mantra fit` of a dirty working tree on `735204f2dd`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
+`mantra fit` of a dirty working tree on `d512143eab`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
 
 | Fit | Bound per subject | Threads | Passes in lanes | No lanes (s) | 2 lanes (s) | Against no lanes | 4 lanes (s) | Against no lanes | 8 lanes (s) | Against no lanes | Output |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.090 | 0.086 | 1.04x | 0.083 | 1.07x | 0.081 | 1.10x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.042 | 0.045 | 0.95x | 0.044 | 0.96x | 0.043 | 0.98x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.104 | 0.098 | 1.06x | 0.095 | 1.09x | 0.095 | 1.09x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.047 | 0.049 | 0.96x | 0.049 | 0.97x | 0.048 | 0.98x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.247 | 0.245 | 1.01x | 0.245 | 1.01x | 0.245 | 1.01x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.092 | 0.095 | 0.98x | 0.095 | 0.98x | 0.095 | 0.98x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.245 | 0.246 | 1.00x | 0.244 | 1.00x | 0.245 | 1.00x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.080 | 0.082 | 0.98x | 0.082 | 0.97x | 0.081 | 0.98x | identical |
-| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.041 | 1.06x | 0.039 | 1.10x | 0.039 | 1.12x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.026 | 0.026 | 0.99x | 0.027 | 0.98x | 0.026 | 1.00x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.115 | 0.105 | 1.09x | 0.100 | 1.15x | 0.099 | 1.16x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.040 | 0.041 | 0.98x | 0.042 | 0.95x | 0.043 | 0.94x | identical |
-| fit, two compartments, 16 subjects | nothing | 1 | 0 of 128 | 0.404 | 0.405 | 1.00x | 0.404 | 1.00x | 0.404 | 1.00x | identical |
-| fit, two compartments, 16 subjects | nothing | 8 | 0 of 128 | 0.108 | 0.109 | 0.99x | 0.110 | 0.98x | 0.109 | 0.99x | identical |
-| fit, three compartments, 16 subjects | nothing | 1 | 0 of 144 | 1.947 | 1.941 | 1.00x | 1.936 | 1.01x | 1.940 | 1.00x | identical |
-| fit, three compartments, 16 subjects | nothing | 8 | 0 of 144 | 0.324 | 0.327 | 0.99x | 0.324 | 1.00x | 0.328 | 0.99x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.187 | 4.416 | 1.40x | 3.814 | 1.62x | 3.660 | 1.69x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.052 | 0.826 | 1.27x | 0.711 | 1.48x | 0.683 | 1.54x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.093 | 0.086 | 1.08x | 0.083 | 1.12x | 0.083 | 1.13x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.043 | 0.046 | 0.95x | 0.045 | 0.95x | 0.045 | 0.96x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.104 | 0.098 | 1.05x | 0.097 | 1.07x | 0.095 | 1.10x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.049 | 0.051 | 0.95x | 0.050 | 0.97x | 0.050 | 0.97x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.247 | 0.247 | 1.00x | 0.246 | 1.00x | 0.248 | 0.99x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.089 | 0.091 | 0.99x | 0.090 | 0.99x | 0.090 | 0.99x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.243 | 0.244 | 1.00x | 0.242 | 1.00x | 0.243 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.079 | 0.079 | 1.00x | 0.079 | 1.00x | 0.080 | 0.99x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.041 | 1.07x | 0.039 | 1.10x | 0.039 | 1.12x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.026 | 0.026 | 0.99x | 0.026 | 1.01x | 0.026 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.116 | 0.106 | 1.09x | 0.102 | 1.14x | 0.099 | 1.17x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.041 | 0.042 | 0.97x | 0.043 | 0.94x | 0.044 | 0.93x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0 of 128 | 0.405 | 0.401 | 1.01x | 0.405 | 1.00x | 0.403 | 1.00x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0 of 128 | 0.109 | 0.109 | 1.00x | 0.109 | 1.00x | 0.110 | 0.99x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 0 of 144 | 1.942 | 1.935 | 1.00x | 1.946 | 1.00x | 1.940 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0 of 144 | 0.329 | 0.331 | 0.99x | 0.325 | 1.01x | 0.332 | 0.99x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.213 | 4.515 | 1.38x | 3.822 | 1.63x | 3.665 | 1.69x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.058 | 0.831 | 1.27x | 0.709 | 1.49x | 0.693 | 1.53x | identical |
 <!-- generated:lane-fits:end -->
 
 ![Fits with their kernel passes in lanes against the same fits without](assets/execution_lane_fits.svg)
@@ -2008,17 +2015,17 @@ The bar set at gate G0 for making a lane kernel the default is 1.25x at one thre
 
 | Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 9 | 1 | 1.00x | 1.40x | 0.95x | 1 |
-| 4 | 9 | 1 | 1.00x | 1.62x | 0.95x | 0 |
-| 8 | 9 | 1 | 1.00x | 1.69x | 0.94x | 1 |
+| 2 | 9 | 1 | 1.00x | 1.38x | 0.95x | 2 |
+| 4 | 9 | 1 | 1.00x | 1.63x | 0.94x | 1 |
+| 8 | 9 | 1 | 0.99x | 1.69x | 0.93x | 1 |
 
 The 9 rows whose passes a lane pass computed:
 
 | Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 5 | 1 | 1.04x | 1.40x | 0.95x | 1 |
-| 4 | 5 | 1 | 1.07x | 1.62x | 0.95x | 0 |
-| 8 | 5 | 1 | 1.09x | 1.69x | 0.94x | 1 |
+| 2 | 5 | 1 | 1.05x | 1.38x | 0.95x | 2 |
+| 4 | 5 | 1 | 1.07x | 1.63x | 0.94x | 1 |
+| 8 | 5 | 1 | 1.10x | 1.69x | 0.93x | 1 |
 <!-- generated:lane-fits-bar:end -->
 
 How to read it:
@@ -2027,33 +2034,40 @@ How to read it:
   counts) are identical to the fit beside them in everything but the record of lane use, and
   the fit that asks for none writes no such record.
 - **The fit of the large study gains what its share of the pass allows.** With 300 subjects,
-  one thread: 6.19 s without lanes, 4.42 s with two (1.40x), 3.81 s with four (1.62x), 3.66 s
-  with eight (1.69x). On eight threads: 1.05 s to 0.83 s, 0.71 s and 0.68 s (1.27x, 1.48x,
-  1.54x). That is less than the 1.78x to 2.62x of the pass alone above, as it must be: the mode
+  one thread: 6.21 s without lanes, 4.52 s with two (1.38x), 3.82 s with four (1.63x), 3.67 s
+  with eight (1.69x). On eight threads: 1.06 s to 0.83 s, 0.71 s and 0.69 s (1.27x, 1.49x,
+  1.53x). That is less than the 1.78x to 2.62x of the pass alone above, as it must be: the mode
   searches and the assembly around the pass are per subject as before.
 - **Small fits gain a few percent on one thread and lose a few on eight.** Where a lane pass
-  computes the passes, a fit of 8 to 60 subjects is 1.04x to 1.16x on one thread; these runs
-  are 40 to 115 ms of wall time, process start and loading included. On eight threads the same
-  fits are 0.94x to 0.98x, a loss of 1 to 3 ms.
-- **A request costs about the same where it reaches no pass.** The four fits whose kernel or
-  covariate binding has no lane form (`0 of ...`) are 1.00x to 1.01x on one thread and 0.97x to
-  1.00x on eight. So the loss on eight threads is not the lanes'; it comes with the request.
-  What a request changes for every fit is the shape of a closure: it enters the pool twice
-  (every mode, then every pass and assembly) where the per-subject closure enters it once, and
-  a subject's assembly may run on another thread than its mode search did. These fits take 7 to
-  14 closures each (passes offered over subjects), so the loss is 0.1 to 0.3 ms per closure.
-  *Which of the two it is has not been measured.* A closure that formed its lane groups first
-  and ran the three parts of a group in one task would change both; it is not built.
-- **Eight subjects on eight threads take no pass in lanes**, by the rule above, and that fit is
-  0.98x to 1.00x. Measured before the rule was written (not in this report), the same row was
-  0.90x, 0.77x and 0.60x at two, four and eight lanes: eight lanes made the eight passes one
-  task and left seven threads without one.
+  computes the passes, a fit of 8 to 60 subjects is 1.05x to 1.17x on one thread; these runs
+  are 40 to 115 ms of wall time, process start and loading included. On eight threads the fits
+  of 48 and 60 subjects are 0.93x to 0.97x, a loss of 1 to 3 ms.
+- **A request costs nothing where it reaches no pass.** The four fits whose kernel or covariate
+  binding has no lane form (`0 of ...`), and the eight subjects on eight threads that the
+  thread rule gives a task each, run every subject in turn as with no request: 1.00x to 1.01x
+  on one thread, 0.99x to 1.01x on eight. Two measurements made before those rules were written
+  say what they are for: with eight lanes making eight passes one task that last fit was 0.60x
+  (a run that was not kept), and with every request arranged around a batch the fits with no
+  lane form were 0.97x to 1.00x on eight threads (this report as first committed).
+- **What the small fits lose on eight threads is the arrangement around a batch, not the
+  lanes.** The fits with no lane form lost as much when they were arranged that way and no lane
+  pass ran. Arranged so, a closure enters the pool twice (every mode, then every pass and
+  assembly) where the per-subject closure enters it once, and what every subject held between
+  the two is released by one thread afterwards. These fits take 7 to 14 closures (passes
+  offered over subjects), so the loss is 0.1 to 0.3 ms per closure. Two trials on the 48- and
+  60-subject fits, 25 rounds each and not in this report: never releasing what was held took
+  the loss from 3 to 6% to 1 to 4%, and releasing it on the region's threads, a third entry to
+  the pool, took it nowhere. *Inference:* an entry to the pool costs these closures about what
+  the release does, so what would help is one entry, a closure that forms its lane groups
+  first and runs the three parts of a group in one task. That makes a task several subjects'
+  mode searches long, which on a population small against the thread count is its own loss; it
+  is not built, and where the line falls has not been measured.
 - **Against the bar.** One fit clears 1.25x on one thread, at every lane count; the bar asks
-  for two workloads. One row is under 0.95x at two lanes (the 60-subject numeric covariate fit
-  on eight threads, 0.947x, printed as 0.95x), none at four, one at eight (48 subjects on eight
-  threads, 0.94x). On this table the bar is not met, and the table is not yet the one to decide
-  it on: it holds a single fit large enough for the pass to be most of the work. A second large
-  workload has to be measured before the gate.
+  for two workloads. The rows under 0.95x are small fits on eight threads: the two 60-subject
+  covariate fits at two lanes (0.948x and 0.950x), and the 48-subject fit at four lanes and at
+  eight (0.94x, 0.93x). On this table the bar is not met, and the table is not yet the one to
+  decide it on: it holds a single fit large enough for the pass to be most of the work. A
+  second large workload has to be measured before the gate.
 
 ### What this is not yet
 

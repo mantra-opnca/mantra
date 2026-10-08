@@ -1610,7 +1610,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
     let held = laplace_at_mode(model, subject, policy, precomputed, cache)?;
-    let pass = laplace_joint_pass(policy);
+    let pass = laplace_joint_pass(model, policy);
     let higher = mantra_engine::conditional_nll_joint_derivatives(
         held.plan(),
         subject,
@@ -1661,14 +1661,19 @@ impl AtJointPass for LaplaceAtMode<'_> {
 /// gradient is unchanged and reads only `d3` slots with at most one theta index, so the narrow
 /// Gradient-graded third-order jet is enough and the `d4` jet and `d2_eta_hat` (theta-degree 2
 /// slots) are not built.
-pub(crate) fn laplace_joint_pass(policy: &RuntimePolicy) -> JointPass {
+pub(crate) fn laplace_joint_pass<'a>(
+    model: &'a ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> JointPass<'a> {
     if policy.logdet_hessian == LogDetHessianModel::Exact {
         JointPass {
+            model,
             max_order: 4,
             grading: GradingPolicy::Hessian,
         }
     } else {
         JointPass {
+            model,
             max_order: 3,
             grading: GradingPolicy::Gradient,
         }
@@ -2320,7 +2325,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
             population,
             policy,
             "implicit-function-theorem closure",
-            laplace_joint_pass(policy),
+            laplace_joint_pass(model, policy),
             |subject| laplace_at_mode(model, subject, policy, &omega_precomputed, cache),
             |subject,
              held,
