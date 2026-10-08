@@ -476,23 +476,111 @@ pub fn joint_second_order_sensitivities(
             )
         },
         |lanes, columns, _, seats| {
-            let joint = SecondOrderSeeding::Joint;
-            match (lane_form(seats[0].model), lanes) {
-                (Some(LaneForm::Mammillary), 2) => mammillary_in_lanes::<2>(columns, seats, joint),
-                (Some(LaneForm::Mammillary), 4) => mammillary_in_lanes::<4>(columns, seats, joint),
-                (Some(LaneForm::Mammillary), _) => mammillary_in_lanes::<8>(columns, seats, joint),
-                (Some(LaneForm::BolusOnly), 2) => bolus_only_in_lanes::<2>(columns, seats, joint),
-                (Some(LaneForm::BolusOnly), 4) => bolus_only_in_lanes::<4>(columns, seats, joint),
-                (Some(LaneForm::BolusOnly), _) => bolus_only_in_lanes::<8>(columns, seats, joint),
-                (_, 2) => one_compartment_in_lanes::<2>(columns, seats, joint),
-                (_, 4) => one_compartment_in_lanes::<4>(columns, seats, joint),
-                (_, _) => one_compartment_in_lanes::<8>(columns, seats, joint),
-            }
-            .into_iter()
-            .map(rows)
-            .collect()
+            joint_second_order_in_lanes(lanes, columns, seats)
+                .into_iter()
+                .map(rows)
+                .collect()
         },
     )
+}
+
+/// One lane group's joint second-order pass at `lanes` lanes, one of [`LANE_COUNTS`].
+fn joint_second_order_in_lanes(
+    lanes: usize,
+    columns: &StreamColumns,
+    seats: &[LaneSeat<'_>],
+) -> Vec<SeatPass<Vec<crate::carrier::SecondOrderPrediction>>> {
+    let joint = SecondOrderSeeding::Joint;
+    match (lane_form(seats[0].model), lanes) {
+        (Some(LaneForm::Mammillary), 2) => mammillary_in_lanes::<2>(columns, seats, joint),
+        (Some(LaneForm::Mammillary), 4) => mammillary_in_lanes::<4>(columns, seats, joint),
+        (Some(LaneForm::Mammillary), _) => mammillary_in_lanes::<8>(columns, seats, joint),
+        (Some(LaneForm::BolusOnly), 2) => bolus_only_in_lanes::<2>(columns, seats, joint),
+        (Some(LaneForm::BolusOnly), 4) => bolus_only_in_lanes::<4>(columns, seats, joint),
+        (Some(LaneForm::BolusOnly), _) => bolus_only_in_lanes::<8>(columns, seats, joint),
+        (_, 2) => one_compartment_in_lanes::<2>(columns, seats, joint),
+        (_, 4) => one_compartment_in_lanes::<4>(columns, seats, joint),
+        (_, _) => one_compartment_in_lanes::<8>(columns, seats, joint),
+    }
+}
+
+/// `(nll, gradient, Hessian)` of the conditional objective, as
+/// [`crate::conditional_nll_joint_gradient_hessian`] returns it.
+pub type JointGradientHessian = (f64, Vec<f64>, Vec<Vec<f64>>);
+
+/// [`crate::conditional_nll_joint_gradient_hessian`] of one subject at each of `etas`, in that
+/// order and bit for bit, and how many of them a lane pass computed: the random effects are the
+/// lanes. The points of a subject's quadrature grid are taken this way.
+///
+/// Up to `lanes` points share one lane pass, in the calling task: nothing is dispatched, so a
+/// subject's task may call this, and the thread rule of [`in_batches`] does not apply (the task
+/// is one thread's work already). The subject's stream is the same in every lane, and each lane
+/// has its own parameters. A last group smaller than `lanes` runs at the smallest lane count
+/// that holds it, and a point on its own through the per-subject function.
+///
+/// The points are the per-subject function's wherever a pass of the subject would be
+/// ([`in_batches`]), and where no population-level lane pass of the region in force has built
+/// the columns (`prepared::columns_of`).
+pub fn conditional_nll_joint_gradient_hessians_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    etas: &[&[f64]],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> (Vec<Result<JointGradientHessian>>, usize) {
+    let name = "conditional_nll_joint_gradient_hessian";
+    let single = |eta: &[f64]| {
+        crate::conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)
+    };
+    let columns = (LANE_COUNTS.contains(&lanes) && etas.len() > 1)
+        .then(|| prepared::columns_of(subject))
+        .flatten()
+        .filter(|_| {
+            let pass = SubjectPass {
+                model,
+                subject,
+                eta: &[],
+            };
+            reaches_the_kernel_pass(&pass, name)
+                && ConditionalJoint::runs_on_the_model(model)
+                && lane_form_for(model, subject).is_some()
+        });
+    let Some((columns, column)) = columns else {
+        return (etas.iter().map(|eta| single(eta)).collect(), 0);
+    };
+    let mut results = Vec::with_capacity(etas.len());
+    let mut in_lanes = 0;
+    for group in etas.chunks(lanes) {
+        if group.len() == 1 {
+            results.push(single(group[0]));
+            continue;
+        }
+        let width = LANE_COUNTS
+            .into_iter()
+            .find(|&width| width >= group.len())
+            .expect("a group holds at most the widest lane count");
+        let seats: Vec<LaneSeat<'_>> = group
+            .iter()
+            .map(|eta| LaneSeat {
+                model,
+                subject,
+                eta,
+                column,
+            })
+            .collect();
+        for (seat, pass) in seats
+            .iter()
+            .zip(joint_second_order_in_lanes(width, &columns, &seats))
+        {
+            in_lanes += usize::from(pass.in_lane);
+            results.push(pass.rows.and_then(|rows| {
+                let rows: Vec<PredictionJointSecondOrderSensitivity> =
+                    rows.into_iter().map(Into::into).collect();
+                crate::SecondOrderJoint::new(model)?.compose(seat.eta, &rows)
+            }));
+        }
+    }
+    (results, in_lanes)
 }
 
 /// The joint pass through `max_order` (three or four) of every pass of `passes`, in that order
@@ -1163,6 +1251,113 @@ mod tests {
             "fixtures/mammillary_k0ka.events.json"
         );
         check("a kernel without a lane form", &plan, &population, 0);
+    }
+
+    /// One subject at several random effects, as the points of a quadrature grid are: each
+    /// point's derivative is the per-subject function's, with the points in the lanes of one
+    /// pass.
+    #[test]
+    fn the_points_of_one_subject_share_a_lane_pass() {
+        let solver = GenericOdeSolverPolicy::default();
+        let shown = |result: &Result<JointGradientHessian>| match result {
+            Err(error) => format!("error: {error}"),
+            Ok((value, gradient, hessian)) => {
+                let entries: Vec<u64> = std::iter::once(*value)
+                    .chain(gradient.iter().copied())
+                    .chain(hessian.iter().flatten().copied())
+                    .map(f64::to_bits)
+                    .collect();
+                format!("{entries:?}")
+            }
+        };
+        // (name, plan and population, how many of seven points a pass of 2, 4 and 8 lanes
+        // computes). Seven points are three pairs and one, a four and a three, or one seven.
+        let basic = fixture!(
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json"
+        );
+        let covariate = fixture!(
+            "validation/covariates/fixtures/initial_covariate.model.json",
+            "validation/covariates/fixtures/population.events.json"
+        );
+        let two = fixture!(
+            "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+            "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json"
+        );
+        // Its joint second-order pass is wider than the widest fixed-width carrier.
+        let three = fixture!(
+            "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
+            "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json"
+        );
+        for (name, (plan, population), in_lanes) in [
+            ("one compartment", &basic, [6, 7, 7]),
+            ("a covariate-bound plan", &covariate, [6, 7, 7]),
+            ("two compartments", &two, [6, 7, 7]),
+            ("three compartments", &three, [0, 0, 0]),
+        ] {
+            let (plans, _) = bound(plan, population);
+            let (subject, model) = (&population.subjects[1], &plans[1]);
+            let points: Vec<Vec<f64>> = (0..7)
+                .map(|point| {
+                    (0..plan.eta_dimension())
+                        .map(|i| 0.11 * point as f64 - 0.07 * (i as f64 + 1.0))
+                        .collect()
+                })
+                .collect();
+            let etas: Vec<&[f64]> = points.iter().map(Vec::as_slice).collect();
+            let single: Vec<String> = etas
+                .iter()
+                .map(|eta| {
+                    shown(&crate::conditional_nll_joint_gradient_hessian(
+                        model, subject, eta, solver,
+                    ))
+                })
+                .collect();
+            // Control: the points differ, so a point given its neighbour's lane would show.
+            let distinct: BTreeSet<&String> = single.iter().collect();
+            assert_eq!(distinct.len(), single.len(), "{name}");
+            assert!(!single[0].starts_with("error"), "{name}: {}", single[0]);
+
+            for (lanes, expected) in [2, 4, 8].into_iter().zip(in_lanes) {
+                let (laned, computed) = prepared::region(&population.subjects, Some(1), || {
+                    // A population-level lane pass builds the columns a point's pass reads.
+                    prepared::columns_in_force(&population.subjects);
+                    conditional_nll_joint_gradient_hessians_at(model, subject, &etas, lanes, solver)
+                })
+                .unwrap();
+                assert_eq!(computed, expected, "{name}: {lanes} lanes");
+                let laned: Vec<String> = laned.iter().map(shown).collect();
+                assert_eq!(laned, single, "{name}: {lanes} lanes");
+            }
+            // With no columns built, with no lanes asked for and with one point, every point is
+            // the per-subject function's.
+            let unlaned = [
+                conditional_nll_joint_gradient_hessians_at(model, subject, &etas, 4, solver),
+                prepared::region(&population.subjects, Some(1), || {
+                    conditional_nll_joint_gradient_hessians_at(model, subject, &etas, 4, solver)
+                })
+                .unwrap(),
+                prepared::region(&population.subjects, Some(1), || {
+                    prepared::columns_in_force(&population.subjects);
+                    conditional_nll_joint_gradient_hessians_at(model, subject, &etas, 1, solver)
+                })
+                .unwrap(),
+            ];
+            for (laned, computed) in unlaned {
+                assert_eq!(computed, 0, "{name}");
+                assert_eq!(
+                    laned.iter().map(shown).collect::<Vec<_>>(),
+                    single,
+                    "{name}"
+                );
+            }
+            let (one, computed) = prepared::region(&population.subjects, Some(1), || {
+                prepared::columns_in_force(&population.subjects);
+                conditional_nll_joint_gradient_hessians_at(model, subject, &etas[..1], 8, solver)
+            })
+            .unwrap();
+            assert_eq!((shown(&one[0]), computed), (single[0].clone(), 0), "{name}");
+        }
     }
 
     /// The capability table says what the kernels do: a row has a lane form exactly when its

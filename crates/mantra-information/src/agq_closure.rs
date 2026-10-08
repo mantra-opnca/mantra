@@ -46,7 +46,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::{
-    free_theta_prefix_positions, mode_second_order,
+    free_theta_prefix_positions, joint_blocks_from, mode_second_order,
     subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
     subject_joint_gradient_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
     PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
@@ -150,6 +150,10 @@ pub struct SubjectAgqClosure {
     /// The conditional-mode search converged (the envelope assumption behind `S` holds).
     pub converged: bool,
     pub nodes: usize,
+    /// The kernel passes at this subject's nodes that were offered to lane passes, and how many
+    /// a lane pass computed (issue #17). Both are zero with no lanes asked for.
+    pub node_passes_offered: usize,
+    pub node_passes_in_lanes: usize,
 }
 
 /// `Sigma (dH_b Sigma dH_a + dH_a Sigma dH_b) Sigma - Sigma d2H_ab Sigma`: the second differential
@@ -535,6 +539,8 @@ pub(crate) fn agq_closure_at_mode(
         eta_theta_sensitivity: fold.fold_rows(&inner.eta_theta_sensitivity)?,
         converged: inner.converged,
         nodes: inner.nodes,
+        node_passes_offered: inner.node_passes_offered,
+        node_passes_in_lanes: inner.node_passes_in_lanes,
     })
 }
 
@@ -651,115 +657,162 @@ fn agq_closure_without_omega_reads(
     let mut lse = OnlineLogSumExp::new(payload_len);
     let mut nodes = 0usize;
     let mut payload = vec![0.0; payload_len];
-    for point in grid.points(std::sync::Arc::new(rule.clone())) {
-        let eta_k: Vec<f64> = (0..q)
-            .map(|i| eta_hat[i] + (0..q).map(|j| l[i][j] * point.z[j]).sum::<f64>())
+    // With lanes asked for (issue #17), the second-order passes at the nodes are taken a group
+    // at a time, the nodes of a group in the lanes of one pass: the subject's records are the
+    // same in every lane and each lane has its own random effects. A group is as many
+    // consecutive nodes as there are lanes, so the nodes are still folded in their fixed order
+    // and no more than a group's blocks are held at once. A gradient's first-order node passes
+    // have no lane form.
+    let node_lanes = if with_hessian && model.free_omega_cell_reads().is_empty() {
+        mantra_engine::lane_passes::requested(policy)?
+    } else {
+        1
+    };
+    let (mut node_passes_offered, mut node_passes_in_lanes) = (0usize, 0usize);
+    let mut points = grid.points(std::sync::Arc::new(rule.clone()));
+    loop {
+        let group: Vec<_> = points.by_ref().take(node_lanes).collect();
+        if group.is_empty() {
+            break;
+        }
+        let etas: Vec<Vec<f64>> = group
+            .iter()
+            .map(|point| {
+                (0..q)
+                    .map(|i| eta_hat[i] + (0..q).map(|j| l[i][j] * point.z[j]).sum::<f64>())
+                    .collect()
+            })
             .collect();
-        // The centre of an odd-`n` grid is exactly `eta_hat`: its blocks are the mode's own, which
-        // the closure already evaluated. A gradient needs only `Q`, `Q_eta` and `Q_theta` at a node,
-        // so a gradient-only call takes the engine's first-order pass; the curvature needs the
-        // second-order blocks.
-        let centre = point.x_norm_sq == 0.0;
-        let (conditional_nll, u, theta_gradient, full): (
-            f64,
-            Vec<f64>,
-            Vec<f64>,
-            Option<SubjectJointBlocks>,
-        ) = if with_hessian {
-            let blocks = if centre {
-                base.mode_blocks.clone()
+        let mut taken: Vec<Option<Result<SubjectJointBlocks>>> =
+            group.iter().map(|_| None).collect();
+        if node_lanes > 1 {
+            // The centre of an odd grid is the mode, whose blocks the closure already holds.
+            let away: Vec<usize> = (0..group.len())
+                .filter(|&at| group[at].x_norm_sq != 0.0)
+                .collect();
+            let away_etas: Vec<&[f64]> = away.iter().map(|&at| etas[at].as_slice()).collect();
+            let (joints, in_lanes) =
+                mantra_engine::lane_passes::conditional_nll_joint_gradient_hessians_at(
+                    model,
+                    subject,
+                    &away_etas,
+                    node_lanes,
+                    policy.generic_ode_solver,
+                );
+            node_passes_offered += away.len();
+            node_passes_in_lanes += in_lanes;
+            for (&at, joint) in away.iter().zip(joints) {
+                taken[at] = Some(
+                    joint.and_then(|joint| joint_blocks_from(model, &etas[at], precomputed, joint)),
+                );
+            }
+        }
+        for ((point, eta_k), taken) in group.into_iter().zip(etas).zip(taken) {
+            let centre = point.x_norm_sq == 0.0;
+            let (conditional_nll, u, theta_gradient, full): (
+                f64,
+                Vec<f64>,
+                Vec<f64>,
+                Option<SubjectJointBlocks>,
+            ) = if with_hessian {
+                let blocks = if centre {
+                    base.mode_blocks.clone()
+                } else if let Some(taken) = taken {
+                    taken?
+                } else {
+                    subject_joint_blocks_at(
+                        model,
+                        subject,
+                        &eta_k,
+                        precomputed,
+                        policy.generic_ode_solver,
+                    )?
+                };
+                (
+                    blocks.conditional_nll,
+                    blocks.eta_gradient.clone(),
+                    blocks.theta_gradient.clone(),
+                    Some(blocks),
+                )
+            } else if centre {
+                let blocks = &base.mode_blocks;
+                (
+                    blocks.conditional_nll,
+                    blocks.eta_gradient.clone(),
+                    blocks.theta_gradient.clone(),
+                    None,
+                )
             } else {
-                subject_joint_blocks_at(
+                let blocks = subject_joint_gradient_blocks_at(
                     model,
                     subject,
                     &eta_k,
                     precomputed,
                     policy.generic_ode_solver,
-                )?
+                )?;
+                (
+                    blocks.conditional_nll,
+                    blocks.eta_gradient,
+                    blocks.theta_gradient,
+                    None,
+                )
             };
-            (
-                blocks.conditional_nll,
-                blocks.eta_gradient.clone(),
-                blocks.theta_gradient.clone(),
-                Some(blocks),
-            )
-        } else if centre {
-            let blocks = &base.mode_blocks;
-            (
-                blocks.conditional_nll,
-                blocks.eta_gradient.clone(),
-                blocks.theta_gradient.clone(),
-                None,
-            )
-        } else {
-            let blocks = subject_joint_gradient_blocks_at(
-                model,
-                subject,
-                &eta_k,
-                precomputed,
-                policy.generic_ode_solver,
-            )?;
-            (
-                blocks.conditional_nll,
-                blocks.eta_gradient,
-                blocks.theta_gradient,
-                None,
-            )
-        };
-        if !conditional_nll.is_finite() {
-            return Err(MantraError::Numerical(format!(
-                "non-finite conditional objective at quadrature node {} {:?} of subject {}",
-                point.ordinal, point.index, subject.subject.0
-            )));
-        }
-        // `moved[c][a] = d eta_k[a] / d theta_c = S[a][c] + (dL_c z_k)[a]`
-        let moved: Vec<Vec<f64>> = (0..theta_dim)
-            .map(|c| {
-                (0..q)
-                    .map(|a| {
-                        sensitivity[a][c] + (0..q).map(|b| d_l[c][a][b] * point.z[b]).sum::<f64>()
-                    })
-                    .collect()
-            })
-            .collect();
-        let d_f: Vec<f64> = (0..theta_dim)
-            .map(|c| theta_gradient[c] + (0..q).map(|a| u[a] * moved[c][a]).sum::<f64>())
-            .collect();
-        payload[..theta_dim].copy_from_slice(&d_f);
-        if let (Some(second), Some(d2_l), Some(blocks)) =
-            (second.as_ref(), d2_l.as_ref(), full.as_ref())
-        {
-            // `h_moved[c] = Q_eta_eta eta_k,c`, reused across every `(a, b)`.
-            let h_moved: Vec<Vec<f64>> = moved
-                .iter()
-                .map(|v| {
+            if !conditional_nll.is_finite() {
+                return Err(MantraError::Numerical(format!(
+                    "non-finite conditional objective at quadrature node {} {:?} of subject {}",
+                    point.ordinal, point.index, subject.subject.0
+                )));
+            }
+            // `moved[c][a] = d eta_k[a] / d theta_c = S[a][c] + (dL_c z_k)[a]`
+            let moved: Vec<Vec<f64>> = (0..theta_dim)
+                .map(|c| {
                     (0..q)
-                        .map(|a| (0..q).map(|b| blocks.eta_hessian[a][b] * v[b]).sum())
+                        .map(|a| {
+                            sensitivity[a][c]
+                                + (0..q).map(|b| d_l[c][a][b] * point.z[b]).sum::<f64>()
+                        })
                         .collect()
                 })
                 .collect();
-            for a in 0..theta_dim {
-                for b in 0..theta_dim {
-                    let mut value = blocks.theta_hessian[a][b];
-                    for m in 0..q {
-                        value +=
-                            blocks.cross[a][m] * moved[b][m] + blocks.cross[b][m] * moved[a][m];
-                        value += moved[a][m] * h_moved[b][m];
-                        // Q_eta . eta_k,ab with eta_k,ab = d2eta_hat_ab + d2L_ab z_k
-                        let second_move = second.d2_eta_hat[a][b][m]
-                            + (0..q).map(|j| d2_l[a][b][m][j] * point.z[j]).sum::<f64>();
-                        value += u[m] * second_move;
+            let d_f: Vec<f64> = (0..theta_dim)
+                .map(|c| theta_gradient[c] + (0..q).map(|a| u[a] * moved[c][a]).sum::<f64>())
+                .collect();
+            payload[..theta_dim].copy_from_slice(&d_f);
+            if let (Some(second), Some(d2_l), Some(blocks)) =
+                (second.as_ref(), d2_l.as_ref(), full.as_ref())
+            {
+                // `h_moved[c] = Q_eta_eta eta_k,c`, reused across every `(a, b)`.
+                let h_moved: Vec<Vec<f64>> = moved
+                    .iter()
+                    .map(|v| {
+                        (0..q)
+                            .map(|a| (0..q).map(|b| blocks.eta_hessian[a][b] * v[b]).sum())
+                            .collect()
+                    })
+                    .collect();
+                for a in 0..theta_dim {
+                    for b in 0..theta_dim {
+                        let mut value = blocks.theta_hessian[a][b];
+                        for m in 0..q {
+                            value +=
+                                blocks.cross[a][m] * moved[b][m] + blocks.cross[b][m] * moved[a][m];
+                            value += moved[a][m] * h_moved[b][m];
+                            // Q_eta . eta_k,ab with eta_k,ab = d2eta_hat_ab + d2L_ab z_k
+                            let second_move = second.d2_eta_hat[a][b][m]
+                                + (0..q).map(|j| d2_l[a][b][m][j] * point.z[j]).sum::<f64>();
+                            value += u[m] * second_move;
+                        }
+                        payload[theta_dim + a * theta_dim + b] = value;
+                        payload[theta_dim + tt + a * theta_dim + b] = d_f[a] * d_f[b];
                     }
-                    payload[theta_dim + a * theta_dim + b] = value;
-                    payload[theta_dim + tt + a * theta_dim + b] = d_f[a] * d_f[b];
                 }
             }
+            lse.push(
+                point.ln_weight + point.x_norm_sq - conditional_nll,
+                &payload,
+            );
+            nodes += 1;
         }
-        lse.push(
-            point.ln_weight + point.x_norm_sq - conditional_nll,
-            &payload,
-        );
-        nodes += 1;
     }
     let weighted = lse.weighted_mean();
     let gradient: Vec<f64> = (0..theta_dim)
@@ -795,6 +848,8 @@ fn agq_closure_without_omega_reads(
         eta_theta_sensitivity: base.eta_theta_sensitivity.clone(),
         converged: base.converged,
         nodes,
+        node_passes_offered,
+        node_passes_in_lanes,
     })
 }
 
@@ -953,6 +1008,17 @@ fn population_agq_nll_closure_cached(
     let mut hessian_subjects = Vec::new();
     let mut sensitivities = BTreeMap::new();
     let mut unconverged_subjects = Vec::new();
+    // The node passes of the subjects that have a closure, beside the mode passes already
+    // counted.
+    let node_passes = successes
+        .iter()
+        .fold((0, 0), |(offered, in_lanes), (_, closure)| {
+            (
+                offered + closure.node_passes_offered,
+                in_lanes + closure.node_passes_in_lanes,
+            )
+        });
+    mantra_engine::eval_counts::bump_lane_passes(node_passes.0, node_passes.1);
     for (id, closure) in successes {
         for (total, value) in values.iter_mut().zip(&closure.gradient) {
             *total += value;

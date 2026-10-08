@@ -185,6 +185,15 @@ pub(crate) fn columns_in_force(subjects: &[SubjectEvents]) -> Option<Arc<StreamC
         .clone()
 }
 
+/// The lowered columns of the prepared population in force that holds `subject`, with its index
+/// among them, where a population-level lane pass of this region has already built them
+/// ([`columns_in_force`]). A pass inside one subject's task reads them here: it has the subject
+/// and not the population.
+pub(crate) fn columns_of(subject: &SubjectEvents) -> Option<(Arc<StreamColumns>, usize)> {
+    let (streams, index) = streams_of(subject)?;
+    Some((streams.columns.get()?.clone()?, index))
+}
+
 /// Runs `work` as a parallel region of `threads` threads (see `mantra_exec::scope`) over
 /// `subjects`, with their prepared streams in force: those of an enclosing region over the same
 /// subjects when there is one, else streams made for this region and dropped with it.

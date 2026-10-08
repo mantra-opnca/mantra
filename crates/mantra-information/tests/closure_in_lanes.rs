@@ -273,9 +273,28 @@ fn run_quadrature(
     )
 }
 
+/// The second-order passes one subject's grid offers to lane passes and how many a lane pass
+/// computes: the points away from the centre, taken `lanes` consecutive points at a time. A
+/// group with one point away from the centre takes it on its own.
+fn node_passes(nodes: usize, dimension: usize, lanes: usize) -> (u64, u64) {
+    let points = nodes.pow(dimension as u32);
+    // An odd grid has its centre at the mode, whose blocks the closure already holds.
+    let centre = (nodes % 2 == 1).then_some((points - 1) / 2);
+    let (mut offered, mut in_lanes) = (0, 0);
+    for first in (0..points).step_by(lanes) {
+        let away = (first..points.min(first + lanes))
+            .filter(|point| Some(*point) != centre)
+            .count() as u64;
+        offered += away;
+        in_lanes += if away > 1 { away } else { 0 };
+    }
+    (offered, in_lanes)
+}
+
 /// Issue #17: the adaptive Gauss-Hermite closure takes each subject's joint pass at its mode the
 /// way the Laplace closure does, and is the same closure with those passes in lanes: its
-/// gradient (a third-order pass) and its observed Hessian (a fourth-order one).
+/// gradient (a third-order pass) and its observed Hessian (a fourth-order one). For the Hessian
+/// the second-order passes at the nodes are in lanes too, the nodes of one subject side by side.
 #[test]
 fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
     let check = |name: &str,
@@ -311,9 +330,18 @@ fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
                         laned, per_subject.0,
                         "{name}: {lanes} lanes, {threads} threads, Hessian {with_hessian}"
                     );
+                    // The mode passes, and for the Hessian every subject's node passes.
+                    let (node_offered, node_in_lanes) = if with_hessian {
+                        node_passes(nodes, plan.eta_dimension(), lanes)
+                    } else {
+                        (0, 0)
+                    };
                     assert_eq!(
                         (was_offered, was_in_lanes),
-                        (offered, in_lanes),
+                        (
+                            offered + offered * node_offered,
+                            in_lanes + offered * node_in_lanes
+                        ),
                         "{name}: {lanes} lanes, {threads} threads, Hessian {with_hessian}"
                     );
                 }
@@ -405,7 +433,18 @@ fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
             true,
         );
         assert_eq!(laned.0, per_subject.0, "{name}");
-        assert_eq!((laned.1, laned.2), (2, 2), "{name}");
+        // Two subjects reach their mode pass. Their node passes are counted where the closure
+        // has results to count them from, which an aborted call does not.
+        let (node_offered, node_in_lanes) = if name == "capture" {
+            node_passes(2, plan.eta_dimension(), 2)
+        } else {
+            (0, 0)
+        };
+        assert_eq!(
+            (laned.1, laned.2),
+            (2 + 2 * node_offered, 2 + 2 * node_in_lanes),
+            "{name}"
+        );
     }
     let captured = run_quadrature(&plan, &population, &capturing, 2, true).0;
     assert!(captured.contains("subject-2"), "{captured}");

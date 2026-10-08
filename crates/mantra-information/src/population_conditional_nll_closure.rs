@@ -668,14 +668,28 @@ fn joint_blocks_without_omega_reads(
     // Issue #199: held-nonzero fixed/residual/Omega parameters are fully supported here (a held-
     // zero Omega group already can't reach this point — `precomputed` itself would have rejected
     // it in `OmegaPrecomputedDerivatives::for_omega`).
+    joint_blocks_from(
+        model,
+        eta,
+        precomputed,
+        conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)?,
+    )
+}
+
+/// [`subject_joint_blocks_at`]'s blocks of a plan with no free `omega` cell read, from the
+/// engine's joint derivative of the conditional objective at `eta`: for a caller that takes
+/// that derivative some other way (the points of a quadrature grid in the lanes of one pass).
+pub(crate) fn joint_blocks_from(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    (conditional_nll, joint_gradient, joint_hessian): mantra_engine::lane_passes::JointGradientHessian,
+) -> Result<SubjectJointBlocks> {
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_ids().len();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = eta.len();
-
-    let (conditional_nll, joint_gradient, joint_hessian) =
-        conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)?;
 
     let omega_jacobian = &precomputed.omega_jacobian;
     let omega_second = &precomputed.omega_second;
