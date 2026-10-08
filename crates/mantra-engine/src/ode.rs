@@ -204,6 +204,26 @@ fn narrow_quiet_tail_growth_deadzone<Eqn: OdeEquations<T = f64>>(
     }
 }
 
+/// The options every `generic_ode` problem is solved under, set in one place: the step-growth
+/// dead-zone of [`narrow_quiet_tail_growth_deadzone`], and (issue #270) how many Newton
+/// convergence failures a solve may meet.
+///
+/// diffsol counts those failures over the whole life of a solver, never resets the count, and
+/// stops the solve as `TooManyNonlinearSolverFailures` past `max_nonlinear_solver_failures`, 50 by
+/// default. That is a budget, not a sign of divergence: the second- and higher-order solves hand
+/// an implicit stepper a block-diagonal Jacobian, so a failure followed by a smaller step is
+/// routine there (3 to 45 a run on the fixture of the issue), and a long run was stopped for
+/// retries spread over a thousand steps. A solve may now retry as often as it may step
+/// ([`GENERIC_ODE_STEP_BUDGET`]). One that cannot converge at any step size still ends inside a
+/// single step: each further failure shrinks the step by 0.3, down to diffsol's minimum step size.
+fn generic_ode_solver_options<Eqn: OdeEquations<T = f64>>(
+    problem: &mut OdeSolverProblem<Eqn>,
+    method: GenericOdeSolverMethod,
+) {
+    narrow_quiet_tail_growth_deadzone(problem, method);
+    problem.ode_options.max_nonlinear_solver_failures = GENERIC_ODE_STEP_BUDGET;
+}
+
 /// Issue #251: whether `error` is the typed symptom of an explicit stepper hitting stiffness, i.e.
 /// the failures `GenericOdeSolverMethod::Auto` falls back from. Anything else (a non-finite state, a
 /// validation error, a singular stage matrix of an implicit method) is not evidence that an implicit
@@ -1296,7 +1316,7 @@ fn solve_ode_segment(
         .init_sens(init, init_sens, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     let build_compartments = |y_mat: &M, sens_mats: &[M]| -> Vec<ForwardValue> {
         (0..n)
@@ -1838,7 +1858,7 @@ fn solve_ode_run(
         .init_sens(init, init_sens, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
     let mut next_idx = 0usize;
@@ -2324,7 +2344,7 @@ fn solve_ode_segment_value_only(
         .init(init, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     let compartments = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
@@ -2496,7 +2516,7 @@ fn solve_ode_segment_output_integral(
         .out_atol([out_atol])
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     macro_rules! drive {
         ($solver:expr) => {{
@@ -2734,7 +2754,7 @@ fn solve_ode_run_value_only(
         .init(init, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
@@ -4657,7 +4677,7 @@ fn solve_ode_segment_directional(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1: shares one `f_y` factorization across every augmented slot instead of
     // diffsol factoring the whole `augmented_len`-square block-diagonal matrix (see
@@ -4944,7 +4964,7 @@ fn solve_ode_run_directional(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =
@@ -6484,7 +6504,7 @@ compartment (no compartment names): absorption-history state cannot be partially
         .map_err(|e| {
             MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
         })?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, GenericOdeSolverMethod::Bdf);
+    generic_ode_solver_options(&mut problem, GenericOdeSolverMethod::Bdf);
 
     let mut s = problem.bdf::<LS>().map_err(|e| {
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
@@ -7357,7 +7377,7 @@ fn solve_ode_segment_second_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1+2: shares one `f_y` factorization across every augmented slot (Phase 1,
     // see `solve_ode_segment_directional`'s identical rationale) *and* forward-substitutes the
@@ -7715,7 +7735,7 @@ fn solve_ode_run_second_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1+2: see `solve_ode_segment_second_order`'s identical guard for rationale
     // -- most real evaluation call sites (any subject with more than one observation) route
@@ -9713,7 +9733,7 @@ fn solve_ode_segment_higher_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =
@@ -10044,7 +10064,7 @@ fn solve_ode_run_higher_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =
