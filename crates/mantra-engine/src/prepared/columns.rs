@@ -262,7 +262,7 @@ impl PreparedPopulation<'_> {
                 .collect::<Result<Vec<_>>>()
         })?;
         Ok(StreamColumns::of(
-            streams.iter().map(|stream| (&***stream, stream.order())),
+            streams.iter().map(|stream| (&**stream, stream.order())),
         ))
     }
 }
@@ -373,7 +373,7 @@ mod tests {
                 }
                 // The step order against the scheduler that sorts nothing: every record through
                 // a heap.
-                let stream = ExecutionStream::new(lowered);
+                let stream = ExecutionStream::of(&lowered);
                 let heap_order: Vec<usize> = reference_schedule::with(|| {
                     let mut scheduler = EventScheduler::<ForwardValue>::for_groups(&model, &stream);
                     std::iter::from_fn(|| scheduler.pop())

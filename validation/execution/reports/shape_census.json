@@ -22,6 +22,17 @@
         "singleton_buckets": 0
       },
       "fixture": "fixtures/generic_ode_multi_route.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 16,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 16
+      },
       "kind_counts": {
         "bolus_dose": 2,
         "extravascular_dose": 2,
@@ -105,6 +116,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/generic_ode_transit_nonlinear.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 15,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 12
@@ -187,6 +209,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_dual_absorption.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 8,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 8
+      },
       "kind_counts": {
         "extravascular_infusion_start": 2,
         "extravascular_infusion_stop": 2,
@@ -271,6 +304,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_four_compartment_extravascular.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 8,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 8
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -354,6 +398,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_k0ka.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 10,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 10
+      },
       "kind_counts": {
         "extravascular_dose": 2,
         "observation": 8
@@ -436,6 +491,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_k0ka_single.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 15,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "extravascular_dose": 1,
         "observation": 14
@@ -518,6 +584,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_multi_depot_absorption.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 9,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 9
+      },
       "kind_counts": {
         "extravascular_dose": 2,
         "missing_observation": 1,
@@ -601,6 +678,17 @@
         "singleton_buckets": 0
       },
       "fixture": "fixtures/mammillary_multi_route.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 20,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 20
+      },
       "kind_counts": {
         "bolus_dose": 2,
         "extravascular_dose": 2,
@@ -684,6 +772,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_three_compartment.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 8,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 8
+      },
       "kind_counts": {
         "infusion_start": 2,
         "infusion_stop": 2,
@@ -768,6 +867,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/mammillary_two_compartment.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 8,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 8
+      },
       "kind_counts": {
         "bolus_dose": 2,
         "censored_left": 1,
@@ -851,6 +961,17 @@
         "singleton_buckets": 0
       },
       "fixture": "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 28
+      },
       "kind_counts": {
         "bolus_dose": 8,
         "observation": 16
@@ -933,6 +1054,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 7,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 7
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 6
@@ -1015,6 +1147,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/one_compartment_iv_initial_state.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 6,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 6
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 4,
@@ -1098,6 +1241,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/one_compartment_michaelis_menten_multi_dose.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 10,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 10
+      },
       "kind_counts": {
         "bolus_dose": 2,
         "missing_observation": 1,
@@ -1181,6 +1335,17 @@
         "singleton_buckets": 0
       },
       "fixture": "fixtures/one_compartment_multi_route.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 33,
+          "subjects": 3
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 33
+      },
       "kind_counts": {
         "bolus_dose": 3,
         "extravascular_dose": 3,
@@ -1264,6 +1429,17 @@
         "singleton_buckets": 2
       },
       "fixture": "fixtures/one_compartment_oral.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -1348,6 +1524,17 @@
         "singleton_buckets": 3
       },
       "fixture": "fixtures/one_compartment_oral_iov.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 26
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "missing_observation": 1,
@@ -1431,6 +1618,17 @@
         "singleton_buckets": 0
       },
       "fixture": "fixtures/one_compartment_oral_iov_lumped.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 54,
+          "subjects": 6
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 54
+      },
       "kind_counts": {
         "extravascular_dose": 18,
         "observation": 36
@@ -1513,6 +1711,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 9,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 9
+      },
       "kind_counts": {
         "bolus_dose": 2,
         "missing_observation": 1,
@@ -1596,6 +1805,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/parent_metabolite_enterohepatic.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 11,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 11
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 10
@@ -1678,6 +1898,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/transit_multi_dose.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 89,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 89
+      },
       "kind_counts": {
         "extravascular_dose": 60,
         "observation": 29
@@ -1760,6 +1991,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/two_compartment_iv_bolus.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 7,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 7
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "censored_left": 1,
@@ -1843,6 +2085,17 @@
         "singleton_buckets": 1
       },
       "fixture": "fixtures/two_compartment_matrix_exponential.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 7,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 7
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 6
@@ -1925,6 +2178,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/basic/fixtures/simple_covariate.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "bolus_dose": 3,
         "observation": 9
@@ -2007,6 +2271,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/basic/fixtures/simple_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -2089,6 +2364,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/calibration_ladder/fixtures/tier0_normal_intercept.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 200,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 200
+      },
       "kind_counts": {
         "bolus_dose": 40,
         "observation": 160
@@ -2171,6 +2457,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/calibration_ladder/fixtures/tier1_1cmt_iv_rich.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 312,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 312
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "observation": 288
@@ -2253,6 +2550,17 @@
         "singleton_buckets": 40
       },
       "fixture": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 160,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 160
+      },
       "kind_counts": {
         "extravascular_dose": 40,
         "observation": 120
@@ -2335,6 +2643,17 @@
         "singleton_buckets": 8
       },
       "fixture": "validation/calibration_ladder/fixtures/tier6_mm_oral_sparse.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 32,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 32
+      },
       "kind_counts": {
         "bolus_dose": 8,
         "observation": 24
@@ -2417,6 +2736,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/categorical_covariates/fixtures/population_form.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1890
+      },
       "kind_counts": {
         "bolus_dose": 600,
         "observation": 1200
@@ -2499,6 +2829,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/categorical_covariates/fixtures/population_marker.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 580,
+          "subjects": 29
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1231
+      },
       "kind_counts": {
         "bolus_dose": 600,
         "observation": 600
@@ -2581,6 +2922,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/categorical_covariates/fixtures/population_sex.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 600
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -2663,6 +3015,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/categorical_covariates/fixtures/population_sex_generic_ode.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 600
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -2745,6 +3108,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/covariance_replication/fixtures/population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 540,
+          "subjects": 60
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 540
+      },
       "kind_counts": {
         "extravascular_dose": 60,
         "observation": 480
@@ -2827,6 +3201,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/covariates/fixtures/population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 600
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -2909,6 +3294,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/covariates_time_varying/fixtures/oracle_leading_gap.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 3
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 1
@@ -2991,6 +3387,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/covariates_time_varying/fixtures/oracle_naive.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 98
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 96
@@ -3073,6 +3480,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/covariates_time_varying/fixtures/oracle_series.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 99
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 96
@@ -3155,6 +3573,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/covariates_time_varying/fixtures/oracle_smooth_log_rejects_non_positive.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 3
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 1
@@ -3237,6 +3666,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/covariates_time_varying/fixtures/oracle_step_backward.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 100
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "observation": 96
@@ -3319,6 +3759,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/covariates_time_varying/fixtures/population_naive.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 600
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -3401,6 +3852,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/covariates_time_varying/fixtures/population_series.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 660
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -3483,6 +3945,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/covariates_time_varying/fixtures/population_stage3.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 660
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -3565,6 +4038,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/covariates_time_varying/fixtures/population_stage3_generic_ode.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 660
+      },
       "kind_counts": {
         "bolus_dose": 60,
         "observation": 480
@@ -3647,6 +4131,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/custom_likelihood/fixtures/one_compartment_poisson.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 7,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 7
+      },
       "kind_counts": {
         "extravascular_dose": 1,
         "observation": 6
@@ -3729,6 +4224,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/damped_newton_high_omega_spike/fixtures/ratchet_subjects.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 54,
+          "subjects": 6
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 54
+      },
       "kind_counts": {
         "extravascular_dose": 6,
         "observation": 48
@@ -3811,6 +4317,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/damped_newton_high_omega_spike/fixtures/sweep_data_omega_0p09.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -3893,6 +4410,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/damped_newton_high_omega_spike/fixtures/sweep_data_omega_3p26.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -3975,6 +4503,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/decision/fixtures/decision_oral.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 36
+      },
       "kind_counts": {
         "extravascular_dose": 24
       },
@@ -4056,6 +4595,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/decision_sensitivity/fixtures/regimen.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 12
+      },
       "kind_counts": {},
       "length": {
         "buckets": 1,
@@ -4135,6 +4685,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/derived_metrics/fixtures/indirect_response.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 4,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 4
+      },
       "kind_counts": {
         "bolus_dose": 1,
         "missing_observation": 3
@@ -4217,6 +4778,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 1,
+          "subjects": 1
+        },
+        "source_records": 1
+      },
       "kind_counts": {
         "observation": 1
       },
@@ -4298,6 +4870,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/design_sampling/fixtures/iv_bolus.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "observation": 48
@@ -4380,6 +4963,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/design_sampling/fixtures/oral.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 96,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 96
+      },
       "kind_counts": {
         "extravascular_dose": 24,
         "observation": 72
@@ -4462,6 +5056,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/error-handling/fixtures/all_adversarial_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 4,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 4
+      },
       "kind_counts": {
         "extravascular_dose": 2,
         "observation": 2
@@ -4544,6 +5149,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/error-handling/fixtures/mixed_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 16,
+          "subjects": 3
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 16
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 13
@@ -4626,6 +5242,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/explore/fixtures/simple.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -4708,6 +5335,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/geometric_uncertainty/fixtures/population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 672,
+          "subjects": 48
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 672
+      },
       "kind_counts": {
         "extravascular_dose": 96,
         "observation": 576
@@ -4790,6 +5428,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 520,
+          "subjects": 20
+        },
+        "lowered": {
+          "records": 520,
+          "subjects": 20
+        },
+        "source_records": 520
+      },
       "kind_counts": {
         "missing_observation": 20,
         "observation": 500
@@ -4872,6 +5521,17 @@
         "singleton_buckets": 3
       },
       "fixture": "validation/identifiability/fixtures/sparse_trough_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 12,
+          "subjects": 3
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 12
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 9
@@ -4954,6 +5614,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/identifiability_design/fixtures/amount_one_compartment.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 56,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 56
+      },
       "kind_counts": {
         "bolus_dose": 8,
         "observation": 48
@@ -5036,6 +5707,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/identifiability_design/fixtures/oral_early_two.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 24,
         "observation": 48
@@ -5118,6 +5800,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/identifiability_design/fixtures/oral_late.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 120,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 120
+      },
       "kind_counts": {
         "extravascular_dose": 24,
         "observation": 96
@@ -5200,6 +5893,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/identifiability_design/fixtures/oral_rich.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 144,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 144
+      },
       "kind_counts": {
         "extravascular_dose": 24,
         "observation": 120
@@ -5282,6 +5986,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/identifiability_design/fixtures/oral_single_time.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 48,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 48
+      },
       "kind_counts": {
         "extravascular_dose": 24,
         "observation": 24
@@ -5364,6 +6079,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/identifiability_design/fixtures/two_compartment_oral.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 120,
+          "subjects": 12
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 120
+      },
       "kind_counts": {
         "extravascular_dose": 12,
         "observation": 108
@@ -5446,6 +6172,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/initial_state/fixtures/initial_state_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 288,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 288
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "observation": 240,
@@ -5529,6 +6266,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/initial_state/fixtures/initial_state_population_no_reset.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 264,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 264
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "observation": 240
@@ -5611,6 +6359,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/iov_lumped_eta/fixtures/population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 900,
+          "subjects": 50
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 900
+      },
       "kind_counts": {
         "bolus_dose": 150,
         "observation": 750
@@ -5693,6 +6452,17 @@
         "singleton_buckets": 250
       },
       "fixture": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 56401,
+          "subjects": 300
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 56401
+      },
       "kind_counts": {
         "extravascular_dose": 54300,
         "observation": 2101
@@ -5775,6 +6545,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/linear_algebra/fixtures/five_by_five.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 560,
+          "subjects": 80
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 560
+      },
       "kind_counts": {
         "bolus_dose": 80,
         "observation": 480
@@ -5857,6 +6638,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/linear_algebra/fixtures/population_seed1.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 560,
+          "subjects": 80
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 560
+      },
       "kind_counts": {
         "bolus_dose": 80,
         "observation": 480
@@ -5939,6 +6731,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/mbma/fixtures/biomarker_meta_analysis.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 116,
+          "subjects": 20
+        },
+        "lowered": {
+          "records": 20,
+          "subjects": 4
+        },
+        "source_records": 116
+      },
       "kind_counts": {
         "aggregate_observation": 100,
         "bolus_dose": 16
@@ -6021,6 +6824,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/mbma/fixtures/biomarker_meta_analysis.trial_nested.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 136
+      },
       "kind_counts": {
         "aggregate_observation": 100,
         "bolus_dose": 16
@@ -6103,6 +6917,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 13,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 13
+      },
       "kind_counts": {
         "aggregate_observation": 10,
         "extravascular_dose": 2,
@@ -6186,6 +7011,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "aggregate_observation": 11,
         "extravascular_dose": 2,
@@ -6269,6 +7105,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/mbma/fixtures/one_compartment_sample_size_scaled.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "aggregate_observation": 11,
         "extravascular_dose": 2,
@@ -6352,6 +7199,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/mixed_likelihoods/fixtures/cub.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 168,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 168
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "observation": 144
@@ -6434,6 +7292,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 168,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 168
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "observation": 144
@@ -6516,6 +7385,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/mixed_likelihoods/fixtures/zero_inflated_poisson_censored.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 168,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 168
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "censored_left": 1,
@@ -6599,6 +7479,17 @@
         "singleton_buckets": 3
       },
       "fixture": "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 228,
+          "subjects": 12
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 228
+      },
       "kind_counts": {
         "bolus_dose": 12,
         "censored_left": 1,
@@ -6684,6 +7575,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 64,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 64
+      },
       "kind_counts": {
         "bolus_dose": 32,
         "observation": 32
@@ -6766,6 +7668,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/observed_lag_likelihoods/fixtures/binary_markov.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 312,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 312
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "missing_observation": 24,
@@ -6849,6 +7762,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/observed_lag_likelihoods/fixtures/binary_markov_censored.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 312,
+          "subjects": 24
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 312
+      },
       "kind_counts": {
         "bolus_dose": 24,
         "censored_left": 1,
@@ -6933,6 +7857,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/observed_lag_likelihoods/fixtures/seizure_clustering.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1560,
+          "subjects": 60
+        },
+        "lowered": {
+          "records": 1560,
+          "subjects": 60
+        },
+        "source_records": 1560
+      },
       "kind_counts": {
         "missing_observation": 60,
         "observation": 1500
@@ -7015,6 +7950,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/omega_sigma_leaves/fixtures/omega_covariate_effect.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 640
+      },
       "kind_counts": {
         "bolus_dose": 80,
         "observation": 480
@@ -7097,6 +8043,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/omega_sigma_leaves/fixtures/omega_mean_scale.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 280,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 280
+      },
       "kind_counts": {
         "bolus_dose": 40,
         "observation": 240
@@ -7179,6 +8136,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/omega_sigma_leaves/fixtures/sigma_mean_scale.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 280,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 280
+      },
       "kind_counts": {
         "bolus_dose": 40,
         "observation": 240
@@ -7261,6 +8229,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/log_authored_A.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7343,6 +8322,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/log_authored_B.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7425,6 +8415,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/logit_bounded_A.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7507,6 +8508,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/logit_bounded_B.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7589,6 +8601,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/omega_swap_q2_A.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7671,6 +8694,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/omega_swap_q2_B.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7753,6 +8787,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/raw_vs_log_A.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7835,6 +8880,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/raw_vs_log_B.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7917,6 +8973,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/units_A.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -7999,6 +9066,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_invariance/fixtures/units_B.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -8081,6 +9159,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_scaling/fixtures/tier1_1cmt_add.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 192,
+          "subjects": 16
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 192
+      },
       "kind_counts": {
         "extravascular_dose": 32,
         "observation": 160
@@ -8163,6 +9252,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_scaling/fixtures/tier2_1cmt_comb.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 192,
+          "subjects": 16
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 192
+      },
       "kind_counts": {
         "extravascular_dose": 32,
         "observation": 160
@@ -8245,6 +9345,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_scaling/fixtures/tier3_1cmt_full_iiv.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 192,
+          "subjects": 16
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 192
+      },
       "kind_counts": {
         "extravascular_dose": 32,
         "observation": 160
@@ -8327,6 +9438,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 192,
+          "subjects": 16
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 192
+      },
       "kind_counts": {
         "extravascular_dose": 32,
         "observation": 160
@@ -8409,6 +9531,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 192,
+          "subjects": 16
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 192
+      },
       "kind_counts": {
         "extravascular_dose": 32,
         "observation": 160
@@ -8491,6 +9624,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/output_traces/fixtures/iov.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 6,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 6
+      },
       "kind_counts": {
         "bolus_dose": 3,
         "observation": 3
@@ -8573,6 +9717,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/output_traces/fixtures/kernels.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 6,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 6
+      },
       "kind_counts": {
         "bolus_dose": 3,
         "observation": 3
@@ -8655,6 +9810,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/output_traces/fixtures/transit.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 6,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 6
+      },
       "kind_counts": {
         "bolus_dose": 3,
         "observation": 3
@@ -8737,6 +9903,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/parameter_holding/fixtures/population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 540,
+          "subjects": 60
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 540
+      },
       "kind_counts": {
         "extravascular_dose": 60,
         "observation": 480
@@ -8819,6 +9996,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/pediatric_ads/fixtures/full/virtual_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 60000
+      },
       "kind_counts": {
         "extravascular_dose": 30000
       },
@@ -8900,6 +10088,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/pediatric_ads/fixtures/virtual_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1200
+      },
       "kind_counts": {
         "extravascular_dose": 600
       },
@@ -8981,6 +10180,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/random_effect_transforms/fixtures/shash_kurtosis_only.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -9063,6 +10273,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_and_kurtosis.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -9145,6 +10366,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_only.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -9227,6 +10459,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/random_effect_transforms/heavy_tail_inner/fixtures/htt_nu_0p36.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -9309,6 +10552,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/random_effect_transforms/heavy_tail_inner/fixtures/htt_nu_1p5.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 1350,
+          "subjects": 150
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1350
+      },
       "kind_counts": {
         "extravascular_dose": 150,
         "observation": 1200
@@ -9391,6 +10645,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 11,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 11
+      },
       "kind_counts": {
         "bolus_dose": 3,
         "observation": 8
@@ -9473,6 +10738,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -9557,6 +10833,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/transit_absorption/fixtures/transit_population.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 450,
+          "subjects": 30
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 450
+      },
       "kind_counts": {
         "extravascular_dose": 90,
         "observation": 360
@@ -9639,6 +10926,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/tte/fixtures/right_censored.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 16,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 16
+      },
       "kind_counts": {
         "bolus_dose": 8,
         "censored_interval": 1,
@@ -9723,6 +11021,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/amount_scale_mismatch.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -9807,6 +11116,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/clearance_declared_in_ml_per_min.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -9891,6 +11211,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/clearance_role_holds_a_volume.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -9975,6 +11306,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/control_baseline.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10059,6 +11401,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/control_endpoint_unit.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10143,6 +11496,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/control_equivalent_time_spelling.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10227,6 +11591,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/custom_nll_is_a_concentration.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10311,6 +11686,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/custom_nll_unstandardised.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10395,6 +11781,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/empty_individual_unit.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10479,6 +11876,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/exp_of_clearance.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10563,6 +11971,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/mass_against_molar.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10647,6 +12066,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/nonsense_symbol.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -10731,6 +12161,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/units/fixtures/cases/ode_derivative_not_state_per_time.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 15,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 12
@@ -10813,6 +12254,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/units/fixtures/cases/ode_derivative_time_against_events.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 15,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 12
@@ -10895,6 +12347,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/units/fixtures/cases/ode_rate_slot_holds_a_volume.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 15,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 12
@@ -10977,6 +12440,17 @@
         "singleton_buckets": 1
       },
       "fixture": "validation/units/fixtures/cases/ode_state_unit_against_events.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 15,
+          "subjects": 1
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 15
+      },
       "kind_counts": {
         "extravascular_dose": 3,
         "observation": 12
@@ -11059,6 +12533,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/proportional_sd_with_a_unit.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11143,6 +12628,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/residual_sd_in_wrong_scale.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11227,6 +12723,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/time_unit_mismatch.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11311,6 +12818,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/volume_declared_in_ml.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11395,6 +12913,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/cases/volume_plus_rate.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11479,6 +13008,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/equivalence/hours.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11563,6 +13103,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/equivalence/hours_model_minutes_events.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11647,6 +13198,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/equivalence/hours_model_relabelled_events.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11731,6 +13293,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/equivalence/minutes.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11815,6 +13388,17 @@
         "singleton_buckets": 2
       },
       "fixture": "validation/units/fixtures/equivalence/minutes_model_hours_events.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 14,
+          "subjects": 2
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 14
+      },
       "kind_counts": {
         "censored_left": 1,
         "extravascular_dose": 2,
@@ -11899,6 +13483,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/units/fixtures/fit/h_mg_per_L.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64
@@ -11981,6 +13576,17 @@
         "singleton_buckets": 0
       },
       "fixture": "validation/units/fixtures/fit/min_ng_per_mL.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
       "kind_counts": {
         "extravascular_dose": 8,
         "observation": 64

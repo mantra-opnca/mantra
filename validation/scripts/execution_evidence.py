@@ -234,6 +234,41 @@ def census_blocks(report, assets):
     return {"census-summary": summary, "census-large": large}
 
 
+def streams_in_place_block(report):
+    """How many checked-in subjects are a stream as they stand, so that a run keeps no copy."""
+    if report is None:
+        return NOT_MEASURED.format(recipe="just validation")
+    readable = [f for f in report["fixtures"] if "error" not in f]
+    if not all("in_place" in f for f in readable):
+        return NOT_MEASURED.format(recipe="just validation")
+    subjects = sum(f["subjects"] for f in readable)
+    records = sum(f["in_place"]["source_records"] for f in readable)
+    asked = {
+        "lowered": ("every dose lowered",
+                    "every kernel but those below"),
+        "doses_whole": ("doses kept whole",
+                        "a model that resolves doses at execution; an absorption history"),
+    }
+    rows = []
+    for key, (stream, reader) in asked.items():
+        own = [f["in_place"][key] for f in readable]
+        fixtures = sum(1 for f, o in zip(readable, own) if o["subjects"] == f["subjects"])
+        if any(o["subjects"] > f["subjects"] for f, o in zip(readable, own)):
+            fail("a fixture has more subjects read in place than subjects")
+        rows.append([stream, reader,
+                     f"{sum(o['subjects'] for o in own):,} of {subjects:,}",
+                     f"{sum(o['records'] for o in own):,} of {records:,}",
+                     f"{fixtures} of {len(readable)}"])
+    return "\n".join([
+        f"The subjects of the {len(readable)} checked-in event fixtures that load, as compiled "
+        "from their documents: how many are a stream as they stand, and so are read where they "
+        "are with no copy kept.",
+        "",
+        table(["Stream", "Asked for by", "Subjects that are it as they stand", "Their records",
+               "Fixtures where every subject is"], ["---", "---", "---:", "---:", "---:"], rows),
+    ])
+
+
 # --- baseline ---------------------------------------------------------------------------------
 
 
@@ -1191,6 +1226,7 @@ def main():
     memory = load(reports, "execution_baseline_memory.json")
     blocks = {"invariance": invariance_block(load(reports, "invariance.json"))}
     blocks.update(census_blocks(census, assets))
+    blocks["streams-in-place"] = streams_in_place_block(census)
     blocks.update(baseline_blocks(baseline, assets))
     blocks["attribution"], blocks["attribution-phases"] = attribution_block(attribution, assets)
     blocks["memory"] = memory_block(memory)

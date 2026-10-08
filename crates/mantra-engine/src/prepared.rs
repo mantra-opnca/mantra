@@ -29,34 +29,63 @@ mod columns;
 
 pub use columns::{RecordKind, ShapeLevel, StreamColumns};
 
-/// A subject's execution stream with its records' step order.
+/// What is kept of one of a subject's execution streams: its records' step order, and the
+/// records themselves only where they are not the subject's own.
 #[derive(Debug)]
-pub(crate) struct ExecutionStream {
-    records: SubjectEvents,
-    /// Indices into `events.events` in the order a scheduler steps through them.
+struct Kept {
+    /// `None` where the subject's records are the stream as they stand: nothing to lower, nothing
+    /// to drop, already in order. A stream is then read from the subject and no copy is held.
+    records: Option<SubjectEvents>,
+    /// Indices into the stream's records in the order a scheduler steps through them.
     order: Vec<u32>,
 }
 
-impl ExecutionStream {
-    /// `events` with its step order: a stream built for one pass, or for a prepared population.
-    pub(crate) fn new(events: SubjectEvents) -> Self {
-        let order = crate::dose_events::record_step_order(&events);
+impl Kept {
+    /// `built` (see [`stream`]) with its step order.
+    fn new(subject: &SubjectEvents, built: Option<SubjectEvents>) -> Self {
+        let order = crate::dose_events::record_step_order(built.as_ref().unwrap_or(subject));
         Self {
-            records: events,
+            records: built,
             order,
+        }
+    }
+}
+
+/// A subject's execution stream with its records' step order: what [`stream`] returns for one
+/// pass. It reads the subject's own records where those are the stream, and the kept copy
+/// otherwise.
+#[derive(Debug)]
+pub(crate) struct ExecutionStream<'a> {
+    subject: &'a SubjectEvents,
+    kept: Arc<Kept>,
+}
+
+impl<'a> ExecutionStream<'a> {
+    /// `events` as a stream of its own: records that are already what a scheduler steps through.
+    #[cfg(test)]
+    pub(crate) fn of(events: &'a SubjectEvents) -> Self {
+        Self {
+            subject: events,
+            kept: Arc::new(Kept::new(events, None)),
         }
     }
 
     pub(crate) fn order(&self) -> &[u32] {
-        &self.order
+        &self.kept.order
+    }
+
+    /// Whether the stream is the subject's own records, with no copy held.
+    #[cfg(test)]
+    pub(crate) fn is_the_subjects_records(&self) -> bool {
+        self.kept.records.is_none()
     }
 }
 
-impl std::ops::Deref for ExecutionStream {
+impl std::ops::Deref for ExecutionStream<'_> {
     type Target = SubjectEvents;
 
     fn deref(&self) -> &SubjectEvents {
-        &self.records
+        self.kept.records.as_ref().unwrap_or(self.subject)
     }
 }
 
@@ -82,7 +111,7 @@ struct Streams {
     /// Address of the first subject, the distance between two, and how many there are.
     first: usize,
     stride: usize,
-    built: Vec<[OnceLock<Arc<ExecutionStream>>; STREAM_KINDS]>,
+    built: Vec<[OnceLock<Arc<Kept>>; STREAM_KINDS]>,
     /// The lowered streams as columns, built by the first lane pass that asks; `None` inside
     /// when a subject's records cannot be lowered.
     columns: OnceLock<Option<Arc<StreamColumns>>>,
@@ -132,12 +161,21 @@ impl<'a> PreparedPopulation<'a> {
 
     /// How many streams have been built so far: at most one per subject and kind.
     pub fn streams_built(&self) -> usize {
+        self.kept().count()
+    }
+
+    /// How many of the streams built so far hold a copy of their subject's records. The others
+    /// are their subject's own records and hold a step order only.
+    pub fn streams_copied(&self) -> usize {
+        self.kept().filter(|kept| kept.records.is_some()).count()
+    }
+
+    fn kept(&self) -> impl Iterator<Item = &Arc<Kept>> {
         self.streams
             .built
             .iter()
             .flatten()
-            .filter(|slot| slot.get().is_some())
-            .count()
+            .filter_map(OnceLock::get)
     }
 }
 
@@ -179,7 +217,7 @@ pub(crate) fn columns_in_force(subjects: &[SubjectEvents]) -> Option<Arc<StreamC
                 .collect::<Result<Vec<_>>>()
                 .ok()?;
             Some(Arc::new(StreamColumns::of(
-                lowered.iter().map(|stream| (&***stream, stream.order())),
+                lowered.iter().map(|stream| (&**stream, stream.order())),
             )))
         })
         .clone()
@@ -231,27 +269,35 @@ fn enter_all<R>(prepared: &[PreparedPopulation<'_>], work: impl FnOnce() -> R) -
 }
 
 /// `subject`'s stream of `kind`: the prepared one when a prepared population in force holds
-/// `subject`, else `build`'s, wrapped the same way. A failed build is returned and not kept, so
-/// the next pass fails with the same error.
-pub(crate) fn stream(
-    subject: &SubjectEvents,
+/// `subject`, else `build`'s, wrapped the same way. `build` returns the stream's records, or
+/// `None` where `subject`'s own records are the stream, which is then read from `subject` with no
+/// copy made or kept. A failed build is returned and not kept, so the next pass fails with the
+/// same error.
+pub(crate) fn stream<'a>(
+    subject: &'a SubjectEvents,
     kind: StreamKind,
-    build: impl FnOnce() -> Result<SubjectEvents>,
-) -> Result<Arc<ExecutionStream>> {
-    if let Some((streams, index)) = streams_of(subject) {
-        let slot = &streams.built[index][kind as usize];
-        if let Some(stream) = slot.get() {
-            return Ok(Arc::clone(stream));
-        }
+    build: impl FnOnce() -> Result<Option<SubjectEvents>>,
+) -> Result<ExecutionStream<'a>> {
+    let build = || {
         #[cfg(test)]
         builds::record();
-        let stream = Arc::new(ExecutionStream::new(build()?));
-        // Two passes over one subject may build at once; both built the same stream.
-        return Ok(Arc::clone(slot.get_or_init(|| stream)));
-    }
-    #[cfg(test)]
-    builds::record();
-    Ok(Arc::new(ExecutionStream::new(build()?)))
+        Ok(Arc::new(Kept::new(subject, build()?)))
+    };
+    let kept = match streams_of(subject) {
+        Some((streams, index)) => {
+            let slot = &streams.built[index][kind as usize];
+            match slot.get() {
+                Some(kept) => Arc::clone(kept),
+                // Two passes over one subject may build at once; both built the same stream.
+                None => Arc::clone(slot.get_or_init({
+                    let kept = build()?;
+                    || kept
+                })),
+            }
+        }
+        None => build()?,
+    };
+    Ok(ExecutionStream { subject, kept })
 }
 
 /// How many streams the calling thread has built, for the tests of this module. The engine's
@@ -392,6 +438,130 @@ mod tests {
         }
         // Every kind of stream a kernel asks for was built and read back by some case.
         assert_eq!(kinds_met.len(), STREAM_KINDS);
+    }
+
+    /// Issue #17: a subject whose records are already the stream a kernel asks for (nothing to
+    /// lower, nothing to drop, in order) is read where it stands. Prepared, it keeps a step order
+    /// and no copy of its records, and every pass returns the bits it returns from a copy.
+    #[test]
+    fn records_that_are_already_the_stream_are_read_from_the_subject() {
+        let mut cases = cases();
+
+        // A lowered stream. An event document's doses are unified records, which have to be
+        // lowered, so the subjects that are their own lowered stream are those a caller holds as
+        // boundary actions in order: here, each subject's lowered stream as a subject.
+        let (name, (plan, population)) = cases.remove(0);
+        let unified = &population.subjects;
+        let from_copies = all_passes(&plan, unified);
+        let lowered: Vec<SubjectEvents> = unified
+            .iter()
+            .map(|subject| mantra_data::lower_doses_for_execution(subject).unwrap())
+            .collect();
+        let prepared = PreparedPopulation::new(&lowered);
+        prepared.enter(|| {
+            assert_eq!(all_passes(&plan, &lowered), from_copies, "{name}: building");
+            assert_eq!(all_passes(&plan, &lowered), from_copies, "{name}: reading");
+            for subject in &lowered {
+                let stream = crate::dose_events::lowered_events(subject).unwrap();
+                assert!(std::ptr::eq(&*stream, subject), "{name}");
+                assert!(stream.is_the_subjects_records(), "{name}");
+            }
+        });
+        assert_eq!(prepared.streams_built(), lowered.len(), "{name}");
+        assert_eq!(prepared.streams_copied(), 0, "{name}");
+        // A pass with no prepared population reads the subject too.
+        let stream = crate::dose_events::lowered_events(&lowered[0]).unwrap();
+        assert!(std::ptr::eq(&*stream, &lowered[0]), "{name}");
+
+        // Control: the same records out of order are not their stream. Each subject keeps a copy
+        // in order, and its passes are the ordered subject's.
+        let mut reversed = lowered.clone();
+        for subject in &mut reversed {
+            subject.events.reverse();
+        }
+        let prepared = PreparedPopulation::new(&reversed);
+        prepared.enter(|| {
+            assert_eq!(
+                all_passes(&plan, &reversed),
+                from_copies,
+                "{name}: building"
+            );
+            assert_eq!(all_passes(&plan, &reversed), from_copies, "{name}: reading");
+            let stream = crate::dose_events::lowered_events(&reversed[0]).unwrap();
+            assert!(!std::ptr::eq(&*stream, &reversed[0]), "{name}");
+            assert_eq!(stream.events, lowered[0].events, "{name}");
+        });
+        assert_eq!(prepared.streams_copied(), reversed.len(), "{name}");
+
+        // Control: and the unified doses those records were lowered from keep their copies.
+        let prepared = PreparedPopulation::new(unified);
+        prepared.enter(|| all_passes(&plan, unified));
+        assert_eq!(prepared.streams_built(), unified.len(), "{name}");
+        assert_eq!(prepared.streams_copied(), unified.len(), "{name}");
+
+        // The streams that keep a dose whole. A model that resolves doses at execution, and a
+        // kernel that reads an absorption history, step through the document's own records, so a
+        // subject with no declared-value record is that stream as it stands; its lowered stream
+        // is still a copy.
+        let (name, (plan, population)) = cases.remove(0);
+        in_place(name, &plan, &population.subjects, &|subject| {
+            crate::dose_events::events_for_execution(&plan, subject).unwrap()
+        });
+        let (name, (plan, population)) = cases.remove(0);
+        in_place(name, &plan, &population.subjects, &|subject| {
+            crate::dose_events::absorption_history_events(&plan, subject, false).unwrap()
+        });
+    }
+
+    /// Holds a prepared population of unified doses to keeping no copy for the stream `whole`
+    /// asks for, to keeping one for a lowered stream, and to the passes of an unprepared one.
+    fn in_place(
+        name: &str,
+        plan: &ExecutableModelPlan,
+        subjects: &[SubjectEvents],
+        whole: &dyn for<'s> Fn(&'s SubjectEvents) -> ExecutionStream<'s>,
+    ) {
+        let unprepared = all_passes(plan, subjects);
+        let prepared = PreparedPopulation::new(subjects);
+        prepared.enter(|| {
+            assert_eq!(all_passes(plan, subjects), unprepared, "{name}: building");
+            assert_eq!(all_passes(plan, subjects), unprepared, "{name}: reading");
+            let copied = prepared.streams_copied();
+            for subject in subjects {
+                let stream = whole(subject);
+                assert!(std::ptr::eq(&*stream, subject), "{name}");
+                assert!(stream.is_the_subjects_records(), "{name}");
+            }
+            assert_eq!(prepared.streams_copied(), copied, "{name}");
+            for subject in subjects {
+                let lowered = crate::dose_events::lowered_events(subject).unwrap();
+                assert!(!lowered.is_the_subjects_records(), "{name}");
+            }
+        });
+
+        // Control: a subject with a record the stream leaves out is not its stream. Its copy is
+        // the subject's records without that one, and its passes are those of the subject
+        // without it.
+        let mut marked = subjects[0].clone();
+        let last = marked.events.last().unwrap().clone();
+        marked.events.push(mantra_data::EventRecord {
+            source_row: last.source_row + 1,
+            endpoint: None,
+            event: mantra_data::EventKind::SeriesEvent {
+                series: "a series no rule reads".into(),
+                value: None,
+                missing: None,
+            },
+            ..last
+        });
+        let stream = whole(&marked);
+        assert!(!stream.is_the_subjects_records(), "{name}");
+        assert_eq!(stream.events, subjects[0].events, "{name}");
+        assert_eq!(
+            all_passes(plan, std::slice::from_ref(&marked)),
+            unprepared[..1],
+            "{name}"
+        );
     }
 
     /// A stream is found by its subject's address, never by its identifier. A copy of a prepared

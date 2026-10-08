@@ -21,6 +21,8 @@
 //! grouped `L` at a time, with every lane padded to the longest in its group — the alternative to
 //! bucketing at all.
 //!
+//! It also counts the subjects that are already a stream as they stand, which a run reads in place.
+//!
 //! A fixture that fails to load or compile is reported with its error and stays in the fixture
 //! count: several fixtures are deliberately invalid.
 //!
@@ -143,7 +145,32 @@ fn census(population: &SegmentedPopulation) -> Result<Value, String> {
         "topology": level_report(&columns, ShapeLevel::Topology),
         "length": level_report(&columns, ShapeLevel::Length),
         "sorted_packing": sorted_packing(&lengths),
+        "in_place": in_place(population),
     }))
+}
+
+/// How many of a population's subjects are a stream as they stand (`mantra_data::is_lowered_where`),
+/// with every dose lowered and with doses kept whole: those a run reads where they are and keeps no
+/// copy of.
+fn in_place(population: &SegmentedPopulation) -> Value {
+    let count = |lower: fn(mantra_data::DoseAdministration) -> bool| {
+        let own: Vec<usize> = population
+            .subjects
+            .iter()
+            .filter(|subject| mantra_data::is_lowered_where(subject, lower))
+            .map(|subject| subject.events.len())
+            .collect();
+        json!({ "subjects": own.len(), "records": own.iter().sum::<usize>() })
+    };
+    json!({
+        "source_records": population
+            .subjects
+            .iter()
+            .map(|subject| subject.events.len())
+            .sum::<usize>(),
+        "lowered": count(|_| true),
+        "doses_whole": count(|_| false),
+    })
 }
 
 fn collect_event_files(directory: &Path, found: &mut Vec<PathBuf>) {

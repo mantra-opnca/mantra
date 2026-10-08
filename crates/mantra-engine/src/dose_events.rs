@@ -20,7 +20,6 @@ use std::collections::{BTreeMap, BinaryHeap};
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_model::{DoseValueSource, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
-use std::sync::Arc;
 
 pub(crate) use crate::kernel_steps::Elapsed;
 use crate::prepared::{self, ExecutionStream, StreamKind};
@@ -255,14 +254,18 @@ pub(crate) fn resolves_doses_at_execution(model: &ExecutableModelPlan) -> bool {
 
 /// The subject's execution stream: nominal records (doses kept whole) when the model resolves
 /// doses at execution time, statically lowered boundary actions otherwise.
-pub(crate) fn events_for_execution(
+pub(crate) fn events_for_execution<'a>(
     model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-) -> Result<Arc<ExecutionStream>> {
+    subject: &'a SubjectEvents,
+) -> Result<ExecutionStream<'a>> {
     if resolves_doses_at_execution(model) {
         prepared::stream(subject, StreamKind::Nominal, || {
             crate::telemetry::record_event_stream_lowering();
-            Ok(mantra_data::nominal_events_for_execution(subject))
+            // Lowering no dose is the nominal stream.
+            if mantra_data::is_lowered_where(subject, |_| false) {
+                return Ok(None);
+            }
+            Ok(Some(mantra_data::nominal_events_for_execution(subject)))
         })
     } else {
         lowered_events(subject)
@@ -272,10 +275,13 @@ pub(crate) fn events_for_execution(
 /// The subject's statically lowered stream, whatever the model declares: every unified dose
 /// becomes its boundary actions. For the paths that reject or never meet execution-resolved
 /// doses, and for readers that only need where the stream's boundaries are.
-pub(crate) fn lowered_events(subject: &SubjectEvents) -> Result<Arc<ExecutionStream>> {
+pub(crate) fn lowered_events(subject: &SubjectEvents) -> Result<ExecutionStream<'_>> {
     prepared::stream(subject, StreamKind::Lowered, || {
         crate::telemetry::record_event_stream_lowering();
-        mantra_data::lower_doses_for_execution(subject)
+        if mantra_data::is_lowered_where(subject, |_| true) {
+            return Ok(None);
+        }
+        mantra_data::lower_doses_for_execution(subject).map(Some)
     })
 }
 
@@ -285,11 +291,11 @@ pub(crate) fn lowered_events(subject: &SubjectEvents) -> Result<Arc<ExecutionStr
 /// intravenous doses of a route set (issue #259) are lowered to state actions on the central
 /// compartment instead of entering the history, unless the plan resolves doses at execution, in
 /// which case the scheduler resolves them against their own route's sources.
-pub(crate) fn absorption_history_events(
+pub(crate) fn absorption_history_events<'a>(
     model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
+    subject: &'a SubjectEvents,
     lower_iv: bool,
-) -> Result<Arc<ExecutionStream>> {
+) -> Result<ExecutionStream<'a>> {
     let lower_iv = lower_iv && !resolves_doses_at_execution(model);
     let kind = if lower_iv {
         StreamKind::AbsorptionHistoryIvLowered
@@ -298,26 +304,31 @@ pub(crate) fn absorption_history_events(
     };
     prepared::stream(subject, kind, || {
         crate::telemetry::record_event_stream_lowering();
+        let kept = |record: &&EventRecord| {
+            !matches!(
+                record.event,
+                EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+            )
+        };
+        let iv = |administration| administration == mantra_data::DoseAdministration::Iv;
+        // With nothing dropped the history is the subject's records in their own order, and with
+        // no intravenous dose to lower beside that, already in execution order, so is the other.
+        let as_it_stands = if lower_iv {
+            mantra_data::is_lowered_where(subject, iv)
+        } else {
+            subject.events.iter().all(|record| kept(&record))
+        };
+        if as_it_stands {
+            return Ok(None);
+        }
         let nominal = SubjectEvents {
             subject: subject.subject.clone(),
-            events: subject
-                .events
-                .iter()
-                .filter(|record| {
-                    !matches!(
-                        record.event,
-                        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
-                    )
-                })
-                .cloned()
-                .collect(),
+            events: subject.events.iter().filter(kept).cloned().collect(),
         };
         if lower_iv {
-            mantra_data::lower_doses_where(&nominal, |administration| {
-                administration == mantra_data::DoseAdministration::Iv
-            })
+            mantra_data::lower_doses_where(&nominal, iv).map(Some)
         } else {
-            Ok(nominal)
+            Ok(Some(nominal))
         }
     })
 }
@@ -469,7 +480,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// records retained) for one with them, in which case `context` is required.
     pub fn new(
         model: &'a ExecutableModelPlan,
-        events: &'a ExecutionStream,
+        events: &'a ExecutionStream<'_>,
         context: Option<&'a DoseContext<T>>,
     ) -> Result<Self> {
         if resolves_doses_at_execution(model) && context.is_none() {
@@ -483,13 +494,13 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// A scheduler for a loop that supplies the dose context per call
     /// ([`Self::settle_in`]) because the parameters change with the occasion group, and whose
     /// event times are fixed data (occasion-aware and `iov_lumped` loops).
-    pub fn for_groups(model: &'a ExecutableModelPlan, events: &'a ExecutionStream) -> Self {
+    pub fn for_groups(model: &'a ExecutableModelPlan, events: &'a ExecutionStream<'_>) -> Self {
         Self::build(model, events, None, true)
     }
 
     fn build(
         model: &'a ExecutableModelPlan,
-        events: &'a ExecutionStream,
+        events: &'a ExecutionStream<'_>,
         context: Option<&'a DoseContext<T>>,
         fixed_timing: bool,
     ) -> Self {
@@ -1357,7 +1368,7 @@ mod tests {
     /// The steps a scheduler over `events` takes, each as what a loop can tell apart, with what
     /// the two peeks said before it.
     fn steps(model: &ExecutableModelPlan, events: &SubjectEvents) -> Vec<(u64, usize, String)> {
-        let stream = ExecutionStream::new(events.clone());
+        let stream = ExecutionStream::of(events);
         let mut scheduler = EventScheduler::<ForwardValue>::for_groups(model, &stream);
         let mut out = Vec::new();
         loop {

@@ -10,7 +10,7 @@ adds no GPU code and makes no accelerator claim.
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
-| 3 | Lane kernels for the closed-form families | in progress, sections 8 and 10: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fixed-width carriers and the fourth-order carrier have a lane form, the second-order and fourth-order passes of `one_compartment_linear`, `mammillary_linear` and the two bolus-only kernels (Michaelis-Menten and zero-order elimination) run several subjects in lanes through one loop, bit for bit (the fourth-order pass is 2.4x faster at four lanes on the 300-subject study), and the Laplace closure takes its passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). The other families, the other passes at a mode and lanes of one subject are not built |
+| 3 | Lane kernels for the closed-form families | measured, sections 8 and 10; opt-in by the decision at gate G3 (section 10). Every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster. The second-order and fourth-order passes of `one_compartment_linear`, `mammillary_linear` and the two bolus-only kernels (Michaelis-Menten and zero-order elimination) run in lanes through one loop, bit for bit, and the Laplace, adaptive Gauss-Hermite and mixture closures take their passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). Not built and recorded as gaps in section 10: a lane form for the kernels that sum a dose history, the other passes at a mode, value and first-order passes in lanes, and reductions over flat arrays |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
 | 6 | Relaxed numerical mode | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `4de4b82967`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `8414bea137`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1542,9 +1542,9 @@ and compute with: time, declared order, source row, kind (the censoring directio
 it), endpoint, the record's amount, rate or value, its censoring limits, and each subject's step
 order. `StreamColumns::buckets` groups the subjects at the three levels of section 2.
 
-No kernel reads the columns yet. Their first reader is the shape census of section 2, which
-counted from its own keys built over the records and now counts from these columns and buckets;
-its report over 146 fixtures is byte for byte what it was.
+Their first reader was the shape census of section 2, which counted from its own keys built over
+the records and now counts from these columns and buckets; its report over 146 fixtures was byte
+for byte what it had been. The lane passes of section 10 read them since.
 
 Why no result can move: a stream read from a prepared population is built by the function that
 built it for each pass, from a subject that cannot have changed.
@@ -1676,12 +1676,77 @@ How to read it:
 - **It is the length of the outermost region, not of the process.** The streams go when the fit,
   the closure or the evaluation that opened the region returns.
 
+### A stream that is the subject's own records is not copied
+
+A kept stream is a copy of the subject's records, and it only has to be one where it differs
+from them. This was the third decision at gate G3 (section 10): where a subject's records are
+already the stream, read them where they are.
+
+- **One function says when.** `mantra_data::is_lowered_where` holds when lowering would return
+  a subject's records as they stand: none is a record it drops (a series event, a covariate
+  value), none is a dose it lowers, and they are already in step order, so its stable sort
+  moves nothing. It is asked with the doses the stream lowers: all of them, the intravenous
+  ones, or none.
+- **The three functions a kernel obtains its stream through ask it before they build.** Where
+  it holds they build nothing, and `prepared::stream` keeps the step order alone.
+- **A stream is a handle on one of the two.** `ExecutionStream` now borrows its subject and
+  reads the subject's records where no copy is kept and the copy otherwise. Nothing changed in
+  any kernel: each reads its stream as it did. A pass with no prepared population in force
+  reads the subject the same way, where it used to copy the records for the pass.
+
+<!-- generated:streams-in-place:begin -->
+The subjects of the 146 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+
+| Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
+|---|---|---:|---:|---:|
+| every dose lowered | every kernel but those below | 85 of 33,989 | 2,101 of 149,028 | 3 of 146 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 2,739 of 33,989 | 79,711 of 149,028 | 123 of 146 |
+<!-- generated:streams-in-place:end -->
+
+How to read it:
+
+- **It does not reach the common case, and the saving is small.** An event document's doses are
+  unified `dose` records. That includes a `v1alpha3` document written as boundary actions,
+  which loading migrates to unified doses. A unified dose has to be lowered, so a subject with
+  a dose keeps the copy of its lowered stream and the 200 bytes per record of the table above
+  stand for it: that is every cohort of that table and the 300-subject study of
+  `validation/large_scale`. The subjects that are their own lowered stream are those with no
+  dose and no declared-value record (two fixtures of observation-only subjects, one scenario
+  and four subjects of a meta-analysis), and those a caller of the library holds as boundary
+  actions in order.
+- **It reaches the streams that keep a dose whole.** A model that resolves doses at execution
+  and a kernel that reads an absorption history step through the document's own records, and a
+  subject with no declared-value record is that stream as it stands. The row counts every
+  subject that would be, whichever model it is fitted with, and most are fitted with a model
+  that asks for the lowered stream. It is most fixtures and few of the subjects: 30,600 of the
+  subjects counted are the two virtual populations of `validation/pediatric_ads`, each subject
+  of which carries covariate values.
+- **How this was described at the gate.** The option read "removes most of the cost for
+  datasets with no unified dose records". That holds for such a dataset, and no dataset read
+  from an event document with a dose in it is one, which the description did not say and the
+  note it was written from had wrong (it counted record kinds in the fixture files, before the
+  migration that loading applies). The larger option at that gate, kernels reading the
+  columns, is what would remove the copy for a dataset with doses; it is not built.
+- **No memory was re-measured for this step.** The cohorts of the memory table are unified
+  doses, so their rows are what they were. What a subject read in place saves is its row of
+  that table, about 200 bytes per record, by the measurement above and not by a new one.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| `is_lowered_where` holds exactly where the lowering returns the records as they stand, to the bit, for each of the three sets of doses a stream lowers | `mantra-data`: `records_are_already_lowered_exactly_where_lowering_returns_them_as_they_stand` | eleven streams, ten of them changed by some lowering: a dose of each route, a series event, a covariate value, records out of order by time, by source row and by explicit order, a negative zero time after a positive one, an infusion's start before its simultaneous stop. The answer is held to the lowering itself in both directions |
+| A subject that is already the stream a kernel asks for is read at its own address, keeps no copy when prepared, and returns the passes it returns from a copy, for a lowered stream, a stream of doses resolved at execution and an absorption history | `mantra-engine`: `records_that_are_already_the_stream_are_read_from_the_subject` | the same records reversed keep a copy and return the ordered subject's passes; the unified doses they were lowered from keep a copy; a subject with a series event added keeps a copy without it and returns the passes of the subject without it |
+
+Eight wrong versions were each run against these tests and each failed one: the predicate
+without its order condition, accepting a dose, or accepting a declared-value record; the handle
+always reading the subject; the step order always taken from the subject; and each of the three
+stream functions answering that its stream is in place when it is not.
+
 ### What this is not yet
 
-- **The columns have no kernel reading them.** That is the lane kernels of stage 3.
 - **The kept stream is the record form, not the columns.** The 200 bytes per record above are
   what the scalar kernels' input costs to keep. The columns are numeric arrays and far smaller,
-  but a run that kept only them would need every kernel to read them.
+  but a run that kept only them would need every kernel to read them. The lane passes of
+  section 10 read the columns, and a run that asks for lanes holds both.
 - **A field that is not a number is not a column**: a reset's compartments, an exclusion's
   reason, an aggregate record's summary statistics, a dose's tags. A reader that needs one reads
   the record the row came from.
@@ -2386,12 +2451,26 @@ How to read it:
   something like the work a pass has to carry. None is built, and nothing here is measured
   between 14 records per subject and 190.
 
+### What was decided at gate G3
+
+The stage closed at its gate on 2026-10-08, with the tables of this section in hand. Three
+decisions, each the user's:
+
+- **Lanes stay opt-in.** The bar set at G0 has a gain criterion and a floor. The gain criterion
+  is met at every lane count, and the floor is not reliably met: the short-record
+  one-compartment fits on eight or more threads sit at or just under 0.95x (the two tables
+  above). So no default fit changes speed, and lanes remain a request (`--lanes`).
+- **The stage stops here.** What it did not build is recorded below as gaps and stage 4 is
+  next. None of it has to be redone to be picked up later: each gap is a kernel or a pass that
+  the one lane loop, the one dispatch and the three-part task do not yet have a row for.
+- **A stream that is the subject's own records is not copied** (section 9).
+
 ### What this is not yet
 
 - **Lanes are opt-in, and three operations take them.** The Laplace closure (a default fit, and
   whatever else takes its gradient or Hessian from that closure), the adaptive Gauss-Hermite
-  closure and the Laplace closure of a population mixture are the callers, and `mantra fit` the only command with the flag. Making lanes the default is a decision for the
-  gate that closes this stage, not taken here.
+  closure and the Laplace closure of a population mixture are the callers, and `mantra fit` the
+  only command with the flag.
 - **The other passes at a mode are per subject**: the adjoint gradient's third-order pass, the
   half-log-determinant jets', the Hessian-vector operator's (its third-order jet when it is
   built and its directed jet at every product), the occasion and group closures'. Each is a task that could be written in the same three parts; the occasion and
@@ -2407,6 +2486,9 @@ How to read it:
   nodes) and by the Laplace closure of a mixture (its classes). The value of the quadrature
   objective and its gradient's node passes are a value pass and a first-order pass, which no
   lane pass takes, and are per node.
+- **No reduction runs over a flat array.** The plan for this stage named the weighted Jacobian
+  of the matrix-free operators and the score outer products as reductions to restate over
+  row-major arrays with the same left fold. They are as they were.
 
 ## Regenerating
 

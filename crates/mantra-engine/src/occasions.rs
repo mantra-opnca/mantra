@@ -1044,7 +1044,7 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
     /// are the compiled subject and the schedule resolved from that same record list.
     pub fn new(
         model: &'a mantra_model::ExecutableModelPlan,
-        stream: &'a crate::prepared::ExecutionStream,
+        stream: &'a crate::prepared::ExecutionStream<'_>,
         subject: &SubjectEvents,
         schedule: &SubjectOccasionSchedule,
     ) -> Result<Self> {
@@ -1222,7 +1222,7 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
     /// compiled record list the drive's schedules were resolved from.
     pub fn new<P>(
         model: &'a mantra_model::ExecutableModelPlan,
-        events: &'a crate::prepared::ExecutionStream,
+        events: &'a crate::prepared::ExecutionStream<'_>,
         subject: &SubjectEvents,
         dose_context: Option<&'a crate::dose_events::DoseContext<T>>,
         drive: Option<&OccasionDrive<'_, T, P>>,
@@ -1299,16 +1299,16 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
 /// observation runs) with the occasion group of every record: statically lowered boundary actions
 /// for a model without `dose_values`, nominal `Dose` records for one with them (issue #99).
 /// Groups come from the record's source row in the nominal schedule, as [`OccasionFeed`]'s do.
-pub(crate) struct GroupedStream {
-    pub events: std::sync::Arc<crate::prepared::ExecutionStream>,
+pub(crate) struct GroupedStream<'a> {
+    pub events: crate::prepared::ExecutionStream<'a>,
     pub groups: Vec<usize>,
 }
 
-pub(crate) fn grouped_execution_stream(
+pub(crate) fn grouped_execution_stream<'a>(
     model: &mantra_model::ExecutableModelPlan,
-    subject: &SubjectEvents,
+    subject: &'a SubjectEvents,
     schedule: &SubjectOccasionSchedule,
-) -> Result<GroupedStream> {
+) -> Result<GroupedStream<'a>> {
     if subject.events.len() != schedule.record_group.len() {
         return Err(MantraError::Validation(format!(
             "subject {}: schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
@@ -1353,7 +1353,7 @@ pub(crate) fn grouped_execution_stream(
 // Wired in starting Stage 2a phase 3b-iv (`ode.rs`); unread until then.
 #[allow(dead_code)]
 pub(crate) fn period_groups_for_stream(
-    stream: &GroupedStream,
+    stream: &GroupedStream<'_>,
     subject: &SubjectEvents,
     period_schedule: Option<&SubjectPeriodSchedule>,
 ) -> Result<Vec<usize>> {
@@ -1638,7 +1638,7 @@ mod tests {
         // hand-built `GroupedStream` over the identical record list (issue #81 Stage 2a phase
         // 3b-ii) — the `generic_ode`-kernel sibling of `OccasionFeed::period_group_of`.
         let stream = GroupedStream {
-            events: std::sync::Arc::new(crate::prepared::ExecutionStream::new(events.clone())),
+            events: crate::prepared::ExecutionStream::of(&events),
             groups: occasion_schedule.record_occasion.clone(),
         };
         assert_eq!(

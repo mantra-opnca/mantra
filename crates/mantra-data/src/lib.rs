@@ -989,6 +989,22 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
     lower_doses_where(subject, |_| true)
 }
 
+/// Whether [`lower_doses_where`] returns `subject`'s records as they stand: none is a series
+/// event or covariate value (which it drops), none is a dose `lower` accepts (which it lowers),
+/// and they are already in [`execution_order`] (its sort is stable, so it then moves nothing). A
+/// reader of the lowered stream can then read `subject` and make no copy (issue #17).
+pub fn is_lowered_where(
+    subject: &SubjectEvents,
+    lower: impl Fn(DoseAdministration) -> bool,
+) -> bool {
+    subject.events.iter().all(|record| match record.event {
+        EventKind::Dose { administration, .. } => !lower(administration),
+        _ => !record.event.is_declared_value_only(),
+    }) && subject
+        .events
+        .is_sorted_by(|left, right| execution_order(left, right).is_le())
+}
+
 /// [`lower_doses_for_execution`] restricted to the doses of the routes `lower` accepts (issue
 /// #259): a kernel that keeps one route's doses as unified `Dose` records — an absorption model
 /// consuming extravascular doses as history — still executes the other route's doses as
@@ -3422,6 +3438,175 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// Issue #17: `is_lowered_where` is what lets a reader of a lowered stream read the subject
+    /// and make no copy, so it has to hold exactly where lowering returns the records as they
+    /// stand, to the bit. Each stream here is lowered three ways (every dose, the intravenous
+    /// ones, none) and the answer is held to the lowering itself.
+    #[test]
+    fn records_are_already_lowered_exactly_where_lowering_returns_them_as_they_stand() {
+        let dose = |administration| EventKind::Dose {
+            administration,
+            amount: Some(10.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: BTreeMap::new(),
+        };
+        let iv = DoseAdministration::Iv;
+        let start = |time| {
+            event(
+                time,
+                None,
+                2,
+                EventKind::InfusionStart {
+                    rate: 2.0,
+                    administration: iv,
+                },
+            )
+        };
+        let stop = |time| {
+            event(
+                time,
+                None,
+                2,
+                EventKind::InfusionStop {
+                    rate: 2.0,
+                    administration: iv,
+                },
+            )
+        };
+        let observation =
+            |time, row| event(time, None, row, EventKind::Observation { value: time });
+        let as_it_stands = vec![
+            event(0.0, None, 0, EventKind::ExtravascularDose { amount: 10.0 }),
+            event(0.0, Some(1), 1, EventKind::Observation { value: 0.0 }),
+            start(1.0),
+            stop(2.0),
+            observation(2.0, 3),
+            // Two records nothing orders stay as they are: the sort is stable.
+            observation(4.0, 4),
+            observation(4.0, 4),
+        ];
+        let with = |extra: Vec<EventRecord>| {
+            let mut events = as_it_stands.clone();
+            events.extend(extra);
+            events
+        };
+        let reversed = as_it_stands.iter().rev().cloned().collect::<Vec<_>>();
+        // What each stream is expected to answer under (every dose, intravenous doses, no dose).
+        let streams: Vec<(&str, Vec<EventRecord>, [bool; 3])> = vec![
+            ("as it stands", as_it_stands.clone(), [true, true, true]),
+            (
+                "an extravascular dose",
+                with(vec![event(
+                    5.0,
+                    None,
+                    5,
+                    dose(DoseAdministration::Extravascular),
+                )]),
+                [false, true, true],
+            ),
+            (
+                "an intravenous dose",
+                with(vec![event(5.0, None, 5, dose(iv))]),
+                [false, false, true],
+            ),
+            (
+                "a series event",
+                with(vec![event(
+                    5.0,
+                    None,
+                    5,
+                    EventKind::SeriesEvent {
+                        series: "meal".into(),
+                        value: None,
+                        missing: None,
+                    },
+                )]),
+                [false; 3],
+            ),
+            (
+                "a covariate value",
+                with(vec![event(
+                    5.0,
+                    None,
+                    5,
+                    EventKind::CovariateValue {
+                        covariate: "weight".into(),
+                        value: None,
+                        missing: None,
+                    },
+                )]),
+                [false; 3],
+            ),
+            ("out of time order", reversed, [false; 3]),
+            (
+                "a later source row first",
+                vec![observation(1.0, 2), observation(1.0, 1)],
+                [false; 3],
+            ),
+            (
+                "a later explicit order first",
+                vec![
+                    event(1.0, Some(2), 1, EventKind::Observation { value: 1.0 }),
+                    event(1.0, Some(1), 2, EventKind::Observation { value: 1.0 }),
+                ],
+                [false; 3],
+            ),
+            // The two zeros are equal and are still ordered: negative zero steps first.
+            (
+                "a negative zero time after a positive one",
+                vec![observation(0.0, 1), observation(-0.0, 1)],
+                [false; 3],
+            ),
+            (
+                "an infusion's start before its simultaneous stop",
+                vec![start(1.0), stop(1.0)],
+                [false; 3],
+            ),
+            (
+                "an infusion's stop before its simultaneous start",
+                vec![stop(1.0), start(1.0)],
+                [true; 3],
+            ),
+        ];
+        let bits = |events: &SubjectEvents| format!("{events:?}");
+        for (name, events, expected) in streams {
+            let subject = SubjectEvents {
+                subject: SubjectId("s1".into()),
+                events,
+            };
+            type Lowers = fn(DoseAdministration) -> bool;
+            let lowerings: [(&str, Lowers); 3] = [
+                ("every dose", |_| true),
+                ("intravenous doses", |administration| {
+                    administration == DoseAdministration::Iv
+                }),
+                ("no dose", |_| false),
+            ];
+            for ((which, lower), expected) in lowerings.into_iter().zip(expected) {
+                let lowered = lower_doses_where(&subject, lower).unwrap();
+                assert_eq!(
+                    bits(&lowered) == bits(&subject),
+                    expected,
+                    "{name}, lowering {which}: what the lowering returns"
+                );
+                assert_eq!(
+                    is_lowered_where(&subject, lower),
+                    expected,
+                    "{name}, lowering {which}"
+                );
+            }
+            // Lowering no dose is the nominal stream.
+            assert_eq!(
+                bits(&nominal_events_for_execution(&subject)),
+                bits(&lower_doses_where(&subject, |_| false).unwrap()),
+                "{name}"
+            );
+        }
     }
 
     #[test]
