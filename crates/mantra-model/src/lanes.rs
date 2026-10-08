@@ -168,6 +168,8 @@ pub trait LaneScalar:
     fn from_lanes(lane: impl FnMut(usize) -> f64) -> Self;
     fn lane(self, lane: usize) -> f64;
     fn exp(self) -> Self;
+    /// `f64::ln`.
+    fn ln(self) -> Self;
     /// `f64::powi(2)`, the call the scalar carriers make.
     fn squared(self) -> Self;
     fn abs(self) -> Self;
@@ -204,6 +206,11 @@ impl LaneScalar for f64 {
     #[inline]
     fn exp(self) -> Self {
         f64::exp(self)
+    }
+
+    #[inline]
+    fn ln(self) -> Self {
+        f64::ln(self)
     }
 
     #[inline]
@@ -314,6 +321,11 @@ impl<const L: usize> LaneScalar for F64x<L> {
     }
 
     #[inline]
+    fn ln(self) -> Self {
+        Self(std::array::from_fn(|lane| self.0[lane].ln()))
+    }
+
+    #[inline]
     fn squared(self) -> Self {
         Self(std::array::from_fn(|lane| self.0[lane].powi(2)))
     }
@@ -385,6 +397,10 @@ pub trait JetAlgebra: Clone {
     /// `self * factor`, each lane by its own factor.
     fn scale_by(&self, factor: Self::Scalar) -> Self;
     fn exp(&self) -> Self;
+    /// [`DualNumber::log`] in every lane, and the lanes in which the scalar carrier reports an
+    /// error (a value that is not positive). What such a lane holds is not a result: a kernel
+    /// that takes it has met what its scalar loop reports.
+    fn log(&self) -> (Self, MaskOf<Self>);
     fn add_owned(self, other: &Self) -> Self;
     fn subtract_owned(self, other: &Self) -> Self;
     fn multiply_owned(self, other: &Self) -> Self;
@@ -461,6 +477,14 @@ impl<T: DualNumber> JetAlgebra for T {
     #[inline]
     fn exp(&self) -> Self {
         DualNumber::exp(self)
+    }
+
+    #[inline]
+    fn log(&self) -> (Self, bool) {
+        match DualNumber::log(self) {
+            Ok(log) => (log, false),
+            Err(_) => (self.clone(), true),
+        }
     }
 
     #[inline]
@@ -556,6 +580,23 @@ pub fn branch<T: JetAlgebra>(
     } else {
         T::select(mask, &when_set(), &otherwise())
     }
+}
+
+/// [`DualNumber::max`] in every lane: the operand with the greater value, and the mean of the two
+/// where neither is greater (a tie, or a NaN).
+#[inline]
+pub fn max<T: JetAlgebra>(left: &T, right: &T) -> T {
+    branch(
+        right.value().less_than(left.value()),
+        || left.clone(),
+        || {
+            branch(
+                left.value().less_than(right.value()),
+                || right.clone(),
+                || left.add(right).scale(0.5),
+            )
+        },
+    )
 }
 
 /// [`branch`] for arms that consume one value: `when_set(input)` where the mask is set and

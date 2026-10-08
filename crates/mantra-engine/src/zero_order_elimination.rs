@@ -56,7 +56,7 @@
 //! IV-bolus dosing only, for the same reason as `michaelis_menten.rs`: infusion/extravascular
 //! dosing into this kinetics has no closed form derived here; `generic_ode` covers it numerically.
 
-use crate::{Prediction, PredictionRecordState};
+use crate::Prediction;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{CompiledComponent, DoseShape, DualNumber, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
@@ -72,12 +72,7 @@ fn propagate<T: DualNumber>(a0: &T, k0: &T, dt: f64) -> T {
 /// `propagate` over an elapsed time that may carry its own derivative (a model-sourced dose lag
 /// or infusion duration, issue #99).
 fn propagate_elapsed<T: DualNumber>(a0: &T, k0: &T, elapsed: &crate::dose_events::Elapsed<T>) -> T {
-    if elapsed.is_exactly_zero() {
-        return a0.clone();
-    }
-    let zero = T::constant(0.0, a0.dimension());
-    let depleted = a0.subtract(&elapsed.times(k0));
-    depleted.max(&zero)
+    crate::kernel_steps::zero_order::advance(a0, k0, elapsed)
 }
 
 /// The `one_compartment_zero_order_elimination` analogue of
@@ -252,107 +247,17 @@ one_compartment_zero_order_elimination component"
             | EventKind::InfusionStop { administration, .. } => {
                 return Err(crate::dose_route::finite_dose_error(&table, administration));
             }
-            EventKind::Observation { value } => {
+            // The rows the one-compartment loop and every lane pass build (issue #17).
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
                 let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Observed,
-                        observation: Some(value),
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::CensoredObservation { lloq, uloq, .. } => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Censored,
-                        observation: None,
-                        lloq,
-                        uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::AggregateObservation {
-                value, lloq, uloq, ..
-            } => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Aggregate,
-                        observation: value,
-                        lloq,
-                        uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::MissingObservation => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Missing,
-                        observation: None,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::ExcludedObservation { value, ref reason } => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Excluded,
-                        observation: value,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: Some(reason.clone()),
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
+                let prediction =
+                    crate::observation_class_prediction(model, subject, record, ratio.value())?
+                        .expect("an observation-class record");
+                predictions.push((prediction, ratio));
             }
         }
     }

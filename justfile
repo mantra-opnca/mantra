@@ -179,7 +179,7 @@ execution-step-timing baseline step:
     python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
-# Issue #17 stage 3: the joint second-order and fourth-order passes of five populations through the
+# Issue #17 stage 3: the joint second-order and fourth-order passes of seven populations through the
 # per-subject function and through lane passes of 2, 4 and 8 lanes, one thread, with the bits of every
 # row compared. Writes validation/execution/reports/execution_lane_pass.json. On demand (~1 min built);
 # needs an otherwise idle machine.

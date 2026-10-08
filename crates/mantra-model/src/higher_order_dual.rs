@@ -35,7 +35,7 @@
 //! dimension range but remains combinatorial and is not a neural-scale derivative strategy; see
 //! `validation/profiling/README.md` for measured timings and exact capacity-planning byte counts.
 
-use mantra_types::{MantraError, Result};
+use mantra_types::Result;
 
 // `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
 use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
@@ -1156,6 +1156,13 @@ impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
         compose_scalar_owned(self.clone(), &[e, e, e, e, e])
     }
 
+    fn log(&self) -> (Self, MaskX<L>) {
+        (
+            compose_scalar_owned(self.clone(), &log_outer(self.value)),
+            self.value.at_most(F64x::splat(0.0)),
+        )
+    }
+
     fn add_owned(self, other: &Self) -> Self {
         self.combine_owned(other, |left, right| left + right)
     }
@@ -1200,6 +1207,17 @@ impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
     fn select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
         Self::jet_select(mask, when_set, otherwise)
     }
+}
+
+/// The logarithm and its first four derivatives at `x0`, as [`DualNumber::log`] forms them.
+fn log_outer<S: LaneScalar>(x0: S) -> [S; 5] {
+    [
+        x0.ln(),
+        S::splat(1.0) / x0,
+        S::splat(-1.0) / (x0 * x0),
+        S::splat(2.0) / (x0 * x0 * x0),
+        S::splat(-6.0) / (x0 * x0 * x0 * x0),
+    ]
 }
 
 impl DualNumber for HigherOrderDual {
@@ -1263,19 +1281,9 @@ impl DualNumber for HigherOrderDual {
 
     fn log(&self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
-        let x0 = self.value;
-        let outer = [
-            x0.ln(),
-            1.0 / x0,
-            -1.0 / (x0 * x0),
-            2.0 / (x0 * x0 * x0),
-            -6.0 / (x0 * x0 * x0 * x0),
-        ];
-        Ok(compose_scalar(self, &outer))
+        Ok(compose_scalar(self, &log_outer(self.value)))
     }
 
     fn sin(&self) -> Self {
@@ -1361,9 +1369,7 @@ impl DualNumber for HigherOrderDual {
 
     fn log_owned(self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
         let x = self.value;
         Ok(compose_scalar_owned(

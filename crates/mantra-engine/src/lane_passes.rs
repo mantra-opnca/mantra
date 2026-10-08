@@ -11,11 +11,14 @@
 //! Lanes are an execution choice. They change no result, and whether they are used is the
 //! caller's runtime policy, never part of a model.
 
+use crate::bolus_only_lanes::{self, bolus_only_lane_eligible};
 use crate::lane_seats::{LaneSeat, SeatPass};
 use crate::mammillary_lanes::{self, mammillary_lane_eligible};
 use crate::one_compartment_lanes::{self, one_compartment_lane_eligible};
 use crate::prepared::{self, StreamColumns};
-use crate::second_order_pass::lanes::{mammillary_in_lanes, one_compartment_in_lanes};
+use crate::second_order_pass::lanes::{
+    bolus_only_in_lanes, mammillary_in_lanes, one_compartment_in_lanes,
+};
 use crate::second_order_pass::SecondOrderSeeding;
 use crate::{
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
@@ -40,6 +43,8 @@ pub const LANE_COUNTS: [usize; 3] = [2, 4, 8];
 enum LaneForm {
     OneCompartment,
     Mammillary,
+    /// Michaelis-Menten and zero-order elimination: one amount, dosed by bolus only.
+    BolusOnly,
 }
 
 /// The lane form of `model`'s kernel, if it has one: the one place a plan is asked.
@@ -47,9 +52,9 @@ fn lane_form(model: &ExecutableModelPlan) -> Option<LaneForm> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => Some(LaneForm::OneCompartment),
         CompiledComponent::MammillaryLinear(_) => Some(LaneForm::Mammillary),
+        CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => Some(LaneForm::BolusOnly),
         CompiledComponent::GenericOde(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
         | CompiledComponent::TransitAbsorptionLinear(_)
         | CompiledComponent::MatrixExponential(_) => None,
     }
@@ -61,6 +66,7 @@ fn lane_form_for(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Option
     lane_form(model).filter(|form| match form {
         LaneForm::OneCompartment => one_compartment_lane_eligible(model, subject),
         LaneForm::Mammillary => mammillary_lane_eligible(model, subject),
+        LaneForm::BolusOnly => bolus_only_lane_eligible(model, subject),
     })
 }
 
@@ -277,6 +283,9 @@ pub fn joint_second_order_sensitivities(
                 (Some(LaneForm::Mammillary), 2) => mammillary_in_lanes::<2>(columns, seats, joint),
                 (Some(LaneForm::Mammillary), 4) => mammillary_in_lanes::<4>(columns, seats, joint),
                 (Some(LaneForm::Mammillary), _) => mammillary_in_lanes::<8>(columns, seats, joint),
+                (Some(LaneForm::BolusOnly), 2) => bolus_only_in_lanes::<2>(columns, seats, joint),
+                (Some(LaneForm::BolusOnly), 4) => bolus_only_in_lanes::<4>(columns, seats, joint),
+                (Some(LaneForm::BolusOnly), _) => bolus_only_in_lanes::<8>(columns, seats, joint),
                 (_, 2) => one_compartment_in_lanes::<2>(columns, seats, joint),
                 (_, 4) => one_compartment_in_lanes::<4>(columns, seats, joint),
                 (_, _) => one_compartment_in_lanes::<8>(columns, seats, joint),
@@ -385,6 +394,9 @@ fn higher_order_in_lanes(
         (Some(LaneForm::Mammillary), 2) => pass!(mammillary_lanes, 2),
         (Some(LaneForm::Mammillary), 4) => pass!(mammillary_lanes, 4),
         (Some(LaneForm::Mammillary), _) => pass!(mammillary_lanes, 8),
+        (Some(LaneForm::BolusOnly), 2) => pass!(bolus_only_lanes, 2),
+        (Some(LaneForm::BolusOnly), 4) => pass!(bolus_only_lanes, 4),
+        (Some(LaneForm::BolusOnly), _) => pass!(bolus_only_lanes, 8),
         (_, 2) => pass!(one_compartment_lanes, 2),
         (_, 4) => pass!(one_compartment_lanes, 4),
         (_, _) => pass!(one_compartment_lanes, 8),
@@ -893,6 +905,49 @@ mod tests {
             0,
             population.subjects.len(),
         );
+
+        // The bolus-only kernels: their fixtures hold one subject, so a population is that
+        // subject at twelve dose levels.
+        for (model, events) in [
+            (
+                &include_bytes!(
+                    "../../../fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
+                )[..],
+                &include_bytes!(
+                    "../../../fixtures/one_compartment_michaelis_menten_multi_dose.events.json"
+                )[..],
+            ),
+            (
+                &include_bytes!(
+                    "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
+                )[..],
+                &include_bytes!(
+                    "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.events.json"
+                )[..],
+            ),
+        ] {
+            let plan = load_model_package(model)
+                .unwrap()
+                .package
+                .compile()
+                .unwrap();
+            let mut document = mantra_data::load_event_document(events).unwrap().document;
+            let once = std::mem::take(&mut document.records);
+            for copy in 0..12 {
+                for record in &once {
+                    let mut record = record.clone();
+                    record.subject = mantra_types::SubjectId(format!("subject-{copy:02}"));
+                    record.source_row = document.records.len();
+                    if let mantra_data::EventKind::BolusDose { amount } = &mut record.event {
+                        *amount *= 1.0 + 0.1 * copy as f64;
+                    }
+                    document.records.push(record);
+                }
+            }
+            let population = mantra_data::compile_event_document(&document).unwrap();
+            assert_eq!(population.subjects.len(), 12);
+            check("a bolus-only kernel", &plan, &population, 12);
+        }
 
         // A mammillary kernel with an absorption model reads its doses back from a history and
         // has no lane form: every pass is the per-subject function's.

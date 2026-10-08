@@ -850,10 +850,13 @@ def lane_pass_block(report, assets):
         for case in cases:
             if case["pass"] != order or not laned(case):
                 continue
+            # More populations than series colours: the second round is dashed, with squares.
+            position = populations.index(case["case"])
+            again = position >= len(style.SERIES)
             axis.plot([str(lanes) for lanes in lane_counts],
                       [by_lanes(case)[lanes]["speedup"] for lanes in lane_counts],
-                      marker="o", color=style.SERIES[populations.index(case["case"])],
-                      label=case["case"])
+                      marker="s" if again else "o", linestyle="--" if again else "-",
+                      color=style.SERIES[position % len(style.SERIES)], label=case["case"])
         axis.set_xlabel("Lanes")
         axis.set_title(order[0].upper() + order[1:], fontsize=10)
         axis.grid(True)

@@ -227,7 +227,7 @@ impl<T: JetAlgebra> LaneKernel<T> for MammillaryLanes<T> {
         lane_executable(kind)
     }
 
-    fn advance(&mut self, elapsed: &Elapsed<T>) {
+    fn advance(&mut self, elapsed: &Elapsed<T>) -> MaskOf<T> {
         let depot_rates: Vec<&T> = self.depot_rates.iter().collect();
         advance(
             &mut self.compartments,
@@ -243,6 +243,7 @@ impl<T: JetAlgebra> LaneKernel<T> for MammillaryLanes<T> {
             },
             elapsed,
         );
+        MaskOf::<T>::splat(false)
     }
 
     fn dose(&mut self, kind: RecordKind, lanes: MaskOf<T>, number: T::Scalar) -> MaskOf<T> {

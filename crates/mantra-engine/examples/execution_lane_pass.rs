@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_data::{compile_event_document, load_event_document, EventKind, SegmentedPopulation};
 use mantra_engine::covariates::{bind_series_backed_covariates, bind_subject_covariates};
 use mantra_engine::lane_passes::{
     joint_higher_order_sensitivities, joint_second_order_sensitivities, SubjectPass, LANE_COUNTS,
@@ -26,52 +26,88 @@ use mantra_engine::{
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
 };
+use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
 const SECOND_ORDER_REPETITIONS: usize = 15;
 const FOURTH_ORDER_REPETITIONS: usize = 7;
 
-/// (name, model, events).
-const CASES: [(&str, &str, &str); 5] = [
+/// (name, model, events, copies): with more than one copy, the population is the events' subjects
+/// that many times over, each copy under its own subject ids and at its own dose level.
+const CASES: [(&str, &str, &str, usize); 7] = [
     (
         "300 subjects, 56,401 records, no covariate",
         "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
         "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+        1,
     ),
     (
         "60 subjects, a covariate per subject",
         "validation/covariates/fixtures/initial_covariate.model.json",
         "validation/covariates/fixtures/population.events.json",
+        1,
     ),
     (
         "8 subjects of one shape",
         "validation/basic/fixtures/simple_initial.model.json",
         "validation/basic/fixtures/simple_population.events.json",
+        1,
     ),
     (
         "16 subjects, two compartments and a depot",
         "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
         "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json",
+        1,
     ),
     (
         "16 subjects, three compartments and a depot",
         "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
         "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json",
+        1,
+    ),
+    (
+        "16 subjects, Michaelis-Menten elimination (one subject at 16 dose levels)",
+        "fixtures/one_compartment_michaelis_menten_multi_dose.model.json",
+        "fixtures/one_compartment_michaelis_menten_multi_dose.events.json",
+        16,
+    ),
+    (
+        "16 subjects, zero-order elimination (one subject at 16 dose levels)",
+        "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+        "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+        16,
     ),
 ];
 
-fn load(root: &Path, model: &str, events: &str) -> (ExecutableModelPlan, SegmentedPopulation) {
+fn load(
+    root: &Path,
+    model: &str,
+    events: &str,
+    copies: usize,
+) -> (ExecutableModelPlan, SegmentedPopulation) {
     let plan = load_model_package(&fs::read(root.join(model)).unwrap())
         .unwrap()
         .package
         .compile()
         .unwrap();
-    let population = compile_event_document(
-        &load_event_document(&fs::read(root.join(events)).unwrap())
-            .unwrap()
-            .document,
-    )
-    .unwrap();
+    let mut document = load_event_document(&fs::read(root.join(events)).unwrap())
+        .unwrap()
+        .document;
+    if copies > 1 {
+        let once = std::mem::take(&mut document.records);
+        for copy in 0..copies {
+            for record in &once {
+                let mut record = record.clone();
+                record.subject = SubjectId(format!("{}-{copy:02}", record.subject.0));
+                record.source_row = document.records.len();
+                if let EventKind::BolusDose { amount } = &mut record.event {
+                    *amount *= 1.0 + 0.1 * copy as f64;
+                }
+                document.records.push(record);
+            }
+        }
+    }
+    let population = compile_event_document(&document).unwrap();
     let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
     (plan, population)
 }
@@ -138,8 +174,8 @@ fn main() {
     let root: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let solver = GenericOdeSolverPolicy::default();
     let mut cases = Vec::new();
-    for (name, model, events) in CASES {
-        let (plan, population) = load(&root, model, events);
+    for (name, model, events, copies) in CASES {
+        let (plan, population) = load(&root, model, events, copies);
         let plans: Vec<ExecutableModelPlan> = population
             .subjects
             .iter()

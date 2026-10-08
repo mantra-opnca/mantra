@@ -44,41 +44,23 @@
 //!   grows, which is necessary but not sufficient for correctness — a converged-but-wrong iterate
 //!   would pass it too, unlike a genuinely independent oracle.
 
-use crate::{Prediction, PredictionRecordState};
+use crate::Prediction;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{CompiledComponent, DoseShape, DualNumber, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
 
-/// Number of Halley iterations `lambert_w0` always runs, deliberately with **no early exit**
-/// (unlike `mantra_reference::nonlinear_ode::lambert_w0`'s `f64`-only, early-exiting version):
-/// early-exiting on the *value*'s convergence risks leaving a `DualNumber`'s derivative entries
-/// under-converged, since deriving through a fixed-point iteration only recovers the true implicit
-/// derivative once the iteration itself has converged at that order too. Halley's method is
-/// cubically convergent, so this many iterations converges every order tested here (see
-/// `tests::lambert_w0_higher_order_derivatives_are_converged_not_just_the_value`) with wide margin.
-const HALLEY_ITERATIONS: usize = 15;
+#[cfg(test)]
+use crate::kernel_steps::michaelis_menten::HALLEY_ITERATIONS;
 
-/// Lambert W, principal branch (`W0`), via Halley's method on `w*e^w - z = 0`, generic over
-/// `T: DualNumber` — see module doc comment. Domain: `z >= 0` only (this kernel's `z` is always
-/// positive for `A0, Km, Vmax > 0`, `t >= 0`), matching
-/// `mantra_reference::nonlinear_ode::lambert_w0`'s own documented domain restriction.
+/// Lambert W, principal branch (`W0`): `kernel_steps::michaelis_menten::lambert_w0`, which is
+/// written once for one lane and for several, with the error its logarithms report. Domain:
+/// `z >= 0` only (this kernel's `z` is always positive for `A0, Km, Vmax > 0`, `t >= 0`),
+/// matching `mantra_reference::nonlinear_ode::lambert_w0`'s own documented domain restriction.
+#[cfg(test)]
 fn lambert_w0<T: DualNumber>(z: &T) -> Result<T> {
-    let dimension = z.dimension();
-    let one = T::constant(1.0, dimension);
-    let two = T::constant(2.0, dimension);
-    // Seed: Winitzki's global approximation (accurate to a few percent for every z >= 0) —
-    // independently re-derived in mantra_reference::nonlinear_ode::lambert_w0's doc comment.
-    let l1 = one.add(z).log()?;
-    let l2 = one.add(&l1).log()?;
-    let mut w = l1.multiply(&one.subtract(&l2.divide(&two.add(&l1))));
-    for _ in 0..HALLEY_ITERATIONS {
-        let ew = w.exp();
-        let wew = w.multiply(&ew);
-        let f = wew.subtract(z);
-        let denom = ew
-            .multiply(&w.add(&one))
-            .subtract(&w.add(&two).multiply(&f).divide(&w.scale(2.0).add(&two)));
-        w = w.subtract(&f.divide(&denom));
+    let (w, refused) = crate::kernel_steps::michaelis_menten::lambert_w0(z);
+    if refused {
+        return Err(mantra_model::log_of_a_non_positive_value());
     }
     Ok(w)
 }
@@ -118,18 +100,25 @@ fn propagate_elapsed<T: DualNumber>(
     elapsed: &crate::dose_events::Elapsed<T>,
     carries_sensitivity: bool,
 ) -> Result<T> {
-    if elapsed.is_exactly_zero() || a0.value() < 0.0 || (a0.value() == 0.0 && !carries_sensitivity)
-    {
-        return Ok(a0.clone());
+    let (advanced, refused) =
+        crate::kernel_steps::michaelis_menten::advance(a0, vmax, km, elapsed, carries_sensitivity);
+    if refused {
+        return Err(mantra_model::log_of_a_non_positive_value());
     }
-    let elapsed_over_km = a0.subtract(&elapsed.times(vmax)).divide(km);
-    let z = if a0.value() == 0.0 {
-        a0.divide(km).multiply(&elapsed_over_km.exp())
-    } else {
-        a0.log()?.subtract(&km.log()?).add(&elapsed_over_km).exp()
-    };
-    let w = lambert_w0(&z)?;
-    Ok(km.multiply(&w))
+    Ok(advanced)
+}
+
+/// Whether the declared baseline of `central` is a parameter. It then carries sensitivity even
+/// when its value is exactly 0 (same slot on every reset), so the step must not treat that zero
+/// as a derivative-free empty state.
+pub(crate) fn baseline_carries_sensitivity(model: &ExecutableModelPlan) -> bool {
+    model.initial_state.iter().any(|entry| {
+        entry.index == 0
+            && matches!(
+                entry.source,
+                mantra_model::InitialValueSource::Individual { .. }
+            )
+    })
 }
 
 /// The `one_compartment_michaelis_menten` analogue of `crate::simulate_subject_forward`: the same
@@ -211,15 +200,7 @@ one_compartment_michaelis_menten component"
         initial = &initial_store;
     }
     let dimension = vmax.dimension();
-    // A parameter-valued baseline carries sensitivity even when its value is exactly 0 (same slot
-    // on every reset), so `propagate` must not treat that zero as a derivative-free empty state.
-    let carries_sensitivity = model.initial_state.iter().any(|entry| {
-        entry.index == 0
-            && matches!(
-                entry.source,
-                mantra_model::InitialValueSource::Individual { .. }
-            )
-    });
+    let carries_sensitivity = baseline_carries_sensitivity(model);
     // Single compartment `central` (issue #105).
     let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
     let mut time = crate::dose_events::EventTime::<T>::fixed(0.0);
@@ -315,107 +296,17 @@ one_compartment_michaelis_menten component"
             | EventKind::InfusionStop { administration, .. } => {
                 return Err(crate::dose_route::finite_dose_error(&table, administration));
             }
-            EventKind::Observation { value } => {
+            // The rows the one-compartment loop and every lane pass build (issue #17).
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
                 let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Observed,
-                        observation: Some(value),
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::CensoredObservation { lloq, uloq, .. } => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Censored,
-                        observation: None,
-                        lloq,
-                        uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::AggregateObservation {
-                value, lloq, uloq, ..
-            } => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Aggregate,
-                        observation: value,
-                        lloq,
-                        uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::MissingObservation => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Missing,
-                        observation: None,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::ExcludedObservation { value, ref reason } => {
-                let ratio = central.divide(&volume);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Excluded,
-                        observation: value,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: Some(reason.clone()),
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
+                let prediction =
+                    crate::observation_class_prediction(model, subject, record, ratio.value())?
+                        .expect("an observation-class record");
+                predictions.push((prediction, ratio));
             }
         }
     }

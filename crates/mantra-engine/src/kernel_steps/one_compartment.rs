@@ -163,7 +163,7 @@ impl<T: JetAlgebra> LaneKernel<T> for OneCompartmentLanes<'_, T> {
         lane_executable(kind)
     }
 
-    fn advance(&mut self, elapsed: &Elapsed<T>) {
+    fn advance(&mut self, elapsed: &Elapsed<T>) -> MaskOf<T> {
         advance(
             &mut self.amounts.central,
             &mut self.amounts.gut,
@@ -171,6 +171,7 @@ impl<T: JetAlgebra> LaneKernel<T> for OneCompartmentLanes<'_, T> {
             elapsed,
             self.rates,
         );
+        MaskOf::<T>::splat(false)
     }
 
     fn dose(&mut self, kind: RecordKind, lanes: MaskOf<T>, number: T::Scalar) -> MaskOf<T> {

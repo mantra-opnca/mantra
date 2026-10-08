@@ -18,6 +18,7 @@ pub mod prepared;
 #[cfg(test)]
 mod step_test_support;
 pub use dose_events::EventScopedValues;
+mod bolus_only_lanes;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
 pub mod group_execution;

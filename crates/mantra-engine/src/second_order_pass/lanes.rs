@@ -2,12 +2,16 @@
 //! seeds of each kernel's lane pass (`one_compartment_lanes`, `mammillary_lanes`) in a
 //! second-order coordinate, over the fixed-width carrier chosen for the pass's width.
 
-use super::{mammillary, one_compartment, SecondOrderSeeding};
+use super::{
+    mammillary, michaelis_menten, one_compartment, zero_order_elimination, SecondOrderSeeding,
+};
+use crate::bolus_only_lanes::{self, bolus_only_lane_eligible};
 use crate::carrier::{
     lower_all, lower_initial, reported, with_fixed_second_order_width, CarrierChoice,
     SecondOrderCarrier, SecondOrderPrediction,
 };
 use crate::initial_state::InitialAmounts;
+use crate::kernel_steps::bolus_only::BolusOnlyLanes;
 use crate::kernel_steps::mammillary::MammillaryLanes;
 use crate::lane_seats::{read_out, seats_in_lanes, LaneSeat, SeatPass};
 use crate::mammillary_lanes::{mammillary_lane_eligible, run_seeded};
@@ -93,9 +97,9 @@ where
         .collect()
 }
 
-/// A mammillary seat's seeds before they are lowered: its individual values in
-/// `mammillary_component_ids` order, and its declared initial amounts.
-type MammillarySeeds = (Vec<SecondOrderDual>, InitialAmounts<SecondOrderDual>);
+/// A seat's seeds before they are lowered, for a kernel seeded from flat values: its individual
+/// values in the kernel's own order, and its declared initial amounts.
+type FlatSeeds = (Vec<SecondOrderDual>, InitialAmounts<SecondOrderDual>);
 
 /// The `mammillary_linear` second-order pass of every seat, the seats that can share a lane pass
 /// of `L` lanes run in one. `seats` holds at most `L` subjects, all with the same number of
@@ -108,7 +112,7 @@ pub(crate) fn mammillary_in_lanes<const L: usize>(
     assert!(seats.len() <= L, "at most one subject per lane");
     // A seed the scalar functions report an error for, or a dose context, is the per-subject
     // pass's.
-    let seeds = |seat: &LaneSeat<'_>| -> Option<MammillarySeeds> {
+    let seeds = |seat: &LaneSeat<'_>| -> Option<FlatSeeds> {
         if !mammillary_lane_eligible(seat.model, seat.subject) {
             return None;
         }
@@ -119,7 +123,7 @@ pub(crate) fn mammillary_in_lanes<const L: usize>(
         }
         Some((values, initial))
     };
-    let width = |(values, _): &MammillarySeeds| values.first().map_or(0, DualNumber::dimension);
+    let width = |(values, _): &FlatSeeds| values.first().map_or(0, DualNumber::dimension);
     seats_in_lanes(
         seats,
         seeds,
@@ -150,7 +154,7 @@ pub(crate) fn mammillary_in_lanes<const L: usize>(
 fn lowered_mammillary<const L: usize, C>(
     columns: &StreamColumns,
     seats: &[&LaneSeat<'_>],
-    seeds: &[&MammillarySeeds],
+    seeds: &[&FlatSeeds],
 ) -> Vec<Option<mantra_types::Result<Vec<SecondOrderPrediction>>>>
 where
     C: SecondOrderCarrier + Laned<L>,
@@ -170,6 +174,100 @@ where
         })
         .collect();
     run_seeded::<L, C>(columns, seats, &lowered)
+        .into_iter()
+        .zip(seats)
+        .map(|(rows, seat)| rows.map(|rows| read_out(seat, rows, reported)))
+        .collect()
+}
+
+/// The second-order pass of every seat of a bolus-only kernel (`one_compartment_michaelis_menten`
+/// or `one_compartment_zero_order_elimination`), the seats that can share a lane pass of `L`
+/// lanes run in one. `seats` holds at most `L` subjects, all with the same number of lowered
+/// records. Each seat's rows are what [`michaelis_menten`] or [`zero_order_elimination`] returns
+/// for it.
+pub(crate) fn bolus_only_in_lanes<const L: usize>(
+    columns: &StreamColumns,
+    seats: &[LaneSeat<'_>],
+    seeding: SecondOrderSeeding<'_>,
+) -> Vec<SeatPass<Vec<SecondOrderPrediction>>> {
+    assert!(seats.len() <= L, "at most one subject per lane");
+    let saturable = |seat: &LaneSeat<'_>| {
+        matches!(
+            seat.model.kernel,
+            CompiledComponent::OneCompartmentMichaelisMenten(_)
+        )
+    };
+    // A seed the scalar functions report an error for, or a dose context, is the per-subject
+    // pass's. The seeds are those kernels' flat values, as the mammillary kernel's are.
+    let seeds = |seat: &LaneSeat<'_>| -> Option<FlatSeeds> {
+        if !bolus_only_lane_eligible(seat.model, seat.subject) {
+            return None;
+        }
+        let values = if saturable(seat) {
+            seeding.michaelis_menten_values(seat.model, seat.eta)
+        } else {
+            seeding.zero_order_elimination_values(seat.model, seat.eta)
+        }
+        .ok()?;
+        let initial = seeding.initial(seat.model, seat.eta).ok()?;
+        if seeding.dose_context(seat.model, seat.eta).is_some() {
+            return None;
+        }
+        Some((values, initial))
+    };
+    let width = |(values, _): &FlatSeeds| values.first().map_or(0, DualNumber::dimension);
+    seats_in_lanes(
+        seats,
+        seeds,
+        width,
+        |group, group_seeds| {
+            // No lane carrier is instantiated for a width without a fixed-width carrier.
+            with_fixed_second_order_width!(
+                width(group_seeds[0]),
+                Carrier => Some(lowered_bolus_only::<L, Carrier>(columns, group, group_seeds)),
+                otherwise None
+            )
+        },
+        |seat| {
+            let pass = if saturable(seat) {
+                michaelis_menten
+            } else {
+                zero_order_elimination
+            };
+            pass(
+                seat.model,
+                seat.subject,
+                seat.eta,
+                seeding,
+                None,
+                CarrierChoice::ByWidth,
+            )
+        },
+    )
+}
+
+/// One bolus-only lane pass with the seeds lowered into the fixed-width carrier `C`, as the
+/// per-subject pass lowers them before it forms anything from them.
+fn lowered_bolus_only<const L: usize, C>(
+    columns: &StreamColumns,
+    seats: &[&LaneSeat<'_>],
+    seeds: &[&FlatSeeds],
+) -> Vec<Option<mantra_types::Result<Vec<SecondOrderPrediction>>>>
+where
+    C: SecondOrderCarrier + Laned<L>,
+{
+    let lowered: Vec<Option<BolusOnlyLanes<C>>> = seats
+        .iter()
+        .zip(seeds)
+        .map(|(seat, (values, initial))| {
+            bolus_only_lanes::lane_seed(
+                seat.model,
+                lower_all::<C>(values.clone()),
+                &lower_initial(initial.clone()),
+            )
+        })
+        .collect();
+    bolus_only_lanes::run_seeded::<L, C>(columns, seats, &lowered)
         .into_iter()
         .zip(seats)
         .map(|(rows, seat)| rows.map(|rows| read_out(seat, rows, reported)))

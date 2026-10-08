@@ -44,6 +44,10 @@ trait Lanes<const L: usize>: JetAlgebra<Scalar = F64x<L>> + Copy {
     fn from_entries(entries: &[f64]) -> Self::One;
     fn pack(lanes: &[Self::One]) -> Self;
     fn one(&self, lane: usize) -> Self::One;
+    /// The scalar carrier's own logarithm (`None` where it reports an error) and maximum,
+    /// through `DualNumber`.
+    fn scalar_log(one: &Self::One) -> Option<Self::One>;
+    fn scalar_max(left: &Self::One, right: &Self::One) -> Self::One;
 }
 
 impl<const N: usize, const L: usize> Lanes<L> for SecondOrderFixed<N, F64x<L>> {
@@ -74,6 +78,14 @@ impl<const N: usize, const L: usize> Lanes<L> for SecondOrderFixed<N, F64x<L>> {
     fn one(&self, lane: usize) -> Self::One {
         self.lane(lane)
     }
+
+    fn scalar_log(one: &Self::One) -> Option<Self::One> {
+        crate::DualNumber::log(one).ok()
+    }
+
+    fn scalar_max(left: &Self::One, right: &Self::One) -> Self::One {
+        crate::DualNumber::max(left, right)
+    }
 }
 
 impl<const N: usize, const L: usize> Lanes<L> for FirstOrderFixed<N, F64x<L>> {
@@ -99,6 +111,14 @@ impl<const N: usize, const L: usize> Lanes<L> for FirstOrderFixed<N, F64x<L>> {
 
     fn one(&self, lane: usize) -> Self::One {
         self.lane(lane)
+    }
+
+    fn scalar_log(one: &Self::One) -> Option<Self::One> {
+        crate::DualNumber::log(one).ok()
+    }
+
+    fn scalar_max(left: &Self::One, right: &Self::One) -> Self::One {
+        crate::DualNumber::max(left, right)
     }
 }
 
@@ -198,6 +218,34 @@ fn every_operation_matches<const L: usize, C: Lanes<L>>() {
 
         agree("exp", &la.exp(), |lane| a[lane].exp());
         agree("exp_owned", &la.exp_owned(), |lane| a[lane].exp_owned());
+        // The logarithm of each lane the scalar carrier takes one of, and the lanes it refuses
+        // named. Shifted operands put values on both sides of zero.
+        for shift in [0.0, -1.0] {
+            let shifted: Vec<C::One> = a
+                .iter()
+                .map(|one| one.add(&<C::One as JetAlgebra>::constant(shift, C::WIDTH)))
+                .collect();
+            let (log, refused) = C::pack(&shifted).log();
+            for (lane, one) in shifted.iter().enumerate() {
+                match C::scalar_log(one) {
+                    Some(scalar) => {
+                        assert!(!refused.lane(lane), "log, lane {lane}");
+                        assert_eq!(
+                            bits::<L, C>(&log.one(lane)),
+                            bits::<L, C>(&scalar),
+                            "log, lane {lane}"
+                        );
+                    }
+                    None => assert!(refused.lane(lane), "log, lane {lane}"),
+                }
+            }
+        }
+        agree("max", &crate::lanes::max(&la, &lb), |lane| {
+            C::scalar_max(&a[lane], &b[lane])
+        });
+        agree("max with itself", &crate::lanes::max(&la, &la), |lane| {
+            C::scalar_max(&a[lane], &a[lane])
+        });
         agree(
             "add_positive_zero_owned",
             &la.add_positive_zero_owned(),
@@ -600,6 +648,29 @@ mod higher_order {
             agree("exp", &la.exp(), |lane| a[lane].exp());
             agree("exp_owned", &la.clone().exp_owned(), |lane| {
                 a[lane].clone().exp_owned()
+            });
+            for shift in [0.0, -1.0] {
+                let shifted: Vec<HigherOrderDual> = a
+                    .iter()
+                    .map(|one| one.add(&<HigherOrderDual as JetAlgebra>::constant(shift, shape.n)))
+                    .collect();
+                let packed: Lanes<L> = LaneCarrier::from_lanes(|lane| shifted[lane].clone());
+                let (log, refused) = packed.log();
+                for (lane, one) in shifted.iter().enumerate() {
+                    match crate::DualNumber::log(one) {
+                        Ok(scalar) => {
+                            assert!(!refused.lane(lane), "log, lane {lane}");
+                            assert_eq!(shown(&log.lane(lane)), shown(&scalar), "log, lane {lane}");
+                        }
+                        Err(_) => assert!(refused.lane(lane), "log, lane {lane}"),
+                    }
+                }
+            }
+            agree("max", &crate::lanes::max(&la, &lb), |lane| {
+                crate::DualNumber::max(&a[lane], &b[lane])
+            });
+            agree("max with itself", &crate::lanes::max(&la, &la), |lane| {
+                crate::DualNumber::max(&a[lane], &a[lane])
             });
             agree(
                 "add_positive_zero_owned",

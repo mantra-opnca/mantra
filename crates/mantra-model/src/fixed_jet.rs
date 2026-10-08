@@ -26,8 +26,8 @@
 use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
-    special_unary_outer, sqrt_outer, DualNumber, FlatSquare, ForwardValue, MantraError, Result,
-    SecondOrderDual, SpecialUnary,
+    special_unary_outer, sqrt_outer, DualNumber, FlatSquare, ForwardValue, Result, SecondOrderDual,
+    SpecialUnary,
 };
 
 /// Value, gradient and Hessian over exactly `N` coordinates; see the module documentation.
@@ -190,6 +190,23 @@ impl<const N: usize, S: LaneScalar> SecondOrderFixed<N, S> {
             *g *= value;
         }
         self.value = value;
+        self
+    }
+
+    /// The logarithm of a jet whose value is positive.
+    #[inline]
+    fn jet_log(mut self) -> Self {
+        let sv = self.value;
+        for i in 0..N {
+            for j in 0..N {
+                self.hessian[i][j] =
+                    self.hessian[i][j] / sv - self.gradient[i] * self.gradient[j] / (sv * sv);
+            }
+        }
+        for g in self.gradient.iter_mut() {
+            *g /= sv;
+        }
+        self.value = sv.ln();
         self
     }
 
@@ -362,24 +379,11 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
         self.jet_exp()
     }
 
-    fn log_owned(mut self) -> Result<Self> {
+    fn log_owned(self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
-        let sv = self.value;
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] =
-                    self.hessian[i][j] / sv - self.gradient[i] * self.gradient[j] / (sv * sv);
-            }
-        }
-        for g in self.gradient.iter_mut() {
-            *g /= sv;
-        }
-        self.value = sv.ln();
-        Ok(self)
+        Ok(self.jet_log())
     }
 
     fn sin_owned(self) -> Self {
@@ -581,6 +585,17 @@ impl<const N: usize, S: LaneScalar> FirstOrderFixed<N, S> {
         self
     }
 
+    /// The logarithm of a jet whose value is positive.
+    #[inline]
+    fn jet_log(mut self) -> Self {
+        let value = self.value;
+        for d in self.derivatives.iter_mut() {
+            *d /= value;
+        }
+        self.value = value.ln();
+        self
+    }
+
     // `ForwardValue`'s non-short-circuiting `&` fold, branchless.
     #[inline]
     fn jet_is_finite(&self) -> S::Mask {
@@ -753,18 +768,11 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
         self.jet_exp()
     }
 
-    fn log_owned(mut self) -> Result<Self> {
+    fn log_owned(self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
-        let value = self.value;
-        for d in self.derivatives.iter_mut() {
-            *d /= value;
-        }
-        self.value = value.ln();
-        Ok(self)
+        Ok(self.jet_log())
     }
 
     fn sin_owned(self) -> Self {
@@ -923,6 +931,11 @@ macro_rules! lane_carrier {
             #[inline]
             fn exp(&self) -> Self {
                 (*self).jet_exp()
+            }
+
+            #[inline]
+            fn log(&self) -> (Self, MaskX<L>) {
+                ((*self).jet_log(), self.value.at_most(F64x::splat(0.0)))
             }
 
             #[inline]

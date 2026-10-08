@@ -9262,6 +9262,13 @@ matrix_exponential_values family instead (see issue #37)"
     }
 }
 
+/// The error every carrier's logarithm reports for a value that is not positive: one source, so
+/// that a kernel step written for one lane and for several (`lanes`) reports the scalar carrier's
+/// error where a lane met it.
+pub fn log_of_a_non_positive_value() -> MantraError {
+    MantraError::Numerical("log expression received a non-positive value".into())
+}
+
 /// A coordinate-declared component contract: any type that can carry a value plus enough
 /// derivative information through the small arithmetic/transcendental primitive set the
 /// executable expression grammar (`Expression`) and the analytical event-propagation kernels are
@@ -9781,9 +9788,7 @@ impl DualNumber for ForwardValue {
 
     fn log(&self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
         Ok(Self {
             value: self.value.ln(),
@@ -9925,9 +9930,7 @@ impl DualNumber for ForwardValue {
 
     fn log_owned(mut self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
         let value = self.value;
         for d in &mut self.derivatives {
@@ -10245,9 +10248,7 @@ impl DualNumber for SecondOrderDual {
 
     fn log(&self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
         let dimension = self.dimension();
         let gradient: Vec<f64> = self.gradient.iter().map(|g| g / self.value).collect();
@@ -10456,9 +10457,7 @@ impl DualNumber for SecondOrderDual {
 
     fn log_owned(mut self) -> Result<Self> {
         if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "log expression received a non-positive value".into(),
-            ));
+            return Err(crate::log_of_a_non_positive_value());
         }
         let dimension = self.gradient.len();
         let sv = self.value;
@@ -12672,9 +12671,7 @@ fn evaluate_expression(
         Expression::Log { arg } => {
             let argument = eval(arg, cache, visiting)?;
             if argument <= 0.0 {
-                return Err(MantraError::Numerical(
-                    "log expression received a non-positive value".into(),
-                ));
+                return Err(crate::log_of_a_non_positive_value());
             }
             argument.ln()
         }

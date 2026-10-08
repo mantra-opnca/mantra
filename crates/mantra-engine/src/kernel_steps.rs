@@ -13,8 +13,11 @@ use mantra_model::lanes::{branch, JetAlgebra, LaneMask, LaneScalar, MaskOf};
 
 use crate::prepared::{RecordKind, StreamColumns};
 
+pub(crate) mod bolus_only;
 pub(crate) mod mammillary;
+pub(crate) mod michaelis_menten;
 pub(crate) mod one_compartment;
+pub(crate) mod zero_order;
 
 /// An elapsed time between consecutive events. `Fixed` is a plain data interval, one per lane;
 /// `Dual` carries the derivative of an interval whose end points depend on model parameters.
@@ -163,8 +166,8 @@ pub(crate) trait LaneKernel<T: JetAlgebra> {
     /// for) keeps its subject on the scalar loop.
     fn executes(&self, kind: RecordKind) -> bool;
     /// Advances every lane by its own interval; a lane whose interval is an exactly-known zero
-    /// keeps its bits.
-    fn advance(&mut self, elapsed: &Elapsed<T>);
+    /// keeps its bits. Returns the lanes in which the scalar step reports an error.
+    fn advance(&mut self, elapsed: &Elapsed<T>) -> MaskOf<T>;
     /// Applies a dose record of `kind`, one of the kinds the kernel executes, in the lanes of
     /// `lanes`: `number` is each lane's amount or rate. Every other lane keeps its bits (it is
     /// selected, never added a zero, which would turn a `-0.0` into `+0.0`). Returns the lanes
@@ -220,7 +223,7 @@ pub(crate) fn lane_pass<T: JetAlgebra, K: LaneKernel<T>>(
         let target = T::Scalar::from_lanes(|lane| columns.time[row[lane]]);
         let elapsed = target - time;
         faulted = faulted.or(elapsed.less_than(T::Scalar::splat(0.0)));
-        kernel.advance(&Elapsed::Fixed(elapsed));
+        faulted = faulted.or(kernel.advance(&Elapsed::Fixed(elapsed)));
         // As the scalar loop: a lane that has not moved keeps the time it holds.
         time = T::Scalar::select(elapsed.equals(T::Scalar::splat(0.0)), time, target);
 
