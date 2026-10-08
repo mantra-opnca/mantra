@@ -5,6 +5,9 @@
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::eval_counts;
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure_subject_level_cached as closure;
+use mantra_information::{
+    population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
+};
 use mantra_model::{load_model_package, ExecutableModelPlan, LogDetHessianModel, RuntimePolicy};
 
 macro_rules! fixture {
@@ -232,4 +235,181 @@ fn a_lane_count_with_no_lane_pass_is_an_error() {
             "{lanes}: {error}"
         );
     }
+}
+
+/// Everything the adaptive Gauss-Hermite closure returns, or its error, as [`run`] shows the
+/// Laplace closure.
+fn run_quadrature(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    nodes: usize,
+    with_hessian: bool,
+) -> (String, u64, u64) {
+    eval_counts::reset();
+    let result = if with_hessian {
+        population_agq_nll_observed_hessian_cached(plan, population, policy, nodes, None)
+    } else {
+        population_agq_nll_gradient_cached(plan, population, policy, nodes, None)
+    };
+    let shown = match result {
+        Ok(closure) => format!(
+            "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            closure.objective,
+            closure.gradient,
+            closure.hessian,
+            closure.declaration,
+            closure.sensitivities,
+            closure.unconverged_subjects,
+            closure.failed_subjects
+        ),
+        Err(error) => format!("error: {error}"),
+    };
+    let counts = eval_counts::take_delta();
+    (
+        shown,
+        counts.passes_offered_to_lanes,
+        counts.passes_in_lanes,
+    )
+}
+
+/// Issue #17: the adaptive Gauss-Hermite closure takes each subject's joint pass at its mode the
+/// way the Laplace closure does, and is the same closure with those passes in lanes: its
+/// gradient (a third-order pass) and its observed Hessian (a fourth-order one).
+#[test]
+fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
+    let check = |name: &str,
+                 plan: &ExecutableModelPlan,
+                 population: &SegmentedPopulation,
+                 base: &RuntimePolicy,
+                 nodes: usize,
+                 offered: u64,
+                 in_lanes: u64| {
+        let mut shown = Vec::new();
+        for with_hessian in [false, true] {
+            let per_subject = run_quadrature(
+                plan,
+                population,
+                &RuntimePolicy {
+                    num_threads: Some(1),
+                    ..base.clone()
+                },
+                nodes,
+                with_hessian,
+            );
+            assert_eq!((per_subject.1, per_subject.2), (0, 0), "{name}");
+            for threads in [1, 4] {
+                for lanes in [2, 8] {
+                    let policy = RuntimePolicy {
+                        num_threads: Some(threads),
+                        lanes: Some(lanes),
+                        ..base.clone()
+                    };
+                    let (laned, was_offered, was_in_lanes) =
+                        run_quadrature(plan, population, &policy, nodes, with_hessian);
+                    assert_eq!(
+                        laned, per_subject.0,
+                        "{name}: {lanes} lanes, {threads} threads, Hessian {with_hessian}"
+                    );
+                    assert_eq!(
+                        (was_offered, was_in_lanes),
+                        (offered, in_lanes),
+                        "{name}: {lanes} lanes, {threads} threads, Hessian {with_hessian}"
+                    );
+                }
+            }
+            shown.push(per_subject.0);
+        }
+        shown
+    };
+    let exact = RuntimePolicy::default();
+
+    let (plan, population) = fixture!(
+        "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    let shown = check("basic", &plan, &population, &exact, 3, subjects, subjects);
+    // Control: both are closures and not errors, and the Hessian is a different result.
+    assert!(!shown[0].starts_with("error") && !shown[1].starts_with("error"));
+    assert_ne!(shown[0], shown[1]);
+
+    // The closure reduces its subjects in the order of their ids, whatever order the population
+    // holds them in: a population held in another order gives each id its own subject's result.
+    let mut reversed = population.clone();
+    reversed.subjects.reverse();
+    assert!(reversed.subjects[0].subject > reversed.subjects[1].subject);
+    let backwards = check(
+        "basic, held in reverse",
+        &plan,
+        &reversed,
+        &exact,
+        3,
+        subjects,
+        subjects,
+    );
+    assert_eq!(backwards, shown);
+
+    // Each subject's pass runs on its own covariate-bound plan.
+    let (plan, population) = fixture!(
+        "validation/covariates/fixtures/initial_covariate.model.json",
+        "validation/covariates/fixtures/population.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check(
+        "covariates",
+        &plan,
+        &population,
+        &exact,
+        2,
+        subjects,
+        subjects,
+    );
+
+    // An `omega` cell read: the closure is folded back after the nodes.
+    let (plan, population) = fixture!(
+        "validation/omega_sigma_leaves/fixtures/omega_mean_scale_variance_form.model.json",
+        "validation/omega_sigma_leaves/fixtures/omega_mean_scale.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check(
+        "omega read",
+        &plan,
+        &population,
+        &exact,
+        2,
+        subjects,
+        subjects,
+    );
+
+    // A subject that cannot be evaluated, captured and not: the same failure either way.
+    let (plan, population) = fixture!(
+        "validation/error-handling/fixtures/oral_lognormal.model.json",
+        "validation/error-handling/fixtures/mixed_population.events.json"
+    );
+    let capturing = RuntimePolicy {
+        capture_subject_failures: true,
+        ..RuntimePolicy::default()
+    };
+    for (name, policy) in [("abort", &exact), ("capture", &capturing)] {
+        let per_subject = run_quadrature(&plan, &population, policy, 2, true);
+        let laned = run_quadrature(
+            &plan,
+            &population,
+            &RuntimePolicy {
+                lanes: Some(2),
+                num_threads: Some(1),
+                ..policy.clone()
+            },
+            2,
+            true,
+        );
+        assert_eq!(laned.0, per_subject.0, "{name}");
+        assert_eq!((laned.1, laned.2), (2, 2), "{name}");
+    }
+    let captured = run_quadrature(&plan, &population, &capturing, 2, true).0;
+    assert!(captured.contains("subject-2"), "{captured}");
+    assert!(run_quadrature(&plan, &population, &exact, 2, true)
+        .0
+        .starts_with("error"));
 }

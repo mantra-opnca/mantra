@@ -132,13 +132,16 @@ where
 /// pass of `L` lanes run in one. `seats` holds at most `L` subjects, all with the same number of
 /// lowered records. Each seat's rows are what the kernel's own
 /// `simulate_subject_with_joint_derivatives_through_order_directed` returns for it.
+// Compiled once per lane count and never inlined into a caller (see
+// `lane_passes::higher_order_in_lanes`).
+#[inline(never)]
 pub(crate) fn higher_order<const L: usize>(
     columns: &StreamColumns,
     seats: &[LaneSeat<'_>],
     max_order: u8,
     policy: GradingPolicy,
     fixed_direction: Option<&[f64]>,
-    per_subject: impl Fn(&LaneSeat<'_>) -> Result<Vec<PredictionJointHigherOrderSensitivity>>,
+    per_subject: &dyn Fn(&LaneSeat<'_>) -> Result<Vec<PredictionJointHigherOrderSensitivity>>,
 ) -> Vec<SeatPass<Vec<PredictionJointHigherOrderSensitivity>>> {
     assert!(seats.len() <= L, "at most one subject per lane");
     let seeding = mantra_model::JointJetSeeding {

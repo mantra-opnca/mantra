@@ -342,7 +342,7 @@ pub fn joint_higher_order_sensitivities(
                 max_order,
                 policy,
                 fixed_direction,
-                seat,
+                &seat,
             )
         },
     )
@@ -369,6 +369,15 @@ fn per_subject_pass(
 }
 
 /// One lane group's higher-order pass at `lanes` lanes, one of [`LANE_COUNTS`].
+///
+/// A kernel's lane pass is compiled once per lane count and is the same code whoever calls it:
+/// `per_subject`, the fall back for a seat no lane computes, is a dynamic call, so that the pass
+/// is not generic over its caller, and the pass is never inlined into one. Both were measured
+/// (`validation/execution/README.md`, section 10). Generic over the fall back, the two-lane
+/// mammillary pass was compiled again for a second caller and cost a fit 16% to 29% more time;
+/// compiled once but inlined into its callers, the one-compartment pass at two and four lanes
+/// cost a fit 11% and 8% more. What the optimizer makes of the pass in a caller's context is
+/// not what it makes of it alone.
 fn higher_order_in_lanes(
     lanes: usize,
     columns: &StreamColumns,
@@ -376,7 +385,7 @@ fn higher_order_in_lanes(
     max_order: u8,
     policy: GradingPolicy,
     fixed_direction: Option<&[f64]>,
-    per_subject: impl Fn(&LaneSeat<'_>) -> Result<Vec<PredictionJointHigherOrderSensitivity>>,
+    per_subject: &dyn Fn(&LaneSeat<'_>) -> Result<Vec<PredictionJointHigherOrderSensitivity>>,
 ) -> Vec<SeatPass<Vec<PredictionJointHigherOrderSensitivity>>> {
     macro_rules! pass {
         ($kernel:ident, $lanes:literal) => {
@@ -466,7 +475,7 @@ pub fn conditional_nll_joint_derivatives<Out: Send>(
             .and_then(|derivative| then(index, derivative))
         },
         |lanes, columns, indices, seats| {
-            higher_order_in_lanes(lanes, columns, seats, max_order, policy, None, seat)
+            higher_order_in_lanes(lanes, columns, seats, max_order, policy, None, &seat)
                 .into_iter()
                 .zip(indices.iter().zip(seats))
                 .map(|(pass, (&index, seat))| SeatPass {

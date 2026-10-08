@@ -11243,7 +11243,7 @@ mod tests {
                                 max_order,
                                 policy,
                                 direction,
-                                per_subject,
+                                &per_subject,
                             )
                         })
                         .collect();

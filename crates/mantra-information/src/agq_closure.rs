@@ -36,13 +36,11 @@
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::{
-    conditional_nll_joint_higher_order_derivatives, conditional_nll_joint_third_order_derivatives,
-    reject_adaptive_quadrature_scope, solve_cholesky, SubjectModeCache,
-};
+use mantra_engine::{reject_adaptive_quadrature_scope, solve_cholesky, SubjectModeCache};
 use mantra_model::{
     cholesky, inverse_transpose_of_lower, AgqRule, AgqSpec, ExecutableModelPlan, GradingPolicy,
-    GridFactor, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
+    GridFactor, HigherOrderDual, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 
@@ -52,7 +50,8 @@ use crate::population_conditional_nll_closure::{
     subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
     subject_joint_gradient_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
     PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
-    SubjectGradientContribution, SubjectJointBlocks, SubjectSensitivityMap,
+    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks,
+    SubjectSensitivityMap,
 };
 use crate::{
     add_matrix, factorization_status, zero_matrix, InformationKind, InformationMatrix,
@@ -388,30 +387,142 @@ pub fn subject_agq_closure_cached(
     cache: Option<&SubjectModeCache>,
     with_hessian: bool,
 ) -> Result<SubjectAgqClosure> {
-    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
-        return subject_agq_closure_without_omega_reads(
-            model,
-            subject,
-            policy,
-            precomputed,
-            grid,
-            rule,
-            factor,
-            cache,
-            with_hessian,
-        );
-    };
-    let inner = subject_agq_closure_without_omega_reads(
-        &fold.plan,
-        subject,
-        policy,
+    let request = AgqRequest {
         precomputed,
         grid,
         rule,
         factor,
-        cache,
         with_hessian,
+    };
+    crate::subject_axis::in_turn(
+        subject,
+        policy,
+        agq_joint_pass(model, with_hessian),
+        |subject| agq_at_mode(model, subject, policy, request, cache),
+        |subject, held, higher| agq_closure_at_mode(held, subject, policy, request, &higher),
+    )
+}
+
+/// What an adaptive Gauss-Hermite closure is asked for: the grid, and whether its curvature.
+#[derive(Clone, Copy)]
+pub(crate) struct AgqRequest<'a> {
+    pub precomputed: &'a OmegaPrecomputedDerivatives,
+    pub grid: &'a QuadratureGrid,
+    pub rule: &'a AgqRule,
+    pub factor: GridFactor,
+    pub with_hessian: bool,
+}
+
+/// One subject of the adaptive Gauss-Hermite closure with its conditional mode found: everything
+/// the closure computes before the joint higher-order derivative of the conditional objective at
+/// that mode.
+///
+/// The closure is [`agq_at_mode`], that derivative, then [`agq_closure_at_mode`], as the Laplace
+/// closure is three parts (`LaplaceAtMode`), so that a population can take every subject's
+/// derivative together (`subject_axis::joint_passes_in_lanes`).
+pub(crate) struct AgqAtMode<'a> {
+    model: &'a ExecutableModelPlan,
+    /// An `omega` leaf read is differentiated as a fixed coordinate and folded back (issue #97).
+    fold: Option<OmegaCellFold>,
+    /// The plan with this subject's declared covariate values bound, if the model reads any.
+    bound: Option<ExecutableModelPlan>,
+    base: SubjectImplicitFunctionTheoremClosure,
+}
+
+impl crate::subject_axis::AtJointPass for AgqAtMode<'_> {
+    fn plan(&self) -> &ExecutableModelPlan {
+        self.bound
+            .as_ref()
+            .or(self.fold.as_ref().map(|fold| &fold.plan))
+            .unwrap_or(self.model)
+    }
+
+    fn eta(&self) -> &[f64] {
+        &self.base.eta_hat
+    }
+}
+
+/// The derivative the adaptive Gauss-Hermite closure takes at a subject's mode: third order is
+/// enough for the gradient; the Hessian needs the fourth-order jet (Hessian-graded, so slots with
+/// more than two theta indices are never built).
+pub(crate) fn agq_joint_pass(
+    model: &ExecutableModelPlan,
+    with_hessian: bool,
+) -> crate::subject_axis::JointPass<'_> {
+    if with_hessian {
+        crate::subject_axis::JointPass {
+            model,
+            max_order: 4,
+            grading: GradingPolicy::Hessian,
+        }
+    } else {
+        crate::subject_axis::JointPass {
+            model,
+            max_order: 3,
+            grading: GradingPolicy::Gradient,
+        }
+    }
+}
+
+/// The first part of a subject's adaptive Gauss-Hermite closure: its mode and the conditional
+/// blocks there, on the plan the closure is taken under.
+pub(crate) fn agq_at_mode<'a>(
+    model: &'a ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    request: AgqRequest<'_>,
+    cache: Option<&SubjectModeCache>,
+) -> Result<AgqAtMode<'a>> {
+    let fold = OmegaCellFold::new(model, request.precomputed)?;
+    let inner = fold.as_ref().map_or(model, |fold| &fold.plan);
+    if request.with_hessian && policy.logdet_hessian != mantra_model::LogDetHessianModel::Exact {
+        return Err(MantraError::Unsupported(
+            "the adaptive Gauss-Hermite observed Hessian is exact by definition; the adaptive \
+             curvature phase of rtr (which drops the log-determinant's second derivative) has no \
+             AGQ analogue (issue #252)"
+                .into(),
+        ));
+    }
+    let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
+        inner,
+        subject,
+        policy,
+        request.precomputed,
+        cache,
     )?;
+    if base.eta_hessian_damping > 0.0 {
+        return Err(MantraError::Numerical(format!(
+            "AdaptiveGaussHermiteContinuous needs the exact undamped conditional Hessian, but \
+             subject {} is not numerically positive definite without damping {} (a regularized \
+             Hessian would define a different, separately named approximation)",
+            subject.subject.0, base.eta_hessian_damping
+        )));
+    }
+    let bound = mantra_engine::covariates::bind_subject_covariates(inner, subject)?;
+    Ok(AgqAtMode {
+        model,
+        fold,
+        bound,
+        base,
+    })
+}
+
+/// The last part of a subject's adaptive Gauss-Hermite closure: the grid's nodes around the mode
+/// `held` found, from `higher`, the joint derivative of the conditional objective there. An
+/// `omega` leaf read is folded back onto the covariance chart, as the Laplace closure folds it:
+/// the adaptive objective is a smooth scalar of the promoted coordinates, so the fold is a pure
+/// chain rule on its gradient, Hessian and mode sensitivity.
+pub(crate) fn agq_closure_at_mode(
+    held: &AgqAtMode<'_>,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    request: AgqRequest<'_>,
+    higher: &HigherOrderDual,
+) -> Result<SubjectAgqClosure> {
+    let inner = agq_closure_without_omega_reads(held, subject, policy, request, higher)?;
+    let Some(fold) = &held.fold else {
+        return Ok(inner);
+    };
     let hessian = match &inner.hessian {
         Some(hessian) => Some(fold.fold_hessian(&inner.gradient, hessian)?),
         None => None,
@@ -427,49 +538,22 @@ pub fn subject_agq_closure_cached(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn subject_agq_closure_without_omega_reads(
-    model: &ExecutableModelPlan,
+fn agq_closure_without_omega_reads(
+    held: &AgqAtMode<'_>,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
-    precomputed: &OmegaPrecomputedDerivatives,
-    grid: &QuadratureGrid,
-    rule: &AgqRule,
-    factor: GridFactor,
-    cache: Option<&SubjectModeCache>,
-    with_hessian: bool,
+    request: AgqRequest<'_>,
+    higher: &HigherOrderDual,
 ) -> Result<SubjectAgqClosure> {
-    if with_hessian && policy.logdet_hessian != mantra_model::LogDetHessianModel::Exact {
-        return Err(MantraError::Unsupported(
-            "the adaptive Gauss-Hermite observed Hessian is exact by definition; the adaptive \
-             curvature phase of rtr (which drops the log-determinant's second derivative) has no \
-             AGQ analogue (issue #252)"
-                .into(),
-        ));
-    }
-    let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
-        model,
-        subject,
-        policy,
+    use crate::subject_axis::AtJointPass;
+    let AgqRequest {
         precomputed,
-        cache,
-    )?;
-    if base.eta_hessian_damping > 0.0 {
-        return Err(MantraError::Numerical(format!(
-            "AdaptiveGaussHermiteContinuous needs the exact undamped conditional Hessian, but \
-             subject {} is not numerically positive definite without damping {} (a regularized \
-             Hessian would define a different, separately named approximation)",
-            subject.subject.0, base.eta_hessian_damping
-        )));
-    }
-    let bound;
-    let model =
-        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
-            bound = plan;
-            &bound
-        } else {
-            model
-        };
+        grid,
+        rule,
+        factor,
+        with_hessian,
+    } = request;
+    let (model, base) = (held.plan(), &held.base);
     let eta_hat = base.eta_hat.clone();
     let q = eta_hat.len();
     let p_full = model.fixed_parameter_ids.len();
@@ -480,25 +564,6 @@ fn subject_agq_closure_without_omega_reads(
     let eta_pos = |k: usize| p_full + r_full + k;
     let sensitivity = &base.eta_theta_sensitivity;
 
-    // The mode jet: third-order is enough for the gradient; the Hessian needs the fourth-order jet
-    // (Hessian-graded, so slots with more than two theta indices are never built).
-    let higher = if with_hessian {
-        conditional_nll_joint_higher_order_derivatives(
-            model,
-            subject,
-            &eta_hat,
-            GradingPolicy::Hessian,
-            policy.generic_ode_solver,
-        )?
-    } else {
-        conditional_nll_joint_third_order_derivatives(
-            model,
-            subject,
-            &eta_hat,
-            GradingPolicy::Gradient,
-            policy.generic_ode_solver,
-        )?
-    };
     let d_h: Vec<Vec<Vec<f64>>> = (0..theta_dim)
         .map(|c| {
             let mut matrix = vec![vec![0.0; q]; q];
@@ -524,7 +589,7 @@ fn subject_agq_closure_without_omega_reads(
     let second = if with_hessian {
         Some(mode_second_order(
             model,
-            &higher,
+            higher,
             precomputed,
             &eta_hat,
             sensitivity,
@@ -727,7 +792,7 @@ fn subject_agq_closure_without_omega_reads(
             - lse.log_sum_exp(),
         gradient,
         hessian,
-        eta_theta_sensitivity: base.eta_theta_sensitivity,
+        eta_theta_sensitivity: base.eta_theta_sensitivity.clone(),
         converged: base.converged,
         nodes,
     })
@@ -835,7 +900,36 @@ fn population_agq_nll_closure_cached(
             )
         })
     };
-    let results = mantra_engine::prepared::region(&population.subjects, policy.num_threads, run)?;
+    // With lanes asked for (issue #17), the three parts of a subject's closure are arranged
+    // around a batch of every subject's joint pass; the results are the same either way.
+    let lanes = mantra_engine::lane_passes::requested(policy)?;
+    let results = if lanes == 1 {
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, run)?
+    } else {
+        let subjects = &population.subjects;
+        let mut order: Vec<usize> = (0..subjects.len()).collect();
+        order.sort_by(|&a, &b| subjects[a].subject.cmp(&subjects[b].subject));
+        let request = AgqRequest {
+            precomputed: &precomputed,
+            grid: &grid,
+            rule: &rule,
+            factor: spec.grid_factor,
+            with_hessian,
+        };
+        crate::subject_axis::joint_passes_in_lanes(
+            subjects,
+            &order,
+            policy,
+            lanes,
+            agq_joint_pass(model, with_hessian),
+            |subject| agq_at_mode(model, subject, policy, request, cache),
+            |subject, held, higher| agq_closure_at_mode(held, subject, policy, request, &higher),
+        )?
+        .into_iter()
+        .zip(&order)
+        .map(|(result, &index)| (subjects[index].subject.clone(), result))
+        .collect()
+    };
 
     let total = results.len();
     let (successes, failed) = crate::subject_axis::settle(

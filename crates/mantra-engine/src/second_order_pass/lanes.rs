@@ -23,6 +23,9 @@ use mantra_model::{CompiledComponent, DualNumber, SecondOrderDual};
 /// The `one_compartment_linear` second-order pass of every seat, the seats that can share a lane
 /// pass of `L` lanes run in one. `seats` holds at most `L` subjects, all with the same number of
 /// lowered records. Each seat's rows are what [`one_compartment`] returns for it.
+// Compiled once per lane count and never inlined into a caller (see
+// `lane_passes::higher_order_in_lanes`).
+#[inline(never)]
 pub(crate) fn one_compartment_in_lanes<const L: usize>(
     columns: &StreamColumns,
     seats: &[LaneSeat<'_>],
@@ -104,6 +107,9 @@ type FlatSeeds = (Vec<SecondOrderDual>, InitialAmounts<SecondOrderDual>);
 /// The `mammillary_linear` second-order pass of every seat, the seats that can share a lane pass
 /// of `L` lanes run in one. `seats` holds at most `L` subjects, all with the same number of
 /// lowered records. Each seat's rows are what [`mammillary`] returns for it.
+// Compiled once per lane count and never inlined into a caller (see
+// `lane_passes::higher_order_in_lanes`).
+#[inline(never)]
 pub(crate) fn mammillary_in_lanes<const L: usize>(
     columns: &StreamColumns,
     seats: &[LaneSeat<'_>],
@@ -185,6 +191,9 @@ where
 /// lanes run in one. `seats` holds at most `L` subjects, all with the same number of lowered
 /// records. Each seat's rows are what [`michaelis_menten`] or [`zero_order_elimination`] returns
 /// for it.
+// Compiled once per lane count and never inlined into a caller (see
+// `lane_passes::higher_order_in_lanes`).
+#[inline(never)]
 pub(crate) fn bolus_only_in_lanes<const L: usize>(
     columns: &StreamColumns,
     seats: &[LaneSeat<'_>],

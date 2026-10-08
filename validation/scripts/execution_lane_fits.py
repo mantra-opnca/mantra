@@ -11,8 +11,9 @@ that record (passes offered to lanes, passes taken in them) is kept per row: a f
 has no lane form is in the table as what a request costs where it reaches nothing.
 
 The fits are those of `execution_prepared_timing.py`, so a row here reads against the rows of the
-earlier steps, and two seeded cohorts of the #16 pooled design, so that the fit of the large study
-is not the only one large enough for the pass to be most of the work. A sweep then varies the
+earlier steps, two seeded cohorts of the #16 pooled design, so that the fit of the large study is
+not the only one large enough for the pass to be most of the work, and two fits by adaptive
+Gauss-Hermite quadrature. A sweep then varies the
 number of subjects and the records per subject apart, on 1, 8 and 14 threads, to show where lanes
 pay. Run it on an idle machine.
 
@@ -125,7 +126,7 @@ def measure(root, binary, name, arguments, threads, repetitions, output):
         "per_subject_samples_s": samples[None],
         "per_subject_reports_no_lanes": use[None] is None,
     }
-    print(f"{name:46s} threads {threads:2d}  per subject {row['per_subject_s']:7.3f} s  "
+    print(f"{name:68s} threads {threads:2d}  per subject {row['per_subject_s']:7.3f} s  "
           + "  ".join(f"{cell['lanes']} lanes {cell['time_s']:7.3f} s "
                       f"({row['per_subject_s'] / cell['time_s']:.2f}x, "
                       f"{cell['passes_in_lanes']}/{cell['passes_offered']}, "
@@ -152,6 +153,18 @@ def main():
             cases.append((f"fit, pooled design, {subjects:,} subjects", "nothing",
                           ["fit", LARGE_MODEL, str(events), "--no-uncertainty",
                            "--max-iterations", "3"], 3))
+        # The adaptive Gauss-Hermite objective, whose closure takes the same pass at each mode
+        # and then visits its grid's nodes per subject.
+        scaling = "validation/optimizer_scaling/fixtures"
+        cases += [
+            ("fit by adaptive quadrature (3 nodes), no covariate, 300 subjects", "nothing",
+             ["fit", LARGE_MODEL, f"{LARGE}/sparse_multidose_study.events.json",
+              "--no-uncertainty", "--max-iterations", "3", "--agq-nodes", "3"], 3),
+            ("fit by adaptive quadrature (2 nodes), two compartments, 16 subjects", "nothing",
+             ["fit", f"{scaling}/tier4_2cmt_mammillary_initial.model.json",
+              f"{scaling}/tier4_2cmt_mammillary.events.json", "--no-uncertainty",
+              "--max-iterations", "3", "--agq-nodes", "2"], 5),
+        ]
         for name, binds, arguments, repetitions in cases:
             for threads in THREADS:
                 row = measure(root, binary, name, arguments, threads, repetitions, output)
