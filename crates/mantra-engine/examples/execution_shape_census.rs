@@ -147,21 +147,90 @@ fn census(population: &SegmentedPopulation) -> Result<Value, String> {
 }
 
 fn collect_event_files(directory: &Path, found: &mut Vec<PathBuf>) {
+    collect_files(directory, ".events.json", found);
+}
+
+fn collect_files(directory: &Path, suffix: &str, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            collect_event_files(&path, found);
+            collect_files(&path, suffix, found);
         } else if path
             .file_name()
             .and_then(|name| name.to_str())
-            .is_some_and(|name| name.ends_with(".events.json"))
+            .is_some_and(|name| name.ends_with(suffix))
         {
             found.push(path);
         }
     }
+}
+
+/// The lane capability table (`mantra_engine::lane_passes`) with, for each row, how many of the
+/// checked-in models compile to a plan the row is for. Writes
+/// `validation/execution/reports/lane_capabilities.json`.
+fn lane_capabilities(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use mantra_engine::lane_passes::{
+        lane_capability, LANE_CAPABILITIES, LANE_FALLBACKS, LANE_PASSES,
+    };
+    let mut files = Vec::new();
+    collect_files(&root.join("fixtures"), ".model.json", &mut files);
+    collect_files(&root.join("validation"), ".model.json", &mut files);
+    files.sort();
+    let mut models = vec![0usize; LANE_CAPABILITIES.len()];
+    let mut not_compiled = 0usize;
+    for path in &files {
+        let plan = fs::read(path)
+            .ok()
+            .and_then(|bytes| mantra_model::load_model_package(&bytes).ok())
+            .and_then(|loaded| loaded.package.compile().ok());
+        match plan {
+            Some(plan) => {
+                let row = lane_capability(&plan);
+                let at = LANE_CAPABILITIES
+                    .iter()
+                    .position(|candidate| std::ptr::eq(candidate, row))
+                    .expect("a plan's row is a row of the table");
+                models[at] += 1;
+            }
+            // Several model fixtures are deliberately invalid.
+            None => not_compiled += 1,
+        }
+    }
+    let report = json!({
+        "issue": 17,
+        "description": "The lane capability table of mantra_engine::lane_passes, with the checked-in models that compile to each row.",
+        "models_found": files.len(),
+        "models_not_compiled": not_compiled,
+        "kernels": LANE_CAPABILITIES
+            .iter()
+            .zip(&models)
+            .map(|(row, models)| {
+                let mut row = serde_json::to_value(row).expect("a row serializes");
+                row["checked_in_models"] = json!(models);
+                row
+            })
+            .collect::<Vec<_>>(),
+        "passes": LANE_PASSES
+            .iter()
+            .map(|(pass, how)| json!({ "pass": pass, "how": how }))
+            .collect::<Vec<_>>(),
+        "fallbacks": LANE_FALLBACKS
+            .iter()
+            .map(|(when, because)| json!({ "when": when, "because": because }))
+            .collect::<Vec<_>>(),
+    });
+    let out = root.join("validation/execution/reports/lane_capabilities.json");
+    fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
+    println!(
+        "lane capabilities: {} models ({} not compiled) -> {}",
+        files.len(),
+        not_compiled,
+        out.strip_prefix(root)?.display()
+    );
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -213,5 +282,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         unreadable,
         out.strip_prefix(&root)?.display()
     );
-    Ok(())
+    lane_capabilities(&root)
 }

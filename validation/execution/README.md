@@ -1846,25 +1846,64 @@ each group in a lane pass and run every other pass through the per-subject funct
 shared routine. They also return how many passes a lane pass computed, so a caller can report
 what a request for lanes amounted to.
 
+<!-- generated:lane-capabilities:begin -->
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 238 checked-in models that compile (14 of 252 are invalid on purpose) placed in their rows: 188 of them (79%) are plans of a kernel with a lane form.
+
+| Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
+|---|---|---|---|---:|
+| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 171 |
+| `mammillary_linear` | central dosing, depots, and route sets of those | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 13 |
+| `mammillary_linear` | an absorption model | no lane form: each read-out sums over a dose history | none | 4 |
+| `one_compartment_michaelis_menten` | all | runs on the lane loop | `bolus_dose` | 2 |
+| `one_compartment_zero_order_elimination` | all | runs on the lane loop | `bolus_dose` | 2 |
+| `transit_absorption_linear` | all | no lane form: each read-out sums over a dose history | none | 5 |
+| `matrix_exponential` | all | no lane form yet: a matrix function per step (stage 4) | none | 8 |
+| `generic_ode` | all | no lane form yet: an adaptive integrator (stage 5) | none | 33 |
+
+For a kernel on the lane loop:
+
+| Pass | How it is taken |
+|---|---|
+| joint second order | in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have a lane form and no wider one is instantiated |
+| joint third and fourth order, under any grading, with or without a direction column | in lanes at any width: the fourth-order carrier has a lane form |
+| value and first order | per subject: no caller takes them in lanes |
+
 What the per-subject function computes instead, and why:
 
 | A pass is the per-subject function's when | Because |
 |---|---|
-| the kernel has no lane form | `one_compartment_linear` has one, `mammillary_linear` without an absorption model, `one_compartment_michaelis_menten` and `one_compartment_zero_order_elimination` (below); `lane_passes::lane_form` is the one place a plan is asked |
-| the kernel is `mammillary_linear` with an absorption model | it reads each dose back from a history and does not step it through its state: another loop |
-| a subject's mammillary spectral decomposition fails | the per-subject loop reports it where it meets it |
-| a Michaelis-Menten lane takes the logarithm of a value that is not positive | the per-subject loop reports it; the lane's numbers are discarded and the subject is run again there |
-| the plan reads a series-backed covariate | its rates change inside the stream, at times that differ by subject |
+| the plan reads a series-backed covariate | its parameters change inside the stream, at times that differ by subject |
 | the plan resolves doses at execution | what a dose becomes depends on the state it meets |
 | the stream holds a reset or an analysis probe | neither is a column |
-| a dose is of a route the plan does not declare | the per-subject loop reports the error |
-| the lane meets records out of time order, or an infusion stopped at more than its rate | the per-subject loop reports the error; the lane's numbers are discarded and the subject is run again there |
-| seeding the subject fails | the per-subject pass reports the error |
-| a second-order pass is wider than nine coordinates | no fixed-width carrier is instantiated past nine (section 8); the fourth-order carrier has no such limit |
-| the lane count is not 2, 4 or 8, or no region over the population is open | there are no columns to read |
+| a dose is of a route the plan does not declare, or of a kind the kernel has no place for | the per-subject loop reports the error |
+| the lane meets records out of time order, or a constant rate stopped at more than is running | the per-subject loop reports the error; the lane's numbers are discarded and the subject is run again there |
+| a subject's mammillary spectral decomposition fails | the per-subject loop reports it where it meets it |
+| a Michaelis-Menten lane takes the logarithm of a value that is not positive | the per-subject loop reports it; the subject is run again there |
+| seeding the subject fails, or the plan seeds a dose context | the per-subject pass reports the error, or resolves its doses with the context |
+| the plan has occasion-level or group-level random effects, residual effects bound above the subject, or lumped occasion effects | those passes run other loops |
+| the plan reads a residual parameter structurally (a `sigma` leaf) | its conditional derivative takes its kernel pass on a shadow plan built for the call |
+| a second-order pass is wider than nine coordinates | no fixed-width carrier is instantiated past nine; the fourth-order carrier has no such limit |
+| the lane count is not 2, 4 or 8, no region over the population is open, or a full lane pass would leave a thread without a task | there are no columns to read, or a thread is worth more than a lane |
+<!-- generated:lane-capabilities:end -->
 
 Every row is a fall back to the code that ran before, so a result or an error cannot differ by
 it. None is silent to a caller: the count of passes computed in lanes is returned.
+
+Where each kernel on the lane loop is held to its scalar pass, bit for bit (the tables of this
+section give each test's cases and controls):
+
+| Kernel | Its step, lane against scalar | A record in one lane | Whole passes, 1 to 8 lanes | Batches across lane and thread counts | A closure in lanes |
+|---|---|---|---|---|---|
+| `one_compartment_linear` | `a_lane_that_has_not_moved_in_time_keeps_its_bits_while_another_steps` | `a_record_in_one_lane_leaves_the_other_lanes_bits` | `a_lane_pass_returns_the_scalar_passes_rows_for_every_subject` | `a_batch_returns_each_subjects_own_pass_whatever_the_lanes_and_threads` | `the_closure_is_the_same_bits_with_its_passes_in_lanes`, `the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes` |
+| `mammillary_linear` | `each_lane_of_a_mammillary_step_is_its_own_scalar_step` | `a_mammillary_record_in_one_lane_leaves_the_other_lanes_bits` | `a_mammillary_lane_pass_returns_the_scalar_passes_rows_for_every_subject` | the same test | `the_closure_is_the_same_bits_with_its_passes_in_lanes` |
+| `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination` | `each_lane_of_a_bolus_only_step_is_its_own_scalar_step` | `a_bolus_in_one_lane_leaves_the_other_lanes_bits` | `a_bolus_only_lane_pass_returns_the_scalar_passes_rows_for_every_subject` | the same test | none: no population of either is checked in |
+
+The carriers under all of them are held to their scalar forms by
+`lanes_match_the_scalar_carrier_bit_for_bit` and
+`higher_order_lanes_match_the_scalar_carrier_bit_for_bit`, and the table above to the kernels by
+`the_capability_table_is_what_the_kernels_execute`: a row has a lane form exactly when its
+kernel is stepped, the dose records it lists are the ones its lane pass executes, and a fixture
+of every kernel lands in the row for its kind.
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -2099,9 +2138,9 @@ an order the caller gives: this closure reduces its subjects in the order of the
 applies a failure policy of its own. The passes at the nodes (second order, or first order for
 a gradient) are per subject and per node as before.
 
-One more row joins the table of what the per-subject function computes instead: a plan that
-reads a residual parameter structurally (a `sigma` leaf, issue #97) takes its kernel pass on a
-shadow plan built for that call, and stays per subject.
+The table of what the per-subject function computes instead has one row from this closure: a
+plan that reads a residual parameter structurally (a `sigma` leaf, issue #97) takes its kernel
+pass on a shadow plan built for that call, and stays per subject.
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -2323,7 +2362,11 @@ How to read it:
   group kernels have no lane form to offer them.
 - **Only the pass is in lanes.** What follows it per record (the likelihood composed on the
   fourth-order carrier) is per subject as before, and so is the mode search.
-- **Four kernels.** Transit absorption and the mammillary absorption models have no lane step.
+- **Four kernels.** Transit absorption and the mammillary absorption models, nine of the
+  checked-in models, have no lane step: each of their read-outs sums the responses of a dose
+  history, with series whose length depends on the values, where the four kernels on the lane
+  loop step a state. A lane form for them needs a history per lane and series each lane ends
+  for itself; it is not built.
 - **Lanes of one subject at several random effects** (quadrature nodes, mixture classes) use the
   same carriers and step and are not built.
 

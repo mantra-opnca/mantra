@@ -47,17 +47,215 @@ enum LaneForm {
     BolusOnly,
 }
 
+/// How a kernel stands with lane passes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LaneReadiness {
+    /// Its state is stepped record by record: it runs on the shared lane loop.
+    Stepped,
+    /// Each read-out sums the responses of a dose history. A lane form needs a history per lane
+    /// and series whose length each lane decides; none is built.
+    History,
+    /// A matrix function per step (stage 4 of issue #17).
+    MatrixFunction,
+    /// An adaptive integrator (stage 5 of issue #17).
+    Integrator,
+}
+
+/// One row of the capability table: a kernel, or the part of a kernel's dosing declarations that
+/// shares a loop, and how it stands with lane passes.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct LaneCapability {
+    /// The structural component kind.
+    pub kernel: &'static str,
+    /// Which plans of that kind the row is for.
+    pub plans: &'static str,
+    pub readiness: LaneReadiness,
+    /// The dose records a lane pass of this kernel executes; observation-class records are
+    /// executed by every lane pass.
+    pub doses_in_lanes: &'static [&'static str],
+    #[serde(skip)]
+    form: Option<LaneForm>,
+}
+
+const CENTRAL_DOSES: &[&str] = &[
+    "bolus_dose",
+    "extravascular_dose",
+    "infusion_start",
+    "infusion_stop",
+];
+
+/// The capability table: every kernel a plan can compile to. A plan's row is
+/// [`lane_capability`]'s, and whether its kernel has a lane form is read from the row, so the
+/// table and the dispatch cannot disagree.
+pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
+    LaneCapability {
+        kernel: "one_compartment_linear",
+        plans: "all",
+        readiness: LaneReadiness::Stepped,
+        doses_in_lanes: CENTRAL_DOSES,
+        form: Some(LaneForm::OneCompartment),
+    },
+    LaneCapability {
+        kernel: "mammillary_linear",
+        plans: "central dosing, depots, and route sets of those",
+        readiness: LaneReadiness::Stepped,
+        doses_in_lanes: &[
+            "bolus_dose",
+            "extravascular_dose",
+            "infusion_start",
+            "infusion_stop",
+            "extravascular_infusion_start",
+            "extravascular_infusion_stop",
+        ],
+        form: Some(LaneForm::Mammillary),
+    },
+    LaneCapability {
+        kernel: "mammillary_linear",
+        plans: "an absorption model",
+        readiness: LaneReadiness::History,
+        doses_in_lanes: &[],
+        form: None,
+    },
+    LaneCapability {
+        kernel: "one_compartment_michaelis_menten",
+        plans: "all",
+        readiness: LaneReadiness::Stepped,
+        doses_in_lanes: &["bolus_dose"],
+        form: Some(LaneForm::BolusOnly),
+    },
+    LaneCapability {
+        kernel: "one_compartment_zero_order_elimination",
+        plans: "all",
+        readiness: LaneReadiness::Stepped,
+        doses_in_lanes: &["bolus_dose"],
+        form: Some(LaneForm::BolusOnly),
+    },
+    LaneCapability {
+        kernel: "transit_absorption_linear",
+        plans: "all",
+        readiness: LaneReadiness::History,
+        doses_in_lanes: &[],
+        form: None,
+    },
+    LaneCapability {
+        kernel: "matrix_exponential",
+        plans: "all",
+        readiness: LaneReadiness::MatrixFunction,
+        doses_in_lanes: &[],
+        form: None,
+    },
+    LaneCapability {
+        kernel: "generic_ode",
+        plans: "all",
+        readiness: LaneReadiness::Integrator,
+        doses_in_lanes: &[],
+        form: None,
+    },
+];
+
+/// The row of [`LANE_CAPABILITIES`] `model`'s kernel falls in.
+pub fn lane_capability(model: &ExecutableModelPlan) -> &'static LaneCapability {
+    let row = match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => 0,
+        CompiledComponent::MammillaryLinear(kernel) => {
+            if matches!(
+                kernel.dosing,
+                mantra_model::MammillaryDosing::Absorption { .. }
+            ) {
+                2
+            } else {
+                1
+            }
+        }
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => 3,
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => 4,
+        CompiledComponent::TransitAbsorptionLinear(_) => 5,
+        CompiledComponent::MatrixExponential(_) => 6,
+        CompiledComponent::GenericOde(_) => 7,
+    };
+    &LANE_CAPABILITIES[row]
+}
+
+/// The passes a kernel with a lane form takes in lanes, and the ones it does not.
+pub const LANE_PASSES: [(&str, &str); 3] = [
+    (
+        "joint second order",
+        "in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have \
+         a lane form and no wider one is instantiated",
+    ),
+    (
+        "joint third and fourth order, under any grading, with or without a direction column",
+        "in lanes at any width: the fourth-order carrier has a lane form",
+    ),
+    (
+        "value and first order",
+        "per subject: no caller takes them in lanes",
+    ),
+];
+
+/// What keeps a pass of a kernel with a lane form on the per-subject function, and why. Every
+/// entry is a fall back to the code that ran before, and none is silent: the count of passes
+/// computed in lanes is returned.
+pub const LANE_FALLBACKS: [(&str, &str); 12] = [
+    (
+        "the plan reads a series-backed covariate",
+        "its parameters change inside the stream, at times that differ by subject",
+    ),
+    (
+        "the plan resolves doses at execution",
+        "what a dose becomes depends on the state it meets",
+    ),
+    (
+        "the stream holds a reset or an analysis probe",
+        "neither is a column",
+    ),
+    (
+        "a dose is of a route the plan does not declare, or of a kind the kernel has no place for",
+        "the per-subject loop reports the error",
+    ),
+    (
+        "the lane meets records out of time order, or a constant rate stopped at more than is \
+         running",
+        "the per-subject loop reports the error; the lane's numbers are discarded and the \
+         subject is run again there",
+    ),
+    (
+        "a subject's mammillary spectral decomposition fails",
+        "the per-subject loop reports it where it meets it",
+    ),
+    (
+        "a Michaelis-Menten lane takes the logarithm of a value that is not positive",
+        "the per-subject loop reports it; the subject is run again there",
+    ),
+    (
+        "seeding the subject fails, or the plan seeds a dose context",
+        "the per-subject pass reports the error, or resolves its doses with the context",
+    ),
+    (
+        "the plan has occasion-level or group-level random effects, residual effects bound \
+         above the subject, or lumped occasion effects",
+        "those passes run other loops",
+    ),
+    (
+        "the plan reads a residual parameter structurally (a `sigma` leaf)",
+        "its conditional derivative takes its kernel pass on a shadow plan built for the call",
+    ),
+    (
+        "a second-order pass is wider than nine coordinates",
+        "no fixed-width carrier is instantiated past nine; the fourth-order carrier has no such \
+         limit",
+    ),
+    (
+        "the lane count is not 2, 4 or 8, no region over the population is open, or a full lane \
+         pass would leave a thread without a task",
+        "there are no columns to read, or a thread is worth more than a lane",
+    ),
+];
+
 /// The lane form of `model`'s kernel, if it has one: the one place a plan is asked.
 fn lane_form(model: &ExecutableModelPlan) -> Option<LaneForm> {
-    match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(_) => Some(LaneForm::OneCompartment),
-        CompiledComponent::MammillaryLinear(_) => Some(LaneForm::Mammillary),
-        CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => Some(LaneForm::BolusOnly),
-        CompiledComponent::GenericOde(_)
-        | CompiledComponent::TransitAbsorptionLinear(_)
-        | CompiledComponent::MatrixExponential(_) => None,
-    }
+    lane_capability(model).form
 }
 
 /// The lane form `subject`'s stream can run in under `model`: its kernel's, where that kernel's
@@ -965,6 +1163,124 @@ mod tests {
             "fixtures/mammillary_k0ka.events.json"
         );
         check("a kernel without a lane form", &plan, &population, 0);
+    }
+
+    /// The capability table says what the kernels do: a row has a lane form exactly when its
+    /// kernel is stepped, the dose records it lists are the ones its lane pass executes, and a
+    /// fixture of every kernel lands in the row for its kind.
+    #[test]
+    fn the_capability_table_is_what_the_kernels_execute() {
+        use crate::kernel_steps::{bolus_only, mammillary, one_compartment};
+        use crate::prepared::RecordKind;
+        let kinds = [
+            RecordKind::Dose,
+            RecordKind::Reset,
+            RecordKind::AnalysisProbe,
+            RecordKind::BolusDose,
+            RecordKind::ExtravascularDose,
+            RecordKind::InfusionStart,
+            RecordKind::InfusionStop,
+            RecordKind::ExtravascularInfusionStart,
+            RecordKind::ExtravascularInfusionStop,
+        ];
+        for row in &LANE_CAPABILITIES {
+            assert_eq!(
+                row.form.is_some(),
+                row.readiness == LaneReadiness::Stepped,
+                "{} ({})",
+                row.kernel,
+                row.plans
+            );
+            let executes: fn(RecordKind) -> bool = match row.form {
+                Some(LaneForm::OneCompartment) => one_compartment::lane_executable,
+                Some(LaneForm::Mammillary) => mammillary::lane_executable,
+                Some(LaneForm::BolusOnly) => bolus_only::lane_executable,
+                None => |_| false,
+            };
+            for kind in kinds {
+                assert_eq!(
+                    executes(kind),
+                    row.doses_in_lanes.contains(&kind.name()),
+                    "{} ({}): {}",
+                    row.kernel,
+                    row.plans,
+                    kind.name()
+                );
+            }
+            // Every lane pass reads out at an observation.
+            assert_eq!(executes(RecordKind::Observation), row.form.is_some());
+        }
+
+        let row_of = |model: &[u8]| {
+            let plan = load_model_package(model)
+                .unwrap()
+                .package
+                .compile()
+                .unwrap();
+            let row = lane_capability(&plan);
+            (row.kernel, row.plans, lane_form(&plan).is_some())
+        };
+        let fixture =
+            |name: &str| std::fs::read(format!("../../fixtures/{name}.model.json")).unwrap();
+        for (name, kernel, plans, in_lanes) in [
+            (
+                "one_compartment_oral",
+                "one_compartment_linear",
+                "all",
+                true,
+            ),
+            (
+                "mammillary_two_compartment",
+                "mammillary_linear",
+                "central dosing, depots, and route sets of those",
+                true,
+            ),
+            (
+                "mammillary_multi_route_depot",
+                "mammillary_linear",
+                "central dosing, depots, and route sets of those",
+                true,
+            ),
+            (
+                "mammillary_k0ka",
+                "mammillary_linear",
+                "an absorption model",
+                false,
+            ),
+            (
+                "mammillary_multi_route_absorption",
+                "mammillary_linear",
+                "an absorption model",
+                false,
+            ),
+            (
+                "one_compartment_michaelis_menten_multi_dose",
+                "one_compartment_michaelis_menten",
+                "all",
+                true,
+            ),
+            (
+                "one_compartment_zero_order_elimination_multi_dose",
+                "one_compartment_zero_order_elimination",
+                "all",
+                true,
+            ),
+            (
+                "one_compartment_transit_fixed_n",
+                "transit_absorption_linear",
+                "all",
+                false,
+            ),
+            (
+                "two_compartment_matrix_exponential",
+                "matrix_exponential",
+                "all",
+                false,
+            ),
+            ("generic_ode_multi_route", "generic_ode", "all", false),
+        ] {
+            assert_eq!(row_of(&fixture(name)), (kernel, plans, in_lanes), "{name}");
+        }
     }
 
     #[test]

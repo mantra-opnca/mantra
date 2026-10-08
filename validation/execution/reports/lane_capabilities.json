@@ -1,0 +1,144 @@
+{
+  "description": "The lane capability table of mantra_engine::lane_passes, with the checked-in models that compile to each row.",
+  "fallbacks": [
+    {
+      "because": "its parameters change inside the stream, at times that differ by subject",
+      "when": "the plan reads a series-backed covariate"
+    },
+    {
+      "because": "what a dose becomes depends on the state it meets",
+      "when": "the plan resolves doses at execution"
+    },
+    {
+      "because": "neither is a column",
+      "when": "the stream holds a reset or an analysis probe"
+    },
+    {
+      "because": "the per-subject loop reports the error",
+      "when": "a dose is of a route the plan does not declare, or of a kind the kernel has no place for"
+    },
+    {
+      "because": "the per-subject loop reports the error; the lane's numbers are discarded and the subject is run again there",
+      "when": "the lane meets records out of time order, or a constant rate stopped at more than is running"
+    },
+    {
+      "because": "the per-subject loop reports it where it meets it",
+      "when": "a subject's mammillary spectral decomposition fails"
+    },
+    {
+      "because": "the per-subject loop reports it; the subject is run again there",
+      "when": "a Michaelis-Menten lane takes the logarithm of a value that is not positive"
+    },
+    {
+      "because": "the per-subject pass reports the error, or resolves its doses with the context",
+      "when": "seeding the subject fails, or the plan seeds a dose context"
+    },
+    {
+      "because": "those passes run other loops",
+      "when": "the plan has occasion-level or group-level random effects, residual effects bound above the subject, or lumped occasion effects"
+    },
+    {
+      "because": "its conditional derivative takes its kernel pass on a shadow plan built for the call",
+      "when": "the plan reads a residual parameter structurally (a `sigma` leaf)"
+    },
+    {
+      "because": "no fixed-width carrier is instantiated past nine; the fourth-order carrier has no such limit",
+      "when": "a second-order pass is wider than nine coordinates"
+    },
+    {
+      "because": "there are no columns to read, or a thread is worth more than a lane",
+      "when": "the lane count is not 2, 4 or 8, no region over the population is open, or a full lane pass would leave a thread without a task"
+    }
+  ],
+  "issue": 17,
+  "kernels": [
+    {
+      "checked_in_models": 171,
+      "doses_in_lanes": [
+        "bolus_dose",
+        "extravascular_dose",
+        "infusion_start",
+        "infusion_stop"
+      ],
+      "kernel": "one_compartment_linear",
+      "plans": "all",
+      "readiness": "stepped"
+    },
+    {
+      "checked_in_models": 13,
+      "doses_in_lanes": [
+        "bolus_dose",
+        "extravascular_dose",
+        "infusion_start",
+        "infusion_stop",
+        "extravascular_infusion_start",
+        "extravascular_infusion_stop"
+      ],
+      "kernel": "mammillary_linear",
+      "plans": "central dosing, depots, and route sets of those",
+      "readiness": "stepped"
+    },
+    {
+      "checked_in_models": 4,
+      "doses_in_lanes": [],
+      "kernel": "mammillary_linear",
+      "plans": "an absorption model",
+      "readiness": "history"
+    },
+    {
+      "checked_in_models": 2,
+      "doses_in_lanes": [
+        "bolus_dose"
+      ],
+      "kernel": "one_compartment_michaelis_menten",
+      "plans": "all",
+      "readiness": "stepped"
+    },
+    {
+      "checked_in_models": 2,
+      "doses_in_lanes": [
+        "bolus_dose"
+      ],
+      "kernel": "one_compartment_zero_order_elimination",
+      "plans": "all",
+      "readiness": "stepped"
+    },
+    {
+      "checked_in_models": 5,
+      "doses_in_lanes": [],
+      "kernel": "transit_absorption_linear",
+      "plans": "all",
+      "readiness": "history"
+    },
+    {
+      "checked_in_models": 8,
+      "doses_in_lanes": [],
+      "kernel": "matrix_exponential",
+      "plans": "all",
+      "readiness": "matrix_function"
+    },
+    {
+      "checked_in_models": 33,
+      "doses_in_lanes": [],
+      "kernel": "generic_ode",
+      "plans": "all",
+      "readiness": "integrator"
+    }
+  ],
+  "models_found": 252,
+  "models_not_compiled": 14,
+  "passes": [
+    {
+      "how": "in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have a lane form and no wider one is instantiated",
+      "pass": "joint second order"
+    },
+    {
+      "how": "in lanes at any width: the fourth-order carrier has a lane form",
+      "pass": "joint third and fourth order, under any grading, with or without a direction column"
+    },
+    {
+      "how": "per subject: no caller takes them in lanes",
+      "pass": "value and first order"
+    }
+  ]
+}
