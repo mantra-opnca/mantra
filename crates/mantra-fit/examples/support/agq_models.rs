@@ -68,6 +68,15 @@ fn covariance(q: usize, scale: f64) -> Value {
 }
 
 pub fn plan(config: Config) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(&package(config)).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+/// The model package of a cell, as a document.
+pub fn package(config: Config) -> Value {
     let eta = |id: &str| json!({"op": "exp", "arg": {"op": "random_effect", "id": id}});
     let individual = |name: &str, fixed: &str, effect: Option<&str>| match effect {
         Some(id) => json!({"id": name, "unit": {"symbol": "1/h"}, "expression": {"op": "multiply",
@@ -107,7 +116,7 @@ pub fn plan(config: Config) -> ExecutableModelPlan {
         }
         other => panic!("kernel {other}"),
     };
-    let document = json!({
+    json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": "agq-benchmark",
@@ -126,12 +135,7 @@ pub fn plan(config: Config) -> ExecutableModelPlan {
             "endpoints": endpoints
         },
         "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
-    load_model_package(&serde_json::to_vec(&document).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap()
+    })
 }
 
 pub fn population(config: Config, truth: &ExecutableModelPlan) -> SegmentedPopulation {

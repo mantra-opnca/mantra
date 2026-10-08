@@ -410,6 +410,10 @@ pub trait JetAlgebra: Clone {
     fn exp_owned(self) -> Self;
     /// The lanes whose value and every derivative entry is finite.
     fn is_finite(&self) -> MaskOf<Self>;
+    /// The lanes in which the scalar carrier answers [`DualNumber::is_exact_zero`]: exactly
+    /// those, since a kernel that leaves a term out where it holds and one that computes the
+    /// term do not return the same bits.
+    fn is_exact_zero(&self) -> MaskOf<Self>;
     /// The lanes whose value and every derivative entry is `+0.0`
     /// ([`DualNumber::is_positive_zero`]). A carrier may answer unset for a lane that is: the
     /// kernel then computes the term it could have left out.
@@ -528,6 +532,11 @@ impl<T: DualNumber> JetAlgebra for T {
     }
 
     #[inline]
+    fn is_exact_zero(&self) -> bool {
+        DualNumber::is_exact_zero(self)
+    }
+
+    #[inline]
     fn is_positive_zero(&self) -> bool {
         DualNumber::is_positive_zero(self)
     }
@@ -547,10 +556,22 @@ impl<T: DualNumber> JetAlgebra for T {
     }
 }
 
+/// How a scalar carrier stores what it holds, where that is not fixed by its type
+/// ([`DualNumber::lane_shape`]): the lanes of one lane carrier share it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LaneShape {
+    pub dimension: usize,
+    pub max_order: u8,
+    /// The gradings of the third-order and fourth-order tensors, and how many entries the
+    /// fourth-order one stores.
+    pub gradings: Option<(crate::Grading, crate::Grading, usize)>,
+}
+
 /// A carrier of several lanes, each of which is the scalar carrier [`Self::One`].
 pub trait LaneCarrier: JetAlgebra {
     type One: DualNumber;
-    /// The carrier whose lane `l` is `lane(l)`, entry for entry.
+    /// The carrier whose lane `l` is `lane(l)`, entry for entry. The lanes share one
+    /// [`DualNumber::lane_shape`].
     fn from_lanes(lane: impl Fn(usize) -> Self::One) -> Self;
     /// The scalar carrier in lane `lane`.
     fn lane(&self, lane: usize) -> Self::One;

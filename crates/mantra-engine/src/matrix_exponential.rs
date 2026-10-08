@@ -43,19 +43,9 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{DoseShape, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
 
-use crate::{Prediction, PredictionRecordState};
+use crate::Prediction;
 
-/// Padé [6/6] coefficients: $c_k = \frac{(12 - k)! 6!}{(12)! k! (6 - k)!}$
-const PADE_C0: f64 = 1.0;
-const PADE_C1: f64 = 0.5;
-const PADE_C2: f64 = 5.0 / 44.0;
-const PADE_C3: f64 = 1.0 / 66.0;
-const PADE_C4: f64 = 1.0 / 792.0;
-const PADE_C5: f64 = 1.0 / 15840.0;
-const PADE_C6: f64 = 1.0 / 665280.0;
-
-/// Padé [6/6] threshold $\theta_6 \approx 1.87$.
-const PADE_THETA: f64 = 1.87;
+use crate::kernel_steps::matrix_exponential::{PADE, PADE_THETA};
 
 /// Production matrix exponential for double-precision matrices using Higham Padé [6/6] scaling and squaring.
 pub fn matrix_exp(a: &DMatrix<f64>) -> DMatrix<f64> {
@@ -92,11 +82,11 @@ pub fn matrix_exp(a: &DMatrix<f64>) -> DMatrix<f64> {
     let x6 = &x4 * &x2;
 
     // Odd terms: U = X * (c1*I + c3*X^2 + c5*X^4)
-    let w = &id * PADE_C1 + &x2 * PADE_C3 + &x4 * PADE_C5;
+    let w = &id * PADE[1] + &x2 * PADE[3] + &x4 * PADE[5];
     let u = &x * &w;
 
     // Even terms: V = c0*I + c2*X^2 + c4*X^4 + c6*X^6
-    let v = &id * PADE_C0 + &x2 * PADE_C2 + &x4 * PADE_C4 + &x6 * PADE_C6;
+    let v = &id * PADE[0] + &x2 * PADE[2] + &x4 * PADE[4] + &x6 * PADE[6];
 
     let p = &v + &u;
     let q = &v - &u;
@@ -138,180 +128,20 @@ pub fn matrix_exp_sens(a: &DMatrix<f64>, da: &[DMatrix<f64>]) -> (DMatrix<f64>, 
     (exp_a, d_exp_a)
 }
 
-/// Whether a carrier is exactly zero *including* its first-order gradient. A zero value can still
-/// carry a nonzero derivative (a decision-moved dose at exactly the read time has an elapsed time
-/// of value 0 and derivative `-t'`, issue #66 stage 3), so a sparsity skip must not drop it.
-/// Carriers without a first-order gradient report an empty one and keep the value-only test.
-fn is_exact_zero<T: DualNumber>(value: &T) -> bool {
-    value.value() == 0.0 && value.gradient_vector().iter().all(|g| *g == 0.0)
-}
-
-/// Generic matrix-matrix multiplication for 2D vectors over any `T: DualNumber`.
-fn matmul_generic<T: DualNumber>(a: &[Vec<T>], b: &[Vec<T>], dim: usize) -> Vec<Vec<T>> {
-    let n = a.len();
-    let k_len = b.len();
-    let m = b[0].len();
-    let mut c = vec![vec![T::constant(0.0, dim); m]; n];
-
-    for i in 0..n {
-        for l in 0..k_len {
-            let a_il = &a[i][l];
-            if is_exact_zero(a_il) {
-                continue;
-            }
-            for j in 0..m {
-                let term = a_il.multiply(&b[l][j]);
-                c[i][j] = c[i][j].add(&term);
-            }
-        }
-    }
-    c
-}
-
-/// Generic identity matrix of size $n$ over `T: DualNumber`.
-fn identity_generic<T: DualNumber>(n: usize, dim: usize) -> Vec<Vec<T>> {
-    let mut id = vec![vec![T::constant(0.0, dim); n]; n];
-    for i in 0..n {
-        id[i][i] = T::constant(1.0, dim);
-    }
-    id
-}
-
 /// Evaluates the matrix exponential $\exp(A \cdot t)$ for an $n \times n$ matrix over any `T: DualNumber`
 /// using Higham Padé [6/6] scaling and squaring with LU/Gauss-Jordan decomposition.
 ///
 /// Because every arithmetic operation is performed over `T: DualNumber`, exact forward sensitivities
 /// of any order (`ForwardValue`, `SecondOrderDual`, `HigherOrderDual`) are evaluated automatically
 /// with machine-precision derivative closure and zero finite-difference error.
+///
+/// The algorithm is `kernel_steps::matrix_exponential::expm`, written once for one evaluation and
+/// for several in lanes (issue #17). A generator whose norm is infinite is an error: no power of
+/// two scales it into the approximant's range.
 pub fn expm_generic<T: DualNumber>(a: &[Vec<T>], t: f64) -> Result<Vec<Vec<T>>> {
-    let n = a.len();
-    if n == 0 {
-        return Ok(Vec::new());
-    }
-    let dim = a[0][0].dimension();
-
-    // Compute 1-norm of the real value part: ||A * t||_1
-    let mut norm = 0.0_f64;
-    for j in 0..n {
-        let mut col_sum = 0.0;
-        for i in 0..n {
-            col_sum += a[i][j].value().abs() * t.abs();
-        }
-        if col_sum > norm {
-            norm = col_sum;
-        }
-    }
-
-    // Determine scaling power m such that 2^-m * norm <= PADE_THETA
-    let mut m = 0;
-    let mut scaled_norm = norm;
-    while scaled_norm > PADE_THETA {
-        scaled_norm *= 0.5;
-        m += 1;
-    }
-
-    let scale = 0.5_f64.powi(m) * t;
-    let mut x = vec![vec![T::constant(0.0, dim); n]; n];
-    for i in 0..n {
-        for j in 0..n {
-            x[i][j] = a[i][j].scale(scale);
-        }
-    }
-
-    let id = identity_generic::<T>(n, dim);
-    let x2 = matmul_generic(&x, &x, dim);
-    let x4 = matmul_generic(&x2, &x2, dim);
-    let x6 = matmul_generic(&x4, &x2, dim);
-
-    // Odd terms: U = X * (c1*I + c3*X^2 + c5*X^4)
-    let mut w = vec![vec![T::constant(0.0, dim); n]; n];
-    for i in 0..n {
-        for j in 0..n {
-            let term = id[i][j]
-                .scale(PADE_C1)
-                .add(&x2[i][j].scale(PADE_C3))
-                .add(&x4[i][j].scale(PADE_C5));
-            w[i][j] = term;
-        }
-    }
-    let u = matmul_generic(&x, &w, dim);
-
-    // Even terms: V = c0*I + c2*X^2 + c4*X^4 + c6*X^6
-    let mut v = vec![vec![T::constant(0.0, dim); n]; n];
-    for i in 0..n {
-        for j in 0..n {
-            let term = id[i][j]
-                .scale(PADE_C0)
-                .add(&x2[i][j].scale(PADE_C2))
-                .add(&x4[i][j].scale(PADE_C4))
-                .add(&x6[i][j].scale(PADE_C6));
-            v[i][j] = term;
-        }
-    }
-
-    let mut p = vec![vec![T::constant(0.0, dim); n]; n];
-    let mut q = vec![vec![T::constant(0.0, dim); n]; n];
-    for i in 0..n {
-        for j in 0..n {
-            p[i][j] = v[i][j].add(&u[i][j]);
-            q[i][j] = v[i][j].subtract(&u[i][j]);
-        }
-    }
-
-    // Solve Q * R = P in place via Gauss-Jordan elimination with partial pivoting on [Q | P]
-    for k in 0..n {
-        let mut max_val = q[k][k].value().abs();
-        let mut pivot_row = k;
-        for r in (k + 1)..n {
-            let val = q[r][k].value().abs();
-            if val > max_val {
-                max_val = val;
-                pivot_row = r;
-            }
-        }
-        if max_val < 1e-15 {
-            return Err(MantraError::Numerical(
-                "singular matrix encountered in Padé linear solve".into(),
-            ));
-        }
-        if pivot_row != k {
-            q.swap(k, pivot_row);
-            p.swap(k, pivot_row);
-        }
-
-        let pivot = q[k][k].clone();
-        for j in 0..n {
-            q[k][j] = q[k][j].divide(&pivot);
-            p[k][j] = p[k][j].divide(&pivot);
-        }
-
-        for i in 0..n {
-            if i != k {
-                let factor = q[i][k].clone();
-                // A zero *value* can still carry a nonzero derivative (a decision-moved dose at
-                // exactly the read time has an elapsed time of value 0 and derivative -t'), so
-                // the elimination is skipped only for a derivative-free carrier (issue #66).
-                if !is_exact_zero(&factor) {
-                    for j in 0..n {
-                        let q_sub = factor.multiply(&q[k][j]);
-                        q[i][j] = q[i][j].subtract(&q_sub);
-                        let p_sub = factor.multiply(&p[k][j]);
-                        p[i][j] = p[i][j].subtract(&p_sub);
-                    }
-                }
-            }
-        }
-    }
-
-    // p is now R = Q^-1 * P
-    let mut r = p;
-
-    // Squaring: R <- R^(2^m)
-    for _ in 0..m {
-        r = matmul_generic(&r, &r, dim);
-    }
-
-    Ok(r)
+    let (exponential, refused) = crate::kernel_steps::matrix_exponential::expm(a, t);
+    refused.into_result()?;
+    Ok(exponential)
 }
 
 /// Geometric representation of a compartmental transfer matrix.
@@ -489,6 +319,109 @@ impl LinearCompartmentalSystem {
 /// The fixed and random maps a `matrix_exponential` kernel is evaluated against.
 pub(crate) type SeedMaps<T> = (BTreeMap<SemanticId, T>, BTreeMap<SemanticId, T>);
 
+/// The width of a pass seeded with `fixed`.
+fn width<T: DualNumber>(fixed: &BTreeMap<SemanticId, T>) -> usize {
+    fixed.values().next().map(|v| v.dimension()).unwrap_or(0)
+}
+
+/// The rate matrix `K` of one seeding, indexed `[to][from]`.
+fn rate_matrix<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<Vec<Vec<T>>> {
+    let n = model.matrix_exponential_kernel()?.compartments.len();
+    let dim = width(fixed);
+    let values = model.matrix_exponential_values_forward(fixed, random)?;
+    let mut k_mat = vec![vec![T::constant(0.0, dim); n]; n];
+    for &(from, to, ref rate) in &values.transfers {
+        k_mat[to][from] = k_mat[to][from].add(rate);
+        k_mat[from][from] = k_mat[from][from].subtract(rate);
+    }
+    for &(comp, ref rate) in &values.eliminations {
+        k_mat[comp][comp] = k_mat[comp][comp].subtract(rate);
+    }
+    Ok(k_mat)
+}
+
+/// The compartment each route's doses land in: intravenous doses (and every dose of the
+/// single-route form) in the dose compartment, extravascular doses of a route set in their own.
+fn dose_targets(model: &ExecutableModelPlan) -> Result<(usize, usize)> {
+    let kernel = model.matrix_exponential_kernel()?;
+    let index_of = |id: &mantra_model::SemanticId| -> Result<usize> {
+        kernel
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "dose compartment {} not found in compartments",
+                    id.0
+                ))
+            })
+    };
+    let intravenous = index_of(&kernel.dose_compartment)?;
+    let extravascular = match &kernel.extravascular_compartment {
+        Some(id) => index_of(id)?,
+        None => intravenous,
+    };
+    Ok((intravenous, extravascular))
+}
+
+/// The observed compartment of every endpoint (issue #46); each observation record reads the
+/// compartment of the endpoint it names.
+fn endpoint_compartments(model: &ExecutableModelPlan) -> Result<Vec<usize>> {
+    model
+        .endpoints
+        .iter()
+        .map(|endpoint| {
+            endpoint.compartment_index.ok_or_else(|| {
+                MantraError::Validation(
+                    "matrix_exponential models require endpoint prediction: compartment { id }"
+                        .into(),
+                )
+            })
+        })
+        .collect()
+}
+
+/// What a lane pass seeds one subject's lane with: the rate matrix, amounts and dose targets the
+/// kernel loop holds before the subject's first record, and the compartment a record reads for
+/// each endpoint of `endpoints` (the population's, as `StreamColumns::endpoints` lists them; the
+/// first entry is for a record that names none). `None` where the loop reports an error.
+pub(crate) fn lane_seed<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    endpoints: &[SemanticId],
+) -> Option<crate::kernel_steps::matrix_exponential::MatrixExponentialLanes<T>> {
+    let n = model.matrix_exponential_kernel().ok()?.compartments.len();
+    let dim = width(fixed);
+    let (intravenous, extravascular) = dose_targets(model).ok()?;
+    let observed = endpoint_compartments(model).ok()?;
+    let initial = model.initial_state_forward(fixed, random, dim).ok()?;
+    let read = |named: Option<&SemanticId>| {
+        model
+            .endpoint_index(named)
+            .ok()
+            .map(|endpoint| observed[endpoint])
+    };
+    Some(
+        crate::kernel_steps::matrix_exponential::MatrixExponentialLanes {
+            rates: rate_matrix(model, fixed, random).ok()?,
+            amounts: (0..n)
+                .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
+                .collect(),
+            inflows: vec![T::constant(0.0, dim); n],
+            intravenous,
+            extravascular,
+            read: vec![std::iter::once(read(None))
+                .chain(endpoints.iter().map(|id| read(Some(id))))
+                .collect()],
+        },
+    )
+}
+
 /// Generic forward simulation for a compiled `MatrixExponential` model across all sensitivity orders.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_forward<T: DualNumber>(
@@ -529,64 +462,16 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     let table = model.kernel.route_table();
     let kernel = model.matrix_exponential_kernel()?;
     let n = kernel.compartments.len();
-    let dim = fixed.values().next().map(|v| v.dimension()).unwrap_or(0);
+    let dim = width(fixed);
     let mut fixed = fixed.clone();
     let mut random = random.clone();
 
-    // The rate matrix K (n x n) of one seeding.
-    let rate_matrix = |fixed: &BTreeMap<SemanticId, T>,
-                       random: &BTreeMap<SemanticId, T>|
-     -> Result<Vec<Vec<T>>> {
-        let values = model.matrix_exponential_values_forward(fixed, random)?;
-        let mut k_mat = vec![vec![T::constant(0.0, dim); n]; n];
-        for &(from, to, ref rate) in &values.transfers {
-            k_mat[to][from] = k_mat[to][from].add(rate);
-            k_mat[from][from] = k_mat[from][from].subtract(rate);
-        }
-        for &(comp, ref rate) in &values.eliminations {
-            k_mat[comp][comp] = k_mat[comp][comp].subtract(rate);
-        }
-        Ok(k_mat)
-    };
-
-    // The compartment each route's doses land in: intravenous doses (and every dose of the
-    // single-route form) in the dose compartment, extravascular doses of a route set in their own.
-    let index_of = |id: &mantra_model::SemanticId| -> Result<usize> {
-        kernel
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation(format!(
-                    "dose compartment {} not found in compartments",
-                    id.0
-                ))
-            })
-    };
-    let dose_idx = index_of(&kernel.dose_compartment)?;
-    let extravascular_idx = match &kernel.extravascular_compartment {
-        Some(id) => index_of(id)?,
-        None => dose_idx,
-    };
+    let (dose_idx, extravascular_idx) = dose_targets(model)?;
     let target_of = |administration: DoseAdministration| match administration {
         DoseAdministration::Iv => dose_idx,
         DoseAdministration::Extravascular => extravascular_idx,
     };
-
-    // Observed compartment of every endpoint (issue #46); each observation record reads the
-    // compartment of the endpoint it names.
-    let endpoint_compartments = model
-        .endpoints
-        .iter()
-        .map(|endpoint| {
-            endpoint.compartment_index.ok_or_else(|| {
-                MantraError::Validation(
-                    "matrix_exponential models require endpoint prediction: compartment { id }"
-                        .into(),
-                )
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let endpoint_compartments = endpoint_compartments(model)?;
 
     // Declared baseline (issue #105), one slot per compartment in declared order; the same values
     // reseed a reset event, so a parameter-valued baseline is evaluated once at this seeding.
@@ -602,7 +487,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     if let Some(drive) = occasion.as_mut() {
         (fixed, random) = (drive.params)(active.0, active.1, &Default::default())?;
     }
-    let mut k_mat = rate_matrix(&fixed, &random)?;
+    let mut k_mat = rate_matrix(model, &fixed, &random)?;
     let mut initial = model.initial_state_forward(&fixed, &random, dim)?;
     let mut amounts: Vec<T> = (0..n)
         .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
@@ -615,39 +500,14 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     while let Some((step, group, period)) = source.pop()? {
         let elapsed = current_time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
-            // Build augmented (n + 1) x (n + 1) matrix
-            let mut aug = vec![vec![T::constant(0.0, dim); n + 1]; n + 1];
-            for i in 0..n {
-                for j in 0..n {
-                    aug[i][j] = k_mat[i][j].clone();
-                }
-                aug[i][n] = infusion_rates[i].clone();
-            }
-
-            let exp_aug = match &elapsed {
-                crate::dose_events::Elapsed::Fixed(dt) => expm_generic(&aug, *dt)?,
-                // A parameter-dependent elapsed time scales the generator itself.
-                crate::dose_events::Elapsed::Dual(_) => {
-                    let scaled: Vec<Vec<T>> = aug
-                        .iter()
-                        .map(|row| row.iter().map(|entry| elapsed.times(entry)).collect())
-                        .collect();
-                    expm_generic(&scaled, 1.0)?
-                }
-            };
-
-            let mut next_amounts = vec![T::constant(0.0, dim); n];
-            for i in 0..n {
-                let mut sum = T::constant(0.0, dim);
-                for j in 0..n {
-                    let term = exp_aug[i][j].multiply(&amounts[j]);
-                    sum = sum.add(&term);
-                }
-                // Plus inflow integral: exp_aug[i][n] * 1.0
-                sum = sum.add(&exp_aug[i][n]);
-                next_amounts[i] = sum;
-            }
-            amounts = next_amounts;
+            // The step is written once for this loop and for a lane pass (issue #17).
+            crate::kernel_steps::matrix_exponential::advance(
+                &k_mat,
+                &infusion_rates,
+                &mut amounts,
+                &elapsed,
+            )
+            .into_result()?;
             current_time = step.time.clone();
         }
         if (group, period) != active {
@@ -656,7 +516,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
                 (fixed, random) = (drive.params)(group, period, &Default::default())?;
-                k_mat = rate_matrix(&fixed, &random)?;
+                k_mat = rate_matrix(model, &fixed, &random)?;
                 initial = model.initial_state_forward(&fixed, &random, dim)?;
             }
         }
@@ -758,117 +618,19 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 let next = (current - rate).max(0.0);
                 infusion_rates[target] = T::constant(next, dim);
             }
-            EventKind::Observation { value } => {
+            // An observation in any record state reads the compartment its endpoint names; the
+            // row is built where every kernel loop and every lane pass builds it.
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
                 let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
-                let pred_val = pred_dual.value();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint,
-                        prediction: pred_val,
-                        record_state: PredictionRecordState::Observed,
-                        observation: Some(*value),
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    pred_dual,
-                ));
-            }
-            EventKind::CensoredObservation { lloq, uloq, .. } => {
-                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
-                let pred_val = pred_dual.value();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint,
-                        prediction: pred_val,
-                        record_state: PredictionRecordState::Censored,
-                        observation: None,
-                        lloq: *lloq,
-                        uloq: *uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    pred_dual,
-                ));
-            }
-            EventKind::AggregateObservation {
-                value, lloq, uloq, ..
-            } => {
-                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
-                let pred_val = pred_dual.value();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint,
-                        prediction: pred_val,
-                        record_state: PredictionRecordState::Aggregate,
-                        observation: *value,
-                        lloq: *lloq,
-                        uloq: *uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    pred_dual,
-                ));
-            }
-            EventKind::MissingObservation => {
-                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
-                let pred_val = pred_dual.value();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint,
-                        prediction: pred_val,
-                        record_state: PredictionRecordState::Missing,
-                        observation: None,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    pred_dual,
-                ));
-            }
-            EventKind::ExcludedObservation { value, reason } => {
-                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
-                let pred_val = pred_dual.value();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint,
-                        prediction: pred_val,
-                        record_state: PredictionRecordState::Excluded,
-                        observation: *value,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: Some(reason.clone()),
-                        lag: None,
-                        summary: None,
-                    },
-                    pred_dual,
-                ));
+                let prediction =
+                    crate::observation_class_prediction(model, subject, record, pred_dual.value())?
+                        .expect("an observation-class record");
+                predictions.push((prediction, pred_dual));
             }
             EventKind::ExtravascularDose { amount } => {
                 table.admit(DoseShape::ExtravascularInstantaneous)?;

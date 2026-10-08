@@ -38,6 +38,7 @@ pub mod linearized_kappa;
 mod mammillary;
 mod mammillary_lanes;
 pub mod matrix_exponential;
+mod matrix_exponential_lanes;
 mod michaelis_menten;
 pub mod mixture_classification;
 pub mod observation_law;

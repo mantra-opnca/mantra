@@ -302,6 +302,34 @@ fn positive_zero_is_told_lane_by_lane<const L: usize, C: Lanes<L>>() {
     }
 }
 
+/// A lane is an exact zero where its scalar carrier says it is: a zero of either sign in the value
+/// and in every gradient entry, whatever a second-order entry holds.
+fn exact_zero_is_told_lane_by_lane<const L: usize, C: Lanes<L>>() {
+    let zero = <C::One as JetAlgebra>::constant(0.0, C::WIDTH);
+    let entries = C::entries(&zero).len();
+    for at in 0..entries {
+        for other in [-0.0, 1.0e-300, f64::NAN] {
+            let mut changed = C::entries(&zero);
+            changed[at] = other;
+            let changed = C::from_entries(&changed);
+            // Lane 0 holds the changed entry, every other lane the zero.
+            let lanes: Vec<C::One> = (0..L)
+                .map(|lane| if lane == 0 { changed } else { zero })
+                .collect();
+            let mask = C::pack(&lanes).is_exact_zero();
+            // The value and the gradient are the first `1 + WIDTH` entries.
+            let looked_at = at <= C::WIDTH;
+            let still_zero = !looked_at || other == 0.0;
+            for (lane, one) in lanes.iter().enumerate() {
+                let expected = lane != 0 || still_zero;
+                assert_eq!(mask.lane(lane), expected, "entry {at}, lane {lane}");
+                // The scalar carrier's own answer is the lane's.
+                assert_eq!(one.is_exact_zero(), expected, "entry {at}, lane {lane}");
+            }
+        }
+    }
+}
+
 macro_rules! over_widths_and_lanes {
     ($check:ident, $carrier:ident, [$($n:literal),*], $lanes:tt) => {
         $(over_widths_and_lanes!(@lanes $check, $carrier, $n, $lanes);)*
@@ -324,6 +352,22 @@ fn lanes_match_the_scalar_carrier_bit_for_bit() {
         FirstOrderFixed,
         [0, 1, 2, 3, 6, 10],
         [1, 2, 4, 8]
+    );
+}
+
+#[test]
+fn a_lane_is_an_exact_zero_exactly_when_its_scalar_carrier_is() {
+    over_widths_and_lanes!(
+        exact_zero_is_told_lane_by_lane,
+        SecondOrderFixed,
+        [0, 1, 3],
+        [1, 2, 4]
+    );
+    over_widths_and_lanes!(
+        exact_zero_is_told_lane_by_lane,
+        FirstOrderFixed,
+        [0, 1, 3],
+        [1, 2, 4]
     );
 }
 
@@ -707,6 +751,27 @@ mod higher_order {
             for (lane, one) in a.iter().enumerate() {
                 assert_eq!(finite.lane(lane), one.is_finite(), "is_finite, lane {lane}");
                 assert_eq!(zero.lane(lane), one.is_positive_zero());
+            }
+            // An exact zero is the scalar carrier's: its value alone, of either sign, whatever
+            // its derivatives hold. Each lane in turn is given a zero value.
+            for (zeroed, value) in (0..L).zip([0.0, -0.0].into_iter().cycle()) {
+                let lanes: Vec<HigherOrderDual> = (0..L)
+                    .map(|lane| {
+                        let mut one = a[lane].clone();
+                        if lane == zeroed {
+                            one.value = value;
+                        }
+                        one
+                    })
+                    .collect();
+                let packed: Lanes<L> = LaneCarrier::from_lanes(|lane| lanes[lane].clone());
+                let exact = packed.is_exact_zero();
+                for (lane, one) in lanes.iter().enumerate() {
+                    assert_eq!(exact.lane(lane), crate::DualNumber::is_exact_zero(one));
+                    if lane == zeroed {
+                        assert!(exact.lane(lane), "a zero value, lane {lane}");
+                    }
+                }
             }
             let mask = MaskX(std::array::from_fn(|_| stream.below(2) == 0));
             agree("select", &Lanes::<L>::select(mask, &la, &lb), |lane| {

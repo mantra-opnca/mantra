@@ -9397,6 +9397,24 @@ pub trait DualNumber: Clone {
         self.add_owned(&Self::constant(c, dimension))
     }
 
+    /// What two values of this carrier must share to be two lanes of one lane carrier
+    /// (`lanes::LaneCarrier::from_lanes`). Nothing, for a carrier whose type fixes its storage;
+    /// the fourth-order carrier's order and gradings are values, and a literal is stored another
+    /// way than a seeded parameter.
+    fn lane_shape(&self) -> lanes::LaneShape {
+        lanes::LaneShape::default()
+    }
+
+    /// Whether the value is zero and so is the first-order gradient this carrier reports
+    /// ([`Self::gradient_vector`], which is empty for a carrier that reports none). A matrix
+    /// kernel leaves out the terms a factor of this kind multiplies. Either zero counts, and no
+    /// derivative entry past that gradient is looked at: a zero value can carry a first
+    /// derivative (a decision-moved dose at exactly the read time has an elapsed time of value 0
+    /// and derivative `-t'`, issue #66 stage 3), which is what the gradient is asked for.
+    fn is_exact_zero(&self) -> bool {
+        self.value() == 0.0 && self.gradient_vector().iter().all(|g| *g == 0.0)
+    }
+
     /// Whether the value and every derivative entry this carrier stores is exactly `+0.0` (not
     /// `-0.0`). A kernel asks it of a term's source to recognise a term every entry of which is
     /// then provably `+0.0`, and adds that with [`Self::add_positive_zero_owned`] instead of

@@ -160,6 +160,23 @@ fn the_closure_is_the_same_bits_with_its_passes_in_lanes() {
         subjects,
     );
 
+    // A linear compartmental system stepped by its matrix exponential: seven compartments and
+    // two endpoints, each reading its own.
+    let (plan, mut population) = fixture!(
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json"
+    );
+    population.subjects.truncate(8);
+    let subjects = population.subjects.len() as u64;
+    check(
+        "a matrix exponential with two endpoints",
+        &plan,
+        &population,
+        &exact,
+        subjects,
+        subjects,
+    );
+
     // A mammillary kernel with an absorption model has no lane form: every pass is offered and
     // none is taken in lanes.
     let (plan, population) = fixture!(

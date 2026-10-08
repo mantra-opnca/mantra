@@ -979,6 +979,11 @@ macro_rules! lane_carrier {
             }
 
             #[inline]
+            fn is_exact_zero(&self) -> MaskX<L> {
+                self.jet_is_exact_zero()
+            }
+
+            #[inline]
             fn is_positive_zero(&self) -> MaskX<L> {
                 self.jet_is_positive_zero()
             }
@@ -1034,6 +1039,14 @@ impl<const N: usize, const L: usize> SecondOrderFixed<N, F64x<L>> {
         out
     }
 
+    /// The value and the gradient, as `DualNumber::is_exact_zero` asks of the scalar carrier.
+    fn jet_is_exact_zero(&self) -> MaskX<L> {
+        let zero = F64x::splat(0.0);
+        (0..N).fold(self.value.equals(zero), |lanes, i| {
+            lanes.and(self.gradient[i].equals(zero))
+        })
+    }
+
     fn jet_is_positive_zero(&self) -> MaskX<L> {
         let mut zero = self.value.is_positive_zero();
         for i in 0..N {
@@ -1085,6 +1098,14 @@ impl<const N: usize, const L: usize> FirstOrderFixed<N, F64x<L>> {
             value: self.value.lane(lane),
             derivatives,
         }
+    }
+
+    /// The value and the derivatives, as `DualNumber::is_exact_zero` asks of the scalar carrier.
+    fn jet_is_exact_zero(&self) -> MaskX<L> {
+        let zero = F64x::splat(0.0);
+        (0..N).fold(self.value.equals(zero), |lanes, i| {
+            lanes.and(self.derivatives[i].equals(zero))
+        })
     }
 
     fn jet_is_positive_zero(&self) -> MaskX<L> {

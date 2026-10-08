@@ -6,14 +6,16 @@
 //! `JetAlgebra` is named by path here and not imported (see `mantra_model::lanes`).
 
 use crate::kernel_steps::bolus_only::{lane_executable, BolusOnlyLanes, Elimination};
-use crate::lane_seats::{read_out, run_lanes, seat_of, seats_in_lanes, LaneSeat, SeatPass};
+use crate::lane_seats::{
+    gather, read_out, run_lanes, seats_in_lanes, seed_shape, LaneSeat, SeatPass,
+};
 use crate::prepared::{RecordKind, StreamColumns};
 use crate::{
     dose_events, dose_route, initial_state, michaelis_menten, zero_order_elimination,
     PredictionJointHigherOrderSensitivity,
 };
 use mantra_data::SubjectEvents;
-use mantra_model::lanes::{LaneCarrier, Laned};
+use mantra_model::lanes::{LaneShape, Laned};
 use mantra_model::{
     CompiledComponent, DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDual,
 };
@@ -81,8 +83,9 @@ pub(crate) fn lane_seed<C: DualNumber>(
     })
 }
 
-/// What the seeds of one lane pass share: the width of the pass and how the kernel eliminates.
-pub(crate) fn shape<C: DualNumber>(seed: &BolusOnlyLanes<C>) -> (usize, u8) {
+/// What the seeds of one lane pass share: the width of the pass, how the kernel eliminates, and
+/// how each seed is stored.
+pub(crate) fn shape<C: DualNumber>(seed: &BolusOnlyLanes<C>) -> (usize, u8, Vec<LaneShape>) {
     let kinetics = match &seed.elimination {
         Elimination::MichaelisMenten {
             carries_sensitivity,
@@ -90,7 +93,7 @@ pub(crate) fn shape<C: DualNumber>(seed: &BolusOnlyLanes<C>) -> (usize, u8) {
         } => u8::from(*carries_sensitivity),
         Elimination::ZeroOrder { .. } => 2,
     };
-    (seed.volume.dimension(), kinetics)
+    (seed.volume.dimension(), kinetics, seed_shape(seed))
 }
 
 /// One lane pass of `L` lanes over the lane form of `C`: each seat's read-outs as
@@ -104,57 +107,7 @@ pub(crate) fn run<const L: usize, C>(
 where
     C: DualNumber + Laned<L>,
 {
-    let gather = |entry: &dyn Fn(&BolusOnlyLanes<C>) -> &C| {
-        <C::Lanes as LaneCarrier>::from_lanes(|lane| {
-            entry(seeds[seat_of(seats.len(), lane)]).clone()
-        })
-    };
-    let elimination = match &seeds[0].elimination {
-        Elimination::MichaelisMenten {
-            carries_sensitivity,
-            ..
-        } => {
-            let of = |seed: &BolusOnlyLanes<C>, vmax: bool| match &seed.elimination {
-                Elimination::MichaelisMenten { vmax: v, km, .. } => {
-                    if vmax {
-                        v.clone()
-                    } else {
-                        km.clone()
-                    }
-                }
-                Elimination::ZeroOrder { .. } => unreachable!("one kernel shape per group"),
-            };
-            let both = |vmax: bool| {
-                <C::Lanes as LaneCarrier>::from_lanes(|lane| {
-                    of(seeds[seat_of(seats.len(), lane)], vmax)
-                })
-            };
-            Elimination::MichaelisMenten {
-                vmax: both(true),
-                km: both(false),
-                carries_sensitivity: *carries_sensitivity,
-            }
-        }
-        Elimination::ZeroOrder { .. } => Elimination::ZeroOrder {
-            k0: <C::Lanes as LaneCarrier>::from_lanes(|lane| {
-                match &seeds[seat_of(seats.len(), lane)].elimination {
-                    Elimination::ZeroOrder { k0 } => k0.clone(),
-                    Elimination::MichaelisMenten { .. } => {
-                        unreachable!("one kernel shape per group")
-                    }
-                }
-            }),
-        },
-    };
-    run_lanes(
-        columns,
-        seats,
-        BolusOnlyLanes::<C::Lanes> {
-            elimination,
-            volume: gather(&|seed| &seed.volume),
-            central: gather(&|seed| &seed.central),
-        },
-    )
+    run_lanes(columns, seats, gather::<L, C, _>(seeds))
 }
 
 /// [`run`] over the seats that have a seed of the first seeded seat's [`shape`]; a seat with no
@@ -167,25 +120,9 @@ pub(crate) fn run_seeded<const L: usize, C>(
 where
     C: DualNumber + Laned<L>,
 {
-    let mut rows: Vec<Option<Vec<(usize, C)>>> = seats.iter().map(|_| None).collect();
-    let Some(first) = seeds.iter().flatten().next().map(shape) else {
-        return rows;
-    };
-    let seeded: Vec<(usize, &BolusOnlyLanes<C>)> = seeds
-        .iter()
-        .enumerate()
-        .filter_map(|(at, seed)| Some((at, seed.as_ref()?)))
-        .filter(|(_, seed)| shape(seed) == first)
-        .collect();
-    let group: Vec<&LaneSeat<'_>> = seeded.iter().map(|&(at, _)| seats[at]).collect();
-    let group_seeds: Vec<&BolusOnlyLanes<C>> = seeded.iter().map(|&(_, seed)| seed).collect();
-    for (&(at, _), passed) in seeded
-        .iter()
-        .zip(run::<L, C>(columns, &group, &group_seeds))
-    {
-        rows[at] = passed;
-    }
-    rows
+    crate::lane_seats::run_seeded(seats, seeds, shape, |group, group_seeds| {
+        run::<L, C>(columns, group, group_seeds)
+    })
 }
 
 /// The fourth-order (or third-order) joint pass of every seat, the seats that can share a lane

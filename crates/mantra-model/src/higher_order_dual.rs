@@ -1032,11 +1032,7 @@ impl<const L: usize> HigherOrderDual<F64x<L>> {
         let first = &lanes[0];
         for other in &lanes[1..] {
             assert!(
-                other.d1.len() == first.d1.len()
-                    && other.max_order == first.max_order
-                    && other.d3.grading() == first.d3.grading()
-                    && other.d4.grading() == first.d4.grading()
-                    && other.d4.packed_len() == first.d4.packed_len(),
+                DualNumber::lane_shape(other) == DualNumber::lane_shape(first),
                 "the lanes of a higher-order carrier have one shape"
             );
         }
@@ -1196,6 +1192,12 @@ impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
         self.lanes_where(|entry| entry.is_finite())
     }
 
+    /// The value alone: the scalar carrier reports no first-order gradient
+    /// (`DualNumber::gradient_vector`), so its `is_exact_zero` asks nothing else.
+    fn is_exact_zero(&self) -> MaskX<L> {
+        self.value.equals(F64x::splat(0.0))
+    }
+
     fn is_positive_zero(&self) -> MaskX<L> {
         self.lanes_where(|entry| entry.is_positive_zero())
     }
@@ -1225,6 +1227,14 @@ impl DualNumber for HigherOrderDual {
         let mut out = HigherOrderDual::dimension_zeros(dimension, 4);
         out.value = value;
         out
+    }
+
+    fn lane_shape(&self) -> crate::lanes::LaneShape {
+        crate::lanes::LaneShape {
+            dimension: self.d1.len(),
+            max_order: self.max_order,
+            gradings: Some((self.d3.grading(), self.d4.grading(), self.d4.packed_len())),
+        }
     }
 
     fn duplicate_into(&self, mut buffer: Self) -> Self {

@@ -44,6 +44,9 @@ use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
+#[cfg(not(feature = "memory-benchmark"))]
+#[path = "support/agq_models.rs"]
+mod agq_models;
 #[cfg(feature = "memory-benchmark")]
 #[path = "support/heap.rs"]
 mod heap;
@@ -859,6 +862,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 covariates: Vec::new(),
                 records: cohort_records(subjects.parse()?),
             };
+            fs::write(path, serde_json::to_string(&document)?)?;
+            Ok(())
+        } else if let Some(subjects) = value_of("--write-quadrature-cell") {
+            // The `matrix_exponential` cell of the adaptive quadrature benchmarks (issue #252)
+            // at a subject count, as a model package and an event document, for the same
+            // measurement; nothing of it is checked in.
+            let model = value_of("--model").ok_or("--write-quadrature-cell needs --model PATH")?;
+            let path = value_of("--to").ok_or("--write-quadrature-cell needs --to PATH")?;
+            let config = agq_models::Config {
+                subjects: subjects.parse()?,
+                ..agq_models::BASELINE
+            };
+            let population = agq_models::population(config, &agq_models::plan(config));
+            let mut records: Vec<_> = population
+                .subjects
+                .iter()
+                .flat_map(|subject| subject.events.iter().cloned())
+                .collect();
+            for (row, record) in records.iter_mut().enumerate() {
+                record.source_row = row;
+            }
+            let document = CanonicalEventDocument {
+                schema_version: EVENTS_SCHEMA.to_string(),
+                units: None,
+                series: Vec::new(),
+                dose_tags: Vec::new(),
+                summary_statistics: Vec::new(),
+                covariates: Vec::new(),
+                records,
+            };
+            fs::write(model, serde_json::to_string(&agq_models::package(config))?)?;
             fs::write(path, serde_json::to_string(&document)?)?;
             Ok(())
         } else if arguments

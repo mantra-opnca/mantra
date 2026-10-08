@@ -3,8 +3,8 @@
 use mantra_model::lanes::{branch, branch_on, JetAlgebra, LaneMask, LaneScalar, MaskOf};
 
 use super::{
-    assign_where, is_observation_class, keep_where_still, one_minus_exp_neg_over, stop_rate,
-    Elapsed, LaneKernel,
+    assign_where, is_observation_class, keep_where, one_minus_exp_neg_over, stop_rate, Elapsed,
+    LaneKernel,
 };
 use crate::prepared::RecordKind;
 #[cfg(test)]
@@ -101,7 +101,7 @@ pub(crate) fn advance<T: JetAlgebra>(
         },
     );
     let (Some(ka), Some(ka_minus_k)) = (&rates.ka, &rates.ka_minus_k) else {
-        keep_where_still(still, central, with_infusion.add_positive_zero_owned());
+        keep_where(still, central, with_infusion.add_positive_zero_owned());
         return;
     };
     let exp_ka = elapsed.decay(ka);
@@ -126,8 +126,8 @@ pub(crate) fn advance<T: JetAlgebra>(
         },
     );
     let advanced_gut = gut.multiply(&exp_ka);
-    keep_where_still(still, central, with_infusion.add_owned(&absorption));
-    keep_where_still(still, gut, advanced_gut);
+    keep_where(still, central, with_infusion.add_owned(&absorption));
+    keep_where(still, gut, advanced_gut);
 }
 
 /// The amounts of one or several one-compartment states.
@@ -153,6 +153,7 @@ pub(crate) fn lane_executable(kind: RecordKind) -> bool {
 }
 
 /// The one-compartment kernel over one subject per lane: its rates and its amounts.
+#[derive(Clone)]
 pub(crate) struct OneCompartmentLanes<'a, T: JetAlgebra> {
     pub rates: &'a OneCompartmentRates<T>,
     pub amounts: Amounts<T>,
@@ -191,7 +192,7 @@ impl<T: JetAlgebra> LaneKernel<T> for OneCompartmentLanes<'_, T> {
         MaskOf::<T>::splat(false)
     }
 
-    fn read_out(&self) -> T {
+    fn read_out(&self, _endpoint: &[u32]) -> T {
         self.amounts.central.divide(&self.rates.v)
     }
 }

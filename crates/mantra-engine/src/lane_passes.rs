@@ -14,10 +14,11 @@
 use crate::bolus_only_lanes::{self, bolus_only_lane_eligible};
 use crate::lane_seats::{LaneSeat, SeatPass};
 use crate::mammillary_lanes::{self, mammillary_lane_eligible};
+use crate::matrix_exponential_lanes::{self, matrix_exponential_lane_eligible};
 use crate::one_compartment_lanes::{self, one_compartment_lane_eligible};
 use crate::prepared::{self, StreamColumns};
 use crate::second_order_pass::lanes::{
-    bolus_only_in_lanes, mammillary_in_lanes, one_compartment_in_lanes,
+    bolus_only_in_lanes, mammillary_in_lanes, matrix_exponential_in_lanes, one_compartment_in_lanes,
 };
 use crate::second_order_pass::SecondOrderSeeding;
 use crate::{
@@ -45,6 +46,8 @@ enum LaneForm {
     Mammillary,
     /// Michaelis-Menten and zero-order elimination: one amount, dosed by bolus only.
     BolusOnly,
+    /// A linear compartmental system stepped by the exponential of its generator.
+    MatrixExponential,
 }
 
 /// How a kernel stands with lane passes.
@@ -56,8 +59,6 @@ pub enum LaneReadiness {
     /// Each read-out sums the responses of a dose history. A lane form needs a history per lane
     /// and series whose length each lane decides; none is built.
     History,
-    /// A matrix function per step (stage 4 of issue #17).
-    MatrixFunction,
     /// An adaptive integrator (stage 5 of issue #17).
     Integrator,
 }
@@ -74,6 +75,11 @@ pub struct LaneCapability {
     /// The dose records a lane pass of this kernel executes; observation-class records are
     /// executed by every lane pass.
     pub doses_in_lanes: &'static [&'static str],
+    /// Whether a closure takes this kernel's second-order passes in lanes (the nodes of one
+    /// subject's quadrature grid). Not where the kernel's second-order lane pass was measured
+    /// slower than its per-subject pass at every lane count: the pass exists and is timed
+    /// ([`joint_second_order_sensitivities`]), and no closure asks for it.
+    pub second_order_in_lanes: bool,
     #[serde(skip)]
     form: Option<LaneForm>,
 }
@@ -85,6 +91,16 @@ const CENTRAL_DOSES: &[&str] = &[
     "infusion_stop",
 ];
 
+/// Every statically lowered dose, by either route.
+const EVERY_DOSE: &[&str] = &[
+    "bolus_dose",
+    "extravascular_dose",
+    "infusion_start",
+    "infusion_stop",
+    "extravascular_infusion_start",
+    "extravascular_infusion_stop",
+];
+
 /// The capability table: every kernel a plan can compile to. A plan's row is
 /// [`lane_capability`]'s, and whether its kernel has a lane form is read from the row, so the
 /// table and the dispatch cannot disagree.
@@ -94,20 +110,15 @@ pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
         plans: "all",
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: CENTRAL_DOSES,
+        second_order_in_lanes: true,
         form: Some(LaneForm::OneCompartment),
     },
     LaneCapability {
         kernel: "mammillary_linear",
         plans: "central dosing, depots, and route sets of those",
         readiness: LaneReadiness::Stepped,
-        doses_in_lanes: &[
-            "bolus_dose",
-            "extravascular_dose",
-            "infusion_start",
-            "infusion_stop",
-            "extravascular_infusion_start",
-            "extravascular_infusion_stop",
-        ],
+        doses_in_lanes: EVERY_DOSE,
+        second_order_in_lanes: true,
         form: Some(LaneForm::Mammillary),
     },
     LaneCapability {
@@ -115,6 +126,7 @@ pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
         plans: "an absorption model",
         readiness: LaneReadiness::History,
         doses_in_lanes: &[],
+        second_order_in_lanes: false,
         form: None,
     },
     LaneCapability {
@@ -122,6 +134,7 @@ pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
         plans: "all",
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: &["bolus_dose"],
+        second_order_in_lanes: true,
         form: Some(LaneForm::BolusOnly),
     },
     LaneCapability {
@@ -129,6 +142,7 @@ pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
         plans: "all",
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: &["bolus_dose"],
+        second_order_in_lanes: true,
         form: Some(LaneForm::BolusOnly),
     },
     LaneCapability {
@@ -136,20 +150,23 @@ pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
         plans: "all",
         readiness: LaneReadiness::History,
         doses_in_lanes: &[],
+        second_order_in_lanes: false,
         form: None,
     },
     LaneCapability {
         kernel: "matrix_exponential",
         plans: "all",
-        readiness: LaneReadiness::MatrixFunction,
-        doses_in_lanes: &[],
-        form: None,
+        readiness: LaneReadiness::Stepped,
+        doses_in_lanes: EVERY_DOSE,
+        second_order_in_lanes: false,
+        form: Some(LaneForm::MatrixExponential),
     },
     LaneCapability {
         kernel: "generic_ode",
         plans: "all",
         readiness: LaneReadiness::Integrator,
         doses_in_lanes: &[],
+        second_order_in_lanes: false,
         form: None,
     },
 ];
@@ -197,7 +214,7 @@ pub const LANE_PASSES: [(&str, &str); 3] = [
 /// What keeps a pass of a kernel with a lane form on the per-subject function, and why. Every
 /// entry is a fall back to the code that ran before, and none is silent: the count of passes
 /// computed in lanes is returned.
-pub const LANE_FALLBACKS: [(&str, &str); 12] = [
+pub const LANE_FALLBACKS: [(&str, &str); 13] = [
     (
         "the plan reads a series-backed covariate",
         "its parameters change inside the stream, at times that differ by subject",
@@ -233,6 +250,13 @@ pub const LANE_FALLBACKS: [(&str, &str); 12] = [
         "the per-subject pass reports the error, or resolves its doses with the context",
     ),
     (
+        "the subject's plan stores a kernel seed another way than the first subject of its lane \
+         pass does: a categorical level or a mixture class binds an individual parameter to a \
+         literal in one plan and to a fixed effect in the other",
+        "the fourth-order carrier stores a literal another way than a seeded parameter, and a \
+         lane carrier has one shape for all its lanes",
+    ),
+    (
         "the plan has occasion-level or group-level random effects, residual effects bound \
          above the subject, or lumped occasion effects",
         "those passes run other loops",
@@ -265,6 +289,7 @@ fn lane_form_for(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Option
         LaneForm::OneCompartment => one_compartment_lane_eligible(model, subject),
         LaneForm::Mammillary => mammillary_lane_eligible(model, subject),
         LaneForm::BolusOnly => bolus_only_lane_eligible(model, subject),
+        LaneForm::MatrixExponential => matrix_exponential_lane_eligible(model, subject),
     })
 }
 
@@ -498,6 +523,15 @@ fn joint_second_order_in_lanes(
         (Some(LaneForm::BolusOnly), 2) => bolus_only_in_lanes::<2>(columns, seats, joint),
         (Some(LaneForm::BolusOnly), 4) => bolus_only_in_lanes::<4>(columns, seats, joint),
         (Some(LaneForm::BolusOnly), _) => bolus_only_in_lanes::<8>(columns, seats, joint),
+        (Some(LaneForm::MatrixExponential), 2) => {
+            matrix_exponential_in_lanes::<2>(columns, seats, joint)
+        }
+        (Some(LaneForm::MatrixExponential), 4) => {
+            matrix_exponential_in_lanes::<4>(columns, seats, joint)
+        }
+        (Some(LaneForm::MatrixExponential), _) => {
+            matrix_exponential_in_lanes::<8>(columns, seats, joint)
+        }
         (_, 2) => one_compartment_in_lanes::<2>(columns, seats, joint),
         (_, 4) => one_compartment_in_lanes::<4>(columns, seats, joint),
         (_, _) => one_compartment_in_lanes::<8>(columns, seats, joint),
@@ -644,6 +678,7 @@ pub fn conditional_nll_joint_gradient_hessians_at(
             };
             reaches_the_kernel_pass(&pass, name)
                 && ConditionalJoint::runs_on_the_model(model)
+                && lane_capability(model).second_order_in_lanes
                 && lane_form_for(model, subject).is_some()
         });
     let Some((columns, column)) = columns else {
@@ -793,6 +828,9 @@ fn higher_order_in_lanes(
         (Some(LaneForm::BolusOnly), 2) => pass!(bolus_only_lanes, 2),
         (Some(LaneForm::BolusOnly), 4) => pass!(bolus_only_lanes, 4),
         (Some(LaneForm::BolusOnly), _) => pass!(bolus_only_lanes, 8),
+        (Some(LaneForm::MatrixExponential), 2) => pass!(matrix_exponential_lanes, 2),
+        (Some(LaneForm::MatrixExponential), 4) => pass!(matrix_exponential_lanes, 4),
+        (Some(LaneForm::MatrixExponential), _) => pass!(matrix_exponential_lanes, 8),
         (_, 2) => pass!(one_compartment_lanes, 2),
         (_, 4) => pass!(one_compartment_lanes, 4),
         (_, _) => pass!(one_compartment_lanes, 8),
@@ -1021,6 +1059,26 @@ mod tests {
         expected_second_order_in_lanes: usize,
         expected_in_lanes: usize,
     ) {
+        check_counts(
+            name,
+            plan,
+            population,
+            expected_second_order_in_lanes,
+            &|in_lanes| in_lanes == expected_in_lanes,
+            true,
+        );
+    }
+
+    /// [`check_passes`] with the fourth-order count held to a condition, for a population whose
+    /// count depends on how its subjects fall into groups.
+    fn check_counts(
+        name: &str,
+        plan: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        expected_second_order_in_lanes: usize,
+        expected_in_lanes: &dyn Fn(usize) -> bool,
+        composed: bool,
+    ) {
         let solver = GenericOdeSolverPolicy::default();
         let (plans, etas) = bound(plan, population);
         let passes: Vec<SubjectPass<'_>> = population
@@ -1130,10 +1188,14 @@ mod tests {
                     )
                 })
                 .unwrap();
-                assert_eq!(
-                    batch.in_lanes,
-                    if lanes == 1 { 0 } else { expected_in_lanes },
-                    "{name}: order {max_order}, {policy:?}, {lanes} lanes"
+                assert!(
+                    if lanes == 1 {
+                        batch.in_lanes == 0
+                    } else {
+                        expected_in_lanes(batch.in_lanes)
+                    },
+                    "{name}: order {max_order}, {policy:?}, {lanes} lanes: {} in lanes",
+                    batch.in_lanes
                 );
                 for (subject, (batched, single)) in batch.results.iter().zip(&single).enumerate() {
                     assert_eq!(
@@ -1147,6 +1209,9 @@ mod tests {
 
         // The conditional objective's joint derivative composed from those passes, each handed
         // on with the index of its own pass.
+        if !composed {
+            return;
+        }
         for (max_order, policy) in [(4, GradingPolicy::Hessian), (3, GradingPolicy::Gradient)] {
             let single: Vec<String> = passes
                 .iter()
@@ -1177,10 +1242,14 @@ mod tests {
                     )
                 })
                 .unwrap();
-                assert_eq!(
-                    batch.in_lanes,
-                    if lanes == 1 { 0 } else { expected_in_lanes },
-                    "{name}: derivative of order {max_order}, {lanes} lanes"
+                assert!(
+                    if lanes == 1 {
+                        batch.in_lanes == 0
+                    } else {
+                        expected_in_lanes(batch.in_lanes)
+                    },
+                    "{name}: derivative of order {max_order}, {lanes} lanes: {} in lanes",
+                    batch.in_lanes
                 );
                 for (subject, (batched, single)) in batch.results.iter().zip(&single).enumerate() {
                     let batched = match batched {
@@ -1334,7 +1403,12 @@ mod tests {
                     let mut record = record.clone();
                     record.subject = mantra_types::SubjectId(format!("subject-{copy:02}"));
                     record.source_row = document.records.len();
-                    if let mantra_data::EventKind::BolusDose { amount } = &mut record.event {
+                    // A loaded document's doses are unified records, whatever it was written as.
+                    if let mantra_data::EventKind::Dose {
+                        amount: Some(amount),
+                        ..
+                    } = &mut record.event
+                    {
                         *amount *= 1.0 + 0.1 * copy as f64;
                     }
                     document.records.push(record);
@@ -1345,6 +1419,74 @@ mod tests {
             check("a bolus-only kernel", &plan, &population, 12);
         }
 
+        // A linear compartmental system stepped by its matrix exponential: seven compartments,
+        // and two endpoints that read two of them. Its joint second-order pass is wider than the
+        // widest fixed-width carrier.
+        let (plan, mut population) = fixture!(
+            "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
+            "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json"
+        );
+        assert_eq!(plan.endpoints.len(), 2);
+        population.subjects.truncate(8);
+        check_passes(
+            "a matrix exponential with two endpoints",
+            &plan,
+            &population,
+            0,
+            population.subjects.len(),
+        );
+        // A record that names no endpoint is an error under a plan with two. Its subject is the
+        // per-subject function's, which reports it; the lane pass reads no compartment for it.
+        let record = population.subjects[3]
+            .events
+            .iter_mut()
+            .find(|record| record.endpoint.is_some())
+            .unwrap();
+        record.endpoint = None;
+        let solver = GenericOdeSolverPolicy::default();
+        let (plans, etas) = bound(&plan, &population);
+        let passes: Vec<SubjectPass<'_>> = population
+            .subjects
+            .iter()
+            .zip(&plans)
+            .zip(&etas)
+            .map(|((subject, model), eta)| SubjectPass {
+                model,
+                subject,
+                eta,
+            })
+            .collect();
+        let per_subject = |pass: &SubjectPass<'_>| {
+            shown_higher(
+                &simulate_subject_with_joint_derivatives_through_order_directed(
+                    pass.model,
+                    pass.subject,
+                    pass.eta,
+                    4,
+                    GradingPolicy::Hessian,
+                    None,
+                    solver,
+                ),
+            )
+        };
+        assert!(per_subject(&passes[3])[0].contains("omits its endpoint"));
+        let batch = prepared::region(&population.subjects, Some(1), || {
+            joint_higher_order_sensitivities(
+                &population.subjects,
+                &passes,
+                4,
+                GradingPolicy::Hessian,
+                None,
+                4,
+                solver,
+            )
+        })
+        .unwrap();
+        assert_eq!(batch.in_lanes, passes.len() - 1);
+        for (batched, pass) in batch.results.iter().zip(&passes) {
+            assert_eq!(shown_higher(batched), per_subject(pass));
+        }
+
         // A mammillary kernel with an absorption model reads its doses back from a history and
         // has no lane form: every pass is the per-subject function's.
         let (plan, population) = fixture!(
@@ -1352,6 +1494,102 @@ mod tests {
             "fixtures/mammillary_k0ka.events.json"
         );
         check("a kernel without a lane form", &plan, &population, 0);
+    }
+
+    /// A subject that reads out before it has moved returns its amount as it was seeded, in a
+    /// lane as from the scalar loop. Here every subject's volume is a literal and every subject
+    /// is sampled before its first dose, half of them an hour after the others: at the first
+    /// step half the lanes have moved, the kernel's amounts are stored as theirs, and the other
+    /// half read an amount no step has touched, over a volume no parameter seeds. The scalar
+    /// loop returns that read-out stored as a literal is.
+    #[test]
+    fn a_lane_that_has_not_moved_reads_out_what_the_scalar_loop_does() {
+        let model: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json"
+        ))
+        .unwrap();
+        let compact = |json: &str| {
+            serde_json::to_string(&serde_json::from_str::<serde_json::Value>(json).unwrap())
+                .unwrap()
+        };
+        let text = serde_json::to_string(&model).unwrap();
+        let volume = compact(r#"{"op": "fixed", "id": "V"}"#);
+        assert_eq!(text.matches(&volume).count(), 1);
+        let plan = load_model_package(
+            text.replace(&volume, &compact(r#"{"op": "constant", "value": 21.0}"#))
+                .as_bytes(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+
+        let mut document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/categorical_covariates/fixtures/population_sex.events.json"
+        ))
+        .unwrap()
+        .document;
+        let subjects: Vec<mantra_types::SubjectId> = document
+            .records
+            .iter()
+            .map(|record| record.subject.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let rows = document.records.len();
+        for (at, subject) in subjects.iter().enumerate() {
+            let late = if at % 2 == 0 { 0.0 } else { 1.0 };
+            for record in &mut document.records {
+                if record.subject == *subject {
+                    record.time += late;
+                }
+            }
+            // A sample before the dose, which is at the subject's first time.
+            document.records.push(mantra_data::EventRecord {
+                endpoint: None,
+                subject: subject.clone(),
+                time: late,
+                order: Some(-1),
+                source_row: rows + at,
+                event: mantra_data::EventKind::Observation { value: 0.0 },
+            });
+        }
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let plan =
+            covariates::bind_series_backed_covariates(plan, &population.declarations).unwrap();
+
+        // Control: the read-out before the dose is stored as a literal by the scalar loop, and
+        // the read-outs after it are not.
+        let (plans, etas) = bound(&plan, &population);
+        let rows = simulate_subject_with_joint_derivatives_through_order_directed(
+            &plans[0],
+            &population.subjects[0],
+            &etas[0],
+            4,
+            GradingPolicy::Hessian,
+            None,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let shape = |row: &PredictionJointHigherOrderSensitivity| {
+            mantra_model::DualNumber::lane_shape(&row.dual)
+        };
+        assert_eq!(rows[0].prediction.prediction, 0.0);
+        assert_ne!(shape(&rows[0]), shape(&rows[1]));
+
+        // The passes only. The per-subject function that composes the conditional objective on
+        // such a row does not return: the likelihood multiplies a prediction stored as a literal
+        // by a residual parameter's carrier, and the carrier refuses the pair. That is the
+        // per-subject path's own defect, with or without lanes, and is not what this test is of.
+        let subjects = population.subjects.len();
+        check_counts(
+            "a sample before the first dose, under a literal volume",
+            &plan,
+            &population,
+            subjects,
+            &|in_lanes| in_lanes == subjects,
+            false,
+        );
     }
 
     /// One subject at several random effects, as the points of a quadrature grid are: each
@@ -1390,11 +1628,48 @@ mod tests {
             "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
             "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json"
         );
+        // A matrix exponential of two compartments, its one subject four times over. Its joint
+        // second-order pass has a lane carrier, and a lane pass of it was measured slower than
+        // the per-subject pass at every lane count, so no point of it is taken in lanes
+        // (`LaneCapability::second_order_in_lanes`).
+        let matrix = {
+            let plan = load_model_package(include_bytes!(
+                "../../../fixtures/two_compartment_matrix_exponential.model.json"
+            ))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+            let mut document = mantra_data::load_event_document(include_bytes!(
+                "../../../fixtures/two_compartment_matrix_exponential.events.json"
+            ))
+            .unwrap()
+            .document;
+            let once = std::mem::take(&mut document.records);
+            for copy in 0..4 {
+                for record in &once {
+                    let mut record = record.clone();
+                    record.subject = mantra_types::SubjectId(format!("subject-{copy}"));
+                    record.source_row = document.records.len();
+                    document.records.push(record);
+                }
+            }
+            (
+                plan,
+                mantra_data::compile_event_document(&document).unwrap(),
+            )
+        };
+        assert!(
+            matrix.0.fixed_parameter_ids.len() + matrix.0.eta_dimension()
+                <= crate::carrier::SECOND_ORDER_FIXED_MAX
+        );
+        assert!(lane_form(&matrix.0).is_some());
         for (name, (plan, population), in_lanes) in [
             ("one compartment", &basic, [6, 7, 7]),
             ("a covariate-bound plan", &covariate, [6, 7, 7]),
             ("two compartments", &two, [6, 7, 7]),
             ("three compartments", &three, [0, 0, 0]),
+            ("a matrix exponential", &matrix, [0, 0, 0]),
         ] {
             let (plans, _) = bound(plan, population);
             let (subject, model) = (&population.subjects[1], &plans[1]);
@@ -1529,7 +1804,7 @@ mod tests {
     /// fixture of every kernel lands in the row for its kind.
     #[test]
     fn the_capability_table_is_what_the_kernels_execute() {
-        use crate::kernel_steps::{bolus_only, mammillary, one_compartment};
+        use crate::kernel_steps::{bolus_only, mammillary, matrix_exponential, one_compartment};
         use crate::prepared::RecordKind;
         let kinds = [
             RecordKind::Dose,
@@ -1554,6 +1829,7 @@ mod tests {
                 Some(LaneForm::OneCompartment) => one_compartment::lane_executable,
                 Some(LaneForm::Mammillary) => mammillary::lane_executable,
                 Some(LaneForm::BolusOnly) => bolus_only::lane_executable,
+                Some(LaneForm::MatrixExponential) => matrix_exponential::lane_executable,
                 None => |_| false,
             };
             for kind in kinds {
@@ -1634,12 +1910,91 @@ mod tests {
                 "two_compartment_matrix_exponential",
                 "matrix_exponential",
                 "all",
-                false,
+                true,
+            ),
+            (
+                "parent_metabolite_multi_route",
+                "matrix_exponential",
+                "all",
+                true,
             ),
             ("generic_ode_multi_route", "generic_ode", "all", false),
         ] {
             assert_eq!(row_of(&fixture(name)), (kernel, plans, in_lanes), "{name}");
         }
+    }
+
+    /// Subjects whose bound plans store one kernel seed differently do not share a lane pass.
+    /// A categorical level can bind an individual parameter to a literal in one subject and to a
+    /// fixed effect in another. The fourth-order carrier stores a literal another way than a
+    /// seeded parameter, and a lane carrier has one shape for all its lanes: such subjects in
+    /// one lane pass used to stop the run on that carrier's assertion. Each lane pass now takes
+    /// the subjects stored as its first, and the others run per subject.
+    #[test]
+    fn subjects_whose_plans_store_a_seed_differently_are_not_laned_together() {
+        let model: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json"
+        ))
+        .unwrap();
+        let compact = |json: &str| {
+            serde_json::to_string(&serde_json::from_str::<serde_json::Value>(json).unwrap())
+                .unwrap()
+        };
+        // The volume is the fixed effect for one sex and a literal for the other.
+        let volume = compact(r#"{"op": "fixed", "id": "V"}"#);
+        let by_level = compact(
+            r#"{"op": "categorical_condition", "covariate": "SEX", "equal_to": "F",
+                "then": {"op": "constant", "value": 21.0},
+                "otherwise": {"op": "fixed", "id": "V"}}"#,
+        );
+        let text = serde_json::to_string(&model).unwrap();
+        assert_eq!(text.matches(&volume).count(), 1);
+        let plan = load_model_package(text.replace(&volume, &by_level).as_bytes())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let population = mantra_data::compile_event_document(
+            &mantra_data::load_event_document(include_bytes!(
+                "../../../validation/categorical_covariates/fixtures/population_sex.events.json"
+            ))
+            .unwrap()
+            .document,
+        )
+        .unwrap();
+        let plan =
+            covariates::bind_series_backed_covariates(plan, &population.declarations).unwrap();
+
+        // Control: the two sexes do store the volume differently at fourth order, and alike in
+        // the fixed-width carriers of the second-order pass, which all 60 subjects share.
+        let (plans, etas) = bound(&plan, &population);
+        let shapes: BTreeSet<String> = plans
+            .iter()
+            .zip(&etas)
+            .map(|(plan, eta)| {
+                let seeding = mantra_model::JointJetSeeding {
+                    policy: GradingPolicy::Hessian,
+                    fixed_direction: None,
+                    max_order: 4,
+                };
+                let values = plan
+                    .joint_higher_order_individual_values_seeded(eta, &seeding)
+                    .unwrap();
+                format!("{:?}", mantra_model::DualNumber::lane_shape(&values.volume))
+            })
+            .collect();
+        assert_eq!(shapes.len(), 2);
+
+        let subjects = population.subjects.len();
+        check_counts(
+            "a volume that is a literal at one level",
+            &plan,
+            &population,
+            subjects,
+            // Some subjects share lane passes and some do not: neither all nor none.
+            &|in_lanes| 0 < in_lanes && in_lanes < subjects,
+            true,
+        );
     }
 
     #[test]

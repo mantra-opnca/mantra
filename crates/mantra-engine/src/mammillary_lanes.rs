@@ -14,13 +14,15 @@
 //! `JetAlgebra` is named by path here and not imported (see `mantra_model::lanes`).
 
 use crate::kernel_steps::mammillary::{lane_executable, MammillaryLanes};
-use crate::lane_seats::{read_out, run_lanes, seat_of, seats_in_lanes, LaneSeat, SeatPass};
+use crate::lane_seats::{
+    gather, read_out, run_lanes, seats_in_lanes, seed_shape, LaneSeat, SeatPass,
+};
 use crate::prepared::{RecordKind, StreamColumns};
 use crate::{
     dose_events, dose_route, initial_state, mammillary, PredictionJointHigherOrderSensitivity,
 };
 use mantra_data::SubjectEvents;
-use mantra_model::lanes::{LaneCarrier, Laned};
+use mantra_model::lanes::{LaneShape, Laned};
 use mantra_model::{
     CompiledComponent, DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDual,
     MammillaryDosing,
@@ -57,8 +59,16 @@ pub(crate) fn mammillary_lane_eligible(
 }
 
 /// What the seeds of one lane pass share: the width of the pass, the number of modes and
-/// compartments, and the depots with the doses each takes.
-pub(crate) type Shape = (usize, usize, usize, usize, Vec<usize>, Vec<usize>);
+/// compartments, the depots with the doses each takes, and how each seed is stored.
+pub(crate) type Shape = (
+    usize,
+    usize,
+    usize,
+    usize,
+    Vec<usize>,
+    Vec<usize>,
+    Vec<LaneShape>,
+);
 
 pub(crate) fn shape<C: DualNumber>(seed: &MammillaryLanes<C>) -> Shape {
     let depots = |targets: &[(usize, C)]| targets.iter().map(|(depot, _)| *depot).collect();
@@ -69,6 +79,7 @@ pub(crate) fn shape<C: DualNumber>(seed: &MammillaryLanes<C>) -> Shape {
         seed.depot_rates.len(),
         depots(&seed.bolus_targets),
         depots(&seed.zero_order_targets),
+        seed_shape(seed),
     )
 }
 
@@ -83,55 +94,7 @@ pub(crate) fn run<const L: usize, C>(
 where
     C: DualNumber + Laned<L>,
 {
-    let gather = |entry: &dyn Fn(&MammillaryLanes<C>) -> &C| {
-        <C::Lanes as LaneCarrier>::from_lanes(|lane| {
-            entry(seeds[seat_of(seats.len(), lane)]).clone()
-        })
-    };
-    let first = seeds[0];
-    let each = |count: usize, entry: &dyn Fn(&MammillaryLanes<C>, usize) -> &C| -> Vec<C::Lanes> {
-        (0..count)
-            .map(|index| gather(&|seed| entry(seed, index)))
-            .collect()
-    };
-    let size = first.compartments.len();
-    let kernel = MammillaryLanes::<C::Lanes> {
-        central_volume: gather(&|seed| &seed.central_volume),
-        eigenvalues: each(first.eigenvalues.len(), &|seed, mode| {
-            &seed.eigenvalues[mode]
-        }),
-        projectors: (0..first.projectors.len())
-            .map(|mode| {
-                (0..size)
-                    .map(|row| each(size, &|seed, col| &seed.projectors[mode][row][col]))
-                    .collect()
-            })
-            .collect(),
-        depot_rates: each(first.depot_rates.len(), &|seed, depot| {
-            &seed.depot_rates[depot]
-        }),
-        bolus_targets: first
-            .bolus_targets
-            .iter()
-            .enumerate()
-            .map(|(at, (depot, _))| (*depot, gather(&|seed| &seed.bolus_targets[at].1)))
-            .collect(),
-        zero_order_targets: first
-            .zero_order_targets
-            .iter()
-            .enumerate()
-            .map(|(at, (depot, _))| (*depot, gather(&|seed| &seed.zero_order_targets[at].1)))
-            .collect(),
-        compartments: each(size, &|seed, index| &seed.compartments[index]),
-        infusion_rate: gather(&|seed| &seed.infusion_rate),
-        depot_amounts: each(first.depot_amounts.len(), &|seed, depot| {
-            &seed.depot_amounts[depot]
-        }),
-        depot_forcing_rate: each(first.depot_forcing_rate.len(), &|seed, depot| {
-            &seed.depot_forcing_rate[depot]
-        }),
-    };
-    run_lanes(columns, seats, kernel)
+    run_lanes(columns, seats, gather::<L, C, _>(seeds))
 }
 
 /// [`run`] over the seats that have a seed of the first seeded seat's [`shape`]; a seat with no
@@ -144,25 +107,9 @@ pub(crate) fn run_seeded<const L: usize, C>(
 where
     C: DualNumber + Laned<L>,
 {
-    let mut rows: Vec<Option<Vec<(usize, C)>>> = seats.iter().map(|_| None).collect();
-    let Some(first) = seeds.iter().flatten().next().map(shape) else {
-        return rows;
-    };
-    let seeded: Vec<(usize, &MammillaryLanes<C>)> = seeds
-        .iter()
-        .enumerate()
-        .filter_map(|(at, seed)| Some((at, seed.as_ref()?)))
-        .filter(|(_, seed)| shape(seed) == first)
-        .collect();
-    let group: Vec<&LaneSeat<'_>> = seeded.iter().map(|&(at, _)| seats[at]).collect();
-    let group_seeds: Vec<&MammillaryLanes<C>> = seeded.iter().map(|&(_, seed)| seed).collect();
-    for (&(at, _), passed) in seeded
-        .iter()
-        .zip(run::<L, C>(columns, &group, &group_seeds))
-    {
-        rows[at] = passed;
-    }
-    rows
+    crate::lane_seats::run_seeded(seats, seeds, shape, |group, group_seeds| {
+        run::<L, C>(columns, group, group_seeds)
+    })
 }
 
 /// The fourth-order (or third-order) joint pass of every seat, the seats that can share a lane

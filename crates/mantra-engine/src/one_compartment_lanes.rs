@@ -18,11 +18,13 @@
 use crate::kernel_steps::one_compartment::{
     lane_executable, Amounts, OneCompartmentLanes, OneCompartmentRates,
 };
-use crate::lane_seats::{read_out, run_lanes, seat_of, seats_in_lanes, LaneSeat, SeatPass};
+use crate::lane_seats::{
+    gather, read_out, run_lanes, seats_in_lanes, seed_shape, taking, LaneSeat, LaneSeed, SeatPass,
+};
 use crate::prepared::{RecordKind, StreamColumns};
 use crate::{dose_events, dose_route, initial_state, PredictionJointHigherOrderSensitivity};
 use mantra_data::SubjectEvents;
-use mantra_model::lanes::{LaneCarrier, Laned};
+use mantra_model::lanes::{LaneShape, Laned};
 use mantra_model::{
     CompiledComponent, DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDual,
 };
@@ -80,9 +82,37 @@ impl<C: DualNumber> LaneSeeds<C> {
         }
     }
 
-    /// What a group must share: the width of the pass and whether the kernel has a depot.
-    pub(crate) fn shape(&self) -> (usize, bool) {
-        (self.clearance.dimension(), self.absorption_rate.is_some())
+    /// What a group must share: the width of the pass, whether the kernel has a depot, and how
+    /// each seed is stored.
+    pub(crate) fn shape(&self) -> (usize, bool, Vec<LaneShape>) {
+        (
+            self.clearance.dimension(),
+            self.absorption_rate.is_some(),
+            seed_shape(self),
+        )
+    }
+}
+
+impl<C> LaneSeed<C> for LaneSeeds<C> {
+    type Over<U: mantra_model::lanes::JetAlgebra> = LaneSeeds<U>;
+
+    fn carriers(&self) -> Vec<&C> {
+        [&self.clearance, &self.volume]
+            .into_iter()
+            .chain(&self.absorption_rate)
+            .chain([&self.central, &self.gut])
+            .collect()
+    }
+
+    fn with_carriers<U: mantra_model::lanes::JetAlgebra>(&self, carriers: Vec<U>) -> LaneSeeds<U> {
+        let mut take = taking(carriers);
+        LaneSeeds {
+            clearance: take(),
+            volume: take(),
+            absorption_rate: self.absorption_rate.as_ref().map(|_| take()),
+            central: take(),
+            gut: take(),
+        }
     }
 }
 
@@ -98,24 +128,12 @@ pub(crate) fn run<const L: usize, C>(
 where
     C: DualNumber + Laned<L>,
 {
-    let gather = |entry: &dyn Fn(&LaneSeeds<C>) -> C| {
-        <C::Lanes as LaneCarrier>::from_lanes(|lane| entry(seeds[seat_of(seats.len(), lane)]))
-    };
     let dimension = seeds[0].clearance.dimension();
-    let rates = OneCompartmentRates::new((
-        gather(&|seed| seed.clearance.clone()),
-        gather(&|seed| seed.volume.clone()),
-        seeds[0].absorption_rate.is_some().then(|| {
-            gather(&|seed| {
-                seed.absorption_rate
-                    .clone()
-                    .expect("one kernel shape per group")
-            })
-        }),
-    ));
+    let laned = gather::<L, C, _>(seeds);
+    let rates = OneCompartmentRates::new((laned.clearance, laned.volume, laned.absorption_rate));
     let amounts = Amounts {
-        central: gather(&|seed| seed.central.clone()),
-        gut: gather(&|seed| seed.gut.clone()),
+        central: laned.central,
+        gut: laned.gut,
         infusion_rate: <C::Lanes as mantra_model::lanes::JetAlgebra>::constant(0.0, dimension),
     };
     run_lanes(

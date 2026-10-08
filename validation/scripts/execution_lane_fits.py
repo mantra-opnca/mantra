@@ -12,8 +12,9 @@ has no lane form is in the table as what a request costs where it reaches nothin
 
 The fits are those of `execution_prepared_timing.py`, so a row here reads against the rows of the
 earlier steps, two seeded cohorts of the #16 pooled design, so that the fit of the large study is
-not the only one large enough for the pass to be most of the work, and two fits by adaptive
-Gauss-Hermite quadrature. A sweep then varies the
+not the only one large enough for the pass to be most of the work, two fits by adaptive
+Gauss-Hermite quadrature, a mixture, and (stage 4) fits of two linear compartmental systems
+stepped by a matrix exponential. A sweep then varies the
 number of subjects and the records per subject apart, on 1, 8 and 14 threads, to show where lanes
 pay. Run it on an idle machine.
 
@@ -42,6 +43,9 @@ LARGE_MODEL = f"{LARGE}/sparse_multidose_study_initial.model.json"
 # The seeded cohorts of the #16 pooled design (`execution_baseline --write-cohort`), written at
 # measurement time and not checked in.
 POOLED = [300, 1000]
+# The subject counts of the adaptive quadrature benchmark's `matrix_exponential` cell
+# (`execution_baseline --write-quadrature-cell`), written at measurement time too.
+MATRIX_EXPONENTIAL_CELLS = [24, 96]
 # The sweep: one population with long records cut to its first subjects, and two with short
 # records copied end to end, so that subjects and records per subject vary apart.
 # (label, model, events, how, sizes, fit arguments, repetitions)
@@ -165,6 +169,29 @@ def main():
               f"{scaling}/tier4_2cmt_mammillary.events.json", "--no-uncertainty",
               "--max-iterations", "3", "--agq-nodes", "2"], 5),
         ]
+        # A linear compartmental system stepped by its matrix exponential (stage 4): the
+        # seven-compartment parent and metabolite system of `validation/multi_endpoint`, and the
+        # two-compartment, two-endpoint cell the adaptive quadrature benchmarks of issue #252
+        # were timed on, written here at 24 and 96 subjects.
+        multi = "validation/multi_endpoint/fixtures"
+        cases.append(
+            ("fit, matrix exponential, seven compartments, two endpoints, 12 subjects", "nothing",
+             ["fit", f"{multi}/parent_metabolite_two_endpoint_initial.model.json",
+              f"{multi}/parent_metabolite_two_endpoint.population.events.json",
+              "--no-uncertainty", "--max-iterations", "3"], 3))
+        for subjects in MATRIX_EXPONENTIAL_CELLS:
+            model = Path(tmp) / f"cell_{subjects}.model.json"
+            events = Path(tmp) / f"cell_{subjects}.events.json"
+            base.sh([str(cohort), "--write-quadrature-cell", str(subjects), "--model", str(model),
+                     "--to", str(events)], root)
+            cell = f"matrix exponential, two endpoints, {subjects} subjects"
+            cases += [
+                (f"fit, {cell}", "nothing",
+                 ["fit", str(model), str(events), "--no-uncertainty", "--max-iterations", "3"], 5),
+                (f"fit by adaptive quadrature (3 nodes), {cell}", "nothing",
+                 ["fit", str(model), str(events), "--no-uncertainty", "--max-iterations", "3",
+                  "--agq-nodes", "3"], 5),
+            ]
         # A population mixture, whose closure takes a pass per class at that class's mode. No
         # mixture population is checked in: this one is the two subjects of the oral fixture at
         # 40 dose levels, with their observations spread by up to 3%, which gives the fit work

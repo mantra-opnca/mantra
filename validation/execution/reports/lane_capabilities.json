@@ -34,6 +34,10 @@
       "when": "seeding the subject fails, or the plan seeds a dose context"
     },
     {
+      "because": "the fourth-order carrier stores a literal another way than a seeded parameter, and a lane carrier has one shape for all its lanes",
+      "when": "the subject's plan stores a kernel seed another way than the first subject of its lane pass does: a categorical level or a mixture class binds an individual parameter to a literal in one plan and to a fixed effect in the other"
+    },
+    {
       "because": "those passes run other loops",
       "when": "the plan has occasion-level or group-level random effects, residual effects bound above the subject, or lumped occasion effects"
     },
@@ -62,7 +66,8 @@
       ],
       "kernel": "one_compartment_linear",
       "plans": "all",
-      "readiness": "stepped"
+      "readiness": "stepped",
+      "second_order_in_lanes": true
     },
     {
       "checked_in_models": 13,
@@ -76,14 +81,16 @@
       ],
       "kernel": "mammillary_linear",
       "plans": "central dosing, depots, and route sets of those",
-      "readiness": "stepped"
+      "readiness": "stepped",
+      "second_order_in_lanes": true
     },
     {
       "checked_in_models": 4,
       "doses_in_lanes": [],
       "kernel": "mammillary_linear",
       "plans": "an absorption model",
-      "readiness": "history"
+      "readiness": "history",
+      "second_order_in_lanes": false
     },
     {
       "checked_in_models": 2,
@@ -92,7 +99,8 @@
       ],
       "kernel": "one_compartment_michaelis_menten",
       "plans": "all",
-      "readiness": "stepped"
+      "readiness": "stepped",
+      "second_order_in_lanes": true
     },
     {
       "checked_in_models": 2,
@@ -101,28 +109,39 @@
       ],
       "kernel": "one_compartment_zero_order_elimination",
       "plans": "all",
-      "readiness": "stepped"
+      "readiness": "stepped",
+      "second_order_in_lanes": true
     },
     {
       "checked_in_models": 5,
       "doses_in_lanes": [],
       "kernel": "transit_absorption_linear",
       "plans": "all",
-      "readiness": "history"
+      "readiness": "history",
+      "second_order_in_lanes": false
     },
     {
       "checked_in_models": 8,
-      "doses_in_lanes": [],
+      "doses_in_lanes": [
+        "bolus_dose",
+        "extravascular_dose",
+        "infusion_start",
+        "infusion_stop",
+        "extravascular_infusion_start",
+        "extravascular_infusion_stop"
+      ],
       "kernel": "matrix_exponential",
       "plans": "all",
-      "readiness": "matrix_function"
+      "readiness": "stepped",
+      "second_order_in_lanes": false
     },
     {
       "checked_in_models": 33,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "all",
-      "readiness": "integrator"
+      "readiness": "integrator",
+      "second_order_in_lanes": false
     }
   ],
   "models_found": 252,

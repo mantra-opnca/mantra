@@ -3,18 +3,21 @@
 //! second-order coordinate, over the fixed-width carrier chosen for the pass's width.
 
 use super::{
-    mammillary, michaelis_menten, one_compartment, zero_order_elimination, SecondOrderSeeding,
+    mammillary, matrix_exponential, michaelis_menten, one_compartment, zero_order_elimination,
+    LeafMaps, SecondOrderSeeding,
 };
 use crate::bolus_only_lanes::{self, bolus_only_lane_eligible};
 use crate::carrier::{
-    lower_all, lower_initial, reported, with_fixed_second_order_width, CarrierChoice,
+    lower_all, lower_initial, lower_map, reported, with_fixed_second_order_width, CarrierChoice,
     SecondOrderCarrier, SecondOrderPrediction,
 };
 use crate::initial_state::InitialAmounts;
 use crate::kernel_steps::bolus_only::BolusOnlyLanes;
 use crate::kernel_steps::mammillary::MammillaryLanes;
+use crate::kernel_steps::matrix_exponential::MatrixExponentialLanes;
 use crate::lane_seats::{read_out, seats_in_lanes, LaneSeat, SeatPass};
 use crate::mammillary_lanes::{mammillary_lane_eligible, run_seeded};
+use crate::matrix_exponential_lanes::{self, matrix_exponential_lane_eligible};
 use crate::one_compartment_lanes::{one_compartment_lane_eligible, run, LaneSeeds};
 use crate::prepared::StreamColumns;
 use mantra_model::lanes::Laned;
@@ -277,6 +280,95 @@ where
         })
         .collect();
     bolus_only_lanes::run_seeded::<L, C>(columns, seats, &lowered)
+        .into_iter()
+        .zip(seats)
+        .map(|(rows, seat)| rows.map(|rows| read_out(seat, rows, reported)))
+        .collect()
+}
+
+/// The `matrix_exponential` second-order pass of every seat, the seats that can share a lane pass
+/// of `L` lanes run in one. `seats` holds at most `L` subjects, all with the same number of
+/// lowered records. Each seat's rows are what [`matrix_exponential`] returns for it.
+// Compiled once per lane count and never inlined into a caller (see
+// `lane_passes::higher_order_in_lanes`).
+#[inline(never)]
+pub(crate) fn matrix_exponential_in_lanes<const L: usize>(
+    columns: &StreamColumns,
+    seats: &[LaneSeat<'_>],
+    seeding: SecondOrderSeeding<'_>,
+) -> Vec<SeatPass<Vec<SecondOrderPrediction>>> {
+    assert!(seats.len() <= L, "at most one subject per lane");
+    // The kernel evaluates its rate matrix from the seeded leaves, so a seat's seeds are its
+    // leaf maps. A dose context is the per-subject pass's.
+    let seeds = |seat: &LaneSeat<'_>| -> Option<LeafMaps> {
+        if !matrix_exponential_lane_eligible(seat.model, seat.subject) {
+            return None;
+        }
+        let leaves = seeding.leaf_maps(seat.model, seat.eta);
+        if crate::dose_events::styles::seeded(seat.model, &leaves.0, &leaves.1).is_some() {
+            return None;
+        }
+        Some(leaves)
+    };
+    let width = |(fixed, random): &LeafMaps| {
+        fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension)
+    };
+    seats_in_lanes(
+        seats,
+        seeds,
+        width,
+        |group, group_seeds| {
+            // No lane carrier is instantiated for a width without a fixed-width carrier.
+            with_fixed_second_order_width!(
+                width(group_seeds[0]),
+                Carrier => Some(lowered_matrix_exponential::<L, Carrier>(
+                    columns,
+                    group,
+                    group_seeds,
+                )),
+                otherwise None
+            )
+        },
+        |seat| {
+            matrix_exponential(
+                seat.model,
+                seat.subject,
+                seat.eta,
+                seeding,
+                None,
+                CarrierChoice::ByWidth,
+            )
+        },
+    )
+}
+
+/// One `matrix_exponential` lane pass with the leaves lowered into the fixed-width carrier `C`,
+/// as the per-subject pass lowers them before the kernel forms its rate matrix from them.
+fn lowered_matrix_exponential<const L: usize, C>(
+    columns: &StreamColumns,
+    seats: &[&LaneSeat<'_>],
+    seeds: &[&LeafMaps],
+) -> Vec<Option<mantra_types::Result<Vec<SecondOrderPrediction>>>>
+where
+    C: SecondOrderCarrier + Laned<L>,
+{
+    let lowered: Vec<Option<MatrixExponentialLanes<C>>> = seats
+        .iter()
+        .zip(seeds)
+        .map(|(seat, (fixed, random))| {
+            crate::matrix_exponential::lane_seed(
+                seat.model,
+                &lower_map::<C>(fixed.clone()),
+                &lower_map::<C>(random.clone()),
+                &columns.endpoints,
+            )
+        })
+        .collect();
+    matrix_exponential_lanes::run_seeded::<L, C>(columns, seats, &lowered)
         .into_iter()
         .zip(seats)
         .map(|(rows, seat)| rows.map(|rows| read_out(seat, rows, reported)))

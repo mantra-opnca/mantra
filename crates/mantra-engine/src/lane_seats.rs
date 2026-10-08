@@ -13,7 +13,7 @@ use crate::kernel_steps::{lane_pass, LaneKernel};
 use crate::prepared::StreamColumns;
 use crate::{dose_events, observation_class_prediction, Prediction};
 use mantra_data::SubjectEvents;
-use mantra_model::lanes::{LaneCarrier, LaneMask, Laned};
+use mantra_model::lanes::{JetAlgebra, LaneCarrier, LaneMask, LaneShape, Laned};
 use mantra_model::{DualNumber, ExecutableModelPlan};
 use mantra_types::Result;
 
@@ -33,6 +33,86 @@ pub(crate) struct SeatPass<Rows> {
     pub in_lane: bool,
 }
 
+/// What seeds one lane of a kernel: what the scalar loop holds before a subject's first record,
+/// over the scalar carrier `C`. Its carriers can be listed and replaced as a whole, which is how
+/// the seats of a lane pass are held to one shape ([`seed_shape`]) and gathered into lanes
+/// ([`gather`]).
+pub(crate) trait LaneSeed<C> {
+    /// The seed over another carrier.
+    type Over<U: JetAlgebra>;
+    /// Every carrier the seed holds, in the order [`Self::with_carriers`] takes them.
+    fn carriers(&self) -> Vec<&C>;
+    /// The seed with its carriers replaced by `carriers`, which holds one for each of
+    /// [`Self::carriers`] in that order. Everything that is not a carrier is copied.
+    fn with_carriers<U: JetAlgebra>(&self, carriers: Vec<U>) -> Self::Over<U>;
+}
+
+/// How each carrier of a seed is stored. A lane carrier has one shape for all its lanes, so the
+/// seats of a lane pass share this. Two subjects of one model can differ in it: a categorical
+/// level, or a mixture class, can bind an individual parameter to a literal in one plan and to
+/// a fixed effect in another, and a literal is not stored as a seeded parameter is.
+pub(crate) fn seed_shape<C: DualNumber, S: LaneSeed<C>>(seed: &S) -> Vec<LaneShape> {
+    seed.carriers()
+        .into_iter()
+        .map(DualNumber::lane_shape)
+        .collect()
+}
+
+/// The seeds of a lane group as one seed over the lane carrier: lane `l` of every carrier is the
+/// carrier of the seat [`seat_of`] names. `seeds` holds at most `L` seeds of one [`seed_shape`]
+/// and one structure.
+pub(crate) fn gather<const L: usize, C, S>(seeds: &[&S]) -> S::Over<C::Lanes>
+where
+    C: DualNumber + Laned<L>,
+    S: LaneSeed<C>,
+{
+    let carriers: Vec<Vec<&C>> = seeds.iter().map(|seed| seed.carriers()).collect();
+    let gathered = (0..carriers[0].len())
+        .map(|entry| {
+            <C::Lanes as LaneCarrier>::from_lanes(|lane| {
+                carriers[seat_of(seeds.len(), lane)][entry].clone()
+            })
+        })
+        .collect();
+    seeds[0].with_carriers(gathered)
+}
+
+/// The carriers of `carriers` in order, for a [`LaneSeed::with_carriers`] to take one by one.
+pub(crate) fn taking<U>(carriers: Vec<U>) -> impl FnMut() -> U {
+    let mut carriers = carriers.into_iter();
+    move || {
+        carriers
+            .next()
+            .expect("one carrier for each the seed lists")
+    }
+}
+
+/// `run` over the seats that have a seed of the first seeded seat's `shape`; a seat with no
+/// seed, or one of another shape, has no rows.
+pub(crate) fn run_seeded<S, Shape: PartialEq, Rows>(
+    seats: &[&LaneSeat<'_>],
+    seeds: &[Option<S>],
+    shape: impl Fn(&S) -> Shape,
+    run: impl FnOnce(&[&LaneSeat<'_>], &[&S]) -> Vec<Option<Rows>>,
+) -> Vec<Option<Rows>> {
+    let mut rows: Vec<Option<Rows>> = seats.iter().map(|_| None).collect();
+    let Some(first) = seeds.iter().flatten().next().map(&shape) else {
+        return rows;
+    };
+    let seeded: Vec<(usize, &S)> = seeds
+        .iter()
+        .enumerate()
+        .filter_map(|(at, seed)| Some((at, seed.as_ref()?)))
+        .filter(|(_, seed)| shape(seed) == first)
+        .collect();
+    let group: Vec<&LaneSeat<'_>> = seeded.iter().map(|&(at, _)| seats[at]).collect();
+    let group_seeds: Vec<&S> = seeded.iter().map(|&(_, seed)| seed).collect();
+    for (&(at, _), passed) in seeded.iter().zip(run(&group, &group_seeds)) {
+        rows[at] = passed;
+    }
+    rows
+}
+
 /// The seat lane `lane` of a group of `seats` seats computes: its own, or, in a group with fewer
 /// subjects than lanes, the last seat's again. What a spare lane computes is not read.
 pub(crate) fn seat_of(seats: usize, lane: usize) -> usize {
@@ -49,7 +129,7 @@ pub(crate) fn run_lanes<const L: usize, C, K>(
 ) -> Vec<Option<Vec<(usize, C)>>>
 where
     C: DualNumber + Laned<L>,
-    K: LaneKernel<C::Lanes>,
+    K: LaneKernel<C::Lanes> + Clone,
 {
     let subjects: Vec<usize> = (0..L)
         .map(|lane| seats[seat_of(seats.len(), lane)].column)

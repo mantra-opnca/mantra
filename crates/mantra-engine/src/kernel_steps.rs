@@ -15,6 +15,7 @@ use crate::prepared::{RecordKind, StreamColumns};
 
 pub(crate) mod bolus_only;
 pub(crate) mod mammillary;
+pub(crate) mod matrix_exponential;
 pub(crate) mod michaelis_menten;
 pub(crate) mod one_compartment;
 pub(crate) mod zero_order;
@@ -99,13 +100,14 @@ pub(crate) fn one_minus_exp_neg_over<T: JetAlgebra>(value: &T) -> T {
     )
 }
 
-/// `*amount = advanced`, except in a lane whose interval was an exactly-known zero. A scalar
-/// caller never reaches this with such a lane (the step has returned), so it is the assignment.
-fn keep_where_still<T: JetAlgebra>(still: MaskOf<T>, amount: &mut T, advanced: T) {
-    *amount = if still.any() {
-        T::select(still, amount, &advanced)
+/// `*held = next`, except in the lanes of `kept`, which keep what they hold: a lane whose
+/// interval was an exactly-known zero, or one a term is left out of. A scalar caller never
+/// reaches this with such a lane (it has returned, or skipped the term), so it is the assignment.
+fn keep_where<T: JetAlgebra>(kept: MaskOf<T>, held: &mut T, next: T) {
+    *held = if kept.any() {
+        T::select(kept, held, &next)
     } else {
-        advanced
+        next
     };
 }
 
@@ -173,8 +175,10 @@ pub(crate) trait LaneKernel<T: JetAlgebra> {
     /// selected, never added a zero, which would turn a `-0.0` into `+0.0`). Returns the lanes
     /// in which the scalar loop reports an error.
     fn dose(&mut self, kind: RecordKind, lanes: MaskOf<T>, number: T::Scalar) -> MaskOf<T>;
-    /// What an observation-class record reads: the central amount over the central volume.
-    fn read_out(&self) -> T;
+    /// What an observation-class record reads: the central amount over the central volume, or,
+    /// for a kernel whose endpoints read different compartments, each lane's amount for the
+    /// endpoint its record names. `endpoint` is each lane's entry of `StreamColumns::endpoint`.
+    fn read_out(&self, endpoint: &[u32]) -> T;
 }
 
 /// Steps one subject per lane through its lowered stream, read from `columns`.
@@ -195,7 +199,16 @@ pub(crate) trait LaneKernel<T: JetAlgebra> {
 /// Each lane performs the scalar loop's operations on its own numbers in the scalar order: the
 /// step is the scalar step, a dose adds the constant the scalar loop adds, and a lane a record
 /// does not touch is selected.
-pub(crate) fn lane_pass<T: JetAlgebra, K: LaneKernel<T>>(
+///
+/// **A lane that has not moved reads out from a kernel at rest.** A carrier's lanes are stored
+/// one way, and how a scalar carrier stores a number can depend on what has been done to it: the
+/// fourth-order carrier stores a declared amount, a literal, another way than an amount a step
+/// has formed from seeded parameters. Once one lane has moved, the kernel's amounts are stored
+/// as that lane's are, in every lane. A subject that reads out before it has moved (a sample
+/// before its first dose) returns from the scalar loop the amount as it was seeded, so its lane
+/// reads a second kernel, which takes that lane's doses and is never advanced. It is the kernel
+/// of the lanes that have not moved, and is dropped from the work once every lane has.
+pub(crate) fn lane_pass<T: JetAlgebra, K: LaneKernel<T> + Clone>(
     columns: &StreamColumns,
     subjects: &[usize],
     mut kernel: K,
@@ -211,32 +224,46 @@ pub(crate) fn lane_pass<T: JetAlgebra, K: LaneKernel<T>>(
     );
     let mut time = T::Scalar::splat(0.0);
     let mut faulted = MaskOf::<T>::splat(false);
+    let mut at_rest = kernel.clone();
+    let mut moved = MaskOf::<T>::splat(false);
     let mut record = vec![0usize; lanes];
     let mut row = vec![0usize; lanes];
     let mut kind = vec![RecordKind::Observation; lanes];
+    let mut endpoint = vec![0u32; lanes];
     for step in 0..steps {
         for lane in 0..lanes {
             record[lane] = columns.step_order[first[lane] + step] as usize;
             row[lane] = first[lane] + record[lane];
             kind[lane] = columns.kind[row[lane]];
+            endpoint[lane] = columns.endpoint[row[lane]];
         }
         let target = T::Scalar::from_lanes(|lane| columns.time[row[lane]]);
         let elapsed = target - time;
         faulted = faulted.or(elapsed.less_than(T::Scalar::splat(0.0)));
         faulted = faulted.or(kernel.advance(&Elapsed::Fixed(elapsed)));
         // As the scalar loop: a lane that has not moved keeps the time it holds.
-        time = T::Scalar::select(elapsed.equals(T::Scalar::splat(0.0)), time, target);
+        let still = elapsed.equals(T::Scalar::splat(0.0));
+        time = T::Scalar::select(still, time, target);
+        moved = moved.or(still.not());
 
         for wanted in DOSE_KINDS {
             let dosed = MaskOf::<T>::from_lanes(|lane| kind[lane] == wanted);
             if dosed.any() && kernel.executes(wanted) {
                 let number = T::Scalar::from_lanes(|lane| columns.value[row[lane]]);
                 faulted = faulted.or(kernel.dose(wanted, dosed, number));
+                let resting = dosed.and(moved.not());
+                if resting.any() {
+                    at_rest.dose(wanted, resting, number);
+                }
             }
         }
         let observing = MaskOf::<T>::from_lanes(|lane| is_observation_class(kind[lane]));
-        if observing.any() {
-            read_out(&record, observing, &kernel.read_out());
+        let (moving, resting) = (observing.and(moved), observing.and(moved.not()));
+        if moving.any() {
+            read_out(&record, moving, &kernel.read_out(&endpoint));
+        }
+        if resting.any() {
+            read_out(&record, resting, &at_rest.read_out(&endpoint));
         }
         faulted = faulted.or(MaskOf::<T>::from_lanes(|lane| !kernel.executes(kind[lane])));
     }

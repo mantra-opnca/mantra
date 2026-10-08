@@ -3,8 +3,8 @@
 use mantra_model::lanes::{branch, branch_on, JetAlgebra, LaneMask, LaneScalar, MaskOf};
 
 use super::{
-    assign_where, is_observation_class, keep_where_still, one_minus_exp_neg_over, stop_rate,
-    Elapsed, LaneKernel,
+    assign_where, is_observation_class, keep_where, one_minus_exp_neg_over, stop_rate, Elapsed,
+    LaneKernel,
 };
 use crate::prepared::RecordKind;
 
@@ -164,7 +164,7 @@ pub(crate) fn advance<T: JetAlgebra>(
         }
     }
     for (amount, advanced) in compartments.iter_mut().zip(new_state) {
-        keep_where_still(still, amount, advanced);
+        keep_where(still, amount, advanced);
     }
 
     // Each depot's own amount evolves independently of everything above (a 1-D system: bolus
@@ -178,7 +178,7 @@ pub(crate) fn advance<T: JetAlgebra>(
             .clone()
             .multiply_owned(&decay)
             .add_owned(&steady_state);
-        keep_where_still(still, &mut depot_amounts[i], advanced);
+        keep_where(still, &mut depot_amounts[i], advanced);
     }
 }
 
@@ -220,6 +220,70 @@ pub(crate) fn lane_executable(kind: RecordKind) -> bool {
                 | RecordKind::ExtravascularInfusionStart
                 | RecordKind::ExtravascularInfusionStop
         )
+}
+
+impl<T> crate::lane_seats::LaneSeed<T> for MammillaryLanes<T>
+where
+    T: JetAlgebra,
+{
+    type Over<U: JetAlgebra> = MammillaryLanes<U>;
+
+    fn carriers(&self) -> Vec<&T> {
+        std::iter::once(&self.central_volume)
+            .chain(&self.eigenvalues)
+            .chain(self.projectors.iter().flatten().flatten())
+            .chain(&self.depot_rates)
+            .chain(self.bolus_targets.iter().map(|(_, fraction)| fraction))
+            .chain(self.zero_order_targets.iter().map(|(_, fraction)| fraction))
+            .chain(&self.compartments)
+            .chain(std::iter::once(&self.infusion_rate))
+            .chain(&self.depot_amounts)
+            .chain(&self.depot_forcing_rate)
+            .collect()
+    }
+
+    fn with_carriers<U: JetAlgebra>(&self, carriers: Vec<U>) -> MammillaryLanes<U> {
+        let mut take = crate::lane_seats::taking(carriers);
+        // Fields in the order `carriers` lists them.
+        let central_volume = take();
+        let eigenvalues = self.eigenvalues.iter().map(|_| take()).collect();
+        let projectors = self
+            .projectors
+            .iter()
+            .map(|mode| {
+                mode.iter()
+                    .map(|row| row.iter().map(|_| take()).collect())
+                    .collect()
+            })
+            .collect();
+        let depot_rates = self.depot_rates.iter().map(|_| take()).collect();
+        let bolus_targets = self
+            .bolus_targets
+            .iter()
+            .map(|(depot, _)| (*depot, take()))
+            .collect();
+        let zero_order_targets = self
+            .zero_order_targets
+            .iter()
+            .map(|(depot, _)| (*depot, take()))
+            .collect();
+        let compartments = self.compartments.iter().map(|_| take()).collect();
+        let infusion_rate = take();
+        let depot_amounts = self.depot_amounts.iter().map(|_| take()).collect();
+        let depot_forcing_rate = self.depot_forcing_rate.iter().map(|_| take()).collect();
+        MammillaryLanes {
+            central_volume,
+            eigenvalues,
+            projectors,
+            depot_rates,
+            bolus_targets,
+            zero_order_targets,
+            compartments,
+            infusion_rate,
+            depot_amounts,
+            depot_forcing_rate,
+        }
+    }
 }
 
 impl<T: JetAlgebra> LaneKernel<T> for MammillaryLanes<T> {
@@ -302,7 +366,7 @@ impl<T: JetAlgebra> LaneKernel<T> for MammillaryLanes<T> {
         }
     }
 
-    fn read_out(&self) -> T {
+    fn read_out(&self, _endpoint: &[u32]) -> T {
         self.compartments[0].divide(&self.central_volume)
     }
 }

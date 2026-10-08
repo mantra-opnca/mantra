@@ -34,7 +34,7 @@ const FOURTH_ORDER_REPETITIONS: usize = 7;
 
 /// (name, model, events, copies): with more than one copy, the population is the events' subjects
 /// that many times over, each copy under its own subject ids and at its own dose level.
-const CASES: [(&str, &str, &str, usize); 7] = [
+const CASES: [(&str, &str, &str, usize); 9] = [
     (
         "300 subjects, 56,401 records, no covariate",
         "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
@@ -77,6 +77,18 @@ const CASES: [(&str, &str, &str, usize); 7] = [
         "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
         16,
     ),
+    (
+        "16 subjects, a matrix exponential of two compartments (one subject at 16 dose levels)",
+        "fixtures/two_compartment_matrix_exponential.model.json",
+        "fixtures/two_compartment_matrix_exponential.events.json",
+        16,
+    ),
+    (
+        "12 subjects, a matrix exponential of seven compartments, two endpoints",
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json",
+        1,
+    ),
 ];
 
 fn load(
@@ -100,9 +112,16 @@ fn load(
                 let mut record = record.clone();
                 record.subject = SubjectId(format!("{}-{copy:02}", record.subject.0));
                 record.source_row = document.records.len();
-                if let EventKind::BolusDose { amount } = &mut record.event {
-                    *amount *= 1.0 + 0.1 * copy as f64;
-                }
+                // A loaded document's doses are unified records, whatever it was written as.
+                let EventKind::Dose {
+                    amount: Some(amount),
+                    ..
+                } = &mut record.event
+                else {
+                    document.records.push(record);
+                    continue;
+                };
+                *amount *= 1.0 + 0.1 * copy as f64;
                 document.records.push(record);
             }
         }

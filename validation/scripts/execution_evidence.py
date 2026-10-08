@@ -845,9 +845,17 @@ def prepared_memory_block(report):
 READINESS = {
     "stepped": "runs on the lane loop",
     "history": "no lane form: each read-out sums over a dose history",
-    "matrix_function": "no lane form yet: a matrix function per step (stage 4)",
     "integrator": "no lane form yet: an adaptive integrator (stage 5)",
 }
+
+
+def lane_passes_of(row):
+    """How a kernel stands with lane passes, with what a closure does not take of them."""
+    readiness = READINESS[row["readiness"]]
+    if row["readiness"] == "stepped" and not row["second_order_in_lanes"]:
+        return (f"{readiness}; a closure takes its fourth-order pass in lanes and not its "
+                "second-order pass, which was measured slower in lanes (section 11)")
+    return readiness
 
 
 def lane_capabilities_block(report):
@@ -869,7 +877,7 @@ def lane_capabilities_block(report):
         table(["Kernel", "Plans", "Lane passes", "Dose records a lane pass executes",
                "Checked-in models"],
               ["---", "---", "---", "---", "---:"],
-              [[f"`{row['kernel']}`", row["plans"], READINESS[row["readiness"]],
+              [[f"`{row['kernel']}`", row["plans"], lane_passes_of(row),
                 ", ".join(f"`{dose}`" for dose in row["doses_in_lanes"]) or "none",
                 row["checked_in_models"]] for row in kernels]),
         "",

@@ -36,6 +36,40 @@ pub(crate) fn lane_executable(kind: RecordKind) -> bool {
     is_observation_class(kind) || kind == RecordKind::BolusDose
 }
 
+impl<T: JetAlgebra> crate::lane_seats::LaneSeed<T> for BolusOnlyLanes<T> {
+    type Over<U: JetAlgebra> = BolusOnlyLanes<U>;
+
+    fn carriers(&self) -> Vec<&T> {
+        let elimination = match &self.elimination {
+            Elimination::MichaelisMenten { vmax, km, .. } => vec![vmax, km],
+            Elimination::ZeroOrder { k0 } => vec![k0],
+        };
+        elimination
+            .into_iter()
+            .chain([&self.volume, &self.central])
+            .collect()
+    }
+
+    fn with_carriers<U: JetAlgebra>(&self, carriers: Vec<U>) -> BolusOnlyLanes<U> {
+        let mut take = crate::lane_seats::taking(carriers);
+        BolusOnlyLanes {
+            elimination: match &self.elimination {
+                Elimination::MichaelisMenten {
+                    carries_sensitivity,
+                    ..
+                } => Elimination::MichaelisMenten {
+                    vmax: take(),
+                    km: take(),
+                    carries_sensitivity: *carries_sensitivity,
+                },
+                Elimination::ZeroOrder { .. } => Elimination::ZeroOrder { k0: take() },
+            },
+            volume: take(),
+            central: take(),
+        }
+    }
+}
+
 impl<T: JetAlgebra> LaneKernel<T> for BolusOnlyLanes<T> {
     fn executes(&self, kind: RecordKind) -> bool {
         lane_executable(kind)
@@ -76,7 +110,7 @@ impl<T: JetAlgebra> LaneKernel<T> for BolusOnlyLanes<T> {
         MaskOf::<T>::splat(false)
     }
 
-    fn read_out(&self) -> T {
+    fn read_out(&self, _endpoint: &[u32]) -> T {
         self.central.divide(&self.volume)
     }
 }
