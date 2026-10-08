@@ -6005,28 +6005,10 @@ fn conditional_nll_joint_derivatives_through_order(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
-    reject_unfolded_omega_reads(model, "conditional_nll_joint_derivatives")?;
-    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::JointHigher);
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
-    let q = eta.len();
-    let n = p + r + q;
-    let chart = model.residual_chart_derivatives();
-    let sigma: Vec<f64> = model
-        .residual_parameter_values()
-        .into_iter()
-        .map(|(_, value)| value)
-        .collect();
-    // Issue #97 stage 2: see `conditional_nll_joint_gradient_hessian`.
-    let shadow = model.with_structural_sigma_coordinates();
-    let structural_model = shadow.as_ref().map_or(model, |s| &s.plan);
-    let shadow_residuals: &[usize] = shadow.as_ref().map_or(&[][..], |s| &s.residual_indices);
-    if shadow.is_some() {
-        reject_hidden_markov_with_structural_sigma(model, "conditional_nll_joint_derivatives")?;
-    }
+    let joint = ConditionalJoint::new(model)?;
     let sensitivities = if max_order >= 4 {
         simulate_subject_with_joint_higher_order_sensitivities(
-            structural_model,
+            joint.structural_model(),
             subject,
             eta,
             policy,
@@ -6034,90 +6016,178 @@ fn conditional_nll_joint_derivatives_through_order(
         )?
     } else {
         simulate_subject_with_joint_third_order_sensitivities(
-            structural_model,
+            joint.structural_model(),
             subject,
             eta,
             policy,
             generic_ode_solver,
         )?
     };
-    let mut total = match sensitivities.first() {
-        Some(first) => HigherOrderDual::dimension_zeros_graded(
-            n,
-            first.dual.max_order,
-            first.dual.d3.grading().with_theta_count(p + r),
-            first.dual.d4.grading().with_theta_count(p + r),
-        ),
-        None => HigherOrderDual::dimension_zeros_graded(
-            n,
-            max_order,
-            Grading::dense(),
-            Grading::dense(),
-        ),
-    };
-    let mut sigma_duals: Vec<HigherOrderDual> = sigma
-        .iter()
-        .zip(&chart)
-        .enumerate()
-        .map(|(a, (&value, &chart))| {
-            let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
-            seed_residual_log_positive_through(
+    joint.compose(eta, max_order, &sensitivities)
+}
+
+/// The joint conditional derivative of one subject (the public functions above, by `max_order`)
+/// for a caller that holds the order as a number. The guards and their messages are those of the
+/// function it names.
+pub fn conditional_nll_joint_derivatives(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<HigherOrderDual> {
+    if max_order >= 4 {
+        conditional_nll_joint_higher_order_derivatives(
+            model,
+            subject,
+            eta,
+            policy,
+            generic_ode_solver,
+        )
+    } else {
+        conditional_nll_joint_third_order_derivatives(
+            model,
+            subject,
+            eta,
+            policy,
+            generic_ode_solver,
+        )
+    }
+}
+
+/// A plan a joint conditional derivative is taken on: checked, and with the plan its kernel pass
+/// runs on. The derivative is [`Self::compose`] of that pass, so a caller that takes the pass
+/// some other way (several subjects in one lane pass, `lane_passes`) composes with the source the
+/// per-subject function composes with.
+pub(crate) struct ConditionalJoint<'a> {
+    model: &'a ExecutableModelPlan,
+    /// Issue #97 stage 2: see `conditional_nll_joint_gradient_hessian`.
+    shadow: Option<mantra_model::StructuralSigmaCoordinates>,
+}
+
+impl<'a> ConditionalJoint<'a> {
+    pub(crate) fn new(model: &'a ExecutableModelPlan) -> Result<Self> {
+        reject_unfolded_omega_reads(model, "conditional_nll_joint_derivatives")?;
+        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::JointHigher);
+        let shadow = model.with_structural_sigma_coordinates();
+        if shadow.is_some() {
+            reject_hidden_markov_with_structural_sigma(model, "conditional_nll_joint_derivatives")?;
+        }
+        Ok(Self { model, shadow })
+    }
+
+    /// The plan the kernel pass runs on: the model, or its shadow where a residual parameter is
+    /// read structurally.
+    pub(crate) fn structural_model(&self) -> &ExecutableModelPlan {
+        self.shadow.as_ref().map_or(self.model, |s| &s.plan)
+    }
+
+    /// Whether [`Self::new`] accepts `model` and its kernel pass runs on `model` itself.
+    pub(crate) fn runs_on_the_model(model: &ExecutableModelPlan) -> bool {
+        model.free_omega_cell_reads().is_empty() && model.structural_sigma_reads().is_empty()
+    }
+
+    /// The derivative, from the kernel pass of [`Self::structural_model`] at `eta`.
+    pub(crate) fn compose(
+        &self,
+        eta: &[f64],
+        max_order: u8,
+        sensitivities: &[PredictionJointHigherOrderSensitivity],
+    ) -> Result<HigherOrderDual> {
+        let model = self.model;
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+        let chart = model.residual_chart_derivatives();
+        let sigma: Vec<f64> = model
+            .residual_parameter_values()
+            .into_iter()
+            .map(|(_, value)| value)
+            .collect();
+        let shadow_residuals: &[usize] = self
+            .shadow
+            .as_ref()
+            .map_or(&[][..], |s| &s.residual_indices);
+        let mut total = match sensitivities.first() {
+            Some(first) => HigherOrderDual::dimension_zeros_graded(
                 n,
-                p + a,
-                chart,
-                value,
+                first.dual.max_order,
+                first.dual.d3.grading().with_theta_count(p + r),
+                first.dual.d4.grading().with_theta_count(p + r),
+            ),
+            None => HigherOrderDual::dimension_zeros_graded(
+                n,
+                max_order,
+                Grading::dense(),
+                Grading::dense(),
+            ),
+        };
+        let mut sigma_duals: Vec<HigherOrderDual> = sigma
+            .iter()
+            .zip(&chart)
+            .enumerate()
+            .map(|(a, (&value, &chart))| {
+                let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
+                seed_residual_log_positive_through(
+                    n,
+                    p + a,
+                    chart,
+                    value,
+                    max_order,
+                    total.d3.grading(),
+                    total.d4.grading(),
+                    scale,
+                )
+            })
+            .collect();
+        // Issue #81 axis 3 phase 4b: a Subject-level residual-effect binding's `sigma_eff = sigma_base
+        // * exp(effect)` composition, applied to the already-seeded `sigma_base` dual. Since `effect`
+        // is an ordinary eta coordinate, `seed_residual_log_positive_through`'s identity chart
+        // `(1,0,0,0)` seeds it exactly (no chart transform); the third/fourth-order chain rule through
+        // `exp`/`multiply` then falls out of `HigherOrderDual`'s own generic dual-number arithmetic —
+        // no hand-derived tensor formula is needed here, unlike the second-order-only
+        // `conditional_nll_joint_gradient_hessian`.
+        for binding in model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.level == ResidualEffectLevel::Subject)
+        {
+            let a = model.endpoints[binding.endpoint].residual_range.start + binding.scale_index;
+            let effect_dual = seed_residual_log_positive_through(
+                n,
+                p + r + binding.effect_index,
+                (1.0, 0.0, 0.0, 0.0),
+                eta[binding.effect_index],
                 max_order,
                 total.d3.grading(),
                 total.d4.grading(),
-                scale,
-            )
-        })
-        .collect();
-    // Issue #81 axis 3 phase 4b: a Subject-level residual-effect binding's `sigma_eff = sigma_base
-    // * exp(effect)` composition, applied to the already-seeded `sigma_base` dual. Since `effect`
-    // is an ordinary eta coordinate, `seed_residual_log_positive_through`'s identity chart
-    // `(1,0,0,0)` seeds it exactly (no chart transform); the third/fourth-order chain rule through
-    // `exp`/`multiply` then falls out of `HigherOrderDual`'s own generic dual-number arithmetic —
-    // no hand-derived tensor formula is needed here, unlike the second-order-only
-    // `conditional_nll_joint_gradient_hessian`.
-    for binding in model
-        .residual_effect_bindings
-        .iter()
-        .filter(|b| b.level == ResidualEffectLevel::Subject)
-    {
-        let a = model.endpoints[binding.endpoint].residual_range.start + binding.scale_index;
-        let effect_dual = seed_residual_log_positive_through(
-            n,
-            p + r + binding.effect_index,
-            (1.0, 0.0, 0.0, 0.0),
-            eta[binding.effect_index],
-            max_order,
-            total.d3.grading(),
-            total.d4.grading(),
-            1.0,
-        );
-        sigma_duals[a] = sigma_duals[a]
-            .clone()
-            .multiply_owned(&effect_dual.exp_owned());
-    }
-    for sensitivity in &sensitivities {
-        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
-            continue;
+                1.0,
+            );
+            sigma_duals[a] = sigma_duals[a]
+                .clone()
+                .multiply_owned(&effect_dual.exp_owned());
         }
-        let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
-        let Some(local) = record_nll_dual(
-            &sensitivity.prediction,
-            &endpoint.residual,
-            &pred,
-            &sigma_duals[endpoint.residual_range.clone()],
-        )?
-        else {
-            continue;
-        };
-        total = total.add_owned(&local);
+        for sensitivity in sensitivities {
+            let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+            if hidden_markov::is_hidden_markov(&endpoint.residual) {
+                continue;
+            }
+            let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
+            let Some(local) = record_nll_dual(
+                &sensitivity.prediction,
+                &endpoint.residual,
+                &pred,
+                &sigma_duals[endpoint.residual_range.clone()],
+            )?
+            else {
+                continue;
+            };
+            total = total.add_owned(&local);
+        }
+        add_hidden_markov_dual(model, sensitivities, p, r, q, n, &sigma_duals, total)
     }
-    add_hidden_markov_dual(model, &sensitivities, p, r, q, n, &sigma_duals, total)
 }
 
 /// The exact matrix-free Laplace Hessian-vector-product jet (issue #129 research question 3):

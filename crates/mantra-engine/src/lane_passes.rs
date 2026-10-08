@@ -19,12 +19,14 @@ use crate::{
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
     reject_occasion_level_random_effects,
     simulate_subject_with_joint_derivatives_through_order_directed,
-    simulate_subject_with_joint_second_order_sensitivities, PredictionJointHigherOrderSensitivity,
-    PredictionJointSecondOrderSensitivity,
+    simulate_subject_with_joint_second_order_sensitivities, ConditionalJoint,
+    PredictionJointHigherOrderSensitivity, PredictionJointSecondOrderSensitivity,
 };
 use mantra_data::SubjectEvents;
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy};
-use mantra_types::Result;
+use mantra_model::{
+    ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual, RuntimePolicy,
+};
+use mantra_types::{MantraError, Result};
 use std::collections::BTreeMap;
 
 /// The lane counts a lane pass is instantiated for.
@@ -57,21 +59,26 @@ enum Work {
 }
 
 /// Every pass of `passes`, in that order: through `single`, the per-subject function, or, for
-/// passes that can share one, through a lane pass of `lanes` lanes run by `group`.
+/// passes that can share one, through a lane pass of `lanes` lanes run by `group`. Both are told
+/// which passes they compute, by index in `passes`.
 ///
 /// A lane pass reads the lowered columns of `subjects`, so it is used only inside a region over
 /// `subjects` ([`prepared::region`]) and for a subject that is one of them, under a kernel with a
 /// lane form, and where `guarded` says the per-subject function would go on to its kernel pass
 /// (a pass it rejects, or sends to another loop, is its to report). Any other pass, and a `lanes`
 /// that is not one of [`LANE_COUNTS`], is `single`'s. The tasks run on the enclosing region's
-/// threads.
+/// threads, and a lane pass carries fewer lanes than asked, down to a pass per subject, where
+/// the full count would leave one of them without a task
+/// ([`width_that_leaves_no_thread_idle`]); `group` is told the count it runs at.
 fn in_batches<Rows: Send>(
     subjects: &[SubjectEvents],
     passes: &[SubjectPass<'_>],
     lanes: usize,
     guarded: impl Fn(&SubjectPass<'_>) -> bool,
-    single: impl Fn(&SubjectPass<'_>) -> Result<Rows> + Sync + Send,
-    group: impl Fn(&StreamColumns, &[LaneSeat<'_>]) -> Vec<SeatPass<Rows>> + Sync + Send,
+    single: impl Fn(usize, &SubjectPass<'_>) -> Result<Rows> + Sync + Send,
+    group: impl Fn(usize, &StreamColumns, &[usize], &[LaneSeat<'_>]) -> Vec<SeatPass<Rows>>
+        + Sync
+        + Send,
 ) -> Batch<Rows> {
     let columns = LANE_COUNTS
         .contains(&lanes)
@@ -79,7 +86,9 @@ fn in_batches<Rows: Send>(
         .flatten();
     let Some(columns) = columns else {
         return Batch {
-            results: mantra_exec::map(mantra_exec::Axis::Subject, passes, single),
+            results: mantra_exec::map_indexed(mantra_exec::Axis::Subject, passes.len(), |index| {
+                single(index, &passes[index])
+            }),
             in_lanes: 0,
         };
     };
@@ -103,13 +112,25 @@ fn in_batches<Rows: Send>(
             None => work.push(Work::Single(index)),
         }
     }
+    let sharing: Vec<usize> = by_length.values().map(Vec::len).collect();
+    let width = width_that_leaves_no_thread_idle(
+        lanes,
+        work.len(),
+        &sharing,
+        mantra_exec::current_threads(),
+    );
     for seats in by_length.into_values() {
-        work.extend(seats.chunks(lanes).map(|seats| Work::Lanes(seats.to_vec())));
+        if width == 1 {
+            work.extend(seats.iter().map(|&(index, _)| Work::Single(index)));
+        } else {
+            work.extend(seats.chunks(width).map(|seats| Work::Lanes(seats.to_vec())));
+        }
     }
 
     let computed = mantra_exec::map(mantra_exec::Axis::Subject, &work, |work| match work {
-        Work::Single(index) => vec![(*index, single(&passes[*index]), false)],
+        Work::Single(index) => vec![(*index, single(*index, &passes[*index]), false)],
         Work::Lanes(seats) => {
+            let indices: Vec<usize> = seats.iter().map(|&(index, _)| index).collect();
             let seated: Vec<LaneSeat<'_>> = seats
                 .iter()
                 .map(|&(index, column)| LaneSeat {
@@ -119,10 +140,10 @@ fn in_batches<Rows: Send>(
                     column,
                 })
                 .collect();
-            seats
+            indices
                 .iter()
-                .zip(group(&columns, &seated))
-                .map(|(&(index, _), pass)| (index, pass.rows, pass.in_lane))
+                .zip(group(width, &columns, &indices, &seated))
+                .map(|(&index, pass)| (index, pass.rows, pass.in_lane))
                 .collect()
         }
     });
@@ -139,6 +160,34 @@ fn in_batches<Rows: Send>(
             .collect(),
         in_lanes,
     }
+}
+
+/// The lanes a lane pass of a batch carries: the most, up to the `lanes` asked for, that still
+/// gives every one of `threads` threads a task, and one (a pass per subject) where no lane count
+/// does. `single` passes are a task each and `sharing` holds how many passes share each record
+/// count, which a lane pass of `width` lanes takes `width` at a time.
+///
+/// A lane group is one task, so on a population small against the thread count lanes would take
+/// work off threads that are otherwise idle, and a thread is worth more than a lane.
+fn width_that_leaves_no_thread_idle(
+    lanes: usize,
+    single: usize,
+    sharing: &[usize],
+    threads: usize,
+) -> usize {
+    let tasks = |width: usize| {
+        single
+            + sharing
+                .iter()
+                .map(|passes| passes.div_ceil(width))
+                .sum::<usize>()
+    };
+    LANE_COUNTS
+        .into_iter()
+        .rev()
+        .filter(|&width| width <= lanes)
+        .find(|&width| tasks(width) >= threads)
+        .unwrap_or(1)
 }
 
 /// Whether the per-subject functions' shared guards pass `pass` on to a plain kernel pass.
@@ -176,7 +225,7 @@ pub fn joint_second_order_sensitivities(
                 "simulate_subject_with_joint_second_order_sensitivities",
             )
         },
-        |pass| {
+        |_, pass| {
             simulate_subject_with_joint_second_order_sensitivities(
                 pass.model,
                 pass.subject,
@@ -184,7 +233,7 @@ pub fn joint_second_order_sensitivities(
                 generic_ode_solver,
             )
         },
-        |columns, seats| {
+        |lanes, columns, _, seats| {
             let joint = SecondOrderSeeding::Joint;
             match lanes {
                 2 => one_compartment_in_lanes::<2>(columns, seats, joint),
@@ -216,55 +265,174 @@ pub fn joint_higher_order_sensitivities(
     lanes: usize,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Batch<Vec<PredictionJointHigherOrderSensitivity>> {
-    let single = |pass: &SubjectPass<'_>| {
-        simulate_subject_with_joint_derivatives_through_order_directed(
-            pass.model,
-            pass.subject,
-            pass.eta,
-            max_order,
-            policy,
-            fixed_direction,
-            generic_ode_solver,
-        )
-    };
     let seat = |seat: &LaneSeat<'_>| {
-        single(&SubjectPass {
-            model: seat.model,
-            subject: seat.subject,
-            eta: seat.eta,
-        })
+        per_subject_pass(seat, max_order, policy, fixed_direction, generic_ode_solver)
     };
     in_batches(
         subjects,
         passes,
         lanes,
         |pass| pass.model.iov_lumped.is_empty(),
-        single,
-        |columns, seats| match lanes {
-            2 => one_compartment_lanes::higher_order::<2>(
+        |_, pass| {
+            simulate_subject_with_joint_derivatives_through_order_directed(
+                pass.model,
+                pass.subject,
+                pass.eta,
+                max_order,
+                policy,
+                fixed_direction,
+                generic_ode_solver,
+            )
+        },
+        |lanes, columns, _, seats| {
+            higher_order_in_lanes(
+                lanes,
                 columns,
                 seats,
                 max_order,
                 policy,
                 fixed_direction,
                 seat,
-            ),
-            4 => one_compartment_lanes::higher_order::<4>(
-                columns,
-                seats,
+            )
+        },
+    )
+}
+
+/// The per-subject pass of one seat of a lane group: what a lane that cannot be computed in its
+/// lane pass is computed by.
+fn per_subject_pass(
+    seat: &LaneSeat<'_>,
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    simulate_subject_with_joint_derivatives_through_order_directed(
+        seat.model,
+        seat.subject,
+        seat.eta,
+        max_order,
+        policy,
+        fixed_direction,
+        generic_ode_solver,
+    )
+}
+
+/// One lane group's higher-order pass at `lanes` lanes, one of [`LANE_COUNTS`].
+fn higher_order_in_lanes(
+    lanes: usize,
+    columns: &StreamColumns,
+    seats: &[LaneSeat<'_>],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    per_subject: impl Fn(&LaneSeat<'_>) -> Result<Vec<PredictionJointHigherOrderSensitivity>>,
+) -> Vec<SeatPass<Vec<PredictionJointHigherOrderSensitivity>>> {
+    use one_compartment_lanes::higher_order;
+    match lanes {
+        2 => higher_order::<2>(
+            columns,
+            seats,
+            max_order,
+            policy,
+            fixed_direction,
+            per_subject,
+        ),
+        4 => higher_order::<4>(
+            columns,
+            seats,
+            max_order,
+            policy,
+            fixed_direction,
+            per_subject,
+        ),
+        _ => higher_order::<8>(
+            columns,
+            seats,
+            max_order,
+            policy,
+            fixed_direction,
+            per_subject,
+        ),
+    }
+}
+
+/// The lane count a runtime policy asks for: one where it asks for none, which takes every
+/// subject's pass on its own. A count no lane pass is instantiated for is an error and not a
+/// fall back, so a request is never quietly ignored.
+pub fn requested(policy: &RuntimePolicy) -> Result<usize> {
+    match policy.lanes {
+        None | Some(1) => Ok(1),
+        Some(lanes) if LANE_COUNTS.contains(&lanes) => Ok(lanes),
+        Some(lanes) => Err(MantraError::Validation(format!(
+            "runtime policy lanes must be 1, 2, 4 or 8, got {lanes}"
+        ))),
+    }
+}
+
+/// [`crate::conditional_nll_joint_derivatives`] of every pass of `passes`, bit for bit, each
+/// handed to `then` with its index in `passes` as soon as it is computed; the results are
+/// `then`'s, in the order asked. The kernel passes that can share a lane pass of `lanes` lanes
+/// run in one, and each subject's derivative is composed from its own lane's rows by the source
+/// the per-subject function composes with ([`ConditionalJoint`]).
+///
+/// `then` runs in the task that computed the derivative, so no more of them are alive at once
+/// than there are tasks running times `lanes`; a fourth-order derivative is large, and a caller
+/// that reduces each to what it keeps holds a population's worth of none.
+///
+/// `subjects` is the population the passes' subjects belong to; see [`in_batches`] for which
+/// passes a lane pass computes. A pass the per-subject function rejects, and a plan whose kernel
+/// pass runs on a shadow plan (a residual parameter read structurally, issue #97), are the
+/// per-subject function's.
+#[allow(clippy::too_many_arguments)]
+pub fn conditional_nll_joint_derivatives<Out: Send>(
+    subjects: &[SubjectEvents],
+    passes: &[SubjectPass<'_>],
+    max_order: u8,
+    policy: GradingPolicy,
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    then: impl Fn(usize, HigherOrderDual) -> Result<Out> + Sync + Send,
+) -> Batch<Out> {
+    let name = if max_order >= 4 {
+        "conditional_nll_joint_higher_order_derivatives"
+    } else {
+        "conditional_nll_joint_third_order_derivatives"
+    };
+    let seat =
+        |seat: &LaneSeat<'_>| per_subject_pass(seat, max_order, policy, None, generic_ode_solver);
+    in_batches(
+        subjects,
+        passes,
+        lanes,
+        |pass| {
+            reaches_the_kernel_pass(pass, name) && ConditionalJoint::runs_on_the_model(pass.model)
+        },
+        |index, pass| {
+            crate::conditional_nll_joint_derivatives(
+                pass.model,
+                pass.subject,
+                pass.eta,
                 max_order,
                 policy,
-                fixed_direction,
-                seat,
-            ),
-            _ => one_compartment_lanes::higher_order::<8>(
-                columns,
-                seats,
-                max_order,
-                policy,
-                fixed_direction,
-                seat,
-            ),
+                generic_ode_solver,
+            )
+            .and_then(|derivative| then(index, derivative))
+        },
+        |lanes, columns, indices, seats| {
+            higher_order_in_lanes(lanes, columns, seats, max_order, policy, None, seat)
+                .into_iter()
+                .zip(indices.iter().zip(seats))
+                .map(|(pass, (&index, seat))| SeatPass {
+                    rows: pass
+                        .rows
+                        .and_then(|rows| {
+                            ConditionalJoint::new(seat.model)?.compose(seat.eta, max_order, &rows)
+                        })
+                        .and_then(|derivative| then(index, derivative)),
+                    in_lane: pass.in_lane,
+                })
+                .collect()
         },
     )
 }
@@ -476,6 +644,82 @@ mod tests {
                 }
             }
         }
+
+        // The conditional objective's joint derivative composed from those passes, each handed
+        // on with the index of its own pass.
+        for (max_order, policy) in [(4, GradingPolicy::Hessian), (3, GradingPolicy::Gradient)] {
+            let single: Vec<String> = passes
+                .iter()
+                .map(|pass| {
+                    crate::conditional_nll_joint_derivatives(
+                        pass.model,
+                        pass.subject,
+                        pass.eta,
+                        max_order,
+                        policy,
+                        solver,
+                    )
+                    .map_or_else(|error| format!("error: {error}"), |dual| shown_dual(&dual))
+                })
+                .collect();
+            let distinct: BTreeSet<&String> = single.iter().collect();
+            assert!(distinct.len() > single.len() / 2, "{name}");
+            for (threads, lanes) in [(1, 2), (4, 4), (1, 8), (2, 1)] {
+                let batch = prepared::region(&population.subjects, Some(threads), || {
+                    conditional_nll_joint_derivatives(
+                        &population.subjects,
+                        &passes,
+                        max_order,
+                        policy,
+                        lanes,
+                        solver,
+                        |index, dual| Ok((index, shown_dual(&dual))),
+                    )
+                })
+                .unwrap();
+                assert_eq!(
+                    batch.in_lanes,
+                    if lanes == 1 { 0 } else { expected_in_lanes },
+                    "{name}: derivative of order {max_order}, {lanes} lanes"
+                );
+                for (subject, (batched, single)) in batch.results.iter().zip(&single).enumerate() {
+                    let batched = match batched {
+                        Ok((index, shown)) => {
+                            assert_eq!(*index, subject, "{name}");
+                            shown.clone()
+                        }
+                        Err(error) => format!("error: {error}"),
+                    };
+                    assert_eq!(
+                        &batched, single,
+                        "{name}: subject {subject}, derivative of order {max_order}, {lanes} lanes"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A carrier's shape and every stored entry.
+    fn shown_dual(dual: &HigherOrderDual) -> String {
+        let entries: Vec<u64> = std::iter::once(dual.value)
+            .chain(dual.d1.iter().copied())
+            .chain(dual.d2.as_flat_slice().iter().copied())
+            .chain(dual.d3.as_packed_slice().iter().copied())
+            .chain(dual.d4.as_packed_slice().iter().copied())
+            .map(|value| {
+                if value.is_nan() {
+                    f64::NAN.to_bits()
+                } else {
+                    value.to_bits()
+                }
+            })
+            .collect();
+        format!(
+            "order {} {:?} {:?} {entries:?}",
+            dual.max_order,
+            dual.d3.grading(),
+            dual.d4.grading()
+        )
     }
 
     /// A fourth-order row: its prediction, its carrier's shape and every stored entry.
@@ -484,29 +728,7 @@ mod tests {
             Err(error) => vec![format!("error: {error}")],
             Ok(rows) => rows
                 .iter()
-                .map(|row| {
-                    let dual = &row.dual;
-                    let entries: Vec<u64> = std::iter::once(dual.value)
-                        .chain(dual.d1.iter().copied())
-                        .chain(dual.d2.as_flat_slice().iter().copied())
-                        .chain(dual.d3.as_packed_slice().iter().copied())
-                        .chain(dual.d4.as_packed_slice().iter().copied())
-                        .map(|value| {
-                            if value.is_nan() {
-                                f64::NAN.to_bits()
-                            } else {
-                                value.to_bits()
-                            }
-                        })
-                        .collect();
-                    format!(
-                        "{:?} order {} {:?} {:?} {entries:?}",
-                        row.prediction,
-                        dual.max_order,
-                        dual.d3.grading(),
-                        dual.d4.grading()
-                    )
-                })
+                .map(|row| format!("{:?} {}", row.prediction, shown_dual(&row.dual)))
                 .collect(),
         }
     }
@@ -557,5 +779,77 @@ mod tests {
             "fixtures/mammillary_k0ka.events.json"
         );
         check("a kernel without a lane form", &plan, &population, 0);
+    }
+
+    #[test]
+    fn a_lane_pass_carries_no_more_lanes_than_leave_every_thread_a_task() {
+        // (lanes asked, passes on their own, passes sharing each record count, threads) -> lanes.
+        for (lanes, single, sharing, threads, expected) in [
+            // One thread always has a task, so it gets what was asked.
+            (8, 0, &[8][..], 1, 8),
+            (2, 0, &[8], 1, 2),
+            // Eight passes on four threads: two lanes make four tasks, four lanes only two.
+            (8, 0, &[8], 4, 2),
+            (8, 0, &[8], 5, 1),
+            (8, 0, &[8], 8, 1),
+            // Never more than asked, however many passes there are.
+            (4, 0, &[300], 8, 4),
+            (8, 0, &[300], 8, 8),
+            (8, 0, &[60], 8, 8),
+            (8, 0, &[48], 8, 4),
+            // Record counts do not share a pass, and a pass on its own is a task.
+            (8, 0, &[3, 3, 3], 3, 8),
+            (8, 0, &[3, 3, 3], 4, 2),
+            (8, 6, &[8], 8, 4),
+            (8, 0, &[], 8, 1),
+        ] {
+            assert_eq!(
+                width_that_leaves_no_thread_idle(lanes, single, sharing, threads),
+                expected,
+                "{lanes} lanes, {single} single, {sharing:?}, {threads} threads"
+            );
+        }
+
+        // In a batch: eight subjects of one record count on eight threads are eight tasks, on
+        // four threads four lane passes of two, and the passes are the same either way.
+        let (plan, population) = fixture!(
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json"
+        );
+        assert_eq!(population.subjects.len(), 8);
+        let solver = GenericOdeSolverPolicy::default();
+        let (plans, etas) = bound(&plan, &population);
+        let passes: Vec<SubjectPass<'_>> = population
+            .subjects
+            .iter()
+            .zip(&plans)
+            .zip(&etas)
+            .map(|((subject, model), eta)| SubjectPass {
+                model,
+                subject,
+                eta,
+            })
+            .collect();
+        let batch = |threads: usize| {
+            prepared::region(&population.subjects, Some(threads), || {
+                joint_higher_order_sensitivities(
+                    &population.subjects,
+                    &passes,
+                    4,
+                    GradingPolicy::Hessian,
+                    None,
+                    8,
+                    solver,
+                )
+            })
+            .unwrap()
+        };
+        let (one, four, eight) = (batch(1), batch(4), batch(8));
+        assert_eq!((one.in_lanes, four.in_lanes, eight.in_lanes), (8, 8, 0));
+        for ((one, four), eight) in one.results.iter().zip(&four.results).zip(&eight.results) {
+            assert!(one.is_ok());
+            assert_eq!(shown_higher(one), shown_higher(four));
+            assert_eq!(shown_higher(one), shown_higher(eight));
+        }
     }
 }

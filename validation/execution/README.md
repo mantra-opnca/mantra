@@ -10,7 +10,7 @@ adds no GPU code and makes no accelerator claim.
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
-| 3 | Lane kernels for the closed-form families | in progress, sections 8 and 10: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fixed-width carriers and the fourth-order carrier have a lane form, and the `one_compartment_linear` second-order and fourth-order passes run several subjects in lanes, bit for bit, behind population-level functions no caller uses yet (the fourth-order pass is 2.4x faster at four lanes on the 300-subject study). The callers, the other families and a runtime switch are not built |
+| 3 | Lane kernels for the closed-form families | in progress, sections 8 and 10: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fixed-width carriers and the fourth-order carrier have a lane form, the `one_compartment_linear` second-order and fourth-order passes run several subjects in lanes, bit for bit (the fourth-order pass is 2.4x faster at four lanes on the 300-subject study), and the Laplace closure takes its passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). The other families, the other passes at a mode and lanes of one subject are not built |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
 | 6 | Relaxed numerical mode | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `1604c934ad`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `735204f2dd`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1907,17 +1907,165 @@ How to read it:
   operation. An inference, not a measurement: the fourth-order carrier's cost is largely walking
   index plans and allocating its tensors, which a lane carrier does once for all its lanes, and
   that would also explain why the gain keeps growing past two lanes.
-- **These are times of the pass alone.** No fit calls it yet (below), so no fit is faster.
+- **These are times of the pass alone.** What they do to a fit is the next table.
+
+### A fit with its passes in lanes
+
+The Laplace closure, which a default fit takes its gradient and Hessian from, spends its time in
+one fourth-order pass per subject, taken at that subject's conditional mode. To take those passes
+in lanes it has to find every subject's mode before any pass is taken, so the closure of a
+subject is now written as three parts:
+
+1. **up to the mode** (`laplace_at_mode`): bind the subject's covariates, search its mode, form
+   the conditional blocks there;
+2. **the joint derivative** of the conditional objective at that mode, which is the kernel pass
+   and the likelihood composed on it record by record;
+3. **the assembly** (`laplace_closure_at_mode`) of the closure from the two.
+
+`subject_axis::map_subjects_around_joint_passes` runs a task written that way, and how is the
+runtime policy's:
+
+- **No lanes asked for** (the default): each subject runs its three parts in turn as one task,
+  which is the closure that ran before, part by part.
+- **Lanes asked for** (`RuntimePolicy.lanes`, `mantra fit --lanes N`): every subject runs part
+  1; `lane_passes::conditional_nll_joint_derivatives` takes every subject's part 2, the kernel
+  passes of subjects with one record count in lanes; and each subject's part 3 runs in the task
+  that computed its derivative, as soon as it has it.
+- **Threads come before lanes.** A lane pass is one task, so on a population small against the
+  thread count the lanes asked for would take work off threads that then have none. A batch
+  therefore carries the most lanes, up to the count asked for, that still leaves every thread a
+  task (`lane_passes::width_that_leaves_no_thread_idle`), and takes a pass per subject where no
+  lane count does. Like every other choice here it changes no result, and the count of passes in
+  lanes says what it came to.
+
+Each part computes what it computes either way, so the closure is the same bits. Three things
+that could have differed, and why they do not:
+
+- **A failure is the same failure.** A subject fails with the error of the first of its own
+  parts to fail, and without capture a call aborts with the error of the first failing subject
+  in population order, whichever part failed and however the work was ordered. With lanes that
+  costs the work of the subjects after it, which a per-subject run does not always do.
+- **The derivative is composed by one source.** The per-subject function is now a check, a
+  kernel pass and a composition (`ConditionalJoint`), and the lane path uses the check and the
+  composition around its own pass.
+- **Memory does not grow with the population's fourth-order derivatives.** A fourth-order
+  derivative is the large object here. Part 3 reduces each to its subject's closure inside the
+  task that computed it, so no more of them are alive at once than tasks running times the lane
+  count. What is held for every subject at once is what part 1 leaves: a mode, a bound plan
+  (which shares the compiled plan, section 7) and the conditional blocks.
+
+**A request is a runtime policy and is never silent.** `lanes` sits beside the thread count: it
+is not part of a model, it is omitted from a serialized policy that asks for none, and it
+changes no result. A count with no lane pass (anything but 1, 2, 4 or 8) is an error at the
+start of a fit, whether or not that fit has a pass to offer. A fit that asked for lanes writes a
+`lanes` entry in its result with the count it asked for, the kernel passes its iterations
+offered to lane passes and how many a lane pass computed; each iteration's `evaluations` carries
+its own two counts. A fit that asked for none writes neither, so its result is byte for byte
+what it was.
+
+One more row joins the table of what the per-subject function computes instead: a plan that
+reads a residual parameter structurally (a `sigma` leaf, issue #97) takes its kernel pass on a
+shadow plan built for that call, and stays per subject.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| The batched derivative is each subject's own, to fourth order and to third, at every lane and thread count, handed on with the index of its own pass | `mantra-engine`: `a_batch_returns_each_subjects_own_pass_whatever_the_lanes_and_threads` | the four populations of the pass test, with the count of passes in lanes asserted; the subjects' derivatives are shown to differ |
+| A task in three parts gives each subject what the parts give it in turn, with or without lanes, and fails as one task: an earlier subject failing in its last part is the call's error over a later one failing in its first | `mantra-information`: `a_task_in_three_parts_is_one_task_with_or_without_lanes` | no two subjects share a value; a version that handed a subject its neighbour's held state, one that aborted on the first failure of part 1, and one that composed a seat from its neighbour's rows each fail it |
+| The population closure is the same bits at 1, 2, 4 and 8 lanes and 1 and 4 threads: eight subjects, 60 with a covariate each, a kernel with no lane form, a plan with an `omega` read (folded after the pass), a plan with a `sigma` read (per subject), to fourth order and to third | `mantra-information`: `the_closure_is_the_same_bits_with_its_passes_in_lanes` | the passes offered and taken in lanes are asserted for each (all, all, none, all, none), so a comparison of the per-subject path with itself would fail; the same three wrong versions fail it |
+| A subject that cannot be evaluated fails the closure the same way with lanes, aborting or captured, and so does a population in which every subject fails | `mantra-information`: `a_failing_subject_fails_the_same_way_with_lanes` | the failing subject is shown not to be offered to lanes |
+| A lane pass carries the most lanes that leave every thread a task: the count for thirteen cases of lanes asked, passes sharing a record count, passes on their own and threads; and eight subjects of one record count asked for eight lanes are one lane pass on one thread, four of two lanes on four and a pass each on eight, with the same rows each time | `mantra-engine`: `a_lane_pass_carries_no_more_lanes_than_leave_every_thread_a_task` | with the rule removed the test fails, and so does the failing-subject test above, which expects two passes offered on four threads to be taken one each |
+| A fit with lanes is the fit without, in everything it writes but its record of lane use, under the exact and the adaptive curvature; a fit that takes no closure reports that it offered no pass; a fit that asks for none writes nothing about lanes | `mantra-fit`: `a_fit_with_lanes_is_the_fit_without_and_reports_its_lane_use` | the record is asserted (every closure offers every subject, all in lanes); a count of 3 is refused by both optimizers |
+
+<!-- generated:lane-fits:begin -->
+`mantra fit` of a dirty working tree on `735204f2dd`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
+
+| Fit | Bound per subject | Threads | Passes in lanes | No lanes (s) | 2 lanes (s) | Against no lanes | 4 lanes (s) | Against no lanes | 8 lanes (s) | Against no lanes | Output |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.090 | 0.086 | 1.04x | 0.083 | 1.07x | 0.081 | 1.10x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.042 | 0.045 | 0.95x | 0.044 | 0.96x | 0.043 | 0.98x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.104 | 0.098 | 1.06x | 0.095 | 1.09x | 0.095 | 1.09x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.047 | 0.049 | 0.96x | 0.049 | 0.97x | 0.048 | 0.98x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.247 | 0.245 | 1.01x | 0.245 | 1.01x | 0.245 | 1.01x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.092 | 0.095 | 0.98x | 0.095 | 0.98x | 0.095 | 0.98x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.245 | 0.246 | 1.00x | 0.244 | 1.00x | 0.245 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.080 | 0.082 | 0.98x | 0.082 | 0.97x | 0.081 | 0.98x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.041 | 1.06x | 0.039 | 1.10x | 0.039 | 1.12x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.026 | 0.026 | 0.99x | 0.027 | 0.98x | 0.026 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.115 | 0.105 | 1.09x | 0.100 | 1.15x | 0.099 | 1.16x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.040 | 0.041 | 0.98x | 0.042 | 0.95x | 0.043 | 0.94x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0 of 128 | 0.404 | 0.405 | 1.00x | 0.404 | 1.00x | 0.404 | 1.00x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0 of 128 | 0.108 | 0.109 | 0.99x | 0.110 | 0.98x | 0.109 | 0.99x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 0 of 144 | 1.947 | 1.941 | 1.00x | 1.936 | 1.01x | 1.940 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0 of 144 | 0.324 | 0.327 | 0.99x | 0.324 | 1.00x | 0.328 | 0.99x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.187 | 4.416 | 1.40x | 3.814 | 1.62x | 3.660 | 1.69x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.052 | 0.826 | 1.27x | 0.711 | 1.48x | 0.683 | 1.54x | identical |
+<!-- generated:lane-fits:end -->
+
+![Fits with their kernel passes in lanes against the same fits without](assets/execution_lane_fits.svg)
+
+<!-- generated:lane-fits-bar:begin -->
+The bar set at gate G0 for making a lane kernel the default is 1.25x at one thread on two workloads with none below 0.95x. Every fit above:
+
+| Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 9 | 1 | 1.00x | 1.40x | 0.95x | 1 |
+| 4 | 9 | 1 | 1.00x | 1.62x | 0.95x | 0 |
+| 8 | 9 | 1 | 1.00x | 1.69x | 0.94x | 1 |
+
+The 9 rows whose passes a lane pass computed:
+
+| Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 5 | 1 | 1.04x | 1.40x | 0.95x | 1 |
+| 4 | 5 | 1 | 1.07x | 1.62x | 0.95x | 0 |
+| 8 | 5 | 1 | 1.09x | 1.69x | 0.94x | 1 |
+<!-- generated:lane-fits-bar:end -->
+
+How to read it:
+
+- **Every fit writes what it wrote without lanes.** All 54 fits with lanes (18 rows, three lane
+  counts) are identical to the fit beside them in everything but the record of lane use, and
+  the fit that asks for none writes no such record.
+- **The fit of the large study gains what its share of the pass allows.** With 300 subjects,
+  one thread: 6.19 s without lanes, 4.42 s with two (1.40x), 3.81 s with four (1.62x), 3.66 s
+  with eight (1.69x). On eight threads: 1.05 s to 0.83 s, 0.71 s and 0.68 s (1.27x, 1.48x,
+  1.54x). That is less than the 1.78x to 2.62x of the pass alone above, as it must be: the mode
+  searches and the assembly around the pass are per subject as before.
+- **Small fits gain a few percent on one thread and lose a few on eight.** Where a lane pass
+  computes the passes, a fit of 8 to 60 subjects is 1.04x to 1.16x on one thread; these runs
+  are 40 to 115 ms of wall time, process start and loading included. On eight threads the same
+  fits are 0.94x to 0.98x, a loss of 1 to 3 ms.
+- **A request costs about the same where it reaches no pass.** The four fits whose kernel or
+  covariate binding has no lane form (`0 of ...`) are 1.00x to 1.01x on one thread and 0.97x to
+  1.00x on eight. So the loss on eight threads is not the lanes'; it comes with the request.
+  What a request changes for every fit is the shape of a closure: it enters the pool twice
+  (every mode, then every pass and assembly) where the per-subject closure enters it once, and
+  a subject's assembly may run on another thread than its mode search did. These fits take 7 to
+  14 closures each (passes offered over subjects), so the loss is 0.1 to 0.3 ms per closure.
+  *Which of the two it is has not been measured.* A closure that formed its lane groups first
+  and ran the three parts of a group in one task would change both; it is not built.
+- **Eight subjects on eight threads take no pass in lanes**, by the rule above, and that fit is
+  0.98x to 1.00x. Measured before the rule was written (not in this report), the same row was
+  0.90x, 0.77x and 0.60x at two, four and eight lanes: eight lanes made the eight passes one
+  task and left seven threads without one.
+- **Against the bar.** One fit clears 1.25x on one thread, at every lane count; the bar asks
+  for two workloads. One row is under 0.95x at two lanes (the 60-subject numeric covariate fit
+  on eight threads, 0.947x, printed as 0.95x), none at four, one at eight (48 subjects on eight
+  threads, 0.94x). On this table the bar is not met, and the table is not yet the one to decide
+  it on: it holds a single fit large enough for the pass to be most of the work. A second large
+  workload has to be measured before the gate.
 
 ### What this is not yet
 
-- **No caller, no switch.** The lane passes are reached only through the population-level
-  functions, by the tests and the measurement above. The closure that spends its time in the
-  fourth-order pass calls it per subject, inside the work it does for that subject; using a lane
-  pass means finding every subject's mode first and then taking the passes together. That, a
-  runtime policy to ask for lanes and its record in a report's provenance are the next step.
+- **Lanes are opt-in, and one operation takes them.** The Laplace closure is the only caller
+  (a default fit, and whatever else takes its gradient or Hessian from that closure), and
+  `mantra fit` the only command with the flag. Making lanes the default is a decision for the
+  gate that closes this stage, not taken here.
+- **The other passes at a mode are per subject**: the adjoint gradient's third-order pass, the
+  Hessian-vector operator's, the quadrature and mixture closures', the occasion and group
+  closures'. Each is a task that could be written in the same three parts.
 - **Only the pass is in lanes.** What follows it per record (the likelihood composed on the
-  fourth-order carrier) is per subject as before.
+  fourth-order carrier) is per subject as before, and so is the mode search.
 - **One kernel.** The other closed-form families have no lane step.
 - **Lanes of one subject at several random effects** (quadrature nodes, mixture classes) use the
   same carriers and step and are not built.
@@ -1938,5 +2086,6 @@ just execution-added-code <commit-before>            # section 8: fits a step do
 just execution-stream-lowerings                      # section 9: stream lowerings per fit family
 just execution-prepared-memory <commit-before>       # section 9: peak heap with the streams kept
 just execution-lane-pass                             # section 10: a pass in lanes against per subject
+just execution-lane-fits                             # section 10: fits with and without lanes
 just validation                                      # the shape census, checks, tables and plots
 ```

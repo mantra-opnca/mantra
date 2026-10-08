@@ -23143,6 +23143,14 @@ pub struct RuntimePolicy {
     pub eta_predictor: EtaPredictorMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub num_threads: Option<usize>,
+    /// How many subjects one kernel pass may carry, one per lane (issue #17): 2, 4 or 8, or
+    /// unset (or 1) for a pass per subject. Like the thread count it never changes a result,
+    /// only how it is computed; a pass that has no lane form is taken per subject, a pass
+    /// carries fewer lanes where the full count would leave a thread without a task, and a fit
+    /// reports how many passes were in lanes. Any other count is an error in a fit and in every
+    /// operation that takes passes in lanes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lanes: Option<usize>,
     #[serde(default)]
     pub capture_subject_failures: bool,
     #[serde(default = "default_retry_captured_subjects")]
@@ -23193,6 +23201,7 @@ impl Default for RuntimePolicy {
             laplace_gradient_backend: LaplaceGradientBackend::default(),
             eta_predictor: EtaPredictorMode::default(),
             num_threads: None,
+            lanes: None,
             capture_subject_failures: false,
             retry_captured_subjects: default_retry_captured_subjects(),
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::default(),
@@ -29088,6 +29097,7 @@ got {a1}"
             laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
             eta_predictor: EtaPredictorMode::Off,
             num_threads: Some(4),
+            lanes: Some(4),
             capture_subject_failures: true,
             retry_captured_subjects: false,
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::ShrinkToPriorMean,

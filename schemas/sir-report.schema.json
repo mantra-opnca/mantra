@@ -1058,6 +1058,15 @@
           "format": "double",
           "type": "number"
         },
+        "lanes": {
+          "description": "How many subjects one kernel pass may carry, one per lane (issue #17): 2, 4 or 8, or\nunset (or 1) for a pass per subject. Like the thread count it never changes a result,\nonly how it is computed; a pass that has no lane form is taken per subject, a pass\ncarries fewer lanes where the full count would leave a thread without a task, and a fit\nreports how many passes were in lanes. Any other count is an error in a fit and in every\noperation that takes passes in lanes.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "laplace_gradient_backend": {
           "$ref": "#/$defs/LaplaceGradientBackend",
           "default": "auto"

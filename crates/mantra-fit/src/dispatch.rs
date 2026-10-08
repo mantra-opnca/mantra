@@ -98,6 +98,9 @@ pub fn fit_with_optimizer(
         ..policy.clone()
     };
     let policy = &resolved_policy;
+    // A lane count with no lane pass is refused here, whether or not this optimizer has a pass
+    // to offer.
+    let lanes = mantra_engine::lane_passes::requested(policy)?;
     validate_eta_predictor_policy(optimizer, policy)?;
     validate_rtr_curvature_policy(optimizer, initial, policy)?;
     config
@@ -135,6 +138,7 @@ pub fn fit_with_optimizer(
         mantra_engine::eval_counts::reset();
         run_optimizer().map(|mut fit| {
             fit.laplace_gradient_backend = Some(resolved_backend);
+            fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
             fit
         })
     };

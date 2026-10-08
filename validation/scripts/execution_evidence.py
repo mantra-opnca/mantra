@@ -56,6 +56,8 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_lane_pass.json             `just execution-lane-pass` (the joint second-order and
                                        fourth-order passes of a population through the per-subject
                                        function and through lane passes of 2, 4 and 8 lanes)
+  execution_lane_fits.json             `just execution-lane-fits` (fits with no lanes and with
+                                       `--lanes` 2, 4 and 8, outputs compared)
   execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
                                        change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -875,6 +877,119 @@ def lane_pass_block(report, assets):
     ])
 
 
+# What the user set at gate G0 for making a lane kernel the default (the decision is theirs, at
+# gate G3; the block only lays the measurement against it).
+PROMOTION_GAIN = 1.25
+PROMOTION_FLOOR = 0.95
+
+
+def lane_fits_block(report, assets):
+    """Fits with their passes in lanes against the same fits without, and the promotion bar."""
+    if report is None:
+        missing = NOT_MEASURED.format(recipe="just execution-lane-fits")
+        return missing, missing
+    rows = report["rows"]
+    lane_counts = [cell["lanes"] for cell in rows[0]["lanes"]]
+    for row in rows:
+        label = f"`{row['case']}` at {row['threads']} threads"
+        if not row["per_subject_reports_no_lanes"]:
+            fail(f"{label}: the fit that asked for no lanes reports lane use")
+        for cell in row["lanes"]:
+            if not cell["output_identical"]:
+                fail(f"{label} with {cell['lanes']} lanes does not write the fit without lanes")
+            if cell["passes_in_lanes"] > cell["passes_offered"]:
+                fail(f"{label} with {cell['lanes']} lanes took more passes in lanes than it "
+                     "offered")
+    ratio = lambda row, cell: row["per_subject_s"] / cell["time_s"]
+
+    def in_lanes(row):
+        offered = {cell["passes_offered"] for cell in row["lanes"]}
+        if len(offered) != 1:
+            fail(f"`{row['case']}` at {row['threads']} threads offers a different number of "
+                 "passes at different lane counts")
+        taken = [f"{cell['passes_in_lanes']:,}" for cell in row["lanes"]]
+        return f"{taken[0] if len(set(taken)) == 1 else ' / '.join(taken)} of {offered.pop():,}"
+
+    reaches = lambda row: any(cell["passes_in_lanes"] for cell in row["lanes"])
+    body = table(
+        ["Fit", "Bound per subject", "Threads", "Passes in lanes", "No lanes (s)"]
+        + [cell for lanes in lane_counts for cell in (f"{lanes} lanes (s)", "Against no lanes")]
+        + ["Output"],
+        ["---", "---", "---:", "---:", "---:"] + ["---:", "---:"] * len(lane_counts) + ["---"],
+        [[row["case"], row["binds"], row["threads"], in_lanes(row), f"{row['per_subject_s']:.3f}"]
+         + [text for cell in row["lanes"]
+            for text in (f"{cell['time_s']:.3f}", f"{ratio(row, cell):.2f}x")]
+         + ["identical"] for row in rows])
+
+    # The bar, by lane count: over every fit, and over the fits a lane pass reaches.
+    def against_the_bar(selected):
+        lines = []
+        for position, lanes in enumerate(lane_counts):
+            one_thread = [ratio(row, row["lanes"][position]) for row in selected
+                          if row["threads"] == 1]
+            every = [ratio(row, row["lanes"][position]) for row in selected]
+            lines.append([lanes, len(one_thread),
+                          sum(value >= PROMOTION_GAIN for value in one_thread),
+                          f"{min(one_thread):.2f}x", f"{max(one_thread):.2f}x",
+                          f"{min(every):.2f}x",
+                          sum(value < PROMOTION_FLOOR for value in every)])
+        return lines
+    reached = [row for row in rows if reaches(row)]
+    bar_columns = ["Lanes", "Fits at one thread", f"At or above {PROMOTION_GAIN}x",
+                   "Lowest at one thread", "Highest at one thread", "Lowest at any thread count",
+                   f"Rows below {PROMOTION_FLOOR}x"]
+    bar = "\n".join([
+        f"The bar set at gate G0 for making a lane kernel the default is {PROMOTION_GAIN}x at one "
+        f"thread on two workloads with none below {PROMOTION_FLOOR}x. Every fit above:",
+        "",
+        table(bar_columns, ["---:"] * len(bar_columns), against_the_bar(rows)),
+        "",
+        f"The {len(reached)} rows whose passes a lane pass computed:",
+        "",
+        table(bar_columns, ["---:"] * len(bar_columns), against_the_bar(reached)),
+    ])
+
+    use_style()
+    figure, axis = plt.subplots(figsize=(9.2, 0.34 * len(rows) + 1.6))
+    labels = [f"{row['case']}, {row['threads']} thread{'s' if row['threads'] > 1 else ''}"
+              for row in rows]
+    positions = list(range(len(rows)))[::-1]
+    axis.axvline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
+    axis.axvline(PROMOTION_GAIN, color=style.TEXT_LIGHT, linestyle=":", linewidth=1)
+    axis.axvline(PROMOTION_FLOOR, color=style.TEXT_LIGHT, linestyle=":", linewidth=1)
+    for position, lanes in enumerate(lane_counts):
+        axis.scatter([ratio(row, row["lanes"][position]) for row in rows], positions,
+                     color=style.SERIES[position], label=f"{lanes} lanes", zorder=3, s=26)
+    for y, row in zip(positions, rows):
+        if not reaches(row):
+            axis.text(max(ratio(row, cell) for cell in row["lanes"]) + 0.02, y,
+                      "no pass in lanes", va="center", ha="left", fontsize=7,
+                      color=style.TEXT_LIGHT)
+    axis.set_yticks(positions)
+    axis.set_yticklabels(labels, fontsize=8)
+    axis.set_xlabel(f"Wall time without lanes / with (dotted: {PROMOTION_FLOOR}x and "
+                    f"{PROMOTION_GAIN}x)")
+    axis.set_title("Fits with their kernel passes in lanes, by fit and thread count")
+    axis.legend(loc="upper right", fontsize=8)
+    axis.grid(True, axis="x")
+    figure.tight_layout()
+    save(figure, assets / "execution_lane_fits.svg", tight=True)
+    plt.close(figure)
+
+    head = "HEAD" if not report["working_tree_dirty"] else "a dirty working tree on"
+    return "\n".join([
+        f"`mantra fit` of {head} `{report['head'][:10]}`, {report['logical_cores']} logical "
+        "cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within "
+        "a repetition, each cell the median wall time of the release CLI (raw samples in the "
+        "report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its "
+        "iterations offered to lane passes and how many a lane pass computed (one number where "
+        "it is the same at every lane count, else one per lane count). `Output` compares "
+        "everything the fit writes except that record.",
+        "",
+        body,
+    ]), bar
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -1029,6 +1144,8 @@ def main():
         title="The fourth-order carrier from the shared source: wall time against the commit before",
         recipe="just execution-step-timing <rev> lane_carrier")
     blocks["lane-pass"] = lane_pass_block(load(reports, "execution_lane_pass.json"), assets)
+    blocks["lane-fits"], blocks["lane-fits-bar"] = lane_fits_block(
+        load(reports, "execution_lane_fits.json"), assets)
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,

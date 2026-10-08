@@ -45,6 +45,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::omega_cell_fold::OmegaCellFold;
+use crate::subject_axis::{AtJointPass, JointPass};
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{
     add_matrix, factorization_status, zero_matrix, InformationDecomposition, InformationKind,
@@ -1608,15 +1609,132 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
-    // Issue #97, stage 3: an `omega` leaf read makes the prediction a function of the covariance.
-    // The closure below takes Omega to enter only through the eta prior, so each read cell is
-    // differentiated as an ordinary fixed coordinate and the result is folded onto the covariance
-    // chart (see `omega_cell_fold`).
-    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
-        return laplace_closure_without_omega_reads(model, subject, policy, precomputed, cache);
+    let held = laplace_at_mode(model, subject, policy, precomputed, cache)?;
+    let pass = laplace_joint_pass(policy);
+    let higher = mantra_engine::conditional_nll_joint_derivatives(
+        held.plan(),
+        subject,
+        held.eta(),
+        pass.max_order,
+        pass.grading,
+        policy.generic_ode_solver,
+    )?;
+    laplace_closure_at_mode(&held, policy, precomputed, &higher)
+}
+
+/// One subject of the Laplace closure with its conditional mode found: everything the closure
+/// computes before the joint higher-order derivative of the conditional objective at that mode.
+///
+/// The closure is [`laplace_at_mode`], that derivative, then [`laplace_closure_at_mode`]. It is
+/// written in those parts so that a population can take every subject's derivative together
+/// (`subject_axis::map_subjects_around_joint_passes`).
+pub(crate) struct LaplaceAtMode<'a> {
+    model: &'a ExecutableModelPlan,
+    /// Issue #97, stage 3: an `omega` leaf read makes the prediction a function of the
+    /// covariance. The closure takes Omega to enter only through the eta prior, so each read cell
+    /// is differentiated as an ordinary fixed coordinate and the result is folded onto the
+    /// covariance chart (see `omega_cell_fold`).
+    fold: Option<OmegaCellFold>,
+    /// The plan with this subject's declared covariate and categorical covariate values bound, if
+    /// the model reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219).
+    bound: Option<ExecutableModelPlan>,
+    base: SubjectImplicitFunctionTheoremClosure,
+    h_inverse: Vec<Vec<f64>>,
+}
+
+impl AtJointPass for LaplaceAtMode<'_> {
+    fn plan(&self) -> &ExecutableModelPlan {
+        self.bound
+            .as_ref()
+            .or(self.fold.as_ref().map(|fold| &fold.plan))
+            .unwrap_or(self.model)
+    }
+
+    fn eta(&self) -> &[f64] {
+        &self.base.eta_hat
+    }
+}
+
+/// The derivative the Laplace closure takes at a subject's mode.
+///
+/// Issue #256 gate A: `rtr`'s adaptive phase asks for the Hessian without `0.5 d2 log|H_i|`. Its
+/// gradient is unchanged and reads only `d3` slots with at most one theta index, so the narrow
+/// Gradient-graded third-order jet is enough and the `d4` jet and `d2_eta_hat` (theta-degree 2
+/// slots) are not built.
+pub(crate) fn laplace_joint_pass(policy: &RuntimePolicy) -> JointPass {
+    if policy.logdet_hessian == LogDetHessianModel::Exact {
+        JointPass {
+            max_order: 4,
+            grading: GradingPolicy::Hessian,
+        }
+    } else {
+        JointPass {
+            max_order: 3,
+            grading: GradingPolicy::Gradient,
+        }
+    }
+}
+
+pub(crate) fn laplace_at_mode<'a>(
+    model: &'a ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<LaplaceAtMode<'a>> {
+    let fold = OmegaCellFold::new(model, precomputed)?;
+    let unfolded = fold.as_ref().map_or(model, |fold| &fold.plan);
+    // Issue #199: defense in depth, matching the adjoint gradient's identical guard — every
+    // caller reaching this function today builds `precomputed` via `for_omega`, which already
+    // rejects held-zero Omega, but the joint higher-order derivative taken at the mode has no way
+    // to know that on its own.
+    unfolded.reject_held_zero_omega(
+        "subject_laplace_implicit_function_theorem_closure_with_precomputed_cached",
+    )?;
+    // Binding is a provable no-op (no clone, the same plan) for every model that reads no
+    // covariate. `fixed_parameter_ids`/`residual_parameter_ids()`/Omega precomputation are all
+    // unaffected by binding (it only sets `resolved_covariates`/rewrites
+    // `individual_parameter_definitions`), so binding here is safe regardless of how deep this
+    // closure's own call tree goes.
+    let bound = mantra_engine::covariates::bind_subject_covariates(unfolded, subject)?;
+    let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
+        bound.as_ref().unwrap_or(unfolded),
+        subject,
+        policy,
+        precomputed,
+        cache,
+    )?;
+    let q = base.eta_hat.len();
+    let mut h_inverse = vec![vec![0.0; q]; q];
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&base.h_lower, &basis)?;
+        for (row, value) in column.into_iter().enumerate() {
+            h_inverse[row][a] = value;
+        }
+    }
+    Ok(LaplaceAtMode {
+        model,
+        fold,
+        bound,
+        base,
+        h_inverse,
+    })
+}
+
+/// The Laplace closure of a subject from [`laplace_at_mode`] and `higher`, the joint derivative
+/// [`laplace_joint_pass`] names of the conditional objective at that mode.
+pub(crate) fn laplace_closure_at_mode(
+    held: &LaplaceAtMode<'_>,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    higher: &HigherOrderDual,
+) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
+    let inner = laplace_closure_without_omega_reads(held, policy, precomputed, higher)?;
+    let Some(fold) = &held.fold else {
+        return Ok(inner);
     };
-    let inner =
-        laplace_closure_without_omega_reads(&fold.plan, subject, policy, precomputed, cache)?;
     Ok(SubjectLaplaceImplicitFunctionTheoremClosure {
         eta_hat: inner.eta_hat,
         hessian: fold.fold_hessian(&inner.gradient, &inner.hessian)?,
@@ -1629,40 +1747,14 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
 
 #[allow(clippy::needless_range_loop)]
 fn laplace_closure_without_omega_reads(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
+    held: &LaplaceAtMode<'_>,
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
-    cache: Option<&SubjectModeCache>,
+    higher: &HigherOrderDual,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
-    // Issue #199: defense in depth, matching the adjoint gradient's identical guard — every
-    // caller reaching this function today builds `precomputed` via `for_omega`, which already
-    // rejects held-zero Omega, but `conditional_nll_joint_higher_order_derivatives` below has no
-    // way to know that on its own.
-    model.reject_held_zero_omega(
-        "subject_laplace_implicit_function_theorem_closure_with_precomputed_cached",
-    )?;
-    // Bind this subject's declared covariate and categorical covariate values, if the model reads
-    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
-    // same `model` reference) for every model that reads neither. `fixed_parameter_ids`/
-    // `residual_parameter_ids()`/Omega precomputation below are all unaffected by binding (it
-    // only sets `resolved_covariates`/rewrites `individual_parameter_definitions`), so binding
-    // here, before delegating, is safe regardless of how deep this closure's own call tree goes.
-    let bound;
-    let model =
-        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
-            bound = plan;
-            &bound
-        } else {
-            model
-        };
-    let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
-        model,
-        subject,
-        policy,
-        precomputed,
-        cache,
-    )?;
+    let model = held.plan();
+    let base = &held.base;
+    let h_inverse = &held.h_inverse;
     let eta_hat = base.eta_hat.clone();
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_ids().len();
@@ -1680,39 +1772,8 @@ fn laplace_closure_without_omega_reads(
     let m = precomputed.m;
     let theta_dim = free_len + m;
     let eta_pos = |k: usize| p_full + r_full + k;
-
     let h_lower = &base.h_lower;
-    let mut h_inverse = vec![vec![0.0; q]; q];
-    for a in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        let column = solve_cholesky(h_lower, &basis)?;
-        for (row, value) in column.into_iter().enumerate() {
-            h_inverse[row][a] = value;
-        }
-    }
-
-    // Issue #256 gate A: `rtr`'s adaptive phase asks for the Hessian without `0.5 d2 log|H_i|`. Its gradient
-    // is unchanged and reads only `d3` slots with at most one theta index, so the narrow Gradient-graded
-    // third-order jet is enough and the `d4` jet and `d2_eta_hat` (theta-degree 2 slots) are not built.
     let exact_logdet_hessian = policy.logdet_hessian == LogDetHessianModel::Exact;
-    let higher = if exact_logdet_hessian {
-        conditional_nll_joint_higher_order_derivatives(
-            model,
-            subject,
-            &eta_hat,
-            GradingPolicy::Hessian,
-            policy.generic_ode_solver,
-        )?
-    } else {
-        mantra_engine::conditional_nll_joint_third_order_derivatives(
-            model,
-            subject,
-            &eta_hat,
-            GradingPolicy::Gradient,
-            policy.generic_ode_solver,
-        )?
-    };
     let is_omega = |c: usize| c >= free_len;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
@@ -1763,7 +1824,7 @@ fn laplace_closure_without_omega_reads(
     if exact_logdet_hessian {
         let second = mode_second_order(
             model,
-            &higher,
+            higher,
             precomputed,
             &eta_hat,
             &base.eta_theta_sensitivity,
@@ -1826,7 +1887,7 @@ fn laplace_closure_without_omega_reads(
         gradient,
         hessian: total_hessian,
         converged: base.converged,
-        eta_theta_sensitivity: base.eta_theta_sensitivity,
+        eta_theta_sensitivity: base.eta_theta_sensitivity.clone(),
         eta_hessian_damping: base.eta_hessian_damping,
     })
 }
@@ -2254,22 +2315,21 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
 
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
-    let (subject_closures, failed_subjects) = crate::subject_axis::map_subjects(
-        population,
-        policy,
-        "implicit-function-theorem closure",
-        |subject| -> Result<(SubjectId, SubjectLaplaceImplicitFunctionTheoremClosure)> {
-            let closure =
-                subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
-                    model,
-                    subject,
-                    policy,
-                    &omega_precomputed,
-                    cache,
-                )?;
-            Ok((subject.subject.clone(), closure))
-        },
-    )?;
+    let (subject_closures, failed_subjects) =
+        crate::subject_axis::map_subjects_around_joint_passes(
+            population,
+            policy,
+            "implicit-function-theorem closure",
+            laplace_joint_pass(policy),
+            |subject| laplace_at_mode(model, subject, policy, &omega_precomputed, cache),
+            |subject,
+             held,
+             higher|
+             -> Result<(SubjectId, SubjectLaplaceImplicitFunctionTheoremClosure)> {
+                let closure = laplace_closure_at_mode(held, policy, &omega_precomputed, &higher)?;
+                Ok((subject.subject.clone(), closure))
+            },
+        )?;
 
     let mut sensitivities = std::collections::BTreeMap::new();
     let mut unconverged_subjects = Vec::new();

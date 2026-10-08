@@ -128,7 +128,7 @@ pub use metric_blocks::{
     expected_information_metric_is_degenerate, MONTE_CARLO_METRIC_SAMPLES, MONTE_CARLO_METRIC_SEED,
 };
 pub(crate) use result::*;
-pub use result::{FitIteration, FitResult, IterationRejectionReason};
+pub use result::{FitIteration, FitResult, IterationRejectionReason, LaneUse};
 pub use stopping_policy::{
     PlateauObjective, PlateauStepGate, StoppingPolicy, DEFAULT_ACCEPTANCE_RATIO,
     DEFAULT_PLATEAU_STEP_GATE, DEFAULT_RADIUS_MAX, DEFAULT_RADIUS_MIN,

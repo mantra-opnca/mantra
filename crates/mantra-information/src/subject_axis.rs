@@ -2,7 +2,8 @@
 //! task over a population under the runtime policy's thread request and failure policy.
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_model::RuntimePolicy;
+use mantra_engine::lane_passes::SubjectPass;
+use mantra_model::{ExecutableModelPlan, GradingPolicy, HigherOrderDual, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::population_conditional_nll_closure::all_subjects_failed_error;
@@ -40,12 +41,25 @@ pub(crate) fn map_subjects<'a, T: Send>(
                 )
             }
         })??;
+    accept(population, policy, stage, results)
+}
+
+/// The failure policy of [`map_subjects`] over every subject's result, in population order.
+fn accept<'a, T>(
+    population: &'a SegmentedPopulation,
+    policy: &RuntimePolicy,
+    stage: &str,
+    results: Vec<Result<T>>,
+) -> Result<(Vec<(&'a SubjectEvents, T)>, Vec<SubjectId>)> {
     let mut successful = Vec::with_capacity(results.len());
     let mut failed = Vec::new();
     for (subject, result) in population.subjects.iter().zip(results) {
         match result {
             Ok(value) => successful.push((subject, value)),
-            Err(error) => failed.push((subject.subject.clone(), error)),
+            Err(error) if policy.capture_subject_failures => {
+                failed.push((subject.subject.clone(), error));
+            }
+            Err(error) => return Err(error),
         }
     }
     if policy.capture_subject_failures && successful.is_empty() {
@@ -56,6 +70,107 @@ pub(crate) fn map_subjects<'a, T: Send>(
         ));
     }
     Ok((successful, failed.into_iter().map(|(id, _)| id).collect()))
+}
+
+/// What a subject's task holds when it reaches its joint kernel pass: the plan the pass runs on
+/// and the random effects it is taken at.
+pub(crate) trait AtJointPass {
+    fn plan(&self) -> &ExecutableModelPlan;
+    fn eta(&self) -> &[f64];
+}
+
+/// The joint conditional derivative a subject's task takes: its order (three or four) and the
+/// grading of its tensors.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct JointPass {
+    pub max_order: u8,
+    pub grading: GradingPolicy,
+}
+
+/// [`map_subjects`] for a task that is `before`, then the subject's joint conditional derivative
+/// (`mantra_engine::conditional_nll_joint_derivatives`) where `before` left off, then `after`.
+///
+/// Written as three parts, the task can be run two ways, and which is the runtime policy's
+/// (`lanes`, issue #17):
+///
+/// * with no lanes asked for, each subject runs its three parts in turn, as one task;
+/// * with lanes, every subject's `before` runs first, then the derivatives of all of them are
+///   taken together, the kernel passes of subjects that can share one in lanes
+///   (`mantra_engine::lane_passes`), and each subject's `after` runs as its derivative arrives.
+///
+/// Each part computes what it computes either way, so the results are the same bits, and so is
+/// the failure policy: a subject fails with the error of the first part of its own that fails,
+/// and without capture the call aborts with the error of the first failing subject in population
+/// order. The count of passes taken in lanes goes to the caller's evaluation counts.
+pub(crate) fn map_subjects_around_joint_passes<'a, Held, T>(
+    population: &'a SegmentedPopulation,
+    policy: &RuntimePolicy,
+    stage: &str,
+    pass: JointPass,
+    before: impl Fn(&SubjectEvents) -> Result<Held> + Sync + Send,
+    after: impl Fn(&SubjectEvents, &Held, HigherOrderDual) -> Result<T> + Sync + Send,
+) -> Result<(Vec<(&'a SubjectEvents, T)>, Vec<SubjectId>)>
+where
+    Held: AtJointPass + Sync + Send,
+    T: Send,
+{
+    let lanes = mantra_engine::lane_passes::requested(policy)?;
+    if lanes == 1 {
+        return map_subjects(population, policy, stage, |subject| {
+            let held = before(subject)?;
+            let derivative = mantra_engine::conditional_nll_joint_derivatives(
+                held.plan(),
+                subject,
+                held.eta(),
+                pass.max_order,
+                pass.grading,
+                policy.generic_ode_solver,
+            )?;
+            after(subject, &held, derivative)
+        });
+    }
+    let subjects = &population.subjects;
+    let (results, offered, in_lanes) =
+        mantra_engine::prepared::region(subjects, policy.num_threads, || {
+            let held = mantra_exec::map(mantra_exec::Axis::Subject, subjects, &before);
+            let reached: Vec<(usize, &Held)> = held
+                .iter()
+                .enumerate()
+                .filter_map(|(index, held)| Some((index, held.as_ref().ok()?)))
+                .collect();
+            let passes: Vec<SubjectPass<'_>> = reached
+                .iter()
+                .map(|&(index, held)| SubjectPass {
+                    model: held.plan(),
+                    subject: &subjects[index],
+                    eta: held.eta(),
+                })
+                .collect();
+            let batch = mantra_engine::lane_passes::conditional_nll_joint_derivatives(
+                subjects,
+                &passes,
+                pass.max_order,
+                pass.grading,
+                lanes,
+                policy.generic_ode_solver,
+                |pass, derivative| {
+                    let (index, held) = reached[pass];
+                    after(&subjects[index], held, derivative)
+                },
+            );
+            let offered = passes.len();
+            let mut finished = batch.results.into_iter();
+            let results: Vec<Result<T>> = held
+                .into_iter()
+                .map(|held| match held {
+                    Ok(_) => finished.next().expect("one result per pass"),
+                    Err(error) => Err(error),
+                })
+                .collect();
+            (results, offered, batch.in_lanes)
+        })?;
+    mantra_engine::eval_counts::bump_lane_passes(offered, in_lanes);
+    accept(population, policy, stage, results)
 }
 
 /// Applies the failure policy to per-subject results that were dispatched elsewhere (several
@@ -226,6 +341,152 @@ mod tests {
             "{error}"
         );
         assert!(error.contains("subject 0 failed") && error.contains("subject 5 failed"));
+    }
+
+    /// What the three-part task of these tests holds between its parts.
+    struct Held<'a> {
+        plan: &'a ExecutableModelPlan,
+        eta: Vec<f64>,
+        index: usize,
+    }
+
+    impl AtJointPass for Held<'_> {
+        fn plan(&self) -> &ExecutableModelPlan {
+            self.plan
+        }
+
+        fn eta(&self) -> &[f64] {
+            &self.eta
+        }
+    }
+
+    /// A task written as three parts gives every subject what the three parts give it run in
+    /// turn, whether or not the passes are taken in lanes, and fails as one task: a subject's
+    /// error is its own first failing part's, and without capture the call's error is the first
+    /// failing subject's in population order, whichever part failed.
+    #[test]
+    fn a_task_in_three_parts_is_one_task_with_or_without_lanes() {
+        let population = population();
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../validation/basic/fixtures/simple_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let pass = JointPass {
+            max_order: 4,
+            grading: GradingPolicy::Hessian,
+        };
+        let index_of = |subject: &SubjectEvents| {
+            population
+                .subjects
+                .iter()
+                .position(|candidate| std::ptr::eq(candidate, subject))
+                .unwrap()
+        };
+        let eta = |index: usize| -> Vec<f64> {
+            (0..plan.eta_dimension())
+                .map(|k| 0.03 * index as f64 - 0.02 * k as f64)
+                .collect()
+        };
+        let run = |policy: &RuntimePolicy, before_failing: &[usize], after_failing: &[usize]| {
+            map_subjects_around_joint_passes(
+                &population,
+                policy,
+                "a test stage",
+                pass,
+                |subject| {
+                    let index = index_of(subject);
+                    if before_failing.contains(&index) {
+                        return Err(MantraError::Numerical(format!("{index} failed before")));
+                    }
+                    Ok(Held {
+                        plan: &plan,
+                        eta: eta(index),
+                        index,
+                    })
+                },
+                |subject, held, derivative| {
+                    assert_eq!(index_of(subject), held.index);
+                    if after_failing.contains(&held.index) {
+                        return Err(MantraError::Numerical(format!(
+                            "{} failed after",
+                            held.index
+                        )));
+                    }
+                    Ok((held.index, derivative.value.to_bits()))
+                },
+            )
+        };
+        // What each subject's three parts give, computed here one subject at a time.
+        let expected: Vec<(usize, u64)> = population
+            .subjects
+            .iter()
+            .enumerate()
+            .map(|(index, subject)| {
+                let derivative = mantra_engine::conditional_nll_joint_derivatives(
+                    &plan,
+                    subject,
+                    &eta(index),
+                    pass.max_order,
+                    pass.grading,
+                    mantra_model::GenericOdeSolverPolicy::default(),
+                )
+                .unwrap();
+                (index, derivative.value.to_bits())
+            })
+            .collect();
+        // Control: no two subjects share a value, so a result handed to the wrong subject shows.
+        let distinct: std::collections::BTreeSet<u64> =
+            expected.iter().map(|&(_, bits)| bits).collect();
+        assert_eq!(distinct.len(), expected.len());
+
+        for lanes in [None, Some(2), Some(4), Some(8)] {
+            for threads in [1, 4] {
+                let with = |capture: bool| RuntimePolicy {
+                    lanes,
+                    ..policy(threads, capture)
+                };
+                let (values, failed) = run(&with(false), &[], &[]).unwrap();
+                assert!(failed.is_empty());
+                let values: Vec<(usize, u64)> = values.into_iter().map(|(_, v)| v).collect();
+                assert_eq!(values, expected, "{lanes:?} lanes, {threads} threads");
+
+                // A later subject failing in its first part does not hide an earlier subject
+                // failing in its last, and the other way round.
+                for (before_failing, after_failing, first) in [
+                    (&[4][..], &[2, 5][..], "2 failed after"),
+                    (&[1][..], &[3][..], "1 failed before"),
+                ] {
+                    let error = run(&with(false), before_failing, after_failing).unwrap_err();
+                    assert_eq!(
+                        error.to_string(),
+                        format!("numerical failure: {first}"),
+                        "{lanes:?} lanes, {threads} threads"
+                    );
+                    let (values, failed) = run(&with(true), before_failing, after_failing).unwrap();
+                    let mut failing: Vec<usize> = before_failing
+                        .iter()
+                        .chain(after_failing)
+                        .copied()
+                        .collect();
+                    failing.sort_unstable();
+                    let failed_expected: Vec<SubjectId> = failing
+                        .iter()
+                        .map(|&index| population.subjects[index].subject.clone())
+                        .collect();
+                    assert_eq!(failed, failed_expected);
+                    let kept: Vec<(usize, u64)> = expected
+                        .iter()
+                        .filter(|(index, _)| !failing.contains(index))
+                        .copied()
+                        .collect();
+                    let values: Vec<(usize, u64)> = values.into_iter().map(|(_, v)| v).collect();
+                    assert_eq!(values, kept, "{lanes:?} lanes, {threads} threads");
+                }
+            }
+        }
     }
 
     /// Results dispatched elsewhere settle under the same policy, with the caller's own abort

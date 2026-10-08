@@ -132,6 +132,43 @@ pub struct FitResult {
     /// `AdaptiveGaussHermiteContinuous` fit, so no AGQ number is ever reported as "Laplace".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marginal_approximation: Option<mantra_model::MarginalApproximationDeclaration>,
+    /// What the runtime policy's request for lanes amounted to over this fit's iterations (issue
+    /// #17). Omitted when no lanes were asked for, so a default fit's result is unchanged;
+    /// present for every fit that asked, including one whose optimizer offered no pass to lanes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lanes: Option<LaneUse>,
+}
+
+/// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed
+/// and never its result, so this says nothing about the fit's numbers: it says how much of the
+/// work the request reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaneUse {
+    /// The lane count the runtime policy asked for.
+    pub requested: usize,
+    /// Per-subject kernel passes the fit's iterations offered to lane passes.
+    pub passes_offered: u64,
+    /// How many of those a lane pass computed; the rest had no lane form and were taken per
+    /// subject.
+    pub passes_in_lanes: u64,
+}
+
+impl LaneUse {
+    /// The use `iterations` made of a request for `requested` lanes; `None` for a request of one,
+    /// which asks for none.
+    pub(crate) fn over(requested: usize, iterations: &[FitIteration]) -> Option<Self> {
+        (requested > 1).then(|| Self {
+            requested,
+            passes_offered: iterations
+                .iter()
+                .map(|iteration| iteration.evaluations.passes_offered_to_lanes)
+                .sum(),
+            passes_in_lanes: iterations
+                .iter()
+                .map(|iteration| iteration.evaluations.passes_in_lanes)
+                .sum(),
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -1,0 +1,219 @@
+//! Issue #17: the Laplace closure of a population is the same closure whether each subject takes
+//! its joint kernel pass on its own or the runtime policy asks for lanes, and it says how many
+//! passes were taken in lanes.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::eval_counts;
+use mantra_information::population_laplace_nll_implicit_function_theorem_closure_subject_level_cached as closure;
+use mantra_model::{load_model_package, ExecutableModelPlan, LogDetHessianModel, RuntimePolicy};
+
+macro_rules! fixture {
+    ($model:literal, $events:literal) => {{
+        let plan = load_model_package(include_bytes!(concat!("../../../", $model)))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let population = compile_event_document(
+            &load_event_document(include_bytes!(concat!("../../../", $events)))
+                .unwrap()
+                .document,
+        )
+        .unwrap();
+        (plan, population)
+    }};
+}
+
+/// Everything the closure returns, or its error, with every number as its shortest decimal that
+/// reads back to the same bits (which tells `-0.0` from `0.0`), and the passes it offered to
+/// lanes and took in them.
+fn run(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> (String, u64, u64) {
+    eval_counts::reset();
+    let shown = format!("{:?}", closure(plan, population, policy, None));
+    let counts = eval_counts::take_delta();
+    (
+        shown,
+        counts.passes_offered_to_lanes,
+        counts.passes_in_lanes,
+    )
+}
+
+/// The closure at every lane count and thread count against the closure with no lanes asked for.
+/// `offered` and `in_lanes` are the passes a lane request must offer and take in lanes; on
+/// `threads_too_many_for_lanes` threads there are too few passes to give every thread a task
+/// with any in lanes, so none is.
+fn check_on(
+    name: &str,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    base: &RuntimePolicy,
+    offered: u64,
+    in_lanes: u64,
+    threads_too_many_for_lanes: Option<usize>,
+) -> String {
+    let per_subject = run(
+        plan,
+        population,
+        &RuntimePolicy {
+            num_threads: Some(1),
+            ..base.clone()
+        },
+    );
+    assert_eq!((per_subject.1, per_subject.2), (0, 0), "{name}");
+    for threads in [1, 4] {
+        for lanes in [1, 2, 4, 8] {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                lanes: Some(lanes),
+                ..base.clone()
+            };
+            let (shown, was_offered, was_in_lanes) = run(plan, population, &policy);
+            assert_eq!(
+                shown, per_subject.0,
+                "{name}: {lanes} lanes, {threads} threads"
+            );
+            let expected = if lanes == 1 {
+                (0, 0)
+            } else if threads_too_many_for_lanes == Some(threads) {
+                (offered, 0)
+            } else {
+                (offered, in_lanes)
+            };
+            assert_eq!(
+                (was_offered, was_in_lanes),
+                expected,
+                "{name}: {lanes} lanes, {threads} threads"
+            );
+        }
+    }
+    per_subject.0
+}
+
+fn check(
+    name: &str,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    base: &RuntimePolicy,
+    offered: u64,
+    in_lanes: u64,
+) -> String {
+    check_on(name, plan, population, base, offered, in_lanes, None)
+}
+
+#[test]
+fn the_closure_is_the_same_bits_with_its_passes_in_lanes() {
+    let exact = RuntimePolicy::default();
+    let without_logdet_curvature = RuntimePolicy {
+        logdet_hessian: LogDetHessianModel::Excluded,
+        ..RuntimePolicy::default()
+    };
+
+    let (plan, population) = fixture!(
+        "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    let fourth = check("basic", &plan, &population, &exact, subjects, subjects);
+    // The third-order pass the adaptive trust region asks for is a different closure, and it too
+    // is the same in lanes.
+    let third = check(
+        "basic, third order",
+        &plan,
+        &population,
+        &without_logdet_curvature,
+        subjects,
+        subjects,
+    );
+    assert_ne!(fourth, third);
+    // Control: a closure that is not an error and holds each subject's own contribution, so a
+    // lane path that gave one subject another's derivative would differ.
+    assert!(fourth.starts_with("Ok("), "{fourth}");
+
+    // Each subject's pass runs on its own covariate-bound plan.
+    let (plan, population) = fixture!(
+        "validation/covariates/fixtures/initial_covariate.model.json",
+        "validation/covariates/fixtures/population.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check("covariates", &plan, &population, &exact, subjects, subjects);
+
+    // A kernel with no lane form: every pass is offered and none is taken in lanes.
+    let (plan, population) = fixture!(
+        "fixtures/mammillary_k0ka.model.json",
+        "fixtures/mammillary_k0ka.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check("mammillary", &plan, &population, &exact, subjects, 0);
+
+    // An `omega` cell read: the pass runs on the plan with the cell promoted to a coordinate, and
+    // the closure is folded back afterwards.
+    let (plan, population) = fixture!(
+        "validation/omega_sigma_leaves/fixtures/omega_mean_scale_variance_form.model.json",
+        "validation/omega_sigma_leaves/fixtures/omega_mean_scale.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check("omega read", &plan, &population, &exact, subjects, subjects);
+
+    // A `sigma` read: the kernel pass runs on a shadow plan built per subject, which is the
+    // per-subject function's.
+    let (plan, population) = fixture!(
+        "validation/omega_sigma_leaves/fixtures/sigma_mean_scale_variance_form.model.json",
+        "validation/omega_sigma_leaves/fixtures/sigma_mean_scale.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check("sigma read", &plan, &population, &exact, subjects, 0);
+}
+
+#[test]
+fn a_failing_subject_fails_the_same_way_with_lanes() {
+    // Subject 2 of 3 cannot be evaluated (a log-normal observation of a zero prediction).
+    let (plan, population) = fixture!(
+        "validation/error-handling/fixtures/oral_lognormal.model.json",
+        "validation/error-handling/fixtures/mixed_population.events.json"
+    );
+    let aborting = RuntimePolicy::default();
+    let capturing = RuntimePolicy {
+        capture_subject_failures: true,
+        ..RuntimePolicy::default()
+    };
+    // The failing subject never reaches its pass, so two are offered: one lane pass on one
+    // thread, and a pass each on four, where a lane pass would leave three threads idle.
+    let aborted = check_on("abort", &plan, &population, &aborting, 2, 2, Some(4));
+    assert!(aborted.starts_with("Err("), "{aborted}");
+    let captured = check_on("capture", &plan, &population, &capturing, 2, 2, Some(4));
+    assert!(
+        captured.starts_with("Ok(") && captured.contains("subject-2"),
+        "{captured}"
+    );
+
+    // Every subject failing is an error under either policy.
+    let (plan, population) = fixture!(
+        "validation/error-handling/fixtures/oral_lognormal.model.json",
+        "validation/error-handling/fixtures/all_adversarial_population.events.json"
+    );
+    let all_failed = check("all fail", &plan, &population, &capturing, 0, 0);
+    assert!(all_failed.starts_with("Err("), "{all_failed}");
+}
+
+#[test]
+fn a_lane_count_with_no_lane_pass_is_an_error() {
+    let (plan, population) = fixture!(
+        "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json"
+    );
+    for lanes in [0, 3, 16] {
+        let policy = RuntimePolicy {
+            lanes: Some(lanes),
+            ..RuntimePolicy::default()
+        };
+        let error = closure(&plan, &population, &policy, None).unwrap_err();
+        assert!(
+            error.to_string().contains("lanes must be 1, 2, 4 or 8"),
+            "{lanes}: {error}"
+        );
+    }
+}

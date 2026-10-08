@@ -28,6 +28,18 @@ pub struct EvalCounts {
     /// Search-metric / expected-information assemblies.
     #[serde(default)]
     pub metric: u64,
+    /// Per-subject kernel passes an operation offered to lane passes because the runtime policy
+    /// asked for lanes (issue #17). Zero, and not written, where no lanes were asked for.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub passes_offered_to_lanes: u64,
+    /// Subset of `passes_offered_to_lanes` a lane pass computed; the rest had no lane form and
+    /// were taken per subject.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub passes_in_lanes: u64,
+}
+
+fn is_zero(count: &u64) -> bool {
+    *count == 0
 }
 
 impl EvalCounts {
@@ -37,7 +49,16 @@ impl EvalCounts {
 }
 
 thread_local! {
-    static COUNTS: Cell<EvalCounts> = const { Cell::new(EvalCounts { objective: 0, trial: 0, gradient: 0, metric: 0 }) };
+    static COUNTS: Cell<EvalCounts> = const {
+        Cell::new(EvalCounts {
+            objective: 0,
+            trial: 0,
+            gradient: 0,
+            metric: 0,
+            passes_offered_to_lanes: 0,
+            passes_in_lanes: 0,
+        })
+    };
 }
 
 fn bump(f: impl FnOnce(&mut EvalCounts)) {
@@ -59,6 +80,13 @@ pub fn bump_gradient() {
 }
 pub fn bump_metric() {
     bump(|c| c.metric += 1);
+}
+/// `offered` kernel passes were offered to lane passes, which computed `in_lanes` of them.
+pub fn bump_lane_passes(offered: usize, in_lanes: usize) {
+    bump(|c| {
+        c.passes_offered_to_lanes += offered as u64;
+        c.passes_in_lanes += in_lanes as u64;
+    });
 }
 
 /// Counts accumulated on this thread since the last call; resets them.

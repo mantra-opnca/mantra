@@ -761,6 +761,12 @@ enum Command {
         identifiability_threshold: f64,
         #[arg(long)]
         threads: Option<usize>,
+        /// Carry this many subjects through one kernel pass, one per lane: 2, 4 or 8 (issue #17).
+        /// Like `--threads` it changes how a result is computed and never the result. A pass
+        /// with no lane form is taken per subject, and the result's `lanes` entry says how many
+        /// passes were offered and how many were taken in lanes.
+        #[arg(long)]
+        lanes: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
@@ -3577,6 +3583,7 @@ fn run(cli: Cli) -> Result<()> {
             unidentifiable_eta_policy,
             identifiability_threshold,
             threads,
+            lanes,
             capture_failures,
             retry_captured_subjects,
             no_retry_captured_subjects,
@@ -3615,6 +3622,7 @@ fn run(cli: Cli) -> Result<()> {
             let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
+                lanes,
                 capture_subject_failures: capture_failures,
                 retry_captured_subjects: retry_captured,
                 eta_optimizer: eta_mode,

@@ -1400,6 +1400,7 @@ mod tests {
             mantra_engine::evaluate_population(&model, &population, &policy).unwrap();
         let fit = FitResult {
             marginal_approximation: None,
+            lanes: None,
             optimizer: "test_fixture_not_a_real_fit".into(),
             metric: "n/a".into(),
             model: package.scientific_model.clone(),
@@ -1487,6 +1488,7 @@ mod tests {
             mantra_engine::evaluate_population(&held_model, &population, &policy).unwrap();
         let fit = FitResult {
             marginal_approximation: None,
+            lanes: None,
             optimizer: "test_fixture_not_a_real_fit".into(),
             metric: "n/a".into(),
             model: package.scientific_model.clone(),
