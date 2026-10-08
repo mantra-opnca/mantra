@@ -187,10 +187,12 @@ execution-lane-pass:
     cargo run -q --release -p mantra-engine --example execution_lane_pass
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
-# Issue #17 stage 3: the fits of `execution-prepared-timing` with no lanes and with `--lanes` 2, 4
-# and 8, at one and eight threads, interleaved, with the outputs compared and each fit's own record
-# of how many passes were taken in lanes. Writes validation/execution/reports/execution_lane_fits.json.
-# On demand (~5 min built); needs an otherwise idle machine.
+# Issue #17 stage 3: the fits of `execution-prepared-timing` and of two seeded pooled-design
+# cohorts with no lanes and with `--lanes` 2, 4 and 8, at one and eight threads, interleaved, with
+# the outputs compared and each fit's own record of how many passes were taken in lanes; then a
+# sweep over subjects and records per subject at 1, 8 and 14 threads. Writes
+# validation/execution/reports/execution_lane_fits.json. On demand (~15 min built); needs an
+# otherwise idle machine.
 execution-lane-fits:
     python3 validation/scripts/execution_lane_fits.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .

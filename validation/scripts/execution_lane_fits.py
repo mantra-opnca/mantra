@@ -11,7 +11,10 @@ that record (passes offered to lanes, passes taken in them) is kept per row: a f
 has no lane form is in the table as what a request costs where it reaches nothing.
 
 The fits are those of `execution_prepared_timing.py`, so a row here reads against the rows of the
-earlier steps. Run it on an idle machine.
+earlier steps, and two seeded cohorts of the #16 pooled design, so that the fit of the large study
+is not the only one large enough for the pass to be most of the work. A sweep then varies the
+number of subjects and the records per subject apart, on 1, 8 and 14 threads, to show where lanes
+pay. Run it on an idle machine.
 
 Usage: execution_lane_fits.py ROOT
 Writes ROOT/validation/execution/reports/execution_lane_fits.json.
@@ -32,6 +35,26 @@ from execution_prepared_timing import CASES  # noqa: E402
 
 LANES = [None, 2, 4, 8]
 THREADS = [1, 8]
+SWEEP_THREADS = [1, 8, 14]
+LARGE = "validation/large_scale/fixtures"
+LARGE_MODEL = f"{LARGE}/sparse_multidose_study_initial.model.json"
+# The seeded cohorts of the #16 pooled design (`execution_baseline --write-cohort`), written at
+# measurement time and not checked in.
+POOLED = [300, 1000]
+# The sweep: one population with long records cut to its first subjects, and two with short
+# records copied end to end, so that subjects and records per subject vary apart.
+# (label, model, events, how, sizes, fit arguments, repetitions)
+SWEEP = [
+    ("the 300-subject study, first subjects", LARGE_MODEL,
+     f"{LARGE}/sparse_multidose_study.events.json", "first", [25, 50, 100, 200, 300],
+     ["--max-iterations", "3"], 5),
+    ("the 48-subject population, copies", "validation/geometric_uncertainty/fixtures/"
+     "positive_initial.model.json", "validation/geometric_uncertainty/fixtures/"
+     "population.events.json", "copies", [1, 2, 4, 8, 12], ["--max-iterations", "6"], 7),
+    ("the 60-subject covariate population, copies", "validation/covariates/fixtures/"
+     "initial_covariate.model.json", "validation/covariates/fixtures/population.events.json",
+     "copies", [1, 4, 12], ["--max-iterations", "6"], 7),
+]
 
 
 def without_lane_records(result):
@@ -44,60 +67,110 @@ def without_lane_records(result):
     return result
 
 
+def first_subjects(document, count):
+    """The event document of the first `count` subjects of `document`."""
+    kept = []
+    for record in document["records"]:
+        if record["subject"] not in kept:
+            if len(kept) == count:
+                continue
+            kept.append(record["subject"])
+    kept = set(kept)
+    return dict(document, records=[r for r in document["records"] if r["subject"] in kept])
+
+
+def copies(document, count):
+    """`document` end to end `count` times, each copy's subjects named apart."""
+    records = []
+    for copy in range(count):
+        for record in document["records"]:
+            records.append(dict(record, subject=f"{record['subject']}-copy{copy}",
+                                source_row=len(records)))
+    return dict(document, records=records)
+
+
+def measure(root, binary, name, arguments, threads, repetitions, output):
+    """One fit at one thread count with no lanes and with each lane count, interleaved."""
+    samples = {lanes: [] for lanes in LANES}
+    results = {}
+    for _ in range(repetitions):
+        for lanes in LANES:
+            output.unlink(missing_ok=True)
+            command = [str(binary), *arguments, "--threads", str(threads),
+                       "--output", str(output)]
+            if lanes is not None:
+                command += ["--lanes", str(lanes)]
+            start = time.perf_counter()
+            done = subprocess.run(command, cwd=root, capture_output=True,
+                                  env=dict(os.environ))
+            samples[lanes].append(time.perf_counter() - start)
+            if done.returncode or not output.exists():
+                sys.exit(f"{name} failed with {lanes} lanes: "
+                         f"{done.stderr.decode()[-400:]}")
+            results[lanes] = json.loads(output.read_text())
+    use = {lanes: results[lanes].get("lanes") for lanes in LANES}
+    plain = without_lane_records(results[None])
+    row = {
+        "threads": threads,
+        "repetitions": repetitions,
+        "per_subject_s": statistics.median(samples[None]),
+        "lanes": [{
+            "lanes": lanes,
+            "time_s": statistics.median(samples[lanes]),
+            "samples_s": samples[lanes],
+            "passes_offered": use[lanes]["passes_offered"],
+            "passes_in_lanes": use[lanes]["passes_in_lanes"],
+            "output_identical": without_lane_records(results[lanes]) == plain,
+        } for lanes in LANES[1:]],
+        "per_subject_samples_s": samples[None],
+        "per_subject_reports_no_lanes": use[None] is None,
+    }
+    print(f"{name:46s} threads {threads:2d}  per subject {row['per_subject_s']:7.3f} s  "
+          + "  ".join(f"{cell['lanes']} lanes {cell['time_s']:7.3f} s "
+                      f"({row['per_subject_s'] / cell['time_s']:.2f}x, "
+                      f"{cell['passes_in_lanes']}/{cell['passes_offered']}, "
+                      f"identical {cell['output_identical']})"
+                      for cell in row["lanes"]), flush=True)
+    return row
+
+
 def main():
     root = Path(sys.argv[1]).resolve()
     binary = base.build(root, root / "target")[1]
-    rows = []
+    base.sh(["cargo", "build", "-q", "--release", "-p", "mantra-fit", "--example",
+             "execution_baseline"], root)
+    cohort = root / "target/release/examples/execution_baseline"
+    rows, sweep = [], []
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "fit.json"
-        for name, (binds, arguments, _, repetitions) in CASES.items():
-            if arguments[0] != "fit":
-                continue
+        cases = [(name, binds, arguments, repetitions)
+                 for name, (binds, arguments, _, repetitions) in CASES.items()
+                 if arguments[0] == "fit"]
+        for subjects in POOLED:
+            events = Path(tmp) / f"pooled_{subjects}.events.json"
+            base.sh([str(cohort), "--write-cohort", str(subjects), "--to", str(events)], root)
+            cases.append((f"fit, pooled design, {subjects:,} subjects", "nothing",
+                          ["fit", LARGE_MODEL, str(events), "--no-uncertainty",
+                           "--max-iterations", "3"], 3))
+        for name, binds, arguments, repetitions in cases:
             for threads in THREADS:
-                samples = {lanes: [] for lanes in LANES}
-                results = {}
-                for _ in range(repetitions):
-                    for lanes in LANES:
-                        output.unlink(missing_ok=True)
-                        command = [str(binary), *arguments, "--threads", str(threads),
-                                   "--output", str(output)]
-                        if lanes is not None:
-                            command += ["--lanes", str(lanes)]
-                        start = time.perf_counter()
-                        done = subprocess.run(command, cwd=root, capture_output=True,
-                                              env=dict(os.environ))
-                        samples[lanes].append(time.perf_counter() - start)
-                        if done.returncode or not output.exists():
-                            sys.exit(f"{name} failed with {lanes} lanes: "
-                                     f"{done.stderr.decode()[-400:]}")
-                        results[lanes] = json.loads(output.read_text())
-                use = {lanes: results[lanes].get("lanes") for lanes in LANES}
-                plain = without_lane_records(results[None])
-                row = {
-                    "case": name,
-                    "binds": binds,
-                    "arguments": " ".join(arguments),
-                    "threads": threads,
-                    "repetitions": repetitions,
-                    "per_subject_s": statistics.median(samples[None]),
-                    "lanes": [{
-                        "lanes": lanes,
-                        "time_s": statistics.median(samples[lanes]),
-                        "samples_s": samples[lanes],
-                        "passes_offered": use[lanes]["passes_offered"],
-                        "passes_in_lanes": use[lanes]["passes_in_lanes"],
-                        "output_identical": without_lane_records(results[lanes]) == plain,
-                    } for lanes in LANES[1:]],
-                    "per_subject_samples_s": samples[None],
-                    "per_subject_reports_no_lanes": use[None] is None,
-                }
-                rows.append(row)
-                print(f"{name:42s} threads {threads}  per subject {row['per_subject_s']:7.3f} s  "
-                      + "  ".join(f"{cell['lanes']} lanes {cell['time_s']:7.3f} s "
-                                  f"({row['per_subject_s'] / cell['time_s']:.2f}x, "
-                                  f"{cell['passes_in_lanes']}/{cell['passes_offered']}, "
-                                  f"identical {cell['output_identical']})"
-                                  for cell in row["lanes"]), flush=True)
+                row = measure(root, binary, name, arguments, threads, repetitions, output)
+                shown = " ".join(a if not a.startswith(tmp) else Path(a).name for a in arguments)
+                rows.append({"case": name, "binds": binds, "arguments": shown, **row})
+
+        for label, model, events, how, sizes, extra, repetitions in SWEEP:
+            document = json.loads((root / events).read_text())
+            for size in sizes:
+                cut = first_subjects(document, size) if how == "first" else copies(document, size)
+                path = Path(tmp) / "sweep.events.json"
+                path.write_text(json.dumps(cut))
+                subjects = len({record["subject"] for record in cut["records"]})
+                for threads in SWEEP_THREADS:
+                    row = measure(root, binary, f"{label}: {subjects}",
+                                  ["fit", model, str(path), "--no-uncertainty", *extra], threads,
+                                  repetitions, output)
+                    sweep.append({"population": label, "subjects": subjects,
+                                  "records": len(cut["records"]), **row})
     report = {
         "issue": 17,
         "stage": 3,
@@ -109,6 +182,7 @@ def main():
                   "within a repetition; medians, raw samples kept; outputs compared without the "
                   "record of lane use",
         "rows": rows,
+        "sweep": sweep,
     }
     out = root / "validation/execution/reports/execution_lane_fits.json"
     out.write_text(json.dumps(report, indent=1) + "\n")

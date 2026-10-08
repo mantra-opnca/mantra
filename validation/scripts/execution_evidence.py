@@ -887,10 +887,11 @@ def lane_fits_block(report, assets):
     """Fits with their passes in lanes against the same fits without, and the promotion bar."""
     if report is None:
         missing = NOT_MEASURED.format(recipe="just execution-lane-fits")
-        return missing, missing
+        return missing, missing, missing
     rows = report["rows"]
     lane_counts = [cell["lanes"] for cell in rows[0]["lanes"]]
-    for row in rows:
+    for row in rows + [dict(row, case=f"{row['population']}: {row['subjects']}")
+                       for row in report.get("sweep", [])]:
         label = f"`{row['case']}` at {row['threads']} threads"
         if not row["per_subject_reports_no_lanes"]:
             fail(f"{label}: the fit that asked for no lanes reports lane use")
@@ -905,7 +906,8 @@ def lane_fits_block(report, assets):
     def in_lanes(row):
         offered = {cell["passes_offered"] for cell in row["lanes"]}
         if len(offered) != 1:
-            fail(f"`{row['case']}` at {row['threads']} threads offers a different number of "
+            fail(f"`{row.get('case', row.get('population'))}` at {row['threads']} threads "
+                 "offers a different number of "
                  "passes at different lane counts")
         taken = [f"{cell['passes_in_lanes']:,}" for cell in row["lanes"]]
         return f"{taken[0] if len(set(taken)) == 1 else ' / '.join(taken)} of {offered.pop():,}"
@@ -987,7 +989,63 @@ def lane_fits_block(report, assets):
         "everything the fit writes except that record.",
         "",
         body,
-    ]), bar
+    ]), bar, lane_sweep(report, assets, lane_counts, ratio, in_lanes)
+
+
+def lane_sweep(report, assets, lane_counts, ratio, in_lanes):
+    """Where lanes pay: subjects and records per subject varied apart, by thread count."""
+    sweep = report.get("sweep")
+    if not sweep:
+        return NOT_MEASURED.format(recipe="just execution-lane-fits")
+    per_subject = lambda row: row["records"] / row["subjects"]
+    body = table(
+        ["Population", "Subjects", "Records per subject", "Threads", "Passes in lanes",
+         "No lanes (s)"] + [f"{lanes} lanes" for lanes in lane_counts],
+        ["---", "---:", "---:", "---:", "---:", "---:"] + ["---:"] * len(lane_counts),
+        [[row["population"], f"{row['subjects']:,}", f"{per_subject(row):.0f}", row["threads"],
+          in_lanes(row), f"{row['per_subject_s']:.3f}"]
+         + [f"{ratio(row, cell):.2f}x" for cell in row["lanes"]] for row in sweep])
+
+    populations = list(dict.fromkeys(row["population"] for row in sweep))
+    thread_counts = sorted({row["threads"] for row in sweep})
+    use_style()
+    figure, axes = plt.subplots(1, len(thread_counts), figsize=(4.2 * len(thread_counts), 4.0),
+                                sharey=True)
+    widest = len(lane_counts) - 1
+    for axis, threads in zip(axes, thread_counts):
+        axis.axhline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
+        axis.axhline(PROMOTION_GAIN, color=style.TEXT_LIGHT, linestyle=":", linewidth=1)
+        axis.axhline(PROMOTION_FLOOR, color=style.TEXT_LIGHT, linestyle=":", linewidth=1)
+        for position, population in enumerate(populations):
+            points = [row for row in sweep
+                      if row["population"] == population and row["threads"] == threads]
+            records = sum(row["records"] for row in points) / sum(row["subjects"] for row in points)
+            axis.plot([row["subjects"] for row in points],
+                      [ratio(row, row["lanes"][widest]) for row in points], marker="o",
+                      markersize=4, color=style.SERIES[position],
+                      label=f"{population} ({records:.0f} records per subject)")
+        axis.set_xscale("log")
+        axis.set_xlabel("Subjects")
+        axis.set_title(f"{threads} thread{'s' if threads > 1 else ''}", fontsize=10)
+        axis.grid(True)
+    axes[0].set_ylabel(f"Wall time without lanes / with {lane_counts[widest]} lanes")
+    handles, labels = axes[0].get_legend_handles_labels()
+    figure.legend(handles, labels, loc="lower center", ncol=1, fontsize=8, frameon=False,
+                  bbox_to_anchor=(0.5, -0.16))
+    figure.suptitle(f"Fits with {lane_counts[widest]} lanes asked for, by population size, "
+                    "record length and thread count")
+    figure.tight_layout()
+    save(figure, assets / "execution_lane_fits_sweep.svg", tight=True)
+    plt.close(figure)
+
+    return "\n".join([
+        "The same measurement over populations cut or copied to size: the first subjects of the "
+        "300-subject study, and the 48-subject and 60-subject covariate populations copied end "
+        "to end with each copy's subjects named apart. Cells are wall time without lanes over "
+        "wall time with; every output is identical to the fit without lanes.",
+        "",
+        body,
+    ])
 
 
 def findings_block(census, baseline, attribution, memory):
@@ -1144,7 +1202,7 @@ def main():
         title="The fourth-order carrier from the shared source: wall time against the commit before",
         recipe="just execution-step-timing <rev> lane_carrier")
     blocks["lane-pass"] = lane_pass_block(load(reports, "execution_lane_pass.json"), assets)
-    blocks["lane-fits"], blocks["lane-fits-bar"] = lane_fits_block(
+    blocks["lane-fits"], blocks["lane-fits-bar"], blocks["lane-fits-sweep"] = lane_fits_block(
         load(reports, "execution_lane_fits.json"), assets)
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(

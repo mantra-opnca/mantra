@@ -28,6 +28,8 @@ use std::time::Instant;
 use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
 };
+#[cfg(not(feature = "memory-benchmark"))]
+use mantra_data::{CanonicalEventDocument, EVENTS_SCHEMA};
 use mantra_engine::{evaluate_population, evaluate_subject, telemetry};
 #[cfg(not(feature = "memory-benchmark"))]
 use mantra_fit::occasion_fit::{
@@ -115,6 +117,11 @@ fn concentration(time: f64, dose: f64, cl: f64, v: f64, ka: f64) -> f64 {
 /// three dose levels, one third jittered clinic troughs at two, one half sparse opportunistic
 /// samples at one. Every subject takes 181 daily doses.
 fn build_cohort(subjects: usize) -> SegmentedPopulation {
+    compile_events(&cohort_records(subjects)).expect("the synthetic cohort is a valid event stream")
+}
+
+/// The records of [`build_cohort`], which is what an event document of the cohort holds.
+fn cohort_records(subjects: usize) -> Vec<EventRecord> {
     let mut rng = Rng(SEED ^ subjects as u64);
     let mut records = Vec::with_capacity(subjects * 190);
     let mut source_row = 0usize;
@@ -201,7 +208,7 @@ fn build_cohort(subjects: usize) -> SegmentedPopulation {
             source_row += 1;
         }
     }
-    compile_events(&records).expect("the synthetic cohort is a valid event stream")
+    records
 }
 
 fn median(values: &[f64]) -> f64 {
@@ -839,7 +846,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .position(|argument| argument == flag)
                 .and_then(|position| arguments.get(position + 1))
         };
-        if arguments
+        if let Some(subjects) = value_of("--write-cohort") {
+            // The cohort as an event document, for a measurement that runs the CLI on it
+            // (`validation/scripts/execution_lane_fits.py`); nothing of it is checked in.
+            let path = value_of("--to").ok_or("--write-cohort needs --to PATH")?;
+            let document = CanonicalEventDocument {
+                schema_version: EVENTS_SCHEMA.to_string(),
+                units: None,
+                series: Vec::new(),
+                dose_tags: Vec::new(),
+                summary_statistics: Vec::new(),
+                covariates: Vec::new(),
+                records: cohort_records(subjects.parse()?),
+            };
+            fs::write(path, serde_json::to_string(&document)?)?;
+            Ok(())
+        } else if arguments
             .iter()
             .any(|argument| argument == "--list-workloads")
         {

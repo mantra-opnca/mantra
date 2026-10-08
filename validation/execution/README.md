@@ -1984,28 +1984,32 @@ shadow plan built for that call, and stays per subject.
 | A fit with lanes is the fit without, in everything it writes but its record of lane use, under the exact and the adaptive curvature; a fit that takes no closure reports that it offered no pass; a fit that asks for none writes nothing about lanes | `mantra-fit`: `a_fit_with_lanes_is_the_fit_without_and_reports_its_lane_use` | the record is asserted (every closure offers every subject, all in lanes); a count of 3 is refused by both optimizers |
 
 <!-- generated:lane-fits:begin -->
-`mantra fit` of a dirty working tree on `d512143eab`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
+`mantra fit` of a dirty working tree on `e4ea146968`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
 
 | Fit | Bound per subject | Threads | Passes in lanes | No lanes (s) | 2 lanes (s) | Against no lanes | 4 lanes (s) | Against no lanes | 8 lanes (s) | Against no lanes | Output |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.093 | 0.086 | 1.08x | 0.083 | 1.12x | 0.083 | 1.13x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.043 | 0.046 | 0.95x | 0.045 | 0.95x | 0.045 | 0.96x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.104 | 0.098 | 1.05x | 0.097 | 1.07x | 0.095 | 1.10x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.049 | 0.051 | 0.95x | 0.050 | 0.97x | 0.050 | 0.97x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.247 | 0.247 | 1.00x | 0.246 | 1.00x | 0.248 | 0.99x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.089 | 0.091 | 0.99x | 0.090 | 0.99x | 0.090 | 0.99x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.243 | 0.244 | 1.00x | 0.242 | 1.00x | 0.243 | 1.00x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.079 | 0.079 | 1.00x | 0.079 | 1.00x | 0.080 | 0.99x | identical |
-| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.041 | 1.07x | 0.039 | 1.10x | 0.039 | 1.12x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.026 | 0.026 | 0.99x | 0.026 | 1.01x | 0.026 | 1.00x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.116 | 0.106 | 1.09x | 0.102 | 1.14x | 0.099 | 1.17x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.041 | 0.042 | 0.97x | 0.043 | 0.94x | 0.044 | 0.93x | identical |
-| fit, two compartments, 16 subjects | nothing | 1 | 0 of 128 | 0.405 | 0.401 | 1.01x | 0.405 | 1.00x | 0.403 | 1.00x | identical |
-| fit, two compartments, 16 subjects | nothing | 8 | 0 of 128 | 0.109 | 0.109 | 1.00x | 0.109 | 1.00x | 0.110 | 0.99x | identical |
-| fit, three compartments, 16 subjects | nothing | 1 | 0 of 144 | 1.942 | 1.935 | 1.00x | 1.946 | 1.00x | 1.940 | 1.00x | identical |
-| fit, three compartments, 16 subjects | nothing | 8 | 0 of 144 | 0.329 | 0.331 | 0.99x | 0.325 | 1.01x | 0.332 | 0.99x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.213 | 4.515 | 1.38x | 3.822 | 1.63x | 3.665 | 1.69x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.058 | 0.831 | 1.27x | 0.709 | 1.49x | 0.693 | 1.53x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.090 | 0.085 | 1.06x | 0.082 | 1.09x | 0.081 | 1.10x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.043 | 0.045 | 0.95x | 0.044 | 0.98x | 0.044 | 0.98x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.103 | 0.097 | 1.06x | 0.095 | 1.09x | 0.094 | 1.09x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.048 | 0.051 | 0.96x | 0.050 | 0.98x | 0.049 | 0.99x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.248 | 0.245 | 1.01x | 0.246 | 1.01x | 0.245 | 1.01x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.090 | 0.090 | 0.99x | 0.090 | 1.00x | 0.090 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.242 | 0.241 | 1.00x | 0.242 | 1.00x | 0.243 | 0.99x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.078 | 0.079 | 1.00x | 0.078 | 1.00x | 0.078 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.040 | 1.07x | 0.039 | 1.09x | 0.038 | 1.12x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.026 | 0.025 | 1.02x | 0.025 | 1.00x | 0.025 | 1.01x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.116 | 0.106 | 1.09x | 0.101 | 1.15x | 0.098 | 1.17x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.040 | 0.042 | 0.96x | 0.043 | 0.93x | 0.043 | 0.94x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0 of 128 | 0.400 | 0.401 | 1.00x | 0.404 | 0.99x | 0.400 | 1.00x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0 of 128 | 0.108 | 0.110 | 0.98x | 0.109 | 0.99x | 0.108 | 0.99x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 0 of 144 | 1.930 | 1.932 | 1.00x | 1.933 | 1.00x | 1.935 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0 of 144 | 0.327 | 0.332 | 0.98x | 0.329 | 0.99x | 0.326 | 1.00x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.179 | 4.518 | 1.37x | 3.818 | 1.62x | 3.650 | 1.69x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.060 | 0.812 | 1.31x | 0.708 | 1.50x | 0.688 | 1.54x | identical |
+| fit, pooled design, 300 subjects | nothing | 1 | 1,200 of 1,200 | 2.677 | 2.079 | 1.29x | 1.727 | 1.55x | 1.668 | 1.61x | identical |
+| fit, pooled design, 300 subjects | nothing | 8 | 1,200 of 1,200 | 0.510 | 0.428 | 1.19x | 0.374 | 1.36x | 0.369 | 1.38x | identical |
+| fit, pooled design, 1,000 subjects | nothing | 1 | 4,000 of 4,000 | 8.945 | 6.880 | 1.30x | 5.755 | 1.55x | 5.455 | 1.64x | identical |
+| fit, pooled design, 1,000 subjects | nothing | 8 | 4,000 of 4,000 | 1.643 | 1.329 | 1.24x | 1.184 | 1.39x | 1.137 | 1.45x | identical |
 <!-- generated:lane-fits:end -->
 
 ![Fits with their kernel passes in lanes against the same fits without](assets/execution_lane_fits.svg)
@@ -2015,59 +2019,125 @@ The bar set at gate G0 for making a lane kernel the default is 1.25x at one thre
 
 | Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 9 | 1 | 1.00x | 1.38x | 0.95x | 2 |
-| 4 | 9 | 1 | 1.00x | 1.63x | 0.94x | 1 |
-| 8 | 9 | 1 | 0.99x | 1.69x | 0.93x | 1 |
+| 2 | 11 | 3 | 1.00x | 1.37x | 0.95x | 1 |
+| 4 | 11 | 3 | 0.99x | 1.62x | 0.93x | 1 |
+| 8 | 11 | 3 | 0.99x | 1.69x | 0.94x | 1 |
 
-The 9 rows whose passes a lane pass computed:
+The 13 rows whose passes a lane pass computed:
 
 | Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 5 | 1 | 1.05x | 1.38x | 0.95x | 2 |
-| 4 | 5 | 1 | 1.07x | 1.63x | 0.94x | 1 |
-| 8 | 5 | 1 | 1.10x | 1.69x | 0.93x | 1 |
+| 2 | 7 | 3 | 1.06x | 1.37x | 0.95x | 1 |
+| 4 | 7 | 3 | 1.09x | 1.62x | 0.93x | 1 |
+| 8 | 7 | 3 | 1.09x | 1.69x | 0.94x | 1 |
 <!-- generated:lane-fits-bar:end -->
+
+<!-- generated:lane-fits-sweep:begin -->
+The same measurement over populations cut or copied to size: the first subjects of the 300-subject study, and the 48-subject and 60-subject covariate populations copied end to end with each copy's subjects named apart. Cells are wall time without lanes over wall time with; every output is identical to the fit without lanes.
+
+| Population | Subjects | Records per subject | Threads | Passes in lanes | No lanes (s) | 2 lanes | 4 lanes | 8 lanes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| the 300-subject study, first subjects | 25 | 200 | 1 | 100 of 100 | 0.278 | 1.24x | 1.42x | 1.42x |
+| the 300-subject study, first subjects | 25 | 200 | 8 | 100 of 100 | 0.074 | 1.13x | 1.14x | 1.14x |
+| the 300-subject study, first subjects | 25 | 200 | 14 | 0 of 100 | 0.072 | 1.02x | 1.02x | 1.02x |
+| the 300-subject study, first subjects | 50 | 200 | 1 | 200 of 200 | 0.547 | 1.26x | 1.46x | 1.48x |
+| the 300-subject study, first subjects | 50 | 200 | 8 | 200 of 200 | 0.116 | 1.09x | 1.18x | 1.17x |
+| the 300-subject study, first subjects | 50 | 200 | 14 | 200 of 200 | 0.110 | 1.12x | 1.12x | 1.07x |
+| the 300-subject study, first subjects | 100 | 194 | 1 | 400 of 400 | 0.995 | 1.27x | 1.49x | 1.52x |
+| the 300-subject study, first subjects | 100 | 194 | 8 | 400 of 400 | 0.202 | 1.18x | 1.29x | 1.25x |
+| the 300-subject study, first subjects | 100 | 194 | 14 | 400 of 400 | 0.172 | 1.13x | 1.20x | 1.20x |
+| the 300-subject study, first subjects | 200 | 190 | 1 | 800 of 800 | 1.859 | 1.29x | 1.54x | 1.58x |
+| the 300-subject study, first subjects | 200 | 190 | 8 | 800 of 800 | 0.358 | 1.22x | 1.36x | 1.37x |
+| the 300-subject study, first subjects | 200 | 190 | 14 | 800 of 800 | 0.286 | 1.11x | 1.25x | 1.25x |
+| the 300-subject study, first subjects | 300 | 188 | 1 | 1,200 of 1,200 | 2.678 | 1.29x | 1.55x | 1.60x |
+| the 300-subject study, first subjects | 300 | 188 | 8 | 1,200 of 1,200 | 0.509 | 1.22x | 1.38x | 1.41x |
+| the 300-subject study, first subjects | 300 | 188 | 14 | 1,200 of 1,200 | 0.407 | 1.14x | 1.27x | 1.33x |
+| the 48-subject population, copies | 48 | 14 | 1 | 336 of 336 | 0.117 | 1.08x | 1.14x | 1.16x |
+| the 48-subject population, copies | 48 | 14 | 8 | 336 of 336 | 0.042 | 1.00x | 0.96x | 0.95x |
+| the 48-subject population, copies | 48 | 14 | 14 | 336 of 336 | 0.048 | 0.93x | 0.93x | 0.91x |
+| the 48-subject population, copies | 96 | 14 | 1 | 672 of 672 | 0.222 | 1.08x | 1.14x | 1.17x |
+| the 48-subject population, copies | 96 | 14 | 8 | 672 of 672 | 0.061 | 0.99x | 1.01x | 0.95x |
+| the 48-subject population, copies | 96 | 14 | 14 | 672 of 672 | 0.063 | 0.93x | 0.92x | 0.92x |
+| the 48-subject population, copies | 192 | 14 | 1 | 1,344 of 1,344 | 0.431 | 1.09x | 1.15x | 1.17x |
+| the 48-subject population, copies | 192 | 14 | 8 | 1,344 of 1,344 | 0.098 | 0.99x | 1.03x | 1.05x |
+| the 48-subject population, copies | 192 | 14 | 14 | 1,344 of 1,344 | 0.092 | 0.94x | 0.96x | 0.95x |
+| the 48-subject population, copies | 384 | 14 | 1 | 2,688 of 2,688 | 0.864 | 1.09x | 1.15x | 1.17x |
+| the 48-subject population, copies | 384 | 14 | 8 | 2,688 of 2,688 | 0.184 | 1.01x | 1.05x | 1.06x |
+| the 48-subject population, copies | 384 | 14 | 14 | 2,688 of 2,688 | 0.162 | 0.97x | 1.00x | 1.01x |
+| the 48-subject population, copies | 576 | 14 | 1 | 4,032 of 4,032 | 1.297 | 1.09x | 1.15x | 1.17x |
+| the 48-subject population, copies | 576 | 14 | 8 | 4,032 of 4,032 | 0.268 | 1.03x | 1.06x | 1.07x |
+| the 48-subject population, copies | 576 | 14 | 14 | 4,032 of 4,032 | 0.227 | 0.99x | 1.01x | 1.02x |
+| the 60-subject covariate population, copies | 60 | 10 | 1 | 420 of 420 | 0.061 | 1.07x | 1.09x | 1.09x |
+| the 60-subject covariate population, copies | 60 | 10 | 8 | 420 of 420 | 0.033 | 0.96x | 0.97x | 0.95x |
+| the 60-subject covariate population, copies | 60 | 10 | 14 | 420 of 420 | 0.045 | 0.93x | 0.93x | 0.94x |
+| the 60-subject covariate population, copies | 240 | 10 | 1 | 1,680 of 1,680 | 0.205 | 1.04x | 1.08x | 1.10x |
+| the 60-subject covariate population, copies | 240 | 10 | 8 | 1,680 of 1,680 | 0.067 | 0.98x | 0.99x | 0.98x |
+| the 60-subject covariate population, copies | 240 | 10 | 14 | 1,680 of 1,680 | 0.075 | 0.95x | 0.97x | 0.94x |
+| the 60-subject covariate population, copies | 720 | 10 | 1 | 5,040 of 5,040 | 0.595 | 1.05x | 1.08x | 1.10x |
+| the 60-subject covariate population, copies | 720 | 10 | 8 | 5,040 of 5,040 | 0.164 | 0.99x | 1.01x | 1.02x |
+| the 60-subject covariate population, copies | 720 | 10 | 14 | 5,040 of 5,040 | 0.160 | 0.97x | 1.00x | 0.99x |
+<!-- generated:lane-fits-sweep:end -->
+
+![Fits with eight lanes asked for, by population size, record length and thread count](assets/execution_lane_fits_sweep.svg)
 
 How to read it:
 
-- **Every fit writes what it wrote without lanes.** All 54 fits with lanes (18 rows, three lane
-  counts) are identical to the fit beside them in everything but the record of lane use, and
-  the fit that asks for none writes no such record.
-- **The fit of the large study gains what its share of the pass allows.** With 300 subjects,
-  one thread: 6.21 s without lanes, 4.52 s with two (1.38x), 3.82 s with four (1.63x), 3.67 s
-  with eight (1.69x). On eight threads: 1.06 s to 0.83 s, 0.71 s and 0.69 s (1.27x, 1.49x,
-  1.53x). That is less than the 1.78x to 2.62x of the pass alone above, as it must be: the mode
-  searches and the assembly around the pass are per subject as before.
-- **Small fits gain a few percent on one thread and lose a few on eight.** Where a lane pass
-  computes the passes, a fit of 8 to 60 subjects is 1.05x to 1.17x on one thread; these runs
-  are 40 to 115 ms of wall time, process start and loading included. On eight threads the fits
-  of 48 and 60 subjects are 0.93x to 0.97x, a loss of 1 to 3 ms.
+- **Every fit writes what it wrote without lanes.** All 66 fits with lanes in the first table
+  (22 rows, three lane counts) and all 117 of the sweep are identical to the fit beside them in
+  everything but the record of lane use, and a fit that asks for none writes no such record.
+- **Fits of long records gain what their share of the pass allows.** The 300-subject study on
+  one thread: 6.18 s without lanes, 1.37x with two, 1.62x with four, 1.69x with eight (3.65 s);
+  on eight threads 1.06 s and 1.31x, 1.50x, 1.54x. The two pooled-design cohorts, which are
+  another design and another mix of record counts: 1.29x to 1.64x on one thread, 1.19x to 1.45x
+  on eight. That is less than the 1.78x to 2.62x of the pass alone above, as it must be: the
+  mode searches and the assembly around the pass are per subject as before. All three have
+  about 190 records per subject (181 daily doses and their observations).
+- **Fits of short records gain a few percent on one thread and lose a few on eight.** Where a
+  lane pass computes the passes, the fits of 8 to 60 subjects (10 to 14 records each) are 1.06x
+  to 1.18x on one thread; these runs are 40 to 115 ms of wall time, process start and loading
+  included. On eight threads the fits of 48 and 60 subjects are 0.93x to 0.99x, a loss of up to
+  3 ms.
 - **A request costs nothing where it reaches no pass.** The four fits whose kernel or covariate
   binding has no lane form (`0 of ...`), and the eight subjects on eight threads that the
-  thread rule gives a task each, run every subject in turn as with no request: 1.00x to 1.01x
-  on one thread, 0.99x to 1.01x on eight. Two measurements made before those rules were written
+  thread rule gives a task each, run every subject in turn as with no request: 0.99x to 1.01x
+  on one thread, 0.98x to 1.02x on eight. Two measurements made before those rules were written
   say what they are for: with eight lanes making eight passes one task that last fit was 0.60x
   (a run that was not kept), and with every request arranged around a batch the fits with no
   lane form were 0.97x to 1.00x on eight threads (this report as first committed).
-- **What the small fits lose on eight threads is the arrangement around a batch, not the
-  lanes.** The fits with no lane form lost as much when they were arranged that way and no lane
-  pass ran. Arranged so, a closure enters the pool twice (every mode, then every pass and
-  assembly) where the per-subject closure enters it once, and what every subject held between
-  the two is released by one thread afterwards. These fits take 7 to 14 closures (passes
-  offered over subjects), so the loss is 0.1 to 0.3 ms per closure. Two trials on the 48- and
-  60-subject fits, 25 rounds each and not in this report: never releasing what was held took
-  the loss from 3 to 6% to 1 to 4%, and releasing it on the region's threads, a third entry to
-  the pool, took it nowhere. *Inference:* an entry to the pool costs these closures about what
-  the release does, so what would help is one entry, a closure that forms its lane groups
-  first and runs the three parts of a group in one task. That makes a task several subjects'
-  mode searches long, which on a population small against the thread count is its own loss; it
-  is not built, and where the line falls has not been measured.
-- **Against the bar.** One fit clears 1.25x on one thread, at every lane count; the bar asks
-  for two workloads. The rows under 0.95x are small fits on eight threads: the two 60-subject
-  covariate fits at two lanes (0.948x and 0.950x), and the 48-subject fit at four lanes and at
-  eight (0.94x, 0.93x). On this table the bar is not met, and the table is not yet the one to
-  decide it on: it holds a single fit large enough for the pass to be most of the work. A
-  second large workload has to be measured before the gate.
+- **The sweep separates the two things a small fit is.** Subjects and records per subject are
+  varied apart:
+  - *Long records, few subjects* gain at every size: the first 25 subjects of the study are
+    1.24x to 1.42x on one thread and 1.13x to 1.14x on eight, and the gain grows with the
+    population (1.41x on eight threads and 1.33x on fourteen at 300 subjects and eight lanes).
+    On fourteen threads 25 subjects take no pass in lanes, by the thread rule, and are 1.02x.
+  - *Short records* gain 1.04x to 1.18x on one thread at every size from 48 subjects to 720,
+    and that is all the lanes have to give them. On eight threads they are 0.95x to 1.01x up to
+    96 subjects and 0.98x to 1.07x from 192; on fourteen, 0.91x to 0.97x up to 240 subjects and
+    0.97x to 1.02x from 384.
+  So it is the record count that decides, not the population: with ten records a subject the
+  pass is a small part of a closure, and what a request adds around it is of the same size.
+- **What a request adds is the arrangement around a batch.** The fits with no lane form lost
+  as much when they were arranged that way and no lane pass ran. Arranged so, a closure enters
+  the pool twice (every mode, then every pass and assembly) where the per-subject closure
+  enters it once, and what every subject held between the two is released by one thread
+  afterwards, which is time no thread count takes off. Three trials, not in this report: on the
+  48- and 60-subject fits on eight threads (25 rounds), never releasing what was held took the
+  loss from 3 to 6% to 1 to 4%, and releasing it on the region's threads, a third entry to the
+  pool, took it nowhere; on those populations copied twelve times (11 rounds) never releasing
+  it was worth 1 to 3 points on eight and fourteen threads and nothing on one. *Inference:* an
+  entry to the pool costs a short closure about what the release does. Two things would
+  address it and neither is built: the assembly taking what the subject held by value, so that
+  the thread that assembles releases it; and a closure that forms its lane groups first and
+  runs the three parts of a group in one task, which enters the pool once and makes a task
+  several subjects' mode searches long.
+- **Against the bar.** Three fits clear 1.25x on one thread at every lane count, where the bar
+  asks for two workloads; all three are long-record designs. One row is under 0.95x at each
+  lane count, each a short-record fit on eight threads (0.93x the lowest), and the sweep has
+  the same populations at 0.91x to 0.95x on fourteen. So the gain the bar asks for is there and
+  the floor is not: lanes as they are would cost a short-record fit on many threads a few
+  percent. A default would need a rule that leaves those fits per subject, on something like
+  the records a pass has to carry. None is built, and nothing here is measured between 14
+  records per subject and 190.
 
 ### What this is not yet
 
