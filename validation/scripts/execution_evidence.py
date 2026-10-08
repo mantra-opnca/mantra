@@ -57,6 +57,9 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_lane_pass.json             `just execution-lane-pass` (the joint second-order and
                                        fourth-order passes of a population through the per-subject
                                        function and through lane passes of 2, 4 and 8 lanes)
+  stiff_fixture.json                   `just execution-stiff-fixture` (the stiff fixture of the ODE
+                                       gate and the design it replaced: what each informs, and
+                                       what a default fit does on each)
   execution_lane_fits.json             `just execution-lane-fits` (fits with no lanes and with
                                        `--lanes` 2, 4 and 8, outputs compared)
   ode_gate.json                        `just execution-ode-gate` (the scalar steppers behind the
@@ -1393,6 +1396,133 @@ def ode_gate_blocks(report, assets):
     }
 
 
+def stiff_fixture_blocks(report, assets):
+    """The stiff fixture of the stage-5 gate against the design it replaced (issue #270)."""
+    names = ["stiff-fixture-designs", "stiff-fixture-fits", "stiff-fixture-recovery"]
+    if report is None:
+        return {name: NOT_MEASURED.format(recipe="just execution-stiff-fixture") for name in names}
+    truth, start = report["truth"], report["start"]
+    withdrawn, current = (next(design for design in report["designs"] if design["status"] == status)
+                          for status in ("withdrawn", "current"))
+
+    def weakest(design):
+        return min(design["identifiability"]["directions"], key=lambda d: d["eigenvalue"])
+
+    def loaded(direction):
+        """The parameters a direction is made of, largest first."""
+        return sorted(((name.removeprefix("log_"), value)
+                       for name, value in direction["loadings"].items() if abs(value) >= 0.25),
+                      key=lambda entry: -abs(entry[1]))
+
+    screen = current["identifiability"]
+    if screen["state"] != "locally_identified_at_tested_points" or screen["weak_dimension"]:
+        fail("the stiff fixture's design leaves a weak direction under the eta-zero screen")
+    if not withdrawn["identifiability"]["weak_dimension"]:
+        fail("the withdrawn stiff design is no longer a negative control of the screen")
+    for fit in current["fits"]:
+        if not (fit["finished"] and fit["converged"]):
+            fail(f"the stiff fixture's fit ({fit['fit']}) did not converge")
+    far = next(fit for fit in current["fits"] if fit["started_from"].endswith("_start.model.json"))
+    near = next(fit for fit in current["fits"] if fit is not far)
+    if abs(far["objective"] - near["objective"]) > 1e-4:
+        fail("the stiff fixture's two fits end at different objectives")
+    errors = far.get("standard_errors") or fail("the stiff fixture's fit reported no standard errors")
+    scores = {name: (far["estimates"][name] - truth[name]) / errors[name] for name in truth}
+    if max(abs(score) for score in scores.values()) > 3.0:
+        fail(f"the stiff fixture's fit is more than three standard errors from a true value: {scores}")
+
+    span = lambda design: f"{design['first_sample']:.3g} to {design['last_sample']:.3g}"
+    designs = table(
+        ["Design", "Fixture", "Subjects", "Dose levels", "Samples per subject", "Sampled from, to",
+         "State under the screen", "Condition number", "Least informed direction (loadings)",
+         "Information along it", "Standard deviation that leaves, log units"],
+        ["---", "---", "---:", "---", "---:", "---", "---", "---:", "---", "---:", "---:"],
+        [[f"{design['design']} ({design['status']})", f"`{Path(design['events']).name}`",
+          design["subjects"], ", ".join(f"{dose:g}" for dose in design["dose_levels"]),
+          design["samples_per_subject"], span(design),
+          f"`{design['identifiability']['state']}`",
+          f"{design['identifiability']['condition_number']:.3g}",
+          ", ".join(f"`{name}` {value:+.2f}" for name, value in loaded(weakest(design))),
+          f"{weakest(design)['eigenvalue']:.3g}", f"{weakest(design)['eigenvalue'] ** -0.5:.3g}"]
+         for design in (withdrawn, current)])
+
+    def outcome(fit):
+        if not fit["finished"]:
+            return "stopped: " + fit["error"].removeprefix("Error: ")
+        if fit["converged"]:
+            return f"converged, gradient norm {fit['gradient_norm']:.1e}"
+        return (f"ran {fit['iterations']} iteration{'s' if fit['iterations'] > 1 else ''} "
+                "with no solver error; not converged")
+
+    moved = lambda fit, name: (f"{fit['estimates'][name] / truth[name]:.2f}x"
+                               if fit["finished"] else "n/a")
+    fits = table(
+        ["Design", "Fit", "Outcome", "Iterations", "Objective", "`KON` over its true value",
+         "`KOFF` over its true value", "Every other structural parameter over its true value"],
+        ["---", "---", "---", "---:", "---:", "---:", "---:", "---"],
+        [[design["design"], fit["fit"], outcome(fit),
+          fit["iterations"] if fit["finished"] else "n/a",
+          f"{fit['objective']:.4f}" if fit["finished"] else "n/a",
+          moved(fit, "KON"), moved(fit, "KOFF"),
+          (lambda others: f"{min(others):.2f}x to {max(others):.2f}x")(
+              [fit["estimates"][name] / truth[name] for name in truth
+               if name not in ("KON", "KOFF", "SIG_PROP")]) if fit["finished"] else "n/a"]
+         for design in (withdrawn, current) for fit in design["fits"]])
+
+    recovery = table(
+        ["Parameter", "True value", "Start", "Estimate", "Standard error",
+         "(Estimate - true) / standard error"],
+        ["---", "---:", "---:", "---:", "---:", "---:"],
+        [[f"`{name}`", f"{truth[name]:g}", f"{start[name]:g}", f"{far['estimates'][name]:.4g}",
+          f"{errors[name]:.2g}", f"{scores[name]:+.2f}"] for name in truth])
+    variances = [far["omega"][k][k] for k in range(len(far["omega"]))]
+    recovery += ("\n\nRandom-effect variances (true value " + f"{report['omega_truth']:g}" + " each): "
+                 + ", ".join(f"{value:.3g}" for value in variances) + ".")
+
+    use_style()
+    figure, axes = plt.subplots(1, 2, figsize=(12.4, 4.4))
+    for design, color in ((withdrawn, style.ORANGE), (current, style.TEAL)):
+        values = sorted((d["eigenvalue"] for d in design["identifiability"]["directions"]), reverse=True)
+        axes[0].plot(range(1, len(values) + 1), values, marker="o", color=color,
+                     label=f"{design['design']} ({design['status']})")
+        axes[0].axhline(design["identifiability"]["weak_cutoff"], color=color, linestyle=":",
+                        linewidth=1)
+    axes[0].set_yscale("log")
+    axes[0].set_xlabel("Direction, most informed first")
+    axes[0].set_ylabel("Information (eta zero, log chart)")
+    axes[0].set_title("What each design says about the six structural parameters "
+                      "(dotted: its weak cutoff)", fontsize=10)
+    axes[0].legend(loc="lower left", fontsize=8)
+    names = list(truth)
+    positions = range(len(names))
+    axes[1].axhline(1.0, color=style.TEXT_MUTED, linestyle="--", linewidth=1)
+    axes[1].errorbar(positions, [far["estimates"][name] / truth[name] for name in names],
+                     yerr=[2.0 * errors[name] / truth[name] for name in names], fmt="o",
+                     color=style.TEAL, capsize=3, label="estimate, with two standard errors")
+    axes[1].scatter(positions, [start[name] / truth[name] for name in names], marker="x",
+                    color=style.ORANGE, label="start")
+    axes[1].set_xticks(list(positions))
+    axes[1].set_xticklabels(names, fontsize=8)
+    axes[1].set_ylabel("Over the true value")
+    axes[1].set_ylim(0.5, 1.85)  # room for the legend above the highest start
+    axes[1].set_title("The current design, fitted at the defaults from the start marked",
+                      fontsize=10)
+    axes[1].legend(loc="upper right", fontsize=8)
+    for axis in axes:
+        axis.grid(True)
+    figure.suptitle("The stiff fixture: the design it replaced, and what a default fit recovers")
+    figure.tight_layout()
+    save(figure, assets / "execution_stiff_fixture.svg", tight=True)
+    plt.close(figure)
+
+    return {
+        "stiff-fixture-designs": designs,
+        "stiff-fixture-fits": fits,
+        "stiff-fixture-recovery": "\n".join(
+            [recovery, "", "![The stiff fixture](assets/execution_stiff_fixture.svg)"]),
+    }
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -1552,6 +1682,7 @@ def main():
     blocks["lane-fits"], blocks["lane-fits-bar"], blocks["lane-fits-sweep"] = lane_fits_block(
         load(reports, "execution_lane_fits.json"), assets)
     blocks.update(ode_gate_blocks(load(reports, "ode_gate.json"), assets))
+    blocks.update(stiff_fixture_blocks(load(reports, "stiff_fixture.json"), assets))
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,

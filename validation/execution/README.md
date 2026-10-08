@@ -12,7 +12,7 @@ adds no GPU code and makes no accelerator claim.
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
 | 3 | Lane kernels for the closed-form families | measured, sections 8 and 10; opt-in by the decision at gate G3 (section 10). Every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster. The second-order and fourth-order passes of `one_compartment_linear`, `mammillary_linear` and the two bolus-only kernels (Michaelis-Menten and zero-order elimination) run in lanes through one loop, bit for bit, and the Laplace, adaptive Gauss-Hermite and mixture closures take their passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). Not built and recorded as gaps in section 10: a lane form for the kernels that sum a dose history, the other passes at a mode, value and first-order passes in lanes, and reductions over flat arrays |
 | 4 | `matrix_exponential` lanes | measured, section 11; opt-in as every kernel's lanes are. The kernel's step, with its matrix exponential, is one source for the scalar loop and for a lane pass: each lane is scaled, squared and pivoted for itself, bit for bit. Two defects of the stage 3 lane path were found by this stage's tests and fixed, and one outside this issue was found, filed as #269 and fixed (a fit of this kernel on data with a sample before the first dose did not finish) |
-| 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs 2x to 33x the default at the same accuracy on the fixtures that are not stiff, and lanes do not make that up. The decision is the user's at gate G5a |
+| 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs 2x to 34x the default at the same accuracy on the fixtures that are not stiff, and lanes do not make that up. The decision is the user's at gate G5a |
 | 6 | Relaxed numerical mode | not started |
 | 7 | Scaling evidence and the batch-operation contract | not started |
 
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `7a9b553902`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `f3a4d268fb`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -2768,16 +2768,94 @@ stiff case.
 | quadrature cell | the generic_ode cell of the adaptive quadrature benchmarks, 24 subjects | 24 | 312 | 2 | 2 | 5 | yes | 350 / 365 |
 | Michaelis-Menten oral, sparse | `validation/calibration_ladder/fixtures/tier6_mm_oral_sparse_truth.model.json` | 8 | 32 | 2 | 1 | 5 | yes | 502 / 512 |
 | covariate | `validation/categorical_covariates/fixtures/truth_sex_generic_ode.model.json` | 60 | 600 | 1 | 1 | 4 | yes | 109 / 109 |
-| stiff binding | built in the example: target-mediated disposition, 16 subjects | 16 | 144 | 3 | 2 | 8 | yes | 3815 / 3825 |
+| stiff binding | `validation/execution/fixtures/stiff_binding.model.json` | 24 | 312 | 3 | 2 | 8 | yes | 1398 / 1408 |
 <!-- generated:ode-gate-fixtures:end -->
 
-Seven of the eight are checked in or built by an existing benchmark. The stiff case is built in
-the example (`stiff_binding`): target-mediated disposition with fast binding, where the ligand
-binds its receptor at about 2,000/h at the dose and is eliminated at 0.05/h. The two `validation/ferx`
+All eight are checked in or built by an existing benchmark. The stiff case is target-mediated
+disposition with fast binding (`validation/execution/fixtures/stiff_binding.*`, the next
+subsection): the ligand binds its receptor at 200 per unit time while the receptor is free and is
+eliminated at 0.05. The two `validation/ferx`
 cases that differ from another only in their solver setting are left out. The last column is a
 control for what follows: the step attempts are counted on the value pass, and the jet stepper,
 which steps on the values alone, makes within 14% of the same number (it differences its Jacobian
 where the value stepper has it exactly).
+
+### The stiff fixture, and the design it replaced
+
+The gate was first measured (commit `68debd2e`) on a stiff case built in the example: the model
+and true values of the current one, on one dose level, sixteen subjects and eight samples each
+from 0.1 on. `mantra fit` at its defaults did not finish on it (issue #270). Two separate things
+were behind that.
+
+**A defect, fixed in commit `074d231b`.** diffsol counts Newton convergence failures over the
+whole life of a solve and stops it past 50. The second- and higher-order solves retry routinely
+on a stiff model, so a long solve that was making progress was stopped. A solve may now retry as
+often as it may step.
+
+**A design that does not inform the model.** With that fixed the fit still stopped, and
+`mantra identifiability` says why. Its screen is the individual expected information at zero
+random effects in the log chart of the six structural parameters (issue #61), at the true
+values. It is local to that operator, chart and point, and it is a screen of the design, not of
+the data:
+
+<!-- generated:stiff-fixture-designs:begin -->
+| Design | Fixture | Subjects | Dose levels | Samples per subject | Sampled from, to | State under the screen | Condition number | Least informed direction (loadings) | Information along it | Standard deviation that leaves, log units |
+|---|---|---:|---|---:|---|---|---:|---|---:|---:|
+| one dose level, sampled from 0.1 (withdrawn) | `stiff_binding_one_dose.events.json` | 16 | 100 | 8 | 0.102 to 71 | `weakly_informed_under_design` | 4.5e+08 | `KON` +0.71, `KOFF` +0.71 | 5.05e-05 | 141 |
+| four dose levels, sampled from 0.002 (current) | `stiff_binding.events.json` | 24 | 10, 30, 100, 300 | 12 | 0.00205 to 55.7 | `locally_identified_at_tested_points` | 483 | `KOFF` +0.74, `KON` +0.67 | 141 | 0.0842 |
+<!-- generated:stiff-fixture-designs:end -->
+
+Binding comes to equilibrium in about `1 / (KON * R0)` = 0.005 time units. The withdrawn design
+samples from 0.1 on, at one dose ten times the receptor's capacity, so what reaches the data is
+the ratio `KOFF / KON`. The two rates moving together is a direction the design says next to
+nothing about, and a fit is free to move along it:
+
+<!-- generated:stiff-fixture-fits:begin -->
+| Design | Fit | Outcome | Iterations | Objective | `KON` over its true value | `KOFF` over its true value | Every other structural parameter over its true value |
+|---|---|---|---:|---:|---:|---:|---|
+| one dose level, sampled from 0.1 | defaults, from the true values | stopped: ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time | n/a | n/a | n/a | n/a | n/a |
+| one dose level, sampled from 0.1 | one iteration of the same | ran 1 iteration with no solver error; not converged | 1 | 321.4529 | 7.61x | 8.12x | 0.96x to 1.04x |
+| one dose level, sampled from 0.1 | KOFF held at its true value | ran 30 iterations with no solver error; not converged | 30 | 320.3026 | 0.85x | 1.00x | 0.96x to 1.09x |
+| four dose levels, sampled from 0.002 | defaults, from the true values | converged, gradient norm 1.8e-07 | 7 | 585.4715 | 1.07x | 0.98x | 0.97x to 1.08x |
+| four dose levels, sampled from 0.002 | defaults, from 20% to 50% away | converged, gradient norm 1.6e-06 | 24 | 585.4715 | 1.07x | 0.98x | 0.97x to 1.08x |
+<!-- generated:stiff-fixture-fits:end -->
+
+The fit of the issue takes one step, which multiplies `KON` and `KOFF` by about eight and moves
+no other structural parameter by more than a few percent. That makes the model eight times
+stiffer, and the next fourth-order pass exceeds its step budget there. With `KOFF` held at its
+true value the same fit meets no solver error.
+
+The current design has four dose levels from the receptor's capacity (10) to thirty times it, six
+subjects each, and twelve samples from the binding phase (0.002) to the terminal phase (56). Every
+direction is informed. A default fit converges from the true values and from a start 20% to 50%
+away, to the same objective, and from the further start it ends here:
+
+<!-- generated:stiff-fixture-recovery:begin -->
+| Parameter | True value | Start | Estimate | Standard error | (Estimate - true) / standard error |
+|---|---:|---:|---:|---:|---:|
+| `KEL` | 0.05 | 0.065 | 0.05375 | 0.0055 | +0.68 |
+| `R0` | 10 | 8 | 10.35 | 0.54 | +0.65 |
+| `KON` | 20 | 12 | 21.38 | 1.2 | +1.12 |
+| `KOFF` | 2 | 3 | 1.963 | 0.11 | -0.32 |
+| `KINT` | 0.1 | 0.14 | 0.09889 | 0.0021 | -0.52 |
+| `KDEG` | 0.2 | 0.14 | 0.1937 | 0.01 | -0.61 |
+| `SIG_PROP` | 0.15 | 0.15 | 0.143 | 0.0063 | -1.11 |
+
+Random-effect variances (true value 0.09 each): 0.0787, 0.0378.
+
+![The stiff fixture](assets/execution_stiff_fixture.svg)
+<!-- generated:stiff-fixture-recovery:end -->
+
+The observations are one simulated replicate of the model at its true values
+(`mantra simulate --with-variability`, seed in the script), so the last column is the distance
+of one realisation from the truth, not a calibration.
+
+Before commit `074d231b` the fit of the current design stopped after one second with the error of
+the issue (`Exceeded maximum number of nonlinear solver failures (51)`). That was run once, with
+the binary of commit `503bc80b`, and is not regenerated;
+`crates/mantra-engine/tests/stiff_solve_retries.rs` holds the same thing for one solve.
+
+Reproduce: `just execution-stiff-fixture` (about a minute once built).
 
 ### What the plan left open, and how it is read here
 
@@ -2813,66 +2891,62 @@ outcome, as the tables show.
 <!-- generated:ode-gate-precondition:begin -->
 | Fixture | Pass | Reference | Tight solves apart | Default (ms) | Default error | Rosenbrock tolerance of that accuracy | Rosenbrock there (ms) | Rosenbrock / default, same accuracy | Rosenbrock / default, same tolerance | Within 1.25x |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| ferx mm_oral_ode | Value | tsit45 at 1e-12 | 9.5e-11 | 4.41 | 1.7e-07 | 1e-07 | 15.44 | 3.50x | 6.13x | no |
-| ferx mm_oral_ode | First order | tsit45 at 1e-12 | 2.9e-11 | 16.12 | 5.5e-08 | 1e-07 | 53.05 | 3.29x | 5.56x | no |
-| ferx mm_oral_ode | Second order | tsit45 at 1e-12 | 0.0e+00 | 21.46 | 2.6e-09 | 1e-09 | 412.13 | 19.20x | 10.93x | no |
-| ferx mm_oral_ode | Fourth order | tsit45 at 1e-12 | 1.4e-10 | 191.02 | 2.8e-07 | 1e-09 | 2315.93 | 12.12x | 6.88x | no |
-| ferx warfarin_ode_laplace | Value | tsit45 at 1e-12 | 2.2e-11 | 1.84 | 3.6e-08 | 1e-07 | 6.11 | 3.32x | 5.84x | no |
-| ferx warfarin_ode_laplace | First order | tsit45 at 1e-12 | 1.4e-11 | 6.04 | 3.1e-08 | 1e-08 | 33.61 | 5.57x | 5.57x | no |
-| ferx warfarin_ode_laplace | Second order | tsit45 at 1e-12 | 9.7e-11 | 10.31 | 2.1e-09 | 1e-10 | 270.36 | 26.22x | 8.33x | no |
-| ferx warfarin_ode_laplace | Fourth order | tsit45 at 1e-12 | 2.2e-08 | 112.21 | 3.1e-07 | 1e-09 | 1182.95 | 10.54x | 6.01x | no |
-| ferx pkpd_two_endpoint | Value | tsit45 at 1e-12 | 3.0e-11 | 0.57 | 6.1e-08 | 1e-07 | 1.22 | 2.13x | 3.49x | no |
-| ferx pkpd_two_endpoint | First order | tsit45 at 1e-12 | 1.3e-11 | 1.91 | 2.8e-08 | 1e-08 | 8.38 | 4.38x | 4.38x | no |
-| ferx pkpd_two_endpoint | Second order | tsit45 at 1e-12 | 2.0e-12 | 1.55 | 2.8e-09 | 1e-09 | 29.10 | 18.80x | 11.02x | no |
-| ferx pkpd_two_endpoint | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 7.18 | 2.3e-07 | 1e-07 | 31.87 | 4.44x | 7.13x | no |
-| ferx tier0_random_slope | Value | tsit45 at 1e-12 | 8.9e-15 | 0.13 | 9.0e-15 | 1e-04 | 0.02 | 0.19x | 0.19x | yes |
-| ferx tier0_random_slope | First order | tsit45 at 1e-12 | 1.7e-14 | 0.25 | 1.7e-14 | 1e-04 | 0.06 | 0.24x | 0.24x | yes |
-| ferx tier0_random_slope | Second order | tsit45 at 1e-12 | 8.7e-15 | 0.07 | 8.4e-15 | 1e-04 | 0.09 | 1.37x | 1.36x | no |
-| ferx tier0_random_slope | Fourth order | tsit45 at 1e-12 | 7.5e-15 | 0.54 | 7.4e-15 | 1e-04 | 0.21 | 0.39x | 0.38x | yes |
-| quadrature cell | Value | tsit45 at 1e-12 | 4.2e-11 | 2.02 | 8.3e-08 | 1e-07 | 6.28 | 3.11x | 5.45x | no |
-| quadrature cell | First order | tsit45 at 1e-12 | 2.7e-11 | 6.29 | 6.1e-08 | 1e-08 | 39.78 | 6.32x | 6.32x | no |
-| quadrature cell | Second order | tsit45 at 1e-12 | 1.3e-11 | 8.30 | 2.2e-09 | 1e-10 | 273.89 | 32.99x | 10.68x | no |
-| quadrature cell | Fourth order | tsit45 at 1e-12 | 5.5e-10 | 64.86 | 2.0e-07 | 1e-08 | 420.29 | 6.48x | 6.48x | no |
-| Michaelis-Menten oral, sparse | Value | tsit45 at 1e-12 | 1.4e-11 | 1.24 | 3.0e-08 | 1e-08 | 7.75 | 6.26x | 6.26x | no |
-| Michaelis-Menten oral, sparse | First order | tsit45 at 1e-12 | 5.4e-12 | 3.84 | 1.2e-08 | 1e-08 | 27.46 | 7.15x | 7.15x | no |
-| Michaelis-Menten oral, sparse | Second order | tsit45 at 1e-12 | 0.0e+00 | 6.11 | 2.6e-08 | 1e-08 | 61.97 | 10.15x | 10.15x | no |
-| Michaelis-Menten oral, sparse | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 28.48 | 1.9e-07 | 1e-08 | 208.02 | 7.30x | 7.30x | no |
-| covariate | Value | tsit45 at 1e-12 | 2.8e-11 | 3.32 | 4.1e-08 | 1e-07 | 10.23 | 3.08x | 5.40x | no |
-| covariate | First order | tsit45 at 1e-12 | 3.0e-11 | 10.05 | 6.6e-08 | 1e-08 | 47.24 | 4.70x | 4.70x | no |
-| covariate | Second order | tsit45 at 1e-12 | 1.2e-11 | 14.37 | 2.2e-09 | 1e-10 | 283.26 | 19.71x | 6.29x | no |
-| covariate | Fourth order | tsit45 at 1e-12 | 1.2e-10 | 69.14 | 2.2e-07 | 1e-09 | 553.65 | 8.01x | 4.53x | no |
-| stiff binding | Value | shipped default at 1e-12 | one tight solve only | 12.53 | 6.6e-10 | 1e-07 | 93.57 | 7.47x | 20.71x | no |
-| stiff binding | First order | tsit45 at 1e-12 | 7.8e-13 | 65.34 | 9.5e-09 | 1e-07 | 254.52 | 3.90x | 10.70x | no |
-| stiff binding | Second order | shipped default at 1e-12 | one tight solve only | 1958.09 | 4.0e-08 | 1e-07 | 899.60 | 0.46x | 1.26x | yes |
-| stiff binding | Fourth order | n/a | n/a | did not finish | n/a | n/a | n/a | n/a | n/a | not measured: the default did not finish |
+| ferx mm_oral_ode | Value | tsit45 at 1e-12 | 9.5e-11 | 4.58 | 1.7e-07 | 1e-07 | 15.59 | 3.41x | 6.03x | no |
+| ferx mm_oral_ode | First order | tsit45 at 1e-12 | 2.9e-11 | 16.24 | 5.5e-08 | 1e-07 | 53.57 | 3.30x | 5.71x | no |
+| ferx mm_oral_ode | Second order | tsit45 at 1e-12 | 0.0e+00 | 22.48 | 2.6e-09 | 1e-09 | 420.99 | 18.73x | 10.65x | no |
+| ferx mm_oral_ode | Fourth order | tsit45 at 1e-12 | 1.4e-10 | 196.20 | 2.8e-07 | 1e-09 | 2312.66 | 11.79x | 6.72x | no |
+| ferx warfarin_ode_laplace | Value | tsit45 at 1e-12 | 2.2e-11 | 1.82 | 3.6e-08 | 1e-07 | 6.19 | 3.40x | 5.98x | no |
+| ferx warfarin_ode_laplace | First order | tsit45 at 1e-12 | 1.4e-11 | 6.45 | 3.1e-08 | 1e-08 | 34.69 | 5.38x | 5.38x | no |
+| ferx warfarin_ode_laplace | Second order | tsit45 at 1e-12 | 9.7e-11 | 10.75 | 2.1e-09 | 1e-10 | 274.35 | 25.51x | 8.27x | no |
+| ferx warfarin_ode_laplace | Fourth order | tsit45 at 1e-12 | 2.2e-08 | 112.45 | 3.1e-07 | 1e-09 | 1196.76 | 10.64x | 6.06x | no |
+| ferx pkpd_two_endpoint | Value | tsit45 at 1e-12 | 3.0e-11 | 0.58 | 6.1e-08 | 1e-07 | 1.20 | 2.07x | 3.55x | no |
+| ferx pkpd_two_endpoint | First order | tsit45 at 1e-12 | 1.3e-11 | 1.85 | 2.8e-08 | 1e-08 | 8.50 | 4.59x | 4.59x | no |
+| ferx pkpd_two_endpoint | Second order | tsit45 at 1e-12 | 2.0e-12 | 1.56 | 2.8e-09 | 1e-09 | 28.79 | 18.50x | 11.20x | no |
+| ferx pkpd_two_endpoint | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 7.17 | 2.3e-07 | 1e-07 | 31.72 | 4.43x | 7.20x | no |
+| ferx tier0_random_slope | Value | tsit45 at 1e-12 | 8.9e-15 | 0.13 | 9.0e-15 | 1e-04 | 0.03 | 0.19x | 0.19x | yes |
+| ferx tier0_random_slope | First order | tsit45 at 1e-12 | 1.7e-14 | 0.26 | 1.7e-14 | 1e-04 | 0.06 | 0.25x | 0.24x | yes |
+| ferx tier0_random_slope | Second order | tsit45 at 1e-12 | 8.7e-15 | 0.07 | 8.4e-15 | 1e-04 | 0.10 | 1.42x | 1.39x | no |
+| ferx tier0_random_slope | Fourth order | tsit45 at 1e-12 | 7.5e-15 | 0.54 | 7.4e-15 | 1e-04 | 0.21 | 0.39x | 0.40x | yes |
+| quadrature cell | Value | tsit45 at 1e-12 | 4.2e-11 | 2.05 | 8.3e-08 | 1e-07 | 6.35 | 3.09x | 5.49x | no |
+| quadrature cell | First order | tsit45 at 1e-12 | 2.7e-11 | 6.46 | 6.1e-08 | 1e-08 | 41.00 | 6.35x | 6.35x | no |
+| quadrature cell | Second order | tsit45 at 1e-12 | 1.3e-11 | 8.28 | 2.2e-09 | 1e-10 | 277.45 | 33.50x | 10.77x | no |
+| quadrature cell | Fourth order | tsit45 at 1e-12 | 5.5e-10 | 67.32 | 2.0e-07 | 1e-08 | 414.07 | 6.15x | 6.15x | no |
+| Michaelis-Menten oral, sparse | Value | tsit45 at 1e-12 | 1.4e-11 | 1.23 | 3.0e-08 | 1e-08 | 7.67 | 6.23x | 6.23x | no |
+| Michaelis-Menten oral, sparse | First order | tsit45 at 1e-12 | 5.4e-12 | 3.84 | 1.2e-08 | 1e-08 | 27.77 | 7.24x | 7.24x | no |
+| Michaelis-Menten oral, sparse | Second order | tsit45 at 1e-12 | 0.0e+00 | 6.17 | 2.6e-08 | 1e-08 | 62.08 | 10.06x | 10.06x | no |
+| Michaelis-Menten oral, sparse | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 28.34 | 1.9e-07 | 1e-08 | 208.66 | 7.36x | 7.36x | no |
+| covariate | Value | tsit45 at 1e-12 | 2.8e-11 | 3.31 | 4.1e-08 | 1e-07 | 10.15 | 3.06x | 5.36x | no |
+| covariate | First order | tsit45 at 1e-12 | 3.0e-11 | 10.04 | 6.6e-08 | 1e-08 | 47.84 | 4.76x | 4.76x | no |
+| covariate | Second order | tsit45 at 1e-12 | 1.2e-11 | 14.53 | 2.2e-09 | 1e-10 | 283.16 | 19.49x | 6.29x | no |
+| covariate | Fourth order | tsit45 at 1e-12 | 1.2e-10 | 69.90 | 2.2e-07 | 1e-09 | 547.27 | 7.83x | 4.41x | no |
+| stiff binding | Value | shipped default at 1e-12 | one tight solve only | 14.86 | 1.2e-07 | 1e-07 | 97.68 | 6.57x | 16.73x | no |
+| stiff binding | First order | tsit45 at 1e-12 | 3.1e-11 | 69.76 | 5.9e-08 | 1e-08 | 671.51 | 9.63x | 9.63x | no |
+| stiff binding | Second order | shipped default at 1e-12 | one tight solve only | 1951.70 | 2.3e-07 | 1e-08 | 2334.22 | 1.20x | 1.20x | yes |
+| stiff binding | Fourth order | shipped default at 1e-11 | one tight solve only | 2631.02 | 4.7e-07 | 1e-08 | 19979.44 | 7.59x | 7.59x | no |
 <!-- generated:ode-gate-precondition:end -->
 
 Each time is the median of at least three passes (raw samples in the report). A pass that does
 not reach the end of every subject has no time.
 
 The scalar Rosenbrock stepper is not close to the default. Leaving out `tier0_random_slope`, whose
-solve is one step, it costs 2.1x to 7.5x the default at value order, 3.3x to 7.2x at first order,
-10x to 33x at second order on the six fixtures that are not stiff, and 4.4x to 12x at fourth
-order. At the same tolerance it is 3.5x to 21x, the stiff fixture at second order apart. The
+solve is one step, it costs 2.1x to 6.6x the default at value order, 3.3x to 9.6x at first order,
+10x to 34x at second order on the six fixtures that are not stiff, and 4.4x to 12x at fourth
+order. At the same tolerance it is 3.6x to 17x, the stiff fixture at second order apart. The
 second-order gap is the widest because the
 default there is `tsit45`, which is both cheaper and more accurate than `bdf` on a model that is
 not stiff (`validation/generic_ode_stepper_default/README.md`), so the Rosenbrock stepper has to
 tighten to 1e-9 or 1e-10 to match it.
 
 Two cells go the other way. `tier0_random_slope` is within the bar at three orders and is not a
-workload. On the stiff fixture at second order the Rosenbrock stepper is the faster of the two,
-at 0.46x (1.26x at the same tolerance): the default there is `auto`, which pays for a `tsit45`
-attempt before its fallback.
+workload. On the stiff fixture at second order the Rosenbrock stepper is inside the bar, at
+1.20x: the default there is `auto`, which pays for a `tsit45` attempt before its fallback.
 
-The stiff fixture has two more things to report. Its tightest two rungs exceed the Rosenbrock
-stepper's budget of 5,000 steps per run at every order. And **at fourth order the default does
-not finish**: `bdf` stops on a subject with `NonlinearSolverDiverged` at the default tolerance
-(the pass reports the first subject it stops on), where `rodas4_jet` finishes all sixteen at
-`rtol` 1e-8 and looser. With no stepper finishing a tight solve there is no error to match, and
-a pass that does not finish has no time, so that cell is not measured. The same error ends
-`mantra fit` of this fixture at its default settings (the example writes the fixture for the
-CLI with `--write-stiff-binding MODEL --events EVENTS`). This is a finding about the default's
-fourth-order pass on a stiff model, outside this gate, and it is raised at the gate.
+The stiff fixture has two more things to report. Its tightest two rungs (`rtol` 1e-9 and 1e-10)
+exceed the Rosenbrock stepper's budget of 5,000 steps per run at every order. And its reference
+is the default at a tighter tolerance at three of the four orders, because `tsit45` exceeds its
+own step budget on a stiff model at every order but the first: at fourth order no stepper
+finishes at 1e-12, and the reference is the default at 1e-11. The default's fourth-order pass
+finishes on all 24 subjects, which it did not on the design this fixture replaced.
 
 ### Step attempts by lane
 
@@ -2906,15 +2980,15 @@ tolerance.
 | covariate | 2 | 0.97 | 0.97 | 0.97 | 0.86 | 0.86 | 0.86 |
 | covariate | 4 | 0.93 | 0.94 | 0.94 | 0.76 | 0.76 | 0.76 |
 | covariate | 8 | 0.93 | 0.94 | 0.94 | 0.67 | 0.67 | 0.67 |
-| stiff binding | 2 | 0.96 | 0.99 | 0.99 | 0.82 | 0.97 | 0.97 |
-| stiff binding | 4 | 0.93 | 0.99 | 0.99 | 0.63 | 0.96 | 0.96 |
-| stiff binding | 8 | 0.91 | 0.99 | 0.99 | 0.56 | 0.96 | 0.96 |
+| stiff binding | 2 | 0.97 | 0.98 | 0.98 | 0.80 | 0.90 | 0.90 |
+| stiff binding | 4 | 0.95 | 0.96 | 0.96 | 0.63 | 0.77 | 0.77 |
+| stiff binding | 8 | 0.92 | 0.95 | 0.95 | 0.49 | 0.70 | 0.70 |
 <!-- generated:ode-gate-utilisation:end -->
 
 The nodes of one subject use 85% to 100% of their lane slots wherever the lanes wait: the nodes
 sit within a few posterior standard deviations of one mode, and the curves they integrate are
 alike. Subjects are less alike. Waiting at every record, as the lane loop does today, they use
-52% to 100%; waiting only where a run ends they use 67% to 100%.
+49% to 100%; waiting only where a run ends they use 67% to 100%.
 
 ### One step size for every lane
 
@@ -2950,9 +3024,9 @@ and counted only if every lane then made the same attempts as the others.
 | covariate | 2 | 1.00x | 1.04x | 1.09x | 1.17x |
 | covariate | 4 | 1.01x | 1.07x | 1.16x | 1.32x |
 | covariate | 8 | 1.01x | 1.07x | 1.24x | 1.51x |
-| stiff binding | 2 | 1.02x | 1.06x | not on one schedule | not on one schedule |
-| stiff binding | 4 | 1.02x | 1.11x | not on one schedule | not on one schedule |
-| stiff binding | 8 | 1.03x | 1.16x | not on one schedule | not on one schedule |
+| stiff binding | 2 | 1.01x | 1.04x | not on one schedule | not on one schedule |
+| stiff binding | 4 | 1.01x | 1.08x | not on one schedule | not on one schedule |
+| stiff binding | 8 | 1.02x | 1.12x | not on one schedule | not on one schedule |
 <!-- generated:ode-gate-lockstep:end -->
 
 For the nodes of one subject the waste is at most 1.05x under the stacked norm and 1.17x under
@@ -2979,18 +3053,18 @@ stored dense.
 <!-- generated:ode-gate-tape:begin -->
 | Fixture | Joint width | Value, 2 lanes | Value, 4 lanes | Value, 8 lanes | First order, 2 lanes | First order, 4 lanes | First order, 8 lanes | Second order, 2 lanes | Second order, 4 lanes | Second order, 8 lanes | Fourth order, 2 lanes | Fourth order, 4 lanes | Fourth order, 8 lanes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| ferx mm_oral_ode | 6 | 1.62x | 2.37x | 2.91x | 1.16x | 1.42x | 0.99x | 1.42x | 1.43x | 1.38x | 1.64x | 2.05x | 2.48x |
-| ferx warfarin_ode_laplace | 6 | 1.67x | 2.38x | 2.90x | 1.17x | 1.44x | 1.03x | 1.42x | 1.46x | 1.39x | 1.66x | 2.10x | 2.52x |
-| ferx pkpd_two_endpoint | 4 | 1.70x | 2.61x | 3.27x | 1.18x | 2.00x | 1.42x | 1.76x | 1.17x | 1.18x | 1.61x | 2.20x | 2.76x |
-| ferx tier0_random_slope | 2 | 1.73x | 2.92x | 4.74x | 1.66x | 2.37x | 2.48x | 1.38x | 1.79x | 1.27x | 1.45x | 2.73x | 4.34x |
-| quadrature cell | 5 | 1.62x | 2.51x | 3.00x | 1.41x | 1.77x | 1.24x | 1.75x | 1.65x | 1.57x | 1.57x | 2.09x | 2.56x |
-| Michaelis-Menten oral, sparse | 5 | 1.79x | 2.70x | 3.34x | 1.42x | 1.68x | 1.19x | 1.69x | 1.64x | 1.57x | 1.60x | 2.13x | 2.63x |
-| covariate | 4 | 1.60x | 2.63x | 3.61x | 1.39x | 2.12x | 1.70x | 1.66x | 1.18x | 1.18x | 1.71x | 2.33x | 2.89x |
-| stiff binding | 8 | 1.74x | 2.55x | 3.38x | 1.23x | 1.62x | 0.56x | 1.40x | 1.20x | 1.04x | 1.69x | 2.11x | 2.53x |
+| ferx mm_oral_ode | 6 | 1.63x | 2.40x | 2.92x | 1.16x | 1.43x | 0.98x | 1.40x | 1.42x | 1.37x | 1.58x | 2.07x | 2.47x |
+| ferx warfarin_ode_laplace | 6 | 1.66x | 2.40x | 2.89x | 1.15x | 1.40x | 1.01x | 1.41x | 1.43x | 1.39x | 1.60x | 2.14x | 2.51x |
+| ferx pkpd_two_endpoint | 4 | 1.70x | 2.65x | 3.24x | 1.19x | 1.97x | 1.41x | 1.76x | 1.17x | 1.21x | 1.56x | 2.05x | 2.69x |
+| ferx tier0_random_slope | 2 | 1.76x | 2.94x | 4.74x | 1.70x | 2.38x | 2.48x | 1.44x | 1.73x | 1.25x | 1.45x | 2.68x | 4.38x |
+| quadrature cell | 5 | 1.62x | 2.52x | 3.00x | 1.41x | 1.79x | 1.23x | 1.74x | 1.65x | 1.60x | 1.57x | 2.06x | 2.49x |
+| Michaelis-Menten oral, sparse | 5 | 1.77x | 2.73x | 3.07x | 1.39x | 1.69x | 1.19x | 1.72x | 1.66x | 1.60x | 1.58x | 2.07x | 2.56x |
+| covariate | 4 | 1.60x | 2.64x | 3.65x | 1.46x | 2.24x | 1.80x | 1.67x | 1.17x | 1.22x | 1.67x | 2.22x | 2.84x |
+| stiff binding | 8 | 1.74x | 2.57x | 3.33x | 1.23x | 1.63x | 0.58x | 1.39x | 1.21x | 1.03x | 1.69x | 2.08x | 2.48x |
 <!-- generated:ode-gate-tape:end -->
 
 All eight tapes have a lane form. The value alone and the fourth-order carrier gain the most
-(2.4x to 2.9x and 2.0x to 2.7x at four lanes); the second-order carrier gains 1.0x to 1.8x and
+(2.4x to 2.9x and 2.05x to 2.7x at four lanes); the second-order carrier gains 1.0x to 1.8x and
 does not grow with the lane count, and the first-order carrier falls back at eight lanes. This
 is the tape and nothing else: a stage's linear solve is left out, and stage 4 measured a solve
 with per-lane pivoting on the second-order carrier as slower in lanes than out (section 11).
@@ -3000,18 +3074,18 @@ with per-lane pivoting on the second-order carrier as slower in lanes than out (
 <!-- generated:ode-gate-rule:begin -->
 | Pass | Lanes | Fixtures within 1.25x | Median utilisation (floor 0.7) | Fixtures with speedup x utilisation at or above 1.5 | Lanes against the scalar default: median (range) | Fixtures where lanes reach the default | Rule |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Value | 2 | 1 of 8 | 0.98 | 8 of 8 | 0.49x (0.22x to 9.13x) | 1 of 8 | no go |
-| Value | 4 | 1 of 8 | 0.97 | 8 of 8 | 0.71x (0.32x to 15.38x) | 2 of 8 | no go |
-| Value | 8 | 1 of 8 | 0.96 | 8 of 8 | 0.83x (0.41x to 24.98x) | 3 of 8 | no go |
-| First order | 2 | 1 of 8 | 0.98 | 1 of 8 | 0.28x (0.20x to 7.01x) | 1 of 8 | no go |
-| First order | 4 | 1 of 8 | 0.97 | 6 of 8 | 0.41x (0.23x to 10.02x) | 1 of 8 | no go |
-| First order | 8 | 1 of 8 | 0.96 | 2 of 8 | 0.24x (0.13x to 10.50x) | 1 of 8 | no go |
-| Second order | 2 | 1 of 8 | 0.98 | 4 of 8 | 0.09x (0.05x to 2.92x) | 2 of 8 | no go |
-| Second order | 4 | 1 of 8 | 0.97 | 2 of 8 | 0.07x (0.04x to 2.43x) | 2 of 8 | no go |
-| Second order | 8 | 1 of 8 | 0.96 | 1 of 8 | 0.07x (0.04x to 2.05x) | 1 of 8 | no go |
-| Fourth order | 2 | 1 of 8 (1 not measured) | 0.98 | 6 of 8 | 0.22x (0.13x to 3.74x) | 1 of 7 | no go |
-| Fourth order | 4 | 1 of 8 (1 not measured) | 0.97 | 8 of 8 | 0.29x (0.17x to 7.08x) | 1 of 7 | no go |
-| Fourth order | 8 | 1 of 8 (1 not measured) | 0.96 | 8 of 8 | 0.34x (0.20x to 11.23x) | 1 of 7 | no go |
+| Value | 2 | 1 of 8 | 0.98 | 8 of 8 | 0.48x (0.26x to 9.06x) | 1 of 8 | no go |
+| Value | 4 | 1 of 8 | 0.97 | 8 of 8 | 0.71x (0.37x to 15.14x) | 2 of 8 | no go |
+| Value | 8 | 1 of 8 | 0.96 | 8 of 8 | 0.84x (0.46x to 24.43x) | 3 of 8 | no go |
+| First order | 2 | 1 of 8 | 0.98 | 1 of 8 | 0.23x (0.12x to 6.89x) | 1 of 8 | no go |
+| First order | 4 | 1 of 8 | 0.97 | 6 of 8 | 0.34x (0.16x to 9.64x) | 1 of 8 | no go |
+| First order | 8 | 1 of 8 | 0.96 | 2 of 8 | 0.24x (0.05x to 10.06x) | 1 of 8 | no go |
+| Second order | 2 | 1 of 8 | 0.98 | 4 of 8 | 0.09x (0.05x to 1.13x) | 2 of 8 | no go |
+| Second order | 4 | 1 of 8 | 0.97 | 2 of 8 | 0.07x (0.04x to 1.22x) | 1 of 8 | no go |
+| Second order | 8 | 1 of 8 | 0.96 | 1 of 8 | 0.07x (0.04x to 0.88x) | 0 of 8 | no go |
+| Fourth order | 2 | 1 of 8 | 0.98 | 6 of 8 | 0.21x (0.13x to 3.70x) | 1 of 8 | no go |
+| Fourth order | 4 | 1 of 8 | 0.97 | 8 of 8 | 0.27x (0.17x to 6.84x) | 1 of 8 | no go |
+| Fourth order | 8 | 1 of 8 | 0.96 | 8 of 8 | 0.34x (0.21x to 11.16x) | 1 of 8 | no go |
 
 **The rule says no go at every pass order and lane count**, and the precondition is the part that fails.
 
@@ -3028,8 +3102,8 @@ tape's speedup for the whole stage. It is an upper estimate for that reason.
 - **`sigma(L) * U` passes at value order** at every lane count, **at fourth order** (six of eight
   fixtures at two lanes, eight of eight at four and eight) and at first order with four lanes; it
   does not at second order.
-- **Lanes do not make up the difference.** The median fixture's lane pass would run at 0.83x the
-  scalar default at value order with eight lanes, and at 0.07x to 0.41x for the passes above it.
+- **Lanes do not make up the difference.** The median fixture's lane pass would run at 0.84x the
+  scalar default at value order with eight lanes, and at 0.07x to 0.34x for the passes above it.
 - **Lockstep passes its own ceiling** for the nodes of one subject. It is the same stepper, so
   it starts from the same precondition.
 
@@ -3039,9 +3113,9 @@ The plan asks for this verdict apart from the CPU one. What the measurement supp
 
 - The right-hand side lowers to lanes with the scalar walk's bits, for all eight fixtures.
 - The nodes of one subject are on one schedule of runs and written times in every group measured
-  (924 groups), so their event semantics are one stream's and only the step size differs by lane.
+  (980 groups), so their event semantics are one stream's and only the step size differs by lane.
 - With a step size per lane, 85% or more of the lane slots do work.
-- The stepper a device would run is the Rosenbrock one, and it does 2x to 33x the work of the
+- The stepper a device would run is the Rosenbrock one, and it does 2x to 34x the work of the
   CPU default for the same accuracy on the fixtures that are not stiff. A device has to be that
   much faster per lane step before it is level.
 
@@ -3056,6 +3130,8 @@ stays the path.
 - `mantra_model::lanes::tape` and `ExecutableModelPlan::{ode_tape_forward_in_lanes,
   ode_tape_has_a_lane_form, ode_tape_output_slots}`. No production path calls the lane walk.
 - `crates/mantra-fit/examples/execution_ode_gate.rs` and `just execution-ode-gate`.
+- The stiff fixture and the design it replaced (`validation/execution/fixtures/stiff_binding*`),
+  with `validation/scripts/execution_stiff_fixture.py` and `just execution-stiff-fixture`.
 
 | Property | Test |
 |---|---|
@@ -3091,8 +3167,13 @@ that count, and a group that fails either is reported, not dropped; none did.
 - Eight fixtures of 8 to 60 subjects, one of them stiff, one machine.
 - The matched tolerance is a rung of a ladder a decade apart, so a matched ratio is good to
   about the cost of half a decade of tolerance.
-- The stiff fixture's value and second-order references are the default at a tighter tolerance,
-  the only tight solve that finished: there the default is measured against itself.
+- The stiff fixture's value, second-order and fourth-order references are the default at a
+  tighter tolerance, the only tight solve that finished: there the default is measured against
+  itself.
+- The stiff fixture is one stiffness: a fast rate of 200 against a slow one of 0.05. With binding
+  8 and 64 times faster at the same `KOFF / KON`, and the sampling moved earlier by the same
+  factor so that every parameter stays informed, the default's fourth-order pass exceeds its
+  step budget. That is recorded on issue #270 and is not measured here.
 
 ## Regenerating
 
@@ -3112,5 +3193,6 @@ just execution-prepared-memory <commit-before>       # section 9: peak heap with
 just execution-lane-pass                             # section 10: a pass in lanes against per subject
 just execution-lane-fits                             # section 10: fits with and without lanes
 just execution-ode-gate                              # section 12: the scalar steppers behind the stage-5 decision
+just execution-stiff-fixture                         # section 12: the stiff fixture and the design it replaced
 just validation                                      # the shape census, checks, tables and plots
 ```

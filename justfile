@@ -197,6 +197,16 @@ execution-ode-gate:
     cargo run -q --release -p mantra-fit --example execution_ode_gate
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #270 / issue #17 stage 5: the stiff fixture of the ODE gate against the design it
+# replaced. `mantra identifiability` on both (what each design informs) and `mantra fit` at its
+# defaults on both (validation/scripts/execution_stiff_fixture.py); writes
+# validation/execution/reports/stiff_fixture.json. `--write-fixtures` on the script rebuilds the
+# fixture itself. On demand (~1 min built).
+execution-stiff-fixture:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/execution_stiff_fixture.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 # Issue #17 stage 3: the fits of `execution-prepared-timing` and of two seeded pooled-design
 # cohorts with no lanes and with `--lanes` 2, 4 and 8, at one and eight threads, interleaved, with
 # the outputs compared and each fit's own record of how many passes were taken in lanes; then a

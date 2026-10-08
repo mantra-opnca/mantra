@@ -1,0 +1,382 @@
+{
+  "issue": 270,
+  "head": "074d231b",
+  "model": "validation/execution/fixtures/stiff_binding.model.json",
+  "truth": {
+    "KEL": 0.05,
+    "R0": 10.0,
+    "KON": 20.0,
+    "KOFF": 2.0,
+    "KINT": 0.1,
+    "KDEG": 0.2,
+    "SIG_PROP": 0.15
+  },
+  "start": {
+    "KEL": 0.065,
+    "R0": 8.0,
+    "KON": 12.0,
+    "KOFF": 3.0,
+    "KINT": 0.13999999999999999,
+    "KDEG": 0.13999999999999999,
+    "SIG_PROP": 0.15
+  },
+  "omega_truth": 0.09,
+  "designs": [
+    {
+      "design": "one dose level, sampled from 0.1",
+      "status": "withdrawn",
+      "events": "validation/execution/fixtures/stiff_binding_one_dose.events.json",
+      "subjects": 16,
+      "observations": 128,
+      "dose_levels": [
+        100.0
+      ],
+      "samples_per_subject": 8,
+      "first_sample": 0.10186399827013073,
+      "last_sample": 71.00695283744632,
+      "identifiability": {
+        "operator": "individual_expected_fim_at_eta_zero",
+        "parameters": [
+          "log_KEL",
+          "log_R0",
+          "log_KON",
+          "log_KOFF",
+          "log_KINT",
+          "log_KDEG"
+        ],
+        "state": "weakly_informed_under_design",
+        "thresholds": {
+          "null": {
+            "absolute": 0.0,
+            "relative": 1e-10
+          },
+          "weak": {
+            "absolute": 0.0,
+            "relative": 0.0001
+          }
+        },
+        "weak_cutoff": 2.275167859001848,
+        "condition_number": 450389366.29611784,
+        "weak_dimension": 1,
+        "null_dimension": 0,
+        "directions": [
+          {
+            "eigenvalue": 22751.67859001848,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.4263696054959079,
+              "log_R0": 0.6003315968625572,
+              "log_KINT": 0.49394654864331106,
+              "log_KDEG": 0.3987147031170977
+            }
+          },
+          {
+            "eigenvalue": 7342.291016825323,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": -0.2615599206517798,
+              "log_R0": -0.2842631204866728,
+              "log_KINT": 0.7792185846713967,
+              "log_KDEG": -0.41476867860935474
+            }
+          },
+          {
+            "eigenvalue": 188.21229507748805,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": -0.2301728511956391,
+              "log_KON": 0.6313096295093771,
+              "log_KOFF": -0.6312751835036242,
+              "log_KINT": -0.3575972301896181
+            }
+          },
+          {
+            "eigenvalue": 65.55547118408498,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.7616077991113861,
+              "log_KDEG": -0.6189350627103626
+            }
+          },
+          {
+            "eigenvalue": 19.975931924116143,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": -0.3417125366126648,
+              "log_R0": 0.7314307058745237,
+              "log_KDEG": -0.5326046866119778
+            }
+          },
+          {
+            "eigenvalue": 5.051557672669367e-05,
+            "class": "weak",
+            "loadings": {
+              "log_KON": 0.7073291443580837,
+              "log_KOFF": 0.7068816527654415
+            }
+          }
+        ]
+      },
+      "fits": [
+        {
+          "fit": "defaults, from the true values",
+          "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+          "flags": [],
+          "wall_seconds": 4,
+          "finished": false,
+          "error": "Error: ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time"
+        },
+        {
+          "fit": "one iteration of the same",
+          "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+          "flags": [
+            "--max-iterations",
+            "1",
+            "--no-uncertainty"
+          ],
+          "wall_seconds": 3,
+          "finished": true,
+          "converged": false,
+          "iterations": 1,
+          "accepted_steps": 1,
+          "objective": 321.4529299966059,
+          "gradient_norm": 1.0061389677034542,
+          "estimates": {
+            "KEL": 0.04947153648301364,
+            "R0": 10.417682761305063,
+            "KON": 152.20117753869528,
+            "KOFF": 16.239164584911133,
+            "KINT": 0.1013418643826638,
+            "KDEG": 0.19226736206043624,
+            "SIG_PROP": 0.14456299890388755
+          },
+          "omega": [
+            [
+              0.0605588470893283,
+              0.005078055544071316
+            ],
+            [
+              0.005078055544071316,
+              0.09153083077146759
+            ]
+          ]
+        },
+        {
+          "fit": "KOFF held at its true value",
+          "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+          "flags": [
+            "--held-request",
+            "target/execution-stiff-fixture/hold_koff.json",
+            "--no-uncertainty"
+          ],
+          "wall_seconds": 19,
+          "finished": true,
+          "converged": false,
+          "iterations": 30,
+          "accepted_steps": 22,
+          "objective": 320.30256576600095,
+          "gradient_norm": 0.6307363487620614,
+          "estimates": {
+            "KEL": 0.05149741412316175,
+            "R0": 10.887051360003555,
+            "KON": 17.061218074551686,
+            "KOFF": 2.0,
+            "KINT": 0.10418352181803432,
+            "KDEG": 0.1929042147446516,
+            "SIG_PROP": 0.1409389076140469
+          },
+          "omega": [
+            [
+              0.008862696263509166,
+              0.02507020729986724
+            ],
+            [
+              0.02507020729986724,
+              0.07881179781898454
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "design": "four dose levels, sampled from 0.002",
+      "status": "current",
+      "events": "validation/execution/fixtures/stiff_binding.events.json",
+      "subjects": 24,
+      "observations": 288,
+      "dose_levels": [
+        10.0,
+        30.0,
+        100.0,
+        300.0
+      ],
+      "samples_per_subject": 12,
+      "first_sample": 0.002048251955258761,
+      "last_sample": 55.671371401313806,
+      "identifiability": {
+        "operator": "individual_expected_fim_at_eta_zero",
+        "parameters": [
+          "log_KEL",
+          "log_R0",
+          "log_KON",
+          "log_KOFF",
+          "log_KINT",
+          "log_KDEG"
+        ],
+        "state": "locally_identified_at_tested_points",
+        "thresholds": {
+          "null": {
+            "absolute": 0.0,
+            "relative": 1e-10
+          },
+          "weak": {
+            "absolute": 0.0,
+            "relative": 0.0001
+          }
+        },
+        "weak_cutoff": 6.807234391947353,
+        "condition_number": 483.1071934115081,
+        "weak_dimension": 0,
+        "null_dimension": 0,
+        "directions": [
+          {
+            "eigenvalue": 68072.34391947353,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.25752198386771014,
+              "log_R0": 0.8669020211487463,
+              "log_KDEG": 0.3536331195120109
+            }
+          },
+          {
+            "eigenvalue": 12872.702393610205,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.6398564360325593,
+              "log_R0": -0.24726063957877306,
+              "log_KON": -0.2527926855468639,
+              "log_KINT": -0.4307274838751188,
+              "log_KDEG": 0.4836008053649675
+            }
+          },
+          {
+            "eigenvalue": 9914.315463453395,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.3465063960972059,
+              "log_R0": -0.35910240298662827,
+              "log_KINT": 0.8101482758285732
+            }
+          },
+          {
+            "eigenvalue": 1733.8392770352616,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": -0.6037168233858113,
+              "log_KDEG": 0.7615960737451722
+            }
+          },
+          {
+            "eigenvalue": 708.0213034771125,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.6679278184680518,
+              "log_KOFF": -0.5819443773959408,
+              "log_KINT": -0.3711818342200267
+            }
+          },
+          {
+            "eigenvalue": 140.90525839363744,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.6693113058899173,
+              "log_KOFF": 0.7366831634416795
+            }
+          }
+        ]
+      },
+      "fits": [
+        {
+          "fit": "defaults, from the true values",
+          "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+          "flags": [],
+          "wall_seconds": 9,
+          "finished": true,
+          "converged": true,
+          "iterations": 7,
+          "accepted_steps": 7,
+          "objective": 585.4715264532693,
+          "gradient_norm": 1.8455370619730245e-07,
+          "estimates": {
+            "KEL": 0.053752653269135676,
+            "R0": 10.349561471066984,
+            "KON": 21.380450567338876,
+            "KOFF": 1.9628859972210588,
+            "KINT": 0.09889207372414832,
+            "KDEG": 0.19370744139465604,
+            "SIG_PROP": 0.14297083103453262
+          },
+          "omega": [
+            [
+              0.07871708203934391,
+              0.0008533758940540451
+            ],
+            [
+              0.0008533758940540451,
+              0.03781622437708615
+            ]
+          ],
+          "standard_errors": {
+            "KEL": 0.005531157425895575,
+            "R0": 0.5391221773156547,
+            "KON": 1.2301029518464421,
+            "KOFF": 0.11421910972222232,
+            "KINT": 0.002112914391650952,
+            "KDEG": 0.010255655159387816,
+            "SIG_PROP": 0.006332324912521916
+          }
+        },
+        {
+          "fit": "defaults, from 20% to 50% away",
+          "started_from": "validation/execution/fixtures/stiff_binding_start.model.json",
+          "flags": [],
+          "wall_seconds": 19,
+          "finished": true,
+          "converged": true,
+          "iterations": 24,
+          "accepted_steps": 19,
+          "objective": 585.4715265328712,
+          "gradient_norm": 1.5744320413420048e-06,
+          "estimates": {
+            "KEL": 0.05375266038760199,
+            "R0": 10.34956091433071,
+            "KON": 21.38045056996187,
+            "KOFF": 1.9628859812432617,
+            "KINT": 0.09889207350573498,
+            "KDEG": 0.1937074379878567,
+            "SIG_PROP": 0.1429708304044071
+          },
+          "omega": [
+            [
+              0.0787170619992585,
+              0.0008533435680161458
+            ],
+            [
+              0.0008533435680161458,
+              0.037816227007604224
+            ]
+          ],
+          "standard_errors": {
+            "KEL": 0.00553115666166031,
+            "R0": 0.5391221520616599,
+            "KON": 1.2301031797210433,
+            "KOFF": 0.1142191169015182,
+            "KINT": 0.0021129144053175686,
+            "KDEG": 0.010255654930734649,
+            "SIG_PROP": 0.006332324891248411
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -97,6 +97,8 @@
   "validation/design_sampling/fixtures/oral.model.json": "9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1ea2",
   "validation/error-handling/fixtures/oral_1eta_lognormal.model.json": "6163dc450112554e723a4a7690276a2839f7a80dbd8d3a5c46912bf31e20217e",
   "validation/error-handling/fixtures/oral_lognormal.model.json": "0556bf80ea9637362b4008a26de89e6706a17d71587de35d18409cdd77a1e22c",
+  "validation/execution/fixtures/stiff_binding.model.json": "f05ff86eb4af9b3437c075addfc450cc81a27538ebc5dab08bc932513cddc93b",
+  "validation/execution/fixtures/stiff_binding_start.model.json": "e088c76ea01db539bff1921d240a572097955425e9b0628862c28d8fabffc029",
   "validation/explore/fixtures/confounded.model.json": "85678025b462b3b17de00bb511ed1e4cd9a8af7a4bec0068af7d38a804309303",
   "validation/explore/fixtures/simple.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json": "1463c70b1ad9927657e6c572e235c1d86f1ccd367932e0aa3627c6d5540b7c87",

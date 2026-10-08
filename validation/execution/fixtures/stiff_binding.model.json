@@ -1,0 +1,371 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "stiff-binding",
+    "parameters": [
+      {
+        "id": "KEL",
+        "value": 0.05,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "R0",
+        "value": 10.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KON",
+        "value": 20.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KOFF",
+        "value": 2.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KINT",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KDEG",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIG_PROP",
+        "value": 0.15,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_KEL",
+          "ETA_R0"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "kel",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KEL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KEL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "r0",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "R0"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_R0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "kon",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KON"
+        }
+      },
+      {
+        "id": "koff",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KOFF"
+        }
+      },
+      {
+        "id": "kint",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KINT"
+        }
+      },
+      {
+        "id": "kdeg",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KDEG"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Ligand",
+          "Receptor",
+          "Complex"
+        ],
+        "derivatives": [
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "koff"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Complex"
+                    }
+                  ]
+                },
+                "right": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "kon"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Ligand"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Receptor"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "kel"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Ligand"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "koff"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Complex"
+                    }
+                  ]
+                },
+                "right": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "kon"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Ligand"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Receptor"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "kdeg"
+                  },
+                  {
+                    "op": "subtract",
+                    "left": {
+                      "op": "individual",
+                      "id": "r0"
+                    },
+                    "right": {
+                      "op": "state",
+                      "id": "Receptor"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "kon"
+                },
+                {
+                  "op": "state",
+                  "id": "Ligand"
+                },
+                {
+                  "op": "state",
+                  "id": "Receptor"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "koff"
+                    },
+                    {
+                      "op": "individual",
+                      "id": "kint"
+                    }
+                  ]
+                },
+                {
+                  "op": "state",
+                  "id": "Complex"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Ligand"
+        },
+        "initial_state": {
+          "Receptor": {
+            "source": "individual",
+            "id": "r0"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "LIGAND",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Ligand"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIG_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

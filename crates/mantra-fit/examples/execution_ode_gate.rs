@@ -37,8 +37,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
 use mantra_data::{
-    compile_event_document, compile_events, load_event_document, DoseAdministration, EventKind,
-    EventRecord, SegmentedPopulation, SubjectEvents,
+    compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
 };
 use mantra_engine::covariates::{bind_series_backed_covariates, bind_subject_covariates};
 use mantra_engine::step_trace::{self, RunTrace};
@@ -53,7 +52,6 @@ use mantra_model::{
     GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTolerances, GradingPolicy,
     HigherOrderDual, QuadratureGrid, RuntimePolicy, SecondOrderFixed,
 };
-use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
 const LANES: [usize; 3] = [2, 4, 8];
@@ -115,129 +113,6 @@ fn from_files(root: &Path, name: &'static str, model: &'static str, events: &str
     }
 }
 
-/// Target-mediated disposition with fast binding: the ligand binds its receptor at about 2,000/h
-/// at the dose and is eliminated at 0.05/h, so the fast and slow rates are four orders apart.
-fn stiff_binding() -> Fixture {
-    let (package, population) = stiff_binding_documents();
-    Fixture {
-        name: "stiff binding",
-        source: "built in the example: target-mediated disposition, 16 subjects",
-        plan: load_model_package(&serde_json::to_vec(&package).unwrap())
-            .unwrap()
-            .package
-            .compile()
-            .unwrap(),
-        population,
-    }
-}
-
-fn stiff_binding_documents() -> (Value, SegmentedPopulation) {
-    let fixed = |id: &str| json!({"op": "fixed", "id": id});
-    let ind = |id: &str| json!({"op": "individual", "id": id});
-    let state = |id: &str| json!({"op": "state", "id": id});
-    let mul = |args: Vec<Value>| json!({"op": "multiply", "args": args});
-    let sub = |left: Value, right: Value| json!({"op": "subtract", "left": left, "right": right});
-    let add = |args: Vec<Value>| json!({"op": "add", "args": args});
-    let with_effect = |name: &str, typical: &str, effect: &str| {
-        json!({"id": name, "unit": {"symbol": "1"}, "expression": mul(vec![fixed(typical),
-            json!({"op": "exp", "arg": {"op": "random_effect", "id": effect}})])})
-    };
-    let plain = |name: &str, typical: &str| json!({"id": name, "unit": {"symbol": "1"}, "expression": fixed(typical)});
-    let parameter = |id: &str, value: f64, role: &str| {
-        json!({"id": id, "value": value, "unit": {"symbol": "1"},
-               "domain": if role == "residual" { "nonnegative" } else { "positive" }, "role": role})
-    };
-    let binding = mul(vec![ind("kon"), state("Ligand"), state("Receptor")]);
-    let release = mul(vec![ind("koff"), state("Complex")]);
-    let package = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "ode-gate-stiff-binding",
-            "parameters": [
-                parameter("KEL", 0.05, "structural"), parameter("R0", 10.0, "structural"),
-                parameter("KON", 20.0, "structural"), parameter("KOFF", 2.0, "structural"),
-                parameter("KINT", 0.1, "structural"), parameter("KDEG", 0.2, "structural"),
-                parameter("SIG_PROP", 0.15, "residual")
-            ],
-            "random_effects": [{"id": "IIV", "effects": ["ETA_KEL", "ETA_R0"],
-                                "covariance": [[0.09, 0.0], [0.0, 0.09]]}],
-            "individual_parameters": [
-                with_effect("kel", "KEL", "ETA_KEL"), with_effect("r0", "R0", "ETA_R0"),
-                plain("kon", "KON"), plain("koff", "KOFF"), plain("kint", "KINT"), plain("kdeg", "KDEG")
-            ],
-            "components": [{
-                "kind": "generic_ode", "id": "PK", "compartments": ["Ligand", "Receptor", "Complex"],
-                "derivatives": [
-                    add(vec![sub(release.clone(), binding.clone()),
-                             json!({"op": "negate", "arg": mul(vec![ind("kel"), state("Ligand")])})]),
-                    add(vec![sub(release.clone(), binding.clone()),
-                             mul(vec![ind("kdeg"), sub(ind("r0"), state("Receptor"))])]),
-                    sub(binding, mul(vec![add(vec![ind("koff"), ind("kint")]), state("Complex")]))
-                ],
-                "dosing": {"mode": "direct", "dose_compartment": "Ligand"},
-                "initial_state": {"Receptor": {"source": "individual", "id": "r0"}}
-            }],
-            "endpoints": [{"id": "LIGAND", "component": "PK", "prediction": {"compartment": {"id": "Ligand"}},
-                           "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIG_PROP"}}]
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
-    let plan = load_model_package(&serde_json::to_vec(&package).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap();
-    let mut rng = agq_models::Lcg(0x57_1FF);
-    let mut records = Vec::new();
-    for index in 0..16 {
-        let name = format!("s{index:02}");
-        let eta = [0.3 * rng.normal(), 0.3 * rng.normal()];
-        let record = |time: f64, row: usize, event: EventKind| EventRecord {
-            endpoint: matches!(event, EventKind::Observation { .. })
-                .then(|| SemanticId("LIGAND".into())),
-            subject: SubjectId(name.clone()),
-            time,
-            order: None,
-            source_row: row,
-            event,
-        };
-        let dose = record(
-            0.0,
-            0,
-            EventKind::Dose {
-                administration: DoseAdministration::Iv,
-                amount: Some(100.0),
-                rate: None,
-                duration: None,
-                lag: None,
-                bioavailability: None,
-                tags: Default::default(),
-            },
-        );
-        // Eight samples from six minutes to three days, evenly on a log scale and jittered.
-        let mut skeleton = vec![dose.clone()];
-        for k in 0..8 {
-            let time = 0.1 * (720.0_f64).powf((k as f64 + rng.uniform()) / 8.0);
-            skeleton.push(record(time, k + 1, EventKind::Observation { value: 0.0 }));
-        }
-        let subject = compile_events(&skeleton).unwrap().subjects.remove(0);
-        let predictions =
-            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
-        records.push(dose);
-        for (k, prediction) in predictions.iter().enumerate() {
-            let value = prediction.prediction * (1.0 + 0.15 * rng.normal());
-            records.push(record(
-                prediction.time,
-                k + 1,
-                EventKind::Observation {
-                    value: value.max(1e-6),
-                },
-            ));
-        }
-    }
-    (package, compile_events(&records).unwrap())
-}
-
 fn fixtures(root: &Path) -> Vec<Fixture> {
     let ferx = |name: &'static str, model: &'static str| {
         let events = Path::new(model).with_file_name("events.json");
@@ -283,7 +158,16 @@ fn fixtures(root: &Path) -> Vec<Fixture> {
             "validation/categorical_covariates/fixtures/truth_sex_generic_ode.model.json",
             "validation/categorical_covariates/fixtures/population_sex_generic_ode.events.json",
         ),
-        stiff_binding(),
+        // Target-mediated disposition: the ligand binds its receptor at 200 per unit time before
+        // the receptor is used up and is eliminated at 0.05, so the fast and slow rates are more
+        // than three orders apart. Its design informs every parameter
+        // (`validation/scripts/execution_stiff_fixture.py`).
+        from_files(
+            root,
+            "stiff binding",
+            "validation/execution/fixtures/stiff_binding.model.json",
+            "validation/execution/fixtures/stiff_binding.events.json",
+        ),
     ]
 }
 
@@ -1222,31 +1106,6 @@ fn main() {
             .position(|argument| argument == flag)
             .and_then(|at| arguments.get(at + 1))
     };
-    // The fixture built here, as a model package and an event document for the CLI.
-    if let Some(model) = value_of("--write-stiff-binding") {
-        let events = value_of("--events").expect("--write-stiff-binding MODEL --events EVENTS");
-        let (package, population) = stiff_binding_documents();
-        let mut records: Vec<_> = population
-            .subjects
-            .iter()
-            .flat_map(|subject| subject.events.iter().cloned())
-            .collect();
-        for (row, record) in records.iter_mut().enumerate() {
-            record.source_row = row;
-        }
-        let document = mantra_data::CanonicalEventDocument {
-            schema_version: mantra_data::EVENTS_SCHEMA.to_string(),
-            units: None,
-            series: Vec::new(),
-            dose_tags: Vec::new(),
-            summary_statistics: Vec::new(),
-            covariates: Vec::new(),
-            records,
-        };
-        fs::write(model, serde_json::to_string(&package).unwrap()).unwrap();
-        fs::write(events, serde_json::to_string(&document).unwrap()).unwrap();
-        return;
-    }
     let only = value_of("--fixture");
     let skip_timing = arguments.iter().any(|argument| argument == "--no-timing");
     let out = value_of("--to").map_or_else(

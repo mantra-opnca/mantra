@@ -152,8 +152,9 @@ completes). A failure is a result, not a harness error.
 
 {lad_table}
 
-`esdirk34` is 5-8x slower than `bdf` and diverges at higher order from kon = 10; `rodas4` times out (240 s cap) on every case, including the non-stiff ones
-(`reports/stepper_grid.json`). Neither is a candidate default.
+`esdirk34` is 5-8x slower than `bdf` and stops at higher order from kon = 10; `rodas4` times out (240 s cap) on every case, including the non-stiff ones
+(`reports/stepper_grid.json`). Neither is a candidate default. The grid reports `esdirk34`'s stop as `NonlinearSolverDiverged`; it was diffsol's limit of 50 Newton
+retries over a whole solve, lifted since (issue #270), and the grid has not been re-run with it lifted.
 
 ## Whole fits
 
