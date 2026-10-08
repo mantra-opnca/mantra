@@ -222,13 +222,13 @@ fn main() {
         let dt = 1.0;
         let start = Instant::now();
         for _ in 0..n_evals {
-            let _ = matrix_exp(&(&mat * dt));
+            let _ = matrix_exp(&(&mat * dt)).unwrap();
         }
         let dur = start.elapsed();
         let mat_exp_ns = dur.as_secs_f64() * 1e9 / (n_evals as f64);
 
         // Benchmark cached matrix-vector multiplication step
-        let phi = lcs.transition_matrix(dt);
+        let phi = lcs.transition_matrix(dt).unwrap();
         let mut x = vec![1.0; n];
         let n_cached_evals = 20000;
         let start = Instant::now();
@@ -267,7 +267,7 @@ fn main() {
     for _ in 0..benchmark_runs {
         let mut x = vec![100.0; n_ehc];
         for _ in 0..n_steps {
-            let phi = matrix_exp(&(&k_7x7 * dt_uniform));
+            let phi = matrix_exp(&(&k_7x7 * dt_uniform)).unwrap();
             let mut next_x = vec![0.0; n_ehc];
             for r in 0..n_ehc {
                 let mut sum = 0.0;
@@ -284,7 +284,7 @@ fn main() {
     // Cached: precompute phi = exp(K * dt), then 100 matrix-vector multiplications
     let start = Instant::now();
     for _ in 0..benchmark_runs {
-        let phi = matrix_exp(&(&k_7x7 * dt_uniform));
+        let phi = matrix_exp(&(&k_7x7 * dt_uniform)).unwrap();
         let mut x = vec![100.0; n_ehc];
         for _ in 0..n_steps {
             let mut next_x = vec![0.0; n_ehc];

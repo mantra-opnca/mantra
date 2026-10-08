@@ -1065,7 +1065,6 @@ mod tests {
             population,
             expected_second_order_in_lanes,
             &|in_lanes| in_lanes == expected_in_lanes,
-            true,
         );
     }
 
@@ -1077,7 +1076,6 @@ mod tests {
         population: &SegmentedPopulation,
         expected_second_order_in_lanes: usize,
         expected_in_lanes: &dyn Fn(usize) -> bool,
-        composed: bool,
     ) {
         let solver = GenericOdeSolverPolicy::default();
         let (plans, etas) = bound(plan, population);
@@ -1209,9 +1207,6 @@ mod tests {
 
         // The conditional objective's joint derivative composed from those passes, each handed
         // on with the index of its own pass.
-        if !composed {
-            return;
-        }
         for (max_order, policy) in [(4, GradingPolicy::Hessian), (3, GradingPolicy::Gradient)] {
             let single: Vec<String> = passes
                 .iter()
@@ -1577,18 +1572,13 @@ mod tests {
         assert_eq!(rows[0].prediction.prediction, 0.0);
         assert_ne!(shape(&rows[0]), shape(&rows[1]));
 
-        // The passes only. The per-subject function that composes the conditional objective on
-        // such a row does not return: the likelihood multiplies a prediction stored as a literal
-        // by a residual parameter's carrier, and the carrier refuses the pair. That is the
-        // per-subject path's own defect, with or without lanes, and is not what this test is of.
-        let subjects = population.subjects.len();
-        check_counts(
+        // The passes, and the conditional objective composed on them, which did not return for
+        // such a row until issue #269.
+        check(
             "a sample before the first dose, under a literal volume",
             &plan,
             &population,
-            subjects,
-            &|in_lanes| in_lanes == subjects,
-            false,
+            population.subjects.len(),
         );
     }
 
@@ -1993,7 +1983,6 @@ mod tests {
             subjects,
             // Some subjects share lane passes and some do not: neither all nor none.
             &|in_lanes| 0 < in_lanes && in_lanes < subjects,
-            true,
         );
     }
 

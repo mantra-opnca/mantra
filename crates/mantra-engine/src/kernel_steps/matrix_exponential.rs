@@ -75,13 +75,33 @@ impl<M: LaneMask> Refused<M> {
     }
 }
 
+/// How many times a generator of 1-norm `norm` is halved to bring it into the approximant's
+/// range, which is how many times its exponential is then squared: the least `m` with
+/// `2^-m norm <= PADE_THETA`. `None` for an infinite norm, which no halving brings into range.
+/// Every copy of the approximant asks here, so none of them halves without end (issue #269).
+pub(crate) fn scaling_depth(norm: f64) -> Option<i32> {
+    if norm == f64::INFINITY {
+        return None;
+    }
+    let mut scaled_norm = norm;
+    let mut m = 0;
+    while scaled_norm > PADE_THETA {
+        scaled_norm *= 0.5;
+        m += 1;
+    }
+    Some(m)
+}
+
+/// The error of a generator [`scaling_depth`] has no answer for.
+pub(crate) fn unbounded_generator() -> MantraError {
+    MantraError::Numerical("matrix exponential of a generator whose norm is not finite".into())
+}
+
 impl Refused<bool> {
     /// The scalar kernel's error.
     pub fn into_result(self) -> Result<()> {
         if self.unbounded {
-            return Err(MantraError::Numerical(
-                "matrix exponential of a generator whose norm is not finite".into(),
-            ));
+            return Err(unbounded_generator());
         }
         if self.singular {
             return Err(MantraError::Numerical(
@@ -247,15 +267,7 @@ pub(crate) fn expm<T: JetAlgebra>(a: &[Vec<T>], t: T::Scalar) -> (Matrix<T>, Ref
 
     // Each lane's scaling power `m`: the least with `2^-m * norm <= PADE_THETA`.
     let depth: Vec<i32> = (0..lanes)
-        .map(|lane| {
-            let mut scaled_norm = norm.lane(lane);
-            let mut m = 0;
-            while scaled_norm > PADE_THETA && !refused.unbounded.lane(lane) {
-                scaled_norm *= 0.5;
-                m += 1;
-            }
-            m
-        })
+        .map(|lane| scaling_depth(norm.lane(lane)).unwrap_or(0))
         .collect();
     let scale = T::Scalar::from_lanes(|lane| 0.5_f64.powi(depth[lane]) * t.lane(lane));
     let x: Matrix<T> = a
@@ -1061,11 +1073,29 @@ mod tests {
 
     /// A generator whose norm is infinite has no scaling power: the algorithm that ran before
     /// halved the norm until it was in range and so did not return. It is an error now, and a
-    /// lane beside it is not disturbed.
+    /// lane beside it is not disturbed. The two other copies of the approximant ask the same
+    /// function for their scaling power and report the same error (issue #269).
     #[test]
     fn a_generator_with_an_infinite_norm_is_an_error_and_not_a_loop() {
         an_unbounded_generator_is_refused::<SecondOrderFixed<2, F64x<2>>>();
         an_unbounded_generator_is_refused::<FirstOrderFixed<2, F64x<2>>>();
+
+        assert_eq!(scaling_depth(f64::INFINITY), None);
+        assert_eq!(scaling_depth(PADE_THETA), Some(0));
+        assert_eq!(scaling_depth(2.0 * PADE_THETA), Some(1));
+        assert_eq!(scaling_depth(f64::MAX), Some(1024));
+        let unbounded = nalgebra::DMatrix::from_row_slice(2, 2, &[-1.0, f64::INFINITY, 0.5, -2.0]);
+        let error = crate::matrix_exponential::matrix_exp(&unbounded).unwrap_err();
+        assert!(error.to_string().contains("norm is not finite"), "{error}");
+        let bounded = nalgebra::DMatrix::from_row_slice(2, 2, &[-1.0, 0.25, 0.5, -2.0]);
+        assert!(crate::matrix_exponential::matrix_exp(&bounded).is_ok());
+        let dual = |value: f64| <FirstOrderFixed<2> as JetAlgebra>::constant(value, 2);
+        let generator =
+            |corner: f64| vec![vec![dual(-1.0), dual(corner)], vec![dual(0.5), dual(-2.0)]];
+        let error =
+            crate::hidden_markov_generator::matrix_exp_dual(&generator(f64::INFINITY)).unwrap_err();
+        assert!(error.to_string().contains("norm is not finite"), "{error}");
+        assert!(crate::hidden_markov_generator::matrix_exp_dual(&generator(0.25)).is_ok());
     }
 
     /// One lane's kernel with two compartments: rates, amounts and inflows that are numbers a

@@ -146,8 +146,9 @@ hit a numerically singular system"
     Ok(aug.into_iter().map(|row| row[n..width].to_vec()).collect())
 }
 
-/// Padé [6/6] coefficients and scaling threshold, identical to `matrix_exponential::matrix_exp`'s
-/// (issue #37) -- the same numerical algorithm, generic over `T` instead of `f64`.
+/// Padé [6/6] coefficients, identical to `matrix_exponential::matrix_exp`'s (issue #37) -- the
+/// same numerical algorithm, generic over `T` instead of `f64`. The scaling power is asked of
+/// the one function every copy asks (`kernel_steps::matrix_exponential::scaling_depth`).
 const PADE_C0: f64 = 1.0;
 const PADE_C1: f64 = 0.5;
 const PADE_C2: f64 = 5.0 / 44.0;
@@ -155,7 +156,6 @@ const PADE_C3: f64 = 1.0 / 66.0;
 const PADE_C4: f64 = 1.0 / 792.0;
 const PADE_C5: f64 = 1.0 / 15840.0;
 const PADE_C6: f64 = 1.0 / 665280.0;
-const PADE_THETA: f64 = 1.87;
 
 /// `exp(a)` for a square matrix `a`, with exact derivatives through whatever order `T` supports.
 /// Mirrors `matrix_exponential::matrix_exp`'s Higham-style Padé [6/6] scaling-and-squaring
@@ -165,13 +165,10 @@ pub(crate) fn matrix_exp_dual<T: DualNumber>(a: &Mat<T>) -> Result<Mat<T>> {
     let n = a.len();
     let dimension = a[0][0].dimension();
 
-    let norm = norm1(a);
-    let mut m = 0_i32;
-    let mut scaled_norm = norm;
-    while scaled_norm > PADE_THETA {
-        scaled_norm *= 0.5;
-        m += 1;
-    }
+    // The scaling power is the kernel approximant's, which is an error and not an endless
+    // halving for a generator whose norm is infinite (issue #269).
+    let m = crate::kernel_steps::matrix_exponential::scaling_depth(norm1(a))
+        .ok_or_else(crate::kernel_steps::matrix_exponential::unbounded_generator)?;
     let scale_factor = 0.5_f64.powi(m);
     let x = mat_scale(a, scale_factor);
 

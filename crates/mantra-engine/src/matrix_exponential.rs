@@ -45,10 +45,12 @@ use mantra_types::{MantraError, Result};
 
 use crate::Prediction;
 
-use crate::kernel_steps::matrix_exponential::{PADE, PADE_THETA};
+use crate::kernel_steps::matrix_exponential::{scaling_depth, unbounded_generator, PADE};
 
 /// Production matrix exponential for double-precision matrices using Higham Padé [6/6] scaling and squaring.
-pub fn matrix_exp(a: &DMatrix<f64>) -> DMatrix<f64> {
+/// A matrix whose norm is infinite is an error: no power of two scales it into the approximant's
+/// range (issue #269).
+pub fn matrix_exp(a: &DMatrix<f64>) -> Result<DMatrix<f64>> {
     let n = a.nrows();
     assert_eq!(n, a.ncols(), "matrix must be square");
 
@@ -64,13 +66,8 @@ pub fn matrix_exp(a: &DMatrix<f64>) -> DMatrix<f64> {
         }
     }
 
-    // Determine scaling power m such that 2^-m * norm <= PADE_THETA
-    let mut m = 0;
-    let mut scaled_norm = norm;
-    while scaled_norm > PADE_THETA {
-        scaled_norm *= 0.5;
-        m += 1;
-    }
+    // The scaling power m such that 2^-m * norm <= PADE_THETA
+    let m = scaling_depth(norm).ok_or_else(unbounded_generator)?;
 
     let scale = 0.5_f64.powi(m);
     let x = a * scale;
@@ -100,15 +97,18 @@ pub fn matrix_exp(a: &DMatrix<f64>) -> DMatrix<f64> {
         r = &r * &r;
     }
 
-    r
+    Ok(r)
 }
 
 /// Computes matrix exponential and exact directional parameter sensitivities via the block matrix exponential:
 ///
 /// $$\exp \begin{pmatrix} A & \frac{\partial A}{\partial p_k} \\ 0 & A \end{pmatrix} = \begin{pmatrix} e^A & \frac{\partial e^A}{\partial p_k} \\ 0 & e^A \end{pmatrix}$$
-pub fn matrix_exp_sens(a: &DMatrix<f64>, da: &[DMatrix<f64>]) -> (DMatrix<f64>, Vec<DMatrix<f64>>) {
+pub fn matrix_exp_sens(
+    a: &DMatrix<f64>,
+    da: &[DMatrix<f64>],
+) -> Result<(DMatrix<f64>, Vec<DMatrix<f64>>)> {
     let n = a.nrows();
-    let exp_a = matrix_exp(a);
+    let exp_a = matrix_exp(a)?;
     let mut d_exp_a = Vec::with_capacity(da.len());
 
     for da_k in da {
@@ -120,12 +120,12 @@ pub fn matrix_exp_sens(a: &DMatrix<f64>, da: &[DMatrix<f64>]) -> (DMatrix<f64>, 
         // Bottom-right: A
         block.view_mut((n, n), (n, n)).copy_from(a);
 
-        let exp_block = matrix_exp(&block);
+        let exp_block = matrix_exp(&block)?;
         let sens_k = exp_block.view((0, n), (n, n)).into_owned();
         d_exp_a.push(sens_k);
     }
 
-    (exp_a, d_exp_a)
+    Ok((exp_a, d_exp_a))
 }
 
 /// Evaluates the matrix exponential $\exp(A \cdot t)$ for an $n \times n$ matrix over any `T: DualNumber`
@@ -239,23 +239,23 @@ impl TransferMatrix {
     }
 
     /// Checks if the transition matrix $\Phi(\Delta t) = \exp(K \Delta t)$ is sub-stochastic (all entries non-negative, column sums $\le 1$).
-    pub fn is_sub_stochastic(&self, dt: f64) -> bool {
-        let exp_k = matrix_exp(&(&self.matrix * dt));
+    pub fn is_sub_stochastic(&self, dt: f64) -> Result<bool> {
+        let exp_k = matrix_exp(&(&self.matrix * dt))?;
         let n = exp_k.nrows();
         for j in 0..n {
             let mut col_sum = 0.0;
             for i in 0..n {
                 let v = exp_k[(i, j)];
                 if v < -1e-14 {
-                    return false;
+                    return Ok(false);
                 }
                 col_sum += v;
             }
             if col_sum > 1.0 + 1e-12 {
-                return false;
+                return Ok(false);
             }
         }
-        true
+        Ok(true)
     }
 }
 
@@ -295,7 +295,7 @@ impl LinearCompartmentalSystem {
             aug[(i, n)] = u[i];
         }
 
-        let exp_aug = matrix_exp(&(&aug * dt));
+        let exp_aug = matrix_exp(&(&aug * dt))?;
 
         let mut next_x = vec![0.0; n];
         for i in 0..n {
@@ -311,7 +311,7 @@ impl LinearCompartmentalSystem {
     }
 
     /// Computes the state transition matrix $\Phi(\Delta t) = \exp(K \Delta t)$, which can be cached for uniform sampling grids.
-    pub fn transition_matrix(&self, dt: f64) -> DMatrix<f64> {
+    pub fn transition_matrix(&self, dt: f64) -> Result<DMatrix<f64>> {
         matrix_exp(&(&self.transfer_matrix.matrix * dt))
     }
 }
@@ -744,7 +744,7 @@ mod tests {
         let mut a = DMatrix::<f64>::zeros(1, 1);
         a[(0, 0)] = -k;
 
-        let exp_a = matrix_exp(&(&a * t));
+        let exp_a = matrix_exp(&(&a * t)).unwrap();
         let expected = (-k * t).exp();
         assert!(
             (exp_a[(0, 0)] - expected).abs() < 1e-13,
@@ -768,8 +768,8 @@ mod tests {
         assert!(tm.conserves_mass());
 
         for t in [0.1, 1.0, 5.0, 20.0] {
-            assert!(tm.is_sub_stochastic(t));
-            let exp_k = matrix_exp(&(&tm.matrix * t));
+            assert!(tm.is_sub_stochastic(t).unwrap());
+            let exp_k = matrix_exp(&(&tm.matrix * t)).unwrap();
             let col0_sum = exp_k[(0, 0)] + exp_k[(1, 0)];
             let col1_sum = exp_k[(0, 1)] + exp_k[(1, 1)];
             assert!((col0_sum - 1.0).abs() < 1e-14);
@@ -793,9 +793,9 @@ mod tests {
         let mut da_dk10 = DMatrix::<f64>::zeros(2, 2);
         da_dk10[(0, 0)] = -1.0;
 
-        let (exp_a, d_exp_a) = matrix_exp_sens(&a, &[da_dk10]);
+        let (exp_a, d_exp_a) = matrix_exp_sens(&a, &[da_dk10]).unwrap();
         assert_eq!(d_exp_a.len(), 1);
-        assert!((exp_a - matrix_exp(&a)).norm() < 1e-14);
+        assert!((exp_a - matrix_exp(&a).unwrap()).norm() < 1e-14);
 
         // Finite difference check on d(exp(A))/d(k10)
         let h = 1e-6;
@@ -803,7 +803,7 @@ mod tests {
         a_plus[(0, 0)] -= h;
         let mut a_minus = a.clone();
         a_minus[(0, 0)] += h;
-        let fd = (matrix_exp(&a_plus) - matrix_exp(&a_minus)) / (2.0 * h);
+        let fd = (matrix_exp(&a_plus).unwrap() - matrix_exp(&a_minus).unwrap()) / (2.0 * h);
 
         for i in 0..2 {
             for j in 0..2 {

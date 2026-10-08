@@ -5844,6 +5844,57 @@ fn widen_structural_folded(
     )
 }
 
+/// The rows of one kernel pass with every row stored under the pass's grading (issue #269).
+///
+/// The rows of a pass share the grading its policy seeds, except a row whose prediction no
+/// parameter reaches: an amount read before the subject's first dose, or after a reset, with
+/// nothing dividing it, is a literal, and a literal is stored with no grading whatever the
+/// policy. A consumer that sizes its accumulator and seeds its residual carriers from a row's
+/// grading has to be given the pass's, so such a row is restored here under the grading of the
+/// rows that have one: the same value, with the same derivative entries, all zero. `None` for a
+/// pass with no such row, and for one no row of which is graded (the dense policy): its rows are
+/// read as they are. The occasion passes put a literal under their grading where they form it
+/// (`occasion_execution`), so their rows need nothing here.
+pub(crate) fn rows_under_the_pass_grading(
+    rows: &[PredictionJointHigherOrderSensitivity],
+) -> Option<Vec<PredictionJointHigherOrderSensitivity>> {
+    let ungraded = |dual: &HigherOrderDual| {
+        dual.d3.grading() == Grading::dense() && dual.d4.grading() == Grading::dense()
+    };
+    let graded = rows
+        .iter()
+        .map(|row| &row.dual)
+        .find(|dual| !ungraded(dual));
+    let graded = graded.filter(|_| rows.iter().any(|row| ungraded(&row.dual)))?;
+    let width = graded.d1.len();
+    let in_place: Vec<usize> = (0..width).collect();
+    Some(
+        rows.iter()
+            .map(|row| {
+                if !ungraded(&row.dual) {
+                    return row.clone();
+                }
+                // As the pass's other rows are stored: under its gradings, and without a
+                // fourth-order tensor where the pass is to third order.
+                let dual = row.dual.embed_graded(
+                    &in_place,
+                    width,
+                    graded.d3.grading(),
+                    graded.d4.grading(),
+                );
+                PredictionJointHigherOrderSensitivity {
+                    prediction: row.prediction.clone(),
+                    dual: if graded.max_order == 3 {
+                        dual.truncate_to_third_order()
+                    } else {
+                        dual
+                    },
+                }
+            })
+            .collect(),
+    )
+}
+
 fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
     let slot_map: Vec<usize> = (0..p).chain((p..p + q).map(|k| p + r + (k - p))).collect();
     dual.embed(&slot_map, p + r + q, p + r)
@@ -6155,6 +6206,8 @@ impl<'a> ConditionalJoint<'a> {
             .shadow
             .as_ref()
             .map_or(&[][..], |s| &s.residual_indices);
+        let regraded = rows_under_the_pass_grading(sensitivities);
+        let sensitivities = regraded.as_deref().unwrap_or(sensitivities);
         let mut total = match sensitivities.first() {
             Some(first) => HigherOrderDual::dimension_zeros_graded(
                 n,
@@ -6315,6 +6368,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
         Some(&structural_direction),
         generic_ode_solver,
     )?;
+    let sensitivities = rows_under_the_pass_grading(&sensitivities).unwrap_or(sensitivities);
     let mut total = match sensitivities.first() {
         Some(first) => HigherOrderDual::dimension_zeros_graded(
             n,

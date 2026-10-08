@@ -332,7 +332,9 @@ fn main() {
         vec![(1, k_el_p), (6, k_el_m)],
     )
     .expect("valid 7x7 transfer matrix");
-    let is_sub_stoch = tm_7x7.is_sub_stochastic(1.0) && tm_7x7.is_sub_stochastic(10.0);
+    let is_sub_stoch = [1.0, 10.0]
+        .iter()
+        .all(|&dt| tm_7x7.is_sub_stochastic(dt).expect("a finite generator"));
 
     let mut ehc_timepoints = Vec::new();
     let mut ehc_max_err: f64 = 0.0;

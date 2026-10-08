@@ -11,7 +11,7 @@ adds no GPU code and makes no accelerator claim.
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
 | 3 | Lane kernels for the closed-form families | measured, sections 8 and 10; opt-in by the decision at gate G3 (section 10). Every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster. The second-order and fourth-order passes of `one_compartment_linear`, `mammillary_linear` and the two bolus-only kernels (Michaelis-Menten and zero-order elimination) run in lanes through one loop, bit for bit, and the Laplace, adaptive Gauss-Hermite and mixture closures take their passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). Not built and recorded as gaps in section 10: a lane form for the kernels that sum a dose history, the other passes at a mode, value and first-order passes in lanes, and reductions over flat arrays |
-| 4 | `matrix_exponential` lanes | measured, section 11; opt-in as every kernel's lanes are. The kernel's step, with its matrix exponential, is one source for the scalar loop and for a lane pass: each lane is scaled, squared and pivoted for itself, bit for bit. Two defects of the stage 3 lane path were found by this stage's tests and fixed, and one outside this issue was found and reported (a fit of this kernel on data with a sample before the first dose does not finish) |
+| 4 | `matrix_exponential` lanes | measured, section 11; opt-in as every kernel's lanes are. The kernel's step, with its matrix exponential, is one source for the scalar loop and for a lane pass: each lane is scaled, squared and pivoted for itself, bit for bit. Two defects of the stage 3 lane path were found by this stage's tests and fixed, and one outside this issue was found, filed as #269 and fixed (a fit of this kernel on data with a sample before the first dose did not finish) |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
 | 6 | Relaxed numerical mode | not started |
 | 7 | Scaling evidence and the batch-operation contract | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `f1f36e2452`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `7a9b553902`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -2578,9 +2578,12 @@ The scaling loop halved the norm until it was in range. An infinite norm (a rate
 overflowed, or an interval that overflows the product) is never in range, so the loop did not
 return. It is an error now, in the scalar kernel and as a refused lane, with a test. No finite
 input is affected. The two other copies of this approximant in the engine, the `f64`
-`matrix_exp` and the hidden-Markov generator's `matrix_exp_dual`, have the same loop and are as
-they were: they are not kernel steps, and the hidden-Markov copy solves by another elimination,
-so moving it onto this source would change its results' bits.
+`matrix_exp` and the hidden-Markov generator's `matrix_exp_dual`, had the same loop. They are
+not kernel steps, and the hidden-Markov copy solves by another elimination, so moving it onto
+this source would change its results' bits; what the three now share is the one function that
+answers how far to scale (`scaling_depth`), which has no answer for an infinite norm, and all
+three report that as the same error (decided at gate G4, issue #269). `matrix_exp` and the
+three functions built on it return a `Result` for it.
 
 ### Two defects of the lane path of stage 3, found here and fixed
 
@@ -2612,19 +2615,39 @@ tests.
 Neither changes a number in sections 8 to 10. The fits measured there bind no parameter to a
 literal, and each was compared with the same fit without lanes.
 
-### A defect outside this issue: a sample before the first dose
+### A defect outside this issue: a sample before the first dose (issue #269)
 
-Found while testing the second fix, and not fixed here. `mantra fit` of a `matrix_exponential`
-model on data with an observation before the first dose does not finish: it stops on an
-assertion in the fourth-order carrier ("operands have mismatched non-dense grading"). The
-build of the stage 0 baseline (`503bc80b`), which has no lanes, does the same, so it is not of
-this work. As read from the code and not yet confirmed by a fix: the prediction of such a
-record is a literal, stored with no grading; widening it to the conditional objective's
-coordinates re-labels that storage with the objective's count of fixed effects
-(`widen_structural`, `Grading::with_theta_count`), after which it is no longer the storage a
-graded carrier accepts beside it, and the likelihood combines it with a residual parameter's
-carrier. The same holds for any kernel whose prediction is a literal, which for the kernels of
-stage 3 needs a literal volume. It was reported to the user at gate G4.
+Found while testing the second fix. `mantra fit` of a `matrix_exponential` model on data with
+an observation before the first dose did not finish: it stopped on an assertion in the
+fourth-order carrier ("operands have mismatched non-dense grading"). The build of the stage 0
+baseline (`503bc80b`), which has no lanes, does the same, so it is not of this work. At gate
+G4 it was filed as issue #269 and fixed here, in its own commit.
+
+- **The cause.** The prediction of such a record is a literal, and a literal is stored with no
+  grading whatever the pass's policy. The conditional objective sized its accumulator and
+  seeded its residual carriers from the grading of the pass's first row, which such a row
+  usually is; and a literal row anywhere among graded ones met a carrier that refuses the
+  pair. The same held for any kernel whose prediction is a literal, which for the kernels of
+  stage 3 needs a literal volume.
+- **The fix.** The rows of a pass are put under the pass's grading before the objective reads
+  them (`rows_under_the_pass_grading`): a literal row becomes the same value with the same
+  derivative entries, all zero, stored as the other rows are. A pass with no such row is not
+  touched, nor is one whose policy grades nothing. Two sites compose on such rows, the
+  conditional objective's derivative and its Hessian-vector jet. The occasion passes already
+  put a literal under their grading where they form it.
+- **The oracle is closed form.** A record with prediction zero contributes
+  `ln(sigma) + y^2 / (2 sigma^2)` and a constant under the additive normal model, a function
+  of the residual parameter alone. So the objective with the record minus the objective
+  without it is that function's derivatives in the residual coordinate, through fourth
+  order, and zero in every other entry.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A record no parameter reaches adds its closed-form term to the conditional objective and nothing else, through fourth order, as the pass's first row and among graded rows (after a reset), under the dense, Hessian and gradient policies, and the Hessian-vector jet composes on it | `mantra-engine`: `tests/literal_prediction_rows.rs` | the second-order function, which stores nothing by grading and always returned, puts the same closed form between the two subjects; the dense policy, which also returned before, is shown to reach third and fourth derivatives that are not zero; without the fix the test stops on the issue's assertion |
+| A lane that has not moved reads out what the scalar loop does, and the objective composed on that row is the per-subject function's | `mantra-engine`: `a_lane_that_has_not_moved_reads_out_what_the_scalar_loop_does` | the same; until the fix this test could hold the passes only, since the per-subject objective did not return |
+| The three copies of the approximant report an infinite norm as one error | `mantra-engine`: `a_generator_with_an_infinite_norm_is_an_error_and_not_a_loop` | each returns a result for the same generator with the infinite entry made finite |
+
+### What is tested of the stage
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -2698,7 +2721,7 @@ pass returns the per-subject pass's bits and every fit writes what it writes wit
 - **The staged absorption loop** (transit absorption under occasions, as an explicit stage
   chain) takes its exponential from the same source and has no lane form: it is an occasion
   pass, and the occasion and group passes of every kernel are per subject.
-- **The two other copies of the approximant** are as they were (above).
+- **The two other copies of the approximant** keep their own arithmetic (above).
 
 ## Regenerating
 

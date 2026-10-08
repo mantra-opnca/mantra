@@ -14403,7 +14403,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         x0[(0, 0)] = dose;
 
         for (state, &t) in results.iter().zip(&targets) {
-            let phi = crate::matrix_exponential::matrix_exp(&(&transfer_matrix.matrix * t));
+            let phi =
+                crate::matrix_exponential::matrix_exp(&(&transfer_matrix.matrix * t)).unwrap();
             let oracle = &phi * &x0;
             let scale = |x: f64| x.abs().max(1.0);
             for (compartment, oracle_value) in state.iter().zip(oracle.iter()) {
