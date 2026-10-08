@@ -1,13 +1,22 @@
-//! A long stiff solve is not stopped for the Newton retries it has needed in total (issue #270).
+//! The default `generic_ode` steppers on a stiff model (issue #270): target-mediated disposition
+//! with binding from 4,000 to 80 million times faster than elimination.
 //!
-//! diffsol counts Newton convergence failures over the whole life of a solver and stopped a solve
-//! past fifty of them. The second- and higher-order `generic_ode` solves meet such a failure every
-//! few dozen steps on a stiff model (their implicit stepper is handed a block-diagonal Jacobian),
-//! so a subject sampled late ran out of the fifty while its solve was making progress, and the
-//! pass was reported as `NonlinearSolverDiverged`.
+//! Three things stopped these solves, each reported as if the model had diverged:
+//!
+//! - diffsol counts Newton convergence failures over the whole life of a solver and stopped a
+//!   solve past fifty of them (`ode::tests::a_solve_may_retry_newton_as_often_as_it_may_step`).
+//! - The third- and fourth-order solves were handed a block-diagonal Newton matrix where the true
+//!   one is block lower triangular. On a stiff model the iteration then fails at every step size
+//!   the error test would allow, and the retries set the step count until it passes the budget.
+//!   A solve whose iteration has failed is now solved on the exact matrix.
+//! - diffsol's smallest step is `1e-13` in the model's time unit, and a first-order solve whose
+//!   states leave zero at `1e7` per unit time needs smaller first steps.
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
-use mantra_engine::{simulate_subject_with_joint_higher_order_sensitivities, telemetry};
+use mantra_engine::{
+    simulate_subject_with_joint_higher_order_sensitivities, simulate_subject_with_sensitivities,
+    telemetry,
+};
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
     GradingPolicy,
@@ -15,9 +24,9 @@ use mantra_model::{
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
-/// Target-mediated disposition with fast binding: the ligand binds its receptor at about 2,000/h
-/// at the dose and is eliminated at 0.05/h.
-fn plan() -> ExecutableModelPlan {
+/// Target-mediated disposition: the ligand binds its receptor at `20 * speed` per unit of
+/// ligand and time, is released at `2 * speed`, and is eliminated at 0.05.
+fn plan(speed: f64) -> ExecutableModelPlan {
     let fixed = |id: &str| json!({"op": "fixed", "id": id});
     let ind = |id: &str| json!({"op": "individual", "id": id});
     let state = |id: &str| json!({"op": "state", "id": id});
@@ -41,7 +50,8 @@ fn plan() -> ExecutableModelPlan {
             "id": "stiff-binding",
             "parameters": [
                 parameter("KEL", 0.05, "structural"), parameter("R0", 10.0, "structural"),
-                parameter("KON", 20.0, "structural"), parameter("KOFF", 2.0, "structural"),
+                parameter("KON", 20.0 * speed, "structural"),
+                parameter("KOFF", 2.0 * speed, "structural"),
                 parameter("KINT", 0.1, "structural"), parameter("KDEG", 0.2, "structural"),
                 parameter("SIG_PROP", 0.15, "residual")
             ],
@@ -75,12 +85,12 @@ fn plan() -> ExecutableModelPlan {
         .unwrap()
 }
 
-/// One dose and eight samples, the last one late in the slow tail.
-fn subject() -> SubjectEvents {
+/// One dose and its samples.
+fn subject(dose: f64, times: &[f64]) -> SubjectEvents {
     let record = |time: f64, row: usize, event: EventKind| EventRecord {
         endpoint: matches!(event, EventKind::Observation { .. })
             .then(|| SemanticId("LIGAND".into())),
-        subject: SubjectId("late".into()),
+        subject: SubjectId("one".into()),
         time,
         order: None,
         source_row: row,
@@ -91,7 +101,7 @@ fn subject() -> SubjectEvents {
         0,
         EventKind::Dose {
             administration: DoseAdministration::Iv,
-            amount: Some(100.0),
+            amount: Some(dose),
             rate: None,
             duration: None,
             lag: None,
@@ -99,32 +109,46 @@ fn subject() -> SubjectEvents {
             tags: Default::default(),
         },
     )];
-    for (row, time) in [0.13, 0.4, 1.0, 1.5, 4.7, 12.9, 22.1, 68.0]
-        .into_iter()
-        .enumerate()
-    {
+    for (row, &time) in times.iter().enumerate() {
         records.push(record(time, row + 1, EventKind::Observation { value: 1.0 }));
     }
     compile_events(&records).unwrap().subjects.remove(0)
 }
 
-/// The pass's numbers by derivative order, per record.
-fn by_order(
+/// A dose at the receptor's capacity times ten, sampled after binding has equilibrated and late
+/// into the slow tail: the subject of the issue.
+fn late_sampled() -> SubjectEvents {
+    subject(100.0, &[0.13, 0.4, 1.0, 1.5, 4.7, 12.9, 22.1, 68.0])
+}
+
+/// A dose three hundred times the receptor's capacity, sampled from the binding phase on, twelve
+/// times evenly on a log scale.
+fn high_dose(speed: f64) -> SubjectEvents {
+    let first = 0.002 / speed;
+    let times: Vec<f64> = (0..12)
+        .map(|k| first * (56.0 / first).powf((k as f64 + 0.5) / 12.0))
+        .collect();
+    subject(3000.0, &times)
+}
+
+const ETA: [f64; 2] = [0.18, 0.29];
+
+/// The fourth-order pass's numbers by derivative order, per record.
+fn fourth_order(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     solver: GenericOdeSolverPolicy,
-) -> Vec<[Vec<f64>; 5]> {
-    simulate_subject_with_joint_higher_order_sensitivities(
+) -> mantra_types::Result<Vec<Vec<Vec<f64>>>> {
+    Ok(simulate_subject_with_joint_higher_order_sensitivities(
         plan,
         subject,
-        &[0.18, 0.29],
+        &ETA,
         GradingPolicy::Hessian,
         solver,
-    )
-    .unwrap()
+    )?
     .into_iter()
     .map(|row| {
-        [
+        vec![
             vec![row.dual.value],
             row.dual.d1.clone(),
             row.dual.d2.as_flat_slice().to_vec(),
@@ -132,46 +156,151 @@ fn by_order(
             row.dual.d4.as_packed_slice().to_vec(),
         ]
     })
-    .collect()
+    .collect())
+}
+
+/// The first-order pass's numbers by derivative order, per record.
+fn first_order(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+) -> mantra_types::Result<Vec<Vec<Vec<f64>>>> {
+    Ok(
+        simulate_subject_with_sensitivities(plan, subject, &ETA, solver)?
+            .into_iter()
+            .map(|row| {
+                vec![
+                    vec![row.prediction.prediction],
+                    row.fixed_log_derivatives
+                        .iter()
+                        .chain(&row.eta_derivatives)
+                        .copied()
+                        .collect(),
+                ]
+            })
+            .collect(),
+    )
+}
+
+/// The largest difference of two passes at each derivative order, over the largest magnitude of
+/// that order over the records.
+fn apart(pass: &[Vec<Vec<f64>>], other: &[Vec<Vec<f64>>]) -> Vec<f64> {
+    assert_eq!(pass.len(), other.len());
+    (0..pass[0].len())
+        .map(|order| {
+            let (mut apart, mut size) = (0.0_f64, 0.0_f64);
+            for (row, wanted) in pass.iter().zip(other) {
+                assert_eq!(row[order].len(), wanted[order].len());
+                for (a, b) in row[order].iter().zip(&wanted[order]) {
+                    apart = apart.max((a - b).abs());
+                    size = size.max(b.abs());
+                }
+            }
+            apart / size
+        })
+        .collect()
+}
+
+/// The Rosenbrock stepper at every order above the value: no Newton iteration, an exact jet
+/// linear solve, and its own step control.
+fn rosenbrock() -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        first_order: GenericOdeSolverMethod::Rodas4Jet,
+        higher_order: GenericOdeSolverMethod::Rodas4Jet,
+        ..GenericOdeSolverPolicy::default()
+    }
+}
+
+/// Runs `pass` and returns it with the steps and the Newton convergence failures it took.
+fn counted<R>(pass: impl FnOnce() -> R) -> (R, u64, u64) {
+    telemetry::enable();
+    telemetry::reset();
+    let result = pass();
+    let snapshot = telemetry::snapshot();
+    telemetry::disable();
+    (
+        result,
+        snapshot.by_order.iter().map(|order| order.steps).sum(),
+        snapshot
+            .by_order
+            .iter()
+            .map(|order| order.newton_failures)
+            .sum(),
+    )
+}
+
+/// Telemetry is one process-wide switch.
+static TELEMETRY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[test]
+fn a_fourth_order_solve_whose_newton_iteration_fails_is_solved_on_the_exact_matrix() {
+    let _held = TELEMETRY
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    // The subject of the issue. On the block-diagonal matrix alone its pass takes 84 retries in
+    // 2,812 steps: one every thirty-three steps, each followed by a step 0.3 times as long.
+    let (plan, subject) = (plan(1.0), late_sampled());
+    let (default, steps, retries) =
+        counted(|| fourth_order(&plan, &subject, GenericOdeSolverPolicy::default()).unwrap());
+    assert!(retries >= 1, "the pass no longer meets a Newton failure");
+    assert!(
+        retries * 40 < steps,
+        "{retries} retries in {steps} steps: the exact matrix did not take over"
+    );
+    for (order, apart) in apart(
+        &default,
+        &fourth_order(&plan, &subject, rosenbrock()).unwrap(),
+    )
+    .into_iter()
+    .enumerate()
+    {
+        assert!(apart < 1e-6, "order {order}: {apart:.3e}");
+    }
 }
 
 #[test]
-fn a_solve_that_keeps_stepping_is_not_stopped_for_its_newton_retries() {
-    let (plan, subject) = (plan(), subject());
-
-    telemetry::enable();
-    telemetry::reset();
-    let default = by_order(&plan, &subject, GenericOdeSolverPolicy::default());
-    let counted = telemetry::snapshot();
-    telemetry::disable();
-    // The pass is the case of the issue only if it needs more retries than diffsol allowed.
-    let retries: u64 = counted
-        .by_order
-        .iter()
-        .map(|order| order.newton_failures)
-        .sum();
-    let steps: u64 = counted.by_order.iter().map(|order| order.steps).sum();
-    assert!(retries > 50, "{retries} retries in {steps} steps");
-    assert!(steps > retries, "{retries} retries in {steps} steps");
-
-    // What it returns is the solution: the Rosenbrock stepper, which has no Newton iteration,
-    // agrees at every derivative order, each read against its largest magnitude over the records.
-    let other = by_order(
-        &plan,
-        &subject,
-        GenericOdeSolverPolicy {
-            higher_order: GenericOdeSolverMethod::Rodas4Jet,
-            ..GenericOdeSolverPolicy::default()
-        },
-    );
-    for order in 0..5 {
-        let (mut apart, mut size) = (0.0_f64, 0.0_f64);
-        for (row, wanted) in default.iter().zip(&other) {
-            for (a, b) in row[order].iter().zip(&wanted[order]) {
-                apart = apart.max((a - b).abs());
-                size = size.max(b.abs());
-            }
+fn a_fourth_order_solve_stays_inside_its_step_budget_as_binding_gets_faster() {
+    let _held = TELEMETRY
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    // On the block-diagonal matrix this subject's pass exceeds its 5,000 steps at every one of
+    // these speeds. The step count must not grow with the speed.
+    let mut taken = Vec::new();
+    for speed in [1.0, 8.0, 64.0] {
+        let (plan, subject) = (plan(speed), high_dose(speed));
+        let (default, steps, _) =
+            counted(|| fourth_order(&plan, &subject, GenericOdeSolverPolicy::default()));
+        let default = default.unwrap_or_else(|error| panic!("speed {speed}: {error}"));
+        for (order, apart) in apart(
+            &default,
+            &fourth_order(&plan, &subject, rosenbrock()).unwrap(),
+        )
+        .into_iter()
+        .enumerate()
+        {
+            assert!(apart < 1e-6, "speed {speed}, order {order}: {apart:.3e}");
         }
-        assert!(apart / size < 1e-6, "order {order}: {:.3e}", apart / size);
+        taken.push(steps);
+    }
+    assert!(
+        taken[2] < 2 * taken[0],
+        "steps at 1x, 8x and 64x: {taken:?}"
+    );
+}
+
+#[test]
+fn a_first_order_solve_starts_where_binding_needs_steps_below_diffsols_floor() {
+    // At 64x the complex leaves zero at 38 million per unit time, and holding it to the absolute
+    // tolerance takes first steps under diffsol's floor of 1e-13: the solve stopped at time zero.
+    let (plan, subject) = (plan(64.0), high_dose(64.0));
+    let default = first_order(&plan, &subject, GenericOdeSolverPolicy::default()).unwrap();
+    for (order, apart) in apart(
+        &default,
+        &first_order(&plan, &subject, rosenbrock()).unwrap(),
+    )
+    .into_iter()
+    .enumerate()
+    {
+        assert!(apart < 1e-6, "order {order}: {apart:.3e}");
     }
 }

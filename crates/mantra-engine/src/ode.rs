@@ -58,7 +58,7 @@
 // output, inflow rates) by the compartment index; an iterator over one of them would hide that.
 #![allow(clippy::needless_range_loop)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -204,9 +204,20 @@ fn narrow_quiet_tail_growth_deadzone<Eqn: OdeEquations<T = f64>>(
     }
 }
 
+/// The smallest step a diffsol stepper may take (issue #270). diffsol's own floor is `1e-13` in
+/// the model's time unit whatever the model: a time scale, not a tolerance. A solve starts at its
+/// own time zero, where a step of any size advances it, and a process running at `1e7` per unit
+/// time (target binding at a high dose) needs first steps below that floor to hold a state that
+/// starts at zero to the absolute tolerance. The first-order solve of such a subject stopped at
+/// time zero as `MinimumStepSizeReached`. This floor only keeps the step a normal number. What
+/// stops a solve that cannot advance is its error test (forty failures in one step), its Newton
+/// allowance or its step budget.
+const GENERIC_ODE_MIN_TIMESTEP: f64 = 1e-30;
+
 /// The options every `generic_ode` problem is solved under, set in one place: the step-growth
-/// dead-zone of [`narrow_quiet_tail_growth_deadzone`], and (issue #270) how many Newton
-/// convergence failures a solve may meet.
+/// dead-zone of [`narrow_quiet_tail_growth_deadzone`], the step floor
+/// ([`GENERIC_ODE_MIN_TIMESTEP`]), and (issue #270) how many Newton convergence failures a solve
+/// may meet.
 ///
 /// diffsol counts those failures over the whole life of a solver, never resets the count, and
 /// stops the solve as `TooManyNonlinearSolverFailures` past `max_nonlinear_solver_failures`, 50 by
@@ -222,6 +233,7 @@ fn generic_ode_solver_options<Eqn: OdeEquations<T = f64>>(
 ) {
     narrow_quiet_tail_growth_deadzone(problem, method);
     problem.ode_options.max_nonlinear_solver_failures = GENERIC_ODE_STEP_BUDGET;
+    problem.ode_options.min_timestep = GENERIC_ODE_MIN_TIMESTEP;
 }
 
 /// Issue #251: whether `error` is the typed symptom of an explicit stepper hitting stiffness, i.e.
@@ -315,6 +327,19 @@ where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
     S: diffsol::OdeSolverMethod<'a, Eqn>,
 {
+    drive_generic_ode_segment_watched(solver, dt, |_| {})
+}
+
+/// [`drive_generic_ode_segment`], with `after_step` shown the solver after every internal step.
+fn drive_generic_ode_segment_watched<'a, Eqn, S>(
+    solver: &mut S,
+    dt: f64,
+    mut after_step: impl FnMut(&S),
+) -> Result<()>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: diffsol::OdeSolverMethod<'a, Eqn>,
+{
     solver
         .set_stop_time(dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
@@ -336,6 +361,7 @@ where
                         ),
                     });
                 }
+                after_step(solver);
             }
             diffsol::OdeSolverStopReason::RootFound(..) => {
                 unreachable!("generic_ode never configures a root/event operator on this problem")
@@ -358,7 +384,30 @@ fn drive_generic_ode_run<'a, Eqn, S, R>(
     remaining_targets: &[f64],
     base_time: f64,
     last_dt: f64,
+    unpack: impl FnMut(&Eqn::V, f64) -> R,
+) -> Result<Vec<R>>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: diffsol::OdeSolverMethod<'a, Eqn>,
+{
+    drive_generic_ode_run_watched(
+        solver,
+        remaining_targets,
+        base_time,
+        last_dt,
+        unpack,
+        |_| {},
+    )
+}
+
+/// [`drive_generic_ode_run`], with `after_step` shown the solver after every internal step.
+fn drive_generic_ode_run_watched<'a, Eqn, S, R>(
+    solver: &mut S,
+    remaining_targets: &[f64],
+    base_time: f64,
+    last_dt: f64,
     mut unpack: impl FnMut(&Eqn::V, f64) -> R,
+    mut after_step: impl FnMut(&S),
 ) -> Result<Vec<R>>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
@@ -426,6 +475,7 @@ where
                     results.push(value);
                     next_idx += 1;
                 }
+                after_step(solver);
             }
             diffsol::OdeSolverStopReason::RootFound(..) => {
                 unreachable!("generic_ode never configures a root/event operator on this problem")
@@ -9434,6 +9484,217 @@ fn augmented_higher_order_len(n_compartments: usize, index: &SymmetricIndex) -> 
     n_compartments * index.chunk_len()
 }
 
+/// The packed right-hand side of a higher-order augmented solve, shared between diffsol and
+/// [`JetNewton`].
+type HigherOrderRhs = Rc<dyn Fn(&HigherOrderV, &HigherOrderV, f64, &mut HigherOrderV)>;
+
+/// The Newton convergence failures a third- or fourth-order solve meets on the block-diagonal
+/// matrix before the rest of it is solved on the exact one ([`JetNewton`]). One: a solve whose
+/// iteration never fails is, bit for bit, the solve it was, and a solve that fails once is on a
+/// model where it will fail again.
+const NEWTON_FAILURES_BEFORE_EXACT: usize = 1;
+
+/// The exact Newton matrix of a higher-order augmented solve (issue #270).
+///
+/// The Jacobian handed to diffsol is block diagonal: one `f_y` per tensor slot. The true one is
+/// block lower triangular (see [`HigherOrderM`]), and what is left out grows with the stiffness
+/// of the model times the size of its sensitivities. On a stiff model the iteration then fails at
+/// step sizes the error test would allow, each failure is followed by a step 0.3 times as long,
+/// and the failures set the step count: a fourth-order pass of a target-binding model took up to
+/// 135,000 steps a subject where the second-order solve, whose matrix is exact, took 800.
+///
+/// Written in jet arithmetic the true linearisation is small: `(I - c J) * delta = r`, with `J`
+/// the `n x n` Jacobian whose entries are jets and `delta`, `r` one jet per compartment. This
+/// holds `J` at the point the block-diagonal Jacobian was last evaluated at, differenced from the
+/// packed right-hand side in each compartment's value, and factors `I - c J` with the jet LU of
+/// the Rosenbrock stepper for [`SharedBlockLU`] to solve with.
+///
+/// It takes over only once a solve's Newton iteration has failed
+/// ([`NEWTON_FAILURES_BEFORE_EXACT`]); until then the solver is handed nothing and solves with
+/// the shared block as before.
+struct JetNewton {
+    index: Rc<SymmetricIndex>,
+    n: usize,
+    rhs: HigherOrderRhs,
+    /// Where the Jacobian handed to diffsol was last evaluated, and `J` there once it is asked for.
+    point: RefCell<Option<(HigherOrderV, f64)>>,
+    jacobian: RefCell<Option<Vec<Vec<HigherOrderDual>>>>,
+    armed: Cell<bool>,
+}
+
+impl JetNewton {
+    /// For a stepper with a Newton iteration; `None` for the others.
+    fn for_method(
+        method: GenericOdeSolverMethod,
+        index: &Rc<SymmetricIndex>,
+        n: usize,
+        rhs: &HigherOrderRhs,
+    ) -> Option<Rc<Self>> {
+        matches!(
+            method,
+            GenericOdeSolverMethod::Bdf | GenericOdeSolverMethod::Esdirk34
+        )
+        .then(|| {
+            Rc::new(Self {
+                index: index.clone(),
+                n,
+                rhs: rhs.clone(),
+                point: RefCell::new(None),
+                jacobian: RefCell::new(None),
+                armed: Cell::new(false),
+            })
+        })
+    }
+
+    /// The layout a higher-order solve is run under: its exact matrix where it has one.
+    fn layout_guard(
+        newton: Option<Rc<Self>>,
+        n: usize,
+        chunk_len: usize,
+    ) -> SharedBlockLayoutGuard {
+        match newton {
+            Some(newton) => SharedBlockLayoutGuard::with_exact_newton(n, chunk_len, newton),
+            None => SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]),
+        }
+    }
+
+    /// Called by the `jac` closure: diffsol is evaluating its Jacobian at `(x, t)`.
+    fn evaluated_at(newton: &Option<Rc<Self>>, x: &HigherOrderV, t: f64) {
+        let Some(newton) = newton else { return };
+        let mut point = newton.point.borrow_mut();
+        let same = point.as_ref().is_some_and(|(held, at)| {
+            *at == t && (0..x.len()).all(|k| held[k].to_bits() == x[k].to_bits())
+        });
+        if !same {
+            *point = Some((x.clone(), t));
+            *newton.jacobian.borrow_mut() = None;
+        }
+    }
+
+    /// Called after every step with the solve's counters so far.
+    fn after_step(
+        newton: &Option<Rc<Self>>,
+        statistics: &diffsol::ode_solver::OdeSolverStatistics,
+    ) {
+        if let Some(newton) = newton {
+            if statistics.number_of_nonlinear_solver_fails >= NEWTON_FAILURES_BEFORE_EXACT {
+                newton.armed.set(true);
+            }
+        }
+    }
+
+    /// `J[row][col]`: the jet of `d f_row / d y_col`, differenced in the value of `y_col`.
+    fn difference(&self, x: &HigherOrderV, t: f64) -> Vec<Vec<HigherOrderDual>> {
+        let chunk_len = self.index.chunk_len();
+        let mut base = x.clone();
+        (self.rhs)(x, x, t, &mut base);
+        let mut jacobian: Vec<Vec<HigherOrderDual>> = vec![Vec::with_capacity(self.n); self.n];
+        let mut moved = x.clone();
+        let mut there = x.clone();
+        let mut chunk = vec![0.0; chunk_len];
+        for col in 0..self.n {
+            let at = col * chunk_len;
+            let held = x[at];
+            let h = crate::rodas4::FD_RELATIVE_STEP * held.abs().max(crate::rodas4::FD_STEP_FLOOR);
+            moved[at] = held + h;
+            (self.rhs)(&moved, &moved, t, &mut there);
+            moved[at] = held;
+            for (row, entries) in jacobian.iter_mut().enumerate() {
+                for (k, slot) in chunk.iter_mut().enumerate() {
+                    *slot = (there[row * chunk_len + k] - base[row * chunk_len + k]) / h;
+                }
+                entries.push(self.index.unpack(&chunk));
+            }
+        }
+        jacobian
+    }
+
+    /// The factored `I - c J` at the held point, with `c` read off `diagonal = I - c f_y`: `None`
+    /// before a Jacobian was evaluated, where `J` is not finite, where the right-hand side does
+    /// not depend on the state (there is nothing to read `c` off, and nothing left out), and where
+    /// the matrix is singular.
+    fn factored(&self, diagonal: &nalgebra::DMatrix<f64>) -> Option<JetNewtonFactor> {
+        let point = self.point.borrow();
+        let (x, t) = point.as_ref()?;
+        let mut held = self.jacobian.borrow_mut();
+        let jacobian = held.get_or_insert_with(|| self.difference(x, *t));
+        let (mut row, mut col, mut largest) = (0, 0, 0.0_f64);
+        for (i, entries) in jacobian.iter().enumerate() {
+            for (j, entry) in entries.iter().enumerate() {
+                if !entry.value.is_finite() {
+                    return None;
+                }
+                if entry.value.abs() > largest {
+                    (row, col, largest) = (i, j, entry.value.abs());
+                }
+            }
+        }
+        if largest == 0.0 {
+            return None;
+        }
+        let identity = if row == col { 1.0 } else { 0.0 };
+        let c = (identity - diagonal[(row, col)]) / jacobian[row][col].value;
+        let matrix: Vec<Vec<HigherOrderDual>> = jacobian
+            .iter()
+            .enumerate()
+            .map(|(i, entries)| {
+                entries
+                    .iter()
+                    .enumerate()
+                    .map(|(j, entry)| {
+                        let mut scaled = entry.scale(-c);
+                        if i == j {
+                            scaled.value += 1.0;
+                        }
+                        scaled
+                    })
+                    .collect()
+            })
+            .collect();
+        Some(JetNewtonFactor {
+            index: self.index.clone(),
+            n: self.n,
+            lu: crate::rodas4_jet::JetLu::factor(matrix).ok()?,
+        })
+    }
+}
+
+impl crate::shared_block_solver::ExactNewton for JetNewton {
+    fn factor(
+        &self,
+        diagonal: &nalgebra::DMatrix<f64>,
+    ) -> Option<Box<dyn crate::shared_block_solver::ExactNewtonFactor>> {
+        if !self.armed.get() {
+            return None;
+        }
+        let factored = self.factored(diagonal)?;
+        Some(Box::new(factored))
+    }
+}
+
+struct JetNewtonFactor {
+    index: Rc<SymmetricIndex>,
+    n: usize,
+    lu: crate::rodas4_jet::JetLu<HigherOrderDual>,
+}
+
+impl crate::shared_block_solver::ExactNewtonFactor for JetNewtonFactor {
+    fn solve_in_place(&self, state: &mut [f64]) {
+        let chunk_len = self.index.chunk_len();
+        let mut jets: Vec<HigherOrderDual> = (0..self.n)
+            .map(|i| {
+                self.index
+                    .unpack(&state[i * chunk_len..(i + 1) * chunk_len])
+            })
+            .collect();
+        self.lu.solve_in_place(&mut jets);
+        for (i, jet) in jets.iter().enumerate() {
+            self.index
+                .pack_into(jet, &mut state[i * chunk_len..(i + 1) * chunk_len]);
+        }
+    }
+}
+
 /// A `GenericOde` component's boundary state at one event-record time, tracked to fourth order —
 /// the `HigherOrderDual` sibling of `OdeStateSecondOrder`.
 #[derive(Debug, Clone)]
@@ -9558,77 +9819,81 @@ fn solve_ode_segment_higher_order(
     let zero_forcing = rhs_index.pack(&HigherOrderDual::constant(0.0, dimension));
     let nan_packed = rhs_index.pack(&HigherOrderDual::constant(f64::NAN, dimension));
     let rhs_infusion_rates = infusion_rates.clone();
-    let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, t: f64, y: &mut HigherOrderV| {
-        let mut state_map = rhs_state_map.borrow_mut();
-        load_higher_order_state_map(
-            &mut state_map,
-            &mut rhs_chunk.borrow_mut(),
-            &rhs_compartments,
-            &rhs_index,
-            x,
-        );
-        let mut scratch = rhs_scratch.borrow_mut();
-        // Issue #215: the `HigherOrderDual` sibling of `solve_ode_segment`/
-        // `solve_ode_segment_second_order`'s identical `Smooth` handling (issue #60, Stage 3).
-        let fixed_now = if rhs_smooth.is_empty() {
-            None
-        } else {
-            Some(smooth_covariate_fixed_map(
-                &rhs_fixed,
-                &rhs_smooth,
-                segment_start + t,
-                dimension,
-            ))
-        };
-        let ok = rhs_plan
-            .ode_tape_forward(
-                fixed_now.as_ref().unwrap_or(&rhs_fixed),
-                &rhs_random,
-                &state_map,
-                &mut scratch,
-            )
-            .is_ok();
-        // Issue #93: state-independent, so never touched by the Jacobian probes below (see
-        // `solve_ode_segment_second_order`'s identical reasoning); a domain violation inside
-        // `transit_input_rate` propagates as NaN, matching `ode_tape_forward`'s own convention.
-        // Without transit dosing the forcing is exactly the all-zero packing, computed once.
-        let computed_forcing;
-        let forcing_packed: &[f64] = if rhs_transit_values.is_none() {
-            &zero_forcing
-        } else {
-            computed_forcing = sum_transit_forcing(
-                &rhs_transit_values,
-                dimension,
-                &rhs_transit_history,
-                dt_cutoff,
-                segment_start + t,
-            )
-            .map(|forcing| rhs_index.pack(&forcing))
-            .unwrap_or_else(|_| vec![f64::NAN; chunk_len]);
-            &computed_forcing
-        };
-        let mut packed = rhs_packed.borrow_mut();
-        for i in 0..n {
-            match if ok {
-                rhs_plan.ode_tape_compartment(&scratch, i).ok()
-            } else {
+    let rhs: HigherOrderRhs = Rc::new(
+        move |x: &HigherOrderV, _p: &HigherOrderV, t: f64, y: &mut HigherOrderV| {
+            let mut state_map = rhs_state_map.borrow_mut();
+            load_higher_order_state_map(
+                &mut state_map,
+                &mut rhs_chunk.borrow_mut(),
+                &rhs_compartments,
+                &rhs_index,
+                x,
+            );
+            let mut scratch = rhs_scratch.borrow_mut();
+            // Issue #215: the `HigherOrderDual` sibling of `solve_ode_segment`/
+            // `solve_ode_segment_second_order`'s identical `Smooth` handling (issue #60, Stage 3).
+            let fixed_now = if rhs_smooth.is_empty() {
                 None
-            } {
-                Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
-                None => packed.copy_from_slice(&nan_packed),
-            }
-            packed[0] += rhs_infusion_rates[i];
-            if Some(i) == transit_index {
-                for (k, delta) in forcing_packed.iter().enumerate() {
-                    packed[k] += delta;
+            } else {
+                Some(smooth_covariate_fixed_map(
+                    &rhs_fixed,
+                    &rhs_smooth,
+                    segment_start + t,
+                    dimension,
+                ))
+            };
+            let ok = rhs_plan
+                .ode_tape_forward(
+                    fixed_now.as_ref().unwrap_or(&rhs_fixed),
+                    &rhs_random,
+                    &state_map,
+                    &mut scratch,
+                )
+                .is_ok();
+            // Issue #93: state-independent, so never touched by the Jacobian probes below (see
+            // `solve_ode_segment_second_order`'s identical reasoning); a domain violation inside
+            // `transit_input_rate` propagates as NaN, matching `ode_tape_forward`'s own convention.
+            // Without transit dosing the forcing is exactly the all-zero packing, computed once.
+            let computed_forcing;
+            let forcing_packed: &[f64] = if rhs_transit_values.is_none() {
+                &zero_forcing
+            } else {
+                computed_forcing = sum_transit_forcing(
+                    &rhs_transit_values,
+                    dimension,
+                    &rhs_transit_history,
+                    dt_cutoff,
+                    segment_start + t,
+                )
+                .map(|forcing| rhs_index.pack(&forcing))
+                .unwrap_or_else(|_| vec![f64::NAN; chunk_len]);
+                &computed_forcing
+            };
+            let mut packed = rhs_packed.borrow_mut();
+            for i in 0..n {
+                match if ok {
+                    rhs_plan.ode_tape_compartment(&scratch, i).ok()
+                } else {
+                    None
+                } {
+                    Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
+                    None => packed.copy_from_slice(&nan_packed),
+                }
+                packed[0] += rhs_infusion_rates[i];
+                if Some(i) == transit_index {
+                    for (k, delta) in forcing_packed.iter().enumerate() {
+                        packed[k] += delta;
+                    }
+                }
+                let base = i * chunk_len;
+                for (k, value) in packed.iter().enumerate() {
+                    y[base + k] = *value;
                 }
             }
-            let base = i * chunk_len;
-            for (k, value) in packed.iter().enumerate() {
-                y[base + k] = *value;
-            }
-        }
-    };
+        },
+    );
+    let jet_newton = JetNewton::for_method(method, &index, n, &rhs);
+    let watched_newton = jet_newton.clone();
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
@@ -9644,11 +9909,13 @@ fn solve_ode_segment_higher_order(
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac_smooth = smooth.clone();
+    let jac_newton = jet_newton.clone();
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
                     t: f64,
                     v: &HigherOrderV,
                     y: &mut HigherOrderV| {
+        JetNewton::evaluated_at(&jac_newton, x, t);
         // Issue #215: computed once per `jac` call, since a `Smooth`-imputed covariate's value
         // depends only on `t`, which is fixed for the whole call — mirrors
         // `solve_ode_segment_second_order`'s identical single override per call.
@@ -9729,15 +9996,17 @@ fn solve_ode_segment_higher_order(
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(augmented_atol(tolerances, augmented_len, chunk_len))
-        .rhs_implicit(rhs, jac)
+        .rhs_implicit(
+            move |x: &HigherOrderV, p: &HigherOrderV, t: f64, y: &mut HigherOrderV| rhs(x, p, t, y),
+            jac,
+        )
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
     generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
-    let _shared_block_layout_guard =
-        SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
+    let _shared_block_layout_guard = JetNewton::layout_guard(jet_newton, n, chunk_len);
     let compartments = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
@@ -9745,7 +10014,9 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment_watched(&mut solver, dt, |solver| {
+                JetNewton::after_step(&watched_newton, solver.get_statistics())
+            })?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Higher,
                 augmented_len,
@@ -9760,7 +10031,9 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment_watched(&mut solver, dt, |solver| {
+                JetNewton::after_step(&watched_newton, solver.get_statistics())
+            })?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Higher,
                 augmented_len,
@@ -9941,36 +10214,40 @@ fn solve_ode_run_higher_order(
     let rhs_packed: RefCell<Vec<f64>> = RefCell::new(vec![0.0; chunk_len]);
     let nan_packed = rhs_index.pack(&HigherOrderDual::constant(f64::NAN, dimension));
     let rhs_infusion_rates = infusion_rates.clone();
-    let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
-        let mut state_map = rhs_state_map.borrow_mut();
-        load_higher_order_state_map(
-            &mut state_map,
-            &mut rhs_chunk.borrow_mut(),
-            &rhs_compartments,
-            &rhs_index,
-            x,
-        );
-        let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
-            .is_ok();
-        let mut packed = rhs_packed.borrow_mut();
-        for i in 0..n {
-            match if ok {
-                rhs_plan.ode_tape_compartment(&scratch, i).ok()
-            } else {
-                None
-            } {
-                Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
-                None => packed.copy_from_slice(&nan_packed),
+    let rhs: HigherOrderRhs = Rc::new(
+        move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
+            let mut state_map = rhs_state_map.borrow_mut();
+            load_higher_order_state_map(
+                &mut state_map,
+                &mut rhs_chunk.borrow_mut(),
+                &rhs_compartments,
+                &rhs_index,
+                x,
+            );
+            let mut scratch = rhs_scratch.borrow_mut();
+            let ok = rhs_plan
+                .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+                .is_ok();
+            let mut packed = rhs_packed.borrow_mut();
+            for i in 0..n {
+                match if ok {
+                    rhs_plan.ode_tape_compartment(&scratch, i).ok()
+                } else {
+                    None
+                } {
+                    Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
+                    None => packed.copy_from_slice(&nan_packed),
+                }
+                packed[0] += rhs_infusion_rates[i];
+                let base = i * chunk_len;
+                for (k, value) in packed.iter().enumerate() {
+                    y[base + k] = *value;
+                }
             }
-            packed[0] += rhs_infusion_rates[i];
-            let base = i * chunk_len;
-            for (k, value) in packed.iter().enumerate() {
-                y[base + k] = *value;
-            }
-        }
-    };
+        },
+    );
+    let jet_newton = JetNewton::for_method(method, &index, n, &rhs);
+    let watched_newton = jet_newton.clone();
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
@@ -9985,11 +10262,13 @@ fn solve_ode_run_higher_order(
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
+    let jac_newton = jet_newton.clone();
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
-                    _t: f64,
+                    t: f64,
                     v: &HigherOrderV,
                     y: &mut HigherOrderV| {
+        JetNewton::evaluated_at(&jac_newton, x, t);
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {
@@ -10060,15 +10339,17 @@ fn solve_ode_run_higher_order(
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(augmented_atol(tolerances, augmented_len, chunk_len))
-        .rhs_implicit(rhs, jac)
+        .rhs_implicit(
+            move |x: &HigherOrderV, p: &HigherOrderV, t: f64, y: &mut HigherOrderV| rhs(x, p, t, y),
+            jac,
+        )
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
     generic_ode_solver_options(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
-    let _shared_block_layout_guard =
-        SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
+    let _shared_block_layout_guard = JetNewton::layout_guard(jet_newton, n, chunk_len);
     match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
@@ -10076,12 +10357,13 @@ fn solve_ode_run_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
+            results.extend(drive_generic_ode_run_watched(
                 &mut solver,
                 remaining_targets,
                 base_time,
                 last_dt,
                 extract,
+                |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
             )?);
             record_solve_telemetry(
                 telemetry::SolveOrder::Higher,
@@ -10096,12 +10378,13 @@ fn solve_ode_run_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
+            results.extend(drive_generic_ode_run_watched(
                 &mut solver,
                 remaining_targets,
                 base_time,
                 last_dt,
                 extract,
+                |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
             )?);
             record_solve_telemetry(
                 telemetry::SolveOrder::Higher,
@@ -15440,5 +15723,182 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let error = auto_method_unsupported();
         assert!(matches!(error, MantraError::Unsupported(_)));
         assert!(error.to_string().contains("Auto"));
+    }
+
+    /// Issue #270: diffsol stops a solve past fifty Newton convergence failures counted over its
+    /// whole life, and `generic_ode_solver_options` lets a solve retry as often as it may step.
+    /// A stepper handed a Jacobian of zero is a fixed-point iteration: it converges only at small
+    /// steps, so it fails every time the controller lengthens the step, all the way through a
+    /// solve that is making progress.
+    #[test]
+    fn a_solve_may_retry_newton_as_often_as_it_may_step() {
+        let problem = || {
+            OdeBuilder::<M>::new()
+                .rtol(1e-8)
+                .atol(vec![1e-10])
+                .rhs_implicit(
+                    |x: &V, _p: &V, _t: f64, y: &mut V| y[0] = -100.0 * x[0],
+                    |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                )
+                .init(|_p: &V, _t: f64, y: &mut V| y[0] = 1.0, 1)
+                .build()
+                .unwrap()
+        };
+
+        let as_diffsol_ships = problem();
+        let mut solver = as_diffsol_ships.bdf::<LS>().unwrap();
+        let stopped = drive_generic_ode_segment(&mut solver, 2.0).unwrap_err();
+        assert!(
+            stopped
+                .to_string()
+                .contains("maximum number of nonlinear solver failures"),
+            "{stopped}"
+        );
+
+        let mut as_solved_here = problem();
+        generic_ode_solver_options(&mut as_solved_here, GenericOdeSolverMethod::Bdf);
+        let mut solver = as_solved_here.bdf::<LS>().unwrap();
+        drive_generic_ode_segment(&mut solver, 2.0).unwrap();
+        let statistics = solver.get_statistics();
+        assert!(
+            statistics.number_of_nonlinear_solver_fails > 50,
+            "{} failures in {} steps",
+            statistics.number_of_nonlinear_solver_fails,
+            statistics.number_of_steps
+        );
+        // y(2) = exp(-200), far under the absolute tolerance.
+        assert!(solver.state().y[0].abs() < 1e-9);
+    }
+
+    /// Issue #270: what `JetNewton` hands the solver solves the true linearisation of the packed
+    /// system, `(I - c J) delta = r` with `J` the Jacobian of the packed right-hand side in every
+    /// packed coordinate, and the shared block alone does not. The reference differences the
+    /// packed right-hand side coordinate by coordinate and solves densely.
+    #[test]
+    fn the_jet_newton_factor_solves_the_true_linearisation_of_the_packed_system() {
+        use crate::shared_block_solver::ExactNewton;
+
+        let (n, dimension) = (2usize, 2usize);
+        let index = Rc::new(SymmetricIndex::build(
+            dimension,
+            4,
+            Grading::dense(),
+            Grading::dense(),
+        ));
+        let chunk_len = index.chunk_len();
+        let len = n * chunk_len;
+        // f1 = q - p y1 y2 - 5 y2 and f2 = p y1 y2 - q y2 y2, with p and q the two coordinates:
+        // bilinear in the state, so every derivative order of one compartment enters the other's.
+        // The `5 y2` makes `d f1 / d y2` the largest entry of `f_y`, off the diagonal and unlike
+        // its transpose, so the entry `c` is read off matters.
+        let rhs_index = index.clone();
+        let rhs: HigherOrderRhs = Rc::new(
+            move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, out: &mut HigherOrderV| {
+                let read = |i: usize| {
+                    let chunk: Vec<f64> = (0..chunk_len).map(|k| x[i * chunk_len + k]).collect();
+                    rhs_index.unpack(&chunk)
+                };
+                let coordinate = |value: f64, at: usize| {
+                    let mut dual = HigherOrderDual::constant(value, dimension);
+                    dual.d1[at] = 1.0;
+                    dual
+                };
+                let (y1, y2) = (read(0), read(1));
+                let (p, q) = (coordinate(0.7, 0), coordinate(1.3, 1));
+                let bound = p.multiply(&y1).multiply(&y2);
+                let f1 = q.subtract(&bound).subtract(&y2.scale(5.0));
+                let f2 = bound.subtract(&q.multiply(&y2).multiply(&y2));
+                for (i, f) in [f1, f2].iter().enumerate() {
+                    for (k, value) in rhs_index.pack(f).into_iter().enumerate() {
+                        out[i * chunk_len + k] = value;
+                    }
+                }
+            },
+        );
+        let context = diffsol::FaerContext::default();
+        let filled = |seed: f64| {
+            let mut vector = HigherOrderV::zeros(len, context);
+            for k in 0..len {
+                vector[k] = 0.2 + ((k as f64 + 1.0) * seed).sin().abs();
+            }
+            vector
+        };
+        let x = filled(0.731);
+        let r = filled(1.913);
+
+        // The reference: the dense Jacobian of the packed right-hand side, by central differences.
+        let mut dense = nalgebra::DMatrix::<f64>::zeros(len, len);
+        let (mut above, mut below) = (x.clone(), x.clone());
+        for col in 0..len {
+            let h = 1e-6 * x[col].abs().max(1.0);
+            let mut moved = x.clone();
+            moved[col] = x[col] + h;
+            rhs(&moved, &moved, 0.0, &mut above);
+            moved[col] = x[col] - h;
+            rhs(&moved, &moved, 0.0, &mut below);
+            for row in 0..len {
+                dense[(row, col)] = (above[row] - below[row]) / (2.0 * h);
+            }
+        }
+        let c = 0.37;
+        let wanted = (nalgebra::DMatrix::<f64>::identity(len, len) - &dense * c)
+            .lu()
+            .solve(&nalgebra::DVector::from_fn(len, |k, _| r[k]))
+            .unwrap();
+        let size = wanted.iter().fold(0.0_f64, |size, v| size.max(v.abs()));
+
+        // What diffsol assembles from the block-diagonal Jacobian: `I - c f_y`, the same in every slot.
+        let diagonal = nalgebra::DMatrix::<f64>::from_fn(n, n, |i, j| {
+            (if i == j { 1.0 } else { 0.0 }) - c * dense[(i * chunk_len, j * chunk_len)]
+        });
+        let apart = |solved: &[f64]| {
+            solved
+                .iter()
+                .zip(wanted.iter())
+                .fold(0.0_f64, |apart, (a, b)| apart.max((a - b).abs()))
+                / size
+        };
+
+        let newton = JetNewton::for_method(GenericOdeSolverMethod::Bdf, &index, n, &rhs).unwrap();
+        let held = Some(newton.clone());
+        JetNewton::evaluated_at(&held, &x, 0.0);
+        // Not before the solve's Newton iteration has failed.
+        assert!(newton.factor(&diagonal).is_none());
+        JetNewton::after_step(&held, &diffsol::ode_solver::OdeSolverStatistics::default());
+        assert!(newton.factor(&diagonal).is_none());
+        JetNewton::after_step(
+            &held,
+            &diffsol::ode_solver::OdeSolverStatistics {
+                number_of_nonlinear_solver_fails: NEWTON_FAILURES_BEFORE_EXACT,
+                ..Default::default()
+            },
+        );
+        let factor = newton
+            .factor(&diagonal)
+            .expect("armed, and the matrix is regular");
+        let mut solved: Vec<f64> = (0..len).map(|k| r[k]).collect();
+        factor.solve_in_place(&mut solved);
+        assert!(apart(&solved) < 1e-6, "{:.3e}", apart(&solved));
+
+        // The control: the shared block, slot by slot, is not that solution.
+        let block = diagonal.clone().lu();
+        let mut slotwise = vec![0.0; len];
+        for slot in 0..chunk_len {
+            let part = block
+                .solve(&nalgebra::DVector::from_fn(n, |i, _| {
+                    r[i * chunk_len + slot]
+                }))
+                .unwrap();
+            for i in 0..n {
+                slotwise[i * chunk_len + slot] = part[i];
+            }
+        }
+        assert!(apart(&slotwise) > 1e-2, "{:.3e}", apart(&slotwise));
+
+        // No stepper without a Newton iteration is given one.
+        assert!(JetNewton::for_method(GenericOdeSolverMethod::Tsit45, &index, n, &rhs).is_none());
+        assert!(
+            JetNewton::for_method(GenericOdeSolverMethod::Rodas4Jet, &index, n, &rhs).is_none()
+        );
     }
 }

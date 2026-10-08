@@ -55,6 +55,23 @@ use nalgebra::{DMatrix, DVector, Dyn, LU};
 /// blocks); empty at a Phase-1-only call site.
 type CouplingBlocks = Vec<((usize, usize), DMatrix<f64>)>;
 
+/// The exact Newton matrix of a call site whose coupling is too wide to hand to diffsol block by
+/// block (issue #270): the third- and fourth-order solves, where a slot depends on every slot of
+/// a sub-multiset of its multi-index. The call site knows how to solve its own true linearisation
+/// (it is a linear system in jet arithmetic); the solver asks for it at each linearisation and
+/// uses it in place of the shared block.
+pub(crate) trait ExactNewton {
+    /// The factored true matrix `I - c J` at the point the supplied Jacobian was last evaluated
+    /// at, with `c` read off `diagonal = I - c f_y`, the shared block diffsol assembled. `None`
+    /// where there is no such factorisation, and the shared block is solved with as before.
+    fn factor(&self, diagonal: &DMatrix<f64>) -> Option<Box<dyn ExactNewtonFactor>>;
+}
+
+/// One factorisation of [`ExactNewton`]: solves the packed augmented system in place.
+pub(crate) trait ExactNewtonFactor {
+    fn solve_in_place(&self, state: &mut [f64]);
+}
+
 /// `n_compartments`/`chunk_len`: see [`SharedBlockLayoutGuard::new`]. `dependencies[alpha]` lists
 /// the slots `alpha`'s own augmented RHS depends on beyond the shared diagonal block (Phase 2) —
 /// empty for every `alpha` at a Phase-1-only call site.
@@ -63,6 +80,7 @@ struct SharedBlockLayout {
     n_compartments: usize,
     chunk_len: usize,
     dependencies: Vec<Vec<usize>>,
+    exact: Option<std::rc::Rc<dyn ExactNewton>>,
 }
 
 thread_local! {
@@ -90,13 +108,31 @@ impl SharedBlockLayoutGuard {
         dependencies: Vec<Vec<usize>>,
     ) -> Self {
         debug_assert_eq!(dependencies.len(), chunk_len);
-        let previous = SHARED_BLOCK_LAYOUT.with(|cell| {
-            cell.replace(Some(SharedBlockLayout {
-                n_compartments,
-                chunk_len,
-                dependencies,
-            }))
-        });
+        Self::set(SharedBlockLayout {
+            n_compartments,
+            chunk_len,
+            dependencies,
+            exact: None,
+        })
+    }
+
+    /// A call site that solves its own true linearisation ([`ExactNewton`]); the shared block is
+    /// still factored, and is what a linearisation with no exact factorisation falls back to.
+    pub(crate) fn with_exact_newton(
+        n_compartments: usize,
+        chunk_len: usize,
+        exact: std::rc::Rc<dyn ExactNewton>,
+    ) -> Self {
+        Self::set(SharedBlockLayout {
+            n_compartments,
+            chunk_len,
+            dependencies: vec![Vec::new(); chunk_len],
+            exact: Some(exact),
+        })
+    }
+
+    fn set(layout: SharedBlockLayout) -> Self {
+        let previous = SHARED_BLOCK_LAYOUT.with(|cell| cell.replace(Some(layout)));
         Self { previous }
     }
 }
@@ -129,6 +165,8 @@ pub(crate) struct SharedBlockLU<M> {
     /// whenever every slot's dependency list is empty (Phase-1-only call sites never populate this
     /// beyond an empty vec, since block extraction only visits pairs `dependencies` names).
     coupling_blocks: CouplingBlocks,
+    /// The call site's own factorisation of its true matrix, where it has one ([`ExactNewton`]).
+    exact_factor: Option<Box<dyn ExactNewtonFactor>>,
 }
 
 impl<M> Default for SharedBlockLU<M> {
@@ -137,6 +175,7 @@ impl<M> Default for SharedBlockLU<M> {
             matrix: None,
             diagonal_lu: None,
             coupling_blocks: Vec::new(),
+            exact_factor: None,
         }
     }
 }
@@ -268,6 +307,19 @@ fn solve_via_forward_substitution<V: Vector<T = f64>>(
     Ok(())
 }
 
+/// The call site's own solve of its true matrix ([`ExactNewtonFactor`]), on a copy of `state`.
+fn solve_via_exact_factor<V: Vector<T = f64>>(
+    exact: &dyn ExactNewtonFactor,
+    state: &mut V,
+) -> Result<(), LaError> {
+    let mut values: Vec<f64> = (0..state.len()).map(|k| state.get_index(k)).collect();
+    exact.solve_in_place(&mut values);
+    for (k, value) in values.into_iter().enumerate() {
+        state.set_index(k, value);
+    }
+    Ok(())
+}
+
 impl LaLinearSolver<NalgebraMat<f64>> for SharedBlockLU<NalgebraMat<f64>> {
     fn set_sparsity<
         C: LinearOp<T = f64, V = NalgebraVec<f64>, M = NalgebraMat<f64>, C = NalgebraContext>,
@@ -303,11 +355,18 @@ impl LaLinearSolver<NalgebraMat<f64>> for SharedBlockLU<NalgebraMat<f64>> {
             layout.chunk_len,
             &layout.dependencies,
         );
+        self.exact_factor = layout
+            .exact
+            .as_ref()
+            .and_then(|exact| exact.factor(&diagonal));
         self.diagonal_lu = Some(diagonal.lu());
         self.coupling_blocks = coupling;
     }
 
     fn solve_in_place(&self, state: &mut NalgebraVec<f64>) -> Result<(), LaError> {
+        if let Some(exact) = &self.exact_factor {
+            return solve_via_exact_factor(exact.as_ref(), state);
+        }
         solve_via_forward_substitution(self.diagonal_lu.as_ref(), &self.coupling_blocks, state)
     }
 }
@@ -347,11 +406,18 @@ impl LaLinearSolver<FaerSparseMat<f64>> for SharedBlockLU<FaerSparseMat<f64>> {
             layout.chunk_len,
             &layout.dependencies,
         );
+        self.exact_factor = layout
+            .exact
+            .as_ref()
+            .and_then(|exact| exact.factor(&diagonal));
         self.diagonal_lu = Some(diagonal.lu());
         self.coupling_blocks = coupling;
     }
 
     fn solve_in_place(&self, state: &mut FaerVec<f64>) -> Result<(), LaError> {
+        if let Some(exact) = &self.exact_factor {
+            return solve_via_exact_factor(exact.as_ref(), state);
+        }
         solve_via_forward_substitution(self.diagonal_lu.as_ref(), &self.coupling_blocks, state)
     }
 }
