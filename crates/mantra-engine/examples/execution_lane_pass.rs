@@ -1,7 +1,7 @@
 //! What a lane pass costs against the per-subject pass (issue #17, stage 3).
 //!
-//! The joint second-order pass of every subject of a population, at fixed random effects, through
-//! `mantra_engine::lane_passes::joint_second_order_sensitivities`: once through the per-subject
+//! The joint second-order pass and the joint fourth-order pass of every subject of a population,
+//! at fixed random effects, through `mantra_engine::lane_passes`: once through the per-subject
 //! function and once at each instantiated lane count, on one thread. The passes are interleaved
 //! and repeated; the report keeps every sample, the number of passes a lane pass computed, and
 //! whether each lane count returned the per-subject function's bits.
@@ -17,12 +17,19 @@ use std::time::Instant;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::covariates::{bind_series_backed_covariates, bind_subject_covariates};
-use mantra_engine::lane_passes::{joint_second_order_sensitivities, SubjectPass, LANE_COUNTS};
-use mantra_engine::{prepared, PredictionJointSecondOrderSensitivity};
-use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_engine::lane_passes::{
+    joint_higher_order_sensitivities, joint_second_order_sensitivities, SubjectPass, LANE_COUNTS,
+};
+use mantra_engine::{
+    prepared, PredictionJointHigherOrderSensitivity, PredictionJointSecondOrderSensitivity,
+};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
+};
 use serde_json::{json, Value};
 
-const REPETITIONS: usize = 15;
+const SECOND_ORDER_REPETITIONS: usize = 15;
+const FOURTH_ORDER_REPETITIONS: usize = 7;
 
 /// (name, model, events).
 const CASES: [(&str, &str, &str); 3] = [
@@ -59,25 +66,57 @@ fn load(root: &Path, model: &str, events: &str) -> (ExecutableModelPlan, Segment
     (plan, population)
 }
 
-/// Every number of every row, with every NaN one value.
-fn bits(results: &[mantra_types::Result<Vec<PredictionJointSecondOrderSensitivity>>]) -> Vec<u64> {
+/// A number's bits, with every NaN one value.
+fn bits_of(value: f64) -> u64 {
+    if value.is_nan() {
+        f64::NAN.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+/// Every number of every second-order row.
+fn second_order_bits(
+    results: &[mantra_types::Result<Vec<PredictionJointSecondOrderSensitivity>>],
+) -> Vec<u64> {
     let mut out = Vec::new();
     for rows in results {
         for row in rows.as_ref().expect("the pass of every subject succeeds") {
-            for value in std::iter::once(row.prediction.prediction)
-                .chain(row.gradient.iter().copied())
-                .chain(row.hessian.iter().flatten().copied())
-            {
-                out.push(if value.is_nan() {
-                    f64::NAN.to_bits()
-                } else {
-                    value.to_bits()
-                });
-            }
+            out.extend(
+                std::iter::once(row.prediction.prediction)
+                    .chain(row.gradient.iter().copied())
+                    .chain(row.hessian.iter().flatten().copied())
+                    .map(bits_of),
+            );
         }
     }
     out
 }
+
+/// Every number of every fourth-order row.
+fn fourth_order_bits(
+    results: &[mantra_types::Result<Vec<PredictionJointHigherOrderSensitivity>>],
+) -> Vec<u64> {
+    let mut out = Vec::new();
+    for rows in results {
+        for row in rows.as_ref().expect("the pass of every subject succeeds") {
+            let dual = &row.dual;
+            out.extend(
+                std::iter::once(dual.value)
+                    .chain(dual.d1.iter().copied())
+                    .chain(dual.d2.as_flat_slice().iter().copied())
+                    .chain(dual.d3.as_packed_slice().iter().copied())
+                    .chain(dual.d4.as_packed_slice().iter().copied())
+                    .map(bits_of),
+            );
+        }
+    }
+    out
+}
+
+/// A batch at a lane count: how many passes ran in lanes, every number returned, and the width
+/// of the pass.
+type TimedPass<'a> = dyn Fn(usize) -> (usize, Vec<u64>, usize) + Sync + 'a;
 
 fn median(samples: &[f64]) -> f64 {
     let mut sorted = samples.to_vec();
@@ -120,79 +159,102 @@ fn main() {
             .collect();
         // One lane count of 1 is the per-subject function; the others are lane passes.
         let lane_counts: Vec<usize> = std::iter::once(1).chain(LANE_COUNTS).collect();
-        let mut samples: Vec<Vec<f64>> = lane_counts.iter().map(|_| Vec::new()).collect();
-        let mut in_lanes = vec![0usize; lane_counts.len()];
-        let mut identical = vec![true; lane_counts.len()];
-        let mut width = 0;
-        prepared::region(&population.subjects, Some(1), || {
-            let reference = bits(
-                &joint_second_order_sensitivities(&population.subjects, &passes, 1, solver).results,
+        let subjects = &population.subjects;
+        let second_order = |lanes: usize| {
+            let batch = joint_second_order_sensitivities(subjects, &passes, lanes, solver);
+            let width = batch.results[0].as_ref().unwrap()[0].gradient.len();
+            (batch.in_lanes, second_order_bits(&batch.results), width)
+        };
+        let fourth_order = |lanes: usize| {
+            let batch = joint_higher_order_sensitivities(
+                subjects,
+                &passes,
+                4,
+                GradingPolicy::Hessian,
+                None,
+                lanes,
+                solver,
             );
-            for repetition in 0..REPETITIONS + 1 {
-                for (slot, &lanes) in lane_counts.iter().enumerate() {
-                    let started = Instant::now();
-                    let batch = joint_second_order_sensitivities(
-                        &population.subjects,
-                        &passes,
-                        lanes,
-                        solver,
-                    );
-                    let elapsed = started.elapsed().as_secs_f64();
-                    // The first round builds the streams and the columns; it is not kept.
-                    if repetition > 0 {
-                        samples[slot].push(elapsed);
+            let width = batch.results[0].as_ref().unwrap()[0].dual.d1.len();
+            (batch.in_lanes, fourth_order_bits(&batch.results), width)
+        };
+        let orders: [(&str, usize, &TimedPass<'_>); 2] = [
+            ("second order", SECOND_ORDER_REPETITIONS, &second_order),
+            (
+                "fourth order, Hessian grading",
+                FOURTH_ORDER_REPETITIONS,
+                &fourth_order,
+            ),
+        ];
+        for (order, repetitions, pass) in orders {
+            let mut samples: Vec<Vec<f64>> = lane_counts.iter().map(|_| Vec::new()).collect();
+            let mut in_lanes = vec![0usize; lane_counts.len()];
+            let mut identical = vec![true; lane_counts.len()];
+            let mut width = 0;
+            prepared::region(subjects, Some(1), || {
+                let reference = pass(1).1;
+                for repetition in 0..repetitions + 1 {
+                    for (slot, &lanes) in lane_counts.iter().enumerate() {
+                        let started = Instant::now();
+                        let (laned, bits, pass_width) = pass(lanes);
+                        let elapsed = started.elapsed().as_secs_f64();
+                        // The first round builds the streams and the columns; it is not kept.
+                        if repetition > 0 {
+                            samples[slot].push(elapsed);
+                        }
+                        in_lanes[slot] = laned;
+                        identical[slot] &= bits == reference;
+                        width = pass_width;
                     }
-                    in_lanes[slot] = batch.in_lanes;
-                    identical[slot] &= bits(&batch.results) == reference;
-                    width = batch.results[0].as_ref().unwrap()[0].gradient.len();
                 }
-            }
-        })
-        .unwrap();
-        let scalar = median(&samples[0]);
-        let rows: Vec<Value> = lane_counts
-            .iter()
-            .enumerate()
-            .map(|(slot, &lanes)| {
-                json!({
-                    "lanes": lanes,
-                    "passes_in_lanes": in_lanes[slot],
-                    "median_s": median(&samples[slot]),
-                    "speedup": scalar / median(&samples[slot]),
-                    "identical_to_per_subject": identical[slot],
-                    "samples_s": samples[slot],
-                })
             })
-            .collect();
-        println!(
-            "{name}: width {width}; {}",
-            rows.iter()
-                .map(|row| format!(
-                    "{} lanes {:.2} ms ({:.2}x, {} in lanes, identical {})",
-                    row["lanes"],
-                    row["median_s"].as_f64().unwrap() * 1e3,
-                    row["speedup"].as_f64().unwrap(),
-                    row["passes_in_lanes"],
-                    row["identical_to_per_subject"]
-                ))
-                .collect::<Vec<_>>()
-                .join("; ")
-        );
-        cases.push(json!({
-            "case": name,
-            "model": model,
-            "events": events,
-            "subjects": population.subjects.len(),
-            "width": width,
-            "rows": rows,
-        }));
+            .unwrap();
+            let scalar = median(&samples[0]);
+            let rows: Vec<Value> = lane_counts
+                .iter()
+                .enumerate()
+                .map(|(slot, &lanes)| {
+                    json!({
+                        "lanes": lanes,
+                        "passes_in_lanes": in_lanes[slot],
+                        "median_s": median(&samples[slot]),
+                        "speedup": scalar / median(&samples[slot]),
+                        "identical_to_per_subject": identical[slot],
+                        "samples_s": samples[slot],
+                    })
+                })
+                .collect();
+            println!(
+                "{name}, {order}: width {width}; {}",
+                rows.iter()
+                    .map(|row| format!(
+                        "{} lanes {:.2} ms ({:.2}x, {} in lanes, identical {})",
+                        row["lanes"],
+                        row["median_s"].as_f64().unwrap() * 1e3,
+                        row["speedup"].as_f64().unwrap(),
+                        row["passes_in_lanes"],
+                        row["identical_to_per_subject"]
+                    ))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            );
+            cases.push(json!({
+                "case": name,
+                "pass": order,
+                "model": model,
+                "events": events,
+                "subjects": population.subjects.len(),
+                "width": width,
+                "repetitions": repetitions,
+                "rows": rows,
+            }));
+        }
     }
     let report = json!({
         "issue": 17,
-        "description": "The joint second-order pass of every subject at fixed random effects, \
-                        through the per-subject function (lanes 1) and through lane passes, one \
-                        thread, medians with raw samples.",
-        "repetitions": REPETITIONS,
+        "description": "The joint second-order and fourth-order passes of every subject at fixed \
+                        random effects, through the per-subject function (lanes 1) and through \
+                        lane passes, one thread, medians with raw samples.",
         "cases": cases,
     });
     let out = root.join("validation/execution/reports/execution_lane_pass.json");

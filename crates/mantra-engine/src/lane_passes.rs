@@ -4,25 +4,26 @@
 //! all of them here, and gets, for every subject, exactly what the per-subject function returns.
 //! How they are computed is this module's business: subjects whose lowered streams have the same
 //! number of records, under a kernel with a lane form, go through one lane pass
-//! (`second_order_pass::lanes`); every other subject goes through the per-subject function. That
+//! (`one_compartment_lanes`); every other subject goes through the per-subject function. That
 //! makes this the one place a wider lane, another kernel's lane form, or a device backend is
 //! added.
 //!
 //! Lanes are an execution choice. They change no result, and whether they are used is the
 //! caller's runtime policy, never part of a model.
 
-use crate::prepared;
-use crate::second_order_pass::lanes::{
-    one_compartment_lane_eligible, one_compartment_lanes, LaneSeat,
-};
+use crate::one_compartment_lanes::{self, one_compartment_lane_eligible, LaneSeat, SeatPass};
+use crate::prepared::{self, StreamColumns};
+use crate::second_order_pass::lanes::one_compartment_in_lanes;
 use crate::second_order_pass::SecondOrderSeeding;
 use crate::{
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
-    reject_occasion_level_random_effects, simulate_subject_with_joint_second_order_sensitivities,
+    reject_occasion_level_random_effects,
+    simulate_subject_with_joint_derivatives_through_order_directed,
+    simulate_subject_with_joint_second_order_sensitivities, PredictionJointHigherOrderSensitivity,
     PredictionJointSecondOrderSensitivity,
 };
 use mantra_data::SubjectEvents;
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy};
 use mantra_types::Result;
 use std::collections::BTreeMap;
 
@@ -55,28 +56,23 @@ enum Work {
     Single(usize),
 }
 
-/// [`simulate_subject_with_joint_second_order_sensitivities`] for every pass of `passes`, in
-/// that order and bit for bit, the passes that can share a lane pass of `lanes` lanes run in one.
+/// Every pass of `passes`, in that order: through `single`, the per-subject function, or, for
+/// passes that can share one, through a lane pass of `lanes` lanes run by `group`.
 ///
-/// `subjects` is the population the passes' subjects belong to. A lane pass reads that
-/// population's lowered columns, so it is used only inside a region over `subjects`
-/// ([`prepared::region`]) and for a subject that is one of them; any other pass, a `lanes` that
-/// is not one of [`LANE_COUNTS`], and every pass the per-subject function reports an error for,
-/// is computed by the per-subject function. The tasks run on the enclosing region's threads.
-pub fn joint_second_order_sensitivities(
+/// A lane pass reads the lowered columns of `subjects`, so it is used only inside a region over
+/// `subjects` ([`prepared::region`]) and for a subject that is one of them, under a kernel with a
+/// lane form, and where `guarded` says the per-subject function would go on to its kernel pass
+/// (a pass it rejects, or sends to another loop, is its to report). Any other pass, and a `lanes`
+/// that is not one of [`LANE_COUNTS`], is `single`'s. The tasks run on the enclosing region's
+/// threads.
+fn in_batches<Rows: Send>(
     subjects: &[SubjectEvents],
     passes: &[SubjectPass<'_>],
     lanes: usize,
-    generic_ode_solver: GenericOdeSolverPolicy,
-) -> Batch<Vec<PredictionJointSecondOrderSensitivity>> {
-    let single = |pass: &SubjectPass<'_>| {
-        simulate_subject_with_joint_second_order_sensitivities(
-            pass.model,
-            pass.subject,
-            pass.eta,
-            generic_ode_solver,
-        )
-    };
+    guarded: impl Fn(&SubjectPass<'_>) -> bool,
+    single: impl Fn(&SubjectPass<'_>) -> Result<Rows> + Sync + Send,
+    group: impl Fn(&StreamColumns, &[LaneSeat<'_>]) -> Vec<SeatPass<Rows>> + Sync + Send,
+) -> Batch<Rows> {
     let columns = LANE_COUNTS
         .contains(&lanes)
         .then(|| prepared::columns_in_force(subjects))
@@ -86,16 +82,6 @@ pub fn joint_second_order_sensitivities(
             results: mantra_exec::map(mantra_exec::Axis::Subject, passes, single),
             in_lanes: 0,
         };
-    };
-    // The per-subject function's own guards: a pass it rejects, or sends to another loop, is
-    // its to report.
-    let laneable = |pass: &SubjectPass<'_>| {
-        let name = "simulate_subject_with_joint_second_order_sensitivities";
-        reject_occasion_level_random_effects(pass.model, name).is_ok()
-            && reject_group_level_random_effects(pass.model, name).is_ok()
-            && reject_non_subject_residual_effect_bindings(pass.model, name).is_ok()
-            && pass.model.iov_lumped.is_empty()
-            && one_compartment_lane_eligible(pass.model, pass.subject)
     };
     let column_of = |subject: &SubjectEvents| {
         let offset =
@@ -108,7 +94,8 @@ pub fn joint_second_order_sensitivities(
     let mut by_length: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
     let mut work = Vec::new();
     for (index, pass) in passes.iter().enumerate() {
-        match column_of(pass.subject).filter(|_| laneable(pass)) {
+        let laneable = guarded(pass) && one_compartment_lane_eligible(pass.model, pass.subject);
+        match column_of(pass.subject).filter(|_| laneable) {
             Some(column) => by_length
                 .entry(columns.rows(column).len())
                 .or_default()
@@ -116,14 +103,14 @@ pub fn joint_second_order_sensitivities(
             None => work.push(Work::Single(index)),
         }
     }
-    for group in by_length.into_values() {
-        work.extend(group.chunks(lanes).map(|seats| Work::Lanes(seats.to_vec())));
+    for seats in by_length.into_values() {
+        work.extend(seats.chunks(lanes).map(|seats| Work::Lanes(seats.to_vec())));
     }
 
     let computed = mantra_exec::map(mantra_exec::Axis::Subject, &work, |work| match work {
         Work::Single(index) => vec![(*index, single(&passes[*index]), false)],
         Work::Lanes(seats) => {
-            let group: Vec<LaneSeat<'_>> = seats
+            let seated: Vec<LaneSeat<'_>> = seats
                 .iter()
                 .map(|&(index, column)| LaneSeat {
                     model: passes[index].model,
@@ -132,27 +119,14 @@ pub fn joint_second_order_sensitivities(
                     column,
                 })
                 .collect();
-            let rows = match lanes {
-                2 => one_compartment_lanes::<2>(&columns, &group, SecondOrderSeeding::Joint),
-                4 => one_compartment_lanes::<4>(&columns, &group, SecondOrderSeeding::Joint),
-                _ => one_compartment_lanes::<8>(&columns, &group, SecondOrderSeeding::Joint),
-            };
             seats
                 .iter()
-                .zip(rows)
-                .map(|(&(index, _), pass)| {
-                    (
-                        index,
-                        pass.rows
-                            .map(|rows| rows.into_iter().map(Into::into).collect()),
-                        pass.in_lane,
-                    )
-                })
+                .zip(group(&columns, &seated))
+                .map(|(&(index, _), pass)| (index, pass.rows, pass.in_lane))
                 .collect()
         }
     });
-    let mut results: Vec<Option<Result<Vec<PredictionJointSecondOrderSensitivity>>>> =
-        passes.iter().map(|_| None).collect();
+    let mut results: Vec<Option<Result<Rows>>> = passes.iter().map(|_| None).collect();
     let mut in_lanes = 0;
     for (index, result, in_lane) in computed.into_iter().flatten() {
         results[index] = Some(result);
@@ -165,6 +139,134 @@ pub fn joint_second_order_sensitivities(
             .collect(),
         in_lanes,
     }
+}
+
+/// Whether the per-subject functions' shared guards pass `pass` on to a plain kernel pass.
+fn reaches_the_kernel_pass(pass: &SubjectPass<'_>, name: &str) -> bool {
+    reject_occasion_level_random_effects(pass.model, name).is_ok()
+        && reject_group_level_random_effects(pass.model, name).is_ok()
+        && reject_non_subject_residual_effect_bindings(pass.model, name).is_ok()
+        && pass.model.iov_lumped.is_empty()
+}
+
+/// [`simulate_subject_with_joint_second_order_sensitivities`] for every pass of `passes`, in
+/// that order and bit for bit, the passes that can share a lane pass of `lanes` lanes run in one.
+///
+/// `subjects` is the population the passes' subjects belong to; see [`in_batches`] for which
+/// passes a lane pass computes.
+pub fn joint_second_order_sensitivities(
+    subjects: &[SubjectEvents],
+    passes: &[SubjectPass<'_>],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Batch<Vec<PredictionJointSecondOrderSensitivity>> {
+    let rows = |pass: SeatPass<Vec<crate::carrier::SecondOrderPrediction>>| SeatPass {
+        rows: pass
+            .rows
+            .map(|rows| rows.into_iter().map(Into::into).collect()),
+        in_lane: pass.in_lane,
+    };
+    in_batches(
+        subjects,
+        passes,
+        lanes,
+        |pass| {
+            reaches_the_kernel_pass(
+                pass,
+                "simulate_subject_with_joint_second_order_sensitivities",
+            )
+        },
+        |pass| {
+            simulate_subject_with_joint_second_order_sensitivities(
+                pass.model,
+                pass.subject,
+                pass.eta,
+                generic_ode_solver,
+            )
+        },
+        |columns, seats| {
+            let joint = SecondOrderSeeding::Joint;
+            match lanes {
+                2 => one_compartment_in_lanes::<2>(columns, seats, joint),
+                4 => one_compartment_in_lanes::<4>(columns, seats, joint),
+                _ => one_compartment_in_lanes::<8>(columns, seats, joint),
+            }
+            .into_iter()
+            .map(rows)
+            .collect()
+        },
+    )
+}
+
+/// The joint pass through `max_order` (three or four) of every pass of `passes`, in that order
+/// and bit for bit what the per-subject pass behind
+/// [`crate::simulate_subject_with_joint_higher_order_sensitivities`] and its third-order and
+/// directed siblings returns, the passes that can share a lane pass of `lanes` lanes run in one.
+///
+/// `subjects` is the population the passes' subjects belong to; see [`in_batches`] for which
+/// passes a lane pass computes. The guards of the public per-subject functions are the caller's,
+/// as they are for the per-subject pass.
+#[allow(clippy::too_many_arguments)]
+pub fn joint_higher_order_sensitivities(
+    subjects: &[SubjectEvents],
+    passes: &[SubjectPass<'_>],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Batch<Vec<PredictionJointHigherOrderSensitivity>> {
+    let single = |pass: &SubjectPass<'_>| {
+        simulate_subject_with_joint_derivatives_through_order_directed(
+            pass.model,
+            pass.subject,
+            pass.eta,
+            max_order,
+            policy,
+            fixed_direction,
+            generic_ode_solver,
+        )
+    };
+    let seat = |seat: &LaneSeat<'_>| {
+        single(&SubjectPass {
+            model: seat.model,
+            subject: seat.subject,
+            eta: seat.eta,
+        })
+    };
+    in_batches(
+        subjects,
+        passes,
+        lanes,
+        |pass| pass.model.iov_lumped.is_empty(),
+        single,
+        |columns, seats| match lanes {
+            2 => one_compartment_lanes::higher_order::<2>(
+                columns,
+                seats,
+                max_order,
+                policy,
+                fixed_direction,
+                seat,
+            ),
+            4 => one_compartment_lanes::higher_order::<4>(
+                columns,
+                seats,
+                max_order,
+                policy,
+                fixed_direction,
+                seat,
+            ),
+            _ => one_compartment_lanes::higher_order::<8>(
+                columns,
+                seats,
+                max_order,
+                policy,
+                fixed_direction,
+                seat,
+            ),
+        },
+    )
 }
 
 #[cfg(test)]
@@ -317,6 +419,95 @@ mod tests {
             for (batched, single) in batch.results.iter().zip(&single) {
                 assert_eq!(&shown(batched), single, "{name}");
             }
+        }
+
+        // The fourth-order pass the same way, as the closures ask for it: to fourth order under
+        // the Hessian grading, to third order, and with a fixed-effect direction column.
+        let direction: Vec<f64> = (0..plan.fixed_parameter_ids.len())
+            .map(|i| 0.3 - 0.2 * i as f64)
+            .collect();
+        for (max_order, policy, direction) in [
+            (4, GradingPolicy::Hessian, None),
+            (3, GradingPolicy::Gradient, None),
+            (4, GradingPolicy::HessianVector, Some(direction.as_slice())),
+        ] {
+            let single: Vec<Vec<String>> = passes
+                .iter()
+                .map(|pass| {
+                    shown_higher(
+                        &simulate_subject_with_joint_derivatives_through_order_directed(
+                            pass.model,
+                            pass.subject,
+                            pass.eta,
+                            max_order,
+                            policy,
+                            direction,
+                            solver,
+                        ),
+                    )
+                })
+                .collect();
+            let distinct: BTreeSet<&Vec<String>> = single.iter().collect();
+            assert!(distinct.len() > single.len() / 2, "{name}");
+            for (threads, lanes) in [(1, 2), (4, 4), (1, 8), (2, 1)] {
+                let batch = prepared::region(&population.subjects, Some(threads), || {
+                    joint_higher_order_sensitivities(
+                        &population.subjects,
+                        &passes,
+                        max_order,
+                        policy,
+                        direction,
+                        lanes,
+                        solver,
+                    )
+                })
+                .unwrap();
+                assert_eq!(
+                    batch.in_lanes,
+                    if lanes == 1 { 0 } else { expected_in_lanes },
+                    "{name}: order {max_order}, {policy:?}, {lanes} lanes"
+                );
+                for (subject, (batched, single)) in batch.results.iter().zip(&single).enumerate() {
+                    assert_eq!(
+                        &shown_higher(batched),
+                        single,
+                        "{name}: subject {subject}, order {max_order}, {policy:?}, {lanes} lanes"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A fourth-order row: its prediction, its carrier's shape and every stored entry.
+    fn shown_higher(result: &Result<Vec<PredictionJointHigherOrderSensitivity>>) -> Vec<String> {
+        match result {
+            Err(error) => vec![format!("error: {error}")],
+            Ok(rows) => rows
+                .iter()
+                .map(|row| {
+                    let dual = &row.dual;
+                    let entries: Vec<u64> = std::iter::once(dual.value)
+                        .chain(dual.d1.iter().copied())
+                        .chain(dual.d2.as_flat_slice().iter().copied())
+                        .chain(dual.d3.as_packed_slice().iter().copied())
+                        .chain(dual.d4.as_packed_slice().iter().copied())
+                        .map(|value| {
+                            if value.is_nan() {
+                                f64::NAN.to_bits()
+                            } else {
+                                value.to_bits()
+                            }
+                        })
+                        .collect();
+                    format!(
+                        "{:?} order {} {:?} {:?} {entries:?}",
+                        row.prediction,
+                        dual.max_order,
+                        dual.d3.grading(),
+                        dual.d4.grading()
+                    )
+                })
+                .collect(),
         }
     }
 

@@ -37,6 +37,9 @@
 
 use mantra_types::{MantraError, Result};
 
+// `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
+use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
+
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
     special_unary_outer, sqrt_outer,
@@ -150,12 +153,12 @@ impl GradingPolicy {
 /// tuple index canonicalizes permutations (Clairaut's theorem). See the `tests` module for the
 /// symmetry checks that guard the propagation rules below.
 #[derive(Debug, Clone, PartialEq)]
-pub struct HigherOrderDual {
-    pub value: f64,
-    pub d1: Vec<f64>,
-    pub d2: Tensor2,
-    pub d3: Tensor3,
-    pub d4: Tensor4,
+pub struct HigherOrderDual<S = f64> {
+    pub value: S,
+    pub d1: Vec<S>,
+    pub d2: Tensor2<S>,
+    pub d3: Tensor3<S>,
+    pub d4: Tensor4<S>,
     pub max_order: u8,
 }
 
@@ -234,13 +237,13 @@ fn leibniz_sum(
 /// the same `0.0` seed, so the result is bit-identical (issue #256 gate D stage 2c; measured to move
 /// fit wall time by under 2%, kept because it is simpler than the generic loop it replaces).
 #[inline]
-fn product_order1(
-    f: &HigherOrderDual,
-    g: &HigherOrderDual,
+fn product_order1<S: LaneScalar>(
+    f: &HigherOrderDual<S>,
+    g: &HigherOrderDual<S>,
     i: usize,
     exclude_full_set: bool,
-) -> f64 {
-    let mut total = 0.0;
+) -> S {
+    let mut total = S::splat(0.0);
     total += f.value * g.d1[i];
     if !exclude_full_set {
         total += f.d1[i] * g.value;
@@ -251,14 +254,14 @@ fn product_order1(
 /// [`leibniz_sum`] at `idx = [i, j]` with the subset loop unrolled: masks 0..=3 in ascending order
 /// (`i` and `j` each go to `f` when their bit is set), from the same `0.0` seed.
 #[inline]
-fn product_order2(
-    f: &HigherOrderDual,
-    g: &HigherOrderDual,
+fn product_order2<S: LaneScalar>(
+    f: &HigherOrderDual<S>,
+    g: &HigherOrderDual<S>,
     i: usize,
     j: usize,
     exclude_full_set: bool,
-) -> f64 {
-    let mut total = 0.0;
+) -> S {
+    let mut total = S::splat(0.0);
     total += f.value * g.d2[i][j];
     total += f.d1[i] * g.d1[j];
     total += f.d1[j] * g.d1[i];
@@ -274,11 +277,11 @@ fn product_order2(
 /// one offset into a known buffer. Same products, same ascending-mask order, same `0.0` seed, so
 /// bit-identical. `FULL = false` drops the all-set mask (`divide_owned`'s lower-order part).
 #[inline]
-fn plan_sum_order3<const FULL: bool>(
-    f: &HigherOrderDual,
-    g: &HigherOrderDual,
+fn plan_sum_order3<const FULL: bool, S: LaneScalar>(
+    f: &HigherOrderDual<S>,
+    g: &HigherOrderDual<S>,
     terms: &[(Slot, Slot)],
-) -> f64 {
+) -> S {
     let t: &[(Slot, Slot); 8] = terms.try_into().expect("an order-3 plan entry has 8 terms");
     let (f1, f2, f3) = (
         f.d1.as_slice(),
@@ -290,7 +293,7 @@ fn plan_sum_order3<const FULL: bool>(
         g.d2.as_flat_slice(),
         g.d3.as_packed_slice(),
     );
-    let mut total = 0.0;
+    let mut total = S::splat(0.0);
     total += f.value * g3[slot_offset(t[0].1)];
     total += f1[slot_offset(t[1].0)] * g2[slot_offset(t[1].1)];
     total += f1[slot_offset(t[2].0)] * g2[slot_offset(t[2].1)];
@@ -310,11 +313,11 @@ fn plan_sum_order3<const FULL: bool>(
 /// same `0.0` seed, so bit-identical. `FULL = false` drops the all-set mask (`divide_owned`'s lower-order
 /// part).
 #[inline]
-fn plan_sum_order4<const FULL: bool>(
-    f: &HigherOrderDual,
-    g: &HigherOrderDual,
+fn plan_sum_order4<const FULL: bool, S: LaneScalar>(
+    f: &HigherOrderDual<S>,
+    g: &HigherOrderDual<S>,
     terms: &[(Slot, Slot)],
-) -> f64 {
+) -> S {
     let t: &[(Slot, Slot); 16] = terms
         .try_into()
         .expect("an order-4 plan entry has 16 terms");
@@ -330,7 +333,7 @@ fn plan_sum_order4<const FULL: bool>(
         g.d3.as_packed_slice(),
         g.d4.as_packed_slice(),
     );
-    let mut total = 0.0;
+    let mut total = S::splat(0.0);
     total += f.value * g4[slot_offset(t[0].1)];
     total += f1[slot_offset(t[1].0)] * g3[slot_offset(t[1].1)];
     total += f1[slot_offset(t[2].0)] * g3[slot_offset(t[2].1)];
@@ -353,9 +356,9 @@ fn plan_sum_order4<const FULL: bool>(
 }
 
 /// The plan key for a product writing an order-`order` result under `result` grading.
-fn plan_key(
-    f: &HigherOrderDual,
-    g: &HigherOrderDual,
+fn plan_key<S: LaneScalar>(
+    f: &HigherOrderDual<S>,
+    g: &HigherOrderDual<S>,
     order: usize,
     result: Grading,
 ) -> LeibnizPlanKey {
@@ -379,7 +382,10 @@ fn compose_scalar(f: &HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
     compose_scalar_owned(f.clone(), outer)
 }
 
-fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
+fn compose_scalar_owned<S: LaneScalar>(
+    mut f: HigherOrderDual<S>,
+    outer: &[S],
+) -> HigherOrderDual<S> {
     let n = f.dimension();
     let order = (outer.len() - 1).min(f.max_order as usize) as u8;
     if order < 4 && f.max_order >= 4 {
@@ -478,7 +484,10 @@ fn standard_normal_density_derivatives(x: f64) -> [f64; 4] {
     [phi * he0, -phi * he1, phi * he2, -phi * he3]
 }
 
-impl HigherOrderDual {
+/// The arithmetic, once for one lane and for several (issue #17): at `f64` it is the carrier's
+/// own, and at `F64x<L>` every entry holds one number per lane and every operation is the scalar
+/// operation in each lane. A lane carrier has one shape (order and gradings) for all its lanes.
+impl<S: LaneScalar> HigherOrderDual<S> {
     fn dimension_zeros(dimension: usize, max_order: u8) -> Self {
         Self::dimension_zeros_graded(dimension, max_order, Grading::dense(), Grading::dense())
     }
@@ -496,8 +505,8 @@ impl HigherOrderDual {
         d4_grading: Grading,
     ) -> Self {
         HigherOrderDual {
-            value: 0.0,
-            d1: vec![0.0; dimension],
+            value: S::splat(0.0),
+            d1: vec![S::splat(0.0); dimension],
             d2: Tensor2::zeros(dimension),
             d3: Tensor3::zeros(dimension, d3_grading),
             d4: if max_order >= 4 {
@@ -509,6 +518,249 @@ impl HigherOrderDual {
         }
     }
 
+    /// `self <- op(self, other)` at every order, `op` being the sum or the difference: the one
+    /// body of `add_owned` and `subtract_owned`. The result is graded by `effective_grading`, and
+    /// the tensors are combined in place unless `self` is the dense literal of a mixed pair.
+    fn combine_owned(mut self, other: &Self, op: impl Fn(S, S) -> S + Copy) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        self.max_order = self.max_order.min(other.max_order);
+        self.value = op(self.value, other.value);
+        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
+            *left = op(*left, *right);
+        }
+        for (left, right) in self
+            .d2
+            .as_flat_mut_slice()
+            .iter_mut()
+            .zip(other.d2.as_flat_slice())
+        {
+            *left = op(*left, *right);
+        }
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
+        self.d3.combine_with(&other.d3, d3_grading, op);
+        if self.max_order >= 4 {
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            self.d4.combine_with(&other.d4, d4_grading, op);
+        } else if self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
+        }
+        self
+    }
+
+    /// An all-zero dual with the same dimension, order, and grading as `self` — for building an
+    /// accumulator that will be combined with values of this exact shape.
+    pub fn zeros_like(&self) -> Self {
+        Self::dimension_zeros_graded(
+            self.dimension(),
+            self.max_order,
+            self.d3.grading(),
+            self.d4.grading(),
+        )
+    }
+
+    pub fn truncate_to_third_order(mut self) -> Self {
+        self.d4 = Tensor4::zeros(0, Grading::dense());
+        self.max_order = 3;
+        self
+    }
+
+    pub fn dimension(&self) -> usize {
+        self.d1.len()
+    }
+
+    fn jet_multiply(mut self, other: &Self) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        let n = self.dimension();
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
+        self.max_order = self.max_order.min(other.max_order);
+        // Every sub-multi-index of a retained order-4/3 index is itself retained (the down-set
+        // property `GradingPolicy`'s doc comment proves) at the same cap, so every `leibniz_sum`
+        // read below -- of either operand, at its own unmodified pre-multiply value -- stays in
+        // bounds regardless of which branch runs. Multiply's Leibniz sum has no self-referential
+        // lower-order dependency (unlike divide's), so order-4 can safely run before order-3 while
+        // both still read only the original, unmodified operands -- matching the pre-#119
+        // in-place algorithm's own d4-then-d3-then-d2-then-d1 order. In place (no allocation) when
+        // this tensor's own grading already matches the effective one (the common case); a fresh
+        // buffer only when it doesn't (a dense literal operand's mismatched storage layout would
+        // otherwise be written into as if it already had the smaller graded shape).
+        if self.max_order >= 4 {
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
+            if self.d4.grading() == d4_grading {
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let value = plan_sum_order4::<true, S>(&self, other, terms);
+                    self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+                }
+            } else {
+                let mut new_d4 = Tensor4::zeros(n, d4_grading);
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let value = plan_sum_order4::<true, S>(&self, other, terms);
+                    new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+                }
+                self.d4 = new_d4;
+            }
+        } else if self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
+        }
+        let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
+        if self.d3.grading() == d3_grading {
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let value = plan_sum_order3::<true, S>(&self, other, terms);
+                self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+            }
+        } else {
+            let mut new_d3 = Tensor3::zeros(n, d3_grading);
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let value = plan_sum_order3::<true, S>(&self, other, terms);
+                new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+            }
+            self.d3 = new_d3;
+        }
+        for i in 0..n {
+            for j in i..n {
+                let value = product_order2(&self, other, i, j, false);
+                self.d2[i][j] = value;
+                self.d2[j][i] = value;
+            }
+        }
+        for i in 0..n {
+            self.d1[i] = product_order1(&self, other, i, false);
+        }
+        self.value *= other.value;
+        self
+    }
+
+    fn jet_divide(mut self, other: &Self) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        let n = self.dimension();
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
+        self.max_order = self.max_order.min(other.max_order);
+        self.value /= other.value;
+        for i in 0..n {
+            let numerator = self.d1[i];
+            self.d1[i] = (numerator - product_order1(&self, other, i, true)) / other.value;
+        }
+        for i in 0..n {
+            for j in i..n {
+                let numerator = self.d2[i][j];
+                let value = (numerator - product_order2(&self, other, i, j, true)) / other.value;
+                self.d2[i][j] = value;
+                self.d2[j][i] = value;
+            }
+        }
+        // Unlike `multiply_owned`'s pure product rule, `divide_owned` differentiates `h*g=f` and
+        // isolates `h`'s own order-k derivative using `h`'s *already-computed* lower orders on the
+        // right-hand side (`exclude_full_set` removes only the order-k self-term, not the lower
+        // orders read through the other subset sizes) -- so `self.d3` must already hold `h`'s
+        // divided value, not `f`'s original one, by the time the order-4 loop's `leibniz_sum`
+        // reads it, which the in-place branch gets for free (each slot is finalized before the
+        // next order's loop starts) and the fresh-buffer branch gets by assigning `self.d3` before
+        // the order-4 loop runs, preserving the value/d1/d2/d3/d4 ascending order the original
+        // in-place implementation relied on. In place (no allocation) when this tensor's own
+        // grading already matches the effective one; a fresh buffer only on a genuine mismatch --
+        // see `add_owned`'s comment.
+        // `exclude_full_set` drops the final (all-set) mask, the last term of each plan entry.
+        let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
+        if self.d3.grading() == d3_grading {
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
+                let value =
+                    (numerator - plan_sum_order3::<false, S>(&self, other, terms)) / other.value;
+                self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+            }
+        } else {
+            let mut new_d3 = Tensor3::zeros(n, d3_grading);
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
+                let value =
+                    (numerator - plan_sum_order3::<false, S>(&self, other, terms)) / other.value;
+                new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+            }
+            self.d3 = new_d3;
+        }
+        if self.max_order >= 4 {
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
+            if self.d4.grading() == d4_grading {
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
+                    let value = (numerator - plan_sum_order4::<false, S>(&self, other, terms))
+                        / other.value;
+                    self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+                }
+            } else {
+                let mut new_d4 = Tensor4::zeros(n, d4_grading);
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
+                    let value = (numerator - plan_sum_order4::<false, S>(&self, other, terms))
+                        / other.value;
+                    new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
+                }
+                self.d4 = new_d4;
+            }
+        } else {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
+        }
+        self
+    }
+
+    fn jet_scale(mut self, factor: S) -> Self {
+        self.value *= factor;
+        for value in &mut self.d1 {
+            *value *= factor;
+        }
+        for value in self.d2.as_flat_mut_slice() {
+            *value *= factor;
+        }
+        for value in self.d3.as_packed_mut_slice() {
+            *value *= factor;
+        }
+        for value in self.d4.as_packed_mut_slice() {
+            *value *= factor;
+        }
+        self
+    }
+
+    // The sum with a zero constant keeps this value's gradings and order (a constant is dense
+    // and of full order, and `combine_owned` takes the other operand's shape then), so only the
+    // stored entries move.
+    fn jet_add_positive_zero(mut self) -> Self {
+        let zero = S::splat(0.0);
+        self.value += zero;
+        for entry in self
+            .d1
+            .iter_mut()
+            .chain(self.d2.as_flat_mut_slice())
+            .chain(self.d3.as_packed_mut_slice())
+            .chain(self.d4.as_packed_mut_slice())
+        {
+            *entry += zero;
+        }
+        self
+    }
+
+    /// The lanes in which the value and every stored derivative entry satisfies `holds`.
+    fn lanes_where(&self, holds: impl Fn(S) -> S::Mask + Copy) -> S::Mask {
+        self.d1
+            .iter()
+            .fold(holds(self.value), |lanes, &entry| lanes.and(holds(entry)))
+            .and(self.d2.lanes_where(holds))
+            .and(self.d3.lanes_where(holds))
+            .and(self.d4.lanes_where(holds))
+    }
+
+    /// Each lane of `when_set` where the mask is set and of `otherwise` where it is not. The two
+    /// may be graded differently, as the operands of a sum may: the result is graded as their sum
+    /// is, and a lane that keeps the dense operand keeps its entries at the retained slots (the
+    /// slots dropped are zero in it by construction, see `effective_grading`).
+    fn jet_select(mask: S::Mask, when_set: &Self, otherwise: &Self) -> Self {
+        when_set
+            .clone()
+            .combine_owned(otherwise, |set, unset| S::select(mask, set, unset))
+    }
+}
+
+impl HigherOrderDual {
     /// Re-injects `self` (local dimension `slot_map.len()`) into a wider `n`-dimensional space:
     /// local index `j` becomes global index `slot_map[j]`, and every other global coordinate's
     /// derivative is exactly zero (issue #52 Stage 2's occasion `embed`; generalizes
@@ -582,35 +834,6 @@ impl HigherOrderDual {
             }
         }
         out
-    }
-
-    /// `self <- op(self, other)` at every order, `op` being the sum or the difference: the one
-    /// body of `add_owned` and `subtract_owned`. The result is graded by `effective_grading`, and
-    /// the tensors are combined in place unless `self` is the dense literal of a mixed pair.
-    fn combine_owned(mut self, other: &Self, op: impl Fn(f64, f64) -> f64 + Copy) -> Self {
-        assert_eq!(self.dimension(), other.dimension());
-        self.max_order = self.max_order.min(other.max_order);
-        self.value = op(self.value, other.value);
-        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
-            *left = op(*left, *right);
-        }
-        for (left, right) in self
-            .d2
-            .as_flat_mut_slice()
-            .iter_mut()
-            .zip(other.d2.as_flat_slice())
-        {
-            *left = op(*left, *right);
-        }
-        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
-        self.d3.combine_with(&other.d3, d3_grading, op);
-        if self.max_order >= 4 {
-            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            self.d4.combine_with(&other.d4, d4_grading, op);
-        } else if self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0, Grading::dense());
-        }
-        self
     }
 
     /// The dual of `x -> self(x_local)` where local coordinate `i` *is* global coordinate
@@ -761,23 +984,6 @@ impl HigherOrderDual {
         dual
     }
 
-    /// An all-zero dual with the same dimension, order, and grading as `self` — for building an
-    /// accumulator that will be combined with values of this exact shape.
-    pub fn zeros_like(&self) -> Self {
-        Self::dimension_zeros_graded(
-            self.dimension(),
-            self.max_order,
-            self.d3.grading(),
-            self.d4.grading(),
-        )
-    }
-
-    pub fn truncate_to_third_order(mut self) -> Self {
-        self.d4 = Tensor4::zeros(0, Grading::dense());
-        self.max_order = 3;
-        self
-    }
-
     /// `1/self`, evaluated as a scalar composition with the exact first-through-fourth
     /// derivatives of the reciprocal. The owned form reuses this value's packed derivative
     /// buffers in place.
@@ -813,9 +1019,186 @@ impl HigherOrderDual {
         let outer = [normal_cdf_value, phi0, phi1, phi2, phi3];
         compose_scalar_owned(self, &outer)
     }
+}
 
-    pub fn dimension(&self) -> usize {
-        self.d1.len()
+/// The lane form: `L` carriers of one shape side by side, each lane the scalar carrier's
+/// arithmetic (`higher_order_lanes_match_the_scalar_carrier_bit_for_bit`).
+impl<const L: usize> HigherOrderDual<F64x<L>> {
+    /// The carrier whose lane `l` is `lane(l)`, entry for entry. The lanes must agree in
+    /// dimension, order and gradings: they do when every lane was seeded the same way, which is
+    /// what makes them one lane group.
+    pub fn from_lanes(lane: impl Fn(usize) -> HigherOrderDual) -> Self {
+        let lanes: Vec<HigherOrderDual> = (0..L).map(lane).collect();
+        let first = &lanes[0];
+        for other in &lanes[1..] {
+            assert!(
+                other.d1.len() == first.d1.len()
+                    && other.max_order == first.max_order
+                    && other.d3.grading() == first.d3.grading()
+                    && other.d4.grading() == first.d4.grading()
+                    && other.d4.packed_len() == first.d4.packed_len(),
+                "the lanes of a higher-order carrier have one shape"
+            );
+        }
+        let gather = |entries: &dyn Fn(&HigherOrderDual) -> &[f64]| -> Vec<F64x<L>> {
+            (0..entries(first).len())
+                .map(|entry| F64x::from_lanes(|lane| entries(&lanes[lane])[entry]))
+                .collect()
+        };
+        HigherOrderDual {
+            value: F64x::from_lanes(|lane| lanes[lane].value),
+            d1: gather(&|lane| lane.d1.as_slice()),
+            d2: Tensor2::from_flat(gather(&|lane| lane.d2.as_flat_slice()), first.d1.len()),
+            d3: Tensor3::from_packed(
+                gather(&|lane| lane.d3.as_packed_slice()),
+                first.d3.dim(),
+                first.d3.grading(),
+            ),
+            d4: Tensor4::from_packed(
+                gather(&|lane| lane.d4.as_packed_slice()),
+                first.d4.dim(),
+                first.d4.grading(),
+            ),
+            max_order: first.max_order,
+        }
+    }
+
+    /// The scalar carrier in lane `lane`.
+    pub fn lane(&self, lane: usize) -> HigherOrderDual {
+        let scatter = |entries: &[F64x<L>]| -> Vec<f64> {
+            entries.iter().map(|entry| entry.lane(lane)).collect()
+        };
+        HigherOrderDual {
+            value: self.value.lane(lane),
+            d1: scatter(&self.d1),
+            d2: Tensor2::from_flat(scatter(self.d2.as_flat_slice()), self.d1.len()),
+            d3: Tensor3::from_packed(
+                scatter(self.d3.as_packed_slice()),
+                self.d3.dim(),
+                self.d3.grading(),
+            ),
+            d4: Tensor4::from_packed(
+                scatter(self.d4.as_packed_slice()),
+                self.d4.dim(),
+                self.d4.grading(),
+            ),
+            max_order: self.max_order,
+        }
+    }
+}
+
+impl<const L: usize> crate::lanes::LaneCarrier for HigherOrderDual<F64x<L>> {
+    type One = HigherOrderDual;
+
+    fn from_lanes(lane: impl Fn(usize) -> HigherOrderDual) -> Self {
+        Self::from_lanes(lane)
+    }
+
+    fn lane(&self, lane: usize) -> HigherOrderDual {
+        self.lane(lane)
+    }
+}
+
+impl<const L: usize> crate::lanes::Laned<L> for HigherOrderDual {
+    type Lanes = HigherOrderDual<F64x<L>>;
+}
+
+impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
+    type Scalar = F64x<L>;
+
+    fn constant(value: f64, dimension: usize) -> Self {
+        <Self as crate::lanes::JetAlgebra>::from_value(F64x::splat(value), dimension)
+    }
+
+    // As the scalar carrier's constant: dense, of full order.
+    fn from_value(value: F64x<L>, dimension: usize) -> Self {
+        let mut out = Self::dimension_zeros(dimension, 4);
+        out.value = value;
+        out
+    }
+
+    fn value(&self) -> F64x<L> {
+        self.value
+    }
+
+    fn dimension(&self) -> usize {
+        Self::dimension(self)
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        self.clone()
+            .combine_owned(other, |left, right| left + right)
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        self.clone()
+            .combine_owned(other, |left, right| left - right)
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        self.clone().jet_multiply(other)
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        self.clone().jet_divide(other)
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        self.clone().jet_scale(F64x::splat(factor))
+    }
+
+    fn scale_by(&self, factor: F64x<L>) -> Self {
+        self.clone().jet_scale(factor)
+    }
+
+    fn exp(&self) -> Self {
+        let e = self.value.exp();
+        compose_scalar_owned(self.clone(), &[e, e, e, e, e])
+    }
+
+    fn add_owned(self, other: &Self) -> Self {
+        self.combine_owned(other, |left, right| left + right)
+    }
+
+    fn subtract_owned(self, other: &Self) -> Self {
+        self.combine_owned(other, |left, right| left - right)
+    }
+
+    fn multiply_owned(self, other: &Self) -> Self {
+        self.jet_multiply(other)
+    }
+
+    fn divide_owned(self, other: &Self) -> Self {
+        self.jet_divide(other)
+    }
+
+    fn scale_owned(self, factor: f64) -> Self {
+        self.jet_scale(F64x::splat(factor))
+    }
+
+    fn scale_by_owned(self, factor: F64x<L>) -> Self {
+        self.jet_scale(factor)
+    }
+
+    fn exp_owned(self) -> Self {
+        let e = self.value.exp();
+        compose_scalar_owned(self, &[e, e, e, e, e])
+    }
+
+    fn is_finite(&self) -> MaskX<L> {
+        self.lanes_where(|entry| entry.is_finite())
+    }
+
+    fn is_positive_zero(&self) -> MaskX<L> {
+        self.lanes_where(|entry| entry.is_positive_zero())
+    }
+
+    fn add_positive_zero_owned(self) -> Self {
+        self.jet_add_positive_zero()
+    }
+
+    fn select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
+        Self::jet_select(mask, when_set, otherwise)
     }
 }
 
@@ -959,157 +1342,16 @@ impl DualNumber for HigherOrderDual {
         self.combine_owned(other, |left, right| left - right)
     }
 
-    fn multiply_owned(mut self, other: &Self) -> Self {
-        assert_eq!(self.dimension(), other.dimension());
-        let n = self.dimension();
-        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
-        self.max_order = self.max_order.min(other.max_order);
-        // Every sub-multi-index of a retained order-4/3 index is itself retained (the down-set
-        // property `GradingPolicy`'s doc comment proves) at the same cap, so every `leibniz_sum`
-        // read below -- of either operand, at its own unmodified pre-multiply value -- stays in
-        // bounds regardless of which branch runs. Multiply's Leibniz sum has no self-referential
-        // lower-order dependency (unlike divide's), so order-4 can safely run before order-3 while
-        // both still read only the original, unmodified operands -- matching the pre-#119
-        // in-place algorithm's own d4-then-d3-then-d2-then-d1 order. In place (no allocation) when
-        // this tensor's own grading already matches the effective one (the common case); a fresh
-        // buffer only when it doesn't (a dense literal operand's mismatched storage layout would
-        // otherwise be written into as if it already had the smaller graded shape).
-        if self.max_order >= 4 {
-            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
-            if self.d4.grading() == d4_grading {
-                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                    let value = plan_sum_order4::<true>(&self, other, terms);
-                    self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-                }
-            } else {
-                let mut new_d4 = Tensor4::zeros(n, d4_grading);
-                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                    let value = plan_sum_order4::<true>(&self, other, terms);
-                    new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-                }
-                self.d4 = new_d4;
-            }
-        } else if self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0, Grading::dense());
-        }
-        let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
-        if self.d3.grading() == d3_grading {
-            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                let value = plan_sum_order3::<true>(&self, other, terms);
-                self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-            }
-        } else {
-            let mut new_d3 = Tensor3::zeros(n, d3_grading);
-            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                let value = plan_sum_order3::<true>(&self, other, terms);
-                new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-            }
-            self.d3 = new_d3;
-        }
-        for i in 0..n {
-            for j in i..n {
-                let value = product_order2(&self, other, i, j, false);
-                self.d2[i][j] = value;
-                self.d2[j][i] = value;
-            }
-        }
-        for i in 0..n {
-            self.d1[i] = product_order1(&self, other, i, false);
-        }
-        self.value *= other.value;
-        self
+    fn multiply_owned(self, other: &Self) -> Self {
+        self.jet_multiply(other)
     }
 
-    fn divide_owned(mut self, other: &Self) -> Self {
-        assert_eq!(self.dimension(), other.dimension());
-        let n = self.dimension();
-        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
-        self.max_order = self.max_order.min(other.max_order);
-        self.value /= other.value;
-        for i in 0..n {
-            let numerator = self.d1[i];
-            self.d1[i] = (numerator - product_order1(&self, other, i, true)) / other.value;
-        }
-        for i in 0..n {
-            for j in i..n {
-                let numerator = self.d2[i][j];
-                let value = (numerator - product_order2(&self, other, i, j, true)) / other.value;
-                self.d2[i][j] = value;
-                self.d2[j][i] = value;
-            }
-        }
-        // Unlike `multiply_owned`'s pure product rule, `divide_owned` differentiates `h*g=f` and
-        // isolates `h`'s own order-k derivative using `h`'s *already-computed* lower orders on the
-        // right-hand side (`exclude_full_set` removes only the order-k self-term, not the lower
-        // orders read through the other subset sizes) -- so `self.d3` must already hold `h`'s
-        // divided value, not `f`'s original one, by the time the order-4 loop's `leibniz_sum`
-        // reads it, which the in-place branch gets for free (each slot is finalized before the
-        // next order's loop starts) and the fresh-buffer branch gets by assigning `self.d3` before
-        // the order-4 loop runs, preserving the value/d1/d2/d3/d4 ascending order the original
-        // in-place implementation relied on. In place (no allocation) when this tensor's own
-        // grading already matches the effective one; a fresh buffer only on a genuine mismatch --
-        // see `add_owned`'s comment.
-        // `exclude_full_set` drops the final (all-set) mask, the last term of each plan entry.
-        let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
-        if self.d3.grading() == d3_grading {
-            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
-                let value =
-                    (numerator - plan_sum_order3::<false>(&self, other, terms)) / other.value;
-                self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-            }
-        } else {
-            let mut new_d3 = Tensor3::zeros(n, d3_grading);
-            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
-                let value =
-                    (numerator - plan_sum_order3::<false>(&self, other, terms)) / other.value;
-                new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-            }
-            self.d3 = new_d3;
-        }
-        if self.max_order >= 4 {
-            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
-            if self.d4.grading() == d4_grading {
-                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                    let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
-                    let value =
-                        (numerator - plan_sum_order4::<false>(&self, other, terms)) / other.value;
-                    self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-                }
-            } else {
-                let mut new_d4 = Tensor4::zeros(n, d4_grading);
-                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                    let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
-                    let value =
-                        (numerator - plan_sum_order4::<false>(&self, other, terms)) / other.value;
-                    new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
-                }
-                self.d4 = new_d4;
-            }
-        } else {
-            self.d4 = Tensor4::zeros(0, Grading::dense());
-        }
-        self
+    fn divide_owned(self, other: &Self) -> Self {
+        self.jet_divide(other)
     }
 
-    fn scale_owned(mut self, factor: f64) -> Self {
-        self.value *= factor;
-        for value in &mut self.d1 {
-            *value *= factor;
-        }
-        for value in self.d2.as_flat_mut_slice() {
-            *value *= factor;
-        }
-        for value in self.d3.as_packed_mut_slice() {
-            *value *= factor;
-        }
-        for value in self.d4.as_packed_mut_slice() {
-            *value *= factor;
-        }
-        self
+    fn scale_owned(self, factor: f64) -> Self {
+        self.jet_scale(factor)
     }
 
     fn exp_owned(self) -> Self {
@@ -1233,21 +1475,8 @@ impl DualNumber for HigherOrderDual {
             .all(crate::is_positive_zero)
     }
 
-    // The sum with a zero constant keeps this value's gradings and order (a constant is dense
-    // and of full order, and `combine_owned` takes the other operand's shape then), so only the
-    // stored entries move.
-    fn add_positive_zero_owned(mut self) -> Self {
-        self.value += 0.0;
-        for entry in self
-            .d1
-            .iter_mut()
-            .chain(self.d2.as_flat_mut_slice())
-            .chain(self.d3.as_packed_mut_slice())
-            .chain(self.d4.as_packed_mut_slice())
-        {
-            *entry += 0.0;
-        }
-        self
+    fn add_positive_zero_owned(self) -> Self {
+        self.jet_add_positive_zero()
     }
 }
 

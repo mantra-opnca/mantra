@@ -1,0 +1,1227 @@
+{
+ "issue": 17,
+ "stage": 2,
+ "baseline": "1604c934ad56e3c48fd2ef3af1cc7fe17e8972ba",
+ "head": "1604c934ad56e3c48fd2ef3af1cc7fe17e8972ba",
+ "working_tree_dirty": true,
+ "logical_cores": 14,
+ "method": "wall time of the release CLI, both builds interleaved, median of the repetitions; outputs compared with wall-clock fields removed",
+ "rows": [
+  {
+   "case": "fit, numeric covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/covariates/fixtures/initial_covariate.model.json",
+    "validation/covariates/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": null,
+   "repetitions": 7,
+   "before_s": 0.05583562499998607,
+   "after_s": 0.05568591700000525,
+   "samples_s": {
+    "before": [
+     0.5301346250000165,
+     0.05583562499998607,
+     0.05493754200000467,
+     0.058275333000040064,
+     0.05728870799998731,
+     0.05555620799998451,
+     0.055280124999967484
+    ],
+    "after": [
+     0.8010803750000264,
+     0.05516662499996983,
+     0.05575037500000235,
+     0.053901166999992256,
+     0.054082791999974233,
+     0.05568591700000525,
+     0.05620408299995461
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "numeric covariate values"
+  },
+  {
+   "case": "fit, numeric covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/covariates/fixtures/initial_covariate.model.json",
+    "validation/covariates/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 1,
+   "repetitions": 7,
+   "before_s": 0.09493220900003507,
+   "after_s": 0.09313500000001795,
+   "samples_s": {
+    "before": [
+     0.09493220900003507,
+     0.093946791999997,
+     0.0951403749999713,
+     0.0959982080000259,
+     0.11416541699998106,
+     0.08908787499996151,
+     0.09185045800001035
+    ],
+    "after": [
+     0.0934367909999878,
+     0.09313500000001795,
+     0.093778833999977,
+     0.09662508299999217,
+     0.08977700000002642,
+     0.09210995799998045,
+     0.09057074999998349
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "numeric covariate values"
+  },
+  {
+   "case": "fit, numeric covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/covariates/fixtures/initial_covariate.model.json",
+    "validation/covariates/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 4,
+   "repetitions": 7,
+   "before_s": 0.042483500000003005,
+   "after_s": 0.042265208999992865,
+   "samples_s": {
+    "before": [
+     0.04426595800003952,
+     0.042809292000015375,
+     0.042015000000048985,
+     0.043368749999956435,
+     0.04241208299998789,
+     0.04151845799998455,
+     0.042483500000003005
+    ],
+    "after": [
+     0.04227354199997535,
+     0.04181720799999766,
+     0.04203629099998807,
+     0.042265208999992865,
+     0.042447374999994736,
+     0.04186633299997311,
+     0.04302024999998366
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "numeric covariate values"
+  },
+  {
+   "case": "fit, numeric covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/covariates/fixtures/initial_covariate.model.json",
+    "validation/covariates/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 8,
+   "repetitions": 7,
+   "before_s": 0.04423529199999621,
+   "after_s": 0.04284708300002649,
+   "samples_s": {
+    "before": [
+     0.044923957999969844,
+     0.04423529199999621,
+     0.04466254199996911,
+     0.04356929099998297,
+     0.04308037499998818,
+     0.04546691699999883,
+     0.043400833000021066
+    ],
+    "after": [
+     0.043089916999974776,
+     0.04323804199998449,
+     0.04232487499996296,
+     0.04284708300002649,
+     0.04255733299999065,
+     0.041991416999962894,
+     0.04338466699999799
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "numeric covariate values"
+  },
+  {
+   "case": "fit, categorical covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json",
+    "validation/categorical_covariates/fixtures/population_sex.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": null,
+   "repetitions": 7,
+   "before_s": 0.061628582999958326,
+   "after_s": 0.06233395799995378,
+   "samples_s": {
+    "before": [
+     0.06522437500001388,
+     0.061628582999958326,
+     0.062261833000036404,
+     0.06326104199996507,
+     0.06160879199995861,
+     0.06097933300003433,
+     0.05966587500000742
+    ],
+    "after": [
+     0.059490917000005084,
+     0.05811524999995754,
+     0.06321912499998916,
+     0.07229087500002152,
+     0.05838633300004403,
+     0.06234754100000828,
+     0.06233395799995378
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "a categorical level, by rewriting the expressions that read it"
+  },
+  {
+   "case": "fit, categorical covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json",
+    "validation/categorical_covariates/fixtures/population_sex.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 1,
+   "repetitions": 7,
+   "before_s": 0.10596387499998627,
+   "after_s": 0.10481608400004916,
+   "samples_s": {
+    "before": [
+     0.1094742920000158,
+     0.1076636249999865,
+     0.10333625000004076,
+     0.11291225000002214,
+     0.10391170799999827,
+     0.1035665410000206,
+     0.10596387499998627
+    ],
+    "after": [
+     0.10394466700000748,
+     0.1039643339999543,
+     0.10501795900000843,
+     0.10803441699999894,
+     0.10481608400004916,
+     0.10405254199997671,
+     0.10610966600000893
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "a categorical level, by rewriting the expressions that read it"
+  },
+  {
+   "case": "fit, categorical covariate, 60 subjects",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json",
+    "validation/categorical_covariates/fixtures/population_sex.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 8,
+   "repetitions": 7,
+   "before_s": 0.04829575000002251,
+   "after_s": 0.04780304099995192,
+   "samples_s": {
+    "before": [
+     0.04652687500004049,
+     0.04705695799998466,
+     0.04861008299997138,
+     0.04829575000002251,
+     0.047032125000043834,
+     0.04879174999996394,
+     0.04972891699998172
+    ],
+    "after": [
+     0.04780304099995192,
+     0.049893833999988146,
+     0.04759083300001521,
+     0.04817804200001774,
+     0.048367083000016464,
+     0.04657566600002383,
+     0.047609499999964555
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "a categorical level, by rewriting the expressions that read it"
+  },
+  {
+   "case": "fit, marker covariate",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_marker_aware.model.json",
+    "validation/categorical_covariates/fixtures/population_marker.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": null,
+   "repetitions": 7,
+   "before_s": 0.10351929099999779,
+   "after_s": 0.10138679099998171,
+   "samples_s": {
+    "before": [
+     0.10151237500002708,
+     0.10096841600000062,
+     0.10351929099999779,
+     0.10323829099996829,
+     0.1053438339999957,
+     0.10494991600000958,
+     0.10413141699996231
+    ],
+    "after": [
+     0.10515087499999254,
+     0.10385241599999517,
+     0.10138679099998171,
+     0.09917754200000672,
+     0.102601457999981,
+     0.10043941599997197,
+     0.10103649999996378
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "whether a marker series has occurred"
+  },
+  {
+   "case": "fit, marker covariate",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_marker_aware.model.json",
+    "validation/categorical_covariates/fixtures/population_marker.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 1,
+   "repetitions": 7,
+   "before_s": 0.24917137500000308,
+   "after_s": 0.24859529199994768,
+   "samples_s": {
+    "before": [
+     0.2507549580000159,
+     0.25412487500000225,
+     0.2481348750000052,
+     0.24917137500000308,
+     0.24734754199999998,
+     0.2496005830000172,
+     0.24813891700000568
+    ],
+    "after": [
+     0.25616604099997176,
+     0.24814641699998674,
+     0.2502964579999798,
+     0.24859529199994768,
+     0.24827375000000984,
+     0.24821737500002428,
+     0.25273787500003664
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "whether a marker series has occurred"
+  },
+  {
+   "case": "fit, marker covariate",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_marker_aware.model.json",
+    "validation/categorical_covariates/fixtures/population_marker.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 8,
+   "repetitions": 7,
+   "before_s": 0.09159387500000093,
+   "after_s": 0.091239250000001,
+   "samples_s": {
+    "before": [
+     0.09159387500000093,
+     0.0898766250000449,
+     0.09243483300002708,
+     0.09305883299998641,
+     0.09228529199998547,
+     0.08948566700001948,
+     0.09076616699996976
+    ],
+    "after": [
+     0.091239250000001,
+     0.09170158400002038,
+     0.09134966699997449,
+     0.09104112500000383,
+     0.0936953749999816,
+     0.09094750000002705,
+     0.08985033300001533
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "whether a marker series has occurred"
+  },
+  {
+   "case": "fit, series-backed categorical covariate",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_form_step_forward.model.json",
+    "validation/categorical_covariates/fixtures/population_form.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": null,
+   "repetitions": 7,
+   "before_s": 0.0891779579999934,
+   "after_s": 0.08486750000002985,
+   "samples_s": {
+    "before": [
+     0.08431712499998412,
+     0.0891779579999934,
+     0.08744370799996659,
+     0.08957199999997556,
+     0.09105999999997039,
+     0.0882561249999867,
+     0.09105870799999138
+    ],
+    "after": [
+     0.08473345800001653,
+     0.08446366700002272,
+     0.08486750000002985,
+     0.08802804199996217,
+     0.08552970799996729,
+     0.08548033299996405,
+     0.08157408300002089
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "a categorical level that changes in time"
+  },
+  {
+   "case": "fit, series-backed categorical covariate",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_form_step_forward.model.json",
+    "validation/categorical_covariates/fixtures/population_form.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 1,
+   "repetitions": 7,
+   "before_s": 0.2484263750000082,
+   "after_s": 0.2485694579999631,
+   "samples_s": {
+    "before": [
+     0.2486413339999558,
+     0.2485492499999964,
+     0.2484263750000082,
+     0.2480934159999606,
+     0.247586124999998,
+     0.2462019999999825,
+     0.2492784590000383
+    ],
+    "after": [
+     0.2485694579999631,
+     0.2516615829999864,
+     0.2486096250000287,
+     0.2472965830000362,
+     0.2464629999999488,
+     0.2478692920000185,
+     0.2544252080000433
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "a categorical level that changes in time"
+  },
+  {
+   "case": "fit, series-backed categorical covariate",
+   "arguments": [
+    "fit",
+    "validation/categorical_covariates/fixtures/initial_form_step_forward.model.json",
+    "validation/categorical_covariates/fixtures/population_form.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 8,
+   "repetitions": 7,
+   "before_s": 0.08204212499998675,
+   "after_s": 0.08007508399998642,
+   "samples_s": {
+    "before": [
+     0.08229358300002332,
+     0.07886700000000246,
+     0.08074562500002003,
+     0.08028424999997696,
+     0.08204212499998675,
+     0.08251908299996558,
+     0.08234458399999767
+    ],
+    "after": [
+     0.07994441699997878,
+     0.08150741700001163,
+     0.07959937500004344,
+     0.08007508399998642,
+     0.08102808400002459,
+     0.08034412500001054,
+     0.07963091599998506
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "a categorical level that changes in time"
+  },
+  {
+   "case": "fit-occasion, 50 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+    "validation/iov_lumped_eta/fixtures/population.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "20"
+   ],
+   "threads": null,
+   "repetitions": 5,
+   "before_s": 0.09658091699998295,
+   "after_s": 0.09672100000000228,
+   "samples_s": {
+    "before": [
+     0.09693016599999282,
+     0.09658091699998295,
+     0.0951063750000003,
+     0.09516737499995997,
+     0.0979921669999726
+    ],
+    "after": [
+     0.09674937500000169,
+     0.09626429200000075,
+     0.09528499999998985,
+     0.0969297499999584,
+     0.09672100000000228
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit-occasion, 50 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+    "validation/iov_lumped_eta/fixtures/population.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "20"
+   ],
+   "threads": 1,
+   "repetitions": 5,
+   "before_s": 0.1611575420000122,
+   "after_s": 0.15977445900000475,
+   "samples_s": {
+    "before": [
+     0.15975583300001972,
+     0.1612953750000088,
+     0.1573644169999966,
+     0.16129699999999048,
+     0.1611575420000122
+    ],
+    "after": [
+     0.15951937500000213,
+     0.16528104100001428,
+     0.15977445900000475,
+     0.15957229099996084,
+     0.1598604999999793
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit-occasion, 50 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+    "validation/iov_lumped_eta/fixtures/population.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "20"
+   ],
+   "threads": 4,
+   "repetitions": 5,
+   "before_s": 0.0969539580000287,
+   "after_s": 0.09646829199999729,
+   "samples_s": {
+    "before": [
+     0.09625395800003389,
+     0.09896291600000495,
+     0.0969539580000287,
+     0.09646183400002428,
+     0.10136079099999051
+    ],
+    "after": [
+     0.09646829199999729,
+     0.095347041000025,
+     0.09643954199998461,
+     0.09655208400005222,
+     0.09873470899998438
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit-occasion, 50 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+    "validation/iov_lumped_eta/fixtures/population.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "20"
+   ],
+   "threads": 8,
+   "repetitions": 5,
+   "before_s": 0.09160629199999448,
+   "after_s": 0.09184483400002819,
+   "samples_s": {
+    "before": [
+     0.09160629199999448,
+     0.09001004200001717,
+     0.09504362500001662,
+     0.09138770900000281,
+     0.09315245800002003
+    ],
+    "after": [
+     0.09088000000002694,
+     0.09160820799996827,
+     0.09256704099999524,
+     0.09184483400002819,
+     0.09217749999999114
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit-occasion with a period block, 8 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+    "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "300"
+   ],
+   "threads": null,
+   "repetitions": 5,
+   "before_s": 0.12543241700001317,
+   "after_s": 0.12446337500000482,
+   "samples_s": {
+    "before": [
+     0.12740937500001337,
+     0.126587499999971,
+     0.12536008400002174,
+     0.12510108399999353,
+     0.12543241700001317
+    ],
+    "after": [
+     0.12748437499999454,
+     0.1234150829999976,
+     0.12454245800000763,
+     0.12446337500000482,
+     0.12373054199997569
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit-occasion with a period block, 8 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+    "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "300"
+   ],
+   "threads": 1,
+   "repetitions": 5,
+   "before_s": 0.13066670799997837,
+   "after_s": 0.13051691699996582,
+   "samples_s": {
+    "before": [
+     0.13122066699997958,
+     0.13066670799997837,
+     0.13326475000002347,
+     0.13040354100002105,
+     0.13011729200002264
+    ],
+    "after": [
+     0.1311150420000331,
+     0.13224670900001456,
+     0.12974524999998494,
+     0.13051691699996582,
+     0.12943450000000212
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit-occasion with a period block, 8 subjects",
+   "arguments": [
+    "fit-occasion",
+    "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+    "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "300"
+   ],
+   "threads": 8,
+   "repetitions": 5,
+   "before_s": 0.11883875000000899,
+   "after_s": 0.1170177089999811,
+   "samples_s": {
+    "before": [
+     0.11693574999998191,
+     0.11750141700002814,
+     0.1211999580000338,
+     0.11883875000000899,
+     0.11933908399998927
+    ],
+    "after": [
+     0.11631158300002653,
+     0.11868112500002326,
+     0.1170177089999811,
+     0.1165565829999764,
+     0.1172719169999823
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 8 subjects",
+   "arguments": [
+    "fit",
+    "validation/basic/fixtures/simple_initial.model.json",
+    "validation/basic/fixtures/simple_population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": null,
+   "repetitions": 7,
+   "before_s": 0.029465082999990955,
+   "after_s": 0.030073082999990675,
+   "samples_s": {
+    "before": [
+     0.02959416699997064,
+     0.028256125000041266,
+     0.02856262499994955,
+     0.02980970900000557,
+     0.029000666999991154,
+     0.02987608400002273,
+     0.029465082999990955
+    ],
+    "after": [
+     0.030752124999992247,
+     0.030115958999999748,
+     0.029838667000035457,
+     0.02956241700002238,
+     0.0303241670000034,
+     0.030073082999990675,
+     0.029341290999980174
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 8 subjects",
+   "arguments": [
+    "fit",
+    "validation/basic/fixtures/simple_initial.model.json",
+    "validation/basic/fixtures/simple_population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 1,
+   "repetitions": 7,
+   "before_s": 0.044060540999964815,
+   "after_s": 0.044314874999997755,
+   "samples_s": {
+    "before": [
+     0.044060540999964815,
+     0.044221875000005184,
+     0.044639500000016596,
+     0.04318254199995408,
+     0.043810000000007676,
+     0.043869334000021354,
+     0.045313750000048
+    ],
+    "after": [
+     0.04495583400000669,
+     0.04416804200002389,
+     0.044466416999966896,
+     0.04400249999997641,
+     0.043902333000005456,
+     0.044314874999997755,
+     0.044574334000003546
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 8 subjects",
+   "arguments": [
+    "fit",
+    "validation/basic/fixtures/simple_initial.model.json",
+    "validation/basic/fixtures/simple_population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 8,
+   "repetitions": 7,
+   "before_s": 0.026621457999965514,
+   "after_s": 0.0270935419999887,
+   "samples_s": {
+    "before": [
+     0.025390458000003946,
+     0.026621457999965514,
+     0.02666045800003758,
+     0.026644458000021132,
+     0.026661541999999372,
+     0.026520582999978615,
+     0.026110541999969428
+    ],
+    "after": [
+     0.028318250000040734,
+     0.027230292000012923,
+     0.027147458000001734,
+     0.025761249999959546,
+     0.0270935419999887,
+     0.026938792000009926,
+     0.026219333000028655
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 48 subjects",
+   "arguments": [
+    "fit",
+    "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+    "validation/geometric_uncertainty/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": null,
+   "repetitions": 7,
+   "before_s": 0.0478195409999671,
+   "after_s": 0.048039167000013094,
+   "samples_s": {
+    "before": [
+     0.049252667000018846,
+     0.04727620799997112,
+     0.04531791599998769,
+     0.0478195409999671,
+     0.048396874999980355,
+     0.04527562499998794,
+     0.049481791999994584
+    ],
+    "after": [
+     0.04697666700002401,
+     0.047134749999997894,
+     0.04819562500000529,
+     0.04556008299999803,
+     0.04944933300004095,
+     0.048039167000013094,
+     0.049334458000032555
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 48 subjects",
+   "arguments": [
+    "fit",
+    "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+    "validation/geometric_uncertainty/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 1,
+   "repetitions": 7,
+   "before_s": 0.11795175000003155,
+   "after_s": 0.11697029199996223,
+   "samples_s": {
+    "before": [
+     0.11768754100000933,
+     0.11903266699999904,
+     0.11692895799995995,
+     0.11795175000003155,
+     0.11815787500000852,
+     0.12041808399999354,
+     0.1176200830000198
+    ],
+    "after": [
+     0.1167889580000292,
+     0.11675254099998256,
+     0.11664108299999043,
+     0.11723391599997512,
+     0.1171297500000037,
+     0.11697029199996223,
+     0.11739916699997366
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 48 subjects",
+   "arguments": [
+    "fit",
+    "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+    "validation/geometric_uncertainty/fixtures/population.events.json",
+    "--no-uncertainty"
+   ],
+   "threads": 8,
+   "repetitions": 7,
+   "before_s": 0.041295665999996345,
+   "after_s": 0.04049783299996079,
+   "samples_s": {
+    "before": [
+     0.041528083999992305,
+     0.04043983299999354,
+     0.04128266700001859,
+     0.0408488329999841,
+     0.041295665999996345,
+     0.04441350000001876,
+     0.042534290999981295
+    ],
+    "after": [
+     0.03954554099999541,
+     0.040468250000003536,
+     0.04100441700001056,
+     0.04049783299996079,
+     0.04215204099995162,
+     0.04042154199999004,
+     0.04132137499999544
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, two compartments, 16 subjects",
+   "arguments": [
+    "fit",
+    "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+    "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": null,
+   "repetitions": 5,
+   "before_s": 0.12219695800001773,
+   "after_s": 0.12337762499998917,
+   "samples_s": {
+    "before": [
+     0.12276204199997665,
+     0.11851295799999662,
+     0.12236691600003269,
+     0.12125670800003263,
+     0.12219695800001773
+    ],
+    "after": [
+     0.12366429200000084,
+     0.12337762499998917,
+     0.12263179099994659,
+     0.12321508299999095,
+     0.1236549999999852
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, two compartments, 16 subjects",
+   "arguments": [
+    "fit",
+    "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+    "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": 1,
+   "repetitions": 5,
+   "before_s": 0.40898158400000284,
+   "after_s": 0.40527666700000964,
+   "samples_s": {
+    "before": [
+     0.40555687500000204,
+     0.4064754160000348,
+     0.40898158400000284,
+     0.4096106670000381,
+     0.4105694169999765
+    ],
+    "after": [
+     0.40527666700000964,
+     0.41021816599999283,
+     0.4046599999999785,
+     0.4039402500000051,
+     0.4065830000000119
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, two compartments, 16 subjects",
+   "arguments": [
+    "fit",
+    "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+    "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": 8,
+   "repetitions": 5,
+   "before_s": 0.10921720799996137,
+   "after_s": 0.10990316700002722,
+   "samples_s": {
+    "before": [
+     0.10813091699998267,
+     0.10921720799996137,
+     0.11120087500000864,
+     0.10904762500001652,
+     0.10953041699997357
+    ],
+    "after": [
+     0.11077720800000179,
+     0.1103778749999833,
+     0.10983808299999964,
+     0.10990316700002722,
+     0.10895387499999742
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, three compartments, 16 subjects",
+   "arguments": [
+    "fit",
+    "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
+    "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": null,
+   "repetitions": 5,
+   "before_s": 0.33176808299998584,
+   "after_s": 0.3311350000000175,
+   "samples_s": {
+    "before": [
+     0.33676399999995965,
+     0.3280571249999866,
+     0.32874249999997573,
+     0.34019208300003356,
+     0.33176808299998584
+    ],
+    "after": [
+     0.3369092080000087,
+     0.33095854200001895,
+     0.3421179590000065,
+     0.3258436249999477,
+     0.3311350000000175
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, three compartments, 16 subjects",
+   "arguments": [
+    "fit",
+    "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
+    "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": 1,
+   "repetitions": 5,
+   "before_s": 1.9650892919999592,
+   "after_s": 1.9576986250000346,
+   "samples_s": {
+    "before": [
+     1.9654206249999788,
+     1.9941815000000247,
+     1.9650892919999592,
+     1.9631874170000287,
+     1.9634116670000026
+    ],
+    "after": [
+     1.9576986250000346,
+     1.9648844999999824,
+     1.941817125,
+     1.9411357500000008,
+     1.9654134580000004
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, three compartments, 16 subjects",
+   "arguments": [
+    "fit",
+    "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
+    "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": 8,
+   "repetitions": 5,
+   "before_s": 0.3292850410000483,
+   "after_s": 0.3331764590000148,
+   "samples_s": {
+    "before": [
+     0.32952012499998773,
+     0.3340668330000085,
+     0.32824499999998125,
+     0.3292850410000483,
+     0.3284858750000126
+    ],
+    "after": [
+     0.33384554200000593,
+     0.32970975000000635,
+     0.3364617500000122,
+     0.33003641599998446,
+     0.3331764590000148
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 300 subjects",
+   "arguments": [
+    "fit",
+    "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+    "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": null,
+   "repetitions": 3,
+   "before_s": 0.7813402500000279,
+   "after_s": 0.8108010409999906,
+   "samples_s": {
+    "before": [
+     0.8338913330000537,
+     0.7813402500000279,
+     0.778603291999957
+    ],
+    "after": [
+     0.8108010409999906,
+     0.7775412089999918,
+     0.8315994580000279
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": false,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 300 subjects",
+   "arguments": [
+    "fit",
+    "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+    "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": 1,
+   "repetitions": 3,
+   "before_s": 6.25859570800003,
+   "after_s": 6.242232124999987,
+   "samples_s": {
+    "before": [
+     6.25859570800003,
+     6.24742954200002,
+     6.315156000000002
+    ],
+    "after": [
+     6.271817458999976,
+     6.242232124999987,
+     6.201764375000039
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  },
+  {
+   "case": "fit, no covariate, 300 subjects",
+   "arguments": [
+    "fit",
+    "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+    "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+    "--no-uncertainty",
+    "--max-iterations",
+    "10"
+   ],
+   "threads": 8,
+   "repetitions": 3,
+   "before_s": 1.0456526250000024,
+   "after_s": 1.0624206249999588,
+   "samples_s": {
+    "before": [
+     1.0123740829999974,
+     1.0456526250000024,
+     1.0561131249999676
+    ],
+    "after": [
+     1.060307708000039,
+     1.0624206249999588,
+     1.0628825829999755
+    ]
+   },
+   "outputs_identical": true,
+   "ambient_pool_capped": true,
+   "binds": "nothing"
+  }
+ ]
+}

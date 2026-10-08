@@ -429,3 +429,286 @@ fn a_branch_on_an_owned_value_gives_each_lane_its_own_arm() {
     let taken = super::branch_on(true, one, |v: One| v.scale(10.0), |_: One| unreachable!());
     assert_eq!(taken.value, 30.0);
 }
+
+mod higher_order {
+    //! The fourth-order carrier in lanes against the scalar carrier.
+
+    use super::{bits_of, Stream};
+    use crate::lanes::{F64x, JetAlgebra, LaneCarrier, LaneMask, MaskX};
+    use crate::{
+        retained_indices_order3, retained_indices_order4, Grading, GradingPolicy, HigherOrderDual,
+    };
+
+    /// A carrier's shape: dimension, order and the gradings of its packed tensors.
+    #[derive(Clone, Copy)]
+    struct Shape {
+        n: usize,
+        max_order: u8,
+        g3: Grading,
+        g4: Grading,
+    }
+
+    fn shape(n: usize, max_order: u8, policy: GradingPolicy, theta_count: usize) -> Shape {
+        Shape {
+            n,
+            max_order,
+            g3: policy.tensor3_grading(theta_count),
+            g4: policy.tensor4_grading(theta_count),
+        }
+    }
+
+    /// A carrier of `shape` with a value in `[lo, hi)` and every stored derivative entry in
+    /// `[-2, 2)`; one in eight has a signed zero, an infinity or a NaN in one entry.
+    fn random(stream: &mut Stream, shape: Shape, lo: f64, hi: f64) -> HigherOrderDual {
+        let mut out =
+            HigherOrderDual::dimension_zeros_graded(shape.n, shape.max_order, shape.g3, shape.g4);
+        out.value = stream.next(lo, hi);
+        for entry in out
+            .d1
+            .iter_mut()
+            .chain(out.d2.as_flat_mut_slice())
+            .chain(out.d3.as_packed_mut_slice())
+            .chain(out.d4.as_packed_mut_slice())
+        {
+            *entry = stream.next(-2.0, 2.0);
+        }
+        if stream.below(8) == 0 {
+            let special = [0.0, -0.0, f64::INFINITY, f64::NEG_INFINITY, f64::NAN];
+            let value = special[stream.below(special.len())];
+            let stored = out.d1.len() + out.d2.as_flat_slice().len() + out.d3.packed_len();
+            let at = stream.below(stored + 1);
+            if at == 0 {
+                out.value = value;
+            } else {
+                let entry = out
+                    .d1
+                    .iter_mut()
+                    .chain(out.d2.as_flat_mut_slice())
+                    .chain(out.d3.as_packed_mut_slice())
+                    .nth(at - 1)
+                    .unwrap();
+                *entry = value;
+            }
+        }
+        out
+    }
+
+    /// Everything a carrier holds: its shape and every stored entry.
+    fn shown(value: &HigherOrderDual) -> (u8, Grading, Grading, Vec<u64>) {
+        let entries = std::iter::once(&value.value)
+            .chain(&value.d1)
+            .chain(value.d2.as_flat_slice())
+            .chain(value.d3.as_packed_slice())
+            .chain(value.d4.as_packed_slice())
+            .map(|entry| bits_of(*entry))
+            .collect();
+        (
+            value.max_order,
+            value.d3.grading(),
+            value.d4.grading(),
+            entries,
+        )
+    }
+
+    fn agree<const L: usize>(
+        label: &str,
+        lanes: &HigherOrderDual<F64x<L>>,
+        scalar: impl Fn(usize) -> HigherOrderDual,
+    ) {
+        for lane in 0..L {
+            assert_eq!(
+                shown(&lanes.lane(lane)),
+                shown(&scalar(lane)),
+                "lane {lane} of {L} is not the scalar `{label}`"
+            );
+        }
+    }
+
+    /// `value` stored under the gradings of `shape`: the entries it holds at the slots `shape`
+    /// retains. What a lane that keeps a dense constant holds once it shares a carrier with
+    /// graded lanes.
+    fn regraded(value: &HigherOrderDual, shape: Shape) -> HigherOrderDual {
+        let mut out =
+            HigherOrderDual::dimension_zeros_graded(shape.n, shape.max_order, shape.g3, shape.g4);
+        out.value = value.value;
+        out.d1.copy_from_slice(&value.d1);
+        out.d2
+            .as_flat_mut_slice()
+            .copy_from_slice(value.d2.as_flat_slice());
+        for &index in retained_indices_order3(shape.n, shape.g3).iter() {
+            out.d3[index] = value.d3[index];
+        }
+        if shape.max_order >= 4 {
+            for &index in retained_indices_order4(shape.n, shape.g4).iter() {
+                out.d4[index] = value.d4[index];
+            }
+        }
+        out
+    }
+
+    fn every_operation_matches<const L: usize>(shape: Shape) {
+        type Lanes<const L: usize> = HigherOrderDual<F64x<L>>;
+        let mut stream = Stream(0x51ed_270b ^ ((shape.n as u64) << 16) ^ L as u64);
+        for round in 0..40 {
+            let a: Vec<HigherOrderDual> = (0..L)
+                .map(|_| random(&mut stream, shape, 0.2, 3.0))
+                .collect();
+            let b: Vec<HigherOrderDual> = (0..L)
+                .map(|_| random(&mut stream, shape, 0.2, 3.0))
+                .collect();
+            let (la, lb): (Lanes<L>, Lanes<L>) = (
+                LaneCarrier::from_lanes(|lane| a[lane].clone()),
+                LaneCarrier::from_lanes(|lane| b[lane].clone()),
+            );
+            // Control: neighbouring lanes hold different operands.
+            for lane in 1..L {
+                assert_ne!(shown(&a[lane]), shown(&a[lane - 1]), "round {round}");
+            }
+            agree("round trip", &la, |lane| a[lane].clone());
+
+            agree("add", &la.add(&lb), |lane| a[lane].add(&b[lane]));
+            agree("add_owned", &la.clone().add_owned(&lb), |lane| {
+                a[lane].clone().add_owned(&b[lane])
+            });
+            agree("subtract", &la.subtract(&lb), |lane| {
+                a[lane].subtract(&b[lane])
+            });
+            agree("subtract_owned", &la.clone().subtract_owned(&lb), |lane| {
+                a[lane].clone().subtract_owned(&b[lane])
+            });
+            agree("multiply", &la.multiply(&lb), |lane| {
+                a[lane].multiply(&b[lane])
+            });
+            agree("multiply_owned", &la.clone().multiply_owned(&lb), |lane| {
+                a[lane].clone().multiply_owned(&b[lane])
+            });
+            agree("divide", &la.divide(&lb), |lane| a[lane].divide(&b[lane]));
+            agree("divide_owned", &la.clone().divide_owned(&lb), |lane| {
+                a[lane].clone().divide_owned(&b[lane])
+            });
+            let factor = stream.next(-3.0, 3.0);
+            agree("scale", &la.scale(factor), |lane| a[lane].scale(factor));
+            let factors: [f64; L] = std::array::from_fn(|_| stream.next(-3.0, 3.0));
+            agree("scale_by", &la.scale_by(F64x(factors)), |lane| {
+                a[lane].scale_by(factors[lane])
+            });
+            agree(
+                "scale_by_owned",
+                &la.clone().scale_by_owned(F64x(factors)),
+                |lane| a[lane].clone().scale_by_owned(factors[lane]),
+            );
+            agree("exp", &la.exp(), |lane| a[lane].exp());
+            agree("exp_owned", &la.clone().exp_owned(), |lane| {
+                a[lane].clone().exp_owned()
+            });
+            agree(
+                "add_positive_zero_owned",
+                &la.clone().add_positive_zero_owned(),
+                |lane| a[lane].clone().add_positive_zero_owned(),
+            );
+
+            // A dense constant on either side of a graded operand, as a kernel's literals are.
+            let constants: [f64; L] = std::array::from_fn(|_| stream.next(0.5, 2.0));
+            let lc = Lanes::<L>::from_value(F64x(constants), shape.n);
+            let constant =
+                |lane: usize| <HigherOrderDual as JetAlgebra>::constant(constants[lane], shape.n);
+            agree("add a constant", &la.add(&lc), |lane| {
+                a[lane].add(&constant(lane))
+            });
+            agree("a constant plus", &lc.add(&la), |lane| {
+                constant(lane).add(&a[lane])
+            });
+            agree("a constant minus", &lc.subtract(&la), |lane| {
+                constant(lane).subtract(&a[lane])
+            });
+            agree("multiply by a constant", &la.multiply(&lc), |lane| {
+                a[lane].multiply(&constant(lane))
+            });
+            agree("a constant times", &lc.multiply(&la), |lane| {
+                constant(lane).multiply(&a[lane])
+            });
+            agree("a constant over", &lc.divide(&la), |lane| {
+                constant(lane).divide(&a[lane])
+            });
+
+            let finite = la.is_finite();
+            let zero = la.is_positive_zero();
+            for (lane, one) in a.iter().enumerate() {
+                assert_eq!(finite.lane(lane), one.is_finite(), "is_finite, lane {lane}");
+                assert_eq!(zero.lane(lane), one.is_positive_zero());
+            }
+            let mask = MaskX(std::array::from_fn(|_| stream.below(2) == 0));
+            agree("select", &Lanes::<L>::select(mask, &la, &lb), |lane| {
+                if mask.lane(lane) {
+                    a[lane].clone()
+                } else {
+                    b[lane].clone()
+                }
+            });
+            // A lane that keeps a dense constant while another takes a graded value holds the
+            // constant's entries under the graded value's gradings.
+            let mixed = Lanes::<L>::select(mask, &lc, &la);
+            assert_eq!(mixed.d3.grading(), shape.g3);
+            agree(
+                "select between a constant and a graded value",
+                &mixed,
+                |lane| {
+                    let mut kept = if mask.lane(lane) {
+                        regraded(&constant(lane), shape)
+                    } else {
+                        a[lane].clone()
+                    };
+                    kept.max_order = shape.max_order.min(4);
+                    kept
+                },
+            );
+        }
+    }
+
+    #[test]
+    fn higher_order_lanes_match_the_scalar_carrier_bit_for_bit() {
+        for shape in [
+            shape(3, 4, GradingPolicy::Dense, 0),
+            shape(6, 4, GradingPolicy::Hessian, 3),
+            shape(5, 3, GradingPolicy::Gradient, 2),
+            shape(6, 4, GradingPolicy::HessianVector, 3),
+            shape(1, 4, GradingPolicy::Hessian, 0),
+        ] {
+            every_operation_matches::<1>(shape);
+            every_operation_matches::<2>(shape);
+            every_operation_matches::<4>(shape);
+            every_operation_matches::<8>(shape);
+        }
+    }
+
+    /// The control on the comparison: a lane carrier whose lanes were rotated by one is caught.
+    #[test]
+    fn a_higher_order_lane_holding_its_neighbours_result_is_caught() {
+        let shape = shape(4, 4, GradingPolicy::Hessian, 2);
+        let mut stream = Stream(11);
+        let a: Vec<HigherOrderDual> = (0..4)
+            .map(|_| random(&mut stream, shape, 0.2, 3.0))
+            .collect();
+        let rotated: HigherOrderDual<F64x<4>> =
+            LaneCarrier::from_lanes(|lane| a[(lane + 1) % 4].clone());
+        let result = std::panic::catch_unwind(|| {
+            agree("exp", &rotated.exp(), |lane| a[lane].exp());
+        });
+        assert!(result.is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "one shape")]
+    fn lanes_of_different_shapes_are_refused() {
+        let graded =
+            HigherOrderDual::dimension_zeros_graded(3, 4, Grading::hessian(1), Grading::hessian(1));
+        let dense = <HigherOrderDual as JetAlgebra>::constant(1.0, 3);
+        let _: HigherOrderDual<F64x<2>> = LaneCarrier::from_lanes(|lane| {
+            if lane == 0 {
+                graded.clone()
+            } else {
+                dense.clone()
+            }
+        });
+    }
+}

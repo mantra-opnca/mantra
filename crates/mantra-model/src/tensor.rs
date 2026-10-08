@@ -28,22 +28,24 @@ use std::cell::RefCell;
 use std::ops::{Index, IndexMut};
 use std::rc::Rc;
 
+use crate::lanes::{LaneMask, LaneScalar};
+
 #[derive(Debug, Clone, PartialEq)]
-pub struct Tensor2 {
-    data: Vec<f64>,
+pub struct Tensor2<S = f64> {
+    data: Vec<S>,
     dim: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Tensor3 {
-    data: Vec<f64>,
+pub struct Tensor3<S = f64> {
+    data: Vec<S>,
     dim: usize,
     grading: Grading,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Tensor4 {
-    data: Vec<f64>,
+pub struct Tensor4<S = f64> {
+    data: Vec<S>,
     dim: usize,
     grading: Grading,
 }
@@ -819,14 +821,14 @@ pub fn sum_plan(key: SumPlanKey) -> Rc<SumPlan> {
 /// formed, whatever their gradings: the same grading is a slot-for-slot zip, and two different
 /// ones replay a [`SumPlan`], so no entry resolves an index. Returns the result's storage when it
 /// is not laid out as `left` is, and writes `left` in place otherwise.
-fn combine_packed(
+fn combine_packed<S: LaneScalar>(
     dim: usize,
     order: usize,
-    (left_grading, left): (Grading, &mut [f64]),
-    (right_grading, right): (Grading, &[f64]),
+    (left_grading, left): (Grading, &mut [S]),
+    (right_grading, right): (Grading, &[S]),
     result: Grading,
-    op: impl Fn(f64, f64) -> f64,
-) -> Option<Vec<f64>> {
+    op: impl Fn(S, S) -> S,
+) -> Option<Vec<S>> {
     if left_grading == right_grading {
         for (left, right) in left.iter_mut().zip(right) {
             *left = op(*left, *right);
@@ -846,28 +848,38 @@ fn combine_packed(
         }
         return None;
     }
-    let mut data = vec![0.0; result.packed_len(dim, order)];
+    let mut data = vec![S::splat(0.0); result.packed_len(dim, order)];
     for ((&out, &left_slot), &right_slot) in plan.out.iter().zip(&plan.left).zip(&plan.right) {
         data[out as usize] = op(left[left_slot as usize], right[right_slot as usize]);
     }
     Some(data)
 }
 
-impl Tensor2 {
+impl<S: LaneScalar> Tensor2<S> {
     pub fn zeros(dim: usize) -> Self {
         Tensor2 {
-            data: vec![0.0; dim * dim],
+            data: vec![S::splat(0.0); dim * dim],
             dim,
         }
     }
 
-    pub fn from_flat(data: Vec<f64>, dim: usize) -> Self {
+    pub fn from_flat(data: Vec<S>, dim: usize) -> Self {
         debug_assert_eq!(data.len(), dim * dim, "Tensor2::from_flat length mismatch");
         Tensor2 { data, dim }
     }
 
+    /// Every entry is finite, in every lane.
     pub fn is_finite(&self) -> bool {
-        self.data.iter().all(|x| x.is_finite())
+        self.data.iter().all(|x| x.is_finite().all())
+    }
+
+    /// The lanes in which every entry satisfies `holds`.
+    pub fn lanes_where(&self, holds: impl Fn(S) -> S::Mask) -> S::Mask {
+        self.data
+            .iter()
+            .fold(S::Mask::splat(true), |lanes, &entry| {
+                lanes.and(holds(entry))
+            })
     }
 
     /// Overwrites this tensor with `other`'s entries when both have the same shape, reusing this
@@ -880,33 +892,33 @@ impl Tensor2 {
         true
     }
 
-    pub fn as_flat_slice(&self) -> &[f64] {
+    pub fn as_flat_slice(&self) -> &[S] {
         &self.data
     }
 
-    pub fn as_flat_mut_slice(&mut self) -> &mut [f64] {
+    pub fn as_flat_mut_slice(&mut self) -> &mut [S] {
         &mut self.data
     }
 }
 
-impl Index<usize> for Tensor2 {
-    type Output = [f64];
+impl<S> Index<usize> for Tensor2<S> {
+    type Output = [S];
 
-    fn index(&self, i: usize) -> &[f64] {
+    fn index(&self, i: usize) -> &[S] {
         &self.data[i * self.dim..(i + 1) * self.dim]
     }
 }
 
-impl IndexMut<usize> for Tensor2 {
-    fn index_mut(&mut self, i: usize) -> &mut [f64] {
+impl<S> IndexMut<usize> for Tensor2<S> {
+    fn index_mut(&mut self, i: usize) -> &mut [S] {
         &mut self.data[i * self.dim..(i + 1) * self.dim]
     }
 }
 
-impl Tensor3 {
+impl<S: LaneScalar> Tensor3<S> {
     pub fn zeros(dim: usize, grading: Grading) -> Self {
         Tensor3 {
-            data: vec![0.0; grading.packed_len(dim, 3)],
+            data: vec![S::splat(0.0); grading.packed_len(dim, 3)],
             dim,
             grading,
         }
@@ -914,7 +926,7 @@ impl Tensor3 {
 
     /// Constructs from the legacy dense row-major representation, retaining one canonical value
     /// for every permutation-equivalence class that `grading` keeps.
-    pub fn from_flat(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
+    pub fn from_flat(data: Vec<S>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
             dim * dim * dim,
@@ -936,7 +948,7 @@ impl Tensor3 {
     /// `self <- op(self, other)` entry by entry over the slots `result` retains, leaving `self`
     /// graded as `result` (see [`combine_packed`]). `result` must retain only slots both
     /// tensors hold.
-    pub fn combine_with(&mut self, other: &Self, result: Grading, op: impl Fn(f64, f64) -> f64) {
+    pub fn combine_with(&mut self, other: &Self, result: Grading, op: impl Fn(S, S) -> S) {
         // Two tensors of one grading are zipped whatever their lengths, as they always were (an
         // operand below this order carries an empty tensor).
         assert!(
@@ -956,7 +968,7 @@ impl Tensor3 {
         }
     }
 
-    pub fn from_packed(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
+    pub fn from_packed(data: Vec<S>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
             grading.packed_len(dim, 3),
@@ -969,16 +981,32 @@ impl Tensor3 {
         self.data.len()
     }
 
-    pub fn as_packed_slice(&self) -> &[f64] {
+    /// The coordinate dimension this tensor was built for (zero for the empty tensor a carrier
+    /// below this order holds).
+    pub fn dim(&self) -> usize {
+        self.dim
+    }
+
+    pub fn as_packed_slice(&self) -> &[S] {
         &self.data
     }
 
-    pub fn as_packed_mut_slice(&mut self) -> &mut [f64] {
+    pub fn as_packed_mut_slice(&mut self) -> &mut [S] {
         &mut self.data
     }
 
+    /// Every entry is finite, in every lane.
     pub fn is_finite(&self) -> bool {
-        self.data.iter().all(|x| x.is_finite())
+        self.data.iter().all(|x| x.is_finite().all())
+    }
+
+    /// The lanes in which every entry satisfies `holds`.
+    pub fn lanes_where(&self, holds: impl Fn(S) -> S::Mask) -> S::Mask {
+        self.data
+            .iter()
+            .fold(S::Mask::splat(true), |lanes, &entry| {
+                lanes.and(holds(entry))
+            })
     }
 
     pub fn grading(&self) -> Grading {
@@ -1015,25 +1043,25 @@ impl Tensor3 {
     }
 }
 
-impl Index<[usize; 3]> for Tensor3 {
-    type Output = f64;
+impl<S: LaneScalar> Index<[usize; 3]> for Tensor3<S> {
+    type Output = S;
 
-    fn index(&self, idx: [usize; 3]) -> &f64 {
+    fn index(&self, idx: [usize; 3]) -> &S {
         &self.data[self.offset(idx)]
     }
 }
 
-impl IndexMut<[usize; 3]> for Tensor3 {
-    fn index_mut(&mut self, idx: [usize; 3]) -> &mut f64 {
+impl<S: LaneScalar> IndexMut<[usize; 3]> for Tensor3<S> {
+    fn index_mut(&mut self, idx: [usize; 3]) -> &mut S {
         let offset = self.offset(idx);
         &mut self.data[offset]
     }
 }
 
-impl Tensor4 {
+impl<S: LaneScalar> Tensor4<S> {
     pub fn zeros(dim: usize, grading: Grading) -> Self {
         Tensor4 {
-            data: vec![0.0; grading.packed_len(dim, 4)],
+            data: vec![S::splat(0.0); grading.packed_len(dim, 4)],
             dim,
             grading,
         }
@@ -1041,7 +1069,7 @@ impl Tensor4 {
 
     /// Constructs from the legacy dense row-major representation, retaining one canonical value
     /// for every permutation-equivalence class that `grading` keeps.
-    pub fn from_flat(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
+    pub fn from_flat(data: Vec<S>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
             dim * dim * dim * dim,
@@ -1065,7 +1093,7 @@ impl Tensor4 {
     /// `self <- op(self, other)` entry by entry over the slots `result` retains, leaving `self`
     /// graded as `result` (see [`combine_packed`]). `result` must retain only slots both
     /// tensors hold.
-    pub fn combine_with(&mut self, other: &Self, result: Grading, op: impl Fn(f64, f64) -> f64) {
+    pub fn combine_with(&mut self, other: &Self, result: Grading, op: impl Fn(S, S) -> S) {
         // Two tensors of one grading are zipped whatever their lengths, as they always were (an
         // operand below this order carries an empty tensor).
         assert!(
@@ -1085,7 +1113,7 @@ impl Tensor4 {
         }
     }
 
-    pub fn from_packed(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
+    pub fn from_packed(data: Vec<S>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
             grading.packed_len(dim, 4),
@@ -1098,16 +1126,32 @@ impl Tensor4 {
         self.data.len()
     }
 
-    pub fn as_packed_slice(&self) -> &[f64] {
+    /// The coordinate dimension this tensor was built for (zero for the empty tensor a carrier
+    /// below this order holds).
+    pub fn dim(&self) -> usize {
+        self.dim
+    }
+
+    pub fn as_packed_slice(&self) -> &[S] {
         &self.data
     }
 
-    pub fn as_packed_mut_slice(&mut self) -> &mut [f64] {
+    pub fn as_packed_mut_slice(&mut self) -> &mut [S] {
         &mut self.data
     }
 
+    /// Every entry is finite, in every lane.
     pub fn is_finite(&self) -> bool {
-        self.data.iter().all(|x| x.is_finite())
+        self.data.iter().all(|x| x.is_finite().all())
+    }
+
+    /// The lanes in which every entry satisfies `holds`.
+    pub fn lanes_where(&self, holds: impl Fn(S) -> S::Mask) -> S::Mask {
+        self.data
+            .iter()
+            .fold(S::Mask::splat(true), |lanes, &entry| {
+                lanes.and(holds(entry))
+            })
     }
 
     pub fn grading(&self) -> Grading {
@@ -1210,16 +1254,16 @@ fn binomial(n: usize, k: usize) -> usize {
     }
 }
 
-impl Index<[usize; 4]> for Tensor4 {
-    type Output = f64;
+impl<S: LaneScalar> Index<[usize; 4]> for Tensor4<S> {
+    type Output = S;
 
-    fn index(&self, idx: [usize; 4]) -> &f64 {
+    fn index(&self, idx: [usize; 4]) -> &S {
         &self.data[self.offset(idx)]
     }
 }
 
-impl IndexMut<[usize; 4]> for Tensor4 {
-    fn index_mut(&mut self, idx: [usize; 4]) -> &mut f64 {
+impl<S: LaneScalar> IndexMut<[usize; 4]> for Tensor4<S> {
+    fn index_mut(&mut self, idx: [usize; 4]) -> &mut S {
         let offset = self.offset(idx);
         &mut self.data[offset]
     }
@@ -1438,7 +1482,7 @@ mod tests {
         //   + multiset_len(4,2)*multiset_len(2,1)
         // = 1*4 + 4*3 + 10*2 = 4 + 12 + 20 = 36, vs dense binomial(6+2,3) = 56.
         let grading = Grading::hessian(4);
-        assert_eq!(Tensor3::zeros(6, grading).packed_len(), 36);
+        assert_eq!(Tensor3::<f64>::zeros(6, grading).packed_len(), 36);
         assert!(36 < symmetric_len(6, 3));
     }
 
@@ -1458,7 +1502,7 @@ mod tests {
 
     #[test]
     fn graded_tensor3_panics_on_a_dropped_pure_theta_slot() {
-        let t = Tensor3::zeros(5, Grading::hessian(3));
+        let t = Tensor3::<f64>::zeros(5, Grading::hessian(3));
         let result = catch_unwind_silently(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]]));
         assert!(
             result.is_err(),
@@ -1475,7 +1519,7 @@ mod tests {
 
     #[test]
     fn retains_agrees_with_the_panic_boundary() {
-        let t = Tensor3::zeros(5, Grading::hessian(3));
+        let t = Tensor3::<f64>::zeros(5, Grading::hessian(3));
         assert!(!t.retains([0, 1, 2]), "theta-degree 3 > cap 2");
         assert!(t.retains([0, 1, 3]), "theta-degree 2 <= cap 2");
         assert!(t.retains([3, 4, 4]), "theta-degree 0 <= cap 2");
@@ -1560,7 +1604,7 @@ mod tests {
         //                        = 3 + 3*(10-3) = 3+21 = 24; times multiset_len(2,1)=2 -> 48
         // total = 52 + 48 = 100
         let grading = occasion_fixture_grading();
-        assert_eq!(Tensor3::zeros(10, grading).packed_len(), 100);
+        assert_eq!(Tensor3::<f64>::zeros(10, grading).packed_len(), 100);
     }
 
     #[test]
@@ -1598,7 +1642,7 @@ mod tests {
             !grading.retains_sorted(&[3, 5, 9]),
             "block 0 vs block 1: must be dropped"
         );
-        let t = Tensor3::zeros(dim, grading);
+        let t = Tensor3::<f64>::zeros(dim, grading);
         let result = catch_unwind_silently(std::panic::AssertUnwindSafe(|| t[[3, 5, 9]]));
         assert!(
             result.is_err(),

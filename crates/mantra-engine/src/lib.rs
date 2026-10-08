@@ -45,6 +45,7 @@ mod occasion_kernel_loops;
 pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
+mod one_compartment_lanes;
 pub mod output_trace;
 mod posterior_variance;
 mod record_data;
@@ -10811,10 +10812,9 @@ mod tests {
     #[test]
     fn a_lane_pass_returns_the_scalar_passes_rows_for_every_subject() {
         use crate::carrier::{CarrierChoice, SecondOrderPrediction};
+        use crate::one_compartment_lanes::{one_compartment_lane_eligible, LaneSeat};
         use crate::prepared::{PreparedPopulation, RecordKind};
-        use crate::second_order_pass::lanes::{
-            one_compartment_lane_eligible, one_compartment_lanes, LaneSeat,
-        };
+        use crate::second_order_pass::lanes::one_compartment_in_lanes;
         use crate::second_order_pass::{one_compartment, SecondOrderSeeding};
 
         let plan = load_model_package(include_bytes!(
@@ -11082,7 +11082,7 @@ mod tests {
                 ($($lanes:literal),*) => {$(
                     let laned: Vec<_> = seats
                         .chunks($lanes)
-                        .flat_map(|group| one_compartment_lanes::<$lanes>(&columns, group, seeding))
+                        .flat_map(|group| one_compartment_in_lanes::<$lanes>(&columns, group, seeding))
                         .collect();
                     // Control: a lane pass computed every subject it could. The stream that is
                     // an error and the one with a reset are the scalar pass's.
@@ -11097,6 +11097,93 @@ mod tests {
                             &shown(&laned.rows),
                             scalar,
                             "{name}: {seeding:?}, {} lanes",
+                            $lanes
+                        );
+                    }
+                )*};
+            }
+            at_lanes!(1, 2, 4, 8);
+        }
+
+        // The same subjects through the fourth-order pass, in the three ways the closures ask
+        // for it: to fourth order, to third order, and with a fixed-effect direction column.
+        let shown_higher =
+            |result: &Result<Vec<PredictionJointHigherOrderSensitivity>>| match result {
+                Err(error) => vec![format!("error: {error}")],
+                Ok(rows) => rows
+                    .iter()
+                    .map(|row| {
+                        let dual = &row.dual;
+                        let entries: Vec<u64> = std::iter::once(dual.value)
+                            .chain(dual.d1.iter().copied())
+                            .chain(dual.d2.as_flat_slice().iter().copied())
+                            .chain(dual.d3.as_packed_slice().iter().copied())
+                            .chain(dual.d4.as_packed_slice().iter().copied())
+                            .map(bits)
+                            .collect();
+                        format!(
+                            "{:?} order {} {:?} {:?} {entries:?}",
+                            row.prediction,
+                            dual.max_order,
+                            dual.d3.grading(),
+                            dual.d4.grading()
+                        )
+                    })
+                    .collect(),
+            };
+        let direction: Vec<f64> = (0..plan.fixed_parameter_ids.len())
+            .map(|i| 0.3 - 0.2 * i as f64)
+            .collect();
+        for (max_order, policy, direction) in [
+            (4, GradingPolicy::Hessian, None),
+            (4, GradingPolicy::Dense, None),
+            (3, GradingPolicy::Gradient, None),
+            (4, GradingPolicy::HessianVector, Some(direction.as_slice())),
+        ] {
+            let per_subject = |seat: &LaneSeat<'_>| {
+                simulate_subject_with_joint_derivatives_through_order_directed(
+                    seat.model,
+                    seat.subject,
+                    seat.eta,
+                    max_order,
+                    policy,
+                    direction,
+                    GenericOdeSolverPolicy::default(),
+                )
+            };
+            let scalar: Vec<Vec<String>> = seats
+                .iter()
+                .map(|seat| shown_higher(&per_subject(seat)))
+                .collect();
+            assert!(scalar[4][0].contains("infusion stop exceeds active rate"));
+            let distinct: BTreeSet<&Vec<String>> = scalar.iter().collect();
+            assert_eq!(distinct.len(), scalar.len());
+            macro_rules! at_lanes {
+                ($($lanes:literal),*) => {$(
+                    let laned: Vec<_> = seats
+                        .chunks($lanes)
+                        .flat_map(|group| {
+                            crate::one_compartment_lanes::higher_order::<$lanes>(
+                                &columns,
+                                group,
+                                max_order,
+                                policy,
+                                direction,
+                                per_subject,
+                            )
+                        })
+                        .collect();
+                    assert_eq!(
+                        laned.iter().map(|pass| pass.in_lane).collect::<Vec<_>>(),
+                        [true, true, true, true, false, false, true],
+                        "order {max_order}, {policy:?}, {} lanes",
+                        $lanes
+                    );
+                    for ((laned, scalar), (name, _)) in laned.iter().zip(&scalar).zip(&subjects) {
+                        assert_eq!(
+                            &shown_higher(&laned.rows),
+                            scalar,
+                            "{name}: order {max_order}, {policy:?}, {} lanes",
                             $lanes
                         );
                     }
