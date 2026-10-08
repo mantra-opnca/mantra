@@ -504,6 +504,107 @@ fn joint_second_order_in_lanes(
     }
 }
 
+/// Builds the lowered columns of `subjects`, the population of the region in force, so that a
+/// pass taken inside one subject's task can read them ([`conditional_nll_joint_derivatives_at`],
+/// [`conditional_nll_joint_gradient_hessians_at`]). A population-level batch builds them on its
+/// own; a caller that takes no such batch asks here. Returns whether there are columns to read.
+pub fn build_columns(subjects: &[SubjectEvents]) -> bool {
+    prepared::columns_in_force(subjects).is_some()
+}
+
+/// [`crate::conditional_nll_joint_derivatives`] of one subject under each of `seats`, a plan and
+/// the random effects the derivative is taken at, in that order and bit for bit, and how many
+/// of them a lane pass computed. The classes of a population mixture are taken this way: each
+/// class has its own plan and its own mode, and the subject's records are the same in all.
+///
+/// Up to `lanes` seats share one lane pass, in the calling task, as the points of
+/// [`conditional_nll_joint_gradient_hessians_at`] do, and under the same conditions; every seat
+/// is the per-subject function's unless a pass of the subject under every seat's plan would be
+/// in lanes and the plans' kernels have one lane form.
+pub fn conditional_nll_joint_derivatives_at(
+    subject: &SubjectEvents,
+    seats: &[(&ExecutableModelPlan, &[f64])],
+    max_order: u8,
+    policy: GradingPolicy,
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> (Vec<Result<HigherOrderDual>>, usize) {
+    let name = if max_order >= 4 {
+        "conditional_nll_joint_higher_order_derivatives"
+    } else {
+        "conditional_nll_joint_third_order_derivatives"
+    };
+    let single = |&(model, eta): &(&ExecutableModelPlan, &[f64])| {
+        crate::conditional_nll_joint_derivatives(
+            model,
+            subject,
+            eta,
+            max_order,
+            policy,
+            generic_ode_solver,
+        )
+    };
+    let form = |model: &ExecutableModelPlan| {
+        let pass = SubjectPass {
+            model,
+            subject,
+            eta: &[],
+        };
+        (reaches_the_kernel_pass(&pass, name) && ConditionalJoint::runs_on_the_model(model))
+            .then(|| lane_form_for(model, subject))
+            .flatten()
+    };
+    let columns = (LANE_COUNTS.contains(&lanes) && seats.len() > 1)
+        .then(|| prepared::columns_of(subject))
+        .flatten()
+        .filter(|_| {
+            let first = form(seats[0].0);
+            first.is_some() && seats.iter().all(|&(model, _)| form(model) == first)
+        });
+    let Some((columns, column)) = columns else {
+        return (seats.iter().map(single).collect(), 0);
+    };
+    let mut results = Vec::with_capacity(seats.len());
+    let mut in_lanes = 0;
+    for group in seats.chunks(lanes) {
+        if group.len() == 1 {
+            results.push(single(&group[0]));
+            continue;
+        }
+        let width = LANE_COUNTS
+            .into_iter()
+            .find(|&width| width >= group.len())
+            .expect("a group holds at most the widest lane count");
+        let seated: Vec<LaneSeat<'_>> = group
+            .iter()
+            .map(|&(model, eta)| LaneSeat {
+                model,
+                subject,
+                eta,
+                column,
+            })
+            .collect();
+        let per_subject = |seat: &LaneSeat<'_>| {
+            per_subject_pass(seat, max_order, policy, None, generic_ode_solver)
+        };
+        for (seat, pass) in seated.iter().zip(higher_order_in_lanes(
+            width,
+            &columns,
+            &seated,
+            max_order,
+            policy,
+            None,
+            &per_subject,
+        )) {
+            in_lanes += usize::from(pass.in_lane);
+            results.push(pass.rows.and_then(|rows| {
+                ConditionalJoint::new(seat.model)?.compose(seat.eta, max_order, &rows)
+            }));
+        }
+    }
+    (results, in_lanes)
+}
+
 /// `(nll, gradient, Hessian)` of the conditional objective, as
 /// [`crate::conditional_nll_joint_gradient_hessian`] returns it.
 pub type JointGradientHessian = (f64, Vec<f64>, Vec<Vec<f64>>);
@@ -1257,7 +1358,7 @@ mod tests {
     /// point's derivative is the per-subject function's, with the points in the lanes of one
     /// pass.
     #[test]
-    fn the_points_of_one_subject_share_a_lane_pass() {
+    fn one_subject_at_several_points_or_under_several_plans_shares_a_lane_pass() {
         let solver = GenericOdeSolverPolicy::default();
         let shown = |result: &Result<JointGradientHessian>| match result {
             Err(error) => format!("error: {error}"),
@@ -1357,6 +1458,69 @@ mod tests {
             })
             .unwrap();
             assert_eq!((shown(&one[0]), computed), (single[0].clone(), 0), "{name}");
+
+            // The same subject under several plans, as the classes of a mixture are: here the
+            // plans other subjects' covariates bind, each at its own point, to fourth order and
+            // to third. The fourth-order carrier has a lane form at every width.
+            // Each seat's plan also has residual parameters of its own, which the composition
+            // of a derivative reads from the seat's plan and not from the kernel pass.
+            let seat_plans: Vec<ExecutableModelPlan> = plans
+                .iter()
+                .cycle()
+                .skip(2)
+                .take(5)
+                .enumerate()
+                .map(|(seat, plan)| {
+                    let shifted: Vec<f64> = plan
+                        .residual_log_coordinates()
+                        .iter()
+                        .map(|coordinate| coordinate + 0.05 * seat as f64)
+                        .collect();
+                    plan.with_residual_log_coordinates(&shifted).unwrap()
+                })
+                .collect();
+            let seats: Vec<(&ExecutableModelPlan, &[f64])> = seat_plans
+                .iter()
+                .zip(&etas)
+                .map(|(plan, eta)| (plan, *eta))
+                .collect();
+            for (max_order, grading) in [(4, GradingPolicy::Hessian), (3, GradingPolicy::Gradient)]
+            {
+                let single: Vec<String> = seats
+                    .iter()
+                    .map(|&(plan, eta)| {
+                        crate::conditional_nll_joint_derivatives(
+                            plan, subject, eta, max_order, grading, solver,
+                        )
+                        .map_or_else(|error| format!("error: {error}"), |dual| shown_dual(&dual))
+                    })
+                    .collect();
+                let distinct: BTreeSet<&String> = single.iter().collect();
+                assert_eq!(distinct.len(), single.len(), "{name}");
+                assert!(!single[0].starts_with("error"), "{name}: {}", single[0]);
+                // Five seats are two pairs and one, a four and one, or one five.
+                for (lanes, expected) in [(2, 4), (4, 4), (8, 5), (1, 0)] {
+                    let (laned, computed) = prepared::region(&population.subjects, Some(1), || {
+                        assert!(build_columns(&population.subjects));
+                        conditional_nll_joint_derivatives_at(
+                            subject, &seats, max_order, grading, lanes, solver,
+                        )
+                    })
+                    .unwrap();
+                    assert_eq!(
+                        computed, expected,
+                        "{name}: order {max_order}, {lanes} lanes"
+                    );
+                    let laned: Vec<String> = laned
+                        .iter()
+                        .map(|result| match result {
+                            Ok(dual) => shown_dual(dual),
+                            Err(error) => format!("error: {error}"),
+                        })
+                        .collect();
+                    assert_eq!(laned, single, "{name}: order {max_order}, {lanes} lanes");
+                }
+            }
         }
     }
 

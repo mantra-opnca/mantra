@@ -179,6 +179,10 @@ struct SubjectMixtureClosure {
     /// (`SubjectLaplaceImplicitFunctionTheoremClosure::eta_theta_sensitivity`), previously discarded
     /// here.
     per_class_sensitivity: Vec<Vec<Vec<f64>>>,
+    /// The classes' joint passes offered to a lane pass and how many it computed (issue #17);
+    /// zero with no lanes asked for.
+    class_passes_offered: usize,
+    class_passes_in_lanes: usize,
 }
 
 /// Combines every class's own exact `theta`-gradient/Hessian for one subject via the
@@ -207,7 +211,17 @@ fn subject_mixture_closure(
     let mut converged = true;
     let mut damping = 0.0_f64;
 
-    for class in &mixture.classes {
+    // What a class brings to its closure: its plan, its mode and what warm-starts the closure
+    // from it.
+    struct ClassAtMode {
+        model: ExecutableModelPlan,
+        evaluation: mantra_engine::SubjectEvaluation,
+        warm_start: SubjectModeCache,
+        precomputed: OmegaPrecomputedDerivatives,
+    }
+    // (objective term, gradient, Hessian, mode sensitivity, converged, damping)
+    type ClassTerm = (f64, Vec<f64>, Vec<Vec<f64>>, Vec<Vec<f64>>, bool, f64);
+    let at_mode = |class: &mantra_model::MixtureClass| -> Result<ClassAtMode> {
         let class_model = bind_mixture_class(model, class)?;
         let seed = cache
             .and_then(|c| c.class(&class.id))
@@ -221,47 +235,52 @@ fn subject_mixture_closure(
             })?;
         let mut warm_start = SubjectModeCache::new();
         warm_start.record(subject.subject.clone(), evaluation.eta.clone());
-        let class_precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model)?;
-        // The class's term of the declared objective, its exact gradient and curvature, and its
-        // mode sensitivity: the one-node Laplace closure, or (issue #252) the adaptive grid's own
-        // closure through the node map. The finite-mixture algebra below is the same for both: it
-        // only needs a smooth per-class `nll_ik(theta)` with its first two derivatives.
-        let (
-            class_nll,
-            class_gradient_raw,
-            class_hessian_raw,
-            class_sensitivity,
-            closure_converged,
-            closure_damping,
-        ) = match marginal {
-            None => {
-                let closure =
-                    subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
-                        &class_model,
-                        subject,
-                        policy,
-                        &class_precomputed,
-                        Some(&warm_start),
-                    )?;
-                (
-                    evaluation.laplace_nll,
-                    closure.gradient,
-                    closure.hessian,
-                    closure.eta_theta_sensitivity,
-                    closure.converged,
-                    closure.eta_hessian_damping,
-                )
-            }
-            Some((grid, rule, factor)) => {
-                let closure = subject_agq_closure_cached(
-                    &class_model,
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model)?;
+        Ok(ClassAtMode {
+            model: class_model,
+            evaluation,
+            warm_start,
+            precomputed,
+        })
+    };
+    let laplace_term = |held: &ClassAtMode,
+                        closure: crate::SubjectLaplaceImplicitFunctionTheoremClosure|
+     -> ClassTerm {
+        (
+            held.evaluation.laplace_nll,
+            closure.gradient,
+            closure.hessian,
+            closure.eta_theta_sensitivity,
+            closure.converged,
+            closure.eta_hessian_damping,
+        )
+    };
+    // The class's term of the declared objective, its exact gradient and curvature, and its mode
+    // sensitivity: the one-node Laplace closure, or (issue #252) the adaptive grid's own closure
+    // through the node map. The finite-mixture algebra below is the same for both: it only needs
+    // a smooth per-class `nll_ik(theta)` with its first two derivatives.
+    let term = |held: &ClassAtMode| -> Result<ClassTerm> {
+        match marginal {
+            None => Ok(laplace_term(
+                held,
+                subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+                    &held.model,
                     subject,
                     policy,
-                    &class_precomputed,
+                    &held.precomputed,
+                    Some(&held.warm_start),
+                )?,
+            )),
+            Some((grid, rule, factor)) => {
+                let closure = subject_agq_closure_cached(
+                    &held.model,
+                    subject,
+                    policy,
+                    &held.precomputed,
                     grid,
                     rule,
                     factor,
-                    Some(&warm_start),
+                    Some(&held.warm_start),
                     with_hessian,
                 )?;
                 // A gradient-only call (`with_hessian == false`) evaluates the class's first-order
@@ -275,16 +294,109 @@ fn subject_mixture_closure(
                 } else {
                     Vec::new()
                 };
-                (
+                Ok((
                     closure.marginal_nll,
                     closure.gradient,
                     hessian,
                     closure.eta_theta_sensitivity,
                     closure.converged,
                     0.0,
-                )
+                ))
             }
+        }
+    };
+
+    // Each class in turn, or, with lanes asked for (issue #17), the Laplace closures of all the
+    // classes around one lane pass: a class's closure is its mode, one joint pass there and an
+    // assembly, and the passes of a subject's classes differ in their plans and their modes and
+    // not in the subject's records. Each class computes what it computes either way. A failure is
+    // the first failing class's, at its own first failing part, as it is in turn: a later
+    // class's work cannot change an earlier class's.
+    let lanes = mantra_engine::lane_passes::requested(policy)?;
+    let (mut class_passes_offered, mut class_passes_in_lanes) = (0usize, 0usize);
+    let classes: Vec<(ClassAtMode, ClassTerm)> = if lanes > 1 && marginal.is_none() {
+        use crate::population_conditional_nll_closure::{
+            laplace_at_mode, laplace_closure_at_mode, laplace_joint_pass,
         };
+        use crate::subject_axis::AtJointPass;
+        let held: Vec<Result<ClassAtMode>> = mixture.classes.iter().map(at_mode).collect();
+        let at_modes: Vec<Option<Result<_>>> = held
+            .iter()
+            .map(|held| {
+                let held = held.as_ref().ok()?;
+                Some(laplace_at_mode(
+                    &held.model,
+                    subject,
+                    policy,
+                    &held.precomputed,
+                    Some(&held.warm_start),
+                ))
+            })
+            .collect();
+        let reached: Vec<usize> = (0..at_modes.len())
+            .filter(|&at| matches!(at_modes[at], Some(Ok(_))))
+            .collect();
+        let seats: Vec<(&ExecutableModelPlan, &[f64])> = reached
+            .iter()
+            .map(|&at| match &at_modes[at] {
+                Some(Ok(at_mode)) => (at_mode.plan(), at_mode.eta()),
+                _ => unreachable!("only the classes that reached their pass are seated"),
+            })
+            .collect();
+        let pass = laplace_joint_pass(model, policy);
+        let (derivatives, in_lanes) =
+            mantra_engine::lane_passes::conditional_nll_joint_derivatives_at(
+                subject,
+                &seats,
+                pass.max_order,
+                pass.grading,
+                lanes,
+                policy.generic_ode_solver,
+            );
+        class_passes_offered = seats.len();
+        class_passes_in_lanes = in_lanes;
+        let mut derivatives = derivatives.into_iter();
+        let terms: Vec<Result<ClassTerm>> = held
+            .iter()
+            .zip(&at_modes)
+            .map(|(held, at_mode)| {
+                let held = held.as_ref().map_err(Clone::clone)?;
+                let at_mode = at_mode
+                    .as_ref()
+                    .expect("a class with a mode has a closure up to it")
+                    .as_ref()
+                    .map_err(Clone::clone)?;
+                let higher = derivatives.next().expect("one derivative per seat")?;
+                let closure = laplace_closure_at_mode(at_mode, policy, &held.precomputed, &higher)?;
+                Ok(laplace_term(held, closure))
+            })
+            .collect();
+        drop(at_modes);
+        let mut classes = Vec::with_capacity(held.len());
+        for (held, term) in held.into_iter().zip(terms) {
+            classes.push((held?, term?));
+        }
+        classes
+    } else {
+        let mut terms = Vec::with_capacity(mixture.classes.len());
+        for class in &mixture.classes {
+            let held = at_mode(class)?;
+            let term = term(&held)?;
+            terms.push((held, term));
+        }
+        terms
+    };
+
+    for (class, (held, term)) in mixture.classes.iter().zip(classes) {
+        let evaluation = held.evaluation;
+        let (
+            class_nll,
+            class_gradient_raw,
+            class_hessian_raw,
+            class_sensitivity,
+            closure_converged,
+            closure_damping,
+        ) = term;
         if class_gradient_raw.len() != theta_dim {
             return Err(MantraError::Numerical(format!(
                 "mixture class {} produced a theta gradient of dimension {}, expected {theta_dim}",
@@ -382,6 +494,8 @@ fn subject_mixture_closure(
         weight_theta_cross,
         per_class_eta_hat,
         per_class_sensitivity,
+        class_passes_offered,
+        class_passes_in_lanes,
     })
 }
 
@@ -485,7 +599,13 @@ fn population_mixture_closure_cached(
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
+    // A subject's classes share a lane pass inside its task, which reads the population's
+    // lowered columns (issue #17).
+    let lanes = mantra_engine::lane_passes::requested(policy)?;
     let evaluate_all = || -> Vec<(SubjectId, Result<SubjectMixtureClosure>)> {
+        if lanes > 1 {
+            mantra_engine::lane_passes::build_columns(&population.subjects);
+        }
         mantra_exec::map(
             mantra_exec::Axis::Subject,
             &population.subjects,
@@ -506,7 +626,20 @@ fn population_mixture_closure_cached(
         .into_iter()
         .map(|(id, result)| result.map(|closure| (id, closure)))
         .collect::<Result<Vec<_>>>()?;
+    count_class_passes(results.iter().map(|(_, closure)| closure));
     assemble_population_mixture_closure(model, mixture, population, &names, theta_dim, results)
+}
+
+/// Adds the classes' joint passes of `closures` to the caller's count of passes offered to lanes
+/// and taken in them.
+fn count_class_passes<'a>(closures: impl Iterator<Item = &'a SubjectMixtureClosure>) {
+    let (offered, in_lanes) = closures.fold((0, 0), |(offered, in_lanes), closure| {
+        (
+            offered + closure.class_passes_offered,
+            in_lanes + closure.class_passes_in_lanes,
+        )
+    });
+    mantra_engine::eval_counts::bump_lane_passes(offered, in_lanes);
 }
 
 /// Chains natural-weight (`w_k`) derivatives of the marginal NLL through the additive-log-ratio
@@ -925,7 +1058,13 @@ fn population_mixture_closure_batched_cached(
             work.push((p_idx, s_idx));
         }
     }
+    let lanes = mantra_engine::lane_passes::requested(policy)?;
     let evaluate_all = || -> Vec<(usize, SubjectId, Result<SubjectMixtureClosure>)> {
+        if lanes > 1 {
+            for population in populations {
+                mantra_engine::lane_passes::build_columns(&population.subjects);
+            }
+        }
         mantra_exec::map(mantra_exec::Axis::Subject, &work, |&(p_idx, s_idx)| {
             let subject = &populations[p_idx].subjects[s_idx];
             let closure = subject_mixture_closure(
@@ -956,6 +1095,7 @@ fn population_mixture_closure_batched_cached(
                 .into_iter()
                 .map(|(id, result)| result.map(|closure| (id, closure)))
                 .collect::<Result<Vec<_>>>()?;
+            count_class_passes(results.iter().map(|(_, closure)| closure));
             assemble_population_mixture_closure(
                 model, mixture, population, &names, theta_dim, results,
             )

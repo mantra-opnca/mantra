@@ -7,6 +7,7 @@ use mantra_engine::eval_counts;
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure_subject_level_cached as closure;
 use mantra_information::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached as mixture_closure,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, LogDetHessianModel, RuntimePolicy};
 
@@ -451,4 +452,93 @@ fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
     assert!(run_quadrature(&plan, &population, &exact, 2, true)
         .0
         .starts_with("error"));
+}
+
+/// Issue #17: a population mixture's closure takes one joint pass per class at that class's
+/// mode, and with lanes asked for a subject's classes share a lane pass: each class has its own
+/// plan and its own mode, and the subject's records are the same in every lane.
+#[test]
+fn the_mixture_closure_is_the_same_bits_with_its_classes_in_lanes() {
+    // The checked-in events hold two subjects; six dose levels of them make twelve.
+    let mut document = load_event_document(include_bytes!(
+        "../../../fixtures/one_compartment_oral.events.json"
+    ))
+    .unwrap()
+    .document;
+    let once = std::mem::take(&mut document.records);
+    for copy in 0..6 {
+        for record in &once {
+            let mut record = record.clone();
+            record.subject = mantra_types::SubjectId(format!("{}-{copy}", record.subject.0));
+            record.source_row = document.records.len();
+            if let mantra_data::EventKind::Dose {
+                amount: Some(amount),
+                ..
+            } = &mut record.event
+            {
+                *amount *= 1.0 + 0.15 * copy as f64;
+            }
+            document.records.push(record);
+        }
+    }
+    let population = compile_event_document(&document).unwrap();
+    let subjects = population.subjects.len() as u64;
+    assert_eq!(subjects, 12);
+
+    for (name, model) in [
+        (
+            "fixed weights",
+            &include_bytes!(
+                "../../../validation/population_mixture/fixtures/two_class_recovery.model.json"
+            )[..],
+        ),
+        (
+            "fitted weights",
+            &include_bytes!(
+                "../../../validation/population_mixture/fixtures/two_class_recovery_fit_weights.model.json"
+            )[..],
+        ),
+    ] {
+        let plan = load_model_package(model).unwrap().package.compile().unwrap();
+        let classes = plan.population_mixture.as_ref().unwrap().classes.len() as u64;
+        assert_eq!(classes, 2, "{name}");
+        let run = |policy: &RuntimePolicy| {
+            eval_counts::reset();
+            let shown = match mixture_closure(&plan, &population, policy, None) {
+                Ok(closure) => format!("{closure:?}"),
+                Err(error) => format!("error: {error}"),
+            };
+            let counts = eval_counts::take_delta();
+            (
+                shown,
+                counts.passes_offered_to_lanes,
+                counts.passes_in_lanes,
+            )
+        };
+        let per_subject = run(&RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        });
+        assert_eq!((per_subject.1, per_subject.2), (0, 0), "{name}");
+        // Control: a closure, whose classes' contributions differ, so a class given the other's
+        // derivative would show.
+        assert!(!per_subject.0.starts_with("error"), "{name}: {}", per_subject.0);
+        for threads in [1, 4] {
+            for lanes in [2, 4, 8] {
+                let (laned, offered, in_lanes) = run(&RuntimePolicy {
+                    num_threads: Some(threads),
+                    lanes: Some(lanes),
+                    ..RuntimePolicy::default()
+                });
+                assert_eq!(laned, per_subject.0, "{name}: {lanes} lanes, {threads} threads");
+                // Every subject's two classes are one lane pass of two, whatever is asked: the
+                // classes are taken inside the subject's task.
+                assert_eq!(
+                    (offered, in_lanes),
+                    (subjects * classes, subjects * classes),
+                    "{name}: {lanes} lanes, {threads} threads"
+                );
+            }
+        }
+    }
 }

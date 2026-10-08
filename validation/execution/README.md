@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `a9c75368cd`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `4de4b82967`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -2151,6 +2151,15 @@ composed by the source the per-node function composes with. A gradient's node pa
 order and are per node as before, and so is the centre of an odd grid, whose blocks are the
 mode's.
 
+**The classes of a mixture are lanes of one subject as well.** A population mixture's closure
+takes, for every subject, the Laplace closure of each class: the class's plan, its mode, one
+joint pass there, its assembly. With lanes asked for a subject's classes are taken around one
+lane pass inside the subject's task (`lane_passes::conditional_nll_joint_derivatives_at`):
+every class's mode first, then the fourth-order passes of the classes together, each class
+under its own plan at its own mode, then each class's assembly. A failure is the first failing
+class's, at its own first failing part, as it is in turn. The quadrature closure of a mixture
+keeps its classes in turn; inside each class its nodes are in lanes as above.
+
 The table of what the per-subject function computes instead has one row from this closure: a
 plan that reads a residual parameter structurally (a `sigma` leaf, issue #97) takes its kernel
 pass on a shadow plan built for that call, and stays per subject.
@@ -2163,41 +2172,45 @@ pass on a shadow plan built for that call, and stays per subject.
 | A subject that cannot be evaluated fails the closure the same way with lanes, aborting or captured, and so does a population in which every subject fails | `mantra-information`: `a_failing_subject_fails_the_same_way_with_lanes` | the failing subject is shown not to be offered to lanes |
 | A lane pass carries the most lanes that leave every thread a task: the count for thirteen cases of lanes asked, passes sharing a record count, passes on their own and threads; and eight subjects of one record count asked for eight lanes are one lane pass on one thread, four of two lanes on four and a pass each on eight, with the same rows each time | `mantra-engine`: `a_lane_pass_carries_no_more_lanes_than_leave_every_thread_a_task` | with the rule removed the test fails, and so does the failing-subject test above, which expects two passes offered on four threads to be taken one each |
 | A lane request arranges the parts around a batch only where a pass would be in lanes: on one thread the order the parts ran in is every first part then every last for a one-compartment population, and each subject's parts in turn for a plan whose pass has no lane form and for either with no lanes asked; eight subjects on eight threads run in turn under a request for eight lanes | `mantra-information`: `a_lane_request_that_reaches_no_pass_runs_each_subject_in_turn` | the test failed as first written, against a decision that sent a population with nothing to share around a batch; with the decision always refusing, this test and the three count tests fail |
-| One subject at seven random effects, as the points of a grid: each point's second-order derivative is the per-subject function's, with the points in the lanes of one pass, under the one-compartment kernel, a covariate-bound plan and the two-compartment kernel | `mantra-engine`: `the_points_of_one_subject_share_a_lane_pass` | the count of points a lane pass computed is asserted (six of seven at two lanes, all seven at four and at eight, none for the three-compartment pass, which has no lane carrier, and none with no columns, one lane or one point); a point composed at its group's first point fails |
+| One subject at seven random effects, as the points of a grid: each point's second-order derivative is the per-subject function's, with the points in the lanes of one pass, under the one-compartment kernel, a covariate-bound plan and the two-compartment kernel | `mantra-engine`: `one_subject_at_several_points_or_under_several_plans_shares_a_lane_pass` | the count of points a lane pass computed is asserted (six of seven at two lanes, all seven at four and at eight, none for the three-compartment pass, which has no lane carrier, and none with no columns, one lane or one point); a point composed at its group's first point fails |
+| One subject under five plans that differ in their covariates and their residual parameters, each at its own random effects, as the classes of a mixture are: each derivative, to fourth order and to third, is the per-subject function's | the same test | four of five in lanes at two lanes and at four, five at eight; a seat composed under its group's first plan fails, which it did not while the plans shared their residual parameters |
+| A mixture's closure is the same bits with every subject's two classes in one lane pass, at 2, 4 and 8 lanes and 1 and 4 threads, with fixed and with fitted class weights (twelve subjects) | `mantra-information`: `the_mixture_closure_is_the_same_bits_with_its_classes_in_lanes` | every class pass is asserted to be in lanes; the classes given each other's derivatives fail |
 | The adaptive Gauss-Hermite closure, gradient and observed Hessian, is the same bits at 2 and 8 lanes and 1 and 4 threads: eight subjects, the same eight held in reverse order, 60 with a covariate each, a plan with an `omega` read, and a population with a subject that cannot be evaluated, aborting and captured | `mantra-information`: `the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes` | the passes offered and taken in lanes are asserted, mode passes and node passes (26 of a subject's 27 nodes offered, 24 taken at two lanes: the node beside the centre and the last one are groups of one); the population held in reverse must give the closure of the one held in order, and a version that gave each id the result at its position in the population fails there; a group's nodes given each other's blocks, and blocks assembled at the group's first node, fail |
 | A fit with lanes is the fit without, in everything it writes but its record of lane use, under the exact and the adaptive curvature; a fit that takes no closure reports that it offered no pass; a fit that asks for none writes nothing about lanes | `mantra-fit`: `a_fit_with_lanes_is_the_fit_without_and_reports_its_lane_use` | the record is asserted (every closure offers every subject, all in lanes); a count of 3 is refused by both optimizers |
 
 <!-- generated:lane-fits:begin -->
-`mantra fit` of a dirty working tree on `a9c75368cd`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
+`mantra fit` of a dirty working tree on `4de4b82967`, 14 logical cores: the fit with no lanes asked for and with `--lanes` 2, 4 and 8, interleaved within a repetition, each cell the median wall time of the release CLI (raw samples in the report). `Passes in lanes` is the fit's own record: the per-subject kernel passes its iterations offered to lane passes and how many a lane pass computed (one number where it is the same at every lane count, else one per lane count). `Output` compares everything the fit writes except that record.
 
 | Fit | Bound per subject | Threads | Passes in lanes | No lanes (s) | 2 lanes (s) | Against no lanes | 4 lanes (s) | Against no lanes | 8 lanes (s) | Against no lanes | Output |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.090 | 0.086 | 1.05x | 0.083 | 1.09x | 0.081 | 1.10x | identical |
-| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.043 | 0.045 | 0.95x | 0.045 | 0.96x | 0.044 | 0.96x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.103 | 0.097 | 1.06x | 0.095 | 1.08x | 0.094 | 1.09x | identical |
-| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.048 | 0.050 | 0.96x | 0.050 | 0.96x | 0.050 | 0.97x | identical |
-| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.245 | 0.245 | 1.00x | 0.245 | 1.00x | 0.246 | 1.00x | identical |
-| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.089 | 0.090 | 0.99x | 0.089 | 1.00x | 0.091 | 0.98x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.245 | 0.246 | 1.00x | 0.244 | 1.01x | 0.245 | 1.00x | identical |
-| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.080 | 0.079 | 1.00x | 0.079 | 1.01x | 0.079 | 1.01x | identical |
-| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.040 | 1.06x | 0.039 | 1.09x | 0.039 | 1.11x | identical |
-| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.025 | 0.026 | 0.99x | 0.026 | 0.99x | 0.026 | 0.99x | identical |
-| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.116 | 0.105 | 1.10x | 0.102 | 1.14x | 0.099 | 1.17x | identical |
-| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.040 | 0.042 | 0.96x | 0.043 | 0.93x | 0.043 | 0.94x | identical |
-| fit, two compartments, 16 subjects | nothing | 1 | 128 of 128 | 0.405 | 0.300 | 1.35x | 0.250 | 1.62x | 0.226 | 1.79x | identical |
-| fit, two compartments, 16 subjects | nothing | 8 | 128 of 128 | 0.110 | 0.095 | 1.16x | 0.095 | 1.15x | 0.094 | 1.17x | identical |
-| fit, three compartments, 16 subjects | nothing | 1 | 144 of 144 | 1.957 | 1.412 | 1.39x | 1.168 | 1.68x | 1.056 | 1.85x | identical |
-| fit, three compartments, 16 subjects | nothing | 8 | 144 of 144 | 0.332 | 0.252 | 1.31x | 0.253 | 1.31x | 0.253 | 1.31x | identical |
-| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.230 | 4.412 | 1.41x | 3.854 | 1.62x | 3.690 | 1.69x | identical |
-| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.050 | 0.834 | 1.26x | 0.711 | 1.48x | 0.684 | 1.53x | identical |
-| fit, pooled design, 300 subjects | nothing | 1 | 1,200 of 1,200 | 2.681 | 1.965 | 1.36x | 1.748 | 1.53x | 1.669 | 1.61x | identical |
-| fit, pooled design, 300 subjects | nothing | 8 | 1,200 of 1,200 | 0.512 | 0.421 | 1.22x | 0.376 | 1.36x | 0.365 | 1.40x | identical |
-| fit, pooled design, 1,000 subjects | nothing | 1 | 4,000 of 4,000 | 8.897 | 6.506 | 1.37x | 5.749 | 1.55x | 5.496 | 1.62x | identical |
-| fit, pooled design, 1,000 subjects | nothing | 8 | 4,000 of 4,000 | 1.643 | 1.361 | 1.21x | 1.186 | 1.39x | 1.129 | 1.46x | identical |
-| fit by adaptive quadrature (3 nodes), no covariate, 300 subjects | nothing | 1 | 30,000 / 32,400 / 32,400 of 32,400 | 4.950 | 3.971 | 1.25x | 3.830 | 1.29x | 3.750 | 1.32x | identical |
-| fit by adaptive quadrature (3 nodes), no covariate, 300 subjects | nothing | 8 | 30,000 / 32,400 / 32,400 of 32,400 | 0.811 | 0.691 | 1.17x | 0.664 | 1.22x | 0.663 | 1.22x | identical |
-| fit by adaptive quadrature (2 nodes), two compartments, 16 subjects | nothing | 1 | 576 of 576 | 0.229 | 0.174 | 1.31x | 0.152 | 1.51x | 0.140 | 1.64x | identical |
-| fit by adaptive quadrature (2 nodes), two compartments, 16 subjects | nothing | 8 | 576 of 576 | 0.058 | 0.049 | 1.17x | 0.050 | 1.15x | 0.050 | 1.15x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 720 of 720 | 0.089 | 0.085 | 1.04x | 0.083 | 1.07x | 0.082 | 1.08x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 720 of 720 | 0.043 | 0.044 | 0.98x | 0.044 | 0.98x | 0.044 | 0.99x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 840 of 840 | 0.101 | 0.097 | 1.05x | 0.094 | 1.08x | 0.094 | 1.08x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 840 of 840 | 0.048 | 0.050 | 0.96x | 0.049 | 0.97x | 0.050 | 0.96x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0 of 1,440 | 0.245 | 0.247 | 0.99x | 0.247 | 0.99x | 0.245 | 1.00x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0 of 1,440 | 0.090 | 0.090 | 1.00x | 0.089 | 1.01x | 0.090 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0 of 900 | 0.244 | 0.244 | 1.00x | 0.243 | 1.00x | 0.242 | 1.01x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0 of 900 | 0.079 | 0.079 | 1.00x | 0.079 | 1.00x | 0.080 | 0.99x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 64 of 64 | 0.043 | 0.040 | 1.06x | 0.039 | 1.09x | 0.038 | 1.11x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0 of 64 | 0.025 | 0.025 | 1.00x | 0.025 | 1.00x | 0.025 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 336 of 336 | 0.116 | 0.107 | 1.08x | 0.101 | 1.15x | 0.099 | 1.17x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 336 of 336 | 0.041 | 0.042 | 0.97x | 0.043 | 0.95x | 0.043 | 0.94x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 128 of 128 | 0.409 | 0.300 | 1.36x | 0.250 | 1.63x | 0.228 | 1.79x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 128 of 128 | 0.109 | 0.094 | 1.16x | 0.094 | 1.16x | 0.094 | 1.16x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 144 of 144 | 1.957 | 1.411 | 1.39x | 1.165 | 1.68x | 1.054 | 1.86x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 144 of 144 | 0.333 | 0.253 | 1.32x | 0.251 | 1.32x | 0.254 | 1.31x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 3,000 of 3,000 | 6.171 | 4.432 | 1.39x | 3.820 | 1.62x | 3.683 | 1.68x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 3,000 of 3,000 | 1.063 | 0.826 | 1.29x | 0.717 | 1.48x | 0.688 | 1.55x | identical |
+| fit, pooled design, 300 subjects | nothing | 1 | 1,200 of 1,200 | 2.678 | 1.970 | 1.36x | 1.731 | 1.55x | 1.677 | 1.60x | identical |
+| fit, pooled design, 300 subjects | nothing | 8 | 1,200 of 1,200 | 0.510 | 0.423 | 1.21x | 0.375 | 1.36x | 0.363 | 1.40x | identical |
+| fit, pooled design, 1,000 subjects | nothing | 1 | 4,000 of 4,000 | 8.878 | 6.538 | 1.36x | 5.717 | 1.55x | 5.461 | 1.63x | identical |
+| fit, pooled design, 1,000 subjects | nothing | 8 | 4,000 of 4,000 | 1.622 | 1.357 | 1.20x | 1.190 | 1.36x | 1.126 | 1.44x | identical |
+| fit by adaptive quadrature (3 nodes), no covariate, 300 subjects | nothing | 1 | 30,000 / 32,400 / 32,400 of 32,400 | 4.946 | 3.970 | 1.25x | 3.825 | 1.29x | 3.753 | 1.32x | identical |
+| fit by adaptive quadrature (3 nodes), no covariate, 300 subjects | nothing | 8 | 30,000 / 32,400 / 32,400 of 32,400 | 0.802 | 0.681 | 1.18x | 0.655 | 1.22x | 0.661 | 1.21x | identical |
+| fit by adaptive quadrature (2 nodes), two compartments, 16 subjects | nothing | 1 | 576 of 576 | 0.229 | 0.173 | 1.33x | 0.150 | 1.53x | 0.141 | 1.63x | identical |
+| fit by adaptive quadrature (2 nodes), two compartments, 16 subjects | nothing | 8 | 576 of 576 | 0.057 | 0.050 | 1.13x | 0.049 | 1.16x | 0.049 | 1.16x | identical |
+| fit, two-class mixture, 80 subjects (two subjects at 40 dose levels) | nothing | 1 | 16,320 of 16,320 | 9.285 | 8.517 | 1.09x | 8.501 | 1.09x | 8.545 | 1.09x | identical |
+| fit, two-class mixture, 80 subjects (two subjects at 40 dose levels) | nothing | 8 | 16,320 of 16,320 | 1.402 | 1.281 | 1.09x | 1.293 | 1.08x | 1.288 | 1.09x | identical |
 <!-- generated:lane-fits:end -->
 
 ![Fits with their kernel passes in lanes against the same fits without](assets/execution_lane_fits.svg)
@@ -2207,17 +2220,17 @@ The bar set at gate G0 for making a lane kernel the default is 1.25x at one thre
 
 | Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 13 | 6 | 1.00x | 1.41x | 0.95x | 1 |
-| 4 | 13 | 7 | 1.00x | 1.68x | 0.93x | 1 |
-| 8 | 13 | 7 | 1.00x | 1.85x | 0.94x | 1 |
+| 2 | 14 | 6 | 0.99x | 1.39x | 0.96x | 0 |
+| 4 | 14 | 7 | 0.99x | 1.68x | 0.95x | 0 |
+| 8 | 14 | 7 | 1.00x | 1.86x | 0.94x | 1 |
 
-The 21 rows whose passes a lane pass computed:
+The 23 rows whose passes a lane pass computed:
 
 | Lanes | Fits at one thread | At or above 1.25x | Lowest at one thread | Highest at one thread | Lowest at any thread count | Rows below 0.95x |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 11 | 6 | 1.05x | 1.41x | 0.95x | 1 |
-| 4 | 11 | 7 | 1.08x | 1.68x | 0.93x | 1 |
-| 8 | 11 | 7 | 1.09x | 1.85x | 0.94x | 1 |
+| 2 | 12 | 6 | 1.04x | 1.39x | 0.96x | 0 |
+| 4 | 12 | 7 | 1.07x | 1.68x | 0.95x | 0 |
+| 8 | 12 | 7 | 1.08x | 1.86x | 0.94x | 1 |
 <!-- generated:lane-fits-bar:end -->
 
 <!-- generated:lane-fits-sweep:begin -->
@@ -2225,100 +2238,106 @@ The same measurement over populations cut or copied to size: the first subjects 
 
 | Population | Subjects | Records per subject | Threads | Passes in lanes | No lanes (s) | 2 lanes | 4 lanes | 8 lanes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| the 300-subject study, first subjects | 25 | 200 | 1 | 100 of 100 | 0.279 | 1.29x | 1.40x | 1.42x |
-| the 300-subject study, first subjects | 25 | 200 | 8 | 100 of 100 | 0.074 | 1.13x | 1.13x | 1.13x |
-| the 300-subject study, first subjects | 25 | 200 | 14 | 0 of 100 | 0.073 | 1.03x | 1.02x | 0.99x |
-| the 300-subject study, first subjects | 50 | 200 | 1 | 200 of 200 | 0.545 | 1.31x | 1.44x | 1.47x |
-| the 300-subject study, first subjects | 50 | 200 | 8 | 200 of 200 | 0.120 | 1.14x | 1.22x | 1.22x |
-| the 300-subject study, first subjects | 50 | 200 | 14 | 200 of 200 | 0.110 | 1.10x | 1.10x | 1.11x |
-| the 300-subject study, first subjects | 100 | 194 | 1 | 400 of 400 | 0.999 | 1.33x | 1.48x | 1.52x |
-| the 300-subject study, first subjects | 100 | 194 | 8 | 400 of 400 | 0.202 | 1.17x | 1.29x | 1.27x |
-| the 300-subject study, first subjects | 100 | 194 | 14 | 400 of 400 | 0.176 | 1.16x | 1.22x | 1.20x |
-| the 300-subject study, first subjects | 200 | 190 | 1 | 800 of 800 | 1.863 | 1.35x | 1.53x | 1.58x |
-| the 300-subject study, first subjects | 200 | 190 | 8 | 800 of 800 | 0.351 | 1.19x | 1.31x | 1.34x |
-| the 300-subject study, first subjects | 200 | 190 | 14 | 800 of 800 | 0.322 | 1.24x | 1.34x | 1.38x |
-| the 300-subject study, first subjects | 300 | 188 | 1 | 1,200 of 1,200 | 2.682 | 1.37x | 1.55x | 1.61x |
-| the 300-subject study, first subjects | 300 | 188 | 8 | 1,200 of 1,200 | 0.487 | 1.15x | 1.32x | 1.36x |
-| the 300-subject study, first subjects | 300 | 188 | 14 | 1,200 of 1,200 | 0.407 | 1.14x | 1.27x | 1.30x |
-| the 48-subject population, copies | 48 | 14 | 1 | 336 of 336 | 0.117 | 1.10x | 1.14x | 1.16x |
-| the 48-subject population, copies | 48 | 14 | 8 | 336 of 336 | 0.041 | 0.97x | 0.94x | 0.94x |
-| the 48-subject population, copies | 48 | 14 | 14 | 336 of 336 | 0.049 | 0.93x | 0.93x | 0.96x |
-| the 48-subject population, copies | 96 | 14 | 1 | 672 of 672 | 0.223 | 1.10x | 1.14x | 1.17x |
-| the 48-subject population, copies | 96 | 14 | 8 | 672 of 672 | 0.061 | 1.00x | 1.00x | 0.96x |
-| the 48-subject population, copies | 96 | 14 | 14 | 672 of 672 | 0.063 | 0.94x | 0.93x | 0.94x |
-| the 48-subject population, copies | 192 | 14 | 1 | 1,344 of 1,344 | 0.430 | 1.09x | 1.14x | 1.17x |
-| the 48-subject population, copies | 192 | 14 | 8 | 1,344 of 1,344 | 0.098 | 1.00x | 1.03x | 1.04x |
-| the 48-subject population, copies | 192 | 14 | 14 | 1,344 of 1,344 | 0.093 | 0.94x | 0.96x | 0.95x |
-| the 48-subject population, copies | 384 | 14 | 1 | 2,688 of 2,688 | 0.866 | 1.09x | 1.14x | 1.17x |
-| the 48-subject population, copies | 384 | 14 | 8 | 2,688 of 2,688 | 0.184 | 1.01x | 1.04x | 1.06x |
-| the 48-subject population, copies | 384 | 14 | 14 | 2,688 of 2,688 | 0.162 | 0.98x | 1.00x | 1.00x |
-| the 48-subject population, copies | 576 | 14 | 1 | 4,032 of 4,032 | 1.289 | 1.10x | 1.14x | 1.17x |
-| the 48-subject population, copies | 576 | 14 | 8 | 4,032 of 4,032 | 0.262 | 1.02x | 1.05x | 1.07x |
-| the 48-subject population, copies | 576 | 14 | 14 | 4,032 of 4,032 | 0.228 | 0.99x | 1.02x | 1.03x |
-| the 60-subject covariate population, copies | 60 | 10 | 1 | 420 of 420 | 0.061 | 1.06x | 1.08x | 1.09x |
-| the 60-subject covariate population, copies | 60 | 10 | 8 | 420 of 420 | 0.033 | 0.95x | 0.97x | 0.97x |
-| the 60-subject covariate population, copies | 60 | 10 | 14 | 420 of 420 | 0.046 | 0.96x | 0.96x | 0.98x |
-| the 60-subject covariate population, copies | 240 | 10 | 1 | 1,680 of 1,680 | 0.205 | 1.06x | 1.09x | 1.10x |
-| the 60-subject covariate population, copies | 240 | 10 | 8 | 1,680 of 1,680 | 0.066 | 0.97x | 0.99x | 0.98x |
-| the 60-subject covariate population, copies | 240 | 10 | 14 | 1,680 of 1,680 | 0.072 | 0.93x | 0.94x | 0.92x |
-| the 60-subject covariate population, copies | 720 | 10 | 1 | 5,040 of 5,040 | 0.600 | 1.05x | 1.08x | 1.11x |
-| the 60-subject covariate population, copies | 720 | 10 | 8 | 5,040 of 5,040 | 0.166 | 1.00x | 1.02x | 1.02x |
-| the 60-subject covariate population, copies | 720 | 10 | 14 | 5,040 of 5,040 | 0.159 | 0.95x | 0.99x | 0.99x |
+| the 300-subject study, first subjects | 25 | 200 | 1 | 100 of 100 | 0.277 | 1.29x | 1.41x | 1.40x |
+| the 300-subject study, first subjects | 25 | 200 | 8 | 100 of 100 | 0.074 | 1.12x | 1.13x | 1.14x |
+| the 300-subject study, first subjects | 25 | 200 | 14 | 0 of 100 | 0.073 | 1.01x | 1.03x | 1.02x |
+| the 300-subject study, first subjects | 50 | 200 | 1 | 200 of 200 | 0.543 | 1.30x | 1.44x | 1.47x |
+| the 300-subject study, first subjects | 50 | 200 | 8 | 200 of 200 | 0.121 | 1.13x | 1.23x | 1.23x |
+| the 300-subject study, first subjects | 50 | 200 | 14 | 200 of 200 | 0.108 | 1.10x | 1.07x | 1.07x |
+| the 300-subject study, first subjects | 100 | 194 | 1 | 400 of 400 | 0.995 | 1.33x | 1.48x | 1.52x |
+| the 300-subject study, first subjects | 100 | 194 | 8 | 400 of 400 | 0.203 | 1.18x | 1.30x | 1.26x |
+| the 300-subject study, first subjects | 100 | 194 | 14 | 400 of 400 | 0.175 | 1.14x | 1.19x | 1.20x |
+| the 300-subject study, first subjects | 200 | 190 | 1 | 800 of 800 | 1.859 | 1.35x | 1.53x | 1.58x |
+| the 300-subject study, first subjects | 200 | 190 | 8 | 800 of 800 | 0.358 | 1.20x | 1.33x | 1.36x |
+| the 300-subject study, first subjects | 200 | 190 | 14 | 800 of 800 | 0.302 | 1.19x | 1.30x | 1.31x |
+| the 300-subject study, first subjects | 300 | 188 | 1 | 1,200 of 1,200 | 2.663 | 1.35x | 1.54x | 1.60x |
+| the 300-subject study, first subjects | 300 | 188 | 8 | 1,200 of 1,200 | 0.501 | 1.20x | 1.36x | 1.40x |
+| the 300-subject study, first subjects | 300 | 188 | 14 | 1,200 of 1,200 | 0.422 | 1.19x | 1.34x | 1.36x |
+| the 48-subject population, copies | 48 | 14 | 1 | 336 of 336 | 0.117 | 1.09x | 1.14x | 1.16x |
+| the 48-subject population, copies | 48 | 14 | 8 | 336 of 336 | 0.040 | 0.96x | 0.93x | 0.93x |
+| the 48-subject population, copies | 48 | 14 | 14 | 336 of 336 | 0.048 | 0.99x | 0.94x | 0.97x |
+| the 48-subject population, copies | 96 | 14 | 1 | 672 of 672 | 0.226 | 1.10x | 1.15x | 1.17x |
+| the 48-subject population, copies | 96 | 14 | 8 | 672 of 672 | 0.060 | 0.99x | 1.00x | 0.95x |
+| the 48-subject population, copies | 96 | 14 | 14 | 672 of 672 | 0.062 | 0.94x | 0.93x | 0.92x |
+| the 48-subject population, copies | 192 | 14 | 1 | 1,344 of 1,344 | 0.434 | 1.09x | 1.15x | 1.19x |
+| the 48-subject population, copies | 192 | 14 | 8 | 1,344 of 1,344 | 0.101 | 0.99x | 1.01x | 1.04x |
+| the 48-subject population, copies | 192 | 14 | 14 | 1,344 of 1,344 | 0.093 | 0.97x | 0.97x | 0.95x |
+| the 48-subject population, copies | 384 | 14 | 1 | 2,688 of 2,688 | 0.869 | 1.10x | 1.14x | 1.18x |
+| the 48-subject population, copies | 384 | 14 | 8 | 2,688 of 2,688 | 0.184 | 1.03x | 1.05x | 1.07x |
+| the 48-subject population, copies | 384 | 14 | 14 | 2,688 of 2,688 | 0.164 | 0.98x | 1.00x | 0.99x |
+| the 48-subject population, copies | 576 | 14 | 1 | 4,032 of 4,032 | 1.296 | 1.10x | 1.15x | 1.18x |
+| the 48-subject population, copies | 576 | 14 | 8 | 4,032 of 4,032 | 0.264 | 1.01x | 1.04x | 1.07x |
+| the 48-subject population, copies | 576 | 14 | 14 | 4,032 of 4,032 | 0.227 | 0.99x | 1.02x | 1.03x |
+| the 60-subject covariate population, copies | 60 | 10 | 1 | 420 of 420 | 0.060 | 1.04x | 1.08x | 1.09x |
+| the 60-subject covariate population, copies | 60 | 10 | 8 | 420 of 420 | 0.032 | 0.96x | 0.97x | 0.97x |
+| the 60-subject covariate population, copies | 60 | 10 | 14 | 420 of 420 | 0.044 | 0.94x | 0.91x | 0.91x |
+| the 60-subject covariate population, copies | 240 | 10 | 1 | 1,680 of 1,680 | 0.204 | 1.04x | 1.08x | 1.10x |
+| the 60-subject covariate population, copies | 240 | 10 | 8 | 1,680 of 1,680 | 0.068 | 0.98x | 0.99x | 0.99x |
+| the 60-subject covariate population, copies | 240 | 10 | 14 | 1,680 of 1,680 | 0.072 | 0.94x | 0.93x | 0.93x |
+| the 60-subject covariate population, copies | 720 | 10 | 1 | 5,040 of 5,040 | 0.597 | 1.05x | 1.08x | 1.11x |
+| the 60-subject covariate population, copies | 720 | 10 | 8 | 5,040 of 5,040 | 0.164 | 0.99x | 1.00x | 1.02x |
+| the 60-subject covariate population, copies | 720 | 10 | 14 | 5,040 of 5,040 | 0.156 | 0.95x | 0.97x | 0.97x |
 <!-- generated:lane-fits-sweep:end -->
 
 ![Fits with eight lanes asked for, by population size, record length and thread count](assets/execution_lane_fits_sweep.svg)
 
 How to read it:
 
-- **Every fit writes what it wrote without lanes.** All 78 fits with lanes in the first table
-  (26 rows, three lane counts) and all 117 of the sweep are identical to the fit beside them in
+- **Every fit writes what it wrote without lanes.** All 84 fits with lanes in the first table
+  (28 rows, three lane counts) and all 117 of the sweep are identical to the fit beside them in
   everything but the record of lane use, and a fit that asks for none writes no such record.
 - **Fits of long records gain what their share of the pass allows.** The 300-subject study on
-  one thread: 6.23 s without lanes, 1.41x with two, 1.62x with four, 1.69x with eight (3.69 s);
-  on eight threads 1.05 s and 1.26x, 1.48x, 1.54x. The two pooled-design cohorts, which are
-  another design and another mix of record counts: 1.36x to 1.62x on one thread, 1.21x to 1.46x
+  one thread: 6.17 s without lanes, 1.39x with two, 1.62x with four, 1.68x with eight (3.68 s);
+  on eight threads 1.06 s and 1.29x, 1.48x, 1.55x. The two pooled-design cohorts, which are
+  another design and another mix of record counts: 1.36x to 1.63x on one thread, 1.20x to 1.44x
   on eight. That is less than the 1.76x to 2.68x of the pass alone above, as it must be: the
   mode searches and the assembly around the pass are per subject as before. All three have
   about 190 records per subject (181 daily doses and their observations).
 - **The mammillary fits gain the same way with sixteen subjects.** Two compartments: 0.41 s to
-  0.23 s on one thread at eight lanes (1.35x, 1.62x, 1.79x by lane count) and 1.15x to 1.17x on
-  eight threads. Three compartments: 1.96 s to 1.06 s (1.39x, 1.68x, 1.85x) and 1.31x on eight
-  threads. Their records are short; what is long is the pass, whose fourth-order carrier is
-  eight and eleven coordinates wide and whose step sums over two and three modes. On eight
+  0.23 s on one thread at eight lanes (1.36x, 1.63x, 1.79x by lane count) and 1.16x on eight
+  threads. Three compartments: 1.96 s to 1.05 s (1.39x, 1.68x, 1.86x) and 1.31x to 1.32x on
+  eight threads. Their records are short; what is long is the pass, whose fourth-order carrier
+  is eight and eleven coordinates wide and whose step sums over two and three modes. On eight
   threads the thread rule gives sixteen subjects two lanes whatever is asked (eight tasks), so
   the three lane counts are one measurement there.
 - **A fit by adaptive quadrature gains at its mode and at its nodes.** With three nodes a
   dimension (27 a subject) the 300-subject fit is 1.25x, 1.29x and 1.32x on one thread and
-  1.18x to 1.22x on eight; with two nodes a dimension the two-compartment fit is 1.31x, 1.51x
-  and 1.64x, and 1.15x to 1.17x on eight threads. `Passes in lanes` counts both kinds: of the
+  1.18x to 1.22x on eight; with two nodes a dimension the two-compartment fit is 1.33x, 1.53x
+  and 1.63x, and 1.13x to 1.16x on eight threads. `Passes in lanes` counts both kinds: of the
   300-subject fit's 32,400 passes, 1,200 are at a mode and 31,200 at a node, and at two lanes
   2,400 node passes are taken alone (the node beside the centre of each grid and the last
   one). The node passes are second order, which lanes gain little on (the pass table above):
   with the mode passes alone in lanes, an earlier run of this report had the 300-subject fit at
   1.17x, 1.23x and 1.26x, so the nodes add 3 to 8 points to it and nothing measurable to the
   two-compartment fit of eight nodes a subject.
+- **A mixture gains 9%.** The two-class fit of 80 subjects takes 16,320 class passes, every
+  one in a lane pass of two with its subject's other class: 9.29 s to 8.52 s on one thread and
+  1.40 s to 1.28 s on eight, at every lane count asked for, since a subject has two classes to
+  seat. The gain is small because the records are short (seven a subject): each class of each
+  subject searches a mode twice over before its pass, and that is most of this closure.
 - **Fits of short records under the one-compartment kernel gain a few percent on one thread
   and lose a few on eight.** Where a lane pass computes the passes, the fits of 8 to 60 subjects
-  (10 to 14 records each) are 1.05x to 1.17x on one thread; these runs are 40 to 115 ms of wall
+  (10 to 14 records each) are 1.04x to 1.17x on one thread; these runs are 40 to 115 ms of wall
   time, process start and loading included. On eight threads the fits of 48 and 60 subjects are
-  0.93x to 0.97x, a loss of up to 3 ms.
+  0.94x to 0.99x, a loss of up to 3 ms.
 - **A request costs nothing where it reaches no pass.** The two fits whose covariate binding
   has no lane form (`0 of ...`), and the eight subjects on eight threads that the thread rule
-  gives a task each, run every subject in turn as with no request: 1.00x to 1.01x on one
-  thread, 0.98x to 1.01x on eight. Two measurements made before those rules were written say
+  gives a task each, run every subject in turn as with no request: 0.99x to 1.01x on one
+  thread, 0.99x to 1.01x on eight. Two measurements made before those rules were written say
   what they are for: with eight lanes making eight passes one task that last fit was 0.60x (a
   run that was not kept), and with every request arranged around a batch the fits with no lane
   form were 0.97x to 1.00x on eight threads (this report as first committed).
 - **The sweep separates the two things a small fit is.** Subjects and records per subject are
   varied apart, under the one-compartment kernel:
   - *Long records, few subjects* gain at every size: the first 25 subjects of the study are
-    1.29x to 1.42x on one thread and 1.13x on eight, and the gain grows with the population
-    (1.36x on eight threads and 1.31x on fourteen at 300 subjects and eight lanes). On fourteen
-    threads 25 subjects take no pass in lanes, by the thread rule, and are 0.99x to 1.03x.
-  - *Short records* gain 1.06x to 1.17x on one thread at every size from 48 subjects to 720,
-    and that is all the lanes have to give them. On eight threads they are 0.94x to 1.00x up to
-    96 subjects and 0.98x to 1.07x from 192; on fourteen, 0.92x to 0.98x up to 240 subjects and
-    0.96x to 1.03x from 384.
+    1.29x to 1.41x on one thread and 1.12x to 1.14x on eight, and the gain grows with the
+    population (1.40x on eight threads and 1.36x on fourteen at 300 subjects and eight lanes).
+    On fourteen threads 25 subjects take no pass in lanes, by the thread rule, and are 1.01x
+    to 1.03x.
+  - *Short records* gain 1.04x to 1.19x on one thread at every size from 48 subjects to 720,
+    and that is all the lanes have to give them. On eight threads they are 0.93x to 1.00x up to
+    96 subjects and 0.98x to 1.08x from 192; on fourteen, 0.91x to 0.99x up to 240 subjects and
+    0.95x to 1.03x from 384.
   So it is the work of a pass that decides, not the size of the population: with ten records a
   subject and a one-compartment step the pass is a small part of a closure, and what a request
   adds around it is of the same size.
@@ -2357,25 +2376,25 @@ How to read it:
 - **Against the bar.** Six fits clear 1.25x on one thread at two lanes and seven at four and
   at eight, where the bar asks for two workloads: three long-record designs under the
   one-compartment kernel, the two mammillary fits and the two fits by quadrature. The floor is
-  another matter. Three rows of this run are under 0.95x, all short-record fits on eight
-  threads (0.948x, 0.927x and 0.940x), and the run before this one had none under it, with the
-  same rows at 0.95x to 0.96x: those fits sit on the floor and fall to either side of it by
-  the noise of a 40 ms run. The sweep has the same kind of population at 0.94x on eight
-  threads and 0.92x on fourteen. So the gain the bar asks for is there, and lanes as they are
-  cost a short-record one-compartment fit on many threads a few percent. A default would need
-  a rule that leaves those fits per subject, on something like the work a pass has to carry.
-  None is built, and nothing here is measured between 14 records per subject and 190.
+  another matter. One row of this run is under 0.95x, the 48-subject fit on eight threads at
+  eight lanes (0.943x); the run before had three such rows and the one before that none, with
+  the same rows between 0.93x and 0.96x each time: the short-record fits on eight threads sit
+  on the floor and fall to either side of it by the noise of a 40 ms run. The sweep has the
+  same kind of population at 0.93x on eight threads and 0.91x on fourteen. So the gain the bar
+  asks for is there, and lanes as they are cost a short-record one-compartment fit on many
+  threads a few percent. A default would need a rule that leaves those fits per subject, on
+  something like the work a pass has to carry. None is built, and nothing here is measured
+  between 14 records per subject and 190.
 
 ### What this is not yet
 
-- **Lanes are opt-in, and two operations take them.** The Laplace closure (a default fit, and
-  whatever else takes its gradient or Hessian from that closure) and the adaptive Gauss-Hermite
-  closure are the callers, and `mantra fit` the only command with the flag. Making lanes the default is a decision for the
+- **Lanes are opt-in, and three operations take them.** The Laplace closure (a default fit, and
+  whatever else takes its gradient or Hessian from that closure), the adaptive Gauss-Hermite
+  closure and the Laplace closure of a population mixture are the callers, and `mantra fit` the only command with the flag. Making lanes the default is a decision for the
   gate that closes this stage, not taken here.
 - **The other passes at a mode are per subject**: the adjoint gradient's third-order pass, the
   half-log-determinant jets', the Hessian-vector operator's (its third-order jet when it is
-  built and its directed jet at every product), the mixture closures', the occasion and group
-  closures'. Each is a task that could be written in the same three parts; the occasion and
+  built and its directed jet at every product), the occasion and group closures'. Each is a task that could be written in the same three parts; the occasion and
   group kernels have no lane form to offer them.
 - **Only the pass is in lanes.** What follows it per record (the likelihood composed on the
   fourth-order carrier) is per subject as before, and so is the mode search.
@@ -2384,10 +2403,10 @@ How to read it:
   history, with series whose length depends on the values, where the four kernels on the lane
   loop step a state. A lane form for them needs a history per lane and series each lane ends
   for itself; it is not built.
-- **Lanes of one subject at several random effects** are taken by the observed Hessian of the
-  quadrature closure only. The value of the quadrature objective and its gradient's node
-  passes (a value pass and a first-order pass, which no lane pass takes), and the classes of a
-  population mixture, are per node and per class.
+- **Lanes of one subject** are taken by the observed Hessian of the quadrature closure (its
+  nodes) and by the Laplace closure of a mixture (its classes). The value of the quadrature
+  objective and its gradient's node passes are a value pass and a first-order pass, which no
+  lane pass takes, and are per node.
 
 ## Regenerating
 

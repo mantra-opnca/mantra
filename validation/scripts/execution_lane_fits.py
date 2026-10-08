@@ -126,7 +126,7 @@ def measure(root, binary, name, arguments, threads, repetitions, output):
         "per_subject_samples_s": samples[None],
         "per_subject_reports_no_lanes": use[None] is None,
     }
-    print(f"{name:68s} threads {threads:2d}  per subject {row['per_subject_s']:7.3f} s  "
+    print(f"{name:72s} threads {threads:2d}  per subject {row['per_subject_s']:7.3f} s  "
           + "  ".join(f"{cell['lanes']} lanes {cell['time_s']:7.3f} s "
                       f"({row['per_subject_s'] / cell['time_s']:.2f}x, "
                       f"{cell['passes_in_lanes']}/{cell['passes_offered']}, "
@@ -165,6 +165,27 @@ def main():
               f"{scaling}/tier4_2cmt_mammillary.events.json", "--no-uncertainty",
               "--max-iterations", "3", "--agq-nodes", "2"], 5),
         ]
+        # A population mixture, whose closure takes a pass per class at that class's mode. No
+        # mixture population is checked in: this one is the two subjects of the oral fixture at
+        # 40 dose levels, with their observations spread by up to 3%, which gives the fit work
+        # to time and nothing to estimate.
+        oral = json.loads((root / "fixtures/one_compartment_oral.events.json").read_text())
+        records = []
+        for copy in range(40):
+            for record in oral["records"]:
+                record = dict(record, subject=f"{record['subject']}-{copy:02d}",
+                              source_row=len(records))
+                if record.get("kind") == "dose" and record.get("amount"):
+                    record["amount"] *= 1 + 0.02 * copy
+                if record.get("kind") == "observation":
+                    record["value"] *= 1 + 0.03 * ((copy * 7) % 11 - 5) / 5
+                records.append(record)
+        mixture_events = Path(tmp) / "mixture_80.events.json"
+        mixture_events.write_text(json.dumps(dict(oral, records=records)))
+        cases.append(
+            ("fit, two-class mixture, 80 subjects (two subjects at 40 dose levels)", "nothing",
+             ["fit", "validation/population_mixture/fixtures/two_class_recovery.model.json",
+              str(mixture_events), "--no-uncertainty", "--max-iterations", "5"], 3))
         for name, binds, arguments, repetitions in cases:
             for threads in THREADS:
                 row = measure(root, binary, name, arguments, threads, repetitions, output)
