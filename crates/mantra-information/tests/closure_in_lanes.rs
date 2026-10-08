@@ -141,7 +141,23 @@ fn the_closure_is_the_same_bits_with_its_passes_in_lanes() {
     let subjects = population.subjects.len() as u64;
     check("covariates", &plan, &population, &exact, subjects, subjects);
 
-    // A kernel with no lane form: every pass is offered and none is taken in lanes.
+    // The mammillary kernel with a depot, which steps its doses through its state.
+    let (plan, population) = fixture!(
+        "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+        "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json"
+    );
+    let subjects = population.subjects.len() as u64;
+    check(
+        "two compartments",
+        &plan,
+        &population,
+        &exact,
+        subjects,
+        subjects,
+    );
+
+    // A mammillary kernel with an absorption model has no lane form: every pass is offered and
+    // none is taken in lanes.
     let (plan, population) = fixture!(
         "fixtures/mammillary_k0ka.model.json",
         "fixtures/mammillary_k0ka.events.json"

@@ -16,35 +16,17 @@
 //! `JetAlgebra` is named by path here and not imported (see `mantra_model::lanes`).
 
 use crate::kernel_steps::one_compartment::{
-    lane_executable, lane_pass, Amounts, OneCompartmentRates,
+    lane_executable, Amounts, OneCompartmentLanes, OneCompartmentRates,
 };
+use crate::lane_seats::{read_out, run_lanes, seat_of, seats_in_lanes, LaneSeat, SeatPass};
 use crate::prepared::{RecordKind, StreamColumns};
-use crate::{
-    dose_events, dose_route, initial_state, observation_class_prediction, Prediction,
-    PredictionJointHigherOrderSensitivity,
-};
+use crate::{dose_events, dose_route, initial_state, PredictionJointHigherOrderSensitivity};
 use mantra_data::SubjectEvents;
-use mantra_model::lanes::{LaneCarrier, LaneMask, Laned};
+use mantra_model::lanes::{LaneCarrier, Laned};
 use mantra_model::{
     CompiledComponent, DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDual,
 };
 use mantra_types::Result;
-
-/// One subject of a lane group: the plan with its covariates bound, its records, the random
-/// effects the pass is taken at, and its index in the columns.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct LaneSeat<'a> {
-    pub model: &'a ExecutableModelPlan,
-    pub subject: &'a SubjectEvents,
-    pub eta: &'a [f64],
-    pub column: usize,
-}
-
-/// One seat's pass, and whether a lane pass computed it (the per-subject pass did otherwise).
-pub(crate) struct SeatPass<Rows> {
-    pub rows: Result<Rows>,
-    pub in_lane: bool,
-}
 
 /// Whether a lane pass can run `subject`'s `one_compartment_linear` stream under `model`: the
 /// plan's parameters hold over the whole stream (no series-backed covariate), every dose is
@@ -116,11 +98,8 @@ pub(crate) fn run<const L: usize, C>(
 where
     C: DualNumber + Laned<L>,
 {
-    // A group with fewer subjects than lanes repeats its last subject in the spare lanes; what
-    // those lanes compute is not read.
-    let seat_of = |lane: usize| lane.min(seats.len() - 1);
     let gather = |entry: &dyn Fn(&LaneSeeds<C>) -> C| {
-        <C::Lanes as LaneCarrier>::from_lanes(|lane| entry(seeds[seat_of(lane)]))
+        <C::Lanes as LaneCarrier>::from_lanes(|lane| entry(seeds[seat_of(seats.len(), lane)]))
     };
     let dimension = seeds[0].clearance.dimension();
     let rates = OneCompartmentRates::new((
@@ -139,92 +118,14 @@ where
         gut: gather(&|seed| seed.gut.clone()),
         infusion_rate: <C::Lanes as mantra_model::lanes::JetAlgebra>::constant(0.0, dimension),
     };
-    let subjects: Vec<usize> = (0..L).map(|lane| seats[seat_of(lane)].column).collect();
-    let mut rows: Vec<Vec<(usize, C)>> = seats.iter().map(|_| Vec::new()).collect();
-    let (faulted, _) = lane_pass(
+    run_lanes(
         columns,
-        &subjects,
-        &rates,
-        amounts,
-        |record, observing, ratio: &C::Lanes| {
-            for (lane, rows) in rows.iter_mut().enumerate() {
-                if observing.lane(lane) {
-                    rows.push((record[lane], LaneCarrier::lane(ratio, lane)));
-                }
-            }
+        seats,
+        OneCompartmentLanes {
+            rates: &rates,
+            amounts,
         },
-    );
-    rows.into_iter()
-        .enumerate()
-        .map(|(lane, rows)| (!faulted.lane(lane)).then_some(rows))
-        .collect()
-}
-
-/// A lane's read-outs as the per-subject pass returns them: one row per observation-class
-/// record, in step order, with the record data the per-subject pass attaches.
-pub(crate) fn read_out<C: DualNumber, Row>(
-    seat: &LaneSeat<'_>,
-    rows: Vec<(usize, C)>,
-    row: impl Fn(Prediction, C) -> Row,
-) -> Result<Vec<Row>> {
-    let stream = dose_events::lowered_events(seat.subject)?;
-    let mut predictions: Vec<(Prediction, C)> = Vec::with_capacity(rows.len());
-    for (record, ratio) in rows {
-        let prediction = observation_class_prediction(
-            seat.model,
-            seat.subject,
-            &stream.events[record],
-            ratio.value(),
-        )?
-        .expect("a lane reads out at observation-class records");
-        predictions.push((prediction, ratio));
-    }
-    crate::record_data::attach_record_data(
-        seat.model,
-        seat.subject,
-        predictions.iter_mut().map(|(prediction, _)| prediction),
-    )?;
-    Ok(predictions
-        .into_iter()
-        .map(|(prediction, value)| row(prediction, value))
-        .collect())
-}
-
-/// Every seat's pass from `seeded` seats: the seats `seeds` returns seeds for go through lane
-/// passes of `L` lanes by `in_lanes` (which returns `None` for a group it has no lane carrier
-/// for), every other seat, and every seat a lane pass does not return rows for, through
-/// `per_subject`.
-pub(crate) fn seats_in_lanes<C: DualNumber, Rows>(
-    seats: &[LaneSeat<'_>],
-    seeds: impl Fn(&LaneSeat<'_>) -> Option<LaneSeeds<C>>,
-    in_lanes: impl FnOnce(&[&LaneSeat<'_>], &[&LaneSeeds<C>]) -> Option<Vec<Option<Result<Rows>>>>,
-    per_subject: impl Fn(&LaneSeat<'_>) -> Result<Rows>,
-) -> Vec<SeatPass<Rows>> {
-    let mut results: Vec<Option<Result<Rows>>> = seats.iter().map(|_| None).collect();
-    let mut laned: Vec<(usize, LaneSeeds<C>)> = Vec::new();
-    for (seat, at) in seats.iter().zip(0..) {
-        if one_compartment_lane_eligible(seat.model, seat.subject) {
-            laned.extend(seeds(seat).map(|seed| (at, seed)));
-        }
-    }
-    // One width and one kernel shape per group: seats of one plan and one seeding have both.
-    if let Some(first) = laned.first().map(|(_, seed)| seed.shape()) {
-        laned.retain(|(_, seed)| seed.shape() == first);
-        let group: Vec<&LaneSeat<'_>> = laned.iter().map(|&(at, _)| &seats[at]).collect();
-        let group_seeds: Vec<&LaneSeeds<C>> = laned.iter().map(|(_, seed)| seed).collect();
-        let passed = in_lanes(&group, &group_seeds);
-        for (&(at, _), result) in laned.iter().zip(passed.into_iter().flatten()) {
-            results[at] = result;
-        }
-    }
-    results
-        .into_iter()
-        .zip(seats)
-        .map(|(result, seat)| SeatPass {
-            in_lane: result.is_some(),
-            rows: result.unwrap_or_else(|| per_subject(seat)),
-        })
-        .collect()
+    )
 }
 
 /// The fourth-order (or third-order) joint pass of every seat, the seats that can share a lane
@@ -256,6 +157,9 @@ pub(crate) fn higher_order<const L: usize>(
     // A seed the scalar functions report an error for, or a dose context, is the per-subject
     // pass's.
     let seeds = |seat: &LaneSeat<'_>| {
+        if !one_compartment_lane_eligible(seat.model, seat.subject) {
+            return None;
+        }
         let individual = seat
             .model
             .joint_higher_order_individual_values_seeded(seat.eta, &seeding)
@@ -294,6 +198,7 @@ pub(crate) fn higher_order<const L: usize>(
     seats_in_lanes(
         seats,
         seeds,
+        LaneSeeds::shape,
         |group, group_seeds| {
             Some(
                 run::<L, HigherOrderDual>(columns, group, group_seeds)

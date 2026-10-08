@@ -32,7 +32,7 @@ const SECOND_ORDER_REPETITIONS: usize = 15;
 const FOURTH_ORDER_REPETITIONS: usize = 7;
 
 /// (name, model, events).
-const CASES: [(&str, &str, &str); 3] = [
+const CASES: [(&str, &str, &str); 5] = [
     (
         "300 subjects, 56,401 records, no covariate",
         "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
@@ -47,6 +47,16 @@ const CASES: [(&str, &str, &str); 3] = [
         "8 subjects of one shape",
         "validation/basic/fixtures/simple_initial.model.json",
         "validation/basic/fixtures/simple_population.events.json",
+    ),
+    (
+        "16 subjects, two compartments and a depot",
+        "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+        "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json",
+    ),
+    (
+        "16 subjects, three compartments and a depot",
+        "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
+        "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json",
     ),
 ];
 

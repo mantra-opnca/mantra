@@ -31,9 +31,11 @@ pub mod iov_lumped;
 mod iov_test_support;
 mod kernel_steps;
 pub mod lane_passes;
+pub(crate) mod lane_seats;
 pub(crate) mod latent_prior;
 pub mod linearized_kappa;
 mod mammillary;
+mod mammillary_lanes;
 pub mod matrix_exponential;
 mod michaelis_menten;
 pub mod mixture_classification;
@@ -10882,7 +10884,8 @@ mod tests {
     #[test]
     fn a_lane_pass_returns_the_scalar_passes_rows_for_every_subject() {
         use crate::carrier::{CarrierChoice, SecondOrderPrediction};
-        use crate::one_compartment_lanes::{one_compartment_lane_eligible, LaneSeat};
+        use crate::lane_seats::LaneSeat;
+        use crate::one_compartment_lanes::one_compartment_lane_eligible;
         use crate::prepared::{PreparedPopulation, RecordKind};
         use crate::second_order_pass::lanes::one_compartment_in_lanes;
         use crate::second_order_pass::{one_compartment, SecondOrderSeeding};

@@ -11,9 +11,11 @@
 //! Lanes are an execution choice. They change no result, and whether they are used is the
 //! caller's runtime policy, never part of a model.
 
-use crate::one_compartment_lanes::{self, one_compartment_lane_eligible, LaneSeat, SeatPass};
+use crate::lane_seats::{LaneSeat, SeatPass};
+use crate::mammillary_lanes::{self, mammillary_lane_eligible};
+use crate::one_compartment_lanes::{self, one_compartment_lane_eligible};
 use crate::prepared::{self, StreamColumns};
-use crate::second_order_pass::lanes::one_compartment_in_lanes;
+use crate::second_order_pass::lanes::{mammillary_in_lanes, one_compartment_in_lanes};
 use crate::second_order_pass::SecondOrderSeeding;
 use crate::{
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
@@ -24,13 +26,43 @@ use crate::{
 };
 use mantra_data::SubjectEvents;
 use mantra_model::{
-    ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual, RuntimePolicy,
+    CompiledComponent, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result};
 use std::collections::BTreeMap;
 
 /// The lane counts a lane pass is instantiated for.
 pub const LANE_COUNTS: [usize; 3] = [2, 4, 8];
+
+/// The kernels with a lane form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum LaneForm {
+    OneCompartment,
+    Mammillary,
+}
+
+/// The lane form of `model`'s kernel, if it has one: the one place a plan is asked.
+fn lane_form(model: &ExecutableModelPlan) -> Option<LaneForm> {
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => Some(LaneForm::OneCompartment),
+        CompiledComponent::MammillaryLinear(_) => Some(LaneForm::Mammillary),
+        CompiledComponent::GenericOde(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => None,
+    }
+}
+
+/// The lane form `subject`'s stream can run in under `model`: its kernel's, where that kernel's
+/// lane pass can run this stream.
+fn lane_form_for(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Option<LaneForm> {
+    lane_form(model).filter(|form| match form {
+        LaneForm::OneCompartment => one_compartment_lane_eligible(model, subject),
+        LaneForm::Mammillary => mammillary_lane_eligible(model, subject),
+    })
+}
 
 /// One subject's pass in a batch: the plan with that subject's covariates bound, the subject, and
 /// the random effects the pass is taken at.
@@ -99,14 +131,17 @@ fn in_batches<Rows: Send>(
         (offset % stride == 0 && offset / stride < subjects.len()).then_some(offset / stride)
     };
 
-    // Passes that can share a lane pass, by record count, in the order they were asked for.
-    let mut by_length: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
+    // Passes that can share a lane pass, by lane form and record count, in the order they were
+    // asked for.
+    let mut by_length: BTreeMap<(LaneForm, usize), Vec<(usize, usize)>> = BTreeMap::new();
     let mut work = Vec::new();
     for (index, pass) in passes.iter().enumerate() {
-        let laneable = guarded(pass) && one_compartment_lane_eligible(pass.model, pass.subject);
-        match column_of(pass.subject).filter(|_| laneable) {
-            Some(column) => by_length
-                .entry(columns.rows(column).len())
+        let form = guarded(pass)
+            .then(|| lane_form_for(pass.model, pass.subject))
+            .flatten();
+        match form.zip(column_of(pass.subject)) {
+            Some((form, column)) => by_length
+                .entry((form, columns.rows(column).len()))
                 .or_default()
                 .push((index, column)),
             None => work.push(Work::Single(index)),
@@ -238,10 +273,13 @@ pub fn joint_second_order_sensitivities(
         },
         |lanes, columns, _, seats| {
             let joint = SecondOrderSeeding::Joint;
-            match lanes {
-                2 => one_compartment_in_lanes::<2>(columns, seats, joint),
-                4 => one_compartment_in_lanes::<4>(columns, seats, joint),
-                _ => one_compartment_in_lanes::<8>(columns, seats, joint),
+            match (lane_form(seats[0].model), lanes) {
+                (Some(LaneForm::Mammillary), 2) => mammillary_in_lanes::<2>(columns, seats, joint),
+                (Some(LaneForm::Mammillary), 4) => mammillary_in_lanes::<4>(columns, seats, joint),
+                (Some(LaneForm::Mammillary), _) => mammillary_in_lanes::<8>(columns, seats, joint),
+                (_, 2) => one_compartment_in_lanes::<2>(columns, seats, joint),
+                (_, 4) => one_compartment_in_lanes::<4>(columns, seats, joint),
+                (_, _) => one_compartment_in_lanes::<8>(columns, seats, joint),
             }
             .into_iter()
             .map(rows)
@@ -331,32 +369,25 @@ fn higher_order_in_lanes(
     fixed_direction: Option<&[f64]>,
     per_subject: impl Fn(&LaneSeat<'_>) -> Result<Vec<PredictionJointHigherOrderSensitivity>>,
 ) -> Vec<SeatPass<Vec<PredictionJointHigherOrderSensitivity>>> {
-    use one_compartment_lanes::higher_order;
-    match lanes {
-        2 => higher_order::<2>(
-            columns,
-            seats,
-            max_order,
-            policy,
-            fixed_direction,
-            per_subject,
-        ),
-        4 => higher_order::<4>(
-            columns,
-            seats,
-            max_order,
-            policy,
-            fixed_direction,
-            per_subject,
-        ),
-        _ => higher_order::<8>(
-            columns,
-            seats,
-            max_order,
-            policy,
-            fixed_direction,
-            per_subject,
-        ),
+    macro_rules! pass {
+        ($kernel:ident, $lanes:literal) => {
+            $kernel::higher_order::<$lanes>(
+                columns,
+                seats,
+                max_order,
+                policy,
+                fixed_direction,
+                per_subject,
+            )
+        };
+    }
+    match (lane_form(seats[0].model), lanes) {
+        (Some(LaneForm::Mammillary), 2) => pass!(mammillary_lanes, 2),
+        (Some(LaneForm::Mammillary), 4) => pass!(mammillary_lanes, 4),
+        (Some(LaneForm::Mammillary), _) => pass!(mammillary_lanes, 8),
+        (_, 2) => pass!(one_compartment_lanes, 2),
+        (_, 4) => pass!(one_compartment_lanes, 4),
+        (_, _) => pass!(one_compartment_lanes, 8),
     }
 }
 
@@ -474,7 +505,7 @@ pub fn conditional_passes_would_share_lanes(
         };
         if reaches_the_kernel_pass(&pass, name)
             && model.structural_sigma_reads().is_empty()
-            && one_compartment_lane_eligible(model, subject)
+            && lane_form_for(model, subject).is_some()
         {
             *sharing.entry(columns.rows(column).len()).or_default() += 1;
         } else {
@@ -569,6 +600,19 @@ mod tests {
         population: &SegmentedPopulation,
         expected_in_lanes: usize,
     ) {
+        check_passes(name, plan, population, expected_in_lanes, expected_in_lanes);
+    }
+
+    /// [`check`] where the second-order pass and the fourth-order pass take different numbers of
+    /// passes in lanes: a second-order pass wider than the widest fixed-width carrier has no
+    /// lane carrier.
+    fn check_passes(
+        name: &str,
+        plan: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        expected_second_order_in_lanes: usize,
+        expected_in_lanes: usize,
+    ) {
         let solver = GenericOdeSolverPolicy::default();
         let (plans, etas) = bound(plan, population);
         let passes: Vec<SubjectPass<'_>> = population
@@ -605,7 +649,7 @@ mod tests {
                 })
                 .unwrap();
                 assert_eq!(
-                    batch.in_lanes, expected_in_lanes,
+                    batch.in_lanes, expected_second_order_in_lanes,
                     "{name}: {lanes} lanes, {threads} threads"
                 );
                 for (subject, (batched, single)) in batch.results.iter().zip(&single).enumerate() {
@@ -821,7 +865,37 @@ mod tests {
             population.subjects.len(),
         );
 
-        // A kernel with no lane form: every pass is the per-subject function's.
+        // The mammillary kernel with a depot, two compartments and three.
+        let (plan, population) = fixture!(
+            "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
+            "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json"
+        );
+        check(
+            "two compartments",
+            &plan,
+            &population,
+            population.subjects.len(),
+        );
+        let (plan, population) = fixture!(
+            "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
+            "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary.events.json"
+        );
+        // Its joint second-order pass is wider than the widest fixed-width carrier, so only the
+        // fourth-order pass has a lane carrier.
+        assert!(
+            plan.fixed_parameter_ids.len() + plan.eta_dimension()
+                > crate::carrier::SECOND_ORDER_FIXED_MAX
+        );
+        check_passes(
+            "three compartments",
+            &plan,
+            &population,
+            0,
+            population.subjects.len(),
+        );
+
+        // A mammillary kernel with an absorption model reads its doses back from a history and
+        // has no lane form: every pass is the per-subject function's.
         let (plan, population) = fixture!(
             "fixtures/mammillary_k0ka.model.json",
             "fixtures/mammillary_k0ka.events.json"

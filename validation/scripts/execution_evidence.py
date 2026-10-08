@@ -817,23 +817,28 @@ def lane_pass_block(report, assets):
             if not row["identical_to_per_subject"]:
                 fail(f"{label} at {row['lanes']} lanes does not return the per-subject "
                      "function's bits")
-            if row["lanes"] > 1 and row["passes_in_lanes"] != case["subjects"]:
-                fail(f"{label} at {row['lanes']} lanes ran {row['passes_in_lanes']} of "
-                     f"{case['subjects']} passes in lanes: the row does not time a lane pass")
             if row["lanes"] == 1 and row["passes_in_lanes"]:
                 fail(f"{label}: the per-subject row ran passes in lanes")
+        # A case times a lane pass at every lane count or at none (a pass with no lane carrier
+        # at its width, which the table then shows as the cost of asking).
+        taken = {row["passes_in_lanes"] for row in case["rows"] if row["lanes"] > 1}
+        if taken not in ({case["subjects"]}, {0}):
+            fail(f"{label} ran {sorted(taken)} of {case['subjects']} passes in lanes: its rows "
+                 "time neither a lane pass nor the per-subject pass")
     lane_counts = [row["lanes"] for row in cases[0]["rows"] if row["lanes"] > 1]
     by_lanes = lambda case: {row["lanes"]: row for row in case["rows"]}
+    laned = lambda case: by_lanes(case)[lane_counts[0]]["passes_in_lanes"] > 0
     body = table(
         ["Population", "Pass", "Width", "Per subject (ms)"]
         + [cell for lanes in lane_counts for cell in (f"{lanes} lanes (ms)", "Against per subject")]
-        + ["Result"],
-        ["---", "---", "---:", "---:"] + ["---:", "---:"] * len(lane_counts) + ["---"],
+        + ["Passes in lanes", "Result"],
+        ["---", "---", "---:", "---:"] + ["---:", "---:"] * len(lane_counts) + ["---", "---"],
         [[case["case"], case["pass"], case["width"], f"{by_lanes(case)[1]['median_s'] * 1e3:.3f}"]
          + [cell for lanes in lane_counts
             for cell in (f"{by_lanes(case)[lanes]['median_s'] * 1e3:.3f}",
                          f"{by_lanes(case)[lanes]['speedup']:.2f}x")]
-         + ["identical bits"] for case in cases])
+         + ["all" if laned(case) else "none: no lane carrier at this width", "identical bits"]
+         for case in cases])
 
     use_style()
     passes = list(dict.fromkeys(case["pass"] for case in cases))
@@ -843,7 +848,7 @@ def lane_pass_block(report, assets):
         axis.axhline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1,
                      label="the per-subject pass")
         for case in cases:
-            if case["pass"] != order:
+            if case["pass"] != order or not laned(case):
                 continue
             axis.plot([str(lanes) for lanes in lane_counts],
                       [by_lanes(case)[lanes]["speedup"] for lanes in lane_counts],
@@ -853,7 +858,12 @@ def lane_pass_block(report, assets):
         axis.set_title(order[0].upper() + order[1:], fontsize=10)
         axis.grid(True)
     axes[0].set_ylabel("Per-subject time / lane-pass time")
-    axes[0].legend(loc="upper left", fontsize=7)
+    # One legend for both panels: a population may have a lane pass at one order only.
+    entries = {}
+    for axis in axes:
+        for handle, label in zip(*axis.get_legend_handles_labels()):
+            entries.setdefault(label, handle)
+    axes[0].legend(entries.values(), entries.keys(), loc="upper left", fontsize=7)
     figure.suptitle("A kernel pass in lanes against the per-subject pass, one thread")
     figure.tight_layout()
     save(figure, assets / "execution_lane_pass.svg", tight=True)
@@ -867,7 +877,8 @@ def lane_pass_block(report, assets):
     return "\n".join([
         "The joint second-order pass and the joint fourth-order pass of every subject at fixed "
         "random effects, one thread: through the per-subject function, and with every subject in "
-        "a lane pass at each lane count. Each time is the median of "
+        "a lane pass at each lane count (a pass with no lane carrier at its width is timed as "
+        "what asking costs, and left out of the figure). Each time is the median of "
         f"its rounds ({repetitions}), the lane counts "
         "alternating within a round (raw samples in the report); a time covers "
         "seeding every subject, the pass and reading its rows out. The last column is checked "

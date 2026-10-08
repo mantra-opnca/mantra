@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use mantra_data::{CensoringDirection, EventKind, SubjectEvents};
+use mantra_data::{CensoringDirection, DoseAdministration, EventKind, SubjectEvents};
 use mantra_types::{Result, SemanticId};
 
 use super::PreparedPopulation;
@@ -40,6 +40,10 @@ pub enum RecordKind {
     AggregateObservation,
     MissingObservation,
     ExcludedObservation,
+    /// The start and stop of a constant-rate extravascular input, which a kernel routes to a
+    /// depot and not to the compartment an intravenous infusion enters.
+    ExtravascularInfusionStart,
+    ExtravascularInfusionStop,
 }
 
 impl RecordKind {
@@ -51,8 +55,14 @@ impl RecordKind {
             EventKind::Reset { .. } => Self::Reset,
             EventKind::BolusDose { .. } => Self::BolusDose,
             EventKind::ExtravascularDose { .. } => Self::ExtravascularDose,
-            EventKind::InfusionStart { .. } => Self::InfusionStart,
-            EventKind::InfusionStop { .. } => Self::InfusionStop,
+            EventKind::InfusionStart { administration, .. } => match administration {
+                DoseAdministration::Iv => Self::InfusionStart,
+                DoseAdministration::Extravascular => Self::ExtravascularInfusionStart,
+            },
+            EventKind::InfusionStop { administration, .. } => match administration {
+                DoseAdministration::Iv => Self::InfusionStop,
+                DoseAdministration::Extravascular => Self::ExtravascularInfusionStop,
+            },
             EventKind::OccasionSwitch { .. } => Self::OccasionSwitch,
             EventKind::AnalysisProbe { .. } => Self::AnalysisProbe,
             EventKind::Observation { .. } => Self::Observation,
@@ -86,6 +96,8 @@ impl RecordKind {
             Self::AggregateObservation => "aggregate_observation",
             Self::MissingObservation => "missing_observation",
             Self::ExcludedObservation => "excluded_observation",
+            Self::ExtravascularInfusionStart => "extravascular_infusion_start",
+            Self::ExtravascularInfusionStop => "extravascular_infusion_stop",
         }
     }
 }

@@ -188,8 +188,8 @@
       },
       "fixture": "fixtures/mammillary_dual_absorption.events.json",
       "kind_counts": {
-        "infusion_start": 2,
-        "infusion_stop": 2,
+        "extravascular_infusion_start": 2,
+        "extravascular_infusion_stop": 2,
         "missing_observation": 1,
         "observation": 5
       },
