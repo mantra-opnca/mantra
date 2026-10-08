@@ -29,6 +29,8 @@ mod initial_state;
 pub mod iov_lumped;
 #[cfg(test)]
 mod iov_test_support;
+mod kernel_steps;
+pub mod lane_passes;
 pub(crate) mod latent_prior;
 pub mod linearized_kappa;
 mod mammillary;
@@ -114,6 +116,7 @@ mod higher_order_likelihood;
 mod likelihood_derivatives;
 
 use carrier::{CarrierChoice, SecondOrderCarrier, SecondOrderPrediction};
+pub(crate) use kernel_steps::{one_compartment::OneCompartmentRates, one_minus_exp_neg_over};
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, CompiledComponent, CompiledResidualEffectBinding, DualNumber, EtaOptimizerMode,
@@ -485,30 +488,6 @@ impl PopulationEvaluation {
     }
 }
 
-/// Stable `phi(x) = (1 - exp(-x)) / x`, including its derivative at zero. The series branch
-/// avoids both value cancellation and the incorrect coordinate derivatives produced by treating
-/// the `Ka == k` limiting value as if `Ka` and `k` moved together. Generic over the dual-number
-/// order (`DualNumber`, `mantra-model`): first order for prediction-level sensitivities, second
-/// order for the conditional-mode objective's exact gradient/Hessian — one propagation kernel,
-/// not a duplicate per order.
-fn one_minus_exp_neg_over<T: DualNumber>(value: &T) -> T {
-    if value.value().abs() <= 1e-4 {
-        let dimension = value.dimension();
-        let one = T::constant(1.0, dimension);
-        let square = value.multiply(value);
-        let cube = square.multiply(value);
-        let fourth = cube.multiply(value);
-        one.add_owned(&value.scale(-0.5))
-            .add_owned(&square.scale(1.0 / 6.0))
-            .add_owned(&cube.scale(-1.0 / 24.0))
-            .add_owned(&fourth.scale(1.0 / 120.0))
-    } else {
-        T::constant(1.0, value.dimension())
-            .subtract_owned(&value.scale(-1.0).exp())
-            .divide_owned(value)
-    }
-}
-
 #[derive(Debug, Clone)]
 struct State<T: DualNumber> {
     gut: T,
@@ -604,37 +583,6 @@ pub(crate) fn one_compartment_amounts<T: DualNumber>(
     amounts
 }
 
-/// The parameters of the one-compartment kernel with the two rates every propagation step reads.
-///
-/// `k = cl / v` and `ka - k` depend on the parameters alone, and a loop propagates many steps
-/// between two changes of them (a covariate breakpoint, an occasion or period switch). They are
-/// formed here, once per parameter set, by the operations the step used to repeat, so a step
-/// reads the same values it used to compute (issue #17).
-#[derive(Debug, Clone)]
-pub(crate) struct OneCompartmentRates<T: DualNumber> {
-    pub v: T,
-    pub ka: Option<T>,
-    k: T,
-    /// `k` is positive and finite in every entry: what the step needs to know a zero infusion
-    /// rate gives a zero infusion term.
-    k_positive_and_finite: bool,
-    ka_minus_k: Option<T>,
-}
-
-impl<T: DualNumber> OneCompartmentRates<T> {
-    pub(crate) fn new((cl, v, ka): (T, T, Option<T>)) -> Self {
-        let k = cl.divide(&v);
-        let ka_minus_k = ka.as_ref().map(|ka| ka.subtract(&k));
-        Self {
-            v,
-            ka,
-            k_positive_and_finite: k.value() > 0.0 && k.is_finite(),
-            k,
-            ka_minus_k,
-        }
-    }
-}
-
 fn propagate<T: DualNumber>(
     state: &mut State<T>,
     target: f64,
@@ -643,22 +591,9 @@ fn propagate<T: DualNumber>(
     propagate_to(state, &dose_events::EventTime::fixed(target), rates)
 }
 
-/// Advances `state` to `target` under `rates`.
-///
-/// Two terms are not computed when they are known. Each is then `+0.0` in every entry, and it is
-/// added as that (`DualNumber::add_positive_zero_owned`), which gives the bits of computing it
-/// and adding it:
-///
-/// - **No infusion running.** `state.infusion_rate` is `+0.0` in every entry (it never ran, or
-///   ran and stopped), and `k` and `exp(-k t)` are finite in every entry with `k` positive. The
-///   term is `(rate / k) * (1 - exp(-k t))`; every entry of it is a sum of signed zeros one of
-///   which is `+0.0` times a value that is not negative, and such a sum is `+0.0`
-///   (`a_positive_zero_rate_gives_a_positive_zero_infusion_term` in `mantra-model`). With an
-///   entry that is not finite a zero times it is a NaN, not a zero, so the term is computed.
-/// - **No depot.** The absorption term is the zero constant.
-///
-/// `the_step_gives_the_bits_of_the_step_that_computed_every_term` holds the whole step to the
-/// one that computed both, on every carrier.
+/// Advances `state` to `target` under `rates`: the elapsed time of this subject's schedule, then
+/// the step every one-compartment loop and lane pass shares
+/// ([`kernel_steps::one_compartment::advance`]).
 fn propagate_to<T: DualNumber>(
     state: &mut State<T>,
     target: &dose_events::EventTime<T>,
@@ -676,45 +611,13 @@ fn propagate_to<T: DualNumber>(
     if elapsed.is_exactly_zero() {
         return Ok(());
     }
-    let k = &rates.k;
-    let exp_k = elapsed.decay(k);
-    let decayed = state.central.multiply(&exp_k);
-    let no_infusion_term =
-        rates.k_positive_and_finite && state.infusion_rate.is_positive_zero() && exp_k.is_finite();
-    let with_infusion = if no_infusion_term {
-        decayed.add_positive_zero_owned()
-    } else if k.value() > 0.0 {
-        let one = T::constant(1.0, k.dimension());
-        decayed.add_owned(
-            &state
-                .infusion_rate
-                .divide(k)
-                .multiply_owned(&one.subtract(&exp_k)),
-        )
-    } else {
-        decayed.add_owned(&elapsed.times(&state.infusion_rate))
-    };
-    let (Some(ka), Some(ka_minus_k)) = (&rates.ka, &rates.ka_minus_k) else {
-        state.central = with_infusion.add_positive_zero_owned();
-        state.time = target.value;
-        state.dual_time = target.dual.clone();
-        return Ok(());
-    };
-    let exp_ka = elapsed.decay(ka);
-    let scaled_rate_difference = elapsed.times(ka_minus_k);
-    let absorption = if scaled_rate_difference.value().abs() <= 1e-4 {
-        elapsed
-            .times_owned(ka.multiply(&state.gut).multiply_owned(&exp_k))
-            .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
-    } else {
-        // Preserve the established analytical evaluation order away from the cancellation
-        // boundary; forward arithmetic still differentiates this expression exactly.
-        ka.multiply(&state.gut)
-            .multiply_owned(&exp_k.subtract(&exp_ka))
-            .divide_owned(ka_minus_k)
-    };
-    state.central = with_infusion.add_owned(&absorption);
-    state.gut = state.gut.multiply(&exp_ka);
+    kernel_steps::one_compartment::advance(
+        &mut state.central,
+        &mut state.gut,
+        &state.infusion_rate,
+        &elapsed,
+        rates,
+    );
     state.time = target.value;
     state.dual_time = target.dual.clone();
     Ok(())
@@ -3950,107 +3853,16 @@ fn simulate_subject_forward<T: DualNumber>(
                     T::constant(value, dimension)
                 })?;
             }
-            EventKind::Observation { value } => {
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
                 let ratio = state.central.divide(&rates.v);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Observed,
-                        observation: Some(value),
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::CensoredObservation { lloq, uloq, .. } => {
-                let ratio = state.central.divide(&rates.v);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Censored,
-                        observation: None,
-                        lloq,
-                        uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::AggregateObservation {
-                value, lloq, uloq, ..
-            } => {
-                let ratio = state.central.divide(&rates.v);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Aggregate,
-                        observation: value,
-                        lloq,
-                        uloq,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::MissingObservation => {
-                let ratio = state.central.divide(&rates.v);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Missing,
-                        observation: None,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: None,
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
-            }
-            EventKind::ExcludedObservation { value, ref reason } => {
-                let ratio = state.central.divide(&rates.v);
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value(),
-                        record_state: PredictionRecordState::Excluded,
-                        observation: value,
-                        lloq: None,
-                        uloq: None,
-                        exclusion_reason: Some(reason.clone()),
-                        lag: None,
-                        summary: None,
-                    },
-                    ratio,
-                ));
+                let prediction =
+                    observation_class_prediction(model, subject, record, ratio.value())?
+                        .expect("an observation-class record");
+                predictions.push((prediction, ratio));
             }
         }
     }
@@ -4060,6 +3872,56 @@ fn simulate_subject_forward<T: DualNumber>(
         predictions.iter_mut().map(|(prediction, _)| prediction),
     )?;
     Ok(predictions)
+}
+
+/// The prediction row of an observation-class record at a kernel's read-out `prediction`: an
+/// observation, a censored, aggregate or missing observation, or an excluded one, each in its own
+/// record state. `None` for any other record. The one-compartment scalar loop and its lane pass
+/// build their rows here, so a row cannot differ between them (issue #17).
+pub(crate) fn observation_class_prediction(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    prediction: f64,
+) -> Result<Option<Prediction>> {
+    let (record_state, observation, lloq, uloq, exclusion_reason) = match record.event {
+        EventKind::Observation { value } => (
+            PredictionRecordState::Observed,
+            Some(value),
+            None,
+            None,
+            None,
+        ),
+        EventKind::CensoredObservation { lloq, uloq, .. } => {
+            (PredictionRecordState::Censored, None, lloq, uloq, None)
+        }
+        EventKind::AggregateObservation {
+            value, lloq, uloq, ..
+        } => (PredictionRecordState::Aggregate, value, lloq, uloq, None),
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
+        EventKind::ExcludedObservation { value, ref reason } => (
+            PredictionRecordState::Excluded,
+            value,
+            None,
+            None,
+            Some(reason.clone()),
+        ),
+        _ => return Ok(None),
+    };
+    Ok(Some(Prediction {
+        subject: subject.subject.clone(),
+        time: record.time,
+        source_row: record.source_row,
+        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+        prediction,
+        record_state,
+        observation,
+        lloq,
+        uloq,
+        exclusion_reason,
+        lag: None,
+        summary: None,
+    }))
 }
 
 /// Batched trajectory-probe evaluation for `one_compartment_linear` (issue #64 stage 1): the
@@ -10937,6 +10799,310 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Issue #17: the lane form of the one-compartment second-order pass returns, for every
+    /// subject, the rows the scalar pass returns, bit for bit, at every lane count and in both
+    /// coordinates. The subjects share a record count and nothing else: at one step one lane
+    /// doses a depot, another starts or stops an infusion, another reads out, another has not
+    /// moved in time. One subject's stream is an error in the scalar loop and one holds a record
+    /// a lane cannot execute; both must come back as the scalar pass returns them.
+    #[test]
+    fn a_lane_pass_returns_the_scalar_passes_rows_for_every_subject() {
+        use crate::carrier::{CarrierChoice, SecondOrderPrediction};
+        use crate::prepared::{PreparedPopulation, RecordKind};
+        use crate::second_order_pass::lanes::{
+            one_compartment_lane_eligible, one_compartment_lanes, LaneSeat,
+        };
+        use crate::second_order_pass::{one_compartment, SecondOrderSeeding};
+
+        let plan = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_multi_route.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let iv = DoseAdministration::Iv;
+        let start = |rate| EventKind::InfusionStart {
+            rate,
+            administration: iv,
+        };
+        let stop = |rate| EventKind::InfusionStop {
+            rate,
+            administration: iv,
+        };
+        let observation = |value| EventKind::Observation { value };
+        let oral = |amount| EventKind::ExtravascularDose { amount };
+        let bolus = |amount| EventKind::BolusDose { amount };
+        // (time, order, event) per record; eight lowered records per subject.
+        type Rows = Vec<(f64, Option<i32>, EventKind)>;
+        let subjects: Vec<(&str, Rows)> = vec![
+            (
+                "1 oral",
+                vec![
+                    (0.0, None, oral(100.0)),
+                    (0.5, None, observation(1.0)),
+                    (3.0, None, observation(2.0)),
+                    (12.0, None, oral(80.0)),
+                    (13.0, None, observation(3.0)),
+                    (
+                        14.0,
+                        None,
+                        EventKind::CensoredObservation {
+                            direction: mantra_data::CensoringDirection::Left,
+                            lloq: Some(0.1),
+                            uloq: None,
+                        },
+                    ),
+                    (15.0, None, EventKind::MissingObservation),
+                    (24.0, None, observation(4.0)),
+                ],
+            ),
+            (
+                "2 bolus then infusion",
+                vec![
+                    (0.0, None, bolus(50.0)),
+                    (1.0, None, observation(1.0)),
+                    (2.0, None, start(10.0)),
+                    (3.0, None, observation(2.0)),
+                    (4.0, Some(0), stop(10.0)),
+                    (4.0, Some(1), observation(3.0)),
+                    (6.0, None, observation(4.0)),
+                    (
+                        7.0,
+                        None,
+                        EventKind::ExcludedObservation {
+                            value: Some(2.0),
+                            reason: "protocol deviation".into(),
+                        },
+                    ),
+                ],
+            ),
+            (
+                "3 infusion from the start",
+                vec![
+                    (0.0, Some(0), start(4.0)),
+                    (0.0, Some(1), observation(1.0)),
+                    (1.0, None, observation(2.0)),
+                    (2.0, Some(0), stop(4.0)),
+                    (2.0, Some(1), bolus(20.0)),
+                    (2.5, None, observation(3.0)),
+                    (5.0, None, observation(4.0)),
+                    (9.0, None, observation(5.0)),
+                ],
+            ),
+            (
+                "4 a read-out before the dose and one an instant after",
+                vec![
+                    (0.0, Some(0), observation(1.0)),
+                    (0.0, Some(1), oral(60.0)),
+                    (1.0e-7, None, observation(2.0)),
+                    (2.0, None, observation(3.0)),
+                    (3.0, None, bolus(30.0)),
+                    (3.5, None, observation(4.0)),
+                    (5.0, None, observation(5.0)),
+                    (8.0, None, observation(6.0)),
+                ],
+            ),
+            (
+                "5 an infusion stopped at more than its rate",
+                vec![
+                    (0.0, None, start(5.0)),
+                    (1.0, None, observation(1.0)),
+                    (2.0, None, stop(9.0)),
+                    (3.0, None, observation(2.0)),
+                    (4.0, None, observation(3.0)),
+                    (5.0, None, observation(4.0)),
+                    (6.0, None, observation(5.0)),
+                    (7.0, None, observation(6.0)),
+                ],
+            ),
+            (
+                "6 a reset",
+                vec![
+                    (0.0, None, bolus(40.0)),
+                    (1.0, None, observation(1.0)),
+                    (
+                        2.0,
+                        None,
+                        EventKind::Reset {
+                            compartments: Vec::new(),
+                        },
+                    ),
+                    (3.0, None, oral(40.0)),
+                    (4.0, None, observation(2.0)),
+                    (5.0, None, observation(3.0)),
+                    (6.0, None, observation(4.0)),
+                    (7.0, None, observation(5.0)),
+                ],
+            ),
+            (
+                "7 a unified dose given over two hours",
+                vec![
+                    (
+                        0.0,
+                        None,
+                        EventKind::Dose {
+                            administration: iv,
+                            amount: Some(100.0),
+                            rate: None,
+                            duration: Some(2.0),
+                            lag: None,
+                            bioavailability: None,
+                            tags: Default::default(),
+                        },
+                    ),
+                    (0.5, None, observation(1.0)),
+                    (1.0, None, observation(2.0)),
+                    (3.0, None, observation(3.0)),
+                    (4.0, None, observation(4.0)),
+                    (6.0, None, observation(5.0)),
+                    (9.0, None, observation(6.0)),
+                ],
+            ),
+        ];
+        let mut records = Vec::new();
+        for (name, rows) in &subjects {
+            for (time, order, event) in rows {
+                records.push(record_for_subject(
+                    name,
+                    records.len(),
+                    *time,
+                    *order,
+                    event.clone(),
+                ));
+            }
+        }
+        let population = compile_events(&records).unwrap();
+        // The names sort in the order the cases are listed, so the population keeps it.
+        for (subject, (name, _)) in population.subjects.iter().zip(&subjects) {
+            assert_eq!(subject.subject.0, *name);
+        }
+        let etas: Vec<Vec<f64>> = (0..population.subjects.len())
+            .map(|i| {
+                let i = i as f64;
+                vec![0.1 - 0.05 * i, -0.2 + 0.07 * i, 0.15 - 0.03 * i]
+            })
+            .collect();
+        let prepared = PreparedPopulation::new(&population.subjects);
+        let columns = prepared.lowered_columns().unwrap();
+        for (subject, (name, _)) in subjects.iter().enumerate() {
+            assert_eq!(columns.rows(subject).len(), 8, "{name}");
+        }
+        // Control: the lanes do not share control flow. At some step the subjects hold more than
+        // two kinds of record between them, and at some step one has not moved in time while
+        // another has.
+        let at = |subject: usize, step: usize| {
+            let first = columns.rows(subject).start;
+            first + columns.step_order[first + step] as usize
+        };
+        assert!((0..8).any(|step| {
+            let kinds: BTreeSet<RecordKind> = (0..columns.subjects())
+                .map(|subject| columns.kind[at(subject, step)])
+                .collect();
+            kinds.len() > 2
+        }));
+        assert!((1..8).any(|step| {
+            let still: BTreeSet<bool> = (0..columns.subjects())
+                .map(|s| columns.time[at(s, step)] == columns.time[at(s, step - 1)])
+                .collect();
+            still.len() == 2
+        }));
+
+        let seats: Vec<LaneSeat<'_>> = population
+            .subjects
+            .iter()
+            .zip(&etas)
+            .enumerate()
+            .map(|(column, (subject, eta))| LaneSeat {
+                model: &plan,
+                subject,
+                eta,
+                column,
+            })
+            .collect();
+        let eligible: Vec<bool> = seats
+            .iter()
+            .map(|seat| one_compartment_lane_eligible(seat.model, seat.subject))
+            .collect();
+        assert_eq!(
+            eligible,
+            [true, true, true, true, true, false, true],
+            "only the reset keeps a subject out of a lane"
+        );
+
+        // A NaN is one value: its sign and payload are not a property of the computation.
+        let bits = |value: f64| {
+            if value.is_nan() {
+                f64::NAN.to_bits()
+            } else {
+                value.to_bits()
+            }
+        };
+        let shown = |result: &Result<Vec<SecondOrderPrediction>>| match result {
+            Err(error) => vec![format!("error: {error}")],
+            Ok(rows) => rows
+                .iter()
+                .map(|row| {
+                    let entries: Vec<u64> = std::iter::once(row.prediction.prediction)
+                        .chain(row.gradient.iter().copied())
+                        .chain(row.hessian.iter().flatten().copied())
+                        .map(bits)
+                        .collect();
+                    format!("{:?} {entries:?}", row.prediction)
+                })
+                .collect(),
+        };
+        for seeding in [SecondOrderSeeding::Eta, SecondOrderSeeding::Joint] {
+            let scalar: Vec<Vec<String>> = seats
+                .iter()
+                .map(|seat| {
+                    shown(&one_compartment(
+                        seat.model,
+                        seat.subject,
+                        seat.eta,
+                        seeding,
+                        None,
+                        CarrierChoice::ByWidth,
+                    ))
+                })
+                .collect();
+            // Controls on the reference: the error and the rows are what the cases were built
+            // for, and no two subjects have the same rows.
+            assert!(scalar[4][0].contains("infusion stop exceeds active rate"));
+            for (rows, (name, _)) in scalar.iter().zip(&subjects) {
+                assert!(rows.len() > 1 || rows[0].starts_with("error"), "{name}");
+            }
+            let distinct: BTreeSet<&Vec<String>> = scalar.iter().collect();
+            assert_eq!(distinct.len(), scalar.len());
+
+            macro_rules! at_lanes {
+                ($($lanes:literal),*) => {$(
+                    let laned: Vec<_> = seats
+                        .chunks($lanes)
+                        .flat_map(|group| one_compartment_lanes::<$lanes>(&columns, group, seeding))
+                        .collect();
+                    // Control: a lane pass computed every subject it could. The stream that is
+                    // an error and the one with a reset are the scalar pass's.
+                    assert_eq!(
+                        laned.iter().map(|pass| pass.in_lane).collect::<Vec<_>>(),
+                        [true, true, true, true, false, false, true],
+                        "{seeding:?}, {} lanes",
+                        $lanes
+                    );
+                    for ((laned, scalar), (name, _)) in laned.iter().zip(&scalar).zip(&subjects) {
+                        assert_eq!(
+                            &shown(&laned.rows),
+                            scalar,
+                            "{name}: {seeding:?}, {} lanes",
+                            $lanes
+                        );
+                    }
+                )*};
+            }
+            at_lanes!(1, 2, 4, 8);
         }
     }
 

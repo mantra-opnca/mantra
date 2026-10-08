@@ -7,6 +7,7 @@ mod flat_square;
 pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
+pub mod lanes;
 pub mod linalg;
 pub mod mbma;
 #[cfg(test)]

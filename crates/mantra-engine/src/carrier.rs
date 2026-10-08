@@ -189,6 +189,16 @@ macro_rules! with_fixed_second_order_width {
     };
 }
 
+pub(crate) use with_fixed_second_order_width;
+
+/// One row of a pass as a prediction reports it: the gradient and Hessian read out of `value`.
+pub(crate) fn reported<C: SecondOrderCarrier>(
+    prediction: Prediction,
+    value: C,
+) -> SecondOrderPrediction {
+    Reported::row(prediction, value)
+}
+
 /// What a caller reads a pass's predictions out as, whatever carrier the pass ran over.
 trait ReadOut {
     type Row;

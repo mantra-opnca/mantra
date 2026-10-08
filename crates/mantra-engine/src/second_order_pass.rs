@@ -27,6 +27,8 @@ use mantra_types::{Result, SemanticId};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+pub(crate) mod lanes;
+
 /// The sink of runtime-only analysis probes, `None` for a pass that answers none.
 type Probes<'a> = Option<&'a mut Vec<TrajectoryPoint>>;
 

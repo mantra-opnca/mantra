@@ -170,11 +170,20 @@ execution-prepared-timing baseline:
 # `... occasion_carrier` (the occasion, lumped and held-zero passes through the same choice),
 # `... kernel_step` (the one-compartment step forming each rate once), `... mammillary_step` (the
 # mammillary step keeping its spectral decomposition), `... schedule` (the event scheduler stepping
-# through a sorted list) or `... prepared_population` (a run keeping its subjects' streams). Writes
+# through a sorted list), `... prepared_population` (a run keeping its subjects' streams) or
+# `... shared_step` (the one-compartment step written once for one lane and several). Writes
 # validation/execution/reports/execution_<step>_timing.json. On demand (~10 min); needs an otherwise idle
 # machine.
 execution-step-timing baseline step:
     python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
+# Issue #17 stage 3: the joint second-order pass of three populations through the per-subject function
+# and through lane passes of 2, 4 and 8 lanes, one thread, with the bits of every row compared. Writes
+# validation/execution/reports/execution_lane_pass.json. On demand (~1 min built); needs an otherwise
+# idle machine.
+execution-lane-pass:
+    cargo run -q --release -p mantra-engine --example execution_lane_pass
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
 # Issue #17: peak heap of one evaluation and one closure before and after a run kept its subjects'

@@ -15,6 +15,15 @@
 //! holds every operation to that, and the allocating methods here are the owned ones run on a copy,
 //! which the dynamic carrier's own test shows is the same arithmetic.
 
+//!
+//! **One source for one lane and for several (issue #17).** The arithmetic is written over
+//! [`LaneScalar`]: at `f64`, the default, it is the carrier described above, and at
+//! [`F64x`](crate::lanes::F64x) every entry holds one number per lane and every operation is the
+//! scalar operation in each lane. The lane form implements [`JetAlgebra`](crate::lanes::JetAlgebra), the operations a
+//! closed-form kernel computes with; the scalar form is a [`DualNumber`] as before.
+
+// `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
+use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
     special_unary_outer, sqrt_outer, DualNumber, FlatSquare, ForwardValue, MantraError, Result,
@@ -23,11 +32,11 @@ use crate::{
 
 /// Value, gradient and Hessian over exactly `N` coordinates; see the module documentation.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SecondOrderFixed<const N: usize> {
-    pub value: f64,
-    pub gradient: [f64; N],
+pub struct SecondOrderFixed<const N: usize, S = f64> {
+    pub value: S,
+    pub gradient: [S; N],
     /// `hessian[i][j]`, both triangles stored, as in [`SecondOrderDual`].
-    pub hessian: [[f64; N]; N],
+    pub hessian: [[S; N]; N],
 }
 
 // The Hessian rules index three matrices by the same `(i, j)` pair, as the dynamic carrier's do.
@@ -61,17 +70,24 @@ impl<const N: usize> SecondOrderFixed<N> {
             hessian,
         }
     }
+}
 
-    fn zero_value(value: f64) -> Self {
+/// The arithmetic, once for one lane and for several. Each method is the operation of
+/// [`SecondOrderDual`] it is named for, in that operation's order.
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize, S: LaneScalar> SecondOrderFixed<N, S> {
+    #[inline]
+    fn zero_value(value: S) -> Self {
         Self {
             value,
-            gradient: [0.0; N],
-            hessian: [[0.0; N]; N],
+            gradient: [S::splat(0.0); N],
+            hessian: [[S::splat(0.0); N]; N],
         }
     }
 
     /// [`SecondOrderDual::compose1_owned`]: `phi(self)` from `phi`'s value and first two derivatives.
-    fn compose1_owned(mut self, phi0: f64, phi1: f64, phi2: f64) -> Self {
+    #[inline]
+    fn compose1_owned(mut self, phi0: S, phi1: S, phi2: S) -> Self {
         for i in 0..N {
             for j in 0..N {
                 self.hessian[i][j] =
@@ -82,6 +98,124 @@ impl<const N: usize> SecondOrderFixed<N> {
             *g *= phi1;
         }
         self.value = phi0;
+        self
+    }
+
+    #[inline]
+    fn jet_add(mut self, other: &Self) -> Self {
+        for i in 0..N {
+            for j in 0..N {
+                self.hessian[i][j] += other.hessian[i][j];
+            }
+            self.gradient[i] += other.gradient[i];
+        }
+        self.value += other.value;
+        self
+    }
+
+    #[inline]
+    fn jet_subtract(mut self, other: &Self) -> Self {
+        for i in 0..N {
+            for j in 0..N {
+                self.hessian[i][j] -= other.hessian[i][j];
+            }
+            self.gradient[i] -= other.gradient[i];
+        }
+        self.value -= other.value;
+        self
+    }
+
+    #[inline]
+    fn jet_multiply(mut self, other: &Self) -> Self {
+        let (sv, ov) = (self.value, other.value);
+        for i in 0..N {
+            for j in 0..N {
+                self.hessian[i][j] = sv * other.hessian[i][j]
+                    + ov * self.hessian[i][j]
+                    + self.gradient[i] * other.gradient[j]
+                    + other.gradient[i] * self.gradient[j];
+            }
+        }
+        for i in 0..N {
+            self.gradient[i] = sv * other.gradient[i] + ov * self.gradient[i];
+        }
+        self.value = sv * ov;
+        self
+    }
+
+    #[inline]
+    fn jet_divide(mut self, other: &Self) -> Self {
+        let ov = other.value;
+        let value = self.value / ov;
+        for i in 0..N {
+            self.gradient[i] = (self.gradient[i] - value * other.gradient[i]) / ov;
+        }
+        for i in 0..N {
+            for j in 0..N {
+                self.hessian[i][j] = (self.hessian[i][j]
+                    - self.gradient[i] * other.gradient[j]
+                    - self.gradient[j] * other.gradient[i]
+                    - value * other.hessian[i][j])
+                    / ov;
+            }
+        }
+        self.value = value;
+        self
+    }
+
+    #[inline]
+    fn jet_scale(mut self, factor: S) -> Self {
+        self.value *= factor;
+        for g in self.gradient.iter_mut() {
+            *g *= factor;
+        }
+        for row in self.hessian.iter_mut() {
+            for h in row.iter_mut() {
+                *h *= factor;
+            }
+        }
+        self
+    }
+
+    #[inline]
+    fn jet_exp(mut self) -> Self {
+        let value = self.value.exp();
+        for i in 0..N {
+            for j in 0..N {
+                self.hessian[i][j] =
+                    value * (self.hessian[i][j] + self.gradient[i] * self.gradient[j]);
+            }
+        }
+        for g in self.gradient.iter_mut() {
+            *g *= value;
+        }
+        self.value = value;
+        self
+    }
+
+    // The non-short-circuiting `&` fold of the dynamic carrier: the same predicate, branchless.
+    #[inline]
+    fn jet_is_finite(&self) -> S::Mask {
+        let mut ok = self.value.is_finite();
+        for i in 0..N {
+            ok = ok.and(self.gradient[i].is_finite());
+            for j in 0..N {
+                ok = ok.and(self.hessian[i][j].is_finite());
+            }
+        }
+        ok
+    }
+
+    #[inline]
+    fn jet_add_positive_zero(mut self) -> Self {
+        let zero = S::splat(0.0);
+        self.value += zero;
+        for entry in &mut self.gradient {
+            *entry += zero;
+        }
+        for entry in self.hessian.iter_mut().flatten() {
+            *entry += zero;
+        }
         self
     }
 }
@@ -201,100 +335,31 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
 
     // The non-short-circuiting `&` fold of the dynamic carrier: the same predicate, branchless.
     fn is_finite(&self) -> bool {
-        let mut ok = self.value.is_finite();
-        for i in 0..N {
-            ok &= self.gradient[i].is_finite();
-            for j in 0..N {
-                ok &= self.hessian[i][j].is_finite();
-            }
-        }
-        ok
+        self.jet_is_finite()
     }
 
-    fn add_owned(mut self, other: &Self) -> Self {
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] += other.hessian[i][j];
-            }
-            self.gradient[i] += other.gradient[i];
-        }
-        self.value += other.value;
-        self
+    fn add_owned(self, other: &Self) -> Self {
+        self.jet_add(other)
     }
 
-    fn subtract_owned(mut self, other: &Self) -> Self {
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] -= other.hessian[i][j];
-            }
-            self.gradient[i] -= other.gradient[i];
-        }
-        self.value -= other.value;
-        self
+    fn subtract_owned(self, other: &Self) -> Self {
+        self.jet_subtract(other)
     }
 
-    fn multiply_owned(mut self, other: &Self) -> Self {
-        let (sv, ov) = (self.value, other.value);
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] = sv * other.hessian[i][j]
-                    + ov * self.hessian[i][j]
-                    + self.gradient[i] * other.gradient[j]
-                    + other.gradient[i] * self.gradient[j];
-            }
-        }
-        for i in 0..N {
-            self.gradient[i] = sv * other.gradient[i] + ov * self.gradient[i];
-        }
-        self.value = sv * ov;
-        self
+    fn multiply_owned(self, other: &Self) -> Self {
+        self.jet_multiply(other)
     }
 
-    fn divide_owned(mut self, other: &Self) -> Self {
-        let ov = other.value;
-        let value = self.value / ov;
-        for i in 0..N {
-            self.gradient[i] = (self.gradient[i] - value * other.gradient[i]) / ov;
-        }
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] = (self.hessian[i][j]
-                    - self.gradient[i] * other.gradient[j]
-                    - self.gradient[j] * other.gradient[i]
-                    - value * other.hessian[i][j])
-                    / ov;
-            }
-        }
-        self.value = value;
-        self
+    fn divide_owned(self, other: &Self) -> Self {
+        self.jet_divide(other)
     }
 
-    fn scale_owned(mut self, factor: f64) -> Self {
-        self.value *= factor;
-        for g in self.gradient.iter_mut() {
-            *g *= factor;
-        }
-        for row in self.hessian.iter_mut() {
-            for h in row.iter_mut() {
-                *h *= factor;
-            }
-        }
-        self
+    fn scale_owned(self, factor: f64) -> Self {
+        self.jet_scale(factor)
     }
 
-    fn exp_owned(mut self) -> Self {
-        let value = self.value.exp();
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] =
-                    value * (self.hessian[i][j] + self.gradient[i] * self.gradient[j]);
-            }
-        }
-        for g in self.gradient.iter_mut() {
-            *g *= value;
-        }
-        self.value = value;
-        self
+    fn exp_owned(self) -> Self {
+        self.jet_exp()
     }
 
     fn log_owned(mut self) -> Result<Self> {
@@ -379,15 +444,8 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
                 .all(crate::is_positive_zero)
     }
 
-    fn add_positive_zero_owned(mut self) -> Self {
-        self.value += 0.0;
-        for entry in &mut self.gradient {
-            *entry += 0.0;
-        }
-        for entry in self.hessian.iter_mut().flatten() {
-            *entry += 0.0;
-        }
-        self
+    fn add_positive_zero_owned(self) -> Self {
+        self.jet_add_positive_zero()
     }
 }
 
@@ -405,9 +463,9 @@ fn sin_cos_apart(x: f64) -> (f64, f64) {
 /// contract as the second-order carrier: every operation evaluates the floating-point expressions of [`ForwardValue`]'s owned
 /// operations in the same order, so a tape walk over this carrier gives `ForwardValue`'s bits (`fixed_first_order_matches_forward_value_bit_for_bit`).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FirstOrderFixed<const N: usize> {
-    pub value: f64,
-    pub derivatives: [f64; N],
+pub struct FirstOrderFixed<const N: usize, S = f64> {
+    pub value: S,
+    pub derivatives: [S; N],
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -455,6 +513,91 @@ impl<const N: usize> FirstOrderFixed<N> {
             *d *= phi1;
         }
         self.value = phi0;
+        self
+    }
+}
+
+/// The arithmetic, once for one lane and for several. Each method is the owned operation of
+/// [`ForwardValue`] it is named for, in that operation's order.
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize, S: LaneScalar> FirstOrderFixed<N, S> {
+    #[inline]
+    fn jet_add(mut self, other: &Self) -> Self {
+        for i in 0..N {
+            self.derivatives[i] += other.derivatives[i];
+        }
+        self.value += other.value;
+        self
+    }
+
+    #[inline]
+    fn jet_subtract(mut self, other: &Self) -> Self {
+        for i in 0..N {
+            self.derivatives[i] -= other.derivatives[i];
+        }
+        self.value -= other.value;
+        self
+    }
+
+    #[inline]
+    fn jet_multiply(mut self, other: &Self) -> Self {
+        let self_value = self.value;
+        for i in 0..N {
+            self.derivatives[i] =
+                self.derivatives[i] * other.value + self_value * other.derivatives[i];
+        }
+        self.value = self_value * other.value;
+        self
+    }
+
+    #[inline]
+    fn jet_divide(mut self, other: &Self) -> Self {
+        let self_value = self.value;
+        for i in 0..N {
+            self.derivatives[i] = (self.derivatives[i] * other.value
+                - self_value * other.derivatives[i])
+                / other.value.squared();
+        }
+        self.value = self_value / other.value;
+        self
+    }
+
+    #[inline]
+    fn jet_scale(mut self, factor: S) -> Self {
+        self.value *= factor;
+        for d in self.derivatives.iter_mut() {
+            *d *= factor;
+        }
+        self
+    }
+
+    #[inline]
+    fn jet_exp(mut self) -> Self {
+        let value = self.value.exp();
+        for d in self.derivatives.iter_mut() {
+            *d *= value;
+        }
+        self.value = value;
+        self
+    }
+
+    // `ForwardValue`'s non-short-circuiting `&` fold, branchless.
+    #[inline]
+    fn jet_is_finite(&self) -> S::Mask {
+        let mut ok = self.value.is_finite();
+        for i in 0..N {
+            ok = ok.and(self.derivatives[i].is_finite());
+        }
+        ok
+    }
+
+    #[inline]
+    fn jet_add_positive_zero(mut self) -> Self {
+        let zero = S::splat(0.0);
+        self.value += zero;
+        for derivative in &mut self.derivatives {
+            *derivative += zero;
+        }
         self
     }
 }
@@ -582,67 +725,32 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
         }
     }
 
-    // `ForwardValue`'s non-short-circuiting `&` fold, branchless.
     fn is_finite(&self) -> bool {
-        let mut ok = self.value.is_finite();
-        for i in 0..N {
-            ok &= self.derivatives[i].is_finite();
-        }
-        ok
+        self.jet_is_finite()
     }
 
-    fn add_owned(mut self, other: &Self) -> Self {
-        for i in 0..N {
-            self.derivatives[i] += other.derivatives[i];
-        }
-        self.value += other.value;
-        self
+    fn add_owned(self, other: &Self) -> Self {
+        self.jet_add(other)
     }
 
-    fn subtract_owned(mut self, other: &Self) -> Self {
-        for i in 0..N {
-            self.derivatives[i] -= other.derivatives[i];
-        }
-        self.value -= other.value;
-        self
+    fn subtract_owned(self, other: &Self) -> Self {
+        self.jet_subtract(other)
     }
 
-    fn multiply_owned(mut self, other: &Self) -> Self {
-        let self_value = self.value;
-        for i in 0..N {
-            self.derivatives[i] =
-                self.derivatives[i] * other.value + self_value * other.derivatives[i];
-        }
-        self.value = self_value * other.value;
-        self
+    fn multiply_owned(self, other: &Self) -> Self {
+        self.jet_multiply(other)
     }
 
-    fn divide_owned(mut self, other: &Self) -> Self {
-        let self_value = self.value;
-        for i in 0..N {
-            self.derivatives[i] = (self.derivatives[i] * other.value
-                - self_value * other.derivatives[i])
-                / other.value.powi(2);
-        }
-        self.value = self_value / other.value;
-        self
+    fn divide_owned(self, other: &Self) -> Self {
+        self.jet_divide(other)
     }
 
-    fn scale_owned(mut self, factor: f64) -> Self {
-        self.value *= factor;
-        for d in self.derivatives.iter_mut() {
-            *d *= factor;
-        }
-        self
+    fn scale_owned(self, factor: f64) -> Self {
+        self.jet_scale(factor)
     }
 
-    fn exp_owned(mut self) -> Self {
-        let value = self.value.exp();
-        for d in self.derivatives.iter_mut() {
-            *d *= value;
-        }
-        self.value = value;
-        self
+    fn exp_owned(self) -> Self {
+        self.jet_exp()
     }
 
     fn log_owned(mut self) -> Result<Self> {
@@ -719,12 +827,268 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
                 .all(crate::is_positive_zero)
     }
 
-    fn add_positive_zero_owned(mut self) -> Self {
-        self.value += 0.0;
-        for derivative in &mut self.derivatives {
-            *derivative += 0.0;
+    fn add_positive_zero_owned(self) -> Self {
+        self.jet_add_positive_zero()
+    }
+}
+
+/// The lane forms of the two carriers: `L` evaluations side by side, each lane the scalar
+/// carrier's arithmetic (`lanes_match_the_scalar_carrier_bit_for_bit`).
+macro_rules! lane_carrier {
+    ($carrier:ident, $doc:literal) => {
+        impl<const N: usize, const L: usize> $carrier<N, F64x<L>> {
+            #[doc = $doc]
+            pub fn from_lanes(lane: impl Fn(usize) -> $carrier<N>) -> Self {
+                let lanes: [$carrier<N>; L] = std::array::from_fn(lane);
+                Self::gather(&lanes)
+            }
         }
-        self
+
+        impl<const N: usize, const L: usize> crate::lanes::LaneCarrier for $carrier<N, F64x<L>> {
+            type One = $carrier<N>;
+
+            fn from_lanes(lane: impl Fn(usize) -> $carrier<N>) -> Self {
+                Self::from_lanes(lane)
+            }
+
+            fn lane(&self, lane: usize) -> $carrier<N> {
+                self.lane(lane)
+            }
+        }
+
+        impl<const N: usize, const L: usize> crate::lanes::Laned<L> for $carrier<N> {
+            type Lanes = $carrier<N, F64x<L>>;
+        }
+
+        impl<const N: usize, const L: usize> crate::lanes::JetAlgebra for $carrier<N, F64x<L>> {
+            type Scalar = F64x<L>;
+
+            #[inline]
+            fn constant(value: f64, dimension: usize) -> Self {
+                <Self as crate::lanes::JetAlgebra>::from_value(F64x::splat(value), dimension)
+            }
+
+            #[inline]
+            fn from_value(value: F64x<L>, dimension: usize) -> Self {
+                // Width 0 is "no width asserted", as for the scalar carrier.
+                assert!(
+                    dimension == N || dimension == 0,
+                    concat!(stringify!($carrier), "<{}> width mismatch (asked for {})"),
+                    N,
+                    dimension
+                );
+                Self::zero_derivatives(value)
+            }
+
+            #[inline]
+            fn value(&self) -> F64x<L> {
+                self.value
+            }
+
+            #[inline]
+            fn dimension(&self) -> usize {
+                N
+            }
+
+            #[inline]
+            fn add(&self, other: &Self) -> Self {
+                (*self).jet_add(other)
+            }
+
+            #[inline]
+            fn subtract(&self, other: &Self) -> Self {
+                (*self).jet_subtract(other)
+            }
+
+            #[inline]
+            fn multiply(&self, other: &Self) -> Self {
+                (*self).jet_multiply(other)
+            }
+
+            #[inline]
+            fn divide(&self, other: &Self) -> Self {
+                (*self).jet_divide(other)
+            }
+
+            #[inline]
+            fn scale(&self, factor: f64) -> Self {
+                (*self).jet_scale(F64x::splat(factor))
+            }
+
+            #[inline]
+            fn scale_by(&self, factor: F64x<L>) -> Self {
+                (*self).jet_scale(factor)
+            }
+
+            #[inline]
+            fn exp(&self) -> Self {
+                (*self).jet_exp()
+            }
+
+            #[inline]
+            fn add_owned(self, other: &Self) -> Self {
+                self.jet_add(other)
+            }
+
+            #[inline]
+            fn subtract_owned(self, other: &Self) -> Self {
+                self.jet_subtract(other)
+            }
+
+            #[inline]
+            fn multiply_owned(self, other: &Self) -> Self {
+                self.jet_multiply(other)
+            }
+
+            #[inline]
+            fn divide_owned(self, other: &Self) -> Self {
+                self.jet_divide(other)
+            }
+
+            #[inline]
+            fn scale_owned(self, factor: f64) -> Self {
+                self.jet_scale(F64x::splat(factor))
+            }
+
+            #[inline]
+            fn scale_by_owned(self, factor: F64x<L>) -> Self {
+                self.jet_scale(factor)
+            }
+
+            #[inline]
+            fn exp_owned(self) -> Self {
+                self.jet_exp()
+            }
+
+            #[inline]
+            fn is_finite(&self) -> MaskX<L> {
+                self.jet_is_finite()
+            }
+
+            #[inline]
+            fn is_positive_zero(&self) -> MaskX<L> {
+                self.jet_is_positive_zero()
+            }
+
+            #[inline]
+            fn add_positive_zero_owned(self) -> Self {
+                self.jet_add_positive_zero()
+            }
+
+            #[inline]
+            fn select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
+                Self::jet_select(mask, when_set, otherwise)
+            }
+        }
+    };
+}
+
+lane_carrier!(
+    SecondOrderFixed,
+    "`L` scalar jets side by side: lane `l` of every entry is that entry of `lane(l)`."
+);
+lane_carrier!(
+    FirstOrderFixed,
+    "`L` scalar values side by side: lane `l` of every entry is that entry of `lane(l)`."
+);
+
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize, const L: usize> SecondOrderFixed<N, F64x<L>> {
+    fn zero_derivatives(value: F64x<L>) -> Self {
+        Self::zero_value(value)
+    }
+
+    fn gather(lanes: &[SecondOrderFixed<N>; L]) -> Self {
+        let mut out = Self::zero_value(F64x::from_lanes(|lane| lanes[lane].value));
+        for i in 0..N {
+            out.gradient[i] = F64x::from_lanes(|lane| lanes[lane].gradient[i]);
+            for j in 0..N {
+                out.hessian[i][j] = F64x::from_lanes(|lane| lanes[lane].hessian[i][j]);
+            }
+        }
+        out
+    }
+
+    /// The scalar jet in lane `lane`.
+    pub fn lane(&self, lane: usize) -> SecondOrderFixed<N> {
+        let mut out = SecondOrderFixed::<N>::zero_value(self.value.lane(lane));
+        for i in 0..N {
+            out.gradient[i] = self.gradient[i].lane(lane);
+            for j in 0..N {
+                out.hessian[i][j] = self.hessian[i][j].lane(lane);
+            }
+        }
+        out
+    }
+
+    fn jet_is_positive_zero(&self) -> MaskX<L> {
+        let mut zero = self.value.is_positive_zero();
+        for i in 0..N {
+            zero = zero.and(self.gradient[i].is_positive_zero());
+            for j in 0..N {
+                zero = zero.and(self.hessian[i][j].is_positive_zero());
+            }
+        }
+        zero
+    }
+
+    fn jet_select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
+        let mut out = Self::zero_value(F64x::select(mask, when_set.value, otherwise.value));
+        for i in 0..N {
+            out.gradient[i] = F64x::select(mask, when_set.gradient[i], otherwise.gradient[i]);
+            for j in 0..N {
+                out.hessian[i][j] =
+                    F64x::select(mask, when_set.hessian[i][j], otherwise.hessian[i][j]);
+            }
+        }
+        out
+    }
+}
+
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize, const L: usize> FirstOrderFixed<N, F64x<L>> {
+    fn zero_derivatives(value: F64x<L>) -> Self {
+        Self {
+            value,
+            derivatives: [F64x::splat(0.0); N],
+        }
+    }
+
+    fn gather(lanes: &[FirstOrderFixed<N>; L]) -> Self {
+        let mut out = Self::zero_derivatives(F64x::from_lanes(|lane| lanes[lane].value));
+        for i in 0..N {
+            out.derivatives[i] = F64x::from_lanes(|lane| lanes[lane].derivatives[i]);
+        }
+        out
+    }
+
+    /// The scalar value in lane `lane`.
+    pub fn lane(&self, lane: usize) -> FirstOrderFixed<N> {
+        let mut derivatives = [0.0; N];
+        for i in 0..N {
+            derivatives[i] = self.derivatives[i].lane(lane);
+        }
+        FirstOrderFixed {
+            value: self.value.lane(lane),
+            derivatives,
+        }
+    }
+
+    fn jet_is_positive_zero(&self) -> MaskX<L> {
+        let mut zero = self.value.is_positive_zero();
+        for i in 0..N {
+            zero = zero.and(self.derivatives[i].is_positive_zero());
+        }
+        zero
+    }
+
+    fn jet_select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
+        let mut out = Self::zero_derivatives(F64x::select(mask, when_set.value, otherwise.value));
+        for i in 0..N {
+            out.derivatives[i] =
+                F64x::select(mask, when_set.derivatives[i], otherwise.derivatives[i]);
+        }
+        out
     }
 }
 

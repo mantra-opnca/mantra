@@ -22,6 +22,7 @@ use mantra_model::{DoseValueSource, DualNumber, ExecutableModelPlan, SemanticId}
 use mantra_types::{MantraError, Result};
 use std::sync::Arc;
 
+pub(crate) use crate::kernel_steps::Elapsed;
 use crate::prepared::{self, ExecutionStream, StreamKind};
 
 /// An event time: its value plus, when the time depends on a model parameter, its derivative
@@ -91,54 +92,6 @@ impl<T: DualNumber> EventTime<T> {
 enum Shift<T: DualNumber> {
     Fixed(f64),
     Dual(T),
-}
-
-/// An elapsed time between consecutive events. `Fixed` is a plain data interval; `Dual` carries
-/// the derivative of an interval whose end points depend on model parameters.
-#[derive(Debug, Clone)]
-pub(crate) enum Elapsed<T: DualNumber> {
-    Fixed(f64),
-    Dual(T),
-}
-
-impl<T: DualNumber> Elapsed<T> {
-    /// True only when the interval is an exactly-known zero; a zero-valued `Dual` still carries a
-    /// derivative and must not be skipped.
-    pub fn is_exactly_zero(&self) -> bool {
-        matches!(self, Self::Fixed(value) if *value == 0.0)
-    }
-
-    /// `rate * elapsed`.
-    pub fn times(&self, rate: &T) -> T {
-        match self {
-            Self::Fixed(value) => rate.scale(*value),
-            Self::Dual(dual) => rate.multiply(dual),
-        }
-    }
-
-    /// `rate * elapsed`, reusing `rate`'s storage.
-    pub fn times_owned(&self, rate: T) -> T {
-        match self {
-            Self::Fixed(value) => rate.scale_owned(*value),
-            Self::Dual(dual) => rate.multiply_owned(dual),
-        }
-    }
-
-    /// `exp(rate * elapsed)`.
-    pub fn grow(&self, rate: &T) -> T {
-        match self {
-            Self::Fixed(value) => rate.scale(*value).exp(),
-            Self::Dual(dual) => rate.multiply(dual).exp_owned(),
-        }
-    }
-
-    /// `exp(-rate * elapsed)`.
-    pub fn decay(&self, rate: &T) -> T {
-        match self {
-            Self::Fixed(value) => rate.scale(-*value).exp_owned(),
-            Self::Dual(dual) => rate.multiply(dual).scale_owned(-1.0).exp_owned(),
-        }
-    }
 }
 
 /// A resolved dose action, carrying its amount or rate as a derivative-carrying value.

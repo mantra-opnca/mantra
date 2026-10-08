@@ -10,7 +10,7 @@ adds no GPU code and makes no accelerator claim.
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
 | 1 | One execution layer over named axes | measured, section 6; quadrature-node and mixture-class axes not flattened (the ceiling in section 6 is why) |
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
-| 3 | Lane kernels for the closed-form families | in progress, section 8: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fourth-order pass and the lane carriers are not built |
+| 3 | Lane kernels for the closed-form families | in progress, sections 8 and 10: every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster; the fixed-width carriers have a lane form and the `one_compartment_linear` second-order pass runs several subjects in lanes, bit for bit, behind one population-level function no caller uses yet. The fourth-order pass, the other families and a runtime switch are not built |
 | 4 | `matrix_exponential` lanes | not started |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
 | 6 | Relaxed numerical mode | not started |
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `6af003dcd3`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `8e8062914c`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1688,6 +1688,170 @@ How to read it:
 - **Only the statically lowered kind has columns.** A model that resolves doses at execution
   keeps whole dose records, and what they become depends on the state.
 
+## 10. Lanes: several subjects through one pass
+
+A kernel pass over one subject is a fixed sequence of arithmetic on a derivative carrier. The
+same sequence serves several subjects at once when every number in it holds one entry per
+subject: a **lane**. That is what a vector unit or an accelerator executes, and this section is
+the first kernel that runs that way, on this machine's CPU, with no dependency added.
+
+### One source for one lane and for several
+
+- **The fixed-width carriers are written once.** `SecondOrderFixed<N>` and `FirstOrderFixed<N>`
+  held `f64` entries; their arithmetic is now written over the number an entry is made of, an
+  `f64` or `L` of them side by side (`F64x<L>`). The scalar carrier is that source at `f64` and
+  runs the operations it ran; the lane carrier is the same source at `F64x<L>`, where every
+  operation is the scalar operation applied to each lane on its own. Nothing is reassociated or
+  fused, and an elementary function is the scalar function called once per lane.
+- **A kernel computes with what both have.** `JetAlgebra` (`mantra-model`, `lanes`) is the part
+  of `DualNumber` a closed-form step uses, with one difference: where a scalar step read a value
+  to decide an `if`, it takes a **mask**, one truth value per lane. Every `DualNumber` is a
+  `JetAlgebra` of one lane, so a step written over it is the step every scalar caller runs.
+- **A branch becomes a selection.** `branch(mask, a, b)` runs the arm every lane agrees on; on
+  one lane that is the arm the `if` ran. Where lanes disagree it runs both over every lane and
+  each lane keeps its own. The arm a lane discards may divide by that lane's zero; the result is
+  an infinity or a NaN that the selection drops.
+- **The one-compartment step is that source** (`mantra-engine`, `kernel_steps`). Its four
+  decisions (an interval of exactly zero, no infusion running, a rate that is not positive, two
+  rates nearly equal) are masks. The scalar loops call it as they called the step it replaces.
+
+The scalar loops run the shared step where they ran their own. What that did to fits:
+
+<!-- generated:shared-step-timing:begin -->
+Baseline `8e8062914c` against a dirty working tree on `8e8062914c`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.058 | 0.061 | 0.96x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.092 | 0.093 | 1.00x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.044 | 0.045 | 0.98x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.045 | 0.044 | 1.01x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.065 | 0.064 | 1.01x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.104 | 0.105 | 0.99x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.050 | 0.049 | 1.02x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.104 | 0.102 | 1.02x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.244 | 0.249 | 0.98x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.091 | 0.091 | 1.00x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.086 | 0.087 | 0.99x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.244 | 0.246 | 0.99x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.080 | 0.081 | 0.99x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.095 | 0.097 | 0.99x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.158 | 0.161 | 0.98x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.098 | 0.098 | 1.00x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.092 | 0.091 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.124 | 0.124 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.131 | 0.131 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.118 | 0.117 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.029 | 0.030 | 0.97x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.044 | 0.044 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.027 | 0.026 | 1.01x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.047 | 0.049 | 0.97x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.117 | 0.117 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.041 | 0.041 | 1.00x | identical |
+| fit, two compartments, 16 subjects | nothing | ambient | 0.122 | 0.121 | 1.01x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0.406 | 0.406 | 1.00x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0.110 | 0.109 | 1.01x | identical |
+| fit, three compartments, 16 subjects | nothing | ambient | 0.332 | 0.332 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 1.963 | 1.965 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0.330 | 0.332 | 0.99x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 0.776 | 0.801 | 0.97x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 6.220 | 6.193 | 1.00x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.041 | 1.028 | 1.01x | identical |
+<!-- generated:shared-step-timing:end -->
+
+![Wall time of fits before and after the step moved to the shared source](assets/execution_shared_step_timing.svg)
+
+How to read it: nothing moved. Every fit writes identical output, and the ratios run from 0.96x
+to 1.02x with a median of 1.00x, on both sides of one; on one thread, where a row is least noisy,
+from 0.98x to 1.01x. The step a scalar loop runs is the step it ran, reached through one more
+generic function.
+
+### The lane pass
+
+`kernel_steps::one_compartment::lane_pass` steps one subject per lane through the columns of
+section 9. The lanes share a trip count and nothing else: the subjects of a lane group have the
+same number of lowered records (the length bucket, which covers 99% of the 300-subject study
+where the same sequence of record kinds covers half). At one step a lane may dose its depot while
+another stops an infusion, a third reads out and a fourth has not moved in time, so every action
+of a record is applied under the mask of the lanes whose record it is.
+
+A lane a record does not touch is **selected**, never added a zero: `x + 0.0` turns a `-0.0`
+into `+0.0`, and the scalar loop adds nothing to an amount a record does not touch.
+
+`lane_passes::joint_second_order_sensitivities` is the population-level function: it takes one
+pass per subject at known random effects and returns, for each, what the per-subject function
+returns. It groups the passes by record count, runs each group in a lane pass and runs every
+other pass through the per-subject function. It also returns how many passes a lane pass
+computed, so a caller can report what a request for lanes amounted to.
+
+What the per-subject function computes instead, and why:
+
+| A pass is the per-subject function's when | Because |
+|---|---|
+| the kernel is not `one_compartment_linear` | no other kernel has a lane form yet |
+| the plan reads a series-backed covariate | its rates change inside the stream, at times that differ by subject |
+| the plan resolves doses at execution | what a dose becomes depends on the state it meets |
+| the stream holds a reset or an analysis probe | neither is a column |
+| a dose is of a route the plan does not declare | the per-subject loop reports the error |
+| the lane meets records out of time order, or an infusion stopped at more than its rate | the per-subject loop reports the error; the lane's numbers are discarded and the subject is run again there |
+| seeding the subject fails | the per-subject pass reports the error |
+| the pass is wider than nine coordinates | no fixed-width carrier is instantiated past nine (section 8) |
+| the lane count is not 2, 4 or 8, or no region over the population is open | there are no columns to read |
+
+Every row is a fall back to the code that ran before, so a result or an error cannot differ by
+it. None is silent to a caller: the count of passes computed in lanes is returned.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A lane of every carrier operation holds the scalar carrier's bits, at widths 0 to 10 and 1, 2, 4 and 8 lanes, with signed zeros, infinities and NaNs among the entries | `mantra-model`: `lanes_match_the_scalar_carrier_bit_for_bit` | neighbouring lanes hold different operands; `a_lane_holding_its_neighbours_result_is_caught` shows a carrier with its lanes rotated by one fails the comparison |
+| A lane is `+0.0` in every entry exactly when its scalar carrier is | `mantra-model`: `a_lane_is_positive_zero_exactly_when_its_scalar_carrier_is` | `-0.0`, a subnormal and a NaN in each entry in turn |
+| A branch runs one arm when every lane agrees, on one lane always, and both only when lanes differ; each lane keeps its own | `mantra-model`: `a_branch_runs_the_arm_every_lane_takes_and_both_only_when_lanes_differ`, `a_branch_on_an_owned_value_gives_each_lane_its_own_arm` | the arms count their runs |
+| The scalar step is the step it replaced | `mantra-engine`: `the_step_gives_the_bits_of_the_step_that_computed_every_term` (section 8), unchanged, and the invariance gate | as in section 8 |
+| A lane that has not moved in time keeps the bits it holds while another lane steps | `mantra-engine`: `a_lane_that_has_not_moved_in_time_keeps_its_bits_while_another_steps` | the lane holds `-0.0` in every entry, shown to change under an added zero; a step that advanced it anyway fails this test and passed the whole-pass comparison below |
+| A dose, an infusion start or an infusion stop in one lane leaves the other lane's three amounts at their bits | `mantra-engine`: `a_record_in_one_lane_leaves_the_other_lanes_bits` | as above, and the record is shown to change exactly one amount of its own lane; a masked dose implemented by adding zero fails this test and passed the whole-pass comparison |
+| A lane pass returns every subject's rows as the per-subject pass does, in both coordinates, at 1, 2, 4 and 8 lanes, for seven subjects of one record count and seven different record sequences | `mantra-engine`: `a_lane_pass_returns_the_scalar_passes_rows_for_every_subject` | the subjects are shown to hold more than two kinds of record at one step and to differ in whether they moved; a stream that is an error and one with a reset come back as the per-subject pass returns them, counted as not computed in lanes; a pass that assigned a record's effect to every lane fails |
+| The population-level function returns each subject's own pass at every lane count and thread count: eight subjects of one shape, 23 of several lengths, 60 each with its own covariate-bound plan, and a kernel without a lane form | `mantra-engine`: `a_batch_returns_each_subjects_own_pass_whatever_the_lanes_and_threads` | the count of passes in lanes is asserted for each (all, all, all, none), and zero for one lane, for a count not instantiated and outside a region |
+
+### What a lane pass costs
+
+<!-- generated:lane-pass:begin -->
+The joint second-order pass of every subject at fixed random effects, one thread: through the per-subject function, and with every subject in a lane pass at each lane count. Each time is the median of 15 rounds, the lane counts alternating within a round (raw samples in the report); a time covers seeding every subject, the pass and reading its rows out. The last column is checked for every row of every subject at every lane count.
+
+| Population | Width of the pass | Per subject (ms) | 2 lanes (ms) | Against per subject | 4 lanes (ms) | Against per subject | 8 lanes (ms) | Against per subject | Result |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 300 subjects, 56,401 records, no covariate | 6 | 14.611 | 12.071 | 1.21x | 12.995 | 1.12x | 13.354 | 1.09x | identical bits |
+| 60 subjects, a covariate per subject | 4 | 0.168 | 0.174 | 0.97x | 0.169 | 0.99x | 0.174 | 0.96x | identical bits |
+| 8 subjects of one shape | 6 | 0.038 | 0.039 | 0.96x | 0.040 | 0.93x | 0.040 | 0.93x | identical bits |
+<!-- generated:lane-pass:end -->
+
+![The joint second-order pass in lanes against the per-subject pass](assets/execution_lane_pass.svg)
+
+How to read it:
+
+- **Two lanes are 1.2x faster on the 300-subject study**, four and eight less so. This machine's
+  vector registers hold two `f64`. Why the gain is what it is was not examined: a lane pass does
+  a step's bookkeeping (finding the next record, deciding what it is) once per group instead of
+  once per subject, and it changes which axis the compiler can vectorize along; how the 1.2x
+  divides between the two, and why wider lanes give less, is not measured here.
+- **On the two small populations lanes are 0.93x to 0.99x.** Their subjects have a handful of
+  records, and a time includes seeding each subject, which a lane pass does per subject as
+  before and then gathers.
+- **It does not change a fit, and so no caller uses it.** The whole pass is 15 ms, against the
+  571 ms one closure of that study takes on one thread (`validation/parallel`): under 3%. The
+  closure's time is its fourth-order pass (finding 6 of section 4, and section 8), over a
+  carrier that allocates and walks an index plan for every product. That carrier has no lane
+  form yet. It is the next step, and whether lanes pay there is to be measured, not assumed.
+
+### What this is not yet
+
+- **No caller, no switch.** The lane pass is reached only through the population-level function,
+  by the test and the measurement above. A runtime policy to ask for lanes, and its record in a
+  report's provenance, come with the first caller.
+- **One kernel, one order.** The other closed-form families have no lane step, and the
+  fourth-order carrier has no lane form.
+- **Lanes of one subject at several random effects** (quadrature nodes, mixture classes) use the
+  same carriers and step and are not built.
+
 ## Regenerating
 
 ```sh
@@ -1703,5 +1867,6 @@ just execution-carrier-width                         # section 8: the two carrie
 just execution-added-code <commit-before>            # section 8: fits a step does not change
 just execution-stream-lowerings                      # section 9: stream lowerings per fit family
 just execution-prepared-memory <commit-before>       # section 9: peak heap with the streams kept
+just execution-lane-pass                             # section 10: a pass in lanes against per subject
 just validation                                      # the shape census, checks, tables and plots
 ```

@@ -83,6 +83,9 @@ struct Streams {
     first: usize,
     stride: usize,
     built: Vec<[OnceLock<Arc<ExecutionStream>>; STREAM_KINDS]>,
+    /// The lowered streams as columns, built by the first lane pass that asks; `None` inside
+    /// when a subject's records cannot be lowered.
+    columns: OnceLock<Option<Arc<StreamColumns>>>,
 }
 
 impl Streams {
@@ -111,6 +114,7 @@ impl<'a> PreparedPopulation<'a> {
                 first: subjects.as_ptr() as usize,
                 stride: std::mem::size_of::<SubjectEvents>(),
                 built: subjects.iter().map(|_| Default::default()).collect(),
+                columns: OnceLock::new(),
             }),
         }
     }
@@ -155,6 +159,30 @@ fn in_force(subjects: &[SubjectEvents]) -> bool {
         .is_none_or(|(first, last)| {
             streams_of(first).is_some_and(|(streams, _)| streams.index_of(last).is_some())
         })
+}
+
+/// The lowered columns of the prepared population in force whose subjects are exactly `subjects`,
+/// built by the first call and kept as long as its streams. `None` when no such population is in
+/// force, or when a subject's records cannot be lowered: a lane pass then has nothing to read,
+/// and the scalar pass reports that subject's error.
+pub(crate) fn columns_in_force(subjects: &[SubjectEvents]) -> Option<Arc<StreamColumns>> {
+    let (streams, first) = streams_of(subjects.first()?)?;
+    if first != 0 || streams.built.len() != subjects.len() {
+        return None;
+    }
+    streams
+        .columns
+        .get_or_init(|| {
+            let lowered = subjects
+                .iter()
+                .map(crate::dose_events::lowered_events)
+                .collect::<Result<Vec<_>>>()
+                .ok()?;
+            Some(Arc::new(StreamColumns::of(
+                lowered.iter().map(|stream| (&***stream, stream.order())),
+            )))
+        })
+        .clone()
 }
 
 /// Runs `work` as a parallel region of `threads` threads (see `mantra_exec::scope`) over

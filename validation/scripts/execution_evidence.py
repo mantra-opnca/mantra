@@ -47,6 +47,12 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_prepared_population_memory.json  `just execution-prepared-memory <rev>` (peak heap
                                        of an evaluation and a closure against the commit before
                                        a run kept its subjects' streams)
+  execution_shared_step_timing.json    `just execution-step-timing <rev> shared_step` (against the
+                                       commit before the one-compartment step was written over the
+                                       lane trait)
+  execution_lane_pass.json             `just execution-lane-pass` (the joint second-order pass of a
+                                       population through the per-subject function and through
+                                       lane passes of 2, 4 and 8 lanes)
   execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
                                        change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -795,6 +801,64 @@ def prepared_memory_block(report):
     ])
 
 
+def lane_pass_block(report, assets):
+    """The per-subject pass against lane passes, by lane count."""
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-lane-pass")
+    cases = report["cases"]
+    for case in cases:
+        for row in case["rows"]:
+            if not row["identical_to_per_subject"]:
+                fail(f"`{case['case']}` at {row['lanes']} lanes does not return the per-subject "
+                     "function's bits")
+            if row["lanes"] > 1 and row["passes_in_lanes"] != case["subjects"]:
+                fail(f"`{case['case']}` at {row['lanes']} lanes ran {row['passes_in_lanes']} of "
+                     f"{case['subjects']} passes in lanes: the row does not time a lane pass")
+            if row["lanes"] == 1 and row["passes_in_lanes"]:
+                fail(f"`{case['case']}`: the per-subject row ran passes in lanes")
+    lane_counts = [row["lanes"] for row in cases[0]["rows"] if row["lanes"] > 1]
+    by_lanes = lambda case: {row["lanes"]: row for row in case["rows"]}
+    body = table(
+        ["Population", "Width of the pass", "Per subject (ms)"]
+        + [cell for lanes in lane_counts for cell in (f"{lanes} lanes (ms)", "Against per subject")]
+        + ["Result"],
+        ["---", "---:", "---:"] + ["---:", "---:"] * len(lane_counts) + ["---"],
+        [[case["case"], case["width"], f"{by_lanes(case)[1]['median_s'] * 1e3:.3f}"]
+         + [cell for lanes in lane_counts
+            for cell in (f"{by_lanes(case)[lanes]['median_s'] * 1e3:.3f}",
+                         f"{by_lanes(case)[lanes]['speedup']:.2f}x")]
+         + ["identical bits"] for case in cases])
+
+    use_style()
+    figure, axis = plt.subplots(figsize=(8, 4.2))
+    palette = [style.TEAL, style.ORANGE, style.PURPLE, style.BLUE]
+    axis.axhline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1,
+                 label="the per-subject pass (above it lanes are faster)")
+    for case, color in zip(cases, palette):
+        axis.plot([str(lanes) for lanes in lane_counts],
+                  [by_lanes(case)[lanes]["speedup"] for lanes in lane_counts],
+                  marker="o", color=color, label=case["case"])
+    axis.set_xlabel("Lanes")
+    axis.set_ylabel("Per-subject time / lane-pass time")
+    axis.set_title("The joint second-order pass in lanes, one thread")
+    axis.legend(loc="upper right", fontsize=8)
+    axis.grid(True)
+    figure.tight_layout()
+    save(figure, assets / "execution_lane_pass.svg", tight=True)
+    plt.close(figure)
+
+    return "\n".join([
+        f"The joint second-order pass of every subject at fixed random effects, one thread: "
+        f"through the per-subject function, and with every subject in a lane pass at each lane "
+        f"count. Each time is the median of {report['repetitions']} rounds, the lane counts "
+        "alternating within a round (raw samples in the report); a time covers seeding every "
+        "subject, the pass and reading its rows out. The last column is checked for every row "
+        "of every subject at every lane count.",
+        "",
+        body,
+    ])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -938,6 +1002,12 @@ def main():
         recipe="just execution-step-timing <rev> prepared_population")
     blocks["prepared-population-memory"] = prepared_memory_block(
         load(reports, "execution_prepared_population_memory.json"))
+    blocks["shared-step-timing"] = prepared_timing_block(
+        load(reports, "execution_shared_step_timing.json"), assets,
+        figure_name="execution_shared_step_timing.svg",
+        title="The one-compartment step from the shared source: wall time against the commit before",
+        recipe="just execution-step-timing <rev> shared_step")
+    blocks["lane-pass"] = lane_pass_block(load(reports, "execution_lane_pass.json"), assets)
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,
