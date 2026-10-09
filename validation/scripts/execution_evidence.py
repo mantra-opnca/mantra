@@ -1539,14 +1539,37 @@ def stiff_fixture_blocks(report, assets):
             fail(f"a fit of the current stiff design stopped on an error at {row['speed']}x")
         if row["speed"] < fastest and not all(passed(fit) for fit in row["fits"]):
             fail(f"the current stiff design fails its data-set screen at {row['speed']}x")
+    def curvature(fit):
+        summary = fit["conditional_hessian_log_determinant"]
+        return (f"{summary['smallest']:.2f} at `{summary['subject']}` "
+                f"(median {summary['median']:.2f})")
+
+    def by_quadrature(row):
+        """What quadrature makes of the data sets the Laplace fit did not converge on."""
+        cells = []
+        for fit in row["fits"]:
+            again = fit.get("by_quadrature")
+            if again is None:
+                continue
+            if not (again["finished"] and again["converged"]):
+                fail(f"the quadrature fit of seed {fit['seed']} at {row['speed']}x did not converge: "
+                     "the data set's failure is not the Laplace approximation's alone")
+            cells.append(
+                f"seed {fit['seed']} with {again['nodes_per_dimension']} nodes per dimension: "
+                f"converged in {again['iterations']} iterations. Smallest log-determinant of a "
+                f"subject's conditional Hessian {curvature(again)}; at the end of the Laplace fit "
+                f"{curvature(fit)}")
+        return "; ".join(cells) or "n/a"
+
     data_sets = table(
         ["Design", "Binding speed", "Data sets whose default fit converged with no covariance "
-         "at its boundary", "What the others did", "Variance estimates over the true value"],
-        ["---", "---:", "---:", "---", "---"],
+         "at its boundary", "What the others did", "Variance estimates over the true value",
+         "A failing data set of the current design, fitted by quadrature"],
+        ["---", "---:", "---:", "---", "---", "---"],
         [[row["design"], f"{row['speed']}x",
           f"{sum(passed(fit) for fit in row['fits'])} of {len(row['fits'])}",
           "; ".join(failure(fit) for fit in row["fits"] if not passed(fit)) or "none",
-          variances(row)] for row in screen["rows"]])
+          variances(row), by_quadrature(row)] for row in screen["rows"]])
 
     second = report["second_order_default"]
     for row in second["rows"]:

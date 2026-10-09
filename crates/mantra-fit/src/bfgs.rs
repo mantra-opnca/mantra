@@ -228,7 +228,15 @@ pub(crate) fn run_quasi_newton(
             let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
             // Issue #138: `next_coords` is the newly accepted base — its sensitivity is recorded
             // for the *next* outer iteration's line-search trials.
-            let next_g = run.gradient_at(&next.model, &next_coords)?.to_vec();
+            // Issue #270: a gradient that cannot be computed at the point just accepted ends the
+            // fit there, with the step kept and the reason in the report.
+            let next_g = match run.gradient_at(&next.model, &next_coords) {
+                Ok(gradient) => gradient.to_vec(),
+                Err(error) => {
+                    run.stop_at_accepted_point(Some(next), &error);
+                    break;
+                }
+            };
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
 
             let s_dot_y = dot(&s_k, &y_k);

@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `f3a4d268fb`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `84dc5ee59e`: **340 of 349 cases identical**; 9 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -51,6 +51,8 @@ Before comparison both builds' outputs are parsed and the declared wire change i
 |---|---:|---|
 | `explore/*` | 6 | `lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, which no longer carries `deterministic` |
 | `recipe/fit/run-bundle.golden_bundle` | 1 | the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it |
+| `mixture/fisher/fit-weights-predictor` | 1 | issue #270, a metric that cannot be computed at a point the line search accepted: the fit used to return that as its error and is now a fit that is not converged and says why |
+| `mixture/rbfgs/fit-weights-predictor` | 1 | issue #270, the same failure: the fit already ended at the accepted point, and its report now carries the line that says why |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -809,7 +811,7 @@ eight workers slept, and what it did was free per-record report entries.
   either way, so there is one arithmetic and a report copies the scratch out. A fit calls the
   numbers; its closure cache holds numbers.
 - **What did not change.** Every report: the gate of section 1 compares the information,
-  geometry and identifiability reports among its 349 cases, identical outside the seven
+  geometry and identifiability reports among its 349 cases, identical outside the
   differences that section declares.
 - **What the scaling benchmark measures now.** `validation/parallel` timed the report call, so
   the change above did not move it. It now times the numbers a fit calls for with the report
@@ -989,7 +991,7 @@ used it.
   copied entry for entry into the chosen carrier; the loop is the same source; the stack carrier's
   arithmetic is the heap carrier's, operation for operation. The first table below is the test of
   each of those three statements, and the gate of section 1 compares its 349 cases identical
-  outside the seven differences that section declares.
+  outside the differences that section declares.
 - **Where a lane or device carrier attaches.** At the one function that chooses. A further
   carrier is one more implementation of the trait a pass is generic over and one more arm of
   that function; no kernel and no seeding changes.
@@ -2789,7 +2791,8 @@ The gate was first measured (commit `68debd2e`) on a stiff case built in the exa
 and true values of the 1x fixture below, on one dose level, sixteen subjects and eight samples
 each from 0.1 on. `mantra fit` at its defaults did not finish on it (issue #270). Seven separate
 things were behind that, found in this order. Five were defects and are fixed. Two were designs
-and are replaced. An eighth did not stop a fit and made every stiff one slow.
+and are replaced. Rows 8 and 9 came from following those up: a cost that stopped no fit and made
+every stiff one slow, and the fifth defect again in the optimizers that are not the default.
 
 | | What stopped a fit | Kind | What was done | Commit |
 |---:|---|---|---|---|
@@ -2800,7 +2803,8 @@ and are replaced. An eighth did not stop a fit and made every stiff one slow.
 | 5 | A candidate the trust region had accepted, at which the derivative pass then failed, ended the fit with that error | defect, fitter | it is a rejected step: the fit stays at the point it had, with its caches, and the radius shrinks | `d899c654` |
 | 6 | diffsol stops a step that fails its error test forty times in a row. A step that has grown across a gap in the samples needs more shrinks than that when the receptor comes free | defect, solver options | an implicit step may shrink until it passes or reaches the floor | `d899c654` |
 | 7 | The first replacement design (the first four dose levels below, 24 subjects) leaves the random-effect covariance at its boundary on some data sets | design | six dose levels, 36 subjects, with two more rungs that bind 8 and 64 times as fast | `2d50376d` |
-| 8 | The second-order default (`auto`) ran its explicit attempt through all 5,000 steps of its budget on every solve of a stiff model before the implicit stepper took over | cost, solver | the attempt looks at its own pace every 250 steps and is given up when the rest of the run would need more than twenty times it | here |
+| 8 | The second-order default (`auto`) ran its explicit attempt through all 5,000 steps of its budget on every solve of a stiff model before the implicit stepper took over | cost, solver | the attempt looks at its own pace every 250 steps and is given up when the rest of the run would need more than twenty times it | `f2c74c80` |
+| 9 | A line-search optimizer (`Bfgs`, `Lbfgs`, natural gradient, Fisher, Euclidean) returned the solver's error when the gradient failed at a point its search had just accepted. `Rbfgs` did the same with the mode predictor off, and with it on stopped there without saying so | defect, fitter | the step is kept and the fit ends there, not converged, with the reason in its report; at the start point the error is still the caller's | here |
 
 **What each design informs.** `mantra identifiability` screens a design with the individual
 expected information at zero random effects, in the log chart of the six structural parameters
@@ -2887,14 +2891,14 @@ further data sets of the current design and of the one it replaced were simulate
 speed and fitted at the defaults from the true values:
 
 <!-- generated:stiff-fixture-data-sets:begin -->
-| Design | Binding speed | Data sets whose default fit converged with no covariance at its boundary | What the others did | Variance estimates over the true value |
-|---|---:|---:|---|---|
-| the first four dose levels, 24 subjects (commit 82eae107) | 1x | 3 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000 | 0.04x to 2.18x |
-| the first four dose levels, 24 subjects (commit 82eae107) | 8x | 2 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000; seed 33: not converged in 30 iterations, near-boundary IIV correlation 0.953 | 0.02x to 2.79x |
-| the first four dose levels, 24 subjects (commit 82eae107) | 64x | 2 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000; seed 33: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 0.999 | 0.02x to 3.05x |
-| six dose levels, 36 subjects (current) | 1x | 4 of 4 | none | 0.26x to 2.36x |
-| six dose levels, 36 subjects (current) | 8x | 4 of 4 | none | 0.23x to 3.77x |
-| six dose levels, 36 subjects (current) | 64x | 3 of 4 | seed 11: not converged in 30 iterations | 0.22x to 4.82x |
+| Design | Binding speed | Data sets whose default fit converged with no covariance at its boundary | What the others did | Variance estimates over the true value | A failing data set of the current design, fitted by quadrature |
+|---|---:|---:|---|---|---|
+| the first four dose levels, 24 subjects (commit 82eae107) | 1x | 3 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000 | 0.04x to 2.18x | n/a |
+| the first four dose levels, 24 subjects (commit 82eae107) | 8x | 2 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000; seed 33: not converged in 30 iterations, near-boundary IIV correlation 0.953 | 0.02x to 2.79x | n/a |
+| the first four dose levels, 24 subjects (commit 82eae107) | 64x | 2 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000; seed 33: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 0.999 | 0.02x to 3.05x | n/a |
+| six dose levels, 36 subjects (current) | 1x | 4 of 4 | none | 0.26x to 2.36x | n/a |
+| six dose levels, 36 subjects (current) | 8x | 4 of 4 | none | 0.23x to 3.77x | n/a |
+| six dose levels, 36 subjects (current) | 64x | 3 of 4 | seed 11: not converged in 30 iterations | 0.22x to 4.82x | seed 11 with 5 nodes per dimension: converged in 19 iterations. Smallest log-determinant of a subject's conditional Hessian 5.82 at `s31` (median 7.85); at the end of the Laplace fit 3.39 at `s20` (median 7.94) |
 <!-- generated:stiff-fixture-data-sets:end -->
 
 The design of commit `82eae107` fits its own data set and fails one or two of four others
@@ -2903,19 +2907,36 @@ correlation of the two random effects at one. Twenty-four subjects are too few f
 two-by-two covariance.
 
 The current design passes four of four at 1x and at 8x. At 64x one data set (seed 11) does not
-converge, and it is not a solver failure:
+converge, and it is neither the solver nor the optimizer. **The Laplace approximation fails for
+one subject of that data set**, and the fit follows the failure:
 
-- No solve stops, and the same seed at 8x converges.
-- Given a hundred iterations it is still going down a valley at a trust radius near 1e-4, with
-  a gradient norm near 100 (objective 1654.36 after the hundredth).
-- It does the same with the Rosenbrock stepper at every derivative order (1654.47 after the
-  hundredth).
+- **One subject's conditional posterior is nearly flat in one direction.** At the point the
+  default fit reaches, the log-determinant of its conditional Hessian is far below every other
+  subject's (the last column: the Laplace fit's smallest against its median).
+- **The Laplace objective rewards that.** A subject contributes half that log-determinant, so
+  the objective falls without bound as the Hessian goes singular. With every mode converged
+  (`rtol` 1e-12, no mode stopped early) the fit still crawls for a hundred iterations: the
+  subject's log-determinant is down to 1.5, the trust radius stays near 2e-4 and the gradient
+  norm over 200, and the objective falls by 0.004 an iteration.
+- **At the default tolerance the objective is also not one number there.** Where a hundred
+  default iterations end, the subject's mode search stops where the conditional objective can
+  no longer be resolved, 0.018 short of the mode in the flat direction. The conditional
+  objective differs by 2e-6 between the two points
+  and the log-determinant by 1.2, so the population objective moves by up to 0.6 with where the
+  search happened to start.
+- **It is the approximation, not the model.** By adaptive Gauss-Hermite quadrature with five
+  nodes per dimension the same data set converges, and at that optimum the subject's Hessian is
+  like the others' (the last column). With three nodes it crawls as the Laplace fit does.
+- **It is not the solver.** No solve stops; the same seed at 8x converges; and the Rosenbrock
+  stepper at every derivative order gives the same crawl.
 
-The last two were run once each and are not regenerated. What that leaves is a slow trust-region
-path on one likelihood surface, which this issue did not take up. So the 64x rung is a fixture
-for solver work on its committed data set, and its count here is reported as measured. Before
-fix 6 the same row read two of four: the fit of seed 33 stopped at its start point, on the solve
-the last test of the table below now holds.
+The tight-tolerance fit, the three-node fit and the Rosenbrock fit were run once each and are not
+regenerated; the five-node fit is. A Laplace fit that meets this ends with no step left and says
+`converged: false`, and nothing in its report names the subject or the cause. That gap in what
+a fit reports is issue #271, not fixed here. So the 64x rung is a fixture for
+solver work on its committed data set, and its count is reported as measured. Before fix 6 the
+same row read two of four: the fit of seed 33 stopped at its start point, on the solve the last
+test of the table below now holds.
 
 **What the second-order default costs on a stiff model.** The second-order default is `auto`
 (issue #251): the explicit `tsit45`, and `bdf` when that meets stiffness. Until this change an
@@ -2932,9 +2953,9 @@ fallback and its result are what they were; only the steps spent before it chang
 <!-- generated:stiff-fixture-second-order:begin -->
 | Binding speed | Explicit attempts | Fell back | Of those, given up for their pace | Mean steps taken when it fell back (budget 5,000) | Default fit (s) | Iterations | Second order `bdf` (s) | Iterations with `bdf` | Same result as with `bdf` |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1x | 4,834 | 1,617 | 1,350 | 1,853 | 6.06 | 7 | 4.26 | 15 | no: objectives 7.0e-06 apart |
-| 8x | 4,672 | 2,336 | 2,306 | 1,716 | 5.88 | 6 | 3.70 | 6 | yes, to the bit |
-| 64x | 4,458 | 2,229 | 2,229 | 505 | 4.23 | 6 | 3.78 | 6 | yes, to the bit |
+| 1x | 4,834 | 1,617 | 1,350 | 1,853 | 6.17 | 7 | 4.27 | 15 | no: objectives 7.0e-06 apart |
+| 8x | 4,672 | 2,336 | 2,306 | 1,716 | 5.84 | 6 | 3.78 | 6 | yes, to the bit |
+| 64x | 4,458 | 2,229 | 2,229 | 505 | 4.32 | 6 | 3.71 | 6 | yes, to the bit |
 <!-- generated:stiff-fixture-second-order:end -->
 
 - **Why twenty.** An explicit stepper held by stability keeps one pace. An attempt that finishes
@@ -2956,6 +2977,15 @@ fallback and its result are what they were; only the steps spent before it chang
   which leaves no threshold with a margin on both sides. Remembering a subject's fallback
   within a fit: it makes a solve's result depend on the solves before it.
 
+**The directional solves were measured and left as they are.** The first-order directional
+solves (`solve_ode_*_directional`, issue #128) run their Newton iteration on the same
+block-diagonal matrix that stopped the fourth-order solves (fix 3). They do not need the exact
+one: what the matrix leaves out there is one level deep, where the fourth-order system's is
+four. On the two subjects of the tests below at 1x, 8x and 64x they finish, agree with the
+Rosenbrock stepper's first-order pass to 1e-6, and take 480 to 1,170 steps with 0 to 40 Newton
+retries, with no growth as binding gets faster. The fourth-order pass took 84 retries in 2,812
+steps at 1x and then ran out of budget. A row of the table below holds that.
+
 **What is tested of the fixes.**
 
 | Property | Where it is tested | Control |
@@ -2969,6 +2999,8 @@ fallback and its result are what they were; only the steps spent before it chang
 | The loop records a candidate it cannot adopt as a rejected step, at the objective it had, and shrinks the radius | `mantra-fit`: `tests::failed_commit::the_loop_rejects_a_step_it_cannot_adopt_and_shrinks_the_radius` | the same problem undisturbed accepts that step and doubles its radius |
 | A failed adoption leaves the default fit, a mixture fit, the intrinsic-Hessian fit and the occasion fit exactly where a fit that never saw the candidate is: the next trial and the next accepted point are the same bits | `tests::failed_commit::a_failed_commit_leaves_*` | the failure is injected after the derivative pass and after the metric, once each, with the mode predictor and the adaptive curvature on and off; a commit that succeeds is shown to change everything compared |
 | A real fit goes on from a failed adoption to the optimum of the undisturbed fit | `tests::failed_commit::a_failed_commit_leaves_the_default_fit_at_its_point` | the trace entry, its detail and the next radius are asserted |
+| Each of the six line-search optimizers, with its gradient failing at the first point it accepts, returns a fit of one step: not converged, at the objective the undisturbed fit had after that step, with the reason in its report. `Rbfgs` does the same when its metric fails there | `mantra-fit`: `tests::accepted_point_stop` | the same failure at the start point is returned as the error; the undisturbed fits carry no such line |
+| The directional solves finish on the stiff subjects at 1x, 8x and 64x, agree with the Rosenbrock first-order pass, and their step count does not grow with the binding speed | `mantra-engine`: `tests/stiff_solve_retries.rs::a_directional_solve_needs_no_exact_matrix_as_binding_gets_faster` | the late-sampled subject's solve is shown to meet Newton failures at every speed, so the matrix does leave something out, and to finish in fewer than twice the steps it takes at 1x |
 | An explicit attempt of `auto` is given up at the look where the rest needs more than twenty times its pace: a steady pace that needs a hundred budgets at step 250, one that needs four at step 4,250, a run that does not advance at step 250 | `mantra-engine`: `ode::tests::an_explicit_attempt_of_auto_is_given_up_for_its_pace_and_no_other_drive_is` | the same runs outside an attempt of `auto` all end on step 5,001, out of budget; a run that picks up and arrives on step 4,500 is left alone; one a step short on the budget's last step still arrives |
 | Only the explicit attempt of `auto` is marked: not its `bdf` fallback, not `tsit45` asked for by name, and not anything after it | `ode::tests::only_the_explicit_attempt_of_auto_is_marked_for_pacing` | the mark is read inside each attempt and after the solve |
 | On a stiff system `auto` returns what `bdf` returns, having given its attempt up after 250 steps | `ode::tests::auto_gives_up_its_explicit_attempt_on_a_stiff_system_inside_the_budget` | `tsit45` by name runs out of its 5,000 steps on the same system and records no attempt of `auto` |

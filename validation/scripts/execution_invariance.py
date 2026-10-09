@@ -225,14 +225,25 @@ VOLATILE = [
 EXECUTION = {"numerical_mode": "strict", "reduction": "ordered_left_fold"}
 
 
-# What the declared wire changes leave different after `migrate_wire`: content hashes of documents
-# whose bytes changed. pattern -> why. Passed to the gate as expected differences, so a case
-# listed here that stops differing fails the gate too.
+# What is declared to differ. First, what the wire changes leave different after `migrate_wire`:
+# content hashes of documents whose bytes changed. Then, cases whose behaviour an issue changed
+# on purpose. pattern -> why. Passed to the gate as expected differences, so a case listed here
+# that stops differing fails the gate too.
 DECLARED_DIFFERENCES = {
     "explore/*": "`lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, "
                  "which no longer carries `deterministic`",
     "recipe/fit/run-bundle.golden_bundle": "the bundle manifest records the size and hash of the "
                                            "runtime policy and of the two reports that embed it",
+    # Issue #270: a line-search fit whose derivatives fail at a point its search accepted keeps
+    # the step and ends there. Both cases meet that failure (the Monte Carlo metric of a mixture
+    # with fitted weights has no subject left to average).
+    "mixture/fisher/fit-weights-predictor": "issue #270, a metric that cannot be computed at a "
+                                            "point the line search accepted: the fit used to "
+                                            "return that as its error and is now a fit that is "
+                                            "not converged and says why",
+    "mixture/rbfgs/fit-weights-predictor": "issue #270, the same failure: the fit already ended "
+                                           "at the accepted point, and its report now carries "
+                                           "the line that says why",
 }
 
 

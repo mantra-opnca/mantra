@@ -13,7 +13,9 @@ validation/execution/reports/stiff_fixture.json (rendered by execution_evidence.
     is given 100 iterations, the 1x rung takes 33);
   - the screen a design has to pass before it is a fixture: four further simulated data sets of
     it at each binding speed, each fitted at the defaults from the true values. A fit that does
-    not converge, or ends with a covariance at its boundary, is the design's failure.
+    not converge, or ends with a covariance at its boundary, is the design's failure. A data set
+    of the current design that fails is fitted again by adaptive Gauss-Hermite quadrature, which
+    tells a failure of the Laplace approximation from one of the model or the solver.
 
   - what the second-order default (`auto`: the explicit `tsit45`, then `bdf` when that meets
     stiffness) costs on each rung: a default fit against the same fit with second order set to
@@ -63,6 +65,7 @@ DOSES, PER_DOSE, SAMPLES, FIRST, LAST = [10.0, 30.0, 100.0, 300.0, 1000.0, 3000.
 EARLIER_DOSES = DOSES[:4]
 DESIGN_SEED, SIMULATION_SEED, SCREEN_SEEDS = 7, 20261008, [11, 22, 33, 44]
 FAR_START_ITERATIONS = 100
+QUADRATURE_NODES = 5
 
 ONE_DOSE = FIX / "stiff_binding_one_dose.events.json"
 
@@ -252,6 +255,13 @@ def fitted(label, model, events, tag, *flags):
         "covariance_at_boundary": [line for line in report["boundary_diagnostics"]
                                    if "Omega is near-singular" in line
                                    or "near-boundary IIV correlation" in line],
+        # The log-determinant of each subject's conditional Hessian at its mode: the Laplace
+        # term. One far below the others is a subject the approximation is failing for.
+        "conditional_hessian_log_determinant": (lambda values: {
+            "smallest": values[0][0], "subject": values[0][1],
+            "median": values[len(values) // 2][0]})(sorted(
+                (subject["hessian_log_determinant"], subject["subject"])
+                for subject in report["population_evaluation"]["subjects"])),
     })
     uncertainty = report.get("uncertainty")
     if isinstance(uncertainty, dict) and uncertainty.get("parameter_summaries"):
@@ -282,6 +292,15 @@ def data_set_screen():
                 events.write_text(json.dumps(observed(model, design(speed, doses), seed, tag)))
                 fit = fitted(f"seed {seed}", model, events, tag, "--no-uncertainty")
                 fit.pop("estimates", None)
+                # A data set of the current design whose Laplace fit does not converge is fitted
+                # again by adaptive Gauss-Hermite quadrature, to tell the objective's
+                # approximation from the model and the solver.
+                if doses is DOSES and fit["finished"] and not fit["converged"]:
+                    again = fitted(f"seed {seed}, {QUADRATURE_NODES} quadrature nodes", model,
+                                   events, f"{tag}_quadrature", "--no-uncertainty",
+                                   "--agq-nodes", str(QUADRATURE_NODES))
+                    again.pop("estimates", None)
+                    fit["by_quadrature"] = {"nodes_per_dimension": QUADRATURE_NODES, **again}
                 fits.append({"seed": seed, **fit})
             rows.append({"design": name, "dose_levels": doses, "subjects": len(doses) * PER_DOSE,
                          "speed": speed, "fits": fits})

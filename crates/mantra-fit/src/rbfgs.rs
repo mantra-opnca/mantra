@@ -18,7 +18,7 @@ use mantra_engine::{
     solve_cholesky, solve_cholesky_transpose_back_substitution, PopulationEvaluation,
     SubjectModeCache,
 };
-use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
@@ -163,43 +163,48 @@ supported"
 
         // Issue #142: `next_coords` is the newly accepted base — record its sensitivity for the
         // *next* outer iteration's line-search trials, same as the pre-loop computation above.
-        // Issue #175: like `assemble_metric`'s own fallback just below, a numerical failure
-        // recomputing the gradient at the just-accepted point is handled gracefully (accept the
-        // step, stop) rather than propagated — the accepted point itself already evaluated
-        // successfully (it passed the trial loop's own `evaluate_population_with_predicted_seed`
-        // above), so this is a re-derivative-at-an-already-good-point failure, not evidence the
-        // accepted step was bad. Previously unreachable for a `population_mixture` plan with
-        // `eta_predictor` on (blocked entirely by `fit_rbfgs`'s guard), so this failure mode was
-        // never exercised on this branch before.
+        // Issues #175, #270: the accepted point evaluated, so a gradient, a metric or a transport
+        // that cannot be computed there is not evidence the step was bad. The step is kept and the
+        // fit ends at it, with the reason in the report
+        // (`FitRunContext::stop_at_accepted_point`), as in every line-search optimizer.
         let next_grad_coords = match run.gradient_at(&next.model, &next_coords) {
             Ok(gradient) => gradient.to_vec(),
             Err(error) => {
-                if policy.eta_predictor == EtaPredictorMode::Off {
-                    return Err(error);
-                }
-                run.model = next.model;
+                run.stop_at_accepted_point(Some(next), &error);
                 break;
             }
         };
 
         // Assemble G(x_{k+1}) and L_{k+1}
-        let (next_g, next_lower) = match assemble_metric(
+        let next_metric = assemble_metric(
             &next.model,
             &run.active_population,
             policy,
             config,
             Some(&run.cache),
             Some(&next.evaluation),
-        ) {
+        );
+        #[cfg(test)]
+        let next_metric = next_metric.and_then(|metric| {
+            use crate::trust_region::refresh_fault;
+            refresh_fault::check(refresh_fault::Stage::Metric)?;
+            Ok(metric)
+        });
+        let (next_g, next_lower) = match next_metric {
             Ok(pair) => pair,
-            Err(_) => {
-                // If metric assembly fails at candidate, accept step and terminate gracefully
-                run.model = next.model;
+            Err(error) => {
+                run.stop_at_accepted_point(Some(next), &error);
                 break;
             }
         };
 
-        let next_grad_riemann = solve_cholesky(&next_lower, &next_grad_coords)?;
+        let next_grad_riemann = match solve_cholesky(&next_lower, &next_grad_coords) {
+            Ok(gradient) => gradient,
+            Err(error) => {
+                run.stop_at_accepted_point(Some(next), &error);
+                break;
+            }
+        };
         let next_grad_norm = riemannian_norm(&next_g, &next_grad_riemann);
 
         // Check convergence on common subjects
@@ -227,9 +232,13 @@ supported"
         // Transport step_k to T_{x_{k+1}}M: s_k = T_{k -> k+1}(step_k)
         let s_k = match transport_forward(&lower_k, &next_lower, &step_k) {
             Ok(s) => s,
-            Err(_) => {
-                // The step is already in the trace and the caches: keep its model.
-                run.model = next.model;
+            Err(error) => {
+                if converged {
+                    // Converged at the new point: the transport was for a step it will not take.
+                    run.model = next.model;
+                } else {
+                    run.stop_at_accepted_point(Some(next), &error);
+                }
                 break;
             }
         };
@@ -237,9 +246,13 @@ supported"
         // Transport grad_riemann to T_{x_{k+1}}M: g_k^{trans} = T_{k -> k+1}(grad_riemann)
         let g_trans = match transport_forward(&lower_k, &next_lower, &grad_riemann) {
             Ok(g) => g,
-            Err(_) => {
-                // The step is already in the trace and the caches: keep its model.
-                run.model = next.model;
+            Err(error) => {
+                if converged {
+                    // Converged at the new point: the transport was for a step it will not take.
+                    run.model = next.model;
+                } else {
+                    run.stop_at_accepted_point(Some(next), &error);
+                }
                 break;
             }
         };

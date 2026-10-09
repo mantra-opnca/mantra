@@ -1,11 +1,11 @@
 {
  "issue": 17,
  "baseline": "503bc80b8b8fe0fbd92a8298a820328789dac251",
- "head": "f3a4d268fb99b953d0c385d31830511ee7ff7572",
+ "head": "84dc5ee59ee70d95aeac5c587e97562388d8d3a5",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 349,
- "identical": 342,
+ "identical": 340,
  "expected_differences": [
   "explore/profile@t1",
   "explore/profile@t4",
@@ -13,18 +13,24 @@
   "explore/slice@t4",
   "explore/sobol@t1",
   "explore/sobol@t4",
+  "mixture/fisher/fit-weights-predictor",
+  "mixture/rbfgs/fit-weights-predictor",
   "recipe/fit/run-bundle.golden_bundle"
  ],
  "expected_patterns": [
   "explore/*",
-  "recipe/fit/run-bundle.golden_bundle"
+  "recipe/fit/run-bundle.golden_bundle",
+  "mixture/fisher/fit-weights-predictor",
+  "mixture/rbfgs/fit-weights-predictor"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
  "declared_differences": {
   "explore/*": "`lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, which no longer carries `deterministic`",
-  "recipe/fit/run-bundle.golden_bundle": "the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it"
+  "recipe/fit/run-bundle.golden_bundle": "the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it",
+  "mixture/fisher/fit-weights-predictor": "issue #270, a metric that cannot be computed at a point the line search accepted: the fit used to return that as its error and is now a fit that is not converged and says why",
+  "mixture/rbfgs/fit-weights-predictor": "issue #270, the same failure: the fit already ended at the accepted point, and its report now carries the line that says why"
  },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
@@ -845,7 +851,7 @@
   },
   "mixture/fisher/fit-weights-predictor": {
    "baseline": "bb561d3f9a2d1842f45d23db3d781deefff2a50d0d7fb839023068eb2d5802cb",
-   "new": "bb561d3f9a2d1842f45d23db3d781deefff2a50d0d7fb839023068eb2d5802cb"
+   "new": "b1aa9ab0c6f609ca8a0db41767361f1c547481cbbaa2c9369d085c16266a6c99"
   },
   "mixture/fisher/fixed-weights": {
    "baseline": "2d748204ed383c4ac72cc580dc293f89ba7f3eba1734691e260b1ef90c5ead8c",
@@ -893,7 +899,7 @@
   },
   "mixture/rbfgs/fit-weights-predictor": {
    "baseline": "0d0de05ccaaf6a3134f84ee6a4486b3c8c11fe4dc5379cdf337baadb282bece0",
-   "new": "0d0de05ccaaf6a3134f84ee6a4486b3c8c11fe4dc5379cdf337baadb282bece0"
+   "new": "a53fc37960cb43280b38f2a5ea22a538b3c3e5d7738da6f4aafa1c8cac91a559"
   },
   "mixture/rbfgs/fixed-weights": {
    "baseline": "cbcab9682715e248c44ec70167a919704e5a3ec8b38245d682e5d2aaf64cec64",

@@ -1,6 +1,6 @@
 {
   "issue": 270,
-  "head": "2d50376d",
+  "head": "f2c74c80",
   "omega_truth": 0.09,
   "designs": [
     {
@@ -145,6 +145,11 @@
             "Omega is near-singular: eigenvalue ratio 3.584e6 exceeds 1e4 (min 2.443e-8, max 8.756e-2)",
             "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
           ],
+          "conditional_hessian_log_determinant": {
+            "smallest": 23.444022352589666,
+            "subject": "s14",
+            "median": 23.937472203974526
+          },
           "standard_errors": {
             "KEL": 0.008015090151904462,
             "R0": 1.691325448310034,
@@ -197,7 +202,12 @@
               0.09153083414318416
             ]
           ],
-          "covariance_at_boundary": []
+          "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 8.492852800537147,
+            "subject": "s14",
+            "median": 9.450903782586616
+          }
         },
         {
           "fit": "KOFF held at its true value",
@@ -237,7 +247,12 @@
           "covariance_at_boundary": [
             "Omega is near-singular: eigenvalue ratio 4.039e4 exceeds 1e4 (min 2.164e-6, max 8.741e-2)",
             "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
-          ]
+          ],
+          "conditional_hessian_log_determinant": {
+            "smallest": 18.96104294030263,
+            "subject": "s14",
+            "median": 19.455642184765225
+          }
         }
       ]
     },
@@ -392,6 +407,11 @@
             ]
           ],
           "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 7.616933842274687,
+            "subject": "s26",
+            "median": 9.857247361471966
+          },
           "standard_errors": {
             "KEL": 0.00400999094117002,
             "R0": 0.535181515057199,
@@ -439,6 +459,11 @@
             ]
           ],
           "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 7.616933725072065,
+            "subject": "s26",
+            "median": 9.85724734368925
+          },
           "standard_errors": {
             "KEL": 0.004009991035455361,
             "R0": 0.5351815479460875,
@@ -603,6 +628,11 @@
             ]
           ],
           "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 7.236371717243138,
+            "subject": "s26",
+            "median": 9.594094768369558
+          },
           "standard_errors": {
             "KEL": 0.004268795967727584,
             "R0": 0.5522523329815613,
@@ -624,7 +654,7 @@
             "--max-iterations",
             "100"
           ],
-          "wall_seconds": 14,
+          "wall_seconds": 16,
           "finished": true,
           "converged": true,
           "iterations": 18,
@@ -652,6 +682,11 @@
             ]
           ],
           "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 7.236369615107902,
+            "subject": "s26",
+            "median": 9.594093666329368
+          },
           "standard_errors": {
             "KEL": 0.004268798292994999,
             "R0": 0.5522525225870867,
@@ -815,6 +850,11 @@
             ]
           ],
           "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 7.063378860506312,
+            "subject": "s26",
+            "median": 9.262295088813069
+          },
           "standard_errors": {
             "KEL": 0.004469175891024316,
             "R0": 0.5601260532727887,
@@ -834,7 +874,7 @@
             "--max-iterations",
             "100"
           ],
-          "wall_seconds": 9,
+          "wall_seconds": 10,
           "finished": true,
           "converged": true,
           "iterations": 24,
@@ -862,6 +902,11 @@
             ]
           ],
           "covariance_at_boundary": [],
+          "conditional_hessian_log_determinant": {
+            "smallest": 7.063378755476297,
+            "subject": "s26",
+            "median": 9.262295180999885
+          },
           "standard_errors": {
             "KEL": 0.004469175574080336,
             "R0": 0.5601261917645638,
@@ -885,7 +930,7 @@
       {
         "speed": 1,
         "default": {
-          "wall_seconds": 6.06,
+          "wall_seconds": 6.17,
           "converged": true,
           "iterations": 7,
           "objective": 1579.9835615124848,
@@ -895,7 +940,7 @@
           "explicit_steps_discarded": 2996767
         },
         "bdf": {
-          "wall_seconds": 4.26,
+          "wall_seconds": 4.27,
           "converged": true,
           "iterations": 15,
           "objective": 1579.9835545040014,
@@ -909,7 +954,7 @@
       {
         "speed": 8,
         "default": {
-          "wall_seconds": 5.88,
+          "wall_seconds": 5.84,
           "converged": true,
           "iterations": 6,
           "objective": 1631.3723184802566,
@@ -919,7 +964,7 @@
           "explicit_steps_discarded": 4008530
         },
         "bdf": {
-          "wall_seconds": 3.7,
+          "wall_seconds": 3.78,
           "converged": true,
           "iterations": 6,
           "objective": 1631.3723184802566,
@@ -933,7 +978,7 @@
       {
         "speed": 64,
         "default": {
-          "wall_seconds": 4.23,
+          "wall_seconds": 4.32,
           "converged": true,
           "iterations": 6,
           "objective": 1665.136838774829,
@@ -943,7 +988,7 @@
           "explicit_steps_discarded": 1126250
         },
         "bdf": {
-          "wall_seconds": 3.78,
+          "wall_seconds": 3.71,
           "converged": true,
           "iterations": 6,
           "objective": 1665.136838774829,
@@ -1000,7 +1045,12 @@
                 0.19653130260139237
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 8.385661020355066,
+              "subject": "s22",
+              "median": 10.336826728736167
+            }
           },
           {
             "seed": 22,
@@ -1030,7 +1080,12 @@
             "covariance_at_boundary": [
               "Omega is near-singular: eigenvalue ratio 2.481e6 exceeds 1e4 (min 4.467e-8, max 1.108e-1)",
               "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
-            ]
+            ],
+            "conditional_hessian_log_determinant": {
+              "smallest": 21.868904644857,
+              "subject": "s21",
+              "median": 24.2365207146352
+            }
           },
           {
             "seed": 33,
@@ -1057,7 +1112,12 @@
                 0.11813724984211948
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 7.991095050382397,
+              "subject": "s18",
+              "median": 11.47534481891287
+            }
           },
           {
             "seed": 44,
@@ -1066,7 +1126,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 6,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 8,
@@ -1084,7 +1144,12 @@
                 0.12023637537742096
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.553561439912013,
+              "subject": "s18",
+              "median": 9.752612488541793
+            }
           }
         ]
       },
@@ -1124,7 +1189,12 @@
                 0.2508653005724988
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 7.526228167966716,
+              "subject": "s23",
+              "median": 9.988937822731295
+            }
           },
           {
             "seed": 22,
@@ -1133,7 +1203,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 13,
+            "wall_seconds": 16,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1154,7 +1224,12 @@
             "covariance_at_boundary": [
               "Omega is near-singular: eigenvalue ratio 4.101e9 exceeds 1e4 (min 2.522e-11, max 1.034e-1)",
               "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
-            ]
+            ],
+            "conditional_hessian_log_determinant": {
+              "smallest": 28.30271110827847,
+              "subject": "s18",
+              "median": 31.72314974009352
+            }
           },
           {
             "seed": 33,
@@ -1163,7 +1238,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 14,
+            "wall_seconds": 22,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1183,7 +1258,12 @@
             ],
             "covariance_at_boundary": [
               "near-boundary IIV correlation 0.953 between ETA_KEL and ETA_R0"
-            ]
+            ],
+            "conditional_hessian_log_determinant": {
+              "smallest": 11.988181922083626,
+              "subject": "s18",
+              "median": 16.3380296239046
+            }
           },
           {
             "seed": 44,
@@ -1210,7 +1290,12 @@
                 0.13817172841287956
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 5.915429690010718,
+              "subject": "s18",
+              "median": 9.283044230582718
+            }
           }
         ]
       },
@@ -1232,7 +1317,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 6,
+            "wall_seconds": 8,
             "finished": true,
             "converged": true,
             "iterations": 28,
@@ -1250,7 +1335,12 @@
                 0.2747405601547341
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.883991530252698,
+              "subject": "s23",
+              "median": 8.98316281749425
+            }
           },
           {
             "seed": 22,
@@ -1280,7 +1370,12 @@
             "covariance_at_boundary": [
               "Omega is near-singular: eigenvalue ratio 5.988e6 exceeds 1e4 (min 1.620e-8, max 9.704e-2)",
               "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
-            ]
+            ],
+            "conditional_hessian_log_determinant": {
+              "smallest": 21.38272978020423,
+              "subject": "s18",
+              "median": 25.45236448952771
+            }
           },
           {
             "seed": 33,
@@ -1310,7 +1405,12 @@
             "covariance_at_boundary": [
               "Omega is near-singular: eigenvalue ratio 4.158e4 exceeds 1e4 (min 2.840e-6, max 1.181e-1)",
               "near-boundary IIV correlation 0.999 between ETA_KEL and ETA_R0"
-            ]
+            ],
+            "conditional_hessian_log_determinant": {
+              "smallest": 15.552066208035171,
+              "subject": "s18",
+              "median": 19.565063019360835
+            }
           },
           {
             "seed": 44,
@@ -1319,7 +1419,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 6,
+            "wall_seconds": 5,
             "finished": true,
             "converged": true,
             "iterations": 8,
@@ -1337,7 +1437,12 @@
                 0.14714284685418388
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 5.52643579792929,
+              "subject": "s18",
+              "median": 8.47912380297333
+            }
           }
         ]
       },
@@ -1379,7 +1484,12 @@
                 0.21198190770038186
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.388207444421507,
+              "subject": "s31",
+              "median": 9.820540140220091
+            }
           },
           {
             "seed": 22,
@@ -1406,7 +1516,12 @@
                 0.09486438951780367
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 7.563774816552753,
+              "subject": "s35",
+              "median": 10.676753766478704
+            }
           },
           {
             "seed": 33,
@@ -1415,7 +1530,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 6,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1433,7 +1548,12 @@
                 0.12362241091788913
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 7.205849624306941,
+              "subject": "s27",
+              "median": 9.72341838043248
+            }
           },
           {
             "seed": 44,
@@ -1442,7 +1562,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 7,
+            "wall_seconds": 8,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1460,7 +1580,12 @@
                 0.10873561055290945
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.9405162527987,
+              "subject": "s18",
+              "median": 9.97531392719883
+            }
           }
         ]
       },
@@ -1484,7 +1609,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 9,
+            "wall_seconds": 11,
             "finished": true,
             "converged": true,
             "iterations": 20,
@@ -1502,7 +1627,12 @@
                 0.33961888209356256
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.076201645108784,
+              "subject": "s31",
+              "median": 8.793927109168678
+            }
           },
           {
             "seed": 22,
@@ -1511,7 +1641,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 10,
+            "wall_seconds": 12,
             "finished": true,
             "converged": true,
             "iterations": 14,
@@ -1529,7 +1659,12 @@
                 0.09114434541622582
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 7.517154380550118,
+              "subject": "s35",
+              "median": 10.29144992805654
+            }
           },
           {
             "seed": 33,
@@ -1538,7 +1673,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 7,
+            "wall_seconds": 8,
             "finished": true,
             "converged": true,
             "iterations": 16,
@@ -1556,7 +1691,12 @@
                 0.12383137624844745
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.7708053650337146,
+              "subject": "s18",
+              "median": 9.296609918442947
+            }
           },
           {
             "seed": 44,
@@ -1583,7 +1723,12 @@
                 0.12420322892437971
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.284708104222549,
+              "subject": "s18",
+              "median": 9.335262802470682
+            }
           }
         ]
       },
@@ -1607,7 +1752,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 13,
+            "wall_seconds": 16,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1625,7 +1770,46 @@
                 0.433544273002162
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 3.3902806054632215,
+              "subject": "s20",
+              "median": 7.935699302382517
+            },
+            "by_quadrature": {
+              "nodes_per_dimension": 5,
+              "fit": "seed 11, 5 quadrature nodes",
+              "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+              "flags": [
+                "--no-uncertainty",
+                "--agq-nodes",
+                "5"
+              ],
+              "wall_seconds": 116,
+              "finished": true,
+              "converged": true,
+              "iterations": 19,
+              "accepted_steps": 18,
+              "derivative_rejections": 0,
+              "objective": 1657.7716917453304,
+              "gradient_norm": 6.510916069703702e-06,
+              "omega": [
+                [
+                  0.11635474407250616,
+                  -0.1154877862934196
+                ],
+                [
+                  -0.1154877862934196,
+                  0.2899318764065175
+                ]
+              ],
+              "covariance_at_boundary": [],
+              "conditional_hessian_log_determinant": {
+                "smallest": 5.81837089961636,
+                "subject": "s31",
+                "median": 7.846769155387256
+              }
+            }
           },
           {
             "seed": 22,
@@ -1634,7 +1818,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 4,
+            "wall_seconds": 5,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1652,7 +1836,12 @@
                 0.08342700944853489
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 7.747982145602491,
+              "subject": "s27",
+              "median": 10.468627290093778
+            }
           },
           {
             "seed": 33,
@@ -1679,7 +1868,12 @@
                 0.11638401649248269
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 6.434926680611467,
+              "subject": "s18",
+              "median": 8.981105195969045
+            }
           },
           {
             "seed": 44,
@@ -1688,7 +1882,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 6,
+            "wall_seconds": 8,
             "finished": true,
             "converged": true,
             "iterations": 14,
@@ -1706,7 +1900,12 @@
                 0.1360040958011019
               ]
             ],
-            "covariance_at_boundary": []
+            "covariance_at_boundary": [],
+            "conditional_hessian_log_determinant": {
+              "smallest": 5.843170700948344,
+              "subject": "s18",
+              "median": 8.399438184658651
+            }
           }
         ]
       }

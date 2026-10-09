@@ -349,3 +349,54 @@ fn a_first_order_solve_shrinks_its_step_as_often_as_a_transition_needs() {
         assert!(apart < 1e-6, "order {order}: {apart:.3e}");
     }
 }
+
+#[test]
+fn a_directional_solve_needs_no_exact_matrix_as_binding_gets_faster() {
+    let _held = TELEMETRY
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    // The directional solves run Newton on the block-diagonal matrix alone. What it leaves out
+    // there is one level deep, and the iteration absorbs it: the late-sampled subject meets
+    // Newton failures at every speed and its step count does not grow with them.
+    let mut late_steps = Vec::new();
+    for speed in [1.0, 8.0, 64.0] {
+        let plan = plan(speed);
+        for (late, subject) in [(true, late_sampled()), (false, high_dose(speed))] {
+            let reference = first_order(&plan, &subject, rosenbrock()).unwrap();
+            let width = reference[0][1].len();
+            let directions: Vec<Vec<f64>> = (0..width)
+                .map(|k| (0..width).map(|j| if j == k { 1.0 } else { 0.3 }).collect())
+                .collect();
+            let (rows, steps, retries) = counted(|| {
+                mantra_engine::simulate_subject_with_directional_sensitivities(
+                    &plan,
+                    &subject,
+                    &ETA,
+                    &directions,
+                    GenericOdeSolverPolicy::default(),
+                )
+            });
+            let rows = rows.unwrap_or_else(|error| panic!("speed {speed}: {error}"));
+            let (mut apart, mut size) = (0.0_f64, 0.0_f64);
+            for (row, wanted) in rows.iter().zip(&reference) {
+                for (derivative, direction) in row.directional_derivatives.iter().zip(&directions) {
+                    let exact: f64 = wanted[1].iter().zip(direction).map(|(g, d)| g * d).sum();
+                    apart = apart.max((derivative - exact).abs());
+                    size = size.max(exact.abs());
+                }
+            }
+            assert!(apart / size < 1e-6, "speed {speed}: {:.3e}", apart / size);
+            if late {
+                assert!(
+                    retries >= 1,
+                    "speed {speed}: the solve met no Newton failure"
+                );
+                late_steps.push(steps);
+            }
+        }
+    }
+    assert!(
+        late_steps[2] < 2 * late_steps[0],
+        "steps at 1x, 8x and 64x: {late_steps:?}"
+    );
+}

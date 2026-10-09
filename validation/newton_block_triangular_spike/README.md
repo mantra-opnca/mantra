@@ -230,8 +230,10 @@ test would allow, and the fourth-order pass exceeded its step budget.
   fixtures that are not stiff takes 0.98 to 1.01 times as long as before. Six return the same
   bits; the seventh met ten Newton failures before and differs at 6e-8. Always exact took 0.85
   to 1.30 times as long, which is why it is not the rule.
-- **Not covered.** The directional solves (`solve_ode_*_directional`) are block-diagonal only,
-  as this spike left them.
+- **The directional solves stay block-diagonal**, as this spike left them, and that was measured
+  and not assumed: on the same stiff subjects at 1, 8 and 64 times the binding speed they finish
+  with 0 to 40 Newton retries in 480 to 1,170 steps and no growth with stiffness. What their
+  matrix leaves out is one level deep.
 
 The measurements, the tests and their controls are in `validation/execution/README.md`,
 section 12 ("The stiff fixtures, and the designs they replaced").

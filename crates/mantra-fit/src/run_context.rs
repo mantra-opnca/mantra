@@ -54,6 +54,9 @@ pub(crate) struct FitRunContext<'a> {
     pub(crate) evaluation: PopulationEvaluation,
     pub(crate) objective: f64,
     trace: Vec<FitIteration>,
+    /// Why a line-search fit ended at a point it had accepted, when it did
+    /// ([`Self::stop_at_accepted_point`]).
+    stopped_at_accepted_point: Option<String>,
 }
 
 impl<'a> FitRunContext<'a> {
@@ -119,6 +122,7 @@ impl<'a> FitRunContext<'a> {
             evaluation,
             objective,
             trace: Vec::new(),
+            stopped_at_accepted_point: None,
         })
     }
 
@@ -333,6 +337,19 @@ impl<'a> FitRunContext<'a> {
             active_population(self.population, self.policy, &self.permanently_excluded);
     }
 
+    /// Ends a line-search fit at a point it has accepted, when the gradient, metric or transport
+    /// it would continue from cannot be computed there (issue #270). The step was a decrease the
+    /// search accepted, so it is kept: `accepted` is its trial when the run has not adopted it
+    /// yet. The fit is not converged, and its report says why.
+    pub(crate) fn stop_at_accepted_point(&mut self, accepted: Option<Trial>, error: &MantraError) {
+        if let Some(trial) = accepted {
+            self.model = trial.model;
+            self.objective = trial.objective;
+            self.evaluation = trial.evaluation;
+        }
+        self.stopped_at_accepted_point = Some(crate::rejection_detail(error));
+    }
+
     /// Appends a trace entry, stamped with the evaluations spent since the previous one.
     pub(crate) fn push(&mut self, entry: FitIteration) {
         self.trace.push(stamped(entry));
@@ -367,7 +384,8 @@ impl<'a> FitRunContext<'a> {
         converged: bool,
         stopped_at_noise_floor: bool,
     ) -> Result<FitResult> {
-        with_noise_floor_stop(
+        let stopped = self.stopped_at_accepted_point;
+        let mut result = with_noise_floor_stop(
             finalize_result(
                 method,
                 self.model,
@@ -381,7 +399,14 @@ impl<'a> FitRunContext<'a> {
                 Some(&self.mixture_cache),
             )?,
             stopped_at_noise_floor,
-        )
+        )?;
+        if let Some(detail) = stopped {
+            result.boundary_diagnostics.push(format!(
+                "the fit stopped at the last point it accepted: the derivatives the optimizer \
+                 continues from could not be computed there ({detail}); it is not converged"
+            ));
+        }
+        Ok(result)
     }
 }
 
@@ -430,7 +455,7 @@ fn gradient_recording_sensitivities(
     cache: &mut SubjectModeCache,
     mixture_cache: &mut MixtureModeCache,
 ) -> Result<JointCoordinates> {
-    if policy.eta_predictor != EtaPredictorMode::Off {
+    let gradient = if policy.eta_predictor != EtaPredictorMode::Off {
         let (gradient, sensitivities) = full_gradient_with_sensitivities(
             model,
             active_population,
@@ -447,7 +472,7 @@ fn gradient_recording_sensitivities(
             cache,
             mixture_cache,
         );
-        Ok(gradient)
+        gradient
     } else {
         full_gradient(
             model,
@@ -457,6 +482,11 @@ fn gradient_recording_sensitivities(
             coordinates,
             Some(cache),
             Some(mixture_cache),
-        )
-    }
+        )?
+    };
+    #[cfg(test)]
+    crate::trust_region::refresh_fault::check(
+        crate::trust_region::refresh_fault::Stage::Derivatives,
+    )?;
+    Ok(gradient)
 }

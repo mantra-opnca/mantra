@@ -495,11 +495,17 @@ pub(crate) mod refresh_fault {
     }
 
     thread_local! {
-        static ARMED: Cell<Option<Stage>> = const { Cell::new(None) };
+        /// The stage to fail, and how many of its checks pass first.
+        static ARMED: Cell<Option<(Stage, usize)>> = const { Cell::new(None) };
     }
 
     pub(crate) fn arm(stage: Stage) {
-        ARMED.with(|armed| armed.set(Some(stage)));
+        arm_after(stage, 0);
+    }
+
+    /// Fails the check of `stage` that follows `passing` checks of it.
+    pub(crate) fn arm_after(stage: Stage, passing: usize) {
+        ARMED.with(|armed| armed.set(Some((stage, passing))));
     }
 
     pub(crate) fn armed() -> bool {
@@ -507,15 +513,18 @@ pub(crate) mod refresh_fault {
     }
 
     pub(crate) fn check(stage: Stage) -> Result<()> {
-        ARMED.with(|armed| {
-            if armed.get() == Some(stage) {
+        ARMED.with(|armed| match armed.get() {
+            Some((at, 0)) if at == stage => {
                 armed.set(None);
                 Err(MantraError::Numerical(format!(
                     "injected refresh fault after {stage:?}"
                 )))
-            } else {
+            }
+            Some((at, passing)) if at == stage => {
+                armed.set(Some((at, passing - 1)));
                 Ok(())
             }
+            _ => Ok(()),
         })
     }
 }

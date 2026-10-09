@@ -147,7 +147,17 @@ pub(crate) fn run_descent(
         // candidate), so the sensitivities `run.gradient` records are the accepted base this
         // iteration's line-search trials predict from (issue #138).
         let coordinates = read_coordinates(&run.model)?;
-        let gradient = run.gradient(&coordinates)?;
+        // Issue #270: after the first iteration this point is one a line search accepted. A
+        // gradient or a direction that cannot be computed there ends the fit at it, with the
+        // reason in the report; at the start point it is the caller's error.
+        let gradient = match run.gradient(&coordinates) {
+            Ok(gradient) => gradient,
+            Err(error) if iteration > 0 => {
+                run.stop_at_accepted_point(None, &error);
+                break;
+            }
+            Err(error) => return Err(error),
+        };
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
             converged = true;
@@ -162,14 +172,21 @@ pub(crate) fn run_descent(
         }
 
         mantra_engine::eval_counts::bump_metric();
-        let direction = direction_of(
+        let direction = match direction_of(
             &run.model,
             &coordinates,
             &gradient,
             &run.active_population,
             &run.cache,
             &run.evaluation,
-        )?;
+        ) {
+            Ok(direction) => direction,
+            Err(error) if iteration > 0 => {
+                run.stop_at_accepted_point(None, &error);
+                break;
+            }
+            Err(error) => return Err(error),
+        };
         // Found while investigating issue #133: `run_descent` was the one production line search
         // still accepting any decrease at all, unlike `bfgs.rs`/`rbfgs.rs`'s Armijo-gated search.
         // Bringing it in line is a correct, theoretically-motivated hardening on its own (a large,
