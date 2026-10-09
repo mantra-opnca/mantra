@@ -101,6 +101,12 @@ struct StoppingArgs {
     /// euclidean; 25 for bfgs, lbfgs and rbfgs).
     #[arg(long, value_name = "N")]
     armijo_max_trials: Option<usize>,
+    /// End the fit, not converged, at the first point where a subject's (or group's) conditional
+    /// Hessian has a prior-whitened eigenvalue under this (issue #271). Off by default: the fit's
+    /// `conditional_hessian_audit` reports such a block either way, and stopping on it saves
+    /// iterations without changing the estimates. Costs one exact Hessian per block per iteration.
+    #[arg(long, value_name = "EIGENVALUE")]
+    conditional_hessian_stop_below: Option<f64>,
 }
 
 /// `mantra explore` and `mantra identifiability` score the objective their request declares. A fit result that optimized the
@@ -181,6 +187,19 @@ fn agq_request(
     Ok(approximation)
 }
 
+// The threshold of the conditional-Hessian audit every fit command reports (issue #271): an
+// analysis request, so a `FitConfig` choice. A plain comment for the same reason as below.
+#[derive(clap::Args, Debug, Clone, Default)]
+struct ConditionalHessianAuditArgs {
+    /// Report a Laplace block (a subject, or a group for the group fitters) as nearly singular
+    /// when the smallest eigenvalue of its prior-whitened conditional Hessian is below this
+    /// (1: the data say nothing about a direction; below 1: the data term is not concave at the
+    /// mode; 0: the Hessian is singular). The fit's `conditional_hessian_audit` names the blocks.
+    /// It changes what is reported, never the fit. A large value lists every block.
+    #[arg(long, value_name = "EIGENVALUE")]
+    conditional_hessian_flag_below: Option<f64>,
+}
+
 // The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
 // `FitConfig` choice (`--agq-nodes`), while its resource guard is runtime policy
 // (`--max-quadrature-points`). Omitting both is today's `LaplaceContinuous` fit, bit for bit;
@@ -230,6 +249,7 @@ impl StoppingArgs {
             armijo_c1: self.armijo_c1,
             armijo_backtrack: self.armijo_backtrack,
             armijo_max_trials: self.armijo_max_trials,
+            conditional_hessian_stop_below: self.conditional_hessian_stop_below,
         })
     }
 }
@@ -713,6 +733,8 @@ enum Command {
         #[command(flatten)]
         stopping: StoppingArgs,
         #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
+        #[command(flatten)]
         marginal: MarginalApproximationArgs,
         /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
@@ -827,6 +849,8 @@ enum Command {
         max_iterations: usize,
         #[command(flatten)]
         stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
         #[arg(long, default_value = "warm-start-with-predictor", value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
         inner_treatment: String,
         #[arg(long, default_value_t = 1)]
@@ -875,6 +899,8 @@ enum Command {
         max_iterations: usize,
         #[command(flatten)]
         stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
         #[arg(long, default_value_t = 1e-4)]
         logdet_finite_difference_step: f64,
         #[arg(long)]
@@ -910,6 +936,8 @@ enum Command {
         max_iterations: usize,
         #[command(flatten)]
         stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
         #[arg(long, default_value_t = 1e-4)]
         logdet_finite_difference_step: f64,
         #[arg(long)]
@@ -1793,6 +1821,14 @@ fn compile_checked(
         .map_err(anyhow::Error::msg)?;
     warn_smooth_covariate_approximation(&plan);
     Ok(plan)
+}
+
+/// Issue #271: a fit writes a JSON result, so a finding of its conditional-Hessian audit would
+/// reach nobody who did not open it. Every `fit*` command also says it on stderr.
+fn warn_conditional_hessian_audit(audit: Option<&fit::ConditionalHessianAudit>) {
+    if let Some(audit) = audit {
+        eprintln!("warning: {}", audit.message);
+    }
 }
 
 /// Issue #60, Stage 3: `one_compartment_linear`/`mammillary_linear` have no continuously-varying-
@@ -3580,6 +3616,7 @@ fn run(cli: Cli) -> Result<()> {
             events,
             max_iterations,
             stopping,
+            audit,
             marginal,
             optimizer,
             eta_optimizer,
@@ -3616,6 +3653,7 @@ fn run(cli: Cli) -> Result<()> {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
                 stopping: stopping.policy()?,
+                conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                 marginal_approximation: marginal.approximation()?,
                 ..fit::FitConfig::default()
             };
@@ -3654,6 +3692,7 @@ fn run(cli: Cli) -> Result<()> {
             let mut result =
                 fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
                     .map_err(anyhow::Error::msg)?;
+            warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
             anyhow::ensure!(
                 !no_uncertainty
                     || (uncertainty_request.is_none()
@@ -3854,6 +3893,7 @@ fn run(cli: Cli) -> Result<()> {
             events,
             max_iterations,
             stopping,
+            audit,
             inner_treatment,
             inexact_inner_max_iterations,
             logdet_finite_difference_step,
@@ -3890,6 +3930,7 @@ fn run(cli: Cli) -> Result<()> {
                 fit: fit::FitConfig {
                     max_iterations,
                     stopping: stopping.policy()?,
+                    conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                     ..fit::FitConfig::default()
                 },
                 inner,
@@ -3905,6 +3946,7 @@ fn run(cli: Cli) -> Result<()> {
                 &config,
             )
             .map_err(anyhow::Error::msg)?;
+            warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
 
             anyhow::ensure!(
                 !no_uncertainty
@@ -4029,6 +4071,7 @@ fn run(cli: Cli) -> Result<()> {
             events,
             max_iterations,
             stopping,
+            audit,
             logdet_finite_difference_step,
             threads,
             uncertainty_request,
@@ -4062,6 +4105,7 @@ fn run(cli: Cli) -> Result<()> {
                     fit: fit::FitConfig {
                         max_iterations,
                         stopping: stopping.policy()?,
+                        conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                         ..fit::FitConfig::default()
                     },
                     logdet_step: logdet_finite_difference_step,
@@ -4073,6 +4117,7 @@ fn run(cli: Cli) -> Result<()> {
                     &config,
                 )
                 .map_err(anyhow::Error::msg)?;
+                warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
 
                 anyhow::ensure!(
                     !no_uncertainty
@@ -4194,6 +4239,7 @@ fn run(cli: Cli) -> Result<()> {
                 fit: fit::FitConfig {
                     max_iterations,
                     stopping: stopping.policy()?,
+                    conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,
@@ -4205,6 +4251,7 @@ fn run(cli: Cli) -> Result<()> {
                 &config,
             )
             .map_err(anyhow::Error::msg)?;
+            warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
 
             anyhow::ensure!(
                 !no_uncertainty
@@ -4323,6 +4370,7 @@ fn run(cli: Cli) -> Result<()> {
             events,
             max_iterations,
             stopping,
+            audit,
             logdet_finite_difference_step,
             threads,
             uncertainty_request,
@@ -4355,6 +4403,7 @@ fn run(cli: Cli) -> Result<()> {
                 fit: fit::FitConfig {
                     max_iterations,
                     stopping: stopping.policy()?,
+                    conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,
@@ -4366,6 +4415,7 @@ fn run(cli: Cli) -> Result<()> {
                 &config,
             )
             .map_err(anyhow::Error::msg)?;
+            warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
 
             anyhow::ensure!(
                 !no_uncertainty

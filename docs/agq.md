@@ -107,10 +107,21 @@ Laplace closure, the gradient and Hessian match finite differences of the same f
 
 ## Choosing `n`
 
-There is no automatic selection. Two tools help you decide, neither is a rule:
+There is no automatic selection. Three tools help you decide, none is a rule:
+
+- **The fit's own audit says when the one-node objective has failed for a subject** (issue #271). Every fit result carries a
+  `conditional_hessian_audit` when a subject's conditional Hessian is nearly singular against the random-effect prior: the smallest
+  eigenvalue of `L^T H L` (`Omega = L L^T`) is under `FitConfig::conditional_hessian_flag_below` (default 0.3,
+  `--conditional-hessian-flag-below`). There the Laplace term overstates the subject's likelihood by about half the logarithm of that
+  eigenvalue, the objective falls without bound as the Hessian goes singular, and a fit can follow it and end unconverged. The finding
+  names the subject, is a boundary diagnostic (the fit's uncertainty report is unqualified for it), is printed to stderr by `mantra fit`,
+  and points here. On an adaptive-quadrature fit the audited Hessian is the grid's anchor and the finding says the node count may not
+  resolve the subject: three nodes per dimension followed the same subject on the data set of the issue, five converged
+  (`validation/laplace_curvature/README.md`).
 
 - `mantra laplace-adequacy` reports, per subject, the first-order Tierney-Kass-Kadane / Shun-McCullagh correction from the third and fourth derivatives at the
-  mode in the Hessian-whitened chart, and (with `--agq-nodes N`) the measured grid gain beside it. It is a diagnostic: it underestimates and can get a
+  mode in the Hessian-whitened chart, (with `--agq-nodes N`) the measured grid gain beside it, and the same smallest prior-whitened eigenvalue the
+  fit's audit reads, so a model can be audited at a point without fitting it. It is a diagnostic: it underestimates and can get a
   subject's sign wrong as the posterior departs from Gaussian, which the validation README quantifies. Its corrected objective
   `LaplaceSecondOrderCorrectedContinuous` is **value-only** (its exact gradient needs fifth-order derivatives) and no fit accepts it.
 - Every `SubjectQuadrature` records `log_marginal_gain`, the grid's effective number of nodes and the posterior mass on the outermost shell.

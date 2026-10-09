@@ -98,6 +98,9 @@ supported"
             });
             break;
         }
+        if run.stops_on_a_nearly_singular_block(iteration, grad_norm) {
+            break;
+        }
 
         // Search direction p_k = -H_k grad_riemann in T_{x_k}M
         let mut p_k = vec![0.0; d];

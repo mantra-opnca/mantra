@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `5027b04374`: **340 of 349 cases identical**; 9 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `a38277e303`: **335 of 349 cases identical**; 14 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -53,6 +53,8 @@ Before comparison both builds' outputs are parsed and the declared wire change i
 | `recipe/fit/run-bundle.golden_bundle` | 1 | the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it |
 | `mixture/fisher/fit-weights-predictor` | 1 | issue #270, a metric that cannot be computed at a point the line search accepted: the fit used to return that as its error and is now a fit that is not converged and says why |
 | `mixture/rbfgs/fit-weights-predictor` | 1 | issue #270, the same failure: the fit already ended at the accepted point, and its report now carries the line that says why |
+| `stopping/occasion/*` | 3 | issue #271, the fit names `subject-2` in its conditional-Hessian audit |
+| `uncertainty/occasion/*` | 2 | issue #271, the report is unqualified for the fit's conditional-Hessian finding |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -111,13 +113,13 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-150 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 80 with at least 8 subjects. Over those 80, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+151 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 81 with at least 8 subjects. Over those 81, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
-| exact | same times, kinds and endpoints | 99% | 99% | 98% | 69 of 80 |
-| topology | same kinds and endpoints | 100% | 99% | 99% | 75 of 80 |
-| length | same lowered record count | 100% | 100% | 100% | 80 of 80 |
+| exact | same times, kinds and endpoints | 99% | 99% | 98% | 69 of 81 |
+| topology | same kinds and endpoints | 100% | 99% | 99% | 76 of 81 |
+| length | same lowered record count | 100% | 100% | 100% | 81 of 81 |
 <!-- generated:census-summary:end -->
 
 ![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
@@ -409,8 +411,8 @@ if they drift from this table):
 | Regions that inherited the enclosing one | 36 | 222 | 24 |
 | Outer axes | 0 | 1 | 1 |
 | Outer-axis workers | 0 | 3 | 3 |
-| Leaf axes mapped | 36 | 216 | 26 |
-| Subject tasks | 1,728 | 10,368 | 1,248 |
+| Leaf axes mapped | 37 | 222 | 26 |
+| Subject tasks | 1,776 | 10,656 | 1,248 |
 | Regions opened inside a leaf task | 0 | 0 | 0 |
 | Leaf axes mapped outside every region | 0 | 0 | 0 |
 | Thread requests not honoured | 0 | 0 | 0 |
@@ -620,12 +622,12 @@ the end of this section is the regenerated total).
 | The counts below | `mantra-fit`: `tests/plan_binding.rs`, compared with the committed report by `just check` | none: counts |
 
 <!-- generated:prepared-counters:begin -->
-One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise). A cell `a to b` is the count with only the plan shared (the first step below), then the count now.
+One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise). A cell `a to b` is the count with only the plan shared (the first step below), then the count now. The subject bindings are those of the earlier count plus one per subject, for the conditional-Hessian audit a fit now ends with (issue #271).
 
 | Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
 |---|---:|---:|---:|---:|---:|
-| numeric covariate (validation/covariates) | 60 | 8,206 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
-| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
+| numeric covariate (validation/covariates) | 60 | 8,266 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,640 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
 | no covariate (validation/basic) | 8 | 0 | 0 to 0 | 301 to 77 | 317 to 93 |
 | occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 |
 <!-- generated:prepared-counters:end -->
@@ -1697,12 +1699,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 150 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 151 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 85 of 34,113 | 2,101 of 150,576 | 3 of 150 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 2,863 of 34,113 | 81,259 of 150,576 | 127 of 150 |
+| every dose lowered | every kernel but those below | 85 of 34,149 | 2,101 of 151,044 | 3 of 151 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 2,899 of 34,149 | 81,727 of 151,044 | 128 of 151 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -2899,7 +2901,7 @@ speed and fitted at the defaults from the true values:
 | the first four dose levels, 24 subjects (commit 82eae107) | 64x | 2 of 4 | seed 22: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 1.000; seed 33: not converged in 30 iterations, Omega is near-singular, near-boundary IIV correlation 0.999 | 0.02x to 3.05x | n/a |
 | six dose levels, 36 subjects (current) | 1x | 4 of 4 | none | 0.26x to 2.36x | n/a |
 | six dose levels, 36 subjects (current) | 8x | 4 of 4 | none | 0.23x to 3.77x | n/a |
-| six dose levels, 36 subjects (current) | 64x | 3 of 4 | seed 11: not converged in 30 iterations | 0.22x to 4.82x | seed 11 with 5 nodes per dimension: converged in 19 iterations. Smallest log-determinant of a subject's conditional Hessian 5.82 at `s31` (median 7.85); at the end of the Laplace fit 3.39 at `s20` (median 7.94) |
+| six dose levels, 36 subjects (current) | 64x | 3 of 4 | seed 11: not converged in 30 iterations | 0.22x to 4.82x | seed 11 with 5 nodes per dimension: converged in 19 iterations. Smallest log-determinant of a subject's conditional Hessian 5.82 at `s31` (median 7.85); at the end of the Laplace fit 3.39 at `s20` (median 7.94). The Laplace fit's report names `s20` (smallest prior-whitened eigenvalue 0.018, 55 times the prior's variance); the quadrature fit's names no subject |
 <!-- generated:stiff-fixture-data-sets:end -->
 
 The design of commit `82eae107` fits its own data set and fails one or two of four others
@@ -2931,10 +2933,14 @@ one subject of that data set**, and the fit follows the failure:
 - **It is not the solver.** No solve stops; the same seed at 8x converges; and the Rosenbrock
   stepper at every derivative order gives the same crawl.
 
-The tight-tolerance fit, the three-node fit and the Rosenbrock fit were run once each and are not
-regenerated; the five-node fit is. A Laplace fit that meets this ends with no step left and says
-`converged: false`, and nothing in its report names the subject or the cause. That gap in what
-a fit reports is issue #271, not fixed here. So the 64x rung is a fixture for
+The tight-tolerance fit and the Rosenbrock fit were run once each and are not regenerated; the
+five-node fit is, and the three-node fit is part of `validation/laplace_curvature`. A Laplace
+fit that meets this ends with no step left and says `converged: false`. Since issue #271 its
+report also says why: every fit audits each subject's conditional Hessian against the
+random-effect prior, and this one names the subject (the last column), says its Laplace term is
+unreliable and points to `--agq-nodes`. The finding is a boundary diagnostic, so the fit's
+uncertainty report is unqualified for it. `validation/laplace_curvature/README.md` has what
+the audit measures and where its threshold was put. So the 64x rung is a fixture for
 solver work on its committed data set, and its count is reported as measured. Before fix 6 the
 same row read two of four: the fit of seed 33 stopped at its start point, on the solve the last
 test of the table below now holds.
@@ -2954,9 +2960,9 @@ fallback and its result are what they were; only the steps spent before it chang
 <!-- generated:stiff-fixture-second-order:begin -->
 | Binding speed | Explicit attempts | Fell back | Of those, given up for their pace | Mean steps taken when it fell back (budget 5,000) | Default fit (s) | Iterations | Second order `bdf` (s) | Iterations with `bdf` | Same result as with `bdf` |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1x | 4,834 | 1,617 | 1,350 | 1,853 | 6.17 | 7 | 4.27 | 15 | no: objectives 7.0e-06 apart |
-| 8x | 4,672 | 2,336 | 2,306 | 1,716 | 5.84 | 6 | 3.78 | 6 | yes, to the bit |
-| 64x | 4,458 | 2,229 | 2,229 | 505 | 4.32 | 6 | 3.71 | 6 | yes, to the bit |
+| 1x | 4,906 | 1,641 | 1,370 | 1,852 | 6.41 | 7 | 4.81 | 15 | no: objectives 7.0e-06 apart |
+| 8x | 4,744 | 2,372 | 2,342 | 1,715 | 6.03 | 6 | 3.74 | 6 | yes, to the bit |
+| 64x | 4,530 | 2,265 | 2,265 | 505 | 4.44 | 6 | 4.10 | 6 | yes, to the bit |
 <!-- generated:stiff-fixture-second-order:end -->
 
 - **Why twenty.** An explicit stepper held by stability keeps one pace. An attempt that finishes

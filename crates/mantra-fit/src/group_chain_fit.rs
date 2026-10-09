@@ -80,6 +80,13 @@ pub struct GroupChainFitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// The audit of every top-level unit's conditional Hessian at the fitted point (issue #271): the
+    /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
+    /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
+    /// Omitted when every evaluated block was audited and none was flagged, so such a fit's
+    /// result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
 }
 
 struct GroupChainStructure<'a> {
@@ -109,6 +116,18 @@ impl LatentClosure for GroupChainStructure<'_> {
     }
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan> {
         group_chain_model_at_theta(model, point)
+    }
+    fn block_curvatures(
+        &self,
+        model: &ExecutableModelPlan,
+        closure: &Self::Closure,
+    ) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+        mantra_information::group_chain_block_curvatures(
+            model,
+            self.population,
+            self.policy,
+            &closure.unit_closures,
+        )
     }
     fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives {
         let mut logdet_gradient = vec![0.0; closure.gradient.len()];
@@ -153,6 +172,7 @@ fn fit_trust_region_group_chain_experimental_in_region(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_group_chain_experimental",
     )?;
+    config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
         "fit_trust_region_group_chain_experimental",
@@ -195,6 +215,23 @@ point",
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_information::group_chain_block_curvatures(
+                &model,
+                population,
+                policy,
+                &current_closure.unit_closures,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::structured(
+                crate::BlockKind::GroupChainUnit,
+                "fit_trust_region_group_chain_experimental",
+                0,
+            ),
+            config.fit.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
 
     Ok(GroupChainFitResult {
         optimizer: "group_chain_trust_region_experimental".into(),
@@ -213,5 +250,6 @@ validation/nested_random_effects/README.md)"
         unit_closures: current_closure.unit_closures,
         uncertainty: None,
         stopping_policy: config.fit.stopping.recorded(),
+        conditional_hessian_audit,
     })
 }

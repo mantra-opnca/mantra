@@ -8,6 +8,7 @@ mod bfgs;
 mod capabilities;
 mod catalog;
 mod chart;
+mod conditional_hessian_audit;
 mod config;
 mod coordinates;
 mod derivatives;
@@ -114,6 +115,10 @@ pub use uncertainty::{
 pub(crate) use acceptance::*;
 pub(crate) use capabilities::*;
 pub(crate) use chart::*;
+pub use conditional_hessian_audit::{
+    BlockFinding, BlockKind, ConditionalHessianAudit, DirectionComponent, FlaggedBlock,
+    NotAuditedReason, UnauditedBlock, PRIOR_WHITENED_EIGENVALUE_FLAG_BELOW,
+};
 pub use config::{
     fixed_effect_metric_is_degenerate, fixed_effect_metric_rank_diagnostic, FitConfig,
     FixedEffectMetric, FixedEffectMetricRankDiagnostic, AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR,

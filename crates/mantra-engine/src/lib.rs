@@ -52,6 +52,7 @@ pub mod ode;
 mod one_compartment_lanes;
 pub mod output_trace;
 mod posterior_variance;
+pub mod prior_whitened_curvature;
 mod record_data;
 pub mod rng;
 mod rodas4;

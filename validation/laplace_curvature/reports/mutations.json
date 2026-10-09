@@ -1,0 +1,366 @@
+{
+ "issue": 271,
+ "head": "a38277e3",
+ "mutations": [
+  {
+   "mutation": "the eigenvalue of the Hessian itself, not of the prior-whitened one",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "kernel unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "engine subject tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the Cholesky factor on the wrong side (`L H L^T`)",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "kernel unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "engine subject tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the whitened matrix formed and decomposed as it stands, its small end lost to an ill-conditioned prior",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "kernel unit tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "whitened by the prior's standard deviations, its correlations left out",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "kernel unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "engine subject tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a random effect held at zero kept in the audited Hessian",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "engine subject tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a mixture audited at its most probable class only",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "every mixture class audited under the plan no class is bound in",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a group chain's hub whitened tier by tier, not at each instance's own offset",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "structured layout tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "an occasion block whitened by `Omega` on every tier",
+   "file": "crates/mantra-engine/src/latent_prior.rs",
+   "outcomes": [
+    {
+     "tests": "structured layout tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a group's members whitened by the group covariance",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "structured layout tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a structured block's log-determinant not taken from the audited matrix",
+   "file": "crates/mantra-engine/src/prior_whitened_curvature.rs",
+   "outcomes": [
+    {
+     "tests": "structured layout tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a Hessian that is not positive definite passes the audit",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a Hessian called indefinite on the sign of an eigenvalue computed through its prior",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a recomputed Hessian that is not the reported one is audited without saying so",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a finding is reported when nothing is flagged",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the threshold compared with the largest eigenvalue",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "blocks at or above the threshold flagged, those under it passed",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the remedy always points at `--agq-nodes`",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "an adaptive-quadrature fit described by the Laplace sentence",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "blocks the evaluation failed dropped from the denominator",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "a finding left out of the boundary diagnostics",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the stop taken whether or not the fit asked for it",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the stop on the largest eigenvalue's block",
+   "file": "crates/mantra-fit/src/conditional_hessian_audit.rs",
+   "outcomes": [
+    {
+     "tests": "audit unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the trust-region loop never asks for the stop",
+   "file": "crates/mantra-fit/src/trust_region.rs",
+   "outcomes": [
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "mutation": "the line-search loops never ask for the stop",
+   "file": "crates/mantra-fit/src/run_context.rs",
+   "outcomes": [
+    {
+     "tests": "fit-level tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  }
+ ]
+}

@@ -83,6 +83,13 @@ pub struct GroupOccasionFitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// The audit of every group's conditional Hessian at the fitted point (issue #271): the
+    /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
+    /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
+    /// Omitted when every evaluated block was audited and none was flagged, so such a fit's
+    /// result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
 }
 
 struct GroupStructure<'a> {
@@ -114,6 +121,18 @@ impl LatentClosure for GroupStructure<'_> {
     }
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan> {
         apply_coordinates(model, &self.chart.with_vec(point))
+    }
+    fn block_curvatures(
+        &self,
+        model: &ExecutableModelPlan,
+        closure: &Self::Closure,
+    ) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+        mantra_information::group_occasion_block_curvatures(
+            model,
+            self.population,
+            self.policy,
+            &closure.group_closures,
+        )
     }
     /// The closure's theta-order gradient and Hessian in the fit's chart order (residual last).
     fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives {
@@ -160,6 +179,7 @@ fn fit_trust_region_group_occasion_experimental_in_region(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_group_occasion_experimental",
     )?;
+    config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
         "fit_trust_region_group_occasion_experimental",
@@ -215,6 +235,23 @@ converge at the fitted point",
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_information::group_occasion_block_curvatures(
+                &model,
+                population,
+                policy,
+                &current_closure.group_closures,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::structured(
+                crate::BlockKind::GroupWithOccasions,
+                "fit_trust_region_group_occasion_experimental",
+                0,
+            ),
+            config.fit.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
 
     Ok(GroupOccasionFitResult {
         optimizer: "group_occasion_trust_region_experimental".into(),
@@ -230,5 +267,6 @@ built this phase, see module doc)"
         group_closures: current_closure.group_closures,
         uncertainty: None,
         stopping_policy: config.fit.stopping.recorded(),
+        conditional_hessian_audit,
     })
 }

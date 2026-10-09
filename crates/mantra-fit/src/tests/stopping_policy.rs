@@ -98,6 +98,9 @@ impl TrustRegionProblem for Toy {
     fn record(&mut self, entry: FitIteration) {
         self.trace.push(entry);
     }
+    fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+        Vec::new()
+    }
 }
 
 fn with(stopping: StoppingPolicy, base: FitConfig) -> FitConfig {

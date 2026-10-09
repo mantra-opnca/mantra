@@ -103,6 +103,37 @@ impl LatentPrior {
         self.q + self.r * self.k + self.s * self.m
     }
 
+    /// The prior's diagonal blocks as Cholesky factors, in latent order, the first starting at
+    /// `offset`: `Omega`, then `Pi` once per occasion group, then `Rho` once per period group
+    /// (issue #271). The same factors `nll`, `gradient` and `add_hessian` use.
+    pub fn whitening_blocks(
+        &self,
+        offset: usize,
+    ) -> Vec<crate::prior_whitened_curvature::PriorBlock> {
+        use crate::prior_whitened_curvature::PriorBlock;
+        let mut blocks = Vec::with_capacity(1 + self.k + self.m);
+        if self.q > 0 {
+            blocks.push(PriorBlock {
+                offset,
+                covariance_lower: self.omega_lower.clone(),
+            });
+        }
+        for group in 0..self.k {
+            blocks.push(PriorBlock {
+                offset: offset + self.q + group * self.r,
+                covariance_lower: self.pi_lower.clone(),
+            });
+        }
+        let period_base = offset + self.q + self.r * self.k;
+        for group in 0..self.m {
+            blocks.push(PriorBlock {
+                offset: period_base + group * self.s,
+                covariance_lower: self.rho_lower.clone(),
+            });
+        }
+        blocks
+    }
+
     /// `logdet(Ω) + k·logdet(Π) + m·logdet(Ρ)`.
     pub fn logdet(&self) -> f64 {
         logdet_from_cholesky(&self.omega_lower)

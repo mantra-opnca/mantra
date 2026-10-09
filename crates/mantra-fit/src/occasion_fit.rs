@@ -242,6 +242,13 @@ pub struct OccasionFitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// The audit of every subject's conditional Hessian at the fitted point (issue #271): the
+    /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
+    /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
+    /// Omitted when every evaluated block was audited and none was flagged, so such a fit's
+    /// result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
 }
 
 struct Derivatives {
@@ -711,6 +718,14 @@ impl TrustRegionProblem for OccasionProblem<'_> {
     fn record(&mut self, entry: FitIteration) {
         self.trace.push(crate::run_context::stamped(entry));
     }
+    fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+        mantra_engine::prior_whitened_curvature::occasion_block_curvatures(
+            &self.model,
+            self.population,
+            &self.evaluation,
+            self.policy.generic_ode_solver,
+        )
+    }
 }
 
 /// Fits a model with an occasion-level random-effect block (see the module doc).
@@ -740,6 +755,7 @@ fn fit_trust_region_occasion_experimental_in_region(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_occasion_experimental",
     )?;
+    config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
         "fit_trust_region_occasion_experimental",
@@ -847,6 +863,23 @@ default; omega/pi fallback step {fallback_step:e})"
             )
         }
     };
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_engine::prior_whitened_curvature::occasion_block_curvatures(
+                &model,
+                population,
+                &current_eval,
+                policy.generic_ode_solver,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::structured(
+                crate::BlockKind::SubjectWithOccasions,
+                "fit_trust_region_occasion_experimental",
+                current_eval.failed_subjects,
+            ),
+            fit.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
     let model_id = model.model.id.0.clone();
     let diagnostics = mantra_engine::compute_population_diagnostics_for_occasion_block(
         &model,
@@ -903,6 +936,7 @@ default; omega/pi fallback step {fallback_step:e})"
         diagnostics,
         uncertainty: None,
         stopping_policy: config.fit.stopping.recorded(),
+        conditional_hessian_audit,
     })
 }
 

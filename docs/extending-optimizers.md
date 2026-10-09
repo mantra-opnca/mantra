@@ -19,6 +19,7 @@ unless a crate is named.
 | Metric | `metric_blocks.rs`, `metric_assembly.rs` | the per-block Fisher-type metrics; block placement and ridge-Cholesky |
 | Stopping policy | `stopping_policy.rs` | `StoppingPolicy`: the caller's declared plateau form, step gate, acceptance ratio, radius bounds and Armijo constants, their defaults, and the check that rejects a rule an optimizer family never reads |
 | Result | `result.rs`, `finalize.rs` | `FitResult`, `FitIteration`; the closing evaluation and diagnostics |
+| Conditional-Hessian audit | `conditional_hessian_audit.rs` | the audit of a fit's Laplace blocks at its final point (`audit_blocks`, one function for every fitter), its threshold, and the opt-in stop on a nearly singular block (`stop_detail`) |
 
 `joint_simultaneous.rs` and `rtr_core.rs` run different state machines (random effects as
 iteration state; a manifold-generic minimizer) and share only the step primitives in `rtr.rs`.
@@ -54,6 +55,24 @@ iteration state; a manifold-generic minimizer) and share only the step primitive
 
 A new optimizer must work with the default objective on every likelihood the default `Rtr`
 handles, or reject the combination explicitly; do not leave a silent fallback.
+
+**The conditional-Hessian audit (issue #271).** A fitter that returns through `run.finish` is
+audited by `finalize_result` and needs nothing. A fitter with its own result type and its own
+Laplace blocks must do three things, or a fit of it can follow a block toward a singular Hessian
+and say nothing:
+
+- list its blocks: a function beside its carrier that recomputes each block's undamped Hessian at
+  the reported mode against the block's own prior (`mantra_engine::prior_whitened_curvature`,
+  `mantra_information::laplace_block_curvature`), with the log-determinant the fit reported;
+- call `conditional_hessian_audit::audit_blocks` on them with `config.conditional_hessian_flag_below()`
+  and pass the finding through `attach`, which also makes it a boundary diagnostic; and
+- carry the result's `conditional_hessian_audit` field.
+
+A loop must also honour the opt-in stop. `run_trust_region` does it for every
+`TrustRegionProblem` (implement `block_curvatures`), `FitRunContext::stops_on_a_nearly_singular_block`
+does it for a line-search loop, and a loop of its own calls `conditional_hessian_audit::stop_detail`
+at the top of each iteration. `tests/conditional_hessian_audit.rs` runs every `OptimizerKind`
+through the stop, so a new one that skips it fails there.
 
 ## Adding a capability restriction
 

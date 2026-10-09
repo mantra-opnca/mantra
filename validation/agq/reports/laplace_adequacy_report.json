@@ -25,7 +25,8 @@
       "skewness_full_term": 0.003846310345975624,
       "predicted_log_marginal_gain": 0.00477650142476356,
       "corrected_laplace_nll": -5.733488013361272,
-      "measured_log_marginal_gain": 0.004794611336251364
+      "measured_log_marginal_gain": 0.004794611336251364,
+      "smallest_prior_whitened_eigenvalue": 6.012141885951005
     },
     {
       "subject": "simple-02",
@@ -44,7 +45,8 @@
       "skewness_full_term": 0.005870053907740254,
       "predicted_log_marginal_gain": 0.0067343176190397475,
       "corrected_laplace_nll": -5.051003479646375,
-      "measured_log_marginal_gain": 0.006791415218275532
+      "measured_log_marginal_gain": 0.006791415218275532,
+      "smallest_prior_whitened_eigenvalue": 4.682667106998137
     },
     {
       "subject": "simple-03",
@@ -63,7 +65,8 @@
       "skewness_full_term": 0.0030937850953088896,
       "predicted_log_marginal_gain": 0.00414063082830032,
       "corrected_laplace_nll": 0.5389202064303418,
-      "measured_log_marginal_gain": 0.004146295927453192
+      "measured_log_marginal_gain": 0.004146295927453192,
+      "smallest_prior_whitened_eigenvalue": 8.80197109889771
     },
     {
       "subject": "simple-04",
@@ -82,7 +85,8 @@
       "skewness_full_term": 0.0030792468250372116,
       "predicted_log_marginal_gain": 0.004417081484274244,
       "corrected_laplace_nll": -1.9120429712914417,
-      "measured_log_marginal_gain": 0.004427442189097963
+      "measured_log_marginal_gain": 0.004427442189097963,
+      "smallest_prior_whitened_eigenvalue": 7.9230971669943075
     },
     {
       "subject": "simple-05",
@@ -101,7 +105,8 @@
       "skewness_full_term": 0.004963772943268545,
       "predicted_log_marginal_gain": 0.008591819773681177,
       "corrected_laplace_nll": -3.1965790266752325,
-      "measured_log_marginal_gain": 0.008692064165608304
+      "measured_log_marginal_gain": 0.008692064165608304,
+      "smallest_prior_whitened_eigenvalue": 5.12837261089377
     },
     {
       "subject": "simple-06",
@@ -120,7 +125,8 @@
       "skewness_full_term": 0.0030628521636001846,
       "predicted_log_marginal_gain": 0.0046284001934474754,
       "corrected_laplace_nll": -4.577450054448781,
-      "measured_log_marginal_gain": 0.0046419504760919494
+      "measured_log_marginal_gain": 0.0046419504760919494,
+      "smallest_prior_whitened_eigenvalue": 7.269137627140193
     },
     {
       "subject": "simple-07",
@@ -139,7 +145,8 @@
       "skewness_full_term": 0.004385478935245931,
       "predicted_log_marginal_gain": 0.007498734186721933,
       "corrected_laplace_nll": -5.201550324039969,
-      "measured_log_marginal_gain": 0.007572060669705394
+      "measured_log_marginal_gain": 0.007572060669705394,
+      "smallest_prior_whitened_eigenvalue": 5.405432884361111
     },
     {
       "subject": "simple-08",
@@ -158,7 +165,8 @@
       "skewness_full_term": 0.0037111809496783057,
       "predicted_log_marginal_gain": 0.00558840734495613,
       "corrected_laplace_nll": -1.6783975508082298,
-      "measured_log_marginal_gain": 0.005639472245829058
+      "measured_log_marginal_gain": 0.005639472245829058,
+      "smallest_prior_whitened_eigenvalue": 6.252863995259244
     }
   ],
   "failures": [],

@@ -1531,6 +1531,7 @@ pub fn fit_joint_simultaneous_experimental(
         OptimizerKind::JointSimultaneous.spec().family,
         OptimizerKind::JointSimultaneous.spec().entry_point,
     )?;
+    config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
         OptimizerKind::JointSimultaneous.spec().entry_point,
@@ -1753,6 +1754,30 @@ pub fn fit_joint_simultaneous_experimental(
                 used_curvature_fallback: None,
                 rejection_detail: None,
             });
+            dampings.push(control_value(lambda, delta));
+            eta_gradient_norms.push(eta_grad_max);
+            break;
+        }
+        // Issue #271, opt-in. The random effects of this fitter are variables of the step, not
+        // conditional modes, so the blocks are read at the effects it currently holds: the
+        // Hessians whose log-determinants its merit carries.
+        if let Some(detail) = crate::conditional_hessian_audit::stop_detail(fit, || {
+            mantra_engine::prior_whitened_curvature::single_level_block_curvatures_at(
+                &model, population, policy, &etas,
+            )
+        }) {
+            trace.push(crate::run_context::stamped(
+                crate::conditional_hessian_audit::stop_entry(
+                    iteration,
+                    current.merit,
+                    grad_norm,
+                    match config.step_control {
+                        JointStepControl::LevenbergMarquardt => None,
+                        JointStepControl::TrustRegion => Some(delta),
+                    },
+                    detail,
+                ),
+            ));
             dampings.push(control_value(lambda, delta));
             eta_gradient_norms.push(eta_grad_max);
             break;

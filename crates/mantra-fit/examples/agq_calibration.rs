@@ -19,157 +19,19 @@
 //!
 //! On-demand (`just agq-calibration`), not part of `just validation`.
 
-use mantra_data::{
-    compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
+#[path = "support/agq_calibration_data.rs"]
+mod agq_calibration_data;
+
+use agq_calibration_data::{
+    package, replicate_seed, simulate, start_values, Scenario, SCENARIOS, TRUE_KE,
 };
-use mantra_engine::simulate_subject;
+use mantra_data::SegmentedPopulation;
 use mantra_fit::{
     estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, OptimizerKind,
     ParameterUncertaintyRequest,
 };
-use mantra_model::{
-    load_model_package, GenericOdeSolverPolicy, MarginalApproximation, ModelPackage, RuntimePolicy,
-};
-use mantra_types::{SemanticId, SubjectId};
+use mantra_model::{MarginalApproximation, RuntimePolicy};
 use serde_json::{json, Value};
-
-struct Lcg(u64);
-impl Lcg {
-    fn uniform(&mut self) -> f64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.0 >> 11) as f64 + 0.5) / (1u64 << 53) as f64
-    }
-    fn normal(&mut self) -> f64 {
-        let (u1, u2) = (self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Scenario {
-    name: &'static str,
-    subjects: usize,
-    observations: usize,
-    omega: f64,
-    sigma: f64,
-    late_samples: bool,
-}
-
-const TRUE_KE: f64 = 0.25;
-
-const SCENARIOS: [Scenario; 2] = [
-    Scenario {
-        name: "weak_sparse",
-        subjects: 30,
-        observations: 2,
-        omega: 0.8,
-        sigma: 18.0,
-        late_samples: true,
-    },
-    Scenario {
-        name: "near_gaussian_control",
-        subjects: 30,
-        observations: 8,
-        omega: 0.05,
-        sigma: 2.0,
-        late_samples: false,
-    },
-];
-
-fn package(ke: f64, sigma: f64, omega: f64) -> ModelPackage {
-    let document = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "agq-calibration",
-            "parameters": [
-                {"id": "KE", "value": ke, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
-                {"id": "SIGMA", "value": sigma, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-            ],
-            "random_effects": [{"id": "IIV", "effects": ["ETA_KE"], "covariance": [[omega]]}],
-            "individual_parameters": [
-                {"id": "ke", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [
-                    {"op": "fixed", "id": "KE"},
-                    {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KE"}}]}}
-            ],
-            "components": [{
-                "kind": "matrix_exponential", "id": "PK", "compartments": ["Central"], "transfers": [],
-                "eliminations": [{"compartment": "Central", "rate": "ke"}],
-                "dose_compartment": "Central"
-            }],
-            "endpoints": [{"id": "DV", "component": "PK",
-                           "prediction": {"compartment": {"id": "Central"}},
-                           "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}]
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
-    load_model_package(&serde_json::to_vec(&document).unwrap())
-        .unwrap()
-        .package
-}
-
-fn simulate(scenario: Scenario, seed: u64) -> SegmentedPopulation {
-    let truth = package(TRUE_KE, scenario.sigma, scenario.omega)
-        .compile()
-        .unwrap();
-    let mut rng = Lcg(seed);
-    let mut records = Vec::new();
-    for index in 0..scenario.subjects {
-        let name = format!("s{index:03}");
-        let eta = scenario.omega.sqrt() * rng.normal();
-        let mut skeleton = vec![EventRecord {
-            endpoint: None,
-            subject: SubjectId(name.clone()),
-            time: 0.0,
-            order: None,
-            source_row: 0,
-            event: EventKind::Dose {
-                administration: DoseAdministration::Iv,
-                amount: Some(100.0),
-                rate: None,
-                duration: None,
-                lag: None,
-                bioavailability: None,
-                tags: Default::default(),
-            },
-        }];
-        for k in 0..scenario.observations {
-            let time = if scenario.late_samples {
-                // Two noisy late-ish samples per subject.
-                [1.0 + 5.0 * rng.uniform(), 6.0 + 8.0 * rng.uniform()][k % 2]
-            } else {
-                0.5 + 12.0 * (k as f64 + rng.uniform()) / scenario.observations as f64
-            };
-            skeleton.push(EventRecord {
-                endpoint: Some(SemanticId("DV".into())),
-                subject: SubjectId(name.clone()),
-                time,
-                order: None,
-                source_row: k + 1,
-                event: EventKind::Observation { value: 0.0 },
-            });
-        }
-        let subject = compile_events(&skeleton).unwrap().subjects.remove(0);
-        let predictions =
-            simulate_subject(&truth, &subject, &[eta], GenericOdeSolverPolicy::default()).unwrap();
-        records.push(skeleton[0].clone());
-        for (k, prediction) in predictions.iter().enumerate() {
-            records.push(EventRecord {
-                endpoint: Some(SemanticId("DV".into())),
-                subject: SubjectId(name.clone()),
-                time: prediction.time,
-                order: None,
-                source_row: k + 1,
-                event: EventKind::Observation {
-                    value: prediction.prediction + scenario.sigma * rng.normal(),
-                },
-            });
-        }
-    }
-    compile_events(&records).unwrap()
-}
 
 /// One fit's outcome on one dataset: the three natural-scale estimates and their Wald SDs.
 #[derive(Clone, Default)]
@@ -181,7 +43,8 @@ struct Outcome {
 }
 
 fn fit_one(scenario: Scenario, population: &SegmentedPopulation, nodes: usize) -> Outcome {
-    let start = package(0.18, scenario.sigma * 0.7, scenario.omega * 0.6);
+    let (ke, sigma, omega) = start_values(scenario);
+    let start = package(ke, sigma, omega);
     let initial = start.compile().unwrap();
     let policy = RuntimePolicy {
         eta_tolerance: 1e-8,
@@ -305,7 +168,7 @@ fn main() {
     for scenario in SCENARIOS {
         let truth = [TRUE_KE, scenario.omega, scenario.sigma];
         let datasets: Vec<SegmentedPopulation> = (0..replicates)
-            .map(|r| simulate(scenario, 0xCA11B + 1_000_003 * r as u64))
+            .map(|r| simulate(scenario, replicate_seed(r)))
             .collect();
         let mut by_nodes = serde_json::Map::new();
         let mut per_replicate: Vec<(usize, Vec<Outcome>)> = Vec::new();

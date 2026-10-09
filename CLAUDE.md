@@ -31,7 +31,15 @@ analysis request, and runtime policy are separate artifacts; lossy model
 translation is an explicit error unless the caller opts in; estimator and
 simulation failures stay in denominators and reports rather than being
 filtered out; and production and reference code paths may share types but must
-never share the scientific algorithm being checked.
+never share the scientific algorithm being checked. Every fitter audits its
+Laplace blocks at the point it reports (issue #271, `conditional_hessian_audit`
+on every fit result): a subject or group whose conditional Hessian is nearly
+singular against its prior is named, with the objective's own name, in the
+result, its boundary diagnostics and on stderr, and a block that could not be
+audited is named too. The threshold (`conditional_hessian_flag_below`, default
+0.3) is an analysis request on `FitConfig`; the stop on such a block
+(`StoppingPolicy::conditional_hessian_stop_below`) is opt-in.
+`validation/laplace_curvature/README.md` is the evidence.
 
 ## The grammar boundary
 

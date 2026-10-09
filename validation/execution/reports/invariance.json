@@ -1,11 +1,11 @@
 {
  "issue": 17,
  "baseline": "503bc80b8b8fe0fbd92a8298a820328789dac251",
- "head": "5027b043741fc75220ecc59c488200966ee98039",
+ "head": "a38277e3033484fb66932223da2550a589025ee5",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 349,
- "identical": 340,
+ "identical": 335,
  "expected_differences": [
   "explore/profile@t1",
   "explore/profile@t4",
@@ -15,13 +15,20 @@
   "explore/sobol@t4",
   "mixture/fisher/fit-weights-predictor",
   "mixture/rbfgs/fit-weights-predictor",
-  "recipe/fit/run-bundle.golden_bundle"
+  "recipe/fit/run-bundle.golden_bundle",
+  "stopping/occasion/loose-gradient",
+  "stopping/occasion/plateau",
+  "stopping/occasion/to-convergence",
+  "uncertainty/occasion/affine",
+  "uncertainty/occasion/connection-aware"
  ],
  "expected_patterns": [
   "explore/*",
   "recipe/fit/run-bundle.golden_bundle",
   "mixture/fisher/fit-weights-predictor",
-  "mixture/rbfgs/fit-weights-predictor"
+  "mixture/rbfgs/fit-weights-predictor",
+  "stopping/occasion/*",
+  "uncertainty/occasion/*"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
@@ -30,7 +37,9 @@
   "explore/*": "`lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, which no longer carries `deterministic`",
   "recipe/fit/run-bundle.golden_bundle": "the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it",
   "mixture/fisher/fit-weights-predictor": "issue #270, a metric that cannot be computed at a point the line search accepted: the fit used to return that as its error and is now a fit that is not converged and says why",
-  "mixture/rbfgs/fit-weights-predictor": "issue #270, the same failure: the fit already ended at the accepted point, and its report now carries the line that says why"
+  "mixture/rbfgs/fit-weights-predictor": "issue #270, the same failure: the fit already ended at the accepted point, and its report now carries the line that says why",
+  "stopping/occasion/*": "issue #271, the fit names `subject-2` in its conditional-Hessian audit",
+  "uncertainty/occasion/*": "issue #271, the report is unqualified for the fit's conditional-Hessian finding"
  },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
@@ -1507,15 +1516,15 @@
   },
   "stopping/occasion/loose-gradient": {
    "baseline": "4dcef70b6f17ad8c60cb49cf8cee7d9f9da47eb677def9aabf5716617368020a",
-   "new": "4dcef70b6f17ad8c60cb49cf8cee7d9f9da47eb677def9aabf5716617368020a"
+   "new": "874983fdf728e2f6b13949fba07019c0e876d0429fd32472d8772a3c7920ad63"
   },
   "stopping/occasion/plateau": {
    "baseline": "4dcef70b6f17ad8c60cb49cf8cee7d9f9da47eb677def9aabf5716617368020a",
-   "new": "4dcef70b6f17ad8c60cb49cf8cee7d9f9da47eb677def9aabf5716617368020a"
+   "new": "874983fdf728e2f6b13949fba07019c0e876d0429fd32472d8772a3c7920ad63"
   },
   "stopping/occasion/to-convergence": {
    "baseline": "4dcef70b6f17ad8c60cb49cf8cee7d9f9da47eb677def9aabf5716617368020a",
-   "new": "4dcef70b6f17ad8c60cb49cf8cee7d9f9da47eb677def9aabf5716617368020a"
+   "new": "874983fdf728e2f6b13949fba07019c0e876d0429fd32472d8772a3c7920ad63"
   },
   "stopping/rbfgs/already-converged": {
    "baseline": "cc6d5c827d38bbf73e942a1aff5e1520fe4000427f6d139215432a3482fc2ba1",
@@ -1603,11 +1612,11 @@
   },
   "uncertainty/occasion/affine": {
    "baseline": "60dbc01f6ea2868122ff1d8ae9200093283b0da5a05ecf5d24f3997de48d242b",
-   "new": "60dbc01f6ea2868122ff1d8ae9200093283b0da5a05ecf5d24f3997de48d242b"
+   "new": "5bda539025dec3d4ab6a161652fc3ba8ef0ef94f739aa171917e15f86bd1fe35"
   },
   "uncertainty/occasion/connection-aware": {
    "baseline": "3bd9fa82bfe014ac2c20a43adf22f7f513fcf9ae787743d0a722b472dc2de0ee",
-   "new": "3bd9fa82bfe014ac2c20a43adf22f7f513fcf9ae787743d0a722b472dc2de0ee"
+   "new": "3725d4000e1aa045c71fa2244da5bff000d8c6029b6bdb3f4945c706c26b2e61"
   }
  }
 }

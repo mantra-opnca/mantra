@@ -152,6 +152,14 @@ pub struct StoppingPolicy {
     /// optimizer's own: 20 for the descent family, 25 for BFGS, L-BFGS and R-BFGS.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub armijo_max_trials: Option<usize>,
+    /// Ends the fit, not converged, at the first point where a Laplace block's conditional
+    /// Hessian has a prior-whitened eigenvalue under this (issue #271; every fitter). Off by
+    /// default. The fit's audit reports such a block whether or not the fit stops on it; stopping
+    /// saves the iterations a fit would spend following it and changes no estimate for the better
+    /// (`validation/laplace_curvature/README.md`). It costs one exact Hessian per block per
+    /// iteration. Must be finite and not negative.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_stop_below: Option<f64>,
 }
 
 impl StoppingPolicy {
@@ -243,6 +251,13 @@ impl StoppingPolicy {
         }
         if self.armijo_max_trials == Some(0) {
             return invalid("armijo_max_trials must be at least 1");
+        }
+        if let Some(threshold) = self.conditional_hessian_stop_below {
+            if !threshold.is_finite() || threshold < 0.0 {
+                return invalid(&format!(
+                    "conditional_hessian_stop_below = {threshold} must be finite and not negative"
+                ));
+            }
         }
         if let Some(ratio) = self.acceptance_ratio {
             // Above 0.25 a step the radius rule would shrink on could still be taken; the rule

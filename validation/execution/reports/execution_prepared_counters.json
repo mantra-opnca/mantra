@@ -3,7 +3,7 @@
   "issue": 17,
   "rows": [
     {
-      "covariate_plan_binds": 8206,
+      "covariate_plan_binds": 8266,
       "plan_body_copies": 0,
       "plan_compiles": 87,
       "plan_data_read_scans": 105,
@@ -11,7 +11,7 @@
       "workload": "numeric covariate (validation/covariates)"
     },
     {
-      "covariate_plan_binds": 2580,
+      "covariate_plan_binds": 2640,
       "plan_body_copies": 34,
       "plan_compiles": 80,
       "plan_data_read_scans": 131,

@@ -14,6 +14,7 @@ use crate::rtr::{
 };
 use crate::run_context::stamped;
 use crate::{FitConfig, FitIteration, IterationRejectionReason, OptimizerFamily};
+use mantra_engine::prior_whitened_curvature::BlockCurvature;
 use mantra_engine::solve_cholesky;
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::ExecutableModelPlan;
@@ -52,6 +53,9 @@ pub(crate) trait TrustRegionProblem {
     fn commit(&mut self, candidate: Self::Candidate, iteration: usize) -> Result<()>;
     /// Appends a trace entry.
     fn record(&mut self, entry: FitIteration);
+    /// The Laplace blocks of the current point with their prior-whitened curvature (issue #271),
+    /// for the opt-in stop on a nearly singular one.
+    fn block_curvatures(&self) -> Vec<BlockCurvature>;
 }
 
 fn riemannian_gradient(problem: &impl TrustRegionProblem) -> Result<(Vec<f64>, f64)> {
@@ -95,6 +99,18 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
                 rejection_detail: None,
                 ..Default::default()
             });
+            break;
+        }
+        if let Some(detail) =
+            crate::conditional_hessian_audit::stop_detail(config, || problem.block_curvatures())
+        {
+            problem.record(crate::conditional_hessian_audit::stop_entry(
+                iteration,
+                problem.objective(),
+                grad_norm,
+                Some(delta),
+                detail,
+            ));
             break;
         }
 
@@ -332,6 +348,12 @@ pub(crate) trait LatentClosure {
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan>;
     /// The closure's derivatives in the fitter's chart order.
     fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives;
+    /// The closure's Laplace blocks with their prior-whitened curvature (issue #271).
+    fn block_curvatures(
+        &self,
+        model: &ExecutableModelPlan,
+        closure: &Self::Closure,
+    ) -> Vec<BlockCurvature>;
 }
 
 /// What a Laplace closure differentiates exactly and what it does not: the gradient is the whole
@@ -466,6 +488,9 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
     }
     fn record(&mut self, entry: FitIteration) {
         self.trace.push(stamped(entry));
+    }
+    fn block_curvatures(&self) -> Vec<BlockCurvature> {
+        self.structure.block_curvatures(&self.model, &self.closure)
     }
 }
 

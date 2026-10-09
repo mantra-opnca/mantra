@@ -170,6 +170,9 @@ pub(crate) fn run_descent(
             });
             break;
         }
+        if run.stops_on_a_nearly_singular_block(iteration, norm) {
+            break;
+        }
 
         mantra_engine::eval_counts::bump_metric();
         let direction = match direction_of(

@@ -71,6 +71,10 @@ pub use group_occasion_population_closure::{
     GroupOccasionPopulationClosure,
 };
 
+mod laplace_block_curvature;
+pub use laplace_block_curvature::{
+    group_block_curvatures, group_chain_block_curvatures, group_occasion_block_curvatures,
+};
 mod occasion_information;
 pub use occasion_information::{
     occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,

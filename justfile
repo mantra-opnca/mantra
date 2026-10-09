@@ -208,6 +208,27 @@ execution-stiff-fixture:
     python3 validation/scripts/execution_stiff_fixture.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #271: what the conditional-Hessian audit of a fit measures, over fits that do and do not
+# fail. Every block's smallest prior-whitened eigenvalue for the stiff screens, issue #268's ravine,
+# issue #252's calibration data sets, the `mantra fit*` lines of `validation` and the structured
+# fixtures; the same at every iteration cap; and each subject's Laplace term against a Simpson
+# integral of its marginal (validation/scripts/laplace_curvature_study.py). Writes
+# validation/laplace_curvature/reports/study.json. On demand (about an hour); `validation`
+# re-renders the README from the committed report.
+laplace-curvature-study:
+    cargo build -q --release -p mantra-cli
+    cargo build -q --release -p mantra-fit --example laplace_curvature_corpus
+    python3 validation/scripts/laplace_curvature_study.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
+
+# Issue #271: each plausible wrong implementation of the conditional-Hessian audit substituted
+# into the working tree in turn, against the tests meant to catch it; writes
+# validation/laplace_curvature/reports/mutations.json. On demand (it rebuilds the test binaries
+# once per mutation), on an otherwise idle tree: the sources are wrong while it runs.
+laplace-curvature-mutations:
+    python3 validation/scripts/laplace_curvature_mutations.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
+
 # Issue #17 stage 3: the fits of `execution-prepared-timing` and of two seeded pooled-design
 # cohorts with no lanes and with `--lanes` 2, 4 and 8, at one and eight threads, interleaved, with
 # the outputs compared and each fit's own record of how many passes were taken in lanes; then a
@@ -734,6 +755,7 @@ validation:
     python3 validation/scripts/render_parallel_readmes.py . --check
     ./target/release/examples/execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
     ./target/release/examples/population_mixture_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .

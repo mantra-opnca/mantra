@@ -4,7 +4,7 @@
   "rows": [
     {
       "counters": {
-        "leaf_axes": 36,
+        "leaf_axes": 37,
         "leaf_axes_outside_regions": 0,
         "outer_axes": 0,
         "outer_axis_workers": 0,
@@ -12,7 +12,7 @@
         "regions_entered": 1,
         "regions_inherited": 36,
         "regions_inside_leaf_tasks": 0,
-        "subject_tasks": 1728,
+        "subject_tasks": 1776,
         "thread_requests_not_honoured": 0
       },
       "threads_requested": 2,
@@ -20,7 +20,7 @@
     },
     {
       "counters": {
-        "leaf_axes": 216,
+        "leaf_axes": 222,
         "leaf_axes_outside_regions": 0,
         "outer_axes": 1,
         "outer_axis_workers": 3,
@@ -28,7 +28,7 @@
         "regions_entered": 0,
         "regions_inherited": 222,
         "regions_inside_leaf_tasks": 0,
-        "subject_tasks": 10368,
+        "subject_tasks": 10656,
         "thread_requests_not_honoured": 0
       },
       "threads_requested": 3,

@@ -244,6 +244,17 @@ DECLARED_DIFFERENCES = {
     "mixture/rbfgs/fit-weights-predictor": "issue #270, the same failure: the fit already ended "
                                            "at the accepted point, and its report now carries "
                                            "the line that says why",
+    # Issue #271: every fit audits its Laplace blocks at the point it reports. The checked-in
+    # three-subject occasion fixture ends with `subject-2`'s conditional Hessian nearly singular
+    # against its prior (smallest prior-whitened eigenvalue 0.0009 to 0.08 over these cases), so
+    # its fits carry the finding, in the result and as a boundary diagnostic, and their
+    # uncertainty reports are unqualified for it. No other fit case has a block under the default
+    # threshold: `just consolidation-invariance a38277e3` (the commit before the audit) leaves
+    # 245 of 255 cases byte-identical, these, the same fixture's CLI case and the four help
+    # texts of the fit commands (cases this gate does not run) being the rest.
+    "stopping/occasion/*": "issue #271, the fit names `subject-2` in its conditional-Hessian audit",
+    "uncertainty/occasion/*": "issue #271, the report is unqualified for the fit's "
+                              "conditional-Hessian finding",
 }
 
 
@@ -255,6 +266,10 @@ def migrate_wire(value):
         return [migrate_wire(item) for item in value]
     if not isinstance(value, dict):
         return value
+    # Issue #271: `mantra laplace-adequacy` gained a field per subject. Dropped from the new
+    # build's report, so every number the two reports share must still be identical.
+    if "smallest_prior_whitened_eigenvalue" in value and "predicted_log_marginal_gain" in value:
+        value = {k: v for k, v in value.items() if k != "smallest_prior_whitened_eigenvalue"}
     if "deterministic" in value and "eta_tolerance" in value:
         value = {k: v for k, v in value.items() if k != "deterministic"}
     elif "deterministic" in value and ("rng_algorithm" in value or "engine" in value):

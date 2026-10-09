@@ -85,6 +85,11 @@ pub enum IterationRejectionReason {
     /// The trust-region radius collapsed to its floor with no accepted step and no radius resets
     /// remaining — a genuine terminal stall, distinct from ordinary convergence.
     TrustRegionCollapsed,
+    /// The fit asked to stop where a Laplace block's conditional Hessian is nearly singular
+    /// against its prior (`StoppingPolicy::conditional_hessian_stop_below`, issue #271), and the
+    /// point this (synthetic, trailing) iteration was recorded at has such a block;
+    /// `rejection_detail` names it. The fit is not converged.
+    ConditionalHessianNearlySingular,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -148,6 +153,13 @@ pub struct FitResult {
     /// fit's to a tolerance and not bit for bit (`docs/execution-contract.md`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// The audit of every subject's conditional Hessian at the fitted point (issue #271): the
+    /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
+    /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
+    /// Omitted when every evaluated block was audited and none was flagged, so such a fit's
+    /// result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

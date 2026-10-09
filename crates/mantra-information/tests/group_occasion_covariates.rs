@@ -22,9 +22,10 @@ use mantra_engine::occasion_population::{
     evaluate_population_occasion_aware, OccasionPopulationSettings, OccasionPopulationTreatment,
 };
 use mantra_engine::occasions::build_subject_schedules_with_period;
+use mantra_engine::prior_whitened_curvature::{occasion_block_curvatures, BlockCurvature};
 use mantra_engine::{simulate_population_occasion_aware_stochastic, SimulationConfig};
 use mantra_information::{
-    population_group_occasion_laplace_nll_closure,
+    group_occasion_block_curvatures, population_group_occasion_laplace_nll_closure,
     population_group_occasion_laplace_nll_closure_batched, population_occasion_laplace_nll_closure,
     OccasionClosureSettings,
 };
@@ -582,6 +583,124 @@ fn occasion_only_population_objectives_score_each_subject_at_its_own_covariate()
         assert!(
             (wrong - expected).abs() > 1e-3,
             "a subject was scored at the other's weight"
+        );
+    }
+}
+
+// ---- issue #271: the prior-whitened curvature of the occasion and group-occasion blocks --------
+
+/// The fixture with an additive-normal residual of standard deviation `sigma` (a proportional
+/// one keeps a `ln f` term whose curvature does not vanish as `sigma` grows), with or without
+/// its group tier.
+fn additive_plan(sigma: f64, group: bool) -> ExecutableModelPlan {
+    let mut model = model_json(WeightSource::Constant(70.0));
+    let scientific = &mut model["scientific_model"];
+    scientific["parameters"][2] = json!({"id": "SIGMA_PROP", "value": sigma,
+        "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"});
+    scientific["endpoints"][0]["likelihood"] =
+        json!({"kind": "additive_normal", "sigma_add": "SIGMA_PROP"});
+    if !group {
+        scientific["random_effects"].as_array_mut().unwrap().pop();
+        scientific["individual_parameters"][0]["expression"] = json!({"op": "multiply", "args": [
+            {"op": "fixed", "id": "CL"},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": "ETA_CL"},
+                {"op": "random_effect", "id": "KAPPA_CL"}]}}]});
+    }
+    plan_of(&model)
+}
+
+fn assert_identity(block: &BlockCurvature) {
+    let curvature = block.outcome.as_ref().unwrap();
+    for value in &curvature.curvature.eigenvalues {
+        assert!(
+            (value - 1.0).abs() < 1e-8,
+            "{}: {:?}",
+            block.block,
+            curvature.curvature.eigenvalues
+        );
+    }
+}
+
+fn assert_matches_reported(block: &BlockCurvature, expected_width: usize) {
+    let curvature = block.outcome.as_ref().unwrap();
+    assert_eq!(curvature.curvature.eigenvalues.len(), expected_width);
+    assert_eq!(block.coordinate_labels.len(), expected_width);
+    let reported = block.reported_log_determinant.unwrap();
+    let recomputed = curvature.hessian_log_determinant.unwrap();
+    assert!(
+        (recomputed - reported).abs() < 1e-9 * reported.abs().max(1.0),
+        "{}: {recomputed} vs {reported}",
+        block.block
+    );
+}
+
+/// Occasion-aware subjects: `[eta; kappa_0..]` against `Omega` and one `Pi` per occasion group.
+/// With data that say nothing the Hessian is the prior precision and the whitened spectrum is
+/// the identity; `Pi` placed on the `eta` row, or `Omega` on a `kappa` row, gives 0.44 or 2.25.
+#[test]
+fn occasion_blocks_whiten_each_tier_by_its_own_covariance() {
+    let population = events(WeightSource::Covariate, None);
+    let settings = OccasionPopulationSettings {
+        treatment: OccasionPopulationTreatment::JointLaplace,
+        tolerance: 1e-10,
+        max_iterations: 200,
+        generic_ode_solver: solver(),
+        population_carry_over_budget: None,
+    };
+    for (sigma, uninformative) in [(0.3, false), (1e6, true)] {
+        let plan = additive_plan(sigma, false);
+        let evaluation = evaluate_population_occasion_aware(&plan, &population, &settings).unwrap();
+        let blocks = occasion_block_curvatures(&plan, &population, &evaluation, solver());
+        assert_eq!(blocks.len(), 2);
+        for (block, width) in blocks.iter().zip([3, 2]) {
+            assert_matches_reported(block, width);
+            if uninformative {
+                assert_identity(block);
+            } else {
+                // Every direction is informed or, at worst, left at the prior's own curvature.
+                assert!(block.outcome.as_ref().unwrap().curvature.smallest() > 1.0 - 1e-9);
+            }
+        }
+        assert_eq!(
+            blocks[0].coordinate_labels,
+            [
+                "ETA_CL",
+                "KAPPA_CL[occasion group 0]",
+                "KAPPA_CL[occasion group 1]"
+            ]
+        );
+    }
+}
+
+/// One group above occasion-aware members: `[kappa_g; latent_a; latent_b]`, widths 1, 3 and 2,
+/// against `Sigma_group`, then each member's own `Omega` and `Pi` blocks.
+#[test]
+fn group_occasion_blocks_whiten_each_tier_by_its_own_covariance() {
+    let population = events(WeightSource::Covariate, None);
+    let policy = RuntimePolicy::default();
+    for (sigma, uninformative) in [(0.3, false), (1e6, true)] {
+        let plan = additive_plan(sigma, true);
+        let closure =
+            population_group_occasion_laplace_nll_closure(&plan, &population, &policy, 1e-4, None)
+                .unwrap();
+        let blocks =
+            group_occasion_block_curvatures(&plan, &population, &policy, &closure.group_closures);
+        assert_eq!(blocks.len(), 1);
+        assert_matches_reported(&blocks[0], 6);
+        if uninformative {
+            assert_identity(&blocks[0]);
+        }
+        assert_eq!(
+            blocks[0].coordinate_labels,
+            [
+                "KAPPA_GROUP",
+                "ETA_CL of a",
+                "KAPPA_CL[occasion group 0] of a",
+                "KAPPA_CL[occasion group 1] of a",
+                "ETA_CL of b",
+                "KAPPA_CL[occasion group 0] of b"
+            ]
         );
     }
 }

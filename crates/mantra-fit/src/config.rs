@@ -40,6 +40,13 @@ pub struct FitConfig {
     /// to nothing; `AdaptiveGaussHermiteContinuous { 1 }` resolves to it.
     #[serde(default, skip_serializing_if = "MarginalApproximation::is_default")]
     pub marginal_approximation: MarginalApproximation,
+    /// The threshold of the fit's conditional-Hessian audit (issue #271): a Laplace block is
+    /// reported as nearly singular when the smallest eigenvalue of its prior-whitened conditional
+    /// Hessian is below this. An analysis request: it changes what the result reports, never the
+    /// fit. `None` is [`crate::PRIOR_WHITENED_EIGENVALUE_FLAG_BELOW`] and serializes to nothing.
+    /// Must be finite and not negative; `0` reports only a Hessian that is not positive definite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_flag_below: Option<f64>,
 }
 
 impl Default for FitConfig {
@@ -55,7 +62,23 @@ impl Default for FitConfig {
             fixed_effect_metric: FixedEffectMetric::default(),
             stopping: StoppingPolicy::default(),
             marginal_approximation: MarginalApproximation::default(),
+            conditional_hessian_flag_below: None,
         }
+    }
+}
+
+impl FitConfig {
+    /// The audit threshold this fit asked for, validated.
+    pub(crate) fn conditional_hessian_flag_below(&self) -> Result<f64> {
+        let value = self
+            .conditional_hessian_flag_below
+            .unwrap_or(crate::PRIOR_WHITENED_EIGENVALUE_FLAG_BELOW);
+        if !value.is_finite() || value < 0.0 {
+            return Err(MantraError::Validation(format!(
+                "conditional_hessian_flag_below must be finite and not negative, got {value}"
+            )));
+        }
+        Ok(value)
     }
 }
 

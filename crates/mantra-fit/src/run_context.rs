@@ -367,6 +367,40 @@ impl<'a> FitRunContext<'a> {
         self.trace.push(stamped(entry));
     }
 
+    /// The Laplace blocks of the accepted point with their prior-whitened curvature (issue #271).
+    pub(crate) fn block_curvatures(
+        &self,
+    ) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+        mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
+            &self.model,
+            &self.active_population,
+            self.policy,
+            &self.evaluation,
+        )
+    }
+
+    /// The opt-in stop on a nearly singular block (issue #271), for a line-search loop: `true`
+    /// when the accepted point has one, with the reason already in the trace.
+    pub(crate) fn stops_on_a_nearly_singular_block(
+        &mut self,
+        iteration: usize,
+        gradient_norm: f64,
+    ) -> bool {
+        let Some(detail) =
+            crate::conditional_hessian_audit::stop_detail(self.config, || self.block_curvatures())
+        else {
+            return false;
+        };
+        self.push(crate::conditional_hessian_audit::stop_entry(
+            iteration,
+            self.objective,
+            gradient_norm,
+            None,
+            detail,
+        ));
+        true
+    }
+
     #[cfg(test)]
     pub(crate) fn trace(&self) -> &[FitIteration] {
         &self.trace

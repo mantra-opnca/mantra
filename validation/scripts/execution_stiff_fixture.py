@@ -262,6 +262,16 @@ def fitted(label, model, events, tag, *flags):
             "median": values[len(values) // 2][0]})(sorted(
                 (subject["hessian_log_determinant"], subject["subject"])
                 for subject in report["population_evaluation"]["subjects"])),
+        # Issue #271: what the fit's own audit names, at its default threshold. Absent when
+        # every subject was audited and none was flagged.
+        "conditional_hessian_audit": (lambda audit: audit and {
+            "flag_below": audit["flag_below"],
+            "flagged": [{"block": block["block"], "finding": block["finding"],
+                         "eigenvalue": block["smallest_prior_whitened_eigenvalue"],
+                         "variance_ratio_to_prior": block.get("variance_ratio_to_prior")}
+                        for block in audit["flagged"]],
+            "not_audited": len(audit["not_audited"]),
+        })(report.get("conditional_hessian_audit")),
     })
     uncertainty = report.get("uncertainty")
     if isinstance(uncertainty, dict) and uncertainty.get("parameter_summaries"):

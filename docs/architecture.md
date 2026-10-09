@@ -91,6 +91,27 @@ accepted nothing while every trial was a resolved evaluation and the gradient no
 so whether Armijo accepts such a step decided `converged`. A search with an errored or non-finite trial, or a gradient above
 the bound, stays `converged = false`. Evidence: `validation/line_search_noise/README.md`.
 
+**A fit that follows a Laplace block toward a singular Hessian says so (issue #271).** A Laplace block (a subject's
+random effects; a subject's `[eta; kappa; period]`; a group's or a group-chain unit's joint latent vector) contributes
+half the log-determinant of its conditional Hessian `H`. That term falls without bound as `H` goes singular while the
+marginal likelihood it approximates is bounded, so a fit can descend a ravine the marginal does not have and end
+`converged = false`. Every fitter therefore audits its blocks at the point it reports
+(`mantra-fit/src/conditional_hessian_audit.rs`, one function for all five result types): it recomputes each block's
+undamped Hessian at the reported mode and reads the smallest eigenvalue of the prior-whitened Hessian `L^T H L`, with
+`L L^T` the block-diagonal covariance of the block's Gaussian prior (`mantra-engine/src/prior_whitened_curvature.rs`).
+That number is 1 along a direction the data say nothing about, below 1 where the data term is not concave at the mode
+and 0 where `H` is singular; its reciprocal is the approximating Gaussian's variance in units of the prior's; and the
+block's Laplace term is off by about half its logarithm. A block under `FitConfig::conditional_hessian_flag_below`
+(default 0.3) is `nearly_singular`; a block whose Hessian is not positive definite is `not_positive_definite` at any
+threshold (the occasion and group fitters regularise their log-determinant there, so the value they report for such a
+block is the regularisation's); a block whose recomputed Hessian is not the one behind its reported log-determinant,
+or cannot be recomputed, is `not_audited` and named. The result's `conditional_hessian_audit` is present only when
+there is a finding, the finding is a line of `boundary_diagnostics` (so every uncertainty report is unqualified for
+it), and the CLI prints it to stderr. The threshold is an analysis request: it changes what is reported, never the
+fit. `StoppingPolicy::conditional_hessian_stop_below` (off by default) additionally ends a fit, not converged, at the
+first point that has such a block; it saves iterations and changes no estimate. Evidence:
+`validation/laplace_curvature/README.md`.
+
 A `generic_ode`-backed model now supports value simulation (any policy), first-order forward
 sensitivities in `[fixed_log; eta]` coordinates (any policy), `DampedNewton` *and* `FisherScoring`
 conditional-mode `eta_hat` estimation, the top-level

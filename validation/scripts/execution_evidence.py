@@ -599,15 +599,23 @@ def prepared_counters_block(report, before):
         old = was.get(row["workload"])
         if old is None:
             fail(f"`{row['workload']}` has no count from before the shared perturbed plans")
-        for key in ("subjects", "covariate_plan_binds"):
-            if old[key] != row[key]:
-                fail(f"`{row['workload']}`: {key} changed, so the two fits did different work")
+        if old["subjects"] != row["subjects"]:
+            fail(f"`{row['workload']}`: subjects changed, so the two fits did different work")
+        # Issue #271: a fit now ends with the audit of each subject's conditional Hessian, one
+        # more pass per subject at the final point and so one more binding where a model binds a
+        # covariate. Everything before that pass is the work the earlier count was taken on.
+        audit = row["subjects"] if old["covariate_plan_binds"] else 0
+        if row["covariate_plan_binds"] != old["covariate_plan_binds"] + audit:
+            fail(f"`{row['workload']}`: covariate_plan_binds changed by other than the closing "
+                 "audit's one per subject, so the two fits did different work")
         rows.append([row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}"]
                     + [f"{old[key]:,} to {row[key]:,}"
                        for key in ("plan_body_copies", "plan_compiles", "plan_data_read_scans")])
     return "\n".join([
         f"One fit of each model ({report['fit']} unless the row says otherwise). A cell `a to b` "
-        f"is the count with only the plan shared (the first step below), then the count now.",
+        f"is the count with only the plan shared (the first step below), then the count now. The "
+        f"subject bindings are those of the earlier count plus one per subject, for the "
+        f"conditional-Hessian audit a fit now ends with (issue #271).",
         "",
         table(["Model", "Subjects", "Subject bindings", "Plan bodies copied",
                "Model compilations", "Scans of what the plan reads"],
@@ -1436,6 +1444,10 @@ def stiff_fixture_blocks(report, assets):
         if max(abs(score) for score in scores.values()) > 3.0:
             fail(f"the {speed(rung)} stiff fixture's fit is more than three standard errors "
                  f"from a true value: {scores}")
+        # Issue #271: a rung's fits converge on an ordinary optimum and carry no finding.
+        for fit in (far, near):
+            if fit.get("conditional_hessian_audit"):
+                fail(f"a fit of the {speed(rung)} rung carries a conditional-Hessian finding")
         recovered.append((rung, far, truth, errors, scores))
 
     span = lambda design: f"{design['first_sample']:.3g} to {design['last_sample']:.3g}"
@@ -1544,6 +1556,17 @@ def stiff_fixture_blocks(report, assets):
         return (f"{summary['smallest']:.2f} at `{summary['subject']}` "
                 f"(median {summary['median']:.2f})")
 
+    def named(fit):
+        """What the fit's own conditional-Hessian audit names (issue #271)."""
+        audit = fit.get("conditional_hessian_audit")
+        if not audit or not audit["flagged"]:
+            return None
+        return ", ".join(
+            f"`{block['block']}` (smallest prior-whitened eigenvalue {block['eigenvalue']:.3f}"
+            + (f", {block['variance_ratio_to_prior']:.0f} times the prior's variance)"
+               if block.get("variance_ratio_to_prior") else ")")
+            for block in audit["flagged"])
+
     def by_quadrature(row):
         """What quadrature makes of the data sets the Laplace fit did not converge on."""
         cells = []
@@ -1554,11 +1577,20 @@ def stiff_fixture_blocks(report, assets):
             if not (again["finished"] and again["converged"]):
                 fail(f"the quadrature fit of seed {fit['seed']} at {row['speed']}x did not converge: "
                      "the data set's failure is not the Laplace approximation's alone")
+            # Issue #271: the Laplace fit's own report names the subject, and the quadrature
+            # fit's has nothing to name.
+            if named(fit) is None:
+                fail(f"the Laplace fit of seed {fit['seed']} at {row['speed']}x that quadrature "
+                     "converges on names no subject in its conditional-Hessian audit")
+            if again.get("conditional_hessian_audit"):
+                fail(f"the converged quadrature fit of seed {fit['seed']} at {row['speed']}x "
+                     "carries a conditional-Hessian finding")
             cells.append(
                 f"seed {fit['seed']} with {again['nodes_per_dimension']} nodes per dimension: "
                 f"converged in {again['iterations']} iterations. Smallest log-determinant of a "
                 f"subject's conditional Hessian {curvature(again)}; at the end of the Laplace fit "
-                f"{curvature(fit)}")
+                f"{curvature(fit)}. The Laplace fit's report names {named(fit)}; the quadrature "
+                "fit's names no subject")
         return "; ".join(cells) or "n/a"
 
     data_sets = table(

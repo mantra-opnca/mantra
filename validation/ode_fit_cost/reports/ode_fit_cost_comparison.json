@@ -15,7 +15,7 @@
       "representation": "analytical",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 33.533333,
+      "wall_time_ms": 30.056375,
       "final_objective": 73.33033463420426,
       "telemetry": null
     },
@@ -23,7 +23,7 @@
       "representation": "generic_ode",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 32.714292,
+      "wall_time_ms": 33.132583,
       "final_objective": 73.33033462536483,
       "telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -44,8 +44,8 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.0496287612348574,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 2664837,
-            "mean_construction_wall_time_ns": 2678.2281407035175
+            "construction_wall_time_ns": 2319391,
+            "mean_construction_wall_time_ns": 2331.046231155779
           },
           {
             "order": "first",
@@ -63,27 +63,27 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 3.178103007037748,
             "error_test_failure_rate": 0.026871401151631478,
-            "construction_wall_time_ns": 1316244,
-            "mean_construction_wall_time_ns": 7834.785714285715
+            "construction_wall_time_ns": 1404368,
+            "mean_construction_wall_time_ns": 8359.333333333334
           },
           {
             "order": "second",
-            "solves": 1131,
-            "segment_targets": 4524,
-            "steps": 26322,
+            "solves": 1139,
+            "segment_targets": 4556,
+            "steps": 26507,
             "error_test_failures": 12,
             "newton_iterations": 0,
             "newton_failures": 0,
             "linear_solver_setups": 0,
             "linear_solver_setups_from_convergence_fail": 0,
             "linear_solver_setups_from_error_test_fail": 0,
-            "mean_augmented_state_width": 3.565870910698497,
-            "mean_steps_per_solve": 23.27320954907162,
+            "mean_augmented_state_width": 3.561896400351185,
+            "mean_steps_per_solve": 23.272168568920105,
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 0.0,
-            "error_test_failure_rate": 0.000455684666210982,
-            "construction_wall_time_ns": 2071985,
-            "mean_construction_wall_time_ns": 1831.9938107869143
+            "error_test_failure_rate": 0.0004525057505939138,
+            "construction_wall_time_ns": 2119618,
+            "mean_construction_wall_time_ns": 1860.9464442493415
           },
           {
             "order": "higher",
@@ -101,8 +101,8 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.168425039225234,
             "error_test_failure_rate": 0.008656603365254558,
-            "construction_wall_time_ns": 3151541,
-            "mean_construction_wall_time_ns": 19697.13125
+            "construction_wall_time_ns": 3172584,
+            "mean_construction_wall_time_ns": 19828.65
           },
           {
             "order": "directional",
@@ -166,8 +166,8 @@
         "subject_evaluations_unconverged": 0,
         "conditional_mode_iterations": 963,
         "mean_conditional_mode_iterations": 2.6168478260869565,
-        "total_segment_solves": 2454,
-        "total_bdf_steps": 120788,
+        "total_segment_solves": 2462,
+        "total_bdf_steps": 120973,
         "predictor_seed_attempts": 0,
         "predictor_seed_used": 0,
         "predictor_seed_fallback_nonfinite": 0,
@@ -177,7 +177,7 @@
         "directional_jac_closure_calls": 0,
         "mean_native_sens_closure_calls_per_solve": 150.85714285714286,
         "mean_directional_jac_closure_calls_per_solve": 0.0,
-        "auto_explicit_attempts": 2262,
+        "auto_explicit_attempts": 2278,
         "auto_explicit_fallbacks": 0,
         "auto_explicit_given_up_on_pace": 0,
         "auto_explicit_steps_discarded": 0

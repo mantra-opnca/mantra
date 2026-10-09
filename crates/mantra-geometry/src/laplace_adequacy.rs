@@ -169,6 +169,16 @@ pub struct SubjectLaplaceAdequacy {
     /// `ln(L_n / L_1)` from the adaptive grid, when one was requested.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measured_log_marginal_gain: Option<f64>,
+    /// The smallest eigenvalue of the subject's prior-whitened conditional Hessian `L^T H L`,
+    /// `Omega = L L^T` (issue #271): 1 where the data say nothing about a direction, below 1
+    /// where the data term is not concave at the mode, 0 where the Hessian is singular. The
+    /// expansion above is about a Gaussian of covariance `H^-1`; as this goes to zero that
+    /// Gaussian outgrows the prior, the Laplace term overstates the subject's likelihood by about
+    /// half the logarithm of this value, and the expansion is not a correction of it. A fit
+    /// reports the same number in its `conditional_hessian_audit` when it is under the fit's
+    /// threshold. Absent only from reports written before it was reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smallest_prior_whitened_eigenvalue: Option<f64>,
 }
 
 /// Totals over the evaluated subjects, with the measured grid beside them when requested.
@@ -268,6 +278,18 @@ fn subject_adequacy(
             "the conditional Hessian is not positive definite: {error}"
         ))
     })?;
+    let smallest_prior_whitened_eigenvalue = mantra_model::cholesky(&model.omega)
+        .and_then(|covariance_lower| {
+            mantra_engine::prior_whitened_curvature::prior_whitened_curvature(
+                &hessian,
+                &[mantra_engine::prior_whitened_curvature::PriorBlock {
+                    offset: 0,
+                    covariance_lower,
+                }],
+            )
+        })
+        .map_err(|error| fail(format!("prior-whitened curvature: {error}")))?
+        .smallest();
     let mut sigma = vec![vec![0.0; q]; q];
     for a in 0..q {
         let mut basis = vec![0.0; q];
@@ -323,6 +345,7 @@ fn subject_adequacy(
         predicted_log_marginal_gain: delta,
         corrected_laplace_nll: evaluation.laplace_nll - delta,
         measured_log_marginal_gain: None,
+        smallest_prior_whitened_eigenvalue: Some(smallest_prior_whitened_eigenvalue),
     })
 }
 

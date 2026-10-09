@@ -106,6 +106,7 @@ pub fn fit_with_optimizer(
     config
         .stopping
         .validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
+    config.conditional_hessian_flag_below()?;
     crate::marginal_approximation::validate_marginal_approximation(
         optimizer, initial, policy, config,
     )?;

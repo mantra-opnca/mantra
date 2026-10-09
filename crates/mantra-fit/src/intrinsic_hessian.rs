@@ -333,6 +333,9 @@ impl TrustRegionProblem for IntrinsicProblem<'_> {
     fn record(&mut self, entry: FitIteration) {
         self.run.push(entry);
     }
+    fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+        self.run.block_curvatures()
+    }
 }
 
 /// Fits the population model using Riemannian Trust-Region with the **intrinsic**

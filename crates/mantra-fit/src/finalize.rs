@@ -591,6 +591,25 @@ pub(crate) fn finalize_result(
             config.fixed_effect_metric.description()
         )
     };
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
+                &model,
+                &active_population,
+                policy,
+                &population_evaluation,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::single_level(
+                &model,
+                policy,
+                config.marginal_approximation,
+                &population_evaluation.objective_name,
+                population_evaluation.failures.len(),
+            ),
+            config.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
     let diag_config = DiagnosticsConfig::default();
     let model_id = model.model.id.0.clone();
     let diagnostics = compute_population_diagnostics(
@@ -624,5 +643,6 @@ pub(crate) fn finalize_result(
         stopping_policy: config.stopping.recorded(),
         lanes: None,
         execution: None,
+        conditional_hessian_audit,
     })
 }

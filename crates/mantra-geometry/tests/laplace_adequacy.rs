@@ -156,6 +156,17 @@ fn an_exactly_gaussian_posterior_has_zero_predicted_and_measured_gain() {
     }
     assert_eq!(report.totals.evaluated_subjects, 3);
     assert_eq!(report.corrected_objective_name, CORRECTED_LAPLACE_NAME);
+    // Issue #271: the prediction is `Central = D + (R + eta) t` with unit residual variance, so
+    // the data's information on `eta` is the sum of `t^2` and the prior-whitened Hessian is
+    // `1 + omega sum t^2`, with `omega = 0.4`. The Hessian itself is `2.5 + sum t^2`.
+    for (subject, sum_of_squared_times) in report.subjects.iter().zip([10.0, 29.0, 18.25]) {
+        let eigenvalue = subject.smallest_prior_whitened_eigenvalue.unwrap();
+        assert!(
+            (eigenvalue - (1.0 + 0.4 * sum_of_squared_times)).abs() < 1e-8,
+            "{}: {eigenvalue}",
+            subject.subject.0
+        );
+    }
 }
 
 /// Totals over the four subjects at each prior spread. The relative error of the predicted total

@@ -262,6 +262,14 @@
           "format": "double",
           "type": "number"
         },
+        "smallest_prior_whitened_eigenvalue": {
+          "description": "The smallest eigenvalue of the subject's prior-whitened conditional Hessian `L^T H L`,\n`Omega = L L^T` (issue #271): 1 where the data say nothing about a direction, below 1\nwhere the data term is not concave at the mode, 0 where the Hessian is singular. The\nexpansion above is about a Gaussian of covariance `H^-1`; as this goes to zero that\nGaussian outgrows the prior, the Laplace term overstates the subject's likelihood by about\nhalf the logarithm of this value, and the expansion is not a correction of it. A fit\nreports the same number in its `conditional_hessian_audit` when it is under the fit's\nthreshold. Absent only from reports written before it was reported.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "subject": {
           "type": "string"
         }

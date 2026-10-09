@@ -7,9 +7,11 @@ use mantra_data::{
     CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
     EventRecord, MissingnessDeclaration, SegmentedPopulation, SubjectEvents,
 };
+use mantra_engine::prior_whitened_curvature::BlockCurvature;
 use mantra_information::{
-    group_chain_model_at_theta, group_chain_theta_coordinates, group_chain_theta_parameter_names,
-    group_model_at_theta, group_theta_coordinates, population_group_chain_laplace_nll_closure,
+    group_block_curvatures, group_chain_block_curvatures, group_chain_model_at_theta,
+    group_chain_theta_coordinates, group_chain_theta_parameter_names, group_model_at_theta,
+    group_theta_coordinates, population_group_chain_laplace_nll_closure,
     population_group_laplace_nll_closure,
 };
 use mantra_model::{
@@ -531,5 +533,109 @@ fn gradient_matches_finite_differences_of_the_closures_own_objective() {
             "gradient[{c}] = {} vs finite difference {fd}",
             closure.gradient[c]
         );
+    }
+}
+
+// ---- issue #271: the prior-whitened curvature of the group and group-chain blocks --------------
+
+/// The same plan with a residual standard deviation so large the data say nothing.
+fn uninformative(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
+    let mut model = plan.model.clone();
+    model
+        .parameters
+        .iter_mut()
+        .find(|parameter| parameter.id.0 == "SIGMA")
+        .unwrap()
+        .value = 1e6;
+    model.compile().unwrap()
+}
+
+fn assert_block(block: &BlockCurvature, labels: &[&str], identity: bool) {
+    let curvature = block.outcome.as_ref().unwrap();
+    assert_eq!(block.coordinate_labels, labels);
+    assert_eq!(curvature.curvature.eigenvalues.len(), labels.len());
+    let reported = block.reported_log_determinant.unwrap();
+    let recomputed = curvature.hessian_log_determinant.unwrap();
+    assert!(
+        (recomputed - reported).abs() < 1e-9 * reported.abs().max(1.0),
+        "{}: {recomputed} vs {reported}",
+        block.block
+    );
+    if identity {
+        for value in &curvature.curvature.eigenvalues {
+            assert!(
+                (value - 1.0).abs() < 1e-8,
+                "{}: {:?}",
+                block.block,
+                curvature.curvature.eigenvalues
+            );
+        }
+    } else {
+        assert!(curvature.curvature.smallest() > 1.0 - 1e-12);
+    }
+}
+
+/// One unit, `[site S1; study T1; site S2; eta x 4]` (the hub is laid out in the order its
+/// instances are first reached, not tier by tier), with the three variances 0.04, 0.02 and 0.09
+/// all different: with data that say nothing the Hessian is the prior precision and the spectrum
+/// is the identity only if every tier's covariance sits at its own hub offset.
+#[test]
+fn group_chain_blocks_whiten_each_tier_by_its_own_covariance() {
+    let (plan, population) = fixture();
+    for identity in [false, true] {
+        let plan = if identity {
+            uninformative(&plan)
+        } else {
+            plan.clone()
+        };
+        let closure =
+            population_group_chain_laplace_nll_closure(&plan, &population, &policy(), 1e-4, None)
+                .unwrap();
+        let blocks =
+            group_chain_block_curvatures(&plan, &population, &policy(), &closure.unit_closures);
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].block, "T1");
+        assert_block(
+            &blocks[0],
+            &[
+                "KAPPA_SITE[SITE = S1]",
+                "KAPPA_STUDY[STUDY = T1]",
+                "KAPPA_SITE[SITE = S2]",
+                "ETA_CL of a1",
+                "ETA_CL of a2",
+                "ETA_CL of b1",
+                "ETA_CL of b2",
+            ],
+            identity,
+        );
+    }
+}
+
+/// One unparented tier: a block per site, `[kappa_site; eta_1; eta_2]`.
+#[test]
+fn group_blocks_whiten_each_tier_by_its_own_covariance() {
+    let (plan, population) = single_tier_fixture();
+    for identity in [false, true] {
+        let plan = if identity {
+            uninformative(&plan)
+        } else {
+            plan.clone()
+        };
+        let closure =
+            population_group_laplace_nll_closure(&plan, &population, &policy(), 1e-4, None)
+                .unwrap();
+        let blocks = group_block_curvatures(&plan, &population, &policy(), &closure.group_closures);
+        assert_eq!(blocks.len(), closure.group_closures.len());
+        for (block, group) in blocks.iter().zip(&closure.group_closures) {
+            let mut labels = vec!["KAPPA_SITE".to_string()];
+            labels.extend(
+                group
+                    .member_subjects
+                    .iter()
+                    .map(|subject| format!("ETA_CL of {}", subject.0)),
+            );
+            let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+            assert_block(block, &labels, identity);
+        }
     }
 }

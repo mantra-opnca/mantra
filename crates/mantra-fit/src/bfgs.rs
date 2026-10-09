@@ -167,6 +167,9 @@ pub(crate) fn run_quasi_newton(
             });
             break;
         }
+        if run.stops_on_a_nearly_singular_block(iteration, norm) {
+            break;
+        }
 
         // Determine descent direction p_k such that candidate is x_k + alpha * p_k
         let p_k: Vec<f64> = if is_limited_memory {
