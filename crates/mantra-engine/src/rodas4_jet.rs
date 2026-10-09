@@ -77,31 +77,106 @@ use crate::telemetry;
 /// candidate's own primal magnitude directly.
 const JET_PIVOT_FLOOR: f64 = 1e-300;
 
-/// Evaluates the compiled `generic_ode` component's right-hand side directly on a
+/// The leaves of a model's right-hand side tape for one drive of the jet stepper, resolved once:
+/// the fixed and random leaves as slices in the tape's own order
+/// ([`ExecutableModelPlan::ode_tape_leaf_ids`]) and where each state leaf sits among the
+/// compartments. A stage of the stepper evaluates the right-hand side once and once more per
+/// compartment for its Jacobian, and each of those used to build an id-keyed map of the state and
+/// compare leaf names on the way through the tape (issue #17, stage 5).
+///
+/// `None` from [`Self::resolve`] when the tape reads a leaf the maps do not hold; the stepper then
+/// walks the maps, as it always has, and reports the leaf per call.
+struct JetRhsLeaves<T> {
+    fixed: Vec<T>,
+    random: Vec<T>,
+    /// The compartment each state leaf is the value of; empty when the state leaves are the
+    /// compartments in order, and the stepper's own state is handed to the tape as it is.
+    state_compartment: Vec<usize>,
+}
+
+impl<T: DualNumber> JetRhsLeaves<T> {
+    fn resolve(
+        plan: &ExecutableModelPlan,
+        compartments: &[SemanticId],
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Option<Self> {
+        let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
+        let slice = |map: &BTreeMap<SemanticId, T>, ids: &[SemanticId]| {
+            ids.iter()
+                .map(|id| map.get(id).cloned())
+                .collect::<Option<Vec<T>>>()
+        };
+        let state_compartment = state_ids
+            .iter()
+            .map(|id| {
+                compartments
+                    .iter()
+                    .position(|compartment| compartment == id)
+            })
+            .collect::<Option<Vec<usize>>>()?;
+        let in_order = state_compartment.len() == compartments.len()
+            && state_compartment.iter().copied().eq(0..compartments.len());
+        Some(Self {
+            fixed: slice(fixed, fixed_ids)?,
+            random: slice(random, random_ids)?,
+            state_compartment: if in_order {
+                Vec::new()
+            } else {
+                state_compartment
+            },
+        })
+    }
+
+    /// Walks the tape at state `y`; the bits of [`ExecutableModelPlan::ode_tape_forward`] on the
+    /// maps these leaves were resolved from.
+    fn forward(&self, plan: &ExecutableModelPlan, y: &[T], scratch: &mut Vec<T>) -> bool {
+        if self.state_compartment.is_empty() {
+            return plan
+                .ode_tape_forward_indexed(&self.fixed, &self.random, y, scratch)
+                .is_ok();
+        }
+        let state: Vec<T> = self
+            .state_compartment
+            .iter()
+            .map(|&compartment| y[compartment].clone())
+            .collect();
+        plan.ode_tape_forward_indexed(&self.fixed, &self.random, &state, scratch)
+            .is_ok()
+    }
+}
+
+/// Evaluates the model's own compiled right-hand-side tape (`ode_tape_forward`) directly on a
 /// physical-width jet-valued state — no `SymmetricIndex` chunk pack/unpack, unlike `ode.rs`'s
 /// widened-system RHS closures (e.g. `ode.rs`'s `solve_ode_segment_higher_order::rhs`, which
 /// this function's body mirrors minus the pack/unpack round-trip). `scratch` is reused across
 /// calls (resized by `ode_tape_forward` itself on first use / tape-length change) to avoid
-/// reallocating the tape's op buffer every stage evaluation.
+/// reallocating the tape's op buffer every stage evaluation. `leaves` are the tape's leaves
+/// resolved once for the drive ([`JetRhsLeaves`]); without them the id-keyed maps are walked.
 #[allow(clippy::too_many_arguments)]
 fn evaluate_jet_rhs<T: DualNumber>(
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    leaves: Option<&JetRhsLeaves<T>>,
     scratch: &mut Vec<T>,
     infusion_rates: &[f64],
     dimension: usize,
     y: &[T],
 ) -> Vec<T> {
-    let state_map: BTreeMap<SemanticId, T> = compartments
-        .iter()
-        .zip(y)
-        .map(|(id, value)| (id.clone(), value.clone()))
-        .collect();
-    let ok = plan
-        .ode_tape_forward(fixed, random, &state_map, scratch)
-        .is_ok();
+    let ok = match leaves {
+        Some(leaves) => leaves.forward(plan, y, scratch),
+        None => {
+            let state_map: BTreeMap<SemanticId, T> = compartments
+                .iter()
+                .zip(y)
+                .map(|(id, value)| (id.clone(), value.clone()))
+                .collect();
+            plan.ode_tape_forward(fixed, random, &state_map, scratch)
+                .is_ok()
+        }
+    };
     let mut out: Vec<T> = (0..compartments.len())
         .map(|i| {
             if ok {
@@ -532,6 +607,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     let n = compartments.len();
     let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
 
+    let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random);
     let mut scratch: Vec<T> = Vec::new();
     let mut rhs = |y: &[T]| -> Vec<T> {
         evaluate_jet_rhs(
@@ -539,6 +615,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
             compartments,
             fixed,
             random,
+            leaves.as_ref(),
             &mut scratch,
             infusion_rates,
             dimension,
@@ -640,6 +717,128 @@ mod tests {
         let mut d = HigherOrderDual::constant(value, dimension);
         d.d1[index] = 1.0;
         d
+    }
+
+    /// Three compartments whose derivatives read the states in the order given: the tape's state
+    /// leaves are in order of first use, which is the compartments' own order only for `[A, B, C]`.
+    fn three_state_plan(first_derivative_reads: [&str; 3]) -> ExecutableModelPlan {
+        use serde_json::json;
+        let state = |id: &str| json!({"op": "state", "id": id});
+        let ind = |id: &str| json!({"op": "individual", "id": id});
+        let [x, y, z] = first_derivative_reads;
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "three-states",
+                "parameters": [
+                    {"id": "K", "value": 0.7, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
+                    {"id": "Q", "value": 1.3, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIG", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [{"id": "IIV", "effects": ["ETA_K"], "covariance": [[0.09]]}],
+                "individual_parameters": [
+                    {"id": "k", "unit": {"symbol": "1"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "K"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_K"}}]}},
+                    {"id": "q", "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": "Q"}}
+                ],
+                "components": [{
+                    "kind": "generic_ode", "id": "PK", "compartments": ["A", "B", "C"],
+                    "derivatives": [
+                        {"op": "subtract",
+                         "left": {"op": "multiply", "args": [ind("q"), state(x), state(y)]},
+                         "right": {"op": "multiply", "args": [ind("k"), state(z)]}},
+                        {"op": "multiply", "args": [ind("k"), state("A"), state("C")]},
+                        {"op": "negate", "arg": {"op": "multiply", "args": [ind("q"), state("B")]}}
+                    ],
+                    "dosing": {"mode": "direct", "dose_compartment": "A"}
+                }],
+                "endpoints": [{"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "A"}},
+                               "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIG"}}]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// Issue #17, stage 5: the right-hand side through the leaves resolved once is the right-hand
+    /// side through the id-keyed maps, to the bit, whether the tape's state leaves are the
+    /// compartments in order or not; and a tape that reads a leaf the maps lack is left to the maps.
+    #[test]
+    fn the_jet_right_hand_side_through_resolved_leaves_is_the_one_through_the_maps() {
+        use mantra_model::ForwardValue;
+        let compartments: Vec<SemanticId> = ["A", "B", "C"]
+            .iter()
+            .map(|id| SemanticId((*id).into()))
+            .collect();
+        let state: Vec<ForwardValue> = [
+            (2.5, [0.3, -0.1, 0.7]),
+            (0.4, [1.1, 0.2, -0.6]),
+            (7.0, [-0.9, 0.5, 0.25]),
+        ]
+        .iter()
+        .map(|(value, derivatives)| ForwardValue {
+            value: *value,
+            derivatives: derivatives.to_vec(),
+        })
+        .collect();
+        let directions = vec![
+            vec![1.0, 0.2, 0.0],
+            vec![0.0, 1.0, 0.4],
+            vec![0.5, 0.0, 1.0],
+        ];
+        for (reads, in_order) in [(["A", "B", "C"], true), (["C", "A", "B"], false)] {
+            let plan = three_state_plan(reads);
+            let (fixed, random) =
+                crate::ode::seed_fixed_and_random_directional(&plan, &[0.21], &directions);
+            let leaves = JetRhsLeaves::resolve(&plan, &compartments, &fixed, &random).unwrap();
+            assert_eq!(leaves.state_compartment.is_empty(), in_order, "{reads:?}");
+            let through = |leaves: Option<&JetRhsLeaves<ForwardValue>>| {
+                evaluate_jet_rhs(
+                    &plan,
+                    &compartments,
+                    &fixed,
+                    &random,
+                    leaves,
+                    &mut Vec::new(),
+                    &[0.0, 1.5, 0.0],
+                    3,
+                    &state,
+                )
+            };
+            let (resolved, by_id) = (through(Some(&leaves)), through(None));
+            assert_eq!(resolved.len(), 3);
+            for (a, b) in resolved.iter().zip(&by_id) {
+                assert!(a.value.is_finite() && a.derivatives.iter().any(|d| *d != 0.0));
+                assert_eq!(a.value.to_bits(), b.value.to_bits(), "{reads:?}");
+                for (da, db) in a.derivatives.iter().zip(&b.derivatives) {
+                    assert_eq!(da.to_bits(), db.to_bits(), "{reads:?}");
+                }
+            }
+            // The first derivative is not symmetric under a rotation of the states: a state read
+            // from the wrong compartment changes it.
+            let mut rotated = state.clone();
+            rotated.rotate_left(1);
+            let moved = evaluate_jet_rhs(
+                &plan,
+                &compartments,
+                &fixed,
+                &random,
+                Some(&leaves),
+                &mut Vec::new(),
+                &[0.0, 1.5, 0.0],
+                3,
+                &rotated,
+            );
+            assert_ne!(moved[0].value, resolved[0].value, "{reads:?}");
+
+            let mut short = fixed.clone();
+            short.pop_first();
+            assert!(JetRhsLeaves::resolve(&plan, &compartments, &short, &random).is_none());
+        }
     }
 
     /// `JetLu` on a known `p`-dependent 2x2 linear system: `A(p) x = b(p)` with
