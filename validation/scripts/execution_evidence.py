@@ -1646,6 +1646,79 @@ def stiff_fixture_blocks(report, assets):
     }
 
 
+def reduced_ode_gate(report, source):
+    """A gate report without its raw samples and lane groups: what `ode_gate_since_block` reads.
+    `python3 validation/scripts/execution_evidence.py --reduce-ode-gate SOURCE.json NOTE > OUT.json`
+    writes one."""
+    def cell(row):
+        return {"order": row["order"], "matched_ratio": row["matched_ratio"],
+                "matched_rtol": row["matched_rtol"],
+                "same_tolerance_ratio": row["same_tolerance_ratio"],
+                "default": {"rtol": row["default"]["rtol"],
+                            "median_seconds": row["default"]["median_seconds"],
+                            "error": row["default"]["error"]},
+                "rosenbrock": [{"rtol": rung["rtol"], "median_seconds": rung["median_seconds"],
+                                "error": rung["error"], "failed": bool(rung["failure"])}
+                               for rung in row["rosenbrock"]]}
+    return {"reduced_from": source, "head": report["head"],
+            "fixtures": [{"fixture": f["fixture"], "subjects": f["subjects"],
+                          "precondition": [cell(row) for row in f["precondition"]]}
+                         for f in report["fixtures"]]}
+
+
+def ode_gate_since_block(before, after):
+    """The precondition of the stage-5 gate before and after what gate G5a asked for."""
+    if before is None or after is None:
+        return NOT_MEASURED.format(recipe="just execution-ode-gate")
+    earlier = {f["fixture"]: f for f in before["fixtures"]}
+    if set(earlier) != {f["fixture"] for f in after["fixtures"]}:
+        fail("the gate report and the one it is compared with name different fixtures")
+    stiff = lambda name: name.startswith("stiff")
+    one_step = lambda name: "tier0" in name
+
+    def span(values, unit="x"):
+        values = sorted(values)
+        if not values:
+            return "n/a"
+        middle = values[len(values) // 2] if len(values) % 2 else (
+            values[len(values) // 2 - 1] + values[len(values) // 2]) / 2.0
+        return f"{middle:.2f}{unit} ({values[0]:.2f}{unit} to {values[-1]:.2f}{unit})"
+
+    def band(values):
+        return f"{min(values):.1f}x to {max(values):.1f}x" if values else "n/a"
+
+    rows = []
+    for index, (order, title) in enumerate(ODE_ORDERS):
+        default_change, stepper_change = [], []
+        ratios = {(when, kind): [] for when in ("before", "after") for kind in (False, True)}
+        for fixture in after["fixtures"]:
+            name = fixture["fixture"]
+            if one_step(name):
+                continue
+            now, then = fixture["precondition"][index], earlier[name]["precondition"][index]
+            if now["order"] != order or then["order"] != order:
+                fail(f"`{name}`: the precondition rows are not in pass order")
+            default_change.append(now["default"]["median_seconds"] / then["default"]["median_seconds"])
+            # The Rosenbrock stepper at the default tolerance, where both runs finished it.
+            at = lambda row: next((rung for rung in row["rosenbrock"]
+                                   if rung["rtol"] == row["default"]["rtol"]), None)
+            both = (at(now), at(then))
+            if all(rung and rung["median_seconds"] for rung in both):
+                stepper_change.append(both[0]["median_seconds"] / both[1]["median_seconds"])
+            for when, row in (("before", then), ("after", now)):
+                if row["matched_ratio"] is not None:
+                    ratios[(when, stiff(name))].append(row["matched_ratio"])
+        rows.append([title, span(default_change), span(stepper_change),
+                     band(ratios[("before", False)]), band(ratios[("after", False)]),
+                     band(ratios[("before", True)]), band(ratios[("after", True)])])
+    return table(
+        ["Pass", "Default pass, time after over before: median (range)",
+         "Rosenbrock pass at the default tolerance, time after over before: median (range)",
+         "Rosenbrock / default at the same accuracy, fixtures not stiff: before", "after",
+         "Stiff fixtures: before", "after"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -1720,6 +1793,10 @@ def findings_block(census, baseline, attribution, memory):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--reduce-ode-gate":
+        print(json.dumps(reduced_ode_gate(json.loads(Path(sys.argv[2]).read_text()), sys.argv[3]),
+                         indent=1))
+        return
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     reports = root / "validation/execution/reports"
     assets = root / "validation/execution/assets"
@@ -1805,6 +1882,8 @@ def main():
     blocks["lane-fits"], blocks["lane-fits-bar"], blocks["lane-fits-sweep"] = lane_fits_block(
         load(reports, "execution_lane_fits.json"), assets)
     blocks.update(ode_gate_blocks(load(reports, "ode_gate.json"), assets))
+    blocks["ode-gate-since"] = ode_gate_since_block(
+        load(reports, "ode_gate_before_gate_g5a.json"), load(reports, "ode_gate.json"))
     blocks.update(stiff_fixture_blocks(load(reports, "stiff_fixture.json"), assets))
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(

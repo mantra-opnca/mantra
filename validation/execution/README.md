@@ -12,8 +12,8 @@ adds no GPU code and makes no accelerator claim.
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
 | 3 | Lane kernels for the closed-form families | measured, sections 8 and 10; opt-in by the decision at gate G3 (section 10). Every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster. The second-order and fourth-order passes of `one_compartment_linear`, `mammillary_linear` and the two bolus-only kernels (Michaelis-Menten and zero-order elimination) run in lanes through one loop, bit for bit, and the Laplace, adaptive Gauss-Hermite and mixture closures take their passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). Not built and recorded as gaps in section 10: a lane form for the kernels that sum a dose history, the other passes at a mode, value and first-order passes in lanes, and reductions over flat arrays |
 | 4 | `matrix_exponential` lanes | measured, section 11; opt-in as every kernel's lanes are. The kernel's step, with its matrix exponential, is one source for the scalar loop and for a lane pass: each lane is scaled, squared and pivoted for itself, bit for bit. Two defects of the stage 3 lane path were found by this stage's tests and fixed, and one outside this issue was found, filed as #269 and fixed (a fit of this kernel on data with a sample before the first dose did not finish) |
-| 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs 1.9x to 34x the default at the same accuracy on the fixtures that are not stiff, and lanes do not make that up. The decision is the user's at gate G5a |
-| 6 | Relaxed numerical mode | not started |
+| 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs 2.1x to 30x the default at the same accuracy on the fixtures that are not stiff, and lanes do not make that up. Decided at gate G5a on 2026-10-09, after a second measurement: no go. The subject-local path is the declared device boundary for `generic_ode` |
+| 6 | Relaxed numerical mode | folded into stage 7 (decided 2026-10-08): delivered there as the declared tolerance contract with one measured sub-gate, tree reductions (decided 2026-10-09) |
 | 7 | Scaling evidence and the batch-operation contract | not started |
 
 Everything measured below was measured on one machine: 14 logical cores (10 performance, 4
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `84dc5ee59e`: **340 of 349 cases identical**; 9 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `61f9006e30`: **340 of 349 cases identical**; 9 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -2736,8 +2736,9 @@ stepper with each lane keeping its own step size.
 
 The approved plan fixed, on 2026-10-06 and before any of it was measured, what would have to hold
 for that to be built, and at what thresholds. This section is that measurement, on the scalar
-steppers. **No ODE runs in lanes here and no lane ODE was built.** The result is a decision the
-user takes at gate G5a.
+steppers. **No ODE runs in lanes here and no lane ODE was built.** The user took the decision
+at gate G5a in two steps: more measurement first (2026-10-08), then **no go** (2026-10-09). The
+last subsection but one has what changed between the two and what the decision leaves.
 
 ### What was declared
 
@@ -3051,68 +3052,66 @@ outcome, as the tables show.
 <!-- generated:ode-gate-precondition:begin -->
 | Fixture | Pass | Reference | Tight solves apart | Default (ms) | Default error | Rosenbrock tolerance of that accuracy | Rosenbrock there (ms) | Rosenbrock / default, same accuracy | Rosenbrock / default, same tolerance | Within 1.25x |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| ferx mm_oral_ode | Value | tsit45 at 1e-12 | 9.5e-11 | 4.33 | 1.7e-07 | 1e-07 | 15.18 | 3.51x | 6.14x | no |
-| ferx mm_oral_ode | First order | tsit45 at 1e-12 | 2.9e-11 | 15.84 | 5.5e-08 | 1e-07 | 50.68 | 3.20x | 5.52x | no |
-| ferx mm_oral_ode | Second order | tsit45 at 1e-12 | 0.0e+00 | 21.77 | 2.6e-09 | 1e-09 | 410.28 | 18.85x | 10.75x | no |
-| ferx mm_oral_ode | Fourth order | tsit45 at 1e-12 | 1.4e-10 | 191.82 | 2.8e-07 | 1e-09 | 2323.95 | 12.12x | 6.92x | no |
-| ferx warfarin_ode_laplace | Value | tsit45 at 1e-12 | 2.2e-11 | 1.81 | 3.6e-08 | 1e-07 | 6.15 | 3.39x | 5.91x | no |
-| ferx warfarin_ode_laplace | First order | tsit45 at 1e-12 | 1.4e-11 | 6.17 | 3.1e-08 | 1e-08 | 34.84 | 5.65x | 5.65x | no |
-| ferx warfarin_ode_laplace | Second order | tsit45 at 1e-12 | 9.7e-11 | 10.42 | 2.1e-09 | 1e-10 | 274.87 | 26.39x | 8.69x | no |
-| ferx warfarin_ode_laplace | Fourth order | tsit45 at 1e-12 | 2.2e-08 | 111.27 | 3.1e-07 | 1e-09 | 1207.52 | 10.85x | 6.19x | no |
-| ferx pkpd_two_endpoint | Value | tsit45 at 1e-12 | 3.0e-11 | 0.63 | 6.1e-08 | 1e-07 | 1.18 | 1.87x | 3.14x | no |
-| ferx pkpd_two_endpoint | First order | tsit45 at 1e-12 | 1.3e-11 | 1.84 | 2.8e-08 | 1e-08 | 8.58 | 4.67x | 4.67x | no |
-| ferx pkpd_two_endpoint | Second order | tsit45 at 1e-12 | 2.0e-12 | 1.53 | 2.8e-09 | 1e-09 | 29.08 | 19.00x | 11.34x | no |
-| ferx pkpd_two_endpoint | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 7.24 | 2.3e-07 | 1e-07 | 31.97 | 4.41x | 7.26x | no |
-| ferx tier0_random_slope | Value | tsit45 at 1e-12 | 8.9e-15 | 0.13 | 9.0e-15 | 1e-04 | 0.03 | 0.19x | 0.19x | yes |
-| ferx tier0_random_slope | First order | tsit45 at 1e-12 | 1.7e-14 | 0.25 | 1.7e-14 | 1e-04 | 0.06 | 0.24x | 0.21x | yes |
-| ferx tier0_random_slope | Second order | tsit45 at 1e-12 | 8.7e-15 | 0.06 | 8.4e-15 | 1e-04 | 0.09 | 1.53x | 1.67x | no |
-| ferx tier0_random_slope | Fourth order | tsit45 at 1e-12 | 7.5e-15 | 0.58 | 7.4e-15 | 1e-04 | 0.21 | 0.36x | 0.36x | yes |
-| quadrature cell | Value | tsit45 at 1e-12 | 4.2e-11 | 2.03 | 8.3e-08 | 1e-07 | 6.22 | 3.06x | 5.33x | no |
-| quadrature cell | First order | tsit45 at 1e-12 | 2.7e-11 | 6.18 | 6.1e-08 | 1e-08 | 39.07 | 6.32x | 6.32x | no |
-| quadrature cell | Second order | tsit45 at 1e-12 | 1.3e-11 | 8.22 | 2.2e-09 | 1e-10 | 277.14 | 33.70x | 10.85x | no |
-| quadrature cell | Fourth order | tsit45 at 1e-12 | 5.5e-10 | 64.37 | 2.0e-07 | 1e-08 | 423.13 | 6.57x | 6.57x | no |
-| Michaelis-Menten oral, sparse | Value | tsit45 at 1e-12 | 1.4e-11 | 1.25 | 3.0e-08 | 1e-08 | 7.70 | 6.16x | 6.16x | no |
-| Michaelis-Menten oral, sparse | First order | tsit45 at 1e-12 | 5.4e-12 | 3.83 | 1.2e-08 | 1e-08 | 27.43 | 7.15x | 7.15x | no |
-| Michaelis-Menten oral, sparse | Second order | tsit45 at 1e-12 | 0.0e+00 | 6.10 | 2.6e-08 | 1e-08 | 61.98 | 10.16x | 10.16x | no |
-| Michaelis-Menten oral, sparse | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 27.76 | 1.9e-07 | 1e-08 | 207.16 | 7.46x | 7.46x | no |
-| covariate | Value | tsit45 at 1e-12 | 2.8e-11 | 3.31 | 4.1e-08 | 1e-07 | 10.18 | 3.08x | 5.37x | no |
-| covariate | First order | tsit45 at 1e-12 | 3.0e-11 | 10.23 | 6.6e-08 | 1e-08 | 45.91 | 4.49x | 4.49x | no |
-| covariate | Second order | tsit45 at 1e-12 | 1.2e-11 | 14.44 | 2.2e-09 | 1e-10 | 288.28 | 19.96x | 6.26x | no |
-| covariate | Fourth order | tsit45 at 1e-12 | 1.2e-10 | 69.29 | 2.2e-07 | 1e-09 | 552.60 | 7.98x | 4.51x | no |
-| stiff binding | Value | shipped default at 1e-12 | one tight solve only | 19.59 | 1.2e-07 | 1e-07 | 121.72 | 6.21x | 15.12x | no |
-| stiff binding | First order | tsit45 at 1e-12 | 3.1e-11 | 97.31 | 5.9e-08 | 1e-08 | 806.30 | 8.29x | 8.29x | no |
-| stiff binding | Second order | shipped default at 1e-12 | one tight solve only | 3171.99 | 2.3e-07 | 1e-08 | 2828.34 | 0.89x | 0.89x | yes |
-| stiff binding | Fourth order | shipped default at 1e-12 | one tight solve only | 2036.76 | 5.2e-07 | 1e-08 | 23924.87 | 11.75x | 11.75x | no |
-| stiff binding, 8x | Value | shipped default at 1e-12 | one tight solve only | 20.96 | 1.3e-07 | 1e-07 | 107.74 | 5.14x | 15.02x | no |
-| stiff binding, 8x | First order | tsit45 at 1e-12 | 3.1e-11 | 124.16 | 6.0e-08 | 1e-08 | 840.86 | 6.77x | 6.77x | no |
-| stiff binding, 8x | Second order | shipped default at 1e-12 | one tight solve only | 3934.33 | 3.7e-07 | 1e-08 | 2969.21 | 0.75x | 0.75x | yes |
-| stiff binding, 8x | Fourth order | shipped default at 1e-12 | one tight solve only | 2204.55 | 7.4e-07 | none on the ladder | n/a | n/a | 11.53x | no |
-| stiff binding, 64x | Value | shipped default at 1e-12 | one tight solve only | 19.39 | 1.4e-07 | 1e-07 | 67.57 | 3.48x | 11.50x | no |
-| stiff binding, 64x | First order | tsit45 at 1e-12 | 2.9e-11 | 130.75 | 5.8e-08 | 1e-08 | 607.09 | 4.64x | 4.64x | no |
-| stiff binding, 64x | Second order | shipped default at 1e-12 | one tight solve only | 3819.35 | 3.9e-07 | 1e-08 | 2141.69 | 0.56x | 0.56x | yes |
-| stiff binding, 64x | Fourth order | shipped default at 1e-12 | one tight solve only | 2157.40 | 8.0e-07 | none on the ladder | n/a | n/a | 8.44x | no |
+| ferx mm_oral_ode | Value | tsit45 at 1e-12 | 9.5e-11 | 4.40 | 1.7e-07 | 1e-07 | 15.40 | 3.50x | 6.16x | no |
+| ferx mm_oral_ode | First order | tsit45 at 1e-12 | 2.9e-11 | 15.79 | 5.5e-08 | 1e-07 | 43.68 | 2.77x | 4.80x | no |
+| ferx mm_oral_ode | Second order | tsit45 at 1e-12 | 0.0e+00 | 21.52 | 2.6e-09 | 1e-09 | 379.42 | 17.63x | 10.00x | no |
+| ferx mm_oral_ode | Fourth order | tsit45 at 1e-12 | 1.4e-10 | 193.25 | 2.8e-07 | 1e-09 | 2216.50 | 11.47x | 6.52x | no |
+| ferx warfarin_ode_laplace | Value | tsit45 at 1e-12 | 2.2e-11 | 1.80 | 3.6e-08 | 1e-07 | 6.02 | 3.35x | 5.94x | no |
+| ferx warfarin_ode_laplace | First order | tsit45 at 1e-12 | 1.4e-11 | 6.03 | 3.1e-08 | 1e-08 | 28.14 | 4.67x | 4.67x | no |
+| ferx warfarin_ode_laplace | Second order | tsit45 at 1e-12 | 9.7e-11 | 10.15 | 2.1e-09 | 1e-10 | 244.81 | 24.13x | 7.72x | no |
+| ferx warfarin_ode_laplace | Fourth order | tsit45 at 1e-12 | 2.2e-08 | 109.43 | 3.1e-07 | 1e-09 | 1136.71 | 10.39x | 5.93x | no |
+| ferx pkpd_two_endpoint | Value | tsit45 at 1e-12 | 3.0e-11 | 0.57 | 6.1e-08 | 1e-07 | 1.19 | 2.07x | 3.46x | no |
+| ferx pkpd_two_endpoint | First order | tsit45 at 1e-12 | 1.3e-11 | 1.86 | 2.8e-08 | 1e-08 | 7.02 | 3.78x | 3.78x | no |
+| ferx pkpd_two_endpoint | Second order | tsit45 at 1e-12 | 2.0e-12 | 1.53 | 2.8e-09 | 1e-09 | 25.95 | 16.93x | 9.88x | no |
+| ferx pkpd_two_endpoint | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 7.22 | 2.3e-07 | 1e-07 | 29.04 | 4.02x | 6.62x | no |
+| ferx tier0_random_slope | Value | tsit45 at 1e-12 | 8.9e-15 | 0.13 | 9.0e-15 | 1e-04 | 0.02 | 0.19x | 0.19x | yes |
+| ferx tier0_random_slope | First order | tsit45 at 1e-12 | 1.7e-14 | 0.26 | 1.7e-14 | 1e-04 | 0.06 | 0.22x | 0.22x | yes |
+| ferx tier0_random_slope | Second order | tsit45 at 1e-12 | 8.7e-15 | 0.07 | 8.4e-15 | 1e-04 | 0.09 | 1.32x | 1.32x | no |
+| ferx tier0_random_slope | Fourth order | tsit45 at 1e-12 | 7.5e-15 | 0.55 | 7.4e-15 | 1e-04 | 0.20 | 0.37x | 0.37x | yes |
+| quadrature cell | Value | tsit45 at 1e-12 | 4.2e-11 | 2.03 | 8.3e-08 | 1e-07 | 6.34 | 3.13x | 5.43x | no |
+| quadrature cell | First order | tsit45 at 1e-12 | 2.7e-11 | 6.62 | 6.1e-08 | 1e-08 | 33.86 | 5.12x | 5.12x | no |
+| quadrature cell | Second order | tsit45 at 1e-12 | 1.3e-11 | 8.21 | 2.2e-09 | 1e-10 | 248.87 | 30.30x | 9.87x | no |
+| quadrature cell | Fourth order | tsit45 at 1e-12 | 5.5e-10 | 64.45 | 2.0e-07 | 1e-08 | 395.68 | 6.14x | 6.14x | no |
+| Michaelis-Menten oral, sparse | Value | tsit45 at 1e-12 | 1.4e-11 | 1.24 | 3.0e-08 | 1e-08 | 7.90 | 6.35x | 6.35x | no |
+| Michaelis-Menten oral, sparse | First order | tsit45 at 1e-12 | 5.4e-12 | 3.80 | 1.2e-08 | 1e-08 | 23.24 | 6.11x | 6.11x | no |
+| Michaelis-Menten oral, sparse | Second order | tsit45 at 1e-12 | 0.0e+00 | 6.07 | 2.6e-08 | 1e-08 | 56.14 | 9.25x | 9.25x | no |
+| Michaelis-Menten oral, sparse | Fourth order | tsit45 at 1e-12 | 1.0e-10 | 27.98 | 1.9e-07 | 1e-08 | 195.04 | 6.97x | 6.97x | no |
+| covariate | Value | tsit45 at 1e-12 | 2.8e-11 | 3.31 | 4.1e-08 | 1e-07 | 10.18 | 3.08x | 5.35x | no |
+| covariate | First order | tsit45 at 1e-12 | 3.0e-11 | 9.97 | 6.6e-08 | 1e-08 | 39.55 | 3.97x | 3.97x | no |
+| covariate | Second order | tsit45 at 1e-12 | 1.2e-11 | 14.27 | 2.2e-09 | 1e-10 | 263.72 | 18.48x | 5.98x | no |
+| covariate | Fourth order | tsit45 at 1e-12 | 1.2e-10 | 69.33 | 2.2e-07 | 1e-09 | 517.06 | 7.46x | 4.21x | no |
+| stiff binding | Value | shipped default at 1e-12 | one tight solve only | 19.85 | 1.2e-07 | 1e-07 | 116.07 | 5.85x | 15.04x | no |
+| stiff binding | First order | tsit45 at 1e-12 | 3.1e-11 | 98.30 | 5.9e-08 | 1e-08 | 718.94 | 7.31x | 7.31x | no |
+| stiff binding | Second order | shipped default at 1e-12 | one tight solve only | 1928.12 | 2.3e-07 | 1e-08 | 2677.64 | 1.39x | 1.39x | no |
+| stiff binding | Fourth order | shipped default at 1e-12 | one tight solve only | 2036.64 | 5.2e-07 | 1e-08 | 23679.27 | 11.63x | 11.63x | no |
+| stiff binding, 8x | Value | shipped default at 1e-12 | one tight solve only | 19.75 | 1.3e-07 | 1e-07 | 107.17 | 5.43x | 15.46x | no |
+| stiff binding, 8x | First order | tsit45 at 1e-12 | 3.1e-11 | 123.48 | 6.0e-08 | 1e-08 | 754.11 | 6.11x | 6.11x | no |
+| stiff binding, 8x | Second order | shipped default at 1e-12 | one tight solve only | 1824.26 | 3.7e-07 | 1e-08 | 2784.18 | 1.53x | 1.53x | no |
+| stiff binding, 8x | Fourth order | shipped default at 1e-12 | one tight solve only | 2193.35 | 7.4e-07 | none on the ladder | n/a | n/a | 11.19x | no |
+| stiff binding, 64x | Value | shipped default at 1e-12 | one tight solve only | 19.40 | 1.4e-07 | 1e-07 | 67.87 | 3.50x | 11.47x | no |
+| stiff binding, 64x | First order | tsit45 at 1e-12 | 2.9e-11 | 132.06 | 5.8e-08 | 1e-08 | 545.59 | 4.13x | 4.13x | no |
+| stiff binding, 64x | Second order | shipped default at 1e-12 | one tight solve only | 1053.07 | 3.9e-07 | 1e-08 | 2035.16 | 1.93x | 1.93x | no |
+| stiff binding, 64x | Fourth order | shipped default at 1e-12 | one tight solve only | 2161.33 | 8.0e-07 | none on the ladder | n/a | n/a | 8.25x | no |
 <!-- generated:ode-gate-precondition:end -->
 
 Each time is the median of at least three passes (raw samples in the report). A pass that does
 not reach the end of every subject has no time.
 
 The scalar Rosenbrock stepper is not close to the default. Leaving out `tier0_random_slope`, whose
-solve is one step, it costs 1.9x to 6.2x the default at value order, 3.2x to 8.3x at first order,
-10x to 34x at second order on the six fixtures that are not stiff, and 4.4x to 12x at fourth
-order. At the same tolerance it is 3.1x to 15x, the stiff fixtures at second order apart. The
+solve is one step, it costs 2.1x to 6.3x the default at value order, 2.8x to 7.3x at first order,
+9.2x to 30x at second order on the six fixtures that are not stiff, and 4.0x to 12x at fourth
+order. At the same tolerance it is 3.5x to 15x, the stiff fixtures at second order apart. The
 second-order gap is the widest because the
 default there is `tsit45`, which is both cheaper and more accurate than `bdf` on a model that is
 not stiff (`validation/generic_ode_stepper_default/README.md`), so the Rosenbrock stepper has to
 tighten to 1e-9 or 1e-10 to match it.
 
-Two kinds of cell go the other way. `tier0_random_slope` is within the bar at three orders and is
-not a workload. On the three stiff fixtures at second order the Rosenbrock stepper is faster than
-the default, at 0.89x, 0.75x and 0.56x as binding gets faster: the default there is `auto`, which
-pays for a `tsit45` attempt before its fallback. That says more about the second-order default
-on a stiff model than about lanes. Its second-order pass takes 3.2 to 3.9 s on these fixtures,
-against 2.0 to 2.2 s for the fourth-order pass of the same subjects. These rows were measured
-before that attempt was cut short (the eighth entry of the table above), and the default's
-second-order times here are from before it.
+`tier0_random_slope` is within the bar at three orders and is not a workload. The closest any
+workload comes is the three stiff fixtures at second order, at 1.4x, 1.5x and 1.9x as binding
+gets faster. The default there is `auto`: its explicit attempt is given up for its pace and
+`bdf` takes over. Before that attempt was cut short (the eighth entry of the table above) it ran
+its whole budget on every solve, and the Rosenbrock stepper was faster than the default on
+these three, at 0.89x, 0.75x and 0.56x ("After gate G5a", below, has the two side by side).
 
 The stiff fixtures have three more things to report.
 
@@ -3124,7 +3123,7 @@ The stiff fixtures have three more things to report.
 - At fourth order on the two faster ones the Rosenbrock stepper has no matched tolerance. At
   1e-8, the tightest rung it finishes, its error is 1.9e-6 and 2.5e-6 where the default's is
   7.4e-7 and 8.0e-7. Those two cells are counted as outside the bar and shown as not measured;
-  at the same tolerance the Rosenbrock stepper costs 11.5x and 8.4x there.
+  at the same tolerance the Rosenbrock stepper costs 11.2x and 8.2x there.
 
 The default's fourth-order pass takes 2.0 to 2.2 s on the 36 subjects at every speed. Before the
 exact Newton matrix of issue #270 (above) it exceeded its step budget on these subjects at every
@@ -3252,20 +3251,20 @@ stored dense.
 <!-- generated:ode-gate-tape:begin -->
 | Fixture | Joint width | Value, 2 lanes | Value, 4 lanes | Value, 8 lanes | First order, 2 lanes | First order, 4 lanes | First order, 8 lanes | Second order, 2 lanes | Second order, 4 lanes | Second order, 8 lanes | Fourth order, 2 lanes | Fourth order, 4 lanes | Fourth order, 8 lanes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| ferx mm_oral_ode | 6 | 1.63x | 2.40x | 2.90x | 1.16x | 1.44x | 1.00x | 1.41x | 1.41x | 1.36x | 1.65x | 2.13x | 2.53x |
-| ferx warfarin_ode_laplace | 6 | 1.65x | 2.38x | 2.87x | 1.14x | 1.41x | 1.02x | 1.43x | 1.46x | 1.39x | 1.64x | 2.13x | 2.53x |
-| ferx pkpd_two_endpoint | 4 | 1.68x | 2.65x | 3.32x | 1.18x | 1.98x | 1.41x | 1.75x | 1.17x | 1.19x | 1.56x | 2.09x | 2.63x |
-| ferx tier0_random_slope | 2 | 1.76x | 2.91x | 4.75x | 1.70x | 2.39x | 2.50x | 1.45x | 1.74x | 1.26x | 1.44x | 2.69x | 3.89x |
-| quadrature cell | 5 | 1.60x | 2.51x | 3.00x | 1.41x | 1.79x | 1.30x | 1.73x | 1.65x | 1.58x | 1.57x | 2.05x | 2.48x |
-| Michaelis-Menten oral, sparse | 5 | 1.76x | 2.73x | 3.27x | 1.40x | 1.69x | 1.20x | 1.68x | 1.64x | 1.58x | 1.53x | 2.06x | 2.55x |
-| covariate | 4 | 1.59x | 2.63x | 3.68x | 1.39x | 2.13x | 1.72x | 1.65x | 1.15x | 1.19x | 1.62x | 2.25x | 2.79x |
-| stiff binding | 8 | 1.73x | 2.53x | 3.33x | 1.24x | 1.63x | 0.55x | 1.43x | 1.21x | 1.06x | 1.67x | 2.14x | 2.55x |
-| stiff binding, 8x | 8 | 1.74x | 2.57x | 3.32x | 1.23x | 1.65x | 0.55x | 1.42x | 1.20x | 1.06x | 1.68x | 2.10x | 2.52x |
-| stiff binding, 64x | 8 | 1.74x | 2.57x | 3.35x | 1.23x | 1.63x | 0.56x | 1.40x | 1.20x | 1.04x | 1.68x | 2.11x | 2.51x |
+| ferx mm_oral_ode | 6 | 1.63x | 2.39x | 2.92x | 1.15x | 1.43x | 0.99x | 1.39x | 1.41x | 1.36x | 1.65x | 2.12x | 2.51x |
+| ferx warfarin_ode_laplace | 6 | 1.67x | 2.40x | 2.90x | 1.14x | 1.40x | 1.01x | 1.42x | 1.44x | 1.35x | 1.67x | 2.16x | 2.54x |
+| ferx pkpd_two_endpoint | 4 | 1.67x | 2.62x | 3.24x | 1.20x | 1.98x | 1.41x | 1.74x | 1.15x | 1.21x | 1.62x | 2.17x | 2.77x |
+| ferx tier0_random_slope | 2 | 1.77x | 2.91x | 4.74x | 1.70x | 2.38x | 2.47x | 1.45x | 1.74x | 1.26x | 1.46x | 2.70x | 4.31x |
+| quadrature cell | 5 | 1.62x | 2.54x | 2.98x | 1.42x | 1.79x | 1.24x | 1.74x | 1.65x | 1.48x | 1.60x | 2.12x | 2.55x |
+| Michaelis-Menten oral, sparse | 5 | 1.77x | 2.72x | 3.29x | 1.40x | 1.69x | 1.19x | 1.70x | 1.63x | 1.50x | 1.59x | 2.14x | 2.59x |
+| covariate | 4 | 1.60x | 2.63x | 3.66x | 1.38x | 2.14x | 1.72x | 1.65x | 1.15x | 1.20x | 1.71x | 2.32x | 2.89x |
+| stiff binding | 8 | 1.71x | 2.57x | 3.34x | 1.23x | 1.62x | 0.58x | 1.37x | 1.10x | 1.01x | 1.70x | 2.12x | 2.51x |
+| stiff binding, 8x | 8 | 1.75x | 2.57x | 3.32x | 1.23x | 1.63x | 0.58x | 1.41x | 1.21x | 1.04x | 1.70x | 2.12x | 2.52x |
+| stiff binding, 64x | 8 | 1.73x | 2.58x | 3.33x | 1.23x | 1.62x | 0.58x | 1.41x | 1.21x | 1.02x | 1.70x | 2.11x | 2.50x |
 <!-- generated:ode-gate-tape:end -->
 
 All ten tapes have a lane form. The value alone and the fourth-order carrier gain the most
-(2.4x to 2.9x and 2.05x to 2.7x at four lanes); the second-order carrier gains 1.0x to 1.8x and
+(2.4x to 2.9x and 2.1x to 2.7x at four lanes); the second-order carrier gains 1.0x to 1.7x and
 does not grow with the lane count, and the first-order carrier falls back at eight lanes. This
 is the tape and nothing else: a stage's linear solve is left out, and stage 4 measured a solve
 with per-lane pivoting on the second-order carrier as slower in lanes than out (section 11).
@@ -3275,18 +3274,18 @@ with per-lane pivoting on the second-order carrier as slower in lanes than out (
 <!-- generated:ode-gate-rule:begin -->
 | Pass | Lanes | Fixtures within 1.25x | Median utilisation (floor 0.7) | Fixtures with speedup x utilisation at or above 1.5 | Lanes against the scalar default: median (range) | Fixtures where lanes reach the default | Rule |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Value | 2 | 1 of 10 | 0.97 | 9 of 10 | 0.48x (0.27x to 9.05x) | 1 of 10 | no go |
-| Value | 4 | 1 of 10 | 0.95 | 10 of 10 | 0.68x (0.38x to 15.02x) | 2 of 10 | no go |
-| Value | 8 | 1 of 10 | 0.94 | 10 of 10 | 0.83x (0.49x to 24.50x) | 3 of 10 | no go |
-| First order | 2 | 1 of 10 | 0.97 | 1 of 10 | 0.23x (0.14x to 6.98x) | 1 of 10 | no go |
-| First order | 4 | 1 of 10 | 0.95 | 8 of 10 | 0.29x (0.18x to 9.80x) | 1 of 10 | no go |
-| First order | 8 | 1 of 10 | 0.94 | 2 of 10 | 0.17x (0.06x to 10.26x) | 1 of 10 | no go |
-| Second order | 2 | 3 of 10 | 0.97 | 4 of 10 | 0.13x (0.05x to 2.38x) | 3 of 10 | no go |
-| Second order | 4 | 3 of 10 | 0.95 | 2 of 10 | 0.12x (0.04x to 2.00x) | 4 of 10 | no go |
-| Second order | 8 | 3 of 10 | 0.94 | 1 of 10 | 0.11x (0.04x to 1.68x) | 3 of 10 | no go |
-| Fourth order | 2 | 1 of 10 (2 not measured) | 0.97 | 8 of 10 | 0.20x (0.14x to 4.03x) | 1 of 8 | no go |
-| Fourth order | 4 | 1 of 10 (2 not measured) | 0.95 | 10 of 10 | 0.27x (0.17x to 7.52x) | 1 of 8 | no go |
-| Fourth order | 8 | 1 of 10 (2 not measured) | 0.94 | 10 of 10 | 0.32x (0.20x to 10.87x) | 1 of 8 | no go |
+| Value | 2 | 1 of 10 | 0.97 | 10 of 10 | 0.48x (0.27x to 9.23x) | 1 of 10 | no go |
+| Value | 4 | 1 of 10 | 0.95 | 10 of 10 | 0.69x (0.41x to 15.23x) | 2 of 10 | no go |
+| Value | 8 | 1 of 10 | 0.94 | 10 of 10 | 0.82x (0.51x to 24.79x) | 3 of 10 | no go |
+| First order | 2 | 1 of 10 | 0.97 | 1 of 10 | 0.27x (0.16x to 7.61x) | 1 of 10 | no go |
+| First order | 4 | 1 of 10 | 0.95 | 8 of 10 | 0.34x (0.21x to 10.65x) | 1 of 10 | no go |
+| First order | 8 | 1 of 10 | 0.94 | 2 of 10 | 0.21x (0.07x to 11.04x) | 1 of 10 | no go |
+| Second order | 2 | 0 of 10 | 0.97 | 4 of 10 | 0.14x (0.05x to 1.09x) | 1 of 10 | no go |
+| Second order | 4 | 0 of 10 | 0.95 | 2 of 10 | 0.13x (0.05x to 1.32x) | 1 of 10 | no go |
+| Second order | 8 | 0 of 10 | 0.94 | 0 of 10 | 0.12x (0.04x to 0.95x) | 0 of 10 | no go |
+| Fourth order | 2 | 1 of 10 (2 not measured) | 0.97 | 8 of 10 | 0.22x (0.14x to 3.96x) | 1 of 8 | no go |
+| Fourth order | 4 | 1 of 10 (2 not measured) | 0.95 | 10 of 10 | 0.30x (0.17x to 7.30x) | 1 of 8 | no go |
+| Fourth order | 8 | 1 of 10 (2 not measured) | 0.94 | 10 of 10 | 0.36x (0.20x to 11.67x) | 1 of 8 | no go |
 
 **The rule says no go at every pass order and lane count**, and the precondition is the part that fails.
 
@@ -3298,16 +3297,16 @@ pass of the Rosenbrock stepper would be against the scalar pass a caller runs to
 tape's speedup for the whole stage. It is an upper estimate for that reason.
 
 - **The precondition fails.** It holds on one of ten fixtures at value, first and fourth order
-  and on three of ten at second order. Reading "holds" as two thirds of the fixtures, or as all
-  of them, gives the same answer.
+  and on none at second order. Reading "holds" as two thirds of the fixtures, or as all of them,
+  gives the same answer.
 - **Utilisation passes** with room: its median is 0.94 to 0.97 against a floor of 0.70.
 - **`sigma(L) * U` passes at value order** at every lane count, **at fourth order** (eight of ten
   fixtures at two lanes, ten of ten at four and eight) and at first order with four lanes; it
   does not at second order.
-- **Lanes do not make up the difference.** The median fixture's lane pass would run at 0.83x the
-  scalar default at value order with eight lanes, and at 0.11x to 0.32x for the passes above it.
-  The estimate is above one where the Rosenbrock stepper already is: on the stiff fixtures at
-  second order, up to 2.38x.
+- **Lanes do not make up the difference.** The median fixture's lane pass would run at 0.82x the
+  scalar default at value order with eight lanes, and at 0.12x to 0.36x for the passes above it.
+  Apart from the one-step fixture, the estimate is above one in a single place: one stiff
+  fixture at second order, at most 1.32x.
 - **Lockstep passes its own ceiling** for the nodes of one subject in every cell but one (above).
   It is the same stepper, so it starts from the same precondition.
 
@@ -3319,7 +3318,7 @@ The plan asks for this verdict apart from the CPU one. What the measurement supp
 - The nodes of one subject are on one schedule of runs and written times in every group measured
   (1,568 groups), so their event semantics are one stream's and only the step size differs by lane.
 - With a step size per lane, 85% or more of the lane slots do work.
-- The stepper a device would run is the Rosenbrock one, and it does 1.9x to 34x the work of the
+- The stepper a device would run is the Rosenbrock one, and it does 2.1x to 30x the work of the
   CPU default for the same accuracy on the fixtures that are not stiff. A device has to be that
   much faster per lane step before it is level.
 
@@ -3361,6 +3360,58 @@ The lockstep exchange in the example is not unit tested. Its result is counted o
 lane reports the same attempts at every record as the others and the number of rounds equals
 that count, and a group that fails either is reported, not dropped. Thirteen of 1,568 did, on
 the two faster stiff fixtures.
+
+### After gate G5a: what was measured more
+
+At gate G5a the user asked for three things before deciding: make the scalar Rosenbrock stepper
+cheaper where it was plainly wasteful, add stiff fixtures, and measure again. Every table of this
+section is that second measurement. What changed between the two:
+
+- **Stiff fixtures.** One became three, on a design their data sets support (above).
+- **The Rosenbrock jet stepper resolves its right-hand side's leaves once per drive** (commit
+  `61f9006e`). A stage evaluates the right-hand side once and once more per compartment for its
+  Jacobian, and each evaluation used to build an id-keyed map of the state and compare leaf
+  names through the tape. Two fits run under it at every derivative order took 14% and 11% less
+  processor time (108.4 s to 93.1 s and 49.0 s to 43.4 s) and wrote the same reports, byte for
+  byte. Run once.
+- **The default changed too**, under issue #270: the fourth-order solve's exact Newton matrix,
+  and the second-order default's explicit attempt cut short on a stiff model.
+
+<!-- generated:ode-gate-since:begin -->
+| Pass | Default pass, time after over before: median (range) | Rosenbrock pass at the default tolerance, time after over before: median (range) | Rosenbrock / default at the same accuracy, fixtures not stiff: before | after | Stiff fixtures: before | after |
+|---|---:|---:|---:|---:|---:|---:|
+| Value | 1.00x (0.91x to 1.02x) | 1.00x (0.97x to 1.03x) | 1.9x to 6.2x | 2.1x to 6.3x | 3.5x to 6.2x | 3.5x to 5.8x |
+| First order | 1.00x (0.97x to 1.07x) | 0.87x (0.81x to 0.90x) | 3.2x to 7.2x | 2.8x to 6.1x | 4.6x to 8.3x | 4.1x to 7.3x |
+| Second order | 0.99x (0.28x to 1.00x) | 0.92x (0.87x to 0.95x) | 10.2x to 33.7x | 9.2x to 30.3x | 0.6x to 0.9x | 1.4x to 1.9x |
+| Fourth order | 1.00x (0.98x to 1.01x) | 0.94x (0.91x to 0.99x) | 4.4x to 12.1x | 4.0x to 11.5x | 11.7x to 11.7x | 11.6x to 11.6x |
+<!-- generated:ode-gate-since:end -->
+
+- **The Rosenbrock stepper's passes take 13%, 8% and 6% less time** at first, second and
+  fourth order (medians). Value order is another stepper (`rodas4`), which this did not touch.
+- **The default's second-order pass on the stiff fixtures takes 0.28 to 0.61 times what it
+  took.** So the three cells in which the Rosenbrock stepper had been inside the bar, because
+  the default was wasting its explicit attempt, are outside it now, at 1.4x to 1.9x.
+- **Nothing crosses the bar the other way.** The precondition holds on the one-step fixture at
+  three orders and on no workload at any.
+
+**What is left in the Rosenbrock stepper** (one profile of one fit, not regenerated): the jet
+arithmetic of the tape, and about 45% of its samples in allocating, freeing and copying. It
+runs on the heap-backed carriers, where the default's passes run on fixed-width ones. A
+fixed-width carrier for it is the next candidate and is not a small change. It could at most
+halve the stepper's time, which would not bring the ratios above inside 1.25x.
+
+**The decision (gate G5a, 2026-10-09): no go.** With this table in hand the user decided that
+no ODE lanes are built.
+
+- The measurement ships as it stands, with its hooks (`step_trace`, the lane walk of the tape).
+- The subject-local path is the declared device boundary for `generic_ode`: a backend is handed
+  one subject's solve, not a lane of one.
+- What a device stepper would need exists in a lowerable form and is listed under "The device
+  boundary" above: the right-hand side in lanes, a step size per lane, and a stepper that costs
+  2.1x to 30x the CPU default's work at the same accuracy.
+- One shared step size (lockstep) was kept as a candidate for the relaxed mode at the first
+  step of this gate. It is not carried further: the relaxed mode's one measured sub-gate is
+  tree reductions (stage 7), and lockstep starts from the same failed precondition.
 
 ### Limits
 
