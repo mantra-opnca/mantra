@@ -76,10 +76,11 @@ use mantra_engine::{
     eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject_seeded,
     solve_cholesky, SubjectModeCache,
 };
+use mantra_exec::reduce::Accumulator;
 use mantra_model::{
     cholesky_with_damping_floor, ExecutableModelPlan, GradingPolicy, RuntimePolicy,
 };
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, ReductionOrder, Result, SubjectId};
 
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
@@ -673,6 +674,9 @@ pub struct PopulationLaplaceHessianVectorOperator {
     /// (issue #160) can self-scope a rayon pool exactly like [`Self::new_with_scope`] already
     /// does, rather than depending on a caller having already installed an ambient pool.
     num_threads: Option<usize>,
+    /// `policy.execution.reduction()` at construction time: the order every `apply*` sums the
+    /// subjects' products in (issue #17).
+    reduction: ReductionOrder,
     /// Issue #97, stage 3: set when an expression reads a free `omega` cell. The subject operators
     /// then differentiate the plan with each cell promoted to a fixed coordinate
     /// (`OmegaCellFold::plan`); a product is taken along the cell tangent `T w` and pulled back as
@@ -793,6 +797,7 @@ impl PopulationLaplaceHessianVectorOperator {
             subjects,
             failed_subjects,
             num_threads: policy.num_threads,
+            reduction: policy.execution.reduction(),
             omega_fold,
         })
     }
@@ -901,17 +906,19 @@ impl PopulationLaplaceHessianVectorOperator {
                     },
                 )
             })?;
-        let mut total = vec![0.0; dimension];
-        let mut log_determinant_directional_trace = 0.0;
+        let mut log_determinant_directional_trace = Accumulator::scalar(self.reduction);
         if let (Some(folded), Some(w)) = (&self.omega_fold, &joint_direction) {
-            let mut augmented = vec![0.0; contributions.first().map_or(0, |c| c.hvp.len())];
+            let mut augmented = Accumulator::vector(
+                self.reduction,
+                contributions.first().map_or(0, |c| c.hvp.len()),
+            );
             for contribution in &contributions {
-                for (t, c) in augmented.iter_mut().zip(&contribution.hvp) {
-                    *t += c;
-                }
-                log_determinant_directional_trace += contribution.log_determinant_directional_trace;
+                augmented.add(&contribution.hvp);
+                log_determinant_directional_trace
+                    .add(&contribution.log_determinant_directional_trace);
             }
-            let mut closure_order = folded.fold.fold_vector(&augmented)?;
+            let mut total = vec![0.0; dimension];
+            let mut closure_order = folded.fold.fold_vector(&augmented.finish())?;
             for (t, c) in closure_order
                 .iter_mut()
                 .zip(folded.fold.curvature_term(&folded.cell_gradient, w))
@@ -923,18 +930,21 @@ impl PopulationLaplaceHessianVectorOperator {
             }
             return Ok(PopulationLaplaceHessianVectorProductWithLogdetTrace {
                 hvp: total,
-                log_determinant_directional_trace,
+                log_determinant_directional_trace: log_determinant_directional_trace.finish(),
             });
         }
+        let mut total = Accumulator::vector(self.reduction, dimension);
         for contribution in &contributions {
-            for (i, t) in total.iter_mut().enumerate() {
-                *t += contribution.hvp[self.to_closure_index(i)];
-            }
-            log_determinant_directional_trace += contribution.log_determinant_directional_trace;
+            total.add_with(|total| {
+                for (i, t) in total.iter_mut().enumerate() {
+                    *t += contribution.hvp[self.to_closure_index(i)];
+                }
+            });
+            log_determinant_directional_trace.add(&contribution.log_determinant_directional_trace);
         }
         Ok(PopulationLaplaceHessianVectorProductWithLogdetTrace {
-            hvp: total,
-            log_determinant_directional_trace,
+            hvp: total.finish(),
+            log_determinant_directional_trace: log_determinant_directional_trace.finish(),
         })
     }
 
@@ -952,13 +962,12 @@ impl PopulationLaplaceHessianVectorOperator {
             )
         })?;
         if let Some(folded) = &self.omega_fold {
-            let mut augmented = vec![0.0; contributions.first().map_or(0, Vec::len)];
+            let mut augmented =
+                Accumulator::vector(self.reduction, contributions.first().map_or(0, Vec::len));
             for contribution in &contributions {
-                for (t, c) in augmented.iter_mut().zip(contribution) {
-                    *t += c;
-                }
+                augmented.add(contribution);
             }
-            let mut total = folded.fold.fold_vector(&augmented)?;
+            let mut total = folded.fold.fold_vector(&augmented.finish())?;
             for (t, c) in total
                 .iter_mut()
                 .zip(folded.fold.curvature_term(&folded.cell_gradient, w))
@@ -967,13 +976,11 @@ impl PopulationLaplaceHessianVectorOperator {
             }
             return Ok(total);
         }
-        let mut total = vec![0.0; self.p + self.r + self.m];
+        let mut total = Accumulator::vector(self.reduction, self.p + self.r + self.m);
         for contribution in &contributions {
-            for (t, c) in total.iter_mut().zip(contribution) {
-                *t += c;
-            }
+            total.add(contribution);
         }
-        Ok(total)
+        Ok(total.finish())
     }
 }
 

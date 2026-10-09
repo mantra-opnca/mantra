@@ -767,6 +767,13 @@ enum Command {
         /// passes were offered and how many were taken in lanes.
         #[arg(long)]
         lanes: Option<usize>,
+        /// `relaxed` sums the population objective and its derivatives over subjects as a fixed
+        /// pairwise tree instead of a left fold (issue #17). Unlike `--threads` and `--lanes` it
+        /// changes the last bits of a result: a relaxed fit agrees with the strict one to a
+        /// tolerance (`docs/execution-contract.md`), is still the same at every thread count, and
+        /// says so in its result's `execution` entry.
+        #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
+        numerical_mode: String,
         #[arg(long)]
         capture_failures: bool,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
@@ -3584,6 +3591,7 @@ fn run(cli: Cli) -> Result<()> {
             identifiability_threshold,
             threads,
             lanes,
+            numerical_mode,
             capture_failures,
             retry_captured_subjects,
             no_retry_captured_subjects,
@@ -3623,6 +3631,12 @@ fn run(cli: Cli) -> Result<()> {
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 lanes,
+                execution: types::ExecutionPolicy {
+                    numerical_mode: match numerical_mode.as_str() {
+                        "relaxed" => types::NumericalMode::Relaxed,
+                        _ => types::NumericalMode::Strict,
+                    },
+                },
                 capture_subject_failures: capture_failures,
                 retry_captured_subjects: retry_captured,
                 eta_optimizer: eta_mode,

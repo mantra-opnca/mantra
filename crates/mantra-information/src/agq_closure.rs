@@ -37,6 +37,7 @@ use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{reject_adaptive_quadrature_scope, solve_cholesky, SubjectModeCache};
+use mantra_exec::reduce::Accumulator;
 use mantra_model::{
     cholesky, inverse_transpose_of_lower, AgqRule, AgqSpec, ExecutableModelPlan, GradingPolicy,
     GridFactor, HigherOrderDual, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid,
@@ -54,8 +55,7 @@ use crate::population_conditional_nll_closure::{
     SubjectSensitivityMap,
 };
 use crate::{
-    add_matrix, factorization_status, zero_matrix, InformationKind, InformationMatrix,
-    SubjectInformationContribution,
+    factorization_status, InformationKind, InformationMatrix, SubjectInformationContribution,
 };
 
 /// `(1, k)` entry map of a lower-triangular `Phi`: strict lower triangle kept, diagonal halved,
@@ -1001,9 +1001,10 @@ fn population_agq_nll_closure_cached(
     )?;
     declaration.failed_subjects = failed.iter().map(|id| id.0.clone()).collect();
 
-    let mut values = vec![0.0; theta_dim];
-    let mut hessian_values = zero_matrix(theta_dim);
-    let mut objective = 0.0;
+    let order = policy.execution.reduction();
+    let mut values = Accumulator::vector(order, theta_dim);
+    let mut hessian_values = Accumulator::matrix(order, theta_dim, theta_dim);
+    let mut objective = Accumulator::scalar(order);
     let mut subjects = Vec::with_capacity(successes.len());
     let mut hessian_subjects = Vec::new();
     let mut sensitivities = BTreeMap::new();
@@ -1020,15 +1021,13 @@ fn population_agq_nll_closure_cached(
         });
     mantra_engine::eval_counts::bump_lane_passes(node_passes.0, node_passes.1);
     for (id, closure) in successes {
-        for (total, value) in values.iter_mut().zip(&closure.gradient) {
-            *total += value;
-        }
-        objective += closure.marginal_nll;
+        values.add(&closure.gradient);
+        objective.add(&closure.marginal_nll);
         if !closure.converged {
             unconverged_subjects.push(id.clone());
         }
         if let Some(hessian) = &closure.hessian {
-            add_matrix(&mut hessian_values, hessian);
+            hessian_values.add(hessian);
             hessian_subjects.push(SubjectInformationContribution {
                 subject: id.clone(),
                 values: hessian.clone(),
@@ -1041,6 +1040,8 @@ fn population_agq_nll_closure_cached(
         });
         sensitivities.insert(id, closure.eta_theta_sensitivity);
     }
+    let (values, hessian_values, objective) =
+        (values.finish(), hessian_values.finish(), objective.finish());
     let chart =
         "log-positive (fixed effects, residual parameters); log-cholesky (Omega)".to_string();
     let treatment = format!(

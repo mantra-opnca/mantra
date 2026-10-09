@@ -1142,7 +1142,7 @@ pub fn population_observed_hessian_decomposition(
     )?;
     let _ = step;
     let p = fixed_log_coordinates(model).len();
-    let mut values = zero_matrix(p);
+    let mut values = mantra_exec::reduce::Accumulator::matrix(policy.execution.reduction(), p, p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
 
     let (subject_results, failed_subjects) =
@@ -1151,13 +1151,14 @@ pub fn population_observed_hessian_decomposition(
         })?;
 
     for (subject, subject_values) in &subject_results {
-        add_matrix(&mut values, subject_values);
+        values.add(subject_values);
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
             values: subject_values.clone(),
             damping: 0.0,
         });
     }
+    let values = values.finish();
     Ok(SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::PopulationObservedHessian,

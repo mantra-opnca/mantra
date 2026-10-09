@@ -142,6 +142,12 @@ pub struct FitResult {
     /// present for every fit that asked, including one whose optimizer offered no pass to lanes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lanes: Option<LaneUse>,
+    /// The numerical mode this fit ran under and the order it summed the population objective and
+    /// its derivatives in (issue #17). Omitted for the strict default, so a default fit's result
+    /// is unchanged; present for a fit under the relaxed mode, whose numbers agree with the strict
+    /// fit's to a tolerance and not bit for bit (`docs/execution-contract.md`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution: Option<mantra_types::ExecutionProvenance>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

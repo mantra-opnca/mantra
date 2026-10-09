@@ -1,6 +1,7 @@
 //! Unit tests of the population fitters, kept inside the crate so they can reach its internals.
 
 mod accepted_point_stop;
+mod common_subject_sums;
 mod coordinates;
 mod diagnostics;
 mod dispatch;

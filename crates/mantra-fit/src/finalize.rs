@@ -623,5 +623,6 @@ pub(crate) fn finalize_result(
         stopped_at_noise_floor: false,
         stopping_policy: config.stopping.recorded(),
         lanes: None,
+        execution: None,
     })
 }

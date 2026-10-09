@@ -139,6 +139,7 @@ pub fn fit_with_optimizer(
         run_optimizer().map(|mut fit| {
             fit.laplace_gradient_backend = Some(resolved_backend);
             fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
+            fit.execution = (!policy.execution.is_default()).then(|| policy.execution.provenance());
             fit
         })
     };

@@ -40,11 +40,16 @@
 //!
 //! # What does not change
 //!
-//! Nothing here reorders a reduction. Callers map in parallel into an index-ordered vector and
-//! fold it serially, so a result is the same bits at every thread count; this crate only decides
-//! which threads run the map.
+//! Nothing here lets a result depend on a thread count. Callers map in parallel into an
+//! index-ordered vector and sum it through a [`reduce::Accumulator`] in the order the runtime
+//! policy declares: a serial left fold by default, a fixed pairwise tree in the relaxed mode.
+//! Either is a function of the terms and their order alone, so a result is the same bits at
+//! every thread count; the map functions only decide which threads run the map.
 
-use mantra_types::{MantraError, Result};
+pub mod backend;
+pub mod reduce;
+
+use mantra_types::{MantraError, ReductionOrder, Result};
 use rayon::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -161,11 +166,15 @@ static OUTER_WORKERS: AtomicU64 = AtomicU64::new(0);
 static LEAF_MAPS: AtomicU64 = AtomicU64::new(0);
 static LEAF_MAPS_OUTSIDE_REGIONS: AtomicU64 = AtomicU64::new(0);
 static REGIONS_INSIDE_LEAF_TASKS: AtomicU64 = AtomicU64::new(0);
+static REDUCTIONS_LEFT_FOLD: AtomicU64 = AtomicU64::new(0);
+static REDUCTIONS_PAIRWISE_TREE: AtomicU64 = AtomicU64::new(0);
 #[allow(clippy::declare_interior_mutable_const)]
 const ZERO: AtomicU64 = AtomicU64::new(0);
 static LEAF_TASKS: [AtomicU64; Axis::ALL.len()] = [ZERO; Axis::ALL.len()];
 
-const COUNTERS: [&AtomicU64; 10] = [
+const COUNTERS: [&AtomicU64; 12] = [
+    &REDUCTIONS_LEFT_FOLD,
+    &REDUCTIONS_PAIRWISE_TREE,
     &LEAF_MAPS,
     &LEAF_MAPS_OUTSIDE_REGIONS,
     &REGIONS_INSIDE_LEAF_TASKS,
@@ -209,6 +218,11 @@ pub struct ExecutionCounters {
     /// open none: one that does is an outer task run as a leaf, whose thread then waits with its
     /// siblings queued behind it. Counted rather than refused, so the rule is measured.
     pub regions_inside_leaf_tasks: u64,
+    /// Sums opened through [`reduce::Accumulator`] as an ordered left fold.
+    pub reductions_left_fold: u64,
+    /// Sums opened through [`reduce::Accumulator`] as a pairwise tree. A run in the relaxed mode
+    /// that opens a left fold has a reduction that did not read the policy.
+    pub reductions_pairwise_tree: u64,
 }
 
 impl ExecutionCounters {
@@ -242,7 +256,19 @@ pub fn counters() -> ExecutionCounters {
         leaf_maps_outside_regions: load(&LEAF_MAPS_OUTSIDE_REGIONS),
         leaf_tasks: std::array::from_fn(|axis| load(&LEAF_TASKS[axis])),
         regions_inside_leaf_tasks: load(&REGIONS_INSIDE_LEAF_TASKS),
+        reductions_left_fold: load(&REDUCTIONS_LEFT_FOLD),
+        reductions_pairwise_tree: load(&REDUCTIONS_PAIRWISE_TREE),
     }
+}
+
+fn count_reduction(order: ReductionOrder) {
+    count(
+        match order {
+            ReductionOrder::OrderedLeftFold => &REDUCTIONS_LEFT_FOLD,
+            ReductionOrder::PairwiseTree => &REDUCTIONS_PAIRWISE_TREE,
+        },
+        1,
+    );
 }
 
 fn count(counter: &AtomicU64, by: u64) {

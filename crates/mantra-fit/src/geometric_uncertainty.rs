@@ -5,6 +5,7 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{diagnostics::standard_normal_quantile, evaluate_population, KeyedRng};
+use mantra_exec::backend::{dispatch, BatchOperation, BatchRequest, Fallback, HostBackend};
 use mantra_information::{
     conditional_gauss_newton_at_modes, expected_fim_eta_zero,
     expected_information_omega_log_cholesky, expected_information_residual_log_positive,
@@ -16,7 +17,7 @@ use mantra_manifolds::{
 };
 use mantra_model::MarginalApproximation;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, ReductionOrder, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::metric_assembly::{add_relative_ridge, place_blocks};
@@ -1611,24 +1612,30 @@ pub fn summarize_parameter_draws(
     Ok(summaries)
 }
 
+/// The normalized importance weights of `log_weights` and their effective sample size.
+///
+/// This is the [`BatchOperation::ImportanceWeights`] operation of the execution contract (issue
+/// #17, `docs/execution-contract.md`), run on the host backend as a left fold over the draws: the
+/// one request the workspace makes through that boundary, and the operation issue #88 names
+/// first. A draw whose weight is not finite is the caller's error here and never reaches it.
 pub fn normalize_log_weights(log_weights: &[f64]) -> Result<(Vec<f64>, f64)> {
     if log_weights.is_empty() || log_weights.iter().any(|value| !value.is_finite()) {
         return Err(MantraError::Validation(
             "SIR log weights must be non-empty and finite".into(),
         ));
     }
-    let maximum = log_weights
-        .iter()
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max);
-    let shifted: Vec<f64> = log_weights
-        .iter()
-        .map(|value| (value - maximum).exp())
-        .collect();
-    let total: f64 = shifted.iter().sum();
-    let normalized: Vec<f64> = shifted.iter().map(|value| value / total).collect();
-    let ess = 1.0 / normalized.iter().map(|weight| weight * weight).sum::<f64>();
-    Ok((normalized, ess))
+    let outcome = dispatch(
+        &HostBackend,
+        &BatchRequest::new(
+            BatchOperation::ImportanceWeights { log_weights },
+            ReductionOrder::OrderedLeftFold,
+        ),
+        Fallback::Refuse,
+    )?;
+    let ess = outcome
+        .effective_sample_size
+        .expect("importance weights come with their effective sample size");
+    Ok((outcome.values, ess))
 }
 
 pub fn deterministic_resample_indices(

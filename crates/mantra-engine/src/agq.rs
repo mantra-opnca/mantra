@@ -486,12 +486,12 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();
-    let mut objective = 0.0;
+    let mut objective = mantra_exec::reduce::Accumulator::scalar(policy.execution.reduction());
     let mut unconverged = 0;
     for result in results {
         match result {
             Ok(evaluation) => {
-                objective += evaluation.laplace_nll;
+                objective.add(&evaluation.laplace_nll);
                 if !evaluation.converged {
                     unconverged += 1;
                 }
@@ -541,7 +541,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     Ok(PopulationEvaluation {
         objective_name,
         status,
-        objective: Some(objective),
+        objective: Some(objective.finish()),
         total_subjects,
         evaluated_subjects,
         failed_subjects,

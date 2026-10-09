@@ -1401,6 +1401,7 @@ mod tests {
         let fit = FitResult {
             marginal_approximation: None,
             lanes: None,
+            execution: None,
             optimizer: "test_fixture_not_a_real_fit".into(),
             metric: "n/a".into(),
             model: package.scientific_model.clone(),
@@ -1489,6 +1490,7 @@ mod tests {
         let fit = FitResult {
             marginal_approximation: None,
             lanes: None,
+            execution: None,
             optimizer: "test_fixture_not_a_real_fit".into(),
             metric: "n/a".into(),
             model: package.scientific_model.clone(),

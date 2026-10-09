@@ -390,11 +390,16 @@
       "type": "object"
     },
     "NumericalMode": {
-      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes.",
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
       "oneOf": [
         {
           "const": "strict",
-          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation, so a result is the same bits at every thread count and under every\nscheduling of the work. The only mode there is; `validation/execution` is its evidence.",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
           "type": "string"
         }
       ]

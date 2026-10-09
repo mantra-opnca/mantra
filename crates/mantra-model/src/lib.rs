@@ -33078,9 +33078,10 @@ but the order-{} entry is {}",
         ratio(clearance(&written_f), clearance(&heavy_m), 3.0);
     }
 
-    /// The numerical mode is runtime policy with one value, so a default policy serializes without
-    /// it, and the flag it replaced is an explicit error rather than a silently ignored field: it
-    /// claimed a determinism nothing ever branched on.
+    /// The numerical mode is runtime policy, so a default policy serializes without it; the relaxed
+    /// mode is named and declares the reduction it takes; and the flag the mode replaced is an
+    /// explicit error rather than a silently ignored field: it claimed a determinism nothing ever
+    /// branched on.
     #[test]
     fn runtime_policy_execution_serde() {
         let default_policy = RuntimePolicy::default();
@@ -33104,9 +33105,25 @@ but the order-{} entry is {}",
             serde_json::json!({"numerical_mode": "strict", "reduction": "ordered_left_fold"})
         );
 
+        let relaxed: RuntimePolicy = serde_json::from_str(
+            r#"{"execution":{"numerical_mode":"relaxed"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
+        )
+        .unwrap();
+        assert_eq!(relaxed.execution.numerical_mode, NumericalMode::Relaxed);
+        assert_eq!(relaxed.execution.reduction(), ReductionOrder::PairwiseTree);
+        let written = serde_json::to_value(&relaxed).unwrap();
+        assert_eq!(
+            written["execution"],
+            serde_json::json!({"numerical_mode": "relaxed"})
+        );
+        assert_eq!(
+            serde_json::to_value(relaxed.execution.provenance()).unwrap(),
+            serde_json::json!({"numerical_mode": "relaxed", "reduction": "pairwise_tree"})
+        );
+
         for rejected in [
             r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
-            r#"{"execution":{"numerical_mode":"relaxed"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
+            r#"{"execution":{"numerical_mode":"fast"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
             r#"{"execution":{"batching":"lanes"},"eta_tolerance":1e-5,"eta_max_iterations":200}"#,
         ] {
             assert!(

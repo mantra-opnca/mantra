@@ -14,6 +14,7 @@ use mantra_engine::{
     evaluate_population_with_predicted_seed, MixtureModeCache, PopulationEvaluation,
     SubjectFailure, SubjectModeCache,
 };
+use mantra_exec::reduce::sum;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use std::borrow::Cow;
@@ -263,25 +264,32 @@ impl<'a> FitRunContext<'a> {
             self.objective,
             trial.objective,
             threshold,
+            self.policy.execution.reduction(),
         )
     }
 
     /// The current and the candidate objective over the subjects the current evaluation holds, so a
     /// subject that dropped out of the candidate is not read as an improvement.
     pub(crate) fn common_subject_objectives(&self, candidate: &PopulationEvaluation) -> (f64, f64) {
-        let current: f64 = self.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
+        let order = self.policy.execution.reduction();
+        let current = sum(
+            order,
+            self.evaluation.subjects.iter().map(|s| s.laplace_nll),
+        );
         let current_set: BTreeSet<_> = self
             .evaluation
             .subjects
             .iter()
             .map(|s| &s.subject)
             .collect();
-        let candidate: f64 = candidate
-            .subjects
-            .iter()
-            .filter(|s| current_set.contains(&s.subject))
-            .map(|s| s.laplace_nll)
-            .sum();
+        let candidate = sum(
+            order,
+            candidate
+                .subjects
+                .iter()
+                .filter(|s| current_set.contains(&s.subject))
+                .map(|s| s.laplace_nll),
+        );
         (current, candidate)
     }
 
@@ -306,11 +314,15 @@ impl<'a> FitRunContext<'a> {
         if !current_set.iter().all(|s| candidate_map.contains_key(s)) {
             return None;
         }
-        let current: f64 = self.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
-        let candidate: f64 = current_set
-            .iter()
-            .map(|s| candidate_map.get(s).unwrap())
-            .sum();
+        let order = self.policy.execution.reduction();
+        let current = sum(
+            order,
+            self.evaluation.subjects.iter().map(|s| s.laplace_nll),
+        );
+        let candidate = sum(
+            order,
+            current_set.iter().map(|s| *candidate_map.get(s).unwrap()),
+        );
         Some(current - candidate)
     }
 

@@ -389,7 +389,7 @@
     },
     "ExecutionProvenance": {
       "additionalProperties": false,
-      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them.",
+      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
       "properties": {
         "numerical_mode": {
           "$ref": "#/$defs/NumericalMode"
@@ -1299,11 +1299,16 @@
       "type": "object"
     },
     "NumericalMode": {
-      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes.",
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
       "oneOf": [
         {
           "const": "strict",
-          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation, so a result is the same bits at every thread count and under every\nscheduling of the work. The only mode there is; `validation/execution` is its evidence.",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
           "type": "string"
         }
       ]
@@ -1763,6 +1768,11 @@
         {
           "const": "ordered_left_fold",
           "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        },
+        {
+          "const": "pairwise_tree",
+          "description": "The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term\ncarried up unchanged: the shape a reduction takes when it is itself run in parallel. The\nshape depends on the number of terms and on nothing else.",
           "type": "string"
         }
       ]

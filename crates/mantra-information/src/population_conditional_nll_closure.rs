@@ -29,6 +29,8 @@
 
 use std::sync::Arc;
 
+use mantra_exec::reduce::Accumulator;
+
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
@@ -48,8 +50,8 @@ use crate::omega_cell_fold::OmegaCellFold;
 use crate::subject_axis::{AtJointPass, JointPass};
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{
-    add_matrix, factorization_status, zero_matrix, InformationDecomposition, InformationKind,
-    InformationMatrix, SubjectInformationContribution,
+    factorization_status, InformationDecomposition, InformationKind, InformationMatrix,
+    SubjectInformationContribution,
 };
 
 /// Builds the "all subjects failed" error for a population-level closure, from each failed
@@ -2099,8 +2101,9 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
-    let mut gradient_values = vec![0.0; theta_dim];
-    let mut hessian_values = zero_matrix(theta_dim);
+    let order = policy.execution.reduction();
+    let mut gradient_sum = Accumulator::vector(order, theta_dim);
+    let mut hessian_sum = Accumulator::matrix(order, theta_dim, theta_dim);
     let mut gradient_subjects = Vec::with_capacity(population.subjects.len());
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
 
@@ -2121,10 +2124,8 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
     )?;
 
     for (subject, closure) in &subject_closures {
-        for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
-            *total += value;
-        }
-        add_matrix(&mut hessian_values, &closure.hessian);
+        gradient_sum.add(&closure.gradient);
+        hessian_sum.add(&closure.hessian);
         gradient_subjects.push(SubjectGradientContribution {
             subject: subject.subject.clone(),
             values: closure.gradient.clone(),
@@ -2135,6 +2136,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             damping: closure.eta_hessian_damping,
         });
     }
+    let (gradient_values, hessian_values) = (gradient_sum.finish(), hessian_sum.finish());
 
     let random_effect_treatment_gradient = "conditional mode differentiated exactly via the \
         envelope theorem (eta_hat's own first-order stationarity removes any explicit \
@@ -2327,8 +2329,9 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
-    let mut gradient_values = vec![0.0; theta_dim];
-    let mut hessian_values = zero_matrix(theta_dim);
+    let order = policy.execution.reduction();
+    let mut gradient_sum = Accumulator::vector(order, theta_dim);
+    let mut hessian_sum = Accumulator::matrix(order, theta_dim, theta_dim);
     let mut gradient_subjects = Vec::with_capacity(population.subjects.len());
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
 
@@ -2354,10 +2357,8 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
     for (_, (subject, closure)) in subject_closures {
-        for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
-            *total += value;
-        }
-        add_matrix(&mut hessian_values, &closure.hessian);
+        gradient_sum.add(&closure.gradient);
+        hessian_sum.add(&closure.hessian);
         if !closure.converged {
             unconverged_subjects.push(subject.clone());
         }
@@ -2375,6 +2376,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
         });
         sensitivities.insert(subject, closure.eta_theta_sensitivity);
     }
+    let (gradient_values, hessian_values) = (gradient_sum.finish(), hessian_sum.finish());
 
     let random_effect_treatment_gradient = "conditional mode differentiated exactly: the \
         conditional_nll term via the envelope theorem, and the Laplace log-determinant term's \
@@ -2534,20 +2536,19 @@ fn assemble_population_laplace_adjoint_gradient(
     let accepted: Vec<SubjectLaplaceAdjointGradient> =
         accepted.into_iter().map(|(_, value)| value).collect();
 
-    let mut values = vec![0.0; theta_dim];
-    let mut stop_values = vec![0.0; theta_dim];
-    let mut correction = vec![0.0; theta_dim];
+    let order = policy.execution.reduction();
+    let mut values = Accumulator::vector(order, theta_dim);
+    let mut stop_values = Accumulator::vector(order, theta_dim);
+    let mut correction = Accumulator::vector(order, theta_dim);
     let mut contributions = Vec::with_capacity(accepted.len());
     let mut subjects = Vec::with_capacity(accepted.len());
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
     let mut max_residual = 0.0_f64;
     for result in accepted {
-        for i in 0..theta_dim {
-            values[i] += result.gradient[i];
-            stop_values[i] += result.stop_gradient[i];
-            correction[i] += result.ebe_sensitivity_correction[i];
-        }
+        values.add_slice(&result.gradient[..theta_dim]);
+        stop_values.add_slice(&result.stop_gradient[..theta_dim]);
+        correction.add_slice(&result.ebe_sensitivity_correction[..theta_dim]);
         max_residual = max_residual.max(result.adjoint_solve_relative_residual);
         if !result.converged {
             unconverged_subjects.push(result.subject.clone());
@@ -2561,6 +2562,8 @@ fn assemble_population_laplace_adjoint_gradient(
         });
         subjects.push(result);
     }
+    let (values, stop_values, correction) =
+        (values.finish(), stop_values.finish(), correction.finish());
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationLaplaceNllGradientViaImplicitAdjoint,

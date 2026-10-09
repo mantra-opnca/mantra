@@ -50,9 +50,10 @@ use std::sync::Arc;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{bind_mixture_class, evaluate_subject_detailed_seeded, SubjectModeCache};
+use mantra_exec::reduce::Accumulator;
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, RuntimePolicy};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, ReductionOrder, Result, SubjectId};
 
 use crate::mixture_information::{
     logsumexp, mask_theta_vector, mixture_class_omega_override_segment,
@@ -283,6 +284,9 @@ pub struct PopulationMixtureLaplaceHessianVectorOperator {
     subjects: Vec<(SubjectId, SubjectMixtureHessianVectorOperator)>,
     weight_block: Option<MixtureWeightHessianBlock>,
     num_threads: Option<usize>,
+    /// `policy.execution.reduction()` at construction time: the order `apply` sums the subjects'
+    /// products in (issue #17).
+    reduction: ReductionOrder,
 }
 
 impl PopulationMixtureLaplaceHessianVectorOperator {
@@ -349,72 +353,68 @@ plan"
         let subjects =
             mantra_engine::prepared::region(&population.subjects, policy.num_threads, build_all)??;
 
-        let (weight_block, weight_free_dim) =
-            if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
-                let mut weight_gradient_natural = vec![0.0; num_classes];
-                let mut weight_hessian_natural = vec![vec![0.0; num_classes]; num_classes];
-                let mut weight_theta_cross_natural = vec![vec![0.0; theta_dim]; num_classes];
-                for (_, operator) in &subjects {
-                    for (total, value) in weight_gradient_natural
-                        .iter_mut()
-                        .zip(&operator.weight_gradient)
-                    {
-                        *total += value;
-                    }
-                    for a in 0..num_classes {
-                        for b in 0..num_classes {
-                            weight_hessian_natural[a][b] += operator.weight_hessian[a][b];
+        let (weight_block, weight_free_dim) = if matches!(
+            mixture.weights,
+            MixtureWeights::Fit { .. }
+        ) {
+            let order = policy.execution.reduction();
+            let mut weight_gradient_natural = Accumulator::vector(order, num_classes);
+            let mut weight_hessian_natural = Accumulator::matrix(order, num_classes, num_classes);
+            let mut weight_theta_cross_natural = Accumulator::matrix(order, num_classes, theta_dim);
+            for (_, operator) in &subjects {
+                weight_gradient_natural.add(&operator.weight_gradient);
+                weight_hessian_natural.add(&operator.weight_hessian);
+                weight_theta_cross_natural.add(&operator.weight_theta_cross);
+            }
+            let (weight_gradient_natural, weight_hessian_natural, weight_theta_cross_natural) = (
+                weight_gradient_natural.finish(),
+                weight_hessian_natural.finish(),
+                weight_theta_cross_natural.finish(),
+            );
+
+            let simplex = mantra_manifolds::ProbabilitySimplexPoint::new(weight_values.clone())?;
+            let jacobian = simplex.coordinate_jacobian()?;
+            let second_derivatives = simplex.second_coordinate_derivatives()?;
+            let free_dim = num_classes - 1;
+
+            let mut hessian = vec![vec![0.0; free_dim]; free_dim];
+            for a in 0..free_dim {
+                for b in 0..free_dim {
+                    let mut value = 0.0;
+                    for k_index in 0..num_classes {
+                        for l_index in 0..num_classes {
+                            value += weight_hessian_natural[k_index][l_index]
+                                * jacobian[k_index][a]
+                                * jacobian[l_index][b];
                         }
-                        for c in 0..theta_dim {
-                            weight_theta_cross_natural[a][c] += operator.weight_theta_cross[a][c];
-                        }
+                        value +=
+                            weight_gradient_natural[k_index] * second_derivatives[k_index][a][b];
                     }
+                    hessian[a][b] = value;
                 }
+            }
 
-                let simplex =
-                    mantra_manifolds::ProbabilitySimplexPoint::new(weight_values.clone())?;
-                let jacobian = simplex.coordinate_jacobian()?;
-                let second_derivatives = simplex.second_coordinate_derivatives()?;
-                let free_dim = num_classes - 1;
-
-                let mut hessian = vec![vec![0.0; free_dim]; free_dim];
-                for a in 0..free_dim {
-                    for b in 0..free_dim {
-                        let mut value = 0.0;
-                        for k_index in 0..num_classes {
-                            for l_index in 0..num_classes {
-                                value += weight_hessian_natural[k_index][l_index]
-                                    * jacobian[k_index][a]
-                                    * jacobian[l_index][b];
-                            }
-                            value += weight_gradient_natural[k_index]
-                                * second_derivatives[k_index][a][b];
-                        }
-                        hessian[a][b] = value;
+            let mut theta_cross = vec![vec![0.0; theta_dim]; free_dim];
+            for a in 0..free_dim {
+                for c in 0..theta_dim {
+                    let mut value = 0.0;
+                    for k_index in 0..num_classes {
+                        value += weight_theta_cross_natural[k_index][c] * jacobian[k_index][a];
                     }
+                    theta_cross[a][c] = value;
                 }
+            }
 
-                let mut theta_cross = vec![vec![0.0; theta_dim]; free_dim];
-                for a in 0..free_dim {
-                    for c in 0..theta_dim {
-                        let mut value = 0.0;
-                        for k_index in 0..num_classes {
-                            value += weight_theta_cross_natural[k_index][c] * jacobian[k_index][a];
-                        }
-                        theta_cross[a][c] = value;
-                    }
-                }
-
-                (
-                    Some(MixtureWeightHessianBlock {
-                        hessian,
-                        theta_cross,
-                    }),
-                    free_dim,
-                )
-            } else {
-                (None, 0)
-            };
+            (
+                Some(MixtureWeightHessianBlock {
+                    hessian,
+                    theta_cross,
+                }),
+                free_dim,
+            )
+        } else {
+            (None, 0)
+        };
 
         Ok(Self {
             p,
@@ -424,6 +424,7 @@ plan"
             subjects,
             weight_block,
             num_threads: policy.num_threads,
+            reduction: policy.execution.reduction(),
         })
     }
 
@@ -503,12 +504,11 @@ impl MatrixFreeOperator for PopulationMixtureLaplaceHessianVectorOperator {
         };
         let contributions: Vec<Vec<f64>> = mantra_exec::scope(self.num_threads, run)??;
 
-        let mut total_closure = vec![0.0; theta_dim];
+        let mut total_closure = Accumulator::vector(self.reduction, theta_dim);
         for contribution in &contributions {
-            for (total, value) in total_closure.iter_mut().zip(contribution) {
-                *total += value;
-            }
+            total_closure.add(contribution);
         }
+        let total_closure = total_closure.finish();
 
         let mut y_theta_rtr = vec![0.0; theta_dim];
         for i in 0..theta_dim {

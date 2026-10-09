@@ -3,8 +3,9 @@
 
 use crate::*;
 use mantra_engine::PopulationEvaluation;
+use mantra_exec::reduce::sum;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::Result;
+use mantra_types::{ReductionOrder, Result};
 
 /// Decides when an outer backtracking line search has stopped being able to tell a step from
 /// solver error (issue #254). `generic_ode` objectives carry error of order `rtol`, so once the
@@ -90,6 +91,7 @@ pub(crate) fn is_step_acceptable_armijo(
     current_obj: f64,
     candidate_obj: f64,
     arm_threshold: f64,
+    order: ReductionOrder,
 ) -> bool {
     if !candidate_obj.is_finite() {
         return false;
@@ -113,8 +115,9 @@ pub(crate) fn is_step_acceptable_armijo(
         }
     }
 
-    let curr_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
-    let cand_common_obj: f64 = current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
+    // The same order the objective itself is summed in, over the subjects both evaluated.
+    let curr_common_obj = sum(order, current_eval.subjects.iter().map(|s| s.laplace_nll));
+    let cand_common_obj = sum(order, current_set.iter().map(|s| *cand_map.get(s).unwrap()));
     let reduction_target = arm_threshold - current_obj;
 
     cand_common_obj <= curr_common_obj + reduction_target

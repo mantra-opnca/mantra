@@ -49,11 +49,12 @@ use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     bind_mixture_class, evaluate_subject_detailed_seeded, MixtureModeCache, SubjectModeCache,
 };
+use mantra_exec::reduce::Accumulator;
 use mantra_model::{
     AgqRule, AgqSpec, ExecutableModelPlan, GridFactor, MixtureWeights, PopulationMixture,
     QuadratureGrid, RuntimePolicy,
 };
-use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{MantraError, ReductionOrder, Result, SemanticId, SubjectId};
 
 use crate::agq_closure::subject_agq_closure_cached;
 use crate::population_conditional_nll_closure::{
@@ -64,8 +65,8 @@ use crate::population_conditional_nll_closure::{
     SubjectSensitivityMap,
 };
 use crate::{
-    add_matrix, factorization_status, observation_model_label, zero_matrix,
-    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
+    factorization_status, observation_model_label, zero_matrix, InformationDecomposition,
+    InformationKind, InformationMatrix, SubjectInformationContribution,
 };
 
 /// The grid and rule of the adaptive Gauss-Hermite objective when each class term is integrated
@@ -627,7 +628,15 @@ fn population_mixture_closure_cached(
         .map(|(id, result)| result.map(|closure| (id, closure)))
         .collect::<Result<Vec<_>>>()?;
     count_class_passes(results.iter().map(|(_, closure)| closure));
-    assemble_population_mixture_closure(model, mixture, population, &names, theta_dim, results)
+    assemble_population_mixture_closure(
+        model,
+        mixture,
+        population,
+        &names,
+        theta_dim,
+        policy.execution.reduction(),
+        results,
+    )
 }
 
 /// Adds the classes' joint passes of `closures` to the caller's count of passes offered to lanes
@@ -808,14 +817,15 @@ fn assemble_population_mixture_closure(
     population: &SegmentedPopulation,
     names: &[String],
     theta_dim: usize,
+    order: ReductionOrder,
     results: Vec<(SubjectId, SubjectMixtureClosure)>,
 ) -> Result<(
     PopulationMixtureClosure,
     Vec<(SubjectId, SubjectMixtureClosure)>,
 )> {
     let num_classes = mixture.classes.len();
-    let mut gradient_values = vec![0.0; theta_dim];
-    let mut hessian_values = zero_matrix(theta_dim);
+    let mut gradient_values = Accumulator::vector(order, theta_dim);
+    let mut hessian_values = Accumulator::matrix(order, theta_dim, theta_dim);
     let mut gradient_subjects = Vec::with_capacity(results.len());
     let mut hessian_subjects = Vec::with_capacity(results.len());
     let mut unconverged_subjects = Vec::new();
@@ -824,48 +834,36 @@ fn assemble_population_mixture_closure(
     // theta gradient/Hessian — only chained through the chart (and only exposed) below when
     // `mixture.weights` is `Fit`; computing them unconditionally here is cheap (elementwise reuse
     // of quantities `subject_mixture_closure` already built).
-    let mut weight_gradient_natural = vec![0.0; num_classes];
-    let mut weight_hessian_natural = zero_matrix(num_classes);
-    let mut weight_theta_cross_natural = vec![vec![0.0; theta_dim]; num_classes];
-    let mut class_contributions: Vec<PopulationMixtureClassContribution> = mixture
+    let mut weight_gradient_natural = Accumulator::vector(order, num_classes);
+    let mut weight_hessian_natural = Accumulator::matrix(order, num_classes, num_classes);
+    let mut weight_theta_cross_natural = Accumulator::matrix(order, num_classes, theta_dim);
+    // One pair of sums per class: its share of the Hessian and its expected number of subjects.
+    let mut class_shares: Vec<_> = mixture
         .classes
         .iter()
-        .map(|class| PopulationMixtureClassContribution {
-            class: class.id.clone(),
-            expected_subjects: 0.0,
-            values: zero_matrix(theta_dim),
+        .map(|_| {
+            (
+                Accumulator::matrix(order, theta_dim, theta_dim),
+                Accumulator::scalar(order),
+            )
         })
         .collect();
 
     for (subject_events, (subject_id, closure)) in population.subjects.iter().zip(&results) {
         debug_assert_eq!(&subject_events.subject, subject_id);
-        for ((contribution, share), probability) in class_contributions
+        for (((values, expected_subjects), share), probability) in class_shares
             .iter_mut()
             .zip(&closure.class_hessians)
             .zip(&closure.posterior)
         {
-            add_matrix(&mut contribution.values, share);
-            contribution.expected_subjects += probability;
+            values.add(share);
+            expected_subjects.add(probability);
         }
-        for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
-            *total += value;
-        }
-        add_matrix(&mut hessian_values, &closure.hessian);
-        for (total, value) in weight_gradient_natural
-            .iter_mut()
-            .zip(&closure.weight_gradient)
-        {
-            *total += value;
-        }
-        add_matrix(&mut weight_hessian_natural, &closure.weight_hessian);
-        for (total_row, value_row) in weight_theta_cross_natural
-            .iter_mut()
-            .zip(&closure.weight_theta_cross)
-        {
-            for (total, value) in total_row.iter_mut().zip(value_row) {
-                *total += value;
-            }
-        }
+        gradient_values.add(&closure.gradient);
+        hessian_values.add(&closure.hessian);
+        weight_gradient_natural.add(&closure.weight_gradient);
+        weight_hessian_natural.add(&closure.weight_hessian);
+        weight_theta_cross_natural.add(&closure.weight_theta_cross);
         gradient_subjects.push(SubjectGradientContribution {
             subject: subject_id.clone(),
             values: closure.gradient.clone(),
@@ -882,6 +880,24 @@ fn assemble_population_mixture_closure(
             damped_subjects.push(subject_id.clone());
         }
     }
+    let (gradient_values, hessian_values) = (gradient_values.finish(), hessian_values.finish());
+    let (weight_gradient_natural, weight_hessian_natural, weight_theta_cross_natural) = (
+        weight_gradient_natural.finish(),
+        weight_hessian_natural.finish(),
+        weight_theta_cross_natural.finish(),
+    );
+    let class_contributions: Vec<PopulationMixtureClassContribution> = mixture
+        .classes
+        .iter()
+        .zip(class_shares)
+        .map(
+            |(class, (values, expected_subjects))| PopulationMixtureClassContribution {
+                class: class.id.clone(),
+                expected_subjects: expected_subjects.finish(),
+                values: values.finish(),
+            },
+        )
+        .collect();
 
     let random_effect_treatment = "each class's own conditional mode differentiated exactly via \
 the implicit function theorem, identically to a non-mixture plan; the discrete class assignment \
@@ -1097,7 +1113,13 @@ fn population_mixture_closure_batched_cached(
                 .collect::<Result<Vec<_>>>()?;
             count_class_passes(results.iter().map(|(_, closure)| closure));
             assemble_population_mixture_closure(
-                model, mixture, population, &names, theta_dim, results,
+                model,
+                mixture,
+                population,
+                &names,
+                theta_dim,
+                policy.execution.reduction(),
+                results,
             )
         })
         .collect())
@@ -1496,7 +1518,7 @@ population_mixture-bearing plan"
         unconverged_subjects,
         damped_subjects,
         weight,
-    } = aggregate_gradient_only(mixture, theta_dim, &parts)?;
+    } = aggregate_gradient_only(mixture, theta_dim, policy.execution.reduction(), &parts)?;
 
     let random_effect_treatment = "each class's own conditional mode differentiated exactly via \
 the ImplicitAdjoint conditional-mode adjoint equation, identically to a non-mixture plan; the \
@@ -1562,22 +1584,19 @@ struct GradientOnlyAggregate {
 fn aggregate_gradient_only(
     mixture: &PopulationMixture,
     theta_dim: usize,
+    order: ReductionOrder,
     subjects: &[GradientOnlySubject<'_>],
 ) -> Result<GradientOnlyAggregate> {
     let num_classes = mixture.classes.len();
-    let mut gradient_values = vec![0.0; theta_dim];
+    let mut gradient_values = Accumulator::vector(order, theta_dim);
     let mut gradient_subjects = Vec::with_capacity(subjects.len());
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
-    let mut weight_gradient_natural = vec![0.0; num_classes];
+    let mut weight_gradient_natural = Accumulator::vector(order, num_classes);
 
     for part in subjects {
-        for (total, value) in gradient_values.iter_mut().zip(part.gradient) {
-            *total += value;
-        }
-        for (total, value) in weight_gradient_natural.iter_mut().zip(part.weight_gradient) {
-            *total += value;
-        }
+        gradient_values.add_slice(part.gradient);
+        weight_gradient_natural.add_slice(part.weight_gradient);
         gradient_subjects.push(SubjectGradientContribution {
             subject: part.subject.clone(),
             values: part.gradient.to_vec(),
@@ -1589,6 +1608,8 @@ fn aggregate_gradient_only(
             damped_subjects.push(part.subject.clone());
         }
     }
+    let (gradient_values, weight_gradient_natural) =
+        (gradient_values.finish(), weight_gradient_natural.finish());
 
     let weight = if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
         let simplex =
@@ -1709,7 +1730,7 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
         unconverged_subjects,
         weight,
         ..
-    } = aggregate_gradient_only(mixture, theta_dim, &parts)?;
+    } = aggregate_gradient_only(mixture, theta_dim, policy.execution.reduction(), &parts)?;
 
     let name = format!("AdaptiveGaussHermiteContinuous ({})", spec.label());
     let gradient = PopulationGradientDecomposition {

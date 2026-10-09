@@ -12,10 +12,15 @@
 //!   closure or a whole fit, on one thread unless `--threads N` is given, so that
 //!   `validation/scripts/execution_attribution.py` can sample the process from outside and sort
 //!   every sample into what it was doing (`--list-workloads` names them);
+//! * `--scaling-now [--lanes L]` repeats the default run's sweep on this tree, per subject and in
+//!   lanes, in the strict and in the relaxed numerical mode, and writes `execution_scaling.json`
+//!   beside the stage-0 baseline (stage 7);
+//! * `--relaxed-fits` fits each of a list of cases in both numerical modes and writes
+//!   `relaxed_fits.json` (stage 7);
 //! * built with `--features memory-benchmark`, it measures peak incremental heap instead.
 //!
 //! Nothing here is a correctness gate except the thread-count bitwise checks, which fail the run.
-//! Regenerate with `just execution-baseline`.
+//! Regenerate with `just execution-baseline`, and the stage-7 runs with `just execution-scaling`.
 
 // The memory build runs only `memory_run`; the timing and sampling helpers are unused there.
 #![cfg_attr(feature = "memory-benchmark", allow(dead_code, unused_imports))]
@@ -590,6 +595,363 @@ fn scaling_run(
     Ok(())
 }
 
+/// The exactly rounded sum of `terms` (Shewchuk's partials, as Python's `math.fsum`): what a sum
+/// of these terms would be with no rounding until the end.
+#[cfg(not(feature = "memory-benchmark"))]
+fn exact_sum(terms: impl Iterator<Item = f64>) -> f64 {
+    let mut partials: Vec<f64> = Vec::new();
+    for mut x in terms {
+        let mut kept = 0;
+        for index in 0..partials.len() {
+            let mut y = partials[index];
+            if x.abs() < y.abs() {
+                std::mem::swap(&mut x, &mut y);
+            }
+            let high = x + y;
+            let low = y - (high - x);
+            if low != 0.0 {
+                partials[kept] = low;
+                kept += 1;
+            }
+            x = high;
+        }
+        partials.truncate(kept);
+        partials.push(x);
+    }
+    let Some(mut high) = partials.pop() else {
+        return 0.0;
+    };
+    let mut low = 0.0;
+    while let Some(y) = partials.pop() {
+        let x = high;
+        high = x + y;
+        low = y - (high - x);
+        if low != 0.0 {
+            break;
+        }
+    }
+    // Round half to even across the partials below the one that stopped the loop.
+    if let Some(&below) = partials.last() {
+        if (low < 0.0 && below < 0.0) || (low > 0.0 && below > 0.0) {
+            let twice = low * 2.0;
+            let next = high + twice;
+            if twice == next - high {
+                high = next;
+            }
+        }
+    }
+    high
+}
+
+/// How many representable numbers apart two values are.
+#[cfg(not(feature = "memory-benchmark"))]
+fn ulps_apart(left: f64, right: f64) -> u64 {
+    let ordered = |value: f64| {
+        let bits = value.to_bits() as i64;
+        if bits < 0 {
+            i64::MIN - bits
+        } else {
+            bits
+        }
+    };
+    ordered(left).abs_diff(ordered(right))
+}
+
+/// A population's objective, gradient and Hessian with the per-subject terms each was summed
+/// from, entry by entry.
+#[cfg(not(feature = "memory-benchmark"))]
+struct SummedResults {
+    /// `(total, terms)` per entry, the objective first, then the gradient, then the Hessian.
+    entries: Vec<(f64, Vec<f64>)>,
+    /// How many of `entries` belong to the objective, the gradient and the Hessian.
+    counts: [usize; 3],
+}
+
+#[cfg(not(feature = "memory-benchmark"))]
+impl SummedResults {
+    fn of(
+        evaluation: &mantra_engine::PopulationEvaluation,
+        gradient: &mantra_information::PopulationGradientDecomposition,
+        hessian: &mantra_information::InformationDecomposition,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let mut entries = vec![(
+            evaluation.objective_value()?,
+            evaluation
+                .subjects
+                .iter()
+                .map(|subject| subject.laplace_nll)
+                .collect(),
+        )];
+        let width = gradient.gradient.values.len();
+        for (entry, total) in gradient.gradient.values.iter().enumerate() {
+            entries.push((
+                *total,
+                gradient
+                    .subjects
+                    .iter()
+                    .map(|subject| subject.values[entry])
+                    .collect(),
+            ));
+        }
+        for row in 0..width {
+            for column in 0..width {
+                entries.push((
+                    hessian.information.values[row][column],
+                    hessian
+                        .subjects
+                        .iter()
+                        .map(|subject| subject.values[row][column])
+                        .collect(),
+                ));
+            }
+        }
+        Ok(Self {
+            entries,
+            counts: [1, width, width * width],
+        })
+    }
+
+    /// One value per quantity (objective, gradient, Hessian): the largest of `measure` over its
+    /// entries.
+    fn largest(&self, measure: impl Fn(usize, &(f64, Vec<f64>)) -> f64) -> Value {
+        let mut start = 0;
+        let mut out = serde_json::Map::new();
+        for (name, count) in ["objective", "gradient", "hessian"].iter().zip(self.counts) {
+            let largest = (start..start + count)
+                .map(|index| measure(index, &self.entries[index]))
+                .fold(0.0, f64::max);
+            out.insert((*name).into(), json!(largest));
+            start += count;
+        }
+        Value::Object(out)
+    }
+
+    /// The largest number of representable values between a total and the exactly rounded sum of
+    /// its terms.
+    fn ulps_from_exact(&self) -> Value {
+        self.largest(|_, (total, terms)| {
+            ulps_apart(*total, exact_sum(terms.iter().copied())) as f64
+        })
+    }
+}
+
+/// The stage-7 measurement (issue #17): the sweep of [`scaling_run`] on this tree, with every
+/// pass per subject and with passes in `lanes` lanes, in the strict numerical mode and in the
+/// relaxed one, beside a freshly calibrated machine ceiling. It writes `execution_scaling.json`
+/// and leaves the stage-0 baseline as it was, so the two can be laid side by side.
+///
+/// Within a numerical mode every thread count and both lane settings must return the same bits,
+/// or the run fails. Between the modes it records how far apart the results are, and how far each
+/// is from the exactly rounded sum of the per-subject terms it was summed from.
+#[cfg(not(feature = "memory-benchmark"))]
+fn scaling_now_run(
+    root: &Path,
+    reports: &Path,
+    cohorts: &[usize],
+    lanes: usize,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use mantra_types::{ExecutionPolicy, NumericalMode};
+
+    let plan = load_plan(
+        root,
+        "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+    );
+    let threads = thread_counts();
+
+    println!("calibrating the machine ceiling ...");
+    let mut ceiling: Vec<Value> = threads
+        .iter()
+        .map(|&count| calibrated_ceiling(count))
+        .collect();
+    let single_shared = ceiling[0]["shared_queue_time_s"].as_f64().expect("a time");
+    for row in &mut ceiling {
+        let count = row["threads"].as_u64().expect("a thread count") as f64;
+        row["speedup"] =
+            json!(count * single_shared / row["shared_queue_time_s"].as_f64().expect("a time"));
+    }
+
+    let mut cohort_reports = Vec::new();
+    for &subjects in cohorts {
+        println!("cohort of {subjects} subjects ...");
+        let population = build_cohort(subjects);
+        let mut sweep = Vec::new();
+        let mut summed = Vec::new();
+        for (mode, mode_name) in [
+            (NumericalMode::Strict, "strict"),
+            (NumericalMode::Relaxed, "relaxed"),
+        ] {
+            let mut reference: Option<(u64, Vec<u64>, Vec<u64>)> = None;
+            let mut results = None;
+            for &count in &threads {
+                for in_lanes in [None, Some(lanes)] {
+                    let policy = RuntimePolicy {
+                        lanes: in_lanes,
+                        execution: ExecutionPolicy {
+                            numerical_mode: mode,
+                        },
+                        ..policy(count)
+                    };
+                    let mut evaluation_samples = Vec::new();
+                    let mut closure_samples = Vec::new();
+                    let mut fingerprint = None;
+                    for _ in 0..REPETITIONS {
+                        let start = Instant::now();
+                        let evaluation = evaluate_population(&plan, &population, &policy)?;
+                        evaluation_samples.push(start.elapsed().as_secs_f64());
+                        let start = Instant::now();
+                        let (gradient, hessian) =
+                            population_laplace_nll_implicit_function_theorem_closure(
+                                &plan,
+                                &population,
+                                &policy,
+                            )?;
+                        closure_samples.push(start.elapsed().as_secs_f64());
+                        let flat: Vec<f64> = hessian
+                            .information
+                            .values
+                            .iter()
+                            .flatten()
+                            .copied()
+                            .collect();
+                        fingerprint = Some((
+                            evaluation.objective_value()?.to_bits(),
+                            bits(&gradient.gradient.values),
+                            bits(&flat),
+                        ));
+                        if results.is_none() {
+                            results = Some(SummedResults::of(&evaluation, &gradient, &hessian)?);
+                        }
+                    }
+                    let fingerprint = fingerprint.expect("at least one repetition");
+                    match &reference {
+                        None => reference = Some(fingerprint),
+                        Some(first) if *first != fingerprint => {
+                            return Err(format!(
+                                "{subjects} subjects, {mode_name}: results at {count} threads,                                  lanes {in_lanes:?}, differ from the first"
+                            )
+                            .into());
+                        }
+                        Some(_) => {}
+                    }
+                    println!(
+                        "  {mode_name:>7}, {count:>2} threads, lanes {in_lanes:?}: evaluation {:.3} s, closure {:.3} s",
+                        median(&evaluation_samples),
+                        median(&closure_samples)
+                    );
+                    sweep.push(json!({
+                        "numerical_mode": mode_name,
+                        "threads": count,
+                        "lanes": in_lanes,
+                        "evaluation_time_s": median(&evaluation_samples),
+                        "evaluation_time_samples_s": evaluation_samples,
+                        "closure_time_s": median(&closure_samples),
+                        "closure_time_samples_s": closure_samples,
+                    }));
+                }
+            }
+            summed.push(results.expect("at least one configuration"));
+        }
+
+        // The two modes at the same parameters: the terms are the same bits, and the sums are not.
+        let (strict, relaxed) = (&summed[0], &summed[1]);
+        for ((_, strict_terms), (_, relaxed_terms)) in strict.entries.iter().zip(&relaxed.entries) {
+            if bits(strict_terms) != bits(relaxed_terms) {
+                return Err(format!(
+                    "{subjects} subjects: a per-subject term differs between the numerical modes"
+                )
+                .into());
+            }
+        }
+        let scales: Vec<f64> = {
+            let mut start = 0;
+            let mut scales = Vec::new();
+            for count in strict.counts {
+                let scale = strict.entries[start..start + count]
+                    .iter()
+                    .fold(0.0_f64, |scale, (total, _)| scale.max(total.abs()));
+                scales.extend(std::iter::repeat_n(scale, count));
+                start += count;
+            }
+            scales
+        };
+        let relaxed_audit = json!({
+            "entries": {
+                "objective": strict.counts[0],
+                "gradient": strict.counts[1],
+                "hessian": strict.counts[2],
+            },
+            "largest_difference_from_strict_relative_to_largest_entry": strict.largest(
+                |index, (total, _)| (total - relaxed.entries[index].0).abs() / scales[index]
+            ),
+            "largest_difference_from_strict_ulps": strict.largest(
+                |index, (total, _)| ulps_apart(*total, relaxed.entries[index].0) as f64
+            ),
+            "entries_with_other_bits": strict
+                .entries
+                .iter()
+                .zip(&relaxed.entries)
+                .filter(|((strict, _), (relaxed, _))| strict.to_bits() != relaxed.to_bits())
+                .count(),
+            "ulps_from_exact_sum": {
+                "strict": strict.ulps_from_exact(),
+                "relaxed": relaxed.ulps_from_exact(),
+            },
+        });
+        println!("  relaxed against strict: {relaxed_audit}");
+
+        // Per-subject evaluation costs, serial, for the scheduling ceiling.
+        let serial = policy(1);
+        let mut costs = Vec::with_capacity(population.subjects.len());
+        for subject in &population.subjects {
+            let start = Instant::now();
+            evaluate_subject(&plan, subject, &serial)?;
+            costs.push(start.elapsed().as_secs_f64());
+        }
+        let total_cost: f64 = costs.iter().sum();
+        let lpt: Vec<Value> = threads
+            .iter()
+            .map(|&count| {
+                json!({
+                    "threads": count,
+                    "speedup_ceiling": total_cost / lpt_makespan(&costs, count),
+                })
+            })
+            .collect();
+        cohort_reports.push(json!({
+            "subjects": subjects,
+            "records": population.total_records,
+            "bitwise_identical_across_threads_and_lanes_within_a_mode": true,
+            "sweep": sweep,
+            "relaxed_against_strict": relaxed_audit,
+            "lpt_ceiling": lpt,
+        }));
+    }
+
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string());
+    let report = json!({
+        "issue": 17,
+        "stage": 7,
+        "description": "The stage-0 thread sweep on this tree, per subject and in lanes, in the strict and the relaxed numerical mode, beside a freshly calibrated machine ceiling.",
+        "head": head,
+        "model": "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+        "seed": SEED,
+        "repetitions": REPETITIONS,
+        "lanes": lanes,
+        "logical_cores": std::thread::available_parallelism().map(|p| p.get()).unwrap_or(0),
+        "calibrated_ceiling": ceiling,
+        "cohorts": cohort_reports,
+    });
+    let out = reports.join("execution_scaling.json");
+    fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
+    println!("wrote {}", out.display());
+    Ok(())
+}
+
 #[cfg(feature = "memory-benchmark")]
 fn memory_run(
     root: &Path,
@@ -626,6 +988,256 @@ fn memory_run(
         "cohorts": rows,
     });
     let out = reports.join("execution_baseline_memory.json");
+    fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
+    println!("wrote {}", out.display());
+    Ok(())
+}
+
+/// Every number in a fitted model, in the order its document writes them.
+#[cfg(not(feature = "memory-benchmark"))]
+fn numbers_of(value: &Value, into: &mut Vec<f64>) {
+    match value {
+        Value::Number(number) => into.extend(number.as_f64()),
+        Value::Array(items) => items.iter().for_each(|item| numbers_of(item, into)),
+        Value::Object(fields) => fields.values().for_each(|field| numbers_of(field, into)),
+        _ => {}
+    }
+}
+
+/// The fit-level audit of the relaxed numerical mode (issue #17, stage 7): each case fitted in
+/// the strict mode and in the relaxed one from the same start, and the relaxed fit repeated at
+/// another thread count. It writes `relaxed_fits.json`.
+///
+/// A relaxed fit must be the same bytes at both thread counts, or the run fails. How far it ends
+/// from the strict fit is recorded and judged by the evidence script, not here.
+#[cfg(not(feature = "memory-benchmark"))]
+fn relaxed_fits_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use mantra_model::MarginalApproximation;
+    use mantra_types::{ExecutionPolicy, NumericalMode};
+
+    let simple = || {
+        (
+            load_plan(root, "validation/basic/fixtures/simple_initial.model.json"),
+            load_population(
+                root,
+                "validation/basic/fixtures/simple_population.events.json",
+            ),
+        )
+    };
+    let positive = || {
+        (
+            load_plan(
+                root,
+                "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+            ),
+            load_population(
+                root,
+                "validation/geometric_uncertainty/fixtures/population.events.json",
+            ),
+        )
+    };
+    let covariate = || {
+        (
+            load_plan(
+                root,
+                "validation/covariates/fixtures/initial_covariate.model.json",
+            ),
+            load_population(
+                root,
+                "validation/covariates/fixtures/population.events.json",
+            ),
+        )
+    };
+    let pooled = |subjects: usize| {
+        (
+            load_plan(
+                root,
+                "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+            ),
+            build_cohort(subjects),
+        )
+    };
+    let mixture = || {
+        (
+            load_plan(
+                root,
+                "validation/population_mixture/fixtures/two_class_recovery.model.json",
+            ),
+            load_population(root, "fixtures/one_compartment_oral.events.json"),
+        )
+    };
+    let laplace = MarginalApproximation::default();
+    let quadrature = MarginalApproximation::from_nodes(3)?;
+    type Case = (
+        &'static str,
+        (ExecutableModelPlan, SegmentedPopulation),
+        OptimizerKind,
+        MarginalApproximation,
+    );
+    let mut cases: Vec<Case> = Vec::new();
+    for optimizer in [
+        OptimizerKind::Rtr,
+        OptimizerKind::Bfgs,
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Rbfgs,
+        OptimizerKind::NaturalGradient,
+        OptimizerKind::Fisher,
+        OptimizerKind::Euclidean,
+        OptimizerKind::JointSimultaneous,
+    ] {
+        cases.push(("one compartment, 8 subjects", simple(), optimizer, laplace));
+    }
+    cases.push((
+        "one compartment, 8 subjects, three quadrature nodes",
+        simple(),
+        OptimizerKind::Rtr,
+        quadrature,
+    ));
+    cases.push((
+        "one compartment, 8 subjects, three quadrature nodes",
+        simple(),
+        OptimizerKind::Bfgs,
+        quadrature,
+    ));
+    for optimizer in [OptimizerKind::Rtr, OptimizerKind::Lbfgs] {
+        cases.push(("no covariate, 48 subjects", positive(), optimizer, laplace));
+        cases.push((
+            "covariate model, 60 subjects",
+            covariate(),
+            optimizer,
+            laplace,
+        ));
+    }
+    cases.push((
+        "two-class mixture, 4 subjects",
+        mixture(),
+        OptimizerKind::Rtr,
+        laplace,
+    ));
+    cases.push((
+        "pooled design, 300 subjects",
+        pooled(300),
+        OptimizerKind::Rtr,
+        laplace,
+    ));
+    cases.push((
+        "pooled design, 1,000 subjects",
+        pooled(1_000),
+        OptimizerKind::Rtr,
+        laplace,
+    ));
+
+    let threads = thread_counts();
+    let (wide, narrow) = (*threads.last().expect("a thread count"), 2);
+    let mut rows = Vec::new();
+    for (name, (plan, population), optimizer, approximation) in cases {
+        let config = FitConfig {
+            max_iterations: 300,
+            marginal_approximation: approximation,
+            ..FitConfig::default()
+        };
+        let fit = |mode: NumericalMode, count: usize| {
+            let policy = RuntimePolicy {
+                execution: ExecutionPolicy {
+                    numerical_mode: mode,
+                },
+                ..policy(count)
+            };
+            let start = Instant::now();
+            let result = fit_with_optimizer(optimizer, &plan, &population, &policy, &config);
+            (result, start.elapsed().as_secs_f64())
+        };
+        let label = format!("{name}, {optimizer:?}");
+        let (strict, strict_time) = fit(NumericalMode::Strict, wide);
+        let (relaxed, relaxed_time) = fit(NumericalMode::Relaxed, wide);
+        let (strict, relaxed) = match (strict, relaxed) {
+            (Ok(strict), Ok(relaxed)) => (strict, relaxed),
+            (strict, relaxed) => {
+                // A fit that ends in an error stays in the table, with the error of each mode.
+                println!("  {label}: a fit did not finish");
+                rows.push(json!({
+                    "case": name,
+                    "subjects": population.subjects.len(),
+                    "optimizer": format!("{optimizer:?}"),
+                    "strict_error": strict.err().map(|error| error.to_string()),
+                    "relaxed_error": relaxed.err().map(|error| error.to_string()),
+                }));
+                continue;
+            }
+        };
+        let written = serde_json::to_value(&relaxed)?;
+        let (again, _) = fit(NumericalMode::Relaxed, narrow);
+        if serde_json::to_value(&again?)? != written {
+            return Err(format!(
+                "{label}: the relaxed fit at {narrow} threads is not the one at {wide}"
+            )
+            .into());
+        }
+        let estimates = |fit: &mantra_fit::FitResult| -> Result<Vec<f64>, serde_json::Error> {
+            let mut numbers = Vec::new();
+            numbers_of(&serde_json::to_value(&fit.model)?, &mut numbers);
+            Ok(numbers)
+        };
+        let (strict_estimates, relaxed_estimates) = (estimates(&strict)?, estimates(&relaxed)?);
+        if strict_estimates.len() != relaxed_estimates.len() {
+            return Err(format!("{label}: the two fitted models are not the same shape").into());
+        }
+        let largest_estimate_difference = strict_estimates
+            .iter()
+            .zip(&relaxed_estimates)
+            .map(|(a, b)| {
+                let scale = a.abs().max(b.abs());
+                if scale > 0.0 {
+                    (a - b).abs() / scale
+                } else {
+                    0.0
+                }
+            })
+            .fold(0.0, f64::max);
+        println!(
+            "  {label}: {} and {} iterations, estimates within {largest_estimate_difference:.2e}",
+            strict.iterations.len(),
+            relaxed.iterations.len()
+        );
+        rows.push(json!({
+            "case": name,
+            "subjects": population.subjects.len(),
+            "optimizer": format!("{optimizer:?}"),
+            "strict": {
+                "converged": strict.converged,
+                "iterations": strict.iterations.len(),
+                "objective": strict.objective,
+                "time_s": strict_time,
+            },
+            "relaxed": {
+                "converged": relaxed.converged,
+                "iterations": relaxed.iterations.len(),
+                "objective": relaxed.objective,
+                "time_s": relaxed_time,
+                "execution": written.get("execution"),
+            },
+            "estimates_compared": strict_estimates.len(),
+            "largest_relative_estimate_difference": largest_estimate_difference,
+            "objective_difference": (strict.objective - relaxed.objective).abs(),
+            "strict_fit_names_no_mode": serde_json::to_value(&strict)?.get("execution").is_none(),
+            "relaxed_fit_identical_at_thread_counts": [narrow, wide],
+        }));
+    }
+
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string());
+    let report = json!({
+        "issue": 17,
+        "stage": 7,
+        "description": "Each case fitted in the strict and in the relaxed numerical mode from the same start, at most 300 iterations, and the relaxed fit repeated at another thread count.",
+        "head": head,
+        "fits": rows,
+    });
+    let out = reports.join("relaxed_fits.json");
     fs::write(&out, serde_json::to_string_pretty(&report)? + "\n")?;
     println!("wrote {}", out.display());
     Ok(())
@@ -907,6 +1519,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let seconds = value_of("--seconds").map_or(Ok(6.0), |text| text.parse::<f64>())?;
             let threads = value_of("--threads").map_or(Ok(1), |text| text.parse::<usize>())?;
             workload_run(&root, name, seconds, threads)
+        } else if arguments
+            .iter()
+            .any(|argument| argument == "--relaxed-fits")
+        {
+            relaxed_fits_run(&root, &reports)
+        } else if arguments.iter().any(|argument| argument == "--scaling-now") {
+            let lanes = value_of("--lanes").map_or(Ok(4), |text| text.parse::<usize>())?;
+            scaling_now_run(&root, &reports, &cohorts, lanes)
         } else {
             scaling_run(&root, &reports, &cohorts)
         }

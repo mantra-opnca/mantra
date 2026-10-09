@@ -66,15 +66,23 @@ pub struct Diagnostic {
 
 /// What the floating-point result of a computation is allowed to depend on (issue #17).
 ///
-/// This is runtime policy: it never enters the model package or its hashes.
+/// This is runtime policy: it never enters the model package or its hashes. Neither mode lets a
+/// result depend on the thread count or on how the work was scheduled.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NumericalMode {
     /// Every reduction is a left fold in canonical index order, with no fused multiply-add and no
-    /// reassociation, so a result is the same bits at every thread count and under every
-    /// scheduling of the work. The only mode there is; `validation/execution` is its evidence.
+    /// reassociation. Two strict results of the same request are the same bits.
     #[default]
     Strict,
+    /// The sums over subjects that make up the population objective and its exact derivatives
+    /// are a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same
+    /// order. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in
+    /// both modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A
+    /// relaxed result is not the bits of the strict one: it agrees with it to a tolerance, which
+    /// `validation/execution` measures and that document states. Opt-in, and named in the result
+    /// of a fit run under it.
+    Relaxed,
 }
 
 /// The order in which per-task results are combined.
@@ -84,6 +92,10 @@ pub enum ReductionOrder {
     /// Tasks are mapped in parallel into an index-ordered list and folded serially from the left.
     #[default]
     OrderedLeftFold,
+    /// The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term
+    /// carried up unchanged: the shape a reduction takes when it is itself run in parallel. The
+    /// shape depends on the number of terms and on nothing else.
+    PairwiseTree,
 }
 
 /// How a result may be computed, as opposed to what is computed (issue #17). The number of
@@ -100,20 +112,26 @@ impl ExecutionPolicy {
         *self == Self::default()
     }
 
+    /// The order in which this policy combines the contributions of a population's units.
+    pub fn reduction(&self) -> ReductionOrder {
+        match self.numerical_mode {
+            NumericalMode::Strict => ReductionOrder::OrderedLeftFold,
+            NumericalMode::Relaxed => ReductionOrder::PairwiseTree,
+        }
+    }
+
     /// What a report records about how its numbers were computed under this policy.
     pub fn provenance(&self) -> ExecutionProvenance {
         ExecutionProvenance {
             numerical_mode: self.numerical_mode,
-            reduction: match self.numerical_mode {
-                NumericalMode::Strict => ReductionOrder::OrderedLeftFold,
-            },
+            reduction: self.reduction(),
         }
     }
 }
 
 /// How a report's numbers were computed: enough to say what they may be compared with bit for
 /// bit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,
-/// whatever thread counts produced them.
+/// whatever thread counts produced them. Reports with different ones agree to a tolerance.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExecutionProvenance {

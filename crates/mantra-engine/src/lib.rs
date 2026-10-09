@@ -8666,10 +8666,10 @@ pub fn evaluate_population_with_predicted_seed(
         let subjects =
             crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)??;
 
-        let mut objective = 0.0;
+        let mut objective = mantra_exec::reduce::Accumulator::scalar(policy.execution.reduction());
         let mut unconverged = 0;
         for value in &subjects {
-            objective += value.laplace_nll;
+            objective.add(&value.laplace_nll);
             if !value.converged {
                 unconverged += 1;
             }
@@ -8684,7 +8684,7 @@ pub fn evaluate_population_with_predicted_seed(
             marginal_approximation: None,
             objective_name: "LaplaceContinuous".into(),
             status,
-            objective: Some(objective),
+            objective: Some(objective.finish()),
             total_subjects,
             evaluated_subjects: subjects.len(),
             failed_subjects: unconverged,
@@ -8706,13 +8706,13 @@ pub fn evaluate_population_with_predicted_seed(
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();
-    let mut objective = 0.0;
+    let mut objective = mantra_exec::reduce::Accumulator::scalar(policy.execution.reduction());
     let mut unconverged = 0;
 
     for res in results {
         match res {
             Ok(eval) => {
-                objective += eval.laplace_nll;
+                objective.add(&eval.laplace_nll);
                 if !eval.converged {
                     unconverged += 1;
                 }
@@ -8757,7 +8757,7 @@ pub fn evaluate_population_with_predicted_seed(
         marginal_approximation: None,
         objective_name: "LaplaceContinuous".into(),
         status,
-        objective: Some(objective),
+        objective: Some(objective.finish()),
         total_subjects,
         evaluated_subjects,
         failed_subjects,
