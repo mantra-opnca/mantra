@@ -491,8 +491,8 @@ The common path integrates by adaptive Simpson refinement over batched trajector
 |---|---:|---:|---:|---:|
 | `pd_response_auc` | 2 | 2.35e-08 | 0.006 s | 0.005 s |
 | `pd_concentration_auc` | 2 | 3.08e-08 | 0.006 s | 0.005 s |
-| `pd_population` | 4 | 2.27e-08 | 0.070 s | 0.033 s |
-| `steady_state_pd_auc` | 2 | 5.06e-08 | 0.044 s | 0.042 s |
+| `pd_population` | 4 | 2.27e-08 | 0.054 s | 0.027 s |
+| `steady_state_pd_auc` | 2 | 5.06e-08 | 0.042 s | 0.040 s |
 
 **What the measurement says.** Single-subject requests are dominated by process start-up, so the output integral is not measurably faster there; the `pd_population_auc` pair (500 keyed draws x 2 subjects x 2 metrics) is where the per-read cost shows. Earlier measurement (single runs) found one structural hot spot instead: every probe read re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401 burn-in cycles on each of a metric's hundreds of reads (5.1 s -> 0.7 s once the metrics scenario was truncated to the analysed cycle, results unchanged). The dense-trace cache is still **not built**: nothing measured needs it, and a cache would be a second, unchecked route to the same trajectory.
 

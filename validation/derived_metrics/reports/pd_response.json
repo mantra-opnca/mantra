@@ -79,8 +79,13 @@
     "solver": {
       "value_only": "bdf",
       "first_order": "bdf",
-      "second_order": "bdf",
-      "higher_order": "bdf"
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
     },
     "numerics": {
       "absolute_tolerance": 1e-8,

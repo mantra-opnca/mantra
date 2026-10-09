@@ -262,7 +262,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              2.4825290434243
+            ]
           },
           {
             "iteration": 1,
@@ -274,7 +277,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              4.470040047559657
+            ]
           },
           {
             "iteration": 2,
@@ -286,7 +292,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.433330550539035
+            ]
           },
           {
             "iteration": 3,
@@ -298,7 +307,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.734030766643783))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.734030766643783))",
+            "trial_natural": [
+              16.323033436308066
+            ]
           },
           {
             "iteration": 4,
@@ -310,7 +322,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.49076319453323247))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.49076319453323247))",
+            "trial_natural": [
+              9.93713613712448
+            ]
           },
           {
             "iteration": 5,
@@ -322,7 +337,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.08624014910812638))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.08624014910812638))",
+            "trial_natural": [
+              8.785582637509052
+            ]
           },
           {
             "iteration": 6,
@@ -334,7 +352,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.519987459903481
+            ]
           },
           {
             "iteration": 7,
@@ -346,7 +367,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.05414294482902271))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.05414294482902271))",
+            "trial_natural": [
+              8.694211704916992
+            ]
           },
           {
             "iteration": 8,
@@ -358,7 +382,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.008120151580079504))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.008120151580079504))",
+            "trial_natural": [
+              8.56319887579077
+            ]
           },
           {
             "iteration": 9,
@@ -370,7 +397,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.530768910751739
+            ]
           },
           {
             "iteration": 10,
@@ -382,7 +412,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.004307713696487525))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.004307713696487525))",
+            "trial_natural": [
+              8.552346030108511
+            ]
           },
           {
             "iteration": 11,
@@ -394,7 +427,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.53615785280728
+            ]
           },
           {
             "iteration": 12,
@@ -406,7 +442,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.002408408671590756))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.002408408671590756))",
+            "trial_natural": [
+              8.546939289076096
+            ]
           },
           {
             "iteration": 13,
@@ -418,7 +457,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.538851879047469
+            ]
           },
           {
             "iteration": 14,
@@ -430,7 +472,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.0014604777085267528))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.0014604777085267528))",
+            "trial_natural": [
+              8.54424081928493
+            ]
           },
           {
             "iteration": 15,
@@ -442,7 +487,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-4.057181965810841e-5))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-4.057181965810841e-5))",
+            "trial_natural": [
+              8.540198781102077
+            ]
           },
           {
             "iteration": 16,
@@ -454,7 +502,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.539188583752463
+            ]
           },
           {
             "iteration": 17,
@@ -466,7 +517,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.539862007033346
+            ]
           },
           {
             "iteration": 18,
@@ -478,7 +532,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.000395414250788928))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.000395414250788928))",
+            "trial_natural": [
+              8.541208909073777
+            ]
           },
           {
             "iteration": 19,
@@ -490,7 +547,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-4.054745293213813e-5))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-4.054745293213813e-5))",
+            "trial_natural": [
+              8.540198711737455
+            ]
           },
           {
             "iteration": 20,
@@ -502,7 +562,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.539946181909064
+            ]
           },
           {
             "iteration": 21,
@@ -514,7 +577,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0976590228750638e-5))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0976590228750638e-5))",
+            "trial_natural": [
+              8.540114532527353
+            ]
           },
           {
             "iteration": 22,
@@ -526,7 +592,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.539988269238565
+            ]
           },
           {
             "iteration": 23,
@@ -538,7 +607,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540072444114276
+            ]
           },
           {
             "iteration": 24,
@@ -550,7 +622,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-5.5330562300781594e-5))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-5.5330562300781594e-5))",
+            "trial_natural": [
+              8.540240794732533
+            ]
           },
           {
             "iteration": 25,
@@ -562,7 +637,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0976209583457575e-5))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0976209583457575e-5))",
+            "trial_natural": [
+              8.54011453144377
+            ]
           },
           {
             "iteration": 26,
@@ -574,7 +652,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540082965926334
+            ]
           },
           {
             "iteration": 27,
@@ -586,7 +667,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.28003493755125e-6))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.28003493755125e-6))",
+            "trial_natural": [
+              8.540104009563999
+            ]
           },
           {
             "iteration": 28,
@@ -598,7 +682,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.7358032953218583e-6))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.7358032953218583e-6))",
+            "trial_natural": [
+              8.540088226830672
+            ]
           },
           {
             "iteration": 29,
@@ -610,7 +697,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.49747056205274e-7))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.49747056205274e-7))",
+            "trial_natural": [
+              8.540084281152101
+            ]
           },
           {
             "iteration": 30,
@@ -622,7 +712,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2331013422037813e-9))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2331013422037813e-9))",
+            "trial_natural": [
+              8.540083294732755
+            ]
           },
           {
             "iteration": 31,
@@ -634,7 +727,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.54008304812794
+            ]
           },
           {
             "iteration": 32,
@@ -646,7 +742,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083212531151
+            ]
           },
           {
             "iteration": 33,
@@ -658,7 +757,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-8.986158483992313e-8))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-8.986158483992313e-8))",
+            "trial_natural": [
+              8.540083541337573
+            ]
           },
           {
             "iteration": 34,
@@ -670,7 +772,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2331013422037813e-9))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2331013422037813e-9))",
+            "trial_natural": [
+              8.540083294732755
+            ]
           },
           {
             "iteration": 35,
@@ -682,7 +787,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083233081546
+            ]
           },
           {
             "iteration": 36,
@@ -694,7 +802,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.54008327418235
+            ]
           },
           {
             "iteration": 37,
@@ -706,7 +817,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.48902214394775e-8))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.48902214394775e-8))",
+            "trial_natural": [
+              8.540083356383956
+            ]
           },
           {
             "iteration": 38,
@@ -718,7 +832,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2330982335793124e-9))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2330982335793124e-9))",
+            "trial_natural": [
+              8.540083294732748
+            ]
           },
           {
             "iteration": 39,
@@ -730,7 +847,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083279319948
+            ]
           },
           {
             "iteration": 40,
@@ -742,7 +862,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.4283392246738913e-9))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.4283392246738913e-9))",
+            "trial_natural": [
+              8.540083289595149
+            ]
           },
           {
             "iteration": 41,
@@ -754,7 +877,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.54008328188875
+            ]
           },
           {
             "iteration": 42,
@@ -766,7 +892,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-5.259588320427611e-10))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-5.259588320427611e-10))",
+            "trial_natural": [
+              8.540083287026349
+            ]
           },
           {
             "iteration": 43,
@@ -778,7 +907,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083283173152
+            ]
           },
           {
             "iteration": 44,
@@ -790,7 +922,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.476996799482549e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.476996799482549e-11))",
+            "trial_natural": [
+              8.540083285741952
+            ]
           },
           {
             "iteration": 45,
@@ -802,7 +937,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083283815353
+            ]
           },
           {
             "iteration": 46,
@@ -814,7 +952,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083285099753
+            ]
           },
           {
             "iteration": 47,
@@ -826,7 +967,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.515561506465929e-10))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.515561506465929e-10))",
+            "trial_natural": [
+              8.540083287668555
+            ]
           },
           {
             "iteration": 48,
@@ -838,7 +982,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.476996799482549e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.476996799482549e-11))",
+            "trial_natural": [
+              8.540083285741952
+            ]
           },
           {
             "iteration": 49,
@@ -850,7 +997,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083285260307
+            ]
           },
           {
             "iteration": 50,
@@ -862,7 +1012,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.837330287912664e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.837330287912664e-11))",
+            "trial_natural": [
+              8.540083285581408
+            ]
           },
           {
             "iteration": 51,
@@ -874,7 +1027,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.54008328534058
+            ]
           },
           {
             "iteration": 52,
@@ -886,7 +1042,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083285501135
+            ]
           },
           {
             "iteration": 53,
@@ -898,7 +1057,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0297274144477342e-10))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0297274144477342e-10))",
+            "trial_natural": [
+              8.540083285822234
+            ]
           },
           {
             "iteration": 54,
@@ -910,7 +1072,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.837330287912664e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.837330287912664e-11))",
+            "trial_natural": [
+              8.540083285581408
+            ]
           },
           {
             "iteration": 55,
@@ -922,7 +1087,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.5400832855212
+            ]
           },
           {
             "iteration": 56,
@@ -934,7 +1102,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.1324274851176597e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.1324274851176597e-11))",
+            "trial_natural": [
+              8.540083285561339
+            ]
           },
           {
             "iteration": 57,
@@ -946,7 +1117,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))",
+            "trial_natural": [
+              8.540083285531233
+            ]
           },
           {
             "iteration": 58,
@@ -958,7 +1132,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.54008328552371
+            ]
           },
           {
             "iteration": 59,
@@ -970,7 +1147,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              8.540083285528725
+            ]
           },
           {
             "iteration": 60,
@@ -982,7 +1162,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.3919533848347783e-12))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.3919533848347783e-12))",
+            "trial_natural": [
+              8.54008328553876
+            ]
           },
           {
             "iteration": 61,
@@ -994,7 +1177,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))",
+            "trial_natural": [
+              8.540083285531233
+            ]
           },
           {
             "iteration": 62,
@@ -1006,7 +1192,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.396660564978447e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.396660564978447e-11))",
+            "trial_natural": [
+              8.540083285568864
+            ]
           },
           {
             "iteration": 63,
@@ -1018,7 +1207,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.3919533848347783e-12))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.3919533848347783e-12))",
+            "trial_natural": [
+              8.54008328553876
+            ]
           },
           {
             "iteration": 64,
@@ -1030,7 +1222,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))",
+            "trial_natural": [
+              8.540083285531233
+            ]
           },
           {
             "iteration": 65,
@@ -1042,7 +1237,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.1266321209291164e-10))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.1266321209291164e-10))",
+            "trial_natural": [
+              8.540083285849823
+            ]
           },
           {
             "iteration": 66,
@@ -1054,7 +1252,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.8065105794894407e-11))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.8065105794894407e-11))",
+            "trial_natural": [
+              8.540083285608999
+            ]
           },
           {
             "iteration": 67,
@@ -1066,7 +1267,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-6.915801264995025e-12))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-6.915801264995025e-12))",
+            "trial_natural": [
+              8.540083285548791
+            ]
           },
           {
             "iteration": 68,
@@ -1078,7 +1282,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.6284751325201796e-12))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.6284751325201796e-12))",
+            "trial_natural": [
+              8.54008328553374
+            ]
           },
           {
             "iteration": 69,
@@ -1090,7 +1297,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.0819791163594346e-13))"
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.0819791163594346e-13))",
+            "trial_natural": [
+              8.540083285529983
+            ]
           }
         ]
       }

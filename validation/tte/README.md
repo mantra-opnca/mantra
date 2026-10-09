@@ -132,7 +132,7 @@ Each row is a survival family driven by the structural prediction `dose / V` (ev
 | `weibull_ph` | 6.5e-16 | 0 | 2.2e-16 | 0.0078 | 0.0308 | 0.812 | 0.194 / 0.188 | +0.89 | 0 |
 | `gompertz` | 6.1e-16 | 1.1e-16 | 1.1e-16 | 0.0078 | 0.0308 | 0.806 | 0.199 / 0.194 | +0.70 | 0 |
 | `log_logistic` | 1.2e-15 | 2.2e-16 | 1.3e-15 | 0.0100 | 0.0308 | 0.827 | 0.179 / 0.173 | +1.02 | 0 |
-| `lognormal` | 1.3e-14 | 2.3e-15 | 4.4e-16 | 0.0082 | 0.0308 | 0.841 | 0.162 / 0.159 | +0.48 | 1.1e-16 |
+| `lognormal` | 1.4e-15 | 3.3e-16 | 4.4e-16 | 0.0082 | 0.0308 | 0.841 | 0.162 / 0.159 | +0.48 | 1.1e-16 |
 
 ### Parameter recovery through the production optimizer
 

@@ -287,7 +287,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4743944748498672 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4743944748498672 > 0.4573272633448826)",
+            "trial_natural": [
+              18.650608837704816
+            ]
           },
           {
             "iteration": 1,
@@ -299,7 +302,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              15.506033423603851
+            ]
           },
           {
             "iteration": 2,
@@ -311,7 +317,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              17.333949185012123
+            ]
           },
           {
             "iteration": 3,
@@ -323,7 +332,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.5511944598126887 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.5511944598126887 > 0.4573272633448826)",
+            "trial_natural": [
+              21.20106366414652
+            ]
           },
           {
             "iteration": 4,
@@ -335,7 +347,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4625133274171254 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4625133274171254 > 0.4573272633448826)",
+            "trial_natural": [
+              18.20686524491748
+            ]
           },
           {
             "iteration": 5,
@@ -347,7 +362,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              17.546759234802884
+            ]
           },
           {
             "iteration": 6,
@@ -359,7 +377,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              17.97582882785678
+            ]
           },
           {
             "iteration": 7,
@@ -371,7 +392,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4798553720707142 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4798553720707142 > 0.4573272633448826)",
+            "trial_natural": [
+              18.84725322242343
+            ]
           },
           {
             "iteration": 8,
@@ -383,7 +407,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4620373728843732 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4620373728843732 > 0.4573272633448826)",
+            "trial_natural": [
+              18.188548553866035
+            ]
           },
           {
             "iteration": 9,
@@ -395,7 +422,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4579367213620744 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4579367213620744 > 0.4573272633448826)",
+            "trial_natural": [
+              18.0286936785004
+            ]
           },
           {
             "iteration": 10,
@@ -407,7 +437,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              17.989025439639832
+            ]
           },
           {
             "iteration": 11,
@@ -419,7 +452,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4576009190530037 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4576009190530037 > 0.4573272633448826)",
+            "trial_natural": [
+              18.015431695032873
+            ]
           },
           {
             "iteration": 12,
@@ -431,7 +467,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              17.995622112197317
+            ]
           },
           {
             "iteration": 13,
@@ -443,7 +482,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45743373202963566 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45743373202963566 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00881871375583
+            ]
           },
           {
             "iteration": 14,
@@ -455,7 +497,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              17.998920040877366
+            ]
           },
           {
             "iteration": 15,
@@ -467,7 +512,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573503165029652 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573503165029652 > 0.4573272633448826)",
+            "trial_natural": [
+              18.005516712159086
+            ]
           },
           {
             "iteration": 16,
@@ -479,7 +527,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.000568903409352
+            ]
           },
           {
             "iteration": 17,
@@ -491,7 +542,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.003866831930072
+            ]
           },
           {
             "iteration": 18,
@@ -503,7 +557,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4574752989045033 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4574752989045033 > 0.4573272633448826)",
+            "trial_natural": [
+              18.010463502574694
+            ]
           },
           {
             "iteration": 19,
@@ -515,7 +572,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45735029079941686 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45735029079941686 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00551569442225
+            ]
           },
           {
             "iteration": 20,
@@ -527,7 +587,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.004279028482827
+            ]
           },
           {
             "iteration": 21,
@@ -539,7 +602,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733987926138325 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733987926138325 > 0.4573272633448826)",
+            "trial_natural": [
+              18.005103434300793
+            ]
           },
           {
             "iteration": 22,
@@ -551,7 +617,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00448512517002
+            ]
           },
           {
             "iteration": 23,
@@ -563,7 +632,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733467418544954 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733467418544954 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004897321722467
+            ]
           },
           {
             "iteration": 24,
@@ -575,7 +647,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00458817311634
+            ]
           },
           {
             "iteration": 25,
@@ -587,7 +662,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733207182073676 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733207182073676 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00479426980349
+            ]
           },
           {
             "iteration": 26,
@@ -599,7 +677,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732816848019053 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732816848019053 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004639696990182
+            ]
           },
           {
             "iteration": 27,
@@ -611,7 +692,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.004601054066175
+            ]
           },
           {
             "iteration": 28,
@@ -623,7 +707,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732784320748077 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732784320748077 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00462681597827
+            ]
           },
           {
             "iteration": 29,
@@ -635,7 +722,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732735530164287 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732735530164287 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004607494539542
+            ]
           },
           {
             "iteration": 30,
@@ -647,7 +737,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.004602664184226
+            ]
           },
           {
             "iteration": 31,
@@ -659,7 +752,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573273146429116 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573273146429116 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460588442052
+            ]
           },
           {
             "iteration": 32,
@@ -671,7 +767,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00460346924323
+            ]
           },
           {
             "iteration": 33,
@@ -683,7 +782,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732729431355656 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732729431355656 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004605079361276
+            ]
           },
           {
             "iteration": 34,
@@ -695,7 +797,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272638195367 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272638195367 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603871772726
+            ]
           },
           {
             "iteration": 35,
@@ -707,7 +812,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.0046035698756
+            ]
           },
           {
             "iteration": 36,
@@ -719,7 +827,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.004603771140346
+            ]
           },
           {
             "iteration": 37,
@@ -731,7 +842,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732727144304064 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732727144304064 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004604173669843
+            ]
           },
           {
             "iteration": 38,
@@ -743,7 +857,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953664 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953664 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603871772723
+            ]
           },
           {
             "iteration": 39,
@@ -755,7 +872,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00460379629844
+            ]
           },
           {
             "iteration": 40,
@@ -767,7 +887,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00460384661463
+            ]
           },
           {
             "iteration": 41,
@@ -779,7 +902,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272657254125 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272657254125 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603947247
+            ]
           },
           {
             "iteration": 42,
@@ -791,7 +917,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953664 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953664 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603871772723
+            ]
           },
           {
             "iteration": 43,
@@ -803,7 +932,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00460385290415
+            ]
           },
           {
             "iteration": 44,
@@ -815,7 +947,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726366071363 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726366071363 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603865483197
+            ]
           },
           {
             "iteration": 45,
@@ -827,7 +962,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263422479 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263422479 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385604891
+            ]
           },
           {
             "iteration": 46,
@@ -839,7 +977,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726336292046 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726336292046 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385369034
+            ]
           },
           {
             "iteration": 47,
@@ -851,7 +992,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334803087 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334803087 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603853100697
+            ]
           },
           {
             "iteration": 48,
@@ -863,7 +1007,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.004603852953288
+            ]
           },
           {
             "iteration": 49,
@@ -875,7 +1022,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633467901 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633467901 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603853051567
+            ]
           },
           {
             "iteration": 50,
@@ -887,7 +1037,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263344929 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263344929 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385297786
+            ]
           },
           {
             "iteration": 51,
@@ -899,7 +1052,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.00460385295943
+            ]
           },
           {
             "iteration": 52,
@@ -911,7 +1067,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              18.004603852971712
+            ]
           },
           {
             "iteration": 53,
@@ -923,7 +1082,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539403 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539403 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385299628
+            ]
           },
           {
             "iteration": 54,
@@ -935,7 +1097,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449286 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449286 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385297785
+            ]
           },
           {
             "iteration": 55,
@@ -947,7 +1112,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633472553 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633472553 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603853069987
+            ]
           },
           {
             "iteration": 56,
@@ -959,7 +1127,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539403 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539403 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385299628
+            ]
           },
           {
             "iteration": 57,
@@ -971,7 +1142,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449286 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449286 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385297785
+            ]
           },
           {
             "iteration": 58,
@@ -983,7 +1157,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633646265 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633646265 > 0.4573272633448826)",
+            "trial_natural": [
+              18.0046038537579
+            ]
           },
           {
             "iteration": 59,
@@ -995,7 +1172,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633497367 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633497367 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603853168256
+            ]
           },
           {
             "iteration": 60,
@@ -1007,7 +1187,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633460142 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633460142 > 0.4573272633448826)",
+            "trial_natural": [
+              18.004603853020846
+            ]
           },
           {
             "iteration": 61,
@@ -1019,7 +1202,10 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334508367 > 0.4573272633448826)"
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334508367 > 0.4573272633448826)",
+            "trial_natural": [
+              18.00460385298399
+            ]
           }
         ]
       }

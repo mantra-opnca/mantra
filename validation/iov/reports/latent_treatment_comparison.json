@@ -17,7 +17,7 @@
             "laplace_nll": -0.8724584691288846,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 243.959
+            "wall_time_us": 332.04200000000003
           },
           {
             "converged": true,
@@ -28,7 +28,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 98.20899999999999
+            "wall_time_us": 50.958000000000006
           },
           {
             "converged": true,
@@ -46,7 +46,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 90.916
+            "wall_time_us": 48.625
           },
           {
             "converged": true,
@@ -57,7 +57,7 @@
             "max_dropped_carry_over_sensitivity": 35.47902026111706,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 125.833
+            "wall_time_us": 116.625
           },
           {
             "carrier": "joint_laplace",
@@ -73,7 +73,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 196.25
+            "wall_time_us": 138.583
           },
           {
             "converged": true,
@@ -84,7 +84,7 @@
             "laplace_nll": -1.0055547644834886,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 341.33299999999997
+            "wall_time_us": 169.25
           },
           {
             "converged": true,
@@ -95,7 +95,7 @@
             "laplace_nll": -0.9133088359687991,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 497.5
+            "wall_time_us": 199.875
           }
         ]
       },
@@ -115,7 +115,7 @@
             "laplace_nll": -1.1527966582124045,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 92.333
+            "wall_time_us": 53.041999999999994
           },
           {
             "converged": true,
@@ -126,7 +126,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 56.416000000000004
+            "wall_time_us": 24.125
           },
           {
             "converged": true,
@@ -144,7 +144,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 70.041
+            "wall_time_us": 29.958
           },
           {
             "converged": true,
@@ -155,7 +155,7 @@
             "max_dropped_carry_over_sensitivity": 30.141104586577665,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 68.333
+            "wall_time_us": 42.958
           },
           {
             "carrier": "joint_laplace",
@@ -171,7 +171,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 156.167
+            "wall_time_us": 75.834
           },
           {
             "converged": true,
@@ -182,7 +182,7 @@
             "laplace_nll": -1.54014630226723,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 430.667
+            "wall_time_us": 206.666
           },
           {
             "converged": true,
@@ -193,7 +193,7 @@
             "laplace_nll": -1.1973092574265445,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 351.20799999999997
+            "wall_time_us": 150.916
           }
         ]
       },
@@ -213,7 +213,7 @@
             "laplace_nll": -1.0071963557611583,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 121.08300000000001
+            "wall_time_us": 68.5
           },
           {
             "converged": true,
@@ -224,7 +224,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 97.375
+            "wall_time_us": 40.125
           },
           {
             "converged": true,
@@ -242,7 +242,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 111.666
+            "wall_time_us": 44.916999999999994
           },
           {
             "converged": true,
@@ -253,7 +253,7 @@
             "max_dropped_carry_over_sensitivity": 23.878715739279535,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 78.792
+            "wall_time_us": 47.209
           },
           {
             "carrier": "joint_laplace",
@@ -269,7 +269,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 206.291
+            "wall_time_us": 104.0
           },
           {
             "converged": true,
@@ -280,7 +280,7 @@
             "laplace_nll": -1.3777037607941205,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 760.417
+            "wall_time_us": 351.291
           },
           {
             "converged": true,
@@ -291,7 +291,7 @@
             "laplace_nll": -1.0303082869269462,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 386.375
+            "wall_time_us": 170.667
           }
         ]
       },
@@ -311,7 +311,7 @@
             "laplace_nll": -0.503479739386695,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 195.209
+            "wall_time_us": 92.792
           },
           {
             "converged": true,
@@ -322,7 +322,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 143.292
+            "wall_time_us": 63.0
           },
           {
             "converged": true,
@@ -340,7 +340,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 156.542
+            "wall_time_us": 67.708
           },
           {
             "converged": true,
@@ -351,7 +351,7 @@
             "max_dropped_carry_over_sensitivity": 12.367185535049767,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 90.625
+            "wall_time_us": 53.167
           },
           {
             "carrier": "joint_laplace",
@@ -367,7 +367,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 263.166
+            "wall_time_us": 126.0
           },
           {
             "converged": true,
@@ -378,7 +378,7 @@
             "laplace_nll": -0.6728109958155117,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 707.875
+            "wall_time_us": 362.0
           },
           {
             "converged": true,
@@ -389,7 +389,7 @@
             "laplace_nll": -0.41636367342762304,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 423.125
+            "wall_time_us": 193.584
           }
         ]
       },
@@ -409,7 +409,7 @@
             "laplace_nll": -0.23860095321376917,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 118.083
+            "wall_time_us": 72.125
           },
           {
             "converged": true,
@@ -420,7 +420,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 90.542
+            "wall_time_us": 43.083
           },
           {
             "converged": true,
@@ -440,7 +440,7 @@
             ],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 110.709
+            "wall_time_us": 54.125
           },
           {
             "converged": true,
@@ -451,7 +451,7 @@
             "max_dropped_carry_over_sensitivity": 5.147466159004248,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 88.959
+            "wall_time_us": 52.833
           },
           {
             "carrier": "joint_laplace",
@@ -467,7 +467,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 204.875
+            "wall_time_us": 100.125
           },
           {
             "converged": true,
@@ -478,7 +478,7 @@
             "laplace_nll": -0.5144646357545328,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 350.54200000000003
+            "wall_time_us": 185.334
           },
           {
             "converged": false,
@@ -489,7 +489,7 @@
             "laplace_nll": 0.04057655476495281,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 81762.875
+            "wall_time_us": 39573.958
           }
         ]
       },
@@ -509,7 +509,7 @@
             "laplace_nll": 0.21267427741781608,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 96.25
+            "wall_time_us": 60.25
           },
           {
             "converged": true,
@@ -520,7 +520,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 73.166
+            "wall_time_us": 33.25
           },
           {
             "converged": true,
@@ -540,7 +540,7 @@
             ],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 105.708
+            "wall_time_us": 52.916
           },
           {
             "converged": true,
@@ -551,7 +551,7 @@
             "max_dropped_carry_over_sensitivity": 0.7236059343571494,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 82.834
+            "wall_time_us": 47.75
           },
           {
             "carrier": "joint_laplace",
@@ -569,7 +569,7 @@
               1
             ],
             "strategy": "composed",
-            "wall_time_us": 195.208
+            "wall_time_us": 98.5
           },
           {
             "converged": true,
@@ -580,7 +580,7 @@
             "laplace_nll": -0.48119072675219043,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 271.0
+            "wall_time_us": 137.125
           },
           {
             "converged": true,
@@ -591,7 +591,7 @@
             "laplace_nll": 0.28852479397025865,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 58694.0
+            "wall_time_us": 26840.834000000003
           }
         ]
       }
@@ -612,7 +612,7 @@
             "laplace_nll": -0.8139059397637487,
             "searched_width": 2,
             "strategy": "joint_laplace",
-            "wall_time_us": 19.458
+            "wall_time_us": 11.333
           },
           {
             "converged": true,
@@ -623,7 +623,7 @@
             "marginalized_groups": [],
             "searched_width": 2,
             "strategy": "structural_marginalization",
-            "wall_time_us": 19.291
+            "wall_time_us": 11.042
           },
           {
             "converged": true,
@@ -640,7 +640,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 23.666999999999998
+            "wall_time_us": 13.209
           },
           {
             "converged": true,
@@ -651,7 +651,7 @@
             "max_dropped_carry_over_sensitivity": 0.0,
             "searched_width": 2,
             "strategy": "block_elimination",
-            "wall_time_us": 25.791999999999998
+            "wall_time_us": 14.625
           },
           {
             "carrier": "block_elimination",
@@ -667,7 +667,7 @@
             "searched_width": 2,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 30.540999999999997
+            "wall_time_us": 17.375
           },
           {
             "converged": true,
@@ -678,7 +678,7 @@
             "laplace_nll": -0.7465518125603614,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 87.41600000000001
+            "wall_time_us": 51.208999999999996
           },
           {
             "converged": true,
@@ -689,7 +689,7 @@
             "laplace_nll": -0.8418429004610068,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 96.041
+            "wall_time_us": 55.292
           }
         ]
       },
@@ -704,7 +704,7 @@
             "laplace_nll": -1.0039202137216026,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 59.791
+            "wall_time_us": 25.958000000000002
           },
           {
             "converged": true,
@@ -715,7 +715,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 59.625
+            "wall_time_us": 26.083000000000002
           },
           {
             "converged": true,
@@ -733,7 +733,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 71.083
+            "wall_time_us": 30.25
           },
           {
             "converged": true,
@@ -744,7 +744,7 @@
             "max_dropped_carry_over_sensitivity": 3.855810792617948,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 74.375
+            "wall_time_us": 36.375
           },
           {
             "carrier": "joint_laplace",
@@ -760,7 +760,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 157.833
+            "wall_time_us": 72.083
           },
           {
             "converged": true,
@@ -771,7 +771,7 @@
             "laplace_nll": -1.1655626915610169,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 347.45799999999997
+            "wall_time_us": 168.20800000000003
           },
           {
             "converged": true,
@@ -782,7 +782,7 @@
             "laplace_nll": -1.0364903229648659,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 278.25
+            "wall_time_us": 125.70800000000001
           }
         ]
       },
@@ -797,7 +797,7 @@
             "laplace_nll": -2.4751476087319357,
             "searched_width": 5,
             "strategy": "joint_laplace",
-            "wall_time_us": 224.791
+            "wall_time_us": 74.83399999999999
           },
           {
             "converged": true,
@@ -808,7 +808,7 @@
             "marginalized_groups": [],
             "searched_width": 5,
             "strategy": "structural_marginalization",
-            "wall_time_us": 196.167
+            "wall_time_us": 75.333
           },
           {
             "converged": true,
@@ -828,7 +828,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 227.292
+            "wall_time_us": 86.083
           },
           {
             "converged": true,
@@ -839,7 +839,7 @@
             "max_dropped_carry_over_sensitivity": 5.490011340607075,
             "searched_width": 5,
             "strategy": "block_elimination",
-            "wall_time_us": 202.166
+            "wall_time_us": 95.834
           },
           {
             "carrier": "joint_laplace",
@@ -855,7 +855,7 @@
             "searched_width": 5,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 450.75
+            "wall_time_us": 193.792
           },
           {
             "converged": true,
@@ -866,7 +866,7 @@
             "laplace_nll": -2.962218959234848,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 660.292
+            "wall_time_us": 280.25
           },
           {
             "converged": true,
@@ -877,7 +877,7 @@
             "laplace_nll": -2.5858725957639166,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 710.917
+            "wall_time_us": 279.20799999999997
           }
         ]
       },
@@ -892,7 +892,7 @@
             "laplace_nll": -5.242860729555817,
             "searched_width": 9,
             "strategy": "joint_laplace",
-            "wall_time_us": 603.5
+            "wall_time_us": 213.5
           },
           {
             "converged": true,
@@ -903,7 +903,7 @@
             "marginalized_groups": [],
             "searched_width": 9,
             "strategy": "structural_marginalization",
-            "wall_time_us": 600.7919999999999
+            "wall_time_us": 214.083
           },
           {
             "converged": true,
@@ -927,7 +927,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 695.375
+            "wall_time_us": 244.084
           },
           {
             "converged": true,
@@ -938,7 +938,7 @@
             "max_dropped_carry_over_sensitivity": 5.489378753666411,
             "searched_width": 9,
             "strategy": "block_elimination",
-            "wall_time_us": 405.208
+            "wall_time_us": 186.792
           },
           {
             "carrier": "joint_laplace",
@@ -954,7 +954,7 @@
             "searched_width": 9,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 1142.791
+            "wall_time_us": 439.292
           },
           {
             "converged": true,
@@ -965,7 +965,7 @@
             "laplace_nll": -6.9055260315367235,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 2379.5
+            "wall_time_us": 1048.167
           },
           {
             "converged": true,
@@ -976,7 +976,7 @@
             "laplace_nll": -5.463033878461671,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 2103.75
+            "wall_time_us": 816.25
           }
         ]
       },
@@ -991,7 +991,7 @@
             "laplace_nll": -10.63914259765176,
             "searched_width": 17,
             "strategy": "joint_laplace",
-            "wall_time_us": 2974.0
+            "wall_time_us": 777.916
           },
           {
             "converged": true,
@@ -1002,7 +1002,7 @@
             "marginalized_groups": [],
             "searched_width": 17,
             "strategy": "structural_marginalization",
-            "wall_time_us": 2913.209
+            "wall_time_us": 735.958
           },
           {
             "converged": true,
@@ -1034,7 +1034,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 3267.2920000000004
+            "wall_time_us": 837.208
           },
           {
             "converged": true,
@@ -1045,7 +1045,7 @@
             "max_dropped_carry_over_sensitivity": 5.511980978888655,
             "searched_width": 17,
             "strategy": "block_elimination",
-            "wall_time_us": 807.5
+            "wall_time_us": 353.5
           },
           {
             "carrier": "joint_laplace",
@@ -1061,7 +1061,7 @@
             "searched_width": 17,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 4143.75
+            "wall_time_us": 1234.209
           },
           {
             "converged": true,
@@ -1072,7 +1072,7 @@
             "laplace_nll": -14.927183773329253,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 7892.208
+            "wall_time_us": 3118.833
           },
           {
             "converged": true,
@@ -1083,7 +1083,7 @@
             "laplace_nll": -11.066922610280685,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 9505.791
+            "wall_time_us": 2785.708
           }
         ]
       }
@@ -1120,7 +1120,7 @@
             "laplace_nll": 3.1174856780024864,
             "searched_width": 4,
             "strategy": "joint_laplace",
-            "wall_time_us": 258.417
+            "wall_time_us": 146.666
           },
           {
             "converged": true,
@@ -1131,7 +1131,7 @@
             "marginalized_groups": [],
             "searched_width": 4,
             "strategy": "structural_marginalization",
-            "wall_time_us": 233.375
+            "wall_time_us": 86.25
           },
           {
             "converged": true,
@@ -1150,7 +1150,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 258.583
+            "wall_time_us": 95.333
           },
           {
             "converged": true,
@@ -1161,7 +1161,7 @@
             "max_dropped_carry_over_sensitivity": 27.79600020948307,
             "searched_width": 4,
             "strategy": "block_elimination",
-            "wall_time_us": 268.084
+            "wall_time_us": 131.25
           },
           {
             "carrier": "joint_laplace",
@@ -1177,7 +1177,7 @@
             "searched_width": 4,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 544.5
+            "wall_time_us": 224.125
           },
           {
             "converged": true,
@@ -1188,7 +1188,7 @@
             "laplace_nll": 2.1359005035812304,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 536.708
+            "wall_time_us": 237.916
           },
           {
             "converged": true,
@@ -1199,7 +1199,7 @@
             "laplace_nll": 3.0363553627604456,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 628.9159999999999
+            "wall_time_us": 248.375
           }
         ]
       },
@@ -1216,7 +1216,7 @@
             "laplace_nll": 1.963560117121001,
             "searched_width": 4,
             "strategy": "joint_laplace",
-            "wall_time_us": 210.58399999999997
+            "wall_time_us": 81.375
           },
           {
             "converged": true,
@@ -1227,7 +1227,7 @@
             "marginalized_groups": [],
             "searched_width": 4,
             "strategy": "structural_marginalization",
-            "wall_time_us": 208.291
+            "wall_time_us": 75.875
           },
           {
             "converged": true,
@@ -1246,7 +1246,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 233.0
+            "wall_time_us": 83.958
           },
           {
             "converged": true,
@@ -1257,7 +1257,7 @@
             "max_dropped_carry_over_sensitivity": 19.407754633939003,
             "searched_width": 4,
             "strategy": "block_elimination",
-            "wall_time_us": 260.95799999999997
+            "wall_time_us": 121.916
           },
           {
             "carrier": "joint_laplace",
@@ -1273,7 +1273,7 @@
             "searched_width": 4,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 513.5419999999999
+            "wall_time_us": 213.459
           },
           {
             "converged": true,
@@ -1284,7 +1284,7 @@
             "laplace_nll": 0.85628630706694,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 523.041
+            "wall_time_us": 231.458
           },
           {
             "converged": true,
@@ -1295,7 +1295,7 @@
             "laplace_nll": 1.9008550175461316,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 626.625
+            "wall_time_us": 242.375
           }
         ]
       },
@@ -1312,7 +1312,7 @@
             "laplace_nll": 1.1200639201263556,
             "searched_width": 4,
             "strategy": "joint_laplace",
-            "wall_time_us": 214.667
+            "wall_time_us": 78.0
           },
           {
             "converged": true,
@@ -1323,7 +1323,7 @@
             "marginalized_groups": [],
             "searched_width": 4,
             "strategy": "structural_marginalization",
-            "wall_time_us": 208.75
+            "wall_time_us": 77.042
           },
           {
             "converged": true,
@@ -1342,7 +1342,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 233.583
+            "wall_time_us": 84.917
           },
           {
             "converged": true,
@@ -1353,7 +1353,7 @@
             "max_dropped_carry_over_sensitivity": 7.99067045559791,
             "searched_width": 4,
             "strategy": "block_elimination",
-            "wall_time_us": 244.708
+            "wall_time_us": 110.75
           },
           {
             "carrier": "joint_laplace",
@@ -1369,7 +1369,7 @@
             "searched_width": 4,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 494.458
+            "wall_time_us": 204.79100000000003
           },
           {
             "converged": true,
@@ -1380,7 +1380,7 @@
             "laplace_nll": 0.16095012096135042,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 604.209
+            "wall_time_us": 286.209
           },
           {
             "converged": true,
@@ -1391,7 +1391,7 @@
             "laplace_nll": 1.0742903052747683,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 633.583
+            "wall_time_us": 308.834
           }
         ]
       },
@@ -1408,7 +1408,7 @@
             "laplace_nll": 0.8492269697758896,
             "searched_width": 4,
             "strategy": "joint_laplace",
-            "wall_time_us": 203.875
+            "wall_time_us": 95.375
           },
           {
             "converged": true,
@@ -1419,7 +1419,7 @@
             "marginalized_groups": [],
             "searched_width": 4,
             "strategy": "structural_marginalization",
-            "wall_time_us": 202.125
+            "wall_time_us": 78.70800000000001
           },
           {
             "converged": true,
@@ -1438,7 +1438,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 226.625
+            "wall_time_us": 82.833
           },
           {
             "converged": true,
@@ -1449,7 +1449,7 @@
             "max_dropped_carry_over_sensitivity": 1.72335925025533,
             "searched_width": 4,
             "strategy": "block_elimination",
-            "wall_time_us": 206.5
+            "wall_time_us": 103.75
           },
           {
             "carrier": "joint_laplace",
@@ -1465,7 +1465,7 @@
             "searched_width": 4,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 451.33299999999997
+            "wall_time_us": 202.5
           },
           {
             "converged": true,
@@ -1476,7 +1476,7 @@
             "laplace_nll": 0.03106949253219282,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 638.083
+            "wall_time_us": 278.625
           },
           {
             "converged": true,
@@ -1487,7 +1487,7 @@
             "laplace_nll": 0.8124324668010754,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 634.0
+            "wall_time_us": 249.625
           }
         ]
       },
@@ -1504,7 +1504,7 @@
             "laplace_nll": 0.8010357759295132,
             "searched_width": 4,
             "strategy": "joint_laplace",
-            "wall_time_us": 203.375
+            "wall_time_us": 79.0
           },
           {
             "converged": true,
@@ -1515,7 +1515,7 @@
             "marginalized_groups": [],
             "searched_width": 4,
             "strategy": "structural_marginalization",
-            "wall_time_us": 210.458
+            "wall_time_us": 82.666
           },
           {
             "converged": true,
@@ -1534,7 +1534,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 232.417
+            "wall_time_us": 102.166
           },
           {
             "converged": true,
@@ -1545,7 +1545,7 @@
             "max_dropped_carry_over_sensitivity": 0.010215619962815833,
             "searched_width": 4,
             "strategy": "block_elimination",
-            "wall_time_us": 168.125
+            "wall_time_us": 77.375
           },
           {
             "carrier": "block_elimination",
@@ -1561,7 +1561,7 @@
             "searched_width": 4,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 186.334
+            "wall_time_us": 84.083
           },
           {
             "converged": true,
@@ -1572,7 +1572,7 @@
             "laplace_nll": 0.02133327991194367,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 635.041
+            "wall_time_us": 281.375
           },
           {
             "converged": true,
@@ -1583,7 +1583,7 @@
             "laplace_nll": 0.7673640912831583,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 661.625
+            "wall_time_us": 258.209
           }
         ]
       },
@@ -1600,7 +1600,7 @@
             "laplace_nll": 0.8008665456797184,
             "searched_width": 4,
             "strategy": "joint_laplace",
-            "wall_time_us": 203.792
+            "wall_time_us": 77.125
           },
           {
             "converged": true,
@@ -1611,7 +1611,7 @@
             "marginalized_groups": [],
             "searched_width": 4,
             "strategy": "structural_marginalization",
-            "wall_time_us": 201.25
+            "wall_time_us": 72.75
           },
           {
             "converged": true,
@@ -1630,7 +1630,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 225.417
+            "wall_time_us": 84.209
           },
           {
             "converged": true,
@@ -1641,7 +1641,7 @@
             "max_dropped_carry_over_sensitivity": 4.313316477193712e-9,
             "searched_width": 4,
             "strategy": "block_elimination",
-            "wall_time_us": 168.959
+            "wall_time_us": 75.75
           },
           {
             "carrier": "block_elimination",
@@ -1657,7 +1657,7 @@
             "searched_width": 4,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 186.459
+            "wall_time_us": 83.167
           },
           {
             "converged": true,
@@ -1668,7 +1668,7 @@
             "laplace_nll": 0.02133084799739482,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 634.042
+            "wall_time_us": 286.958
           },
           {
             "converged": true,
@@ -1679,7 +1679,7 @@
             "laplace_nll": 0.7672252240803097,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 658.125
+            "wall_time_us": 258.875
           }
         ]
       }
@@ -1701,7 +1701,7 @@
             "laplace_nll": 12.954154530764114,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 107.166
+            "wall_time_us": 64.04100000000001
           },
           {
             "converged": true,
@@ -1712,7 +1712,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 83.417
+            "wall_time_us": 38.667
           },
           {
             "converged": true,
@@ -1730,7 +1730,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 94.959
+            "wall_time_us": 46.292
           },
           {
             "converged": true,
@@ -1741,7 +1741,7 @@
             "max_dropped_carry_over_sensitivity": 0.0038050710477453248,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 91.709
+            "wall_time_us": 56.666999999999994
           },
           {
             "carrier": "block_elimination",
@@ -1757,7 +1757,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 97.292
+            "wall_time_us": 52.166000000000004
           },
           {
             "converged": true,
@@ -1768,7 +1768,7 @@
             "laplace_nll": 12.587480695352285,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 110.833
+            "wall_time_us": 58.166
           },
           {
             "converged": true,
@@ -1779,7 +1779,7 @@
             "laplace_nll": 12.983104976609312,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 535.5419999999999
+            "wall_time_us": 251.41600000000003
           }
         ]
       },
@@ -1795,7 +1795,7 @@
             "laplace_nll": 5.964872812772457,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 118.583
+            "wall_time_us": 70.25
           },
           {
             "converged": true,
@@ -1806,7 +1806,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 94.875
+            "wall_time_us": 43.208
           },
           {
             "converged": true,
@@ -1824,7 +1824,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 106.833
+            "wall_time_us": 47.083999999999996
           },
           {
             "converged": true,
@@ -1835,7 +1835,7 @@
             "max_dropped_carry_over_sensitivity": 0.007952094726153384,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 90.667
+            "wall_time_us": 55.75
           },
           {
             "carrier": "block_elimination",
@@ -1851,7 +1851,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 98.0
+            "wall_time_us": 51.667
           },
           {
             "converged": true,
@@ -1862,7 +1862,7 @@
             "laplace_nll": 6.06410632735507,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 124.20899999999999
+            "wall_time_us": 65.958
           },
           {
             "converged": true,
@@ -1873,7 +1873,7 @@
             "laplace_nll": 5.928327457062423,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 345.875
+            "wall_time_us": 159.458
           }
         ]
       },
@@ -1889,7 +1889,7 @@
             "laplace_nll": 3.3325340596325828,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 129.5
+            "wall_time_us": 95.375
           },
           {
             "converged": true,
@@ -1900,7 +1900,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 108.791
+            "wall_time_us": 55.917
           },
           {
             "converged": true,
@@ -1918,7 +1918,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 119.584
+            "wall_time_us": 52.166999999999994
           },
           {
             "converged": true,
@@ -1929,7 +1929,7 @@
             "max_dropped_carry_over_sensitivity": 0.013199647699035356,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 103.5
+            "wall_time_us": 59.792
           },
           {
             "carrier": "block_elimination",
@@ -1945,7 +1945,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 109.916
+            "wall_time_us": 55.875
           },
           {
             "converged": true,
@@ -1956,7 +1956,7 @@
             "laplace_nll": 3.4228003006703793,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 440.458
+            "wall_time_us": 212.792
           },
           {
             "converged": true,
@@ -1967,7 +1967,7 @@
             "laplace_nll": 3.309257756982055,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 301.375
+            "wall_time_us": 129.5
           }
         ]
       },
@@ -1983,7 +1983,7 @@
             "laplace_nll": 3.7776695350643776,
             "searched_width": 3,
             "strategy": "joint_laplace",
-            "wall_time_us": 134.25
+            "wall_time_us": 75.833
           },
           {
             "converged": true,
@@ -1994,7 +1994,7 @@
             "marginalized_groups": [],
             "searched_width": 3,
             "strategy": "structural_marginalization",
-            "wall_time_us": 110.208
+            "wall_time_us": 47.375
           },
           {
             "converged": true,
@@ -2012,7 +2012,7 @@
             "shrunk_coordinates": [],
             "strategy": "shrink_to_prior_mean",
             "threshold": 1.0,
-            "wall_time_us": 121.958
+            "wall_time_us": 52.416000000000004
           },
           {
             "converged": true,
@@ -2023,7 +2023,7 @@
             "max_dropped_carry_over_sensitivity": 0.01397417713120427,
             "searched_width": 3,
             "strategy": "block_elimination",
-            "wall_time_us": 124.666
+            "wall_time_us": 70.625
           },
           {
             "carrier": "block_elimination",
@@ -2039,7 +2039,7 @@
             "searched_width": 3,
             "shrunk_coordinates": [],
             "strategy": "composed",
-            "wall_time_us": 133.41699999999997
+            "wall_time_us": 66.125
           },
           {
             "converged": true,
@@ -2050,7 +2050,7 @@
             "laplace_nll": 3.8535617154925297,
             "searched_width": 1,
             "strategy": "linearized_kappa_fo",
-            "wall_time_us": 522.375
+            "wall_time_us": 250.16600000000003
           },
           {
             "converged": true,
@@ -2061,7 +2061,7 @@
             "laplace_nll": 3.759982627493223,
             "searched_width": 1,
             "strategy": "linearized_kappa_foce",
-            "wall_time_us": 309.75
+            "wall_time_us": 137.334
           }
         ]
       }

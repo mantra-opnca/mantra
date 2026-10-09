@@ -174,5 +174,9 @@
         ]
       }
     }
-  ]
+  ],
+  "source": {
+    "model_hash": "0556bf80ea9637362b4008a26de89e6706a17d71587de35d18409cdd77a1e22c",
+    "event_fingerprint": "32e498396661c34f3f504e3912408501150983435c7cc3a811c6d440fa1e755f"
+  }
 }

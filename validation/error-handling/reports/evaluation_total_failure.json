@@ -35,5 +35,9 @@
       }
     }
   ],
-  "population_failure": "all 2 subjects in the population failed numerical evaluation"
+  "population_failure": "all 2 subjects in the population failed numerical evaluation",
+  "source": {
+    "model_hash": "0556bf80ea9637362b4008a26de89e6706a17d71587de35d18409cdd77a1e22c",
+    "event_fingerprint": "9935e066a681f56fe266407460b8fbd494dae3e61d03f079f7155fdf82c6ef37"
+  }
 }

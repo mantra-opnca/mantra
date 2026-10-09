@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "schema_version": "mantra.diagnostics-report/v1alpha2",
   "model_id": "oral-one-compartment-iov-formulation",
   "model_hash": "df64389855bad81ac77ce9905010687064c66273cf73c9273e2edee3f71aa0cd",
   "eta_shrinkage": [],

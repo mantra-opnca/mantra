@@ -312,7 +312,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              51.95051290767714
+            ]
           },
           {
             "iteration": 1,
@@ -324,7 +327,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              55.921061760888406
+            ]
           },
           {
             "iteration": 2,
@@ -336,7 +342,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              64.11659962074414
+            ]
           },
           {
             "iteration": 3,
@@ -348,7 +357,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              79.59284414717708
+            ]
           },
           {
             "iteration": 4,
@@ -360,7 +372,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              76.75891639897266
+            ]
           },
           {
             "iteration": 5,
@@ -372,7 +387,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              76.65905535145295
+            ]
           },
           {
             "iteration": 6,
@@ -384,7 +402,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              76.65893048333807
+            ]
           }
         ]
       }

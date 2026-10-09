@@ -564,7 +564,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              30.687706141848274
+            ]
           },
           {
             "iteration": 1,
@@ -576,7 +579,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              32.07760981676821
+            ]
           },
           {
             "iteration": 2,
@@ -588,7 +594,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              34.91208107176298
+            ]
           },
           {
             "iteration": 3,
@@ -600,7 +609,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              39.761652940393326
+            ]
           },
           {
             "iteration": 4,
@@ -612,7 +624,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              39.061810451753416
+            ]
           },
           {
             "iteration": 5,
@@ -624,7 +639,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              39.05108104290933
+            ]
           }
         ]
       },
@@ -670,7 +688,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              30.689277907768034
+            ]
           },
           {
             "iteration": 1,
@@ -682,7 +703,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              32.082389600982964
+            ]
           },
           {
             "iteration": 2,
@@ -694,7 +718,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              34.9235125872382
+            ]
           },
           {
             "iteration": 3,
@@ -706,7 +733,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.023076983086916
+            ]
           },
           {
             "iteration": 4,
@@ -718,7 +748,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              39.25174727777216
+            ]
           },
           {
             "iteration": 5,
@@ -730,7 +763,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              39.23886827813759
+            ]
           }
         ]
       },
@@ -776,7 +812,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              30.697298603882935
+            ]
           },
           {
             "iteration": 1,
@@ -788,7 +827,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              32.10678286098678
+            ]
           },
           {
             "iteration": 2,
@@ -800,7 +842,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              34.98186058948875
+            ]
           },
           {
             "iteration": 3,
@@ -812,7 +857,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.93086121040846
+            ]
           },
           {
             "iteration": 4,
@@ -824,7 +872,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.06226462011784
+            ]
           },
           {
             "iteration": 5,
@@ -836,7 +887,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.04642565139211
+            ]
           }
         ]
       },
@@ -882,7 +936,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              30.763756284999022
+            ]
           },
           {
             "iteration": 1,
@@ -894,7 +951,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              32.30903402001738
+            ]
           },
           {
             "iteration": 2,
@@ -906,7 +966,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              35.466156485050796
+            ]
           },
           {
             "iteration": 3,
@@ -918,7 +981,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              42.013483152507675
+            ]
           },
           {
             "iteration": 4,
@@ -930,7 +996,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              45.26589588936933
+            ]
           },
           {
             "iteration": 5,
@@ -942,7 +1011,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              45.018008008177
+            ]
           },
           {
             "iteration": 6,
@@ -954,7 +1026,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              45.01682055402365
+            ]
           }
         ]
       }

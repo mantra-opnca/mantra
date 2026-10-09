@@ -61,7 +61,7 @@ Scaled error is `|engine - oracle| / (1 + |oracle|)`, maximised over every obser
 | `one_compartment_linear` | baseline + dose + full reset | Jet3 closed form A0 exp(-k t) | 2.2e-16 (8.9e-16) | 5.4e-16 (1.3e-15) | 5.4e-16 (1.0e-15) | 1.9e-15 (4.4e-15) | 1125 |
 | `mammillary_linear` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.0e-16 (1.3e-15) | 1.5e-15 (2.4e-15) | 1.7e-15 (1.9e-15) | 4.4e-15 (5.0e-15) | 3087 |
 | `matrix_exponential` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 1.4e-15 (5.0e-14) | 4.8e-14 (2.0e-13) | 3.8e-13 (1.8e-12) | 4.1e-12 (1.6e-11) | 3087 |
-| `generic_ode` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 7.3e-10 (1.3e-8) | 9.1e-9 (4.0e-8) | 5.5e-8 (1.1e-7) | 8.1e-8 (3.6e-7) | 3087 |
+| `generic_ode` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.1e-9 (5.4e-8) | 3.9e-8 (1.8e-7) | 2.7e-7 (5.1e-7) | 3.7e-7 (1.8e-6) | 3087 |
 | `one_compartment_michaelis_menten` | baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 6.4e-16 (2.2e-15) | 8.9e-16 (2.2e-15) | 3.3e-15 (3.6e-15) | 1.8e-14 (2.3e-14) | 1944 |
 | `one_compartment_michaelis_menten` | exactly-zero parameter baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 2.2e-16 (4.4e-16) | 3.5e-16 (4.4e-16) | 6.7e-16 (7.1e-16) | 1.7e-15 (2.7e-15) | 1944 |
 | `one_compartment_zero_order_elimination` | baseline + dose + full reset, clamp active | Jet3 clamped linear decay (zero_order_elimination_jet) | 1.1e-16 (4.4e-16) | 1.1e-16 (4.4e-16) | 1.1e-16 (4.4e-16) | 9.6e-16 (4.0e-15) | 1125 |

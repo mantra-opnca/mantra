@@ -143,5 +143,9 @@
       "gradient_norm": 0.0,
       "predictions": []
     }
-  ]
+  ],
+  "source": {
+    "model_hash": "1acddd74322d4da9d91fa48e834fd9e78f81d76afd7b73189557e8c83d43a955",
+    "event_fingerprint": "3bb85b3424025a94548b67ad57199d7fabd0f800cf00aaa5b2eff10cb6a17022"
+  }
 }

@@ -339,35 +339,35 @@
       "finite_difference_step": 0.0001,
       "label": "d prediction / d eta_CL",
       "max_abs_derivative": 28.668020672188987,
-      "max_abs_deviation": 0.0000565535773446868,
+      "max_abs_deviation": 0.00005728464234167063,
       "points": 96
     },
     {
       "finite_difference_step": 0.0001,
       "label": "d prediction / d kappa_CL (occasion 1)",
       "max_abs_derivative": 28.491801962911012,
-      "max_abs_deviation": 0.0000565535773446868,
+      "max_abs_deviation": 0.00005728464234167063,
       "points": 96
     },
     {
       "finite_difference_step": 0.0001,
       "label": "d prediction / d kappa_F (occasion 2)",
       "max_abs_derivative": 79.70743692929716,
-      "max_abs_deviation": 2.975403120331066e-6,
+      "max_abs_deviation": 3.885422557914353e-6,
       "points": 96
     },
     {
       "finite_difference_step": 0.0001,
       "label": "d prediction / d kappa_A (occasion 2)",
       "max_abs_derivative": 79.70743692929716,
-      "max_abs_deviation": 2.975403120331066e-6,
+      "max_abs_deviation": 3.885422557914353e-6,
       "points": 96
     },
     {
       "finite_difference_step": 0.0001,
       "label": "d prediction / d kappa_F (occasion 3)",
       "max_abs_derivative": 59.3319735219211,
-      "max_abs_deviation": 2.6052544370713804e-6,
+      "max_abs_deviation": 2.5958081835142366e-6,
       "points": 96
     }
   ],

@@ -82,5 +82,9 @@
         }
       ]
     }
-  ]
+  ],
+  "source": {
+    "model_hash": "904536059429abf805f9e06cca1f300d4bf4a57fbdd818a1150eb2a3cd289c94",
+    "event_fingerprint": "789f9f90a6089dff9751930fa5d91651b63dcdf591b9e9a3bbf0eaa62fde956e"
+  }
 }

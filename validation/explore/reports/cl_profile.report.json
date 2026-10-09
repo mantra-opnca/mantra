@@ -4,7 +4,7 @@
     "model_sha256": "dd5d0a17e6d7bae24d15f5eda4243a2a5673b9691777b4dff9b0a9641437aae3",
     "events_sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
     "request_sha256": "d1a844d725679e4417e85d3c135cfcf2588e855ba8a615dbf5fa8d0f9e27f320",
-    "runtime_policy_sha256": "92afd7c044625e5fffda56d31da158d31472b00cdbabcb93718298500edcafd5",
+    "runtime_policy_sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
     "engine_version": "0.1.0"
   },
   "anchor": {

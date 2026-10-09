@@ -210,7 +210,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              43.75622393224662
+            ]
           },
           {
             "iteration": 1,
@@ -222,7 +225,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.35032232482522
+            ]
           },
           {
             "iteration": 2,
@@ -234,7 +240,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.04887380584124
+            ]
           },
           {
             "iteration": 3,
@@ -246,7 +255,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.04642013463024
+            ]
           }
         ]
       }

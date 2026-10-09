@@ -177,7 +177,7 @@ Each row simulates nine independent datasets (60 subjects, 360 observations each
 | student_t (heavy-tailed residuals) | `NU` | Rtr | 5 | 12 | 12.2 (+144.8%) | 6.33 to 12.2 | 0/2 |
 | student_t (heavy-tailed residuals) | `SCALE` | Rtr | 0.25 | 0.6 | 0.297 (+18.8%) | 0.249 to 0.297 | 0/2 |
 | neg_binomial_2 (overdispersed counts) | `PHI` | Rtr | 6 | 2.5 | 7.27 (+21.1%) | 5.88 to 7.27 | 2/2 |
-| beta_proportion (bounded responses) | `KAPPA` | Lbfgs | 40 | 15 | 46.2 (+15.5%) | 40.1 to 46.2 | 1/2 |
+| beta_proportion (bounded responses) | `KAPPA` | Lbfgs | 40 | 15 | 46.2 (+15.5%) | 40.1 to 46.2 | 2/2 |
 | skew_normal (skewed continuous responses) | `OMEGA_SN` | Lbfgs | 0.3 | 0.7 | 0.313 (+4.4%) | 0.28 to 0.313 | 2/2 |
 
 ### Figures

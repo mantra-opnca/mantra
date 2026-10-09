@@ -196,6 +196,8 @@
  "adequate_power_threshold": 0.8,
  "trials_converged": 8,
  "trials_failed": 0,
+ "trial_loop_wall_seconds": 1.7506589889526367,
+ "workers": 4,
  "granularity": {
   "5": {
    "doses": [

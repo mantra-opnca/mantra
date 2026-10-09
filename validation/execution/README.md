@@ -111,13 +111,13 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-146 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 76 with at least 8 subjects. Over those 76, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+150 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 80 with at least 8 subjects. Over those 80, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
-| exact | same times, kinds and endpoints | 99% | 99% | 99% | 69 of 76 |
-| topology | same kinds and endpoints | 100% | 99% | 99% | 71 of 76 |
-| length | same lowered record count | 100% | 100% | 100% | 76 of 76 |
+| exact | same times, kinds and endpoints | 99% | 99% | 98% | 69 of 80 |
+| topology | same kinds and endpoints | 100% | 99% | 99% | 75 of 80 |
+| length | same lowered record count | 100% | 100% | 100% | 80 of 80 |
 <!-- generated:census-summary:end -->
 
 ![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
@@ -1697,12 +1697,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 146 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 150 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 85 of 33,989 | 2,101 of 149,028 | 3 of 146 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 2,739 of 33,989 | 79,711 of 149,028 | 123 of 146 |
+| every dose lowered | every kernel but those below | 85 of 34,113 | 2,101 of 150,576 | 3 of 150 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 2,863 of 34,113 | 81,259 of 150,576 | 127 of 150 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1914,7 +1914,7 @@ shared routine. They also return how many passes a lane pass computed, so a call
 what a request for lanes amounted to.
 
 <!-- generated:lane-capabilities:begin -->
-The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 238 checked-in models that compile (14 of 252 are invalid on purpose) placed in their rows: 196 of them (82%) are plans of a kernel with a lane form.
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 244 checked-in models that compile (14 of 258 are invalid on purpose) placed in their rows: 196 of them (80%) are plans of a kernel with a lane form.
 
 | Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
 |---|---|---|---|---:|
@@ -1925,7 +1925,7 @@ The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 2
 | `one_compartment_zero_order_elimination` | all | runs on the lane loop | `bolus_dose` | 2 |
 | `transit_absorption_linear` | all | no lane form: each read-out sums over a dose history | none | 5 |
 | `matrix_exponential` | all | runs on the lane loop; a closure takes its fourth-order pass in lanes and not its second-order pass, which was measured slower in lanes (section 11) | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 8 |
-| `generic_ode` | all | no lane form yet: an adaptive integrator (stage 5) | none | 33 |
+| `generic_ode` | all | no lane form yet: an adaptive integrator (stage 5) | none | 39 |
 
 For a kernel on the lane loop:
 

@@ -150,8 +150,8 @@
       "converged": false
     },
     "naive_control": {
-      "cl": 4.014906689343054,
-      "converged": true
+      "cl": 4.872605207220353,
+      "converged": false
     },
     "rtr": {
       "cl_fast": 2.00590874811329,

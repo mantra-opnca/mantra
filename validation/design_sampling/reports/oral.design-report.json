@@ -9891,7 +9891,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 4.980074083,
+          "wall_seconds": 1.010136334,
           "fit_iterations": 7109
         }
       },
@@ -16770,7 +16770,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 3.985149791,
+          "wall_seconds": 0.792062834,
           "fit_iterations": 4132
         }
       },
@@ -23654,7 +23654,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 4.128348,
+          "wall_seconds": 0.781169792,
           "fit_iterations": 4108
         }
       }
@@ -23672,10 +23672,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.671284541,
-    "comparator_wall_seconds": 1.456500958,
-    "simulation_estimation_wall_seconds": 13.09686075,
-    "total_wall_seconds": 15.250782916
+    "search_wall_seconds": 0.65393975,
+    "comparator_wall_seconds": 1.404374958,
+    "simulation_estimation_wall_seconds": 2.586490042,
+    "total_wall_seconds": 4.669716167
   },
   "notes": [
     "The criterion is the log-determinant of the individual expected FIM at eta = 0, summed over the group's identical-design subjects, in the log fixed-effect chart; it is a conditional design approximation that does not marginalize random effects.",

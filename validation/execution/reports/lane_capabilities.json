@@ -136,7 +136,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 33,
+      "checked_in_models": 39,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "all",
@@ -144,7 +144,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 252,
+  "models_found": 258,
   "models_not_compiled": 14,
   "passes": [
     {

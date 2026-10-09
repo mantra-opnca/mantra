@@ -211,7 +211,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              20.70512597812874
+            ]
           },
           {
             "iteration": 1,
@@ -223,7 +226,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              22.14437548724167
+            ]
           },
           {
             "iteration": 2,
@@ -235,7 +241,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              25.12702322437372
+            ]
           },
           {
             "iteration": 3,
@@ -247,7 +256,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              31.427511910389256
+            ]
           },
           {
             "iteration": 4,
@@ -259,7 +271,10 @@
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              44.895587536718146
+            ]
           },
           {
             "iteration": 5,
@@ -271,7 +286,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.4053733242031
+            ]
           },
           {
             "iteration": 6,
@@ -283,7 +301,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.0497554485506
+            ]
           },
           {
             "iteration": 7,
@@ -295,7 +316,10 @@
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
-            "note": null
+            "note": null,
+            "trial_natural": [
+              40.04642027261511
+            ]
           }
         ]
       }

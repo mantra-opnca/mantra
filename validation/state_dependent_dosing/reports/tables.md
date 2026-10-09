@@ -45,11 +45,11 @@
 | `occasion_one_compartment` | d prediction / d kappa_F (occasion 2) | 96 | 1e-06 | 6.12e-10 | 3.99 |
 | `occasion_one_compartment` | d prediction / d kappa_A (occasion 2) | 96 | 1e-06 | 6.12e-10 | 3.99 |
 | `occasion_one_compartment` | d prediction / d kappa_F (occasion 3) | 96 | 1e-06 | 6.06e-10 | 2.97 |
-| `occasion_generic_ode` | d prediction / d eta_CL | 96 | 1e-04 | 5.66e-05 | 28.7 |
-| `occasion_generic_ode` | d prediction / d kappa_CL (occasion 1) | 96 | 1e-04 | 5.66e-05 | 28.5 |
-| `occasion_generic_ode` | d prediction / d kappa_F (occasion 2) | 96 | 1e-04 | 2.98e-06 | 79.7 |
-| `occasion_generic_ode` | d prediction / d kappa_A (occasion 2) | 96 | 1e-04 | 2.98e-06 | 79.7 |
-| `occasion_generic_ode` | d prediction / d kappa_F (occasion 3) | 96 | 1e-04 | 2.61e-06 | 59.3 |
+| `occasion_generic_ode` | d prediction / d eta_CL | 96 | 1e-04 | 5.73e-05 | 28.7 |
+| `occasion_generic_ode` | d prediction / d kappa_CL (occasion 1) | 96 | 1e-04 | 5.73e-05 | 28.5 |
+| `occasion_generic_ode` | d prediction / d kappa_F (occasion 2) | 96 | 1e-04 | 3.89e-06 | 79.7 |
+| `occasion_generic_ode` | d prediction / d kappa_A (occasion 2) | 96 | 1e-04 | 3.89e-06 | 79.7 |
+| `occasion_generic_ode` | d prediction / d kappa_F (occasion 3) | 96 | 1e-04 | 2.60e-06 | 59.3 |
 | `iov_lumped` | d prediction / d eta_F (occasion 1) | 96 | 1e-06 | 9.41e-10 | 3.08 |
 | `iov_lumped` | d prediction / d eta_F (occasion 2) | 96 | 1e-06 | 4.74e-10 | 5.57 |
 | `iov_lumped` | d prediction / d eta_F (occasion 3) | 96 | 1e-06 | 3.60e-10 | 1.82 |
