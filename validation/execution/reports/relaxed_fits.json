@@ -1,0 +1,1008 @@
+{
+  "description": "Each case fitted in the strict and in the relaxed numerical mode from the same start, at most 300 iterations, and the relaxed fit repeated at another thread count.",
+  "fits": [
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 3.768570815776375e-8,
+        "strict": 3.768569557575764e-8
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 7,
+        "objective": -32.9843245184108,
+        "time_s": 0.017552958
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 9.505441933954172e-15,
+        "largest_relative_estimate_difference_at": "/parameters/Ka/value",
+        "objective_difference": 3.552713678800501e-14,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 7,
+        "objective": -32.98432451841084,
+        "time_s": 0.024194417
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 8.540769097683451e-15,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 0.0,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 3.7685708690289054e-8,
+        "iterations": 7,
+        "objective": -32.98432451841084
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.0005158625155491168,
+        "strict": 0.0005158625149699001
+      },
+      "optimizer": "Bfgs",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 25,
+        "objective": -32.98432452013693,
+        "time_s": 0.056910542
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 8.273931724220804e-14,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/1/2",
+        "objective_difference": 1.4210854715202004e-14,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 25,
+        "objective": -32.984324520136916,
+        "time_s": 0.059991167
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 1.7885064535185524e-14,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/1/2",
+          "objective_difference": 2.1316282072803006e-14,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0005158625161776579,
+        "iterations": 25,
+        "objective": -32.98432452013694
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.0007414161823304906,
+        "strict": 0.0007414161793155925
+      },
+      "optimizer": "Lbfgs",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 33,
+        "objective": -32.984324517388,
+        "time_s": 0.044824542
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 2.125465217752765e-13,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 2.1316282072803006e-14,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 33,
+        "objective": -32.98432451738798,
+        "time_s": 0.04548125
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 1.8353853479084827e-13,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/1/2",
+          "objective_difference": 7.105427357601002e-15,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0007414161734000364,
+        "iterations": 33,
+        "objective": -32.984324517387975
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.0008758677015252202,
+        "strict": 0.0008758677015046207
+      },
+      "optimizer": "Rbfgs",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 20,
+        "objective": -32.98432193076269,
+        "time_s": 0.0372165
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 1.1272119486688864e-13,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 7.105427357601002e-15,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 20,
+        "objective": -32.9843219307627,
+        "time_s": 0.040031
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 7.275464384696201e-14,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 2.842170943040401e-14,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0008758677015300776,
+        "iterations": 20,
+        "objective": -32.98432193076267
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.11021779573093804,
+        "strict": 0.11021779573045616
+      },
+      "optimizer": "NaturalGradient",
+      "relaxed": {
+        "converged": false,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 300,
+        "objective": -32.98429216158319,
+        "time_s": 0.422332125
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 5.823693576566536e-15,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 7.105427357601002e-15,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": false,
+        "iterations": 300,
+        "objective": -32.984292161583184,
+        "time_s": 0.427535166
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 1.0870894676257415e-14,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 7.105427357601002e-15,
+          "traces_part_at_iteration": null
+        },
+        "converged": false,
+        "final_gradient_norm": 0.11021779573097017,
+        "iterations": 300,
+        "objective": -32.98429216158318
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.1081369325130181,
+        "strict": 0.10813693251374974
+      },
+      "optimizer": "Fisher",
+      "relaxed": {
+        "converged": false,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 300,
+        "objective": -32.98429337199593,
+        "time_s": 0.500814167
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 3.804750147342867e-15,
+        "largest_relative_estimate_difference_at": "/parameters/Ka/value",
+        "objective_difference": 7.105427357601002e-15,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": false,
+        "iterations": 300,
+        "objective": -32.98429337199594,
+        "time_s": 0.506771459
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 1.2617980504762587e-14,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 2.1316282072803006e-14,
+          "traces_part_at_iteration": null
+        },
+        "converged": false,
+        "final_gradient_norm": 0.10813693251234152,
+        "iterations": 300,
+        "objective": -32.98429337199592
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.0024092263364372105,
+        "strict": 0.0024092263293391107
+      },
+      "optimizer": "Euclidean",
+      "relaxed": {
+        "converged": false,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 300,
+        "objective": -32.98432440524295,
+        "time_s": 1.03079225
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 9.26403499759653e-15,
+        "largest_relative_estimate_difference_at": "/parameters/CL/value",
+        "objective_difference": 1.4210854715202004e-14,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": false,
+        "iterations": 300,
+        "objective": -32.984324405242965,
+        "time_s": 1.025777166
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 9.708509314003115e-15,
+          "largest_relative_estimate_difference_at": "/parameters/V/value",
+          "objective_difference": 1.4210854715202004e-14,
+          "traces_part_at_iteration": null
+        },
+        "converged": false,
+        "final_gradient_norm": 0.0024092263376770035,
+        "iterations": 300,
+        "objective": -32.98432440524298
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.0009092452477014182,
+        "strict": 0.0009092452477014182
+      },
+      "optimizer": "JointSimultaneous",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 13,
+        "objective": -32.984288087073864,
+        "time_s": 0.006701667
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 0.0,
+        "largest_relative_estimate_difference_at": "",
+        "objective_difference": 0.0,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 13,
+        "objective": -32.984288087073864,
+        "time_s": 0.00738975
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 5.956458426284145e-13,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 7.105427357601002e-15,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0009092452510072172,
+        "iterations": 13,
+        "objective": -32.98428808707386
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects, three quadrature nodes",
+      "final_gradient_norm": {
+        "relaxed": 3.2268066689120386e-8,
+        "strict": 3.226806845062104e-8
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 7,
+        "objective": -33.00611033607199,
+        "time_s": 0.021234917
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 6.398553371271201e-15,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 7.105427357601002e-15,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 7,
+        "objective": -33.006110336071984,
+        "time_s": 0.02553125
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 1.3184897855952863e-14,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 7.105427357601002e-15,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 3.226806842024981e-8,
+        "iterations": 7,
+        "objective": -33.00611033607199
+      },
+      "subjects": 8
+    },
+    {
+      "case": "one compartment, 8 subjects, three quadrature nodes",
+      "final_gradient_norm": {
+        "relaxed": 0.0007214459083552545,
+        "strict": 0.0007214459083414924
+      },
+      "optimizer": "Bfgs",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 24,
+        "objective": -33.00611033603959,
+        "time_s": 0.056776959
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 5.041386509865691e-15,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 0.0,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 24,
+        "objective": -33.00611033603959,
+        "time_s": 0.060275417
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 5.623084953311733e-15,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 7.105427357601002e-15,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0007214459082016369,
+        "iterations": 24,
+        "objective": -33.0061103360396
+      },
+      "subjects": 8
+    },
+    {
+      "case": "no covariate, 48 subjects",
+      "final_gradient_norm": {
+        "relaxed": 4.842285413995451e-7,
+        "strict": 4.842285498733714e-7
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 6,
+        "objective": 18.178060864765357,
+        "time_s": 0.023894125
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 9,
+        "largest_relative_estimate_difference": 7.227837090818047e-16,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/0",
+        "objective_difference": 2.4868995751603507e-14,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 6,
+        "objective": 18.17806086476538,
+        "time_s": 0.028609375
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 9,
+          "largest_relative_estimate_difference": 2.8966149129395334e-15,
+          "largest_relative_estimate_difference_at": "/parameters/CL/value",
+          "objective_difference": 1.4210854715202004e-14,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 4.842285445402451e-7,
+        "iterations": 6,
+        "objective": 18.178060864765367
+      },
+      "subjects": 48
+    },
+    {
+      "case": "covariate model, 60 subjects",
+      "final_gradient_norm": {
+        "relaxed": 1.8680792839016253e-7,
+        "strict": 1.868079158258236e-7
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 11,
+        "objective": 5.540159346153004,
+        "time_s": 0.02714975
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 7,
+        "largest_relative_estimate_difference": 2.379938173866404e-15,
+        "largest_relative_estimate_difference_at": "/parameters/CL/value",
+        "objective_difference": 7.993605777301127e-15,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 11,
+        "objective": 5.540159346152996,
+        "time_s": 0.031318417
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 7,
+          "largest_relative_estimate_difference": 1.5554774927822284e-14,
+          "largest_relative_estimate_difference_at": "/parameters/THETA_ALLO/value",
+          "objective_difference": 7.993605777301127e-15,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 1.8680792396063187e-7,
+        "iterations": 11,
+        "objective": 5.540159346153004
+      },
+      "subjects": 60
+    },
+    {
+      "case": "no covariate, 48 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.0009827271788273508,
+        "strict": 0.0009827272642454032
+      },
+      "optimizer": "Lbfgs",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 42,
+        "objective": 18.1780607173733,
+        "time_s": 0.174400792
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 9,
+        "largest_relative_estimate_difference": 1.147545417296324e-12,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/1",
+        "objective_difference": 4.618527782440651e-14,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 42,
+        "objective": 18.178060717373253,
+        "time_s": 0.17844325
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 9,
+          "largest_relative_estimate_difference": 7.179300801047664e-13,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/1",
+          "objective_difference": 6.394884621840902e-14,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0009827272171816512,
+        "iterations": 42,
+        "objective": 18.17806071737319
+      },
+      "subjects": 48
+    },
+    {
+      "case": "covariate model, 60 subjects",
+      "final_gradient_norm": {
+        "relaxed": 0.00016688799149562232,
+        "strict": 0.0001668877141007117
+      },
+      "optimizer": "Lbfgs",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 32,
+        "objective": 5.54015931968083,
+        "time_s": 0.050120167
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 7,
+        "largest_relative_estimate_difference": 4.0823184058515154e-12,
+        "largest_relative_estimate_difference_at": "/parameters/THETA_ALLO/value",
+        "objective_difference": 1.0683010032153106e-11,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 32,
+        "objective": 5.540159319691513,
+        "time_s": 0.053541958
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 7,
+          "largest_relative_estimate_difference": 9.000302568631132e-12,
+          "largest_relative_estimate_difference_at": "/parameters/THETA_ALLO/value",
+          "objective_difference": 2.3569590723582223e-11,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 0.00016688832605276518,
+        "iterations": 32,
+        "objective": 5.540159319667944
+      },
+      "subjects": 60
+    },
+    {
+      "case": "two-class mixture, 10 subjects, fixed weights, classes start apart",
+      "final_gradient_norm": {
+        "relaxed": 0.0015010350673221157,
+        "strict": 0.0017131473881777943
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": false,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 78,
+        "objective": -60.88753341273531,
+        "time_s": 0.726241167
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 17,
+        "largest_relative_estimate_difference": 0.0006203067125957222,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/2/2",
+        "objective_difference": 2.1592159384908882e-6,
+        "traces_part_at_iteration": 10
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": false,
+        "iterations": 84,
+        "objective": -60.88753125351937,
+        "time_s": 1.031571084
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 17,
+          "largest_relative_estimate_difference": 0.0009016585471878547,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/1/2",
+          "objective_difference": 1.5141693197051609e-6,
+          "traces_part_at_iteration": 11
+        },
+        "converged": false,
+        "final_gradient_norm": 0.002568188686220673,
+        "iterations": 79,
+        "objective": -60.88753276768869
+      },
+      "subjects": 10
+    },
+    {
+      "case": "two-class mixture, 10 subjects, fitted weights, classes start apart",
+      "final_gradient_norm": {
+        "relaxed": 0.00047790125939480965,
+        "strict": 0.0005462039812879655
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 31,
+        "objective": -60.88753345622339,
+        "time_s": 0.588721042
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 17,
+        "largest_relative_estimate_difference": 0.0002163672225968806,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/1",
+        "objective_difference": 1.0311531184470368e-8,
+        "traces_part_at_iteration": 7
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 33,
+        "objective": -60.88753346653492,
+        "time_s": 0.612816291
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 17,
+          "largest_relative_estimate_difference": 0.0001951912239225965,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/2/2",
+          "objective_difference": 1.1939071953293023e-8,
+          "traces_part_at_iteration": 7
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0003195831615639021,
+        "iterations": 31,
+        "objective": -60.88753345459585
+      },
+      "subjects": 10
+    },
+    {
+      "case": "two-class mixture, 10 subjects, fixed weights, classes start the same",
+      "final_gradient_norm": {
+        "relaxed": 3.2491990193774907,
+        "strict": 3.4908594984212487
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": false,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 109,
+        "objective": -60.88752429836056,
+        "time_s": 2.467389417
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 17,
+        "largest_relative_estimate_difference": 1.2241450132205034,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 7.66445223361265,
+        "traces_part_at_iteration": 2
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": false,
+        "iterations": 72,
+        "objective": -53.22307206474791,
+        "time_s": 1.5559745
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 17,
+          "largest_relative_estimate_difference": 1.2428709148853971,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 7.650390476902587,
+          "traces_part_at_iteration": 1
+        },
+        "converged": false,
+        "final_gradient_norm": 3.175714590025672,
+        "iterations": 73,
+        "objective": -60.8734625416505
+      },
+      "subjects": 10
+    },
+    {
+      "case": "two-class mixture, 10 subjects, fitted weights, classes start the same",
+      "final_gradient_norm": {
+        "relaxed": 0.000774420350676478,
+        "strict": 0.0005072625530271439
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 47,
+        "objective": -60.887533472265744,
+        "time_s": 0.905179459
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 17,
+        "largest_relative_estimate_difference": 0.0003344492912409981,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+        "objective_difference": 5.229281896390603e-9,
+        "traces_part_at_iteration": 3
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 44,
+        "objective": -60.88753346703646,
+        "time_s": 0.787500167
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 17,
+          "largest_relative_estimate_difference": 0.00020571363433890207,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 5.919062573411793e-9,
+          "traces_part_at_iteration": 3
+        },
+        "converged": true,
+        "final_gradient_norm": 0.0005854751219490542,
+        "iterations": 42,
+        "objective": -60.887533472955525
+      },
+      "subjects": 10
+    },
+    {
+      "case": "pooled design, 300 subjects",
+      "final_gradient_norm": {
+        "relaxed": 6.469081778881137e-7,
+        "strict": 6.469080883635758e-7
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 23,
+        "objective": 1041.325656543442,
+        "time_s": 1.3312375
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 1.546997251507652e-14,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/1",
+        "objective_difference": 1.1368683772161603e-12,
+        "traces_part_at_iteration": null
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 23,
+        "objective": 1041.325656543443,
+        "time_s": 1.378717709
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 1.997248469591325e-14,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/2",
+          "objective_difference": 2.2737367544323206e-13,
+          "traces_part_at_iteration": null
+        },
+        "converged": true,
+        "final_gradient_norm": 6.469081240965537e-7,
+        "iterations": 23,
+        "objective": 1041.3256565434428
+      },
+      "subjects": 300
+    },
+    {
+      "case": "pooled design, 1,000 subjects",
+      "final_gradient_norm": {
+        "relaxed": 2.303054935843141e-6,
+        "strict": 2.3030457634947413e-6
+      },
+      "optimizer": "Rtr",
+      "relaxed": {
+        "converged": true,
+        "execution": {
+          "numerical_mode": "relaxed",
+          "reduction": "pairwise_tree"
+        },
+        "iterations": 15,
+        "objective": 3523.9364600849303,
+        "time_s": 3.567240334
+      },
+      "relaxed_against_strict": {
+        "estimates_compared": 14,
+        "largest_relative_estimate_difference": 3.64124500317381e-13,
+        "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/1",
+        "objective_difference": 7.457856554538012e-11,
+        "traces_part_at_iteration": 9
+      },
+      "relaxed_fit_identical_at_thread_counts": [
+        2,
+        14
+      ],
+      "strict": {
+        "converged": true,
+        "iterations": 15,
+        "objective": 3523.9364600848558,
+        "time_s": 3.478053417
+      },
+      "strict_fit_names_no_mode": true,
+      "strict_from_a_nudged_start": {
+        "against_strict": {
+          "estimates_compared": 14,
+          "largest_relative_estimate_difference": 3.556728678148529e-13,
+          "largest_relative_estimate_difference_at": "/random_effects/IIV/covariance/0/1",
+          "objective_difference": 7.548806024715304e-11,
+          "traces_part_at_iteration": 9
+        },
+        "converged": true,
+        "final_gradient_norm": 2.3030548948568984e-6,
+        "iterations": 15,
+        "objective": 3523.9364600849312
+      },
+      "subjects": 1000
+    }
+  ],
+  "head": "82ee1b91675cc5d7186752998c33932d29132899",
+  "issue": 17,
+  "stage": 7
+}

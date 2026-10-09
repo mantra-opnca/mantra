@@ -260,6 +260,18 @@ execution-baseline:
     cargo run -q --release -p mantra-engine --example execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #17 stage 7: the stage-0 thread sweep on this tree (300 / 1,000 / 10,000 subjects, per subject
+# and in lanes, in the strict and the relaxed numerical mode) against a freshly calibrated ceiling, and the
+# relaxed mode against the strict one at fixed parameters and over a list of fits, each beside the strict fit
+# from a start moved in its last bits. Writes validation/execution/reports/execution_scaling.json and
+# relaxed_fits.json, then the README's tables and plots and the tolerance stated in
+# docs/execution-contract.md. On demand (~12 min): the sweep needs an otherwise idle machine.
+execution-scaling:
+    cargo build -q --release -p mantra-fit --example execution_baseline
+    ./target/release/examples/execution_baseline --scaling-now
+    ./target/release/examples/execution_baseline --relaxed-fits
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 schemas:
     cargo run -p mantra-cli -- schema
 

@@ -25,6 +25,10 @@
 // The memory build runs only `memory_run`; the timing and sampling helpers are unused there.
 #![cfg_attr(feature = "memory-benchmark", allow(dead_code, unused_imports))]
 
+#[cfg(not(feature = "memory-benchmark"))]
+#[path = "../tests/support/population_mixture.rs"]
+mod mixture_support;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -993,13 +997,26 @@ fn memory_run(
     Ok(())
 }
 
-/// Every number in a fitted model, in the order its document writes them.
+/// Every number in a fitted model with where it is in the document, in document order.
 #[cfg(not(feature = "memory-benchmark"))]
-fn numbers_of(value: &Value, into: &mut Vec<f64>) {
+fn numbers_of(value: &Value, path: &str, into: &mut Vec<(String, f64)>) {
     match value {
-        Value::Number(number) => into.extend(number.as_f64()),
-        Value::Array(items) => items.iter().for_each(|item| numbers_of(item, into)),
-        Value::Object(fields) => fields.values().for_each(|field| numbers_of(field, into)),
+        Value::Number(number) => into.extend(number.as_f64().map(|value| (path.into(), value))),
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                // An entry that names itself is found by its name.
+                let name = item
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map_or_else(|| index.to_string(), str::to_string);
+                numbers_of(item, &format!("{path}/{name}"), into);
+            }
+        }
+        Value::Object(fields) => {
+            for (name, field) in fields {
+                numbers_of(field, &format!("{path}/{name}"), into);
+            }
+        }
         _ => {}
     }
 }
@@ -1057,13 +1074,14 @@ fn relaxed_fits_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::erro
             build_cohort(subjects),
         )
     };
-    let mixture = || {
+    // The two-class population of `validation/population_mixture` and its recovery fits. `apart`
+    // is how far the two class clearances start from their midpoint: at zero the classes start
+    // the same, and the first step that tells them apart is made of rounding error.
+    let mixture = |weights: Value, apart: f64| {
+        let midpoint = 0.5 * (mixture_support::CL_SLOW + mixture_support::CL_FAST);
         (
-            load_plan(
-                root,
-                "validation/population_mixture/fixtures/two_class_recovery.model.json",
-            ),
-            load_population(root, "fixtures/one_compartment_oral.events.json"),
+            mixture_support::two_class_mixture_model(midpoint - apart, midpoint + apart, weights),
+            mixture_support::balanced_truth_population(),
         )
     };
     let laplace = MarginalApproximation::default();
@@ -1108,12 +1126,28 @@ fn relaxed_fits_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::erro
             laplace,
         ));
     }
-    cases.push((
-        "two-class mixture, 4 subjects",
-        mixture(),
-        OptimizerKind::Rtr,
-        laplace,
-    ));
+    for apart in [0.2, 0.0] {
+        cases.push((
+            if apart > 0.0 {
+                "two-class mixture, 10 subjects, fixed weights, classes start apart"
+            } else {
+                "two-class mixture, 10 subjects, fixed weights, classes start the same"
+            },
+            mixture(json!({"kind": "fixed", "values": [0.5, 0.5]}), apart),
+            OptimizerKind::Rtr,
+            laplace,
+        ));
+        cases.push((
+            if apart > 0.0 {
+                "two-class mixture, 10 subjects, fitted weights, classes start apart"
+            } else {
+                "two-class mixture, 10 subjects, fitted weights, classes start the same"
+            },
+            mixture(json!({"kind": "fit", "initial": [0.4, 0.6]}), apart),
+            OptimizerKind::Rtr,
+            laplace,
+        ));
+    }
     cases.push((
         "pooled design, 300 subjects",
         pooled(300),
@@ -1173,31 +1207,84 @@ fn relaxed_fits_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::erro
             )
             .into());
         }
-        let estimates = |fit: &mantra_fit::FitResult| -> Result<Vec<f64>, serde_json::Error> {
-            let mut numbers = Vec::new();
-            numbers_of(&serde_json::to_value(&fit.model)?, &mut numbers);
-            Ok(numbers)
+        let estimates =
+            |fit: &mantra_fit::FitResult| -> Result<Vec<(String, f64)>, serde_json::Error> {
+                let mut numbers = Vec::new();
+                numbers_of(&serde_json::to_value(&fit.model)?, "", &mut numbers);
+                Ok(numbers)
+            };
+        // How far apart two fitted models are, and where: the largest difference of an estimate
+        // relative to the estimate, and the first iteration at which the two traces are no
+        // longer the same fit to rounding.
+        let apart = |other: &mantra_fit::FitResult| -> Result<Value, Box<dyn std::error::Error>> {
+            let (ours, theirs) = (estimates(&strict)?, estimates(other)?);
+            if ours.len() != theirs.len() {
+                return Err(format!("{label}: two fitted models are not the same shape").into());
+            }
+            let (largest, at) = ours
+                .iter()
+                .zip(&theirs)
+                .map(|((path, a), (_, b))| {
+                    let scale = a.abs().max(b.abs());
+                    let difference = if scale > 0.0 {
+                        (a - b).abs() / scale
+                    } else {
+                        0.0
+                    };
+                    (difference, path.clone())
+                })
+                .fold((0.0, String::new()), |largest, next| {
+                    if next.0 > largest.0 {
+                        next
+                    } else {
+                        largest
+                    }
+                });
+            let traces_part_at =
+                strict
+                    .iterations
+                    .iter()
+                    .zip(&other.iterations)
+                    .position(|(a, b)| {
+                        (a.objective - b.objective).abs() > 1e-9 * a.objective.abs().max(1.0)
+                    });
+            Ok(json!({
+                "estimates_compared": ours.len(),
+                "largest_relative_estimate_difference": largest,
+                "largest_relative_estimate_difference_at": at,
+                "objective_difference": (strict.objective - other.objective).abs(),
+                "traces_part_at_iteration": traces_part_at,
+            }))
         };
-        let (strict_estimates, relaxed_estimates) = (estimates(&strict)?, estimates(&relaxed)?);
-        if strict_estimates.len() != relaxed_estimates.len() {
-            return Err(format!("{label}: the two fitted models are not the same shape").into());
-        }
-        let largest_estimate_difference = strict_estimates
-            .iter()
-            .zip(&relaxed_estimates)
-            .map(|(a, b)| {
-                let scale = a.abs().max(b.abs());
-                if scale > 0.0 {
-                    (a - b).abs() / scale
-                } else {
-                    0.0
-                }
-            })
-            .fold(0.0, f64::max);
+        let relaxed_apart = apart(&relaxed)?;
+        // The control: the strict fit again, from a start whose first fixed-effect coordinate is
+        // moved by a few of its last bits. What that does to a fit is what rounding does to it.
+        let mut nudged_start = plan.fixed_coordinates();
+        nudged_start[0] += 4.0 * f64::EPSILON * nudged_start[0].abs().max(1.0);
+        let nudged_plan = plan.with_fixed_coordinates(&nudged_start)?;
+        let nudged = fit_with_optimizer(
+            optimizer,
+            &nudged_plan,
+            &population,
+            &RuntimePolicy { ..policy(wide) },
+            &config,
+        )?;
+        let nudged_apart = apart(&nudged)?;
+        let final_gradient_norm = |fit: &mantra_fit::FitResult| {
+            fit.iterations
+                .last()
+                .map(|iteration| iteration.gradient_norm)
+        };
         println!(
-            "  {label}: {} and {} iterations, estimates within {largest_estimate_difference:.2e}",
+            "  {label}: {} and {} iterations, estimates within {:.2e}; from a nudged start {:.2e}",
             strict.iterations.len(),
-            relaxed.iterations.len()
+            relaxed.iterations.len(),
+            relaxed_apart["largest_relative_estimate_difference"]
+                .as_f64()
+                .unwrap_or(f64::NAN),
+            nudged_apart["largest_relative_estimate_difference"]
+                .as_f64()
+                .unwrap_or(f64::NAN),
         );
         rows.push(json!({
             "case": name,
@@ -1216,9 +1303,18 @@ fn relaxed_fits_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::erro
                 "time_s": relaxed_time,
                 "execution": written.get("execution"),
             },
-            "estimates_compared": strict_estimates.len(),
-            "largest_relative_estimate_difference": largest_estimate_difference,
-            "objective_difference": (strict.objective - relaxed.objective).abs(),
+            "relaxed_against_strict": relaxed_apart,
+            "strict_from_a_nudged_start": {
+                "converged": nudged.converged,
+                "iterations": nudged.iterations.len(),
+                "objective": nudged.objective,
+                "final_gradient_norm": final_gradient_norm(&nudged),
+                "against_strict": nudged_apart,
+            },
+            "final_gradient_norm": {
+                "strict": final_gradient_norm(&strict),
+                "relaxed": final_gradient_norm(&relaxed),
+            },
             "strict_fit_names_no_mode": serde_json::to_value(&strict)?.get("execution").is_none(),
             "relaxed_fit_identical_at_thread_counts": [narrow, wide],
         }));

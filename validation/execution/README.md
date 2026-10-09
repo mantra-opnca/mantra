@@ -14,7 +14,7 @@ adds no GPU code and makes no accelerator claim.
 | 4 | `matrix_exponential` lanes | measured, section 11; opt-in as every kernel's lanes are. The kernel's step, with its matrix exponential, is one source for the scalar loop and for a lane pass: each lane is scaled, squared and pivoted for itself, bit for bit. Two defects of the stage 3 lane path were found by this stage's tests and fixed, and one outside this issue was found, filed as #269 and fixed (a fit of this kernel on data with a sample before the first dose did not finish) |
 | 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs 2.1x to 30x the default at the same accuracy on the fixtures that are not stiff, and lanes do not make that up. Decided at gate G5a on 2026-10-09, after a second measurement: no go. The subject-local path is the declared device boundary for `generic_ode` |
 | 6 | Relaxed numerical mode | folded into stage 7 (decided 2026-10-08): delivered there as the declared tolerance contract with one measured sub-gate, tree reductions (decided 2026-10-09) |
-| 7 | Scaling evidence and the batch-operation contract | not started |
+| 7 | Scaling evidence and the batch-operation contract | measured, section 13; the contract is [`docs/execution-contract.md`](../../docs/execution-contract.md). The stage-0 closure takes a third of its time on one thread and a fifth in lanes. The relaxed mode (`mantra fit --numerical-mode relaxed`, opt-in) sums the population objective and its exact derivatives over subjects as a fixed pairwise tree through one accumulator: within `6.2e-15` of strict at fixed parameters, closer to the exact sum, the same at every thread count, and at fit level no farther from the strict fit than a change in a start's last bits puts it. It reaches single-level populations; what it leaves is listed. The batch boundary a device backend would implement exists with a host backend only, and carries reductions and importance weights, not a kernel pass |
 
 Everything measured below was measured on one machine: 14 logical cores (10 performance, 4
 efficiency), Apple Silicon. Timings are medians with raw samples in the reports and are not portable
@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `61f9006e30`: **340 of 349 cases identical**; 9 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `5027b04374`: **340 of 349 cases identical**; 9 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -3432,6 +3432,288 @@ no ODE lanes are built.
 - The stiff fixtures are one model. Its stiffness runs from a fast rate of 200 to one of 12,800
   against a slow rate of 0.05; no other stiff mechanism is measured.
 
+## 13. Stage 7: the sweep again, the relaxed mode and the batch boundary
+
+The last stage measures where the work of the earlier ones left the stage-0 workload, delivers
+the relaxed numerical mode as a declared tolerance with one measured sub-gate, and fixes the
+boundary a device backend would implement. The contract itself is
+[`docs/execution-contract.md`](../../docs/execution-contract.md); this section is its evidence.
+
+### The stage-0 sweep on today's tree
+
+The run of section 3 again: one evaluation and one exact closure of the population objective on
+seeded cohorts of 300, 1,000 and 10,000 subjects, at every thread count, with every pass per
+subject and with passes in four lanes. Within a numerical mode every thread count and both lane
+settings return the same bits, or the run fails.
+
+<!-- generated:scaling-now-summary:begin -->
+| Subjects | One thread, now against stage 0 | One thread, in lanes | Widest, now against stage 0 | Widest, in lanes | Share of the ceiling reached at the widest count, stage 0 | now |
+|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 2.95x | 5.02x | 2.20x | 3.45x | 92% | 68% |
+| 1,000 | 2.95x | 4.97x | 2.65x | 3.68x | 95% | 86% |
+| 10,000 | 2.87x | 4.82x | 2.30x | 3.49x | 93% | 75% |
+<!-- generated:scaling-now-summary:end -->
+
+On one thread the closure takes about a third of what it took at stage 0 (2.87x to 2.95x
+faster), and a fifth with its passes in four lanes (4.82x to 5.02x). At fourteen threads it is
+2.2x to 2.65x faster per subject and 3.45x to 3.68x in lanes: the 10,000-subject closure takes
+2.7 s, or 1.8 s in lanes, where it took 6.3 s. One evaluation of the objective is 5.0x to 5.1x
+faster on one thread (12.39 s to 2.48 s on 10,000 subjects); lanes do not change it, because no
+value pass is taken in lanes.
+
+The same closure scales less far across threads than it did: 6.8x to 8.6x over one thread at
+fourteen, where stage 0 reached 9.2x to 9.5x. The machine's own ceiling was measured at 10.0x in
+this run and 10.9x in that one, so the closure reaches 68% to 86% of it where it reached 92% to
+95%. The scheduling ceiling from per-subject costs is 13.8x or more at fourteen threads, so the
+order tasks are handed out in is not the limit. What does limit it was not measured. An
+inference, not a measurement: a pass that takes a third of the time leaves a larger share to what does not divide
+among threads. The table:
+
+<!-- generated:scaling-now:begin -->
+| Subjects | Threads | Closure at stage 0 (s) | Now (s) | Now against stage 0 | Now, 4 lanes (s) | Lanes against per subject | Lanes against stage 0 | Speedup over one thread now | Of this machine's ceiling | Scheduling ceiling from per-subject costs | Evaluation at stage 0 (s) | Evaluation now (s) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 1 | 1.770 | 0.599 | 2.95x | 0.353 | 1.70x | 5.02x | 1.00x | 100% | 1.00x | 0.370 | 0.073 |
+| 300 | 2 | 0.976 | 0.345 | 2.83x | 0.198 | 1.74x | 4.93x | 1.74x | 88% | 2.00x | 0.209 | 0.042 |
+| 300 | 4 | 0.530 | 0.194 | 2.73x | 0.110 | 1.77x | 4.82x | 3.09x | 80% | 4.00x | 0.110 | 0.023 |
+| 300 | 8 | 0.265 | 0.096 | 2.75x | 0.065 | 1.48x | 4.06x | 6.21x | 82% | 7.95x | 0.056 | 0.011 |
+| 300 | 14 | 0.192 | 0.088 | 2.20x | 0.056 | 1.57x | 3.45x | 6.84x | 68% | 13.82x | 0.042 | 0.010 |
+| 1,000 | 1 | 5.910 | 2.001 | 2.95x | 1.188 | 1.68x | 4.97x | 1.00x | 100% | 1.00x | 1.228 | 0.242 |
+| 1,000 | 2 | 3.241 | 1.087 | 2.98x | 0.661 | 1.65x | 4.90x | 1.84x | 93% | 2.00x | 0.701 | 0.141 |
+| 1,000 | 4 | 1.622 | 0.545 | 2.98x | 0.362 | 1.51x | 4.48x | 3.67x | 96% | 4.00x | 0.324 | 0.074 |
+| 1,000 | 8 | 0.935 | 0.290 | 3.23x | 0.207 | 1.40x | 4.52x | 6.91x | 91% | 8.00x | 0.184 | 0.035 |
+| 1,000 | 14 | 0.619 | 0.233 | 2.65x | 0.168 | 1.39x | 3.68x | 8.57x | 86% | 13.95x | 0.138 | 0.027 |
+| 10,000 | 1 | 58.773 | 20.476 | 2.87x | 12.196 | 1.68x | 4.82x | 1.00x | 100% | 1.00x | 12.390 | 2.484 |
+| 10,000 | 2 | 32.374 | 11.390 | 2.84x | 6.843 | 1.66x | 4.73x | 1.80x | 91% | 2.00x | 7.109 | 1.484 |
+| 10,000 | 4 | 17.471 | 5.716 | 3.06x | 3.745 | 1.53x | 4.67x | 3.58x | 93% | 4.00x | 3.637 | 0.667 |
+| 10,000 | 8 | 8.481 | 3.163 | 2.68x | 2.214 | 1.43x | 3.83x | 6.47x | 86% | 8.00x | 1.766 | 0.356 |
+| 10,000 | 14 | 6.276 | 2.726 | 2.30x | 1.797 | 1.52x | 3.49x | 7.51x | 75% | 14.00x | 1.368 | 0.293 |
+
+![Scaling now](assets/execution_scaling_now.svg)
+<!-- generated:scaling-now:end -->
+
+### The relaxed numerical mode
+
+`RuntimePolicy.execution.numerical_mode = relaxed` (`mantra fit --numerical-mode relaxed`) sums
+the population objective and its exact derivatives over subjects as a fixed pairwise tree
+(adjacent pairs, level by level, an unpaired last term carried up) where the strict mode folds
+from the left. One function takes both orders, `mantra_exec::reduce::Accumulator`, and every sum
+that follows the mode goes through it. Nothing inside a subject changes, so the per-subject terms
+of the two modes are the same bits; the run below fails if one is not.
+
+**At fixed parameters**, on the cohorts of the sweep:
+
+<!-- generated:relaxed-fixed:begin -->
+| Subjects | Quantity | Entries | Largest difference, relaxed against strict, relative to the largest entry | The same in representable numbers | Strict: representable numbers from the exact sum | Relaxed | Entries with other bits |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 300 | objective | 1 | 1.9e-16 | 1 | 2 | 1 | 120 of 133 |
+| 300 | gradient | 11 | 1.4e-15 | 8 | 7 | 2 |  |
+| 300 | hessian | 121 | 5.8e-16 | 141 | 99 | 42 |  |
+| 1,000 | objective | 1 | 8.0e-16 | 7 | 8 | 1 | 127 of 133 |
+| 1,000 | gradient | 11 | 1.6e-15 | 13 | 14 | 1 |  |
+| 1,000 | hessian | 121 | 1.0e-15 | 24 | 23 | 4 |  |
+| 10,000 | objective | 1 | 4.3e-15 | 24 | 24 | 0 | 127 of 133 |
+| 10,000 | gradient | 11 | 6.2e-15 | 87 | 88 | 1 |  |
+| 10,000 | hessian | 121 | 5.1e-15 | 959 | 973 | 22 |  |
+
+![The relaxed mode](assets/execution_relaxed.svg)
+<!-- generated:relaxed-fixed:end -->
+
+The first two numeric columns say how far apart the two modes are. The next two say how far
+each is from the exactly rounded sum of the same per-subject terms (Shewchuk's exact summation,
+in the example), for the entry where that is largest, counted in that entry's own spacing.
+
+- The two modes differ in 120 to 127 of the 133 entries and by at most `6.2e-15` of the largest
+  entry of a quantity.
+- The tree is the closer of the two to the exact sum at every size. At 10,000 subjects the
+  strict objective is 24 representable numbers from it and the relaxed objective is the exact
+  sum; the gradient's worst entry is 88 away against 1, and the Hessian's 973 against 22.
+- The strict objective's distance grows with the cohort (2, 8, 24) and the relaxed one's does
+  not (1, 1, 0), which is the textbook behaviour of the two orders.
+- The Hessian's counts are the largest and are not ordered by cohort size. They are counts of
+  the worst entry in its own spacing, so an entry whose terms nearly cancel would dominate them;
+  that is the likely reason and was not checked entry by entry.
+
+**What it costs.** The closure of the sweep, with every pass per subject:
+
+<!-- generated:relaxed-cost:begin -->
+| Subjects | Closure on one thread, strict (s) | relaxed (s) | Widest count, strict (s) | relaxed (s) | Relaxed over strict, every thread count |
+|---:|---:|---:|---:|---:|---:|
+| 300 | 0.599 | 0.601 | 0.088 | 0.075 | 0.86x to 1.00x |
+| 1,000 | 2.001 | 2.000 | 0.233 | 0.234 | 1.00x to 1.10x |
+| 10,000 | 20.476 | 20.433 | 2.726 | 2.439 | 0.89x to 1.00x |
+<!-- generated:relaxed-cost:end -->
+
+No cost this measurement resolves: between 0.86x and 1.10x over the fifteen cells, each a median
+of three. The sum is a few thousand additions beside a closure.
+
+**At fit level.** Each case is fitted in both modes from the same start, at most 300 iterations,
+and the relaxed fit is repeated at two threads, where it must be the same bytes:
+
+<!-- generated:relaxed-fits:begin -->
+| Case | Optimizer | Converged | Iterations: strict / relaxed / strict from the moved start | Objective, relaxed against strict | Largest relative difference of an estimate, relaxed against strict | strict from the moved start against strict | Traces part at iteration: relaxed | moved start |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| one compartment, 8 subjects | Rtr | yes | 7 / 7 / 7 | 3.6e-14 | 9.5e-15 | 8.5e-15 | never | never |
+| one compartment, 8 subjects | Bfgs | yes | 25 / 25 / 25 | 1.4e-14 | 8.3e-14 | 1.8e-14 | never | never |
+| one compartment, 8 subjects | Lbfgs | yes | 33 / 33 / 33 | 2.1e-14 | 2.1e-13 | 1.8e-13 | never | never |
+| one compartment, 8 subjects | Rbfgs | yes | 20 / 20 / 20 | 7.1e-15 | 1.1e-13 | 7.3e-14 | never | never |
+| one compartment, 8 subjects | NaturalGradient | no | 300 / 300 / 300 | 7.1e-15 | 5.8e-15 | 1.1e-14 | never | never |
+| one compartment, 8 subjects | Fisher | no | 300 / 300 / 300 | 7.1e-15 | 3.8e-15 | 1.3e-14 | never | never |
+| one compartment, 8 subjects | Euclidean | no | 300 / 300 / 300 | 1.4e-14 | 9.3e-15 | 9.7e-15 | never | never |
+| one compartment, 8 subjects | JointSimultaneous | yes | 13 / 13 / 13 | 0 | 0 | 6.0e-13 | never | never |
+| one compartment, 8 subjects, three quadrature nodes | Rtr | yes | 7 / 7 / 7 | 7.1e-15 | 6.4e-15 | 1.3e-14 | never | never |
+| one compartment, 8 subjects, three quadrature nodes | Bfgs | yes | 24 / 24 / 24 | 0 | 5.0e-15 | 5.6e-15 | never | never |
+| no covariate, 48 subjects | Rtr | yes | 6 / 6 / 6 | 2.5e-14 | 7.2e-16 | 2.9e-15 | never | never |
+| covariate model, 60 subjects | Rtr | yes | 11 / 11 / 11 | 8.0e-15 | 2.4e-15 | 1.6e-14 | never | never |
+| no covariate, 48 subjects | Lbfgs | yes | 42 / 42 / 42 | 4.6e-14 | 1.1e-12 | 7.2e-13 | never | never |
+| covariate model, 60 subjects | Lbfgs | yes | 32 / 32 / 32 | 1.1e-11 | 4.1e-12 | 9.0e-12 | never | never |
+| two-class mixture, 10 subjects, fixed weights, classes start apart | Rtr | no | 84 / 78 / 79 | 2.2e-6 | 6.2e-4 | 9.0e-4 | 10 | 11 |
+| two-class mixture, 10 subjects, fitted weights, classes start apart | Rtr | yes | 33 / 31 / 31 | 1.0e-8 | 2.2e-4 | 2.0e-4 | 7 | 7 |
+| two-class mixture, 10 subjects, fixed weights, classes start the same | Rtr | no | 72 / 109 / 73 | 7.7e0 | 1.2e0 | 1.2e0 | 2 | 1 |
+| two-class mixture, 10 subjects, fitted weights, classes start the same | Rtr | yes | 44 / 47 / 42 | 5.2e-9 | 3.3e-4 | 2.1e-4 | 3 | 3 |
+| pooled design, 300 subjects | Rtr | yes | 23 / 23 / 23 | 1.1e-12 | 1.5e-14 | 2.0e-14 | never | never |
+| pooled design, 1,000 subjects | Rtr | yes | 15 / 15 / 15 | 7.5e-11 | 3.6e-13 | 3.6e-13 | 9 | 9 |
+<!-- generated:relaxed-fits:end -->
+
+The last two pairs of columns hold the control. Beside each relaxed fit is the strict fit again
+from a start whose first fixed-effect coordinate is moved by four units in its last place. What
+that does to a fit is what rounding does to it.
+
+- **Sixteen of the twenty fits are the same fit in both modes, to rounding.** The same number of
+  iterations, estimates within `4.1e-12` of each other and objectives within `7.5e-11`. The
+  moved start does the same to them (at most `9.0e-12`). Three of these are first-order
+  optimizers that stop at the 300-iteration cap in every run; a relaxed fit that does not
+  converge is still its strict fit's twin there.
+- **The joint simultaneous optimizer's relaxed fit is its strict fit bit for bit.** It takes its
+  steps from sums of its own, which are left folds in both modes (the table above).
+- **The four mixture fits end elsewhere, and the moved start sends them as far.** Their traces
+  part from the strict fit's between iterations 2 and 10 and their estimates end `2.2e-4` to
+  `1.2` apart, relative to each estimate. The strict fit from the moved start parts at the same
+  iterations (1 to 11) and ends `2.0e-4` to `1.2` away. These are ten subjects with three random
+  effects each, and these fits amplify a change in the last bit, whatever makes it.
+- **The two mixture fits that converge do so in every run**, to objectives `1.0e-8` and
+  `5.2e-9` apart between the modes. The two with fixed weights converge in no run. From the start
+  where the two classes are the same, the strict run stops after 72 iterations and the relaxed
+  one after 109, 7.7 apart in objective.
+
+So the relaxed mode does to a fit what any change in a last bit does. Where a fit's path is
+stable that is nothing a reader would see. Where it is not, the relaxed fit is another run of
+the same optimizer on the same objective and is not the strict fit; the control is how to tell
+which case a fit is in.
+
+**The tolerance this declares** (also `docs/execution-contract.md`, 2.2):
+
+<!-- generated:relaxed-tolerance:begin -->
+- **At fixed parameters** the relaxed objective, gradient and Hessian are within `1e-12` of the strict ones, relative to the largest entry of each. Measured: at most `6.2e-15` over cohorts of 300, 1,000 and 10,000 subjects.
+- **Two fits that converge end at the same objective** to `1e-6` (absolute, in units of the objective). Measured: at most `1.0e-8` over the 15 of 20 audited fits that converge. None converges in one mode and not in the other.
+- **A relaxed fit's estimates are as far from the strict fit's as rounding puts them, and no farther.** The reference is the strict fit again from a start whose first coordinate is moved by four units in its last place: a relaxed fit is held to 10 times that fit's distance from the strict one, or `1e-10`. Measured: on 16 of 20 fits the relaxed estimates are within `4.1e-12` of the strict ones, relative to each estimate; on the other 4, which are fits the moved start also sends elsewhere, between `2.2e-4` and `1.2e0`.
+- **A relaxed result is the same bits at every thread count and lane count**: the sweep and the fits fail otherwise.
+
+`validation/scripts/execution_evidence.py` fails if a measurement is outside any of these.
+<!-- generated:relaxed-tolerance:end -->
+
+**Which sums take the declared order.** Every one of them is handed
+`policy.execution.reduction()` and goes through the accumulator:
+
+| Sum over subjects | File (under `crates/`) | Function |
+|---|---|---|
+| objective value | `mantra-engine/src/lib.rs` | `evaluate_population_with_predicted_seed`, on its fail-fast path and on the one that keeps failed subjects |
+| objective value under quadrature | `mantra-engine/src/agq.rs` | `evaluate_population_with_approximation_and_mixture_cache` |
+| gradient and Hessian of the conditional term | `mantra-information/src/population_conditional_nll_closure.rs` | `population_conditional_nll_implicit_function_theorem_closure` |
+| gradient and Hessian, dense closure | the same file | `population_laplace_nll_implicit_function_theorem_closure_subject_level_cached`, which every closure entry point ends in |
+| gradient, stop-gradient and mode correction, adjoint | the same file | `assemble_population_laplace_adjoint_gradient`, for one population and for a batch of them |
+| observed Hessian report | `mantra-information/src/lib.rs` | `population_observed_hessian_decomposition` |
+| Hessian-vector product and log-determinant trace | `mantra-information/src/laplace_hessian_vector.rs` | `apply_with_logdet_directional_trace`, `apply_joint_closure_order` |
+| quadrature closure: objective, gradient, Hessian | `mantra-information/src/agq_closure.rs` | `population_agq_nll_closure_cached` |
+| mixture closure: gradient, Hessian, the weight blocks, each class's share | `mantra-information/src/mixture_information.rs` | `assemble_population_mixture_closure`, `aggregate_gradient_only` |
+| mixture Hessian-vector product and weight block | `mantra-information/src/mixture_hessian_vector.rs` | `PopulationMixtureLaplaceHessianVectorOperator::new`, `apply` |
+| objective over the subjects two evaluations share | `mantra-fit/src/acceptance.rs`, `run_context.rs` | `is_step_acceptable_armijo`, `common_subject_objectives`, `reduction_on_surviving_subjects` |
+
+**Which sums are a left fold in both modes.** They are written as they were, each its own loop,
+and the relaxed mode does not reach them. A survey of the seven numerical crates found about a
+hundred sums over a population axis; these are the ones outside the table above, by what they are:
+
+| What | Where | Why it is left |
+|---|---|---|
+| sums inside one subject: records, occasions, quadrature nodes, mixture classes | the kernels; `mantra-engine/src/agq.rs` `evaluate_subject_agq` and `mantra-information/src/agq_closure.rs` `agq_closure_without_omega_reads` (nodes, a running log-sum-exp); `mantra-engine/src/lib.rs` `combine_mixture_classes` and `mantra-information/src/mixture_information.rs` `subject_mixture_closure` (classes) | they are the unit's kernel, which the two modes share bit for bit. The node sum is a left fold whose state is rescaled as its maximum grows; it has no merge of two partial sums, so a tree over nodes needs a second form of it |
+| members of one group's joint system | `mantra-engine/src/group_execution.rs`, `group_chain_execution.rs`, `group_occasion_execution.rs`: `*_full_joint_gradient_hessian` | inside one unit of the group axis |
+| occasion-structured populations | `mantra-engine/src/occasion_population.rs` `evaluate_population_occasion_aware_with_cache`; `mantra-information/src/occasion_population_closure.rs` `assemble_occasion_population_closure`; `occasion_information.rs`; `mantra-fit/src/occasion_fit.rs` `derivatives_at` | the engine's occasion evaluator takes settings of its own with no numerical mode in them (33 construction sites); not extended |
+| group-structured populations | `mantra-information/src/group_population_closure.rs`, `group_chain_population_closure.rs`, `group_occasion_population_closure.rs`: `assemble_*`; the three `*_information.rs`; `mantra-fit/src/group_fit.rs`, `group_chain_fit.rs`, `group_occasion_fit.rs`, `geometric_uncertainty_group*.rs` | not extended; the three `assemble_*` functions take no policy |
+| the estimate of carry-over error that decides which subjects are run again | `mantra-engine/src/occasion_population.rs` `population_carry_over_error` | it feeds a threshold, so a last bit could change which subjects are rerun |
+| information matrices and fit metrics | `mantra-information/src/lib.rs`: `weighted_jacobian`, `subject_score_outer_product_decomposition`, the Omega and residual `expected_information_*_impl`; `matrix_free.rs`; `monte_carlo.rs`; `mantra-fit/src/metric_blocks.rs` `empirical_score_*_metric` | a metric steers a fit's path and not its optimum. `expected_fim_eta_zero` and `conditional_gauss_newton_at_modes` are public and take no runtime policy |
+| the joint simultaneous optimizer's merit, gradient and arrow system | `mantra-fit/src/joint_simultaneous.rs` | not extended. Its objective evaluations take the declared order, so a relaxed fit with it mixes the two; it is in the fit table below for that reason |
+| statistics over draws and replicates | `mantra-fit/src/sir.rs`, `uncertainty.rs`, `geometric_uncertainty.rs`; `mantra-information/src/monte_carlo.rs` `monte_carlo_expected_fim_with_scores`; `mantra-engine` diagnostics | means, variances and the cumulative scans that pick resampled draws; not population objectives |
+| adequacy and decision summaries | `mantra-geometry/src/laplace_adequacy.rs`; `mantra-design` | reports and losses, not population objectives |
+
+Extending the mode to one of these is handing the site the accumulator and the policy's order;
+the two structured families also need the order carried in their settings.
+
+**What is tested.**
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| A left fold is the loop it replaced, and a tree is adjacent pairs level by level, for 0 to 131 terms | `mantra-exec`: `reduce::tests::a_left_fold_is_the_loop_it_replaces_and_a_tree_is_the_tree_as_defined` | the tree is checked against a level-by-level sum written in the test, not against the accumulator; on these terms the two orders differ for more than 100 of the 132 counts |
+| A vector or a matrix is summed entry by entry in the same order, whether the term is handed over or written into the buffer | the same module, `a_vector_or_a_matrix_is_summed_entry_by_entry_in_the_same_order` | each entry is compared with the scalar sum of that entry's terms |
+| A tree is closer to the exact sum than a left fold of a million like terms | the same module | the left fold is more than `1e-7` away, the tree less than `1e-10` |
+| Every sum of the first table is the tree, or the fold, of the per-subject terms the function reports, bit for bit, on 8 subjects and on 7 | `mantra-fit`: `tests/relaxed_reductions.rs`, `the_laplace_objective_and_its_derivatives_...` and `the_quadrature_and_mixture_closures_...` | the Hessian-vector products report no terms, so theirs are the products of one-subject populations. The other order sums to different bits in at least 20 entries of each test |
+| A run in one mode opens no sum in the other order | the same tests, through the execution layer's counters | a site that hard-codes an order is counted |
+| A relaxed result is the same bits at 1, 2 and 5 threads, and within `1e-11` of the strict one without being its bits | the same tests | at least three of six results differ in bits |
+| A relaxed fit names its mode, is the same bytes at 1, 2 and 5 threads, and ends where the strict fit does; a strict fit writes nothing about a mode | the same file, `a_relaxed_fit_names_its_mode_and_ends_where_the_strict_fit_does` | the two fits' objectives are required to differ in bits, so a relaxed mode that reached nothing fails |
+| The sums a step is judged on are taken in the declared order | `mantra-fit`: `tests::common_subject_sums` | four terms whose left fold is one and whose tree is zero, against a candidate of a half: the step is taken in one mode and refused in the other |
+
+Thirty-five wrong versions were each run against the tests of this section, the batch
+boundary's included. All thirty-five fail one. Among them: each sum of the first table left as a
+left fold whatever the policy says, one at a time (the objective on each of its two paths, the
+Hessian alone of a closure that sums its gradient correctly, the log-determinant trace alone of
+a Hessian-vector product); an operator that keeps the default order instead of its policy's; the
+relaxed policy declaring a left fold; a tree that merges its blocks widest first, and one that
+never merges a completed pair; a fit that does not name its mode, and one that names a mode for
+the strict default; each of the three step-test sums on a left fold. Two passed at first and
+have a test now: the closure of the conditional term alone had none, and the run's own test of a
+trial was tested only through the function it calls.
+
+### The batch boundary
+
+`mantra_exec::backend` is what a backend other than this process implements, written to the
+"Required execution contract" of issue #88. `docs/execution-contract.md`, section 3, goes through
+that contract clause by clause. In short: a request is a named operation over flat row-major
+buffers, a backend lists what it accepts and is refused or bypassed by name when a request is
+outside it, every logical item gets a status back, and the outcome says in which order and
+precision it was computed and whether the backend repeats bits or holds a tolerance.
+
+Three operations are on the boundary. `ColumnSum` is every sum of the table above.
+`WeightedGram` is the form of a score outer product and of a Fisher-weighted Jacobian.
+`ImportanceWeights` is importance sampling's weight normalisation. The host backend computes them
+with the accumulator, in `f64`.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| The host backend sums the accepted items in the order asked, and reports every item | `mantra-exec`: `backend::tests::the_host_sums_the_accepted_items_in_the_order_asked_and_reports_every_item` | two items are not finite and one is not offered; the sums are compared with sums written in the test, and the other order gives different bits in at least 20 of 42 entries |
+| Importance weights keep a rejected draw in the count and out of the weights, and every draw rejected is an outcome and not an error | the same module, `importance_weights_keep_a_rejected_draw_...` | three draws rejected of forty, then two of two |
+| A backend that is handed a request as bytes and nothing else meets the tolerance it declares, and reports the same items | the same module, `a_backend_that_sees_only_bytes_...` | the test backend sums with compensation in another order, and is required not to return the host's bits |
+| A request a backend does not cover is refused with the reason, or run by the host with the reason on the outcome when the caller asks for that | the same module, `a_request_a_backend_does_not_cover_...` | an unsupported reduction, operation, precision and item width, each by name; a request the host cannot run either stays an error |
+| An outcome that drops its rejected items, or was computed in another order than asked, is an error | the same module, `an_outcome_that_is_not_the_request_asked_for_is_an_error` | two careless backends |
+| Handed a closure's per-subject terms as one flat buffer, the host backend returns the closure's gradient and Hessian bit for bit, in both orders | `mantra-fit`: `tests/relaxed_reductions.rs`, `the_host_backend_reproduces_a_closure_from_its_subject_terms` | production's totals are the reference |
+
+One production path makes a request through the boundary: `mantra_fit::normalize_log_weights`,
+which importance sampling calls (`mantra sir`). It asks the host backend for a left fold, and the
+invariance gate holds its results to the bits they had.
+
+### What this is not
+
+- **No device code and no device.** Only the host backend exists.
+- **No model-dependent operation is on the boundary.** A kernel pass is not lowered to a typed
+  program; that is issue #88's first phase. `docs/execution-contract.md`, section 4, says what
+  each kernel has to lower.
+- **The relaxed mode reaches the objective and its exact derivatives on single-level
+  populations**, and is one reassociation. The table above lists what it leaves. Fused
+  multiply-add and vector transcendentals, which the plan listed under a relaxed mode, are not
+  built.
+- **`WeightedGram` has no production caller.** The weighted Jacobian and the score outer products
+  keep their own loops, as section 10 recorded.
+- **The relaxed mode is on `mantra fit`** and on `RuntimePolicy`. No other command has the flag,
+  and a population evaluation carries no record of the mode it was computed under: the caller
+  holds the policy.
+
 ## Regenerating
 
 ```sh
@@ -3451,5 +3733,6 @@ just execution-lane-pass                             # section 10: a pass in lan
 just execution-lane-fits                             # section 10: fits with and without lanes
 just execution-ode-gate                              # section 12: the scalar steppers behind the stage-5 decision
 just execution-stiff-fixture                         # section 12: the stiff fixtures and the designs they replaced
+just execution-scaling                               # section 13: the sweep again and the relaxed mode
 just validation                                      # the shape census, checks, tables and plots
 ```

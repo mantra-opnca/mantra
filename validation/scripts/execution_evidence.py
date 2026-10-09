@@ -1646,6 +1646,297 @@ def stiff_fixture_blocks(report, assets):
     }
 
 
+def scaling_blocks(baseline, scaling, assets):
+    """Stage 7: the stage-0 thread sweep on today's tree, per subject and in lanes, against the
+    stage-0 numbers and a freshly calibrated machine ceiling."""
+    names = ("scaling-now", "scaling-now-summary")
+    if baseline is None or scaling is None:
+        return {name: NOT_MEASURED.format(recipe="just execution-scaling") for name in names}
+    ceiling = {row["threads"]: row["speedup"] for row in scaling["calibrated_ceiling"]}
+    before = {cohort["subjects"]: cohort for cohort in baseline["cohorts"]}
+    lanes = scaling["lanes"]
+    rows, summary = [], []
+    use_style()
+    figure, axes = plt.subplots(1, 2, figsize=(12, 5.6))
+    for cohort, colour in zip(scaling["cohorts"], style.SERIES):
+        subjects = cohort["subjects"]
+        if not cohort["bitwise_identical_across_threads_and_lanes_within_a_mode"]:
+            fail(f"{subjects} subjects: results differ across thread counts or lanes")
+        if subjects not in before:
+            fail(f"the stage-0 baseline has no cohort of {subjects} subjects")
+        then = {row["threads"]: row for row in before[subjects]["sweep"]}
+        strict = [row for row in cohort["sweep"] if row["numerical_mode"] == "strict"]
+        alone = {row["threads"]: row for row in strict if row["lanes"] is None}
+        laned = {row["threads"]: row for row in strict if row["lanes"] is not None}
+        if set(then) != set(alone) or set(alone) != set(laned):
+            fail(f"{subjects} subjects: the two sweeps are not at the same thread counts")
+        lpt = {row["threads"]: row["speedup_ceiling"] for row in cohort["lpt_ceiling"]}
+        first = min(alone)
+        for threads in sorted(alone):
+            now, was, wide = alone[threads], then[threads], laned[threads]
+            if now["closure_time_s"] >= was["closure_time_s"]:
+                fail(f"{subjects} subjects, {threads} threads: the closure is not faster than at stage 0")
+            speedup = alone[first]["closure_time_s"] / now["closure_time_s"]
+            rows.append([
+                f"{subjects:,}", threads, f"{was['closure_time_s']:.3f}", f"{now['closure_time_s']:.3f}",
+                f"{was['closure_time_s'] / now['closure_time_s']:.2f}x",
+                f"{wide['closure_time_s']:.3f}",
+                f"{now['closure_time_s'] / wide['closure_time_s']:.2f}x",
+                f"{was['closure_time_s'] / wide['closure_time_s']:.2f}x",
+                f"{speedup:.2f}x", pct(speedup / ceiling[threads]), f"{lpt[threads]:.2f}x",
+                f"{was['evaluation_time_s']:.3f}", f"{now['evaluation_time_s']:.3f}"])
+        widest = max(alone)
+        summary.append([
+            f"{subjects:,}",
+            f"{then[first]['closure_time_s'] / alone[first]['closure_time_s']:.2f}x",
+            f"{then[first]['closure_time_s'] / laned[first]['closure_time_s']:.2f}x",
+            f"{then[widest]['closure_time_s'] / alone[widest]['closure_time_s']:.2f}x",
+            f"{then[widest]['closure_time_s'] / laned[widest]['closure_time_s']:.2f}x",
+            pct(then[first]["closure_time_s"] / then[widest]["closure_time_s"] / ceiling[widest]),
+            pct(alone[first]["closure_time_s"] / alone[widest]["closure_time_s"] / ceiling[widest])])
+        threads = sorted(alone)
+        for series, linestyle, label in ((then, ":", "stage 0"), (alone, "-", "now"),
+                                         (laned, "--", f"now, {lanes} lanes")):
+            axes[0].plot(threads, [series[t]["closure_time_s"] for t in threads], marker="o",
+                         color=colour, linestyle=linestyle, linewidth=2,
+                         label=f"{subjects:,} subjects, {label}")
+        axes[1].plot(threads, [alone[first]["closure_time_s"] / alone[t]["closure_time_s"]
+                               for t in threads], marker="o", color=colour, linewidth=2,
+                     label=f"{subjects:,} subjects")
+    widths = sorted(ceiling)
+    axes[1].plot(widths, widths, color=style.TEXT_MUTED, linestyle=":", label="linear")
+    axes[1].plot(widths, [ceiling[w] for w in widths], color=style.TEXT_LIGHT, linestyle="--",
+                 label="this machine's ceiling")
+    axes[0].set_xscale("log", base=2)
+    axes[0].set_yscale("log")
+    axes[0].set_xticks(widths)
+    axes[0].set_xticklabels([str(width) for width in widths])
+    axes[0].minorticks_off()
+    axes[0].set_xlabel("Threads")
+    axes[0].set_ylabel("Exact closure, seconds")
+    axes[0].set_title("One closure of the population objective", fontsize=10)
+    # Below the axes: the nine series fill the plot from corner to corner.
+    axes[0].legend(fontsize=7, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.16))
+    axes[1].set_xticks(widths)
+    axes[1].set_xlabel("Threads")
+    axes[1].set_ylabel("Speedup over one thread, per subject")
+    axes[1].set_title("Thread scaling now", fontsize=10)
+    axes[1].legend(fontsize=8)
+    for axis in axes:
+        axis.grid(True)
+    figure.suptitle("Stage 7: the stage-0 sweep on today's tree")
+    figure.tight_layout()
+    save(figure, assets / "execution_scaling_now.svg", tight=True)
+    plt.close(figure)
+    return {
+        "scaling-now": "\n".join([table(
+            ["Subjects", "Threads", "Closure at stage 0 (s)", "Now (s)", "Now against stage 0",
+             f"Now, {lanes} lanes (s)", "Lanes against per subject", "Lanes against stage 0",
+             "Speedup over one thread now", "Of this machine's ceiling",
+             "Scheduling ceiling from per-subject costs", "Evaluation at stage 0 (s)",
+             "Evaluation now (s)"],
+            ["---:"] * 13, rows), "", "![Scaling now](assets/execution_scaling_now.svg)"]),
+        "scaling-now-summary": table(
+            ["Subjects", "One thread, now against stage 0", "One thread, in lanes",
+             "Widest, now against stage 0", "Widest, in lanes",
+             "Share of the ceiling reached at the widest count, stage 0", "now"],
+            ["---:"] * 7, summary),
+    }
+
+
+# The declared tolerance of the relaxed numerical mode (docs/execution-contract.md, 2.2). The
+# first is on a result at fixed parameters, relative to the largest entry of the quantity. The
+# second is on the objective two fits end at when both converge. The third holds a relaxed fit's
+# estimates to what rounding does to the strict fit: no farther from it than this many times
+# the distance of a strict fit from a start moved in its last bits, with a floor.
+RELAXED_FIXED_TOLERANCE = 1e-12
+RELAXED_OBJECTIVE_TOLERANCE = 1e-6
+RELAXED_AGAINST_NUDGED = 10.0
+RELAXED_ESTIMATE_FLOOR = 1e-10
+QUANTITIES = ("objective", "gradient", "hessian")
+
+
+def sci(value, digits=1):
+    """A number as a short power of ten: `6.2e-15`, `1e-12`, and `0` for zero."""
+    if value == 0:
+        return "0"
+    mantissa, exponent = f"{value:.{digits}e}".split("e")
+    return f"{mantissa}e{int(exponent)}"
+
+
+def relaxed_blocks(scaling, fits, assets):
+    """Stage 7: the relaxed numerical mode against the strict one, at fixed parameters on the
+    scaling cohorts and at fit level."""
+    names = ("relaxed-fixed", "relaxed-cost", "relaxed-fits", "relaxed-tolerance")
+    if scaling is None or fits is None:
+        return {name: NOT_MEASURED.format(recipe="just execution-scaling") for name in names}
+
+    fixed_rows, cost_rows = [], []
+    largest_fixed = 0.0
+    sizes, exact = [], {mode: {q: [] for q in QUANTITIES} for mode in ("strict", "relaxed")}
+    for cohort in scaling["cohorts"]:
+        subjects = cohort["subjects"]
+        audit = cohort["relaxed_against_strict"]
+        entries = sum(audit["entries"].values())
+        relative = audit["largest_difference_from_strict_relative_to_largest_entry"]
+        ulps, from_exact = audit["largest_difference_from_strict_ulps"], audit["ulps_from_exact_sum"]
+        if audit["entries_with_other_bits"] == 0:
+            fail(f"{subjects} subjects: the relaxed mode changed no bit, so it reached nothing")
+        for index, quantity in enumerate(QUANTITIES):
+            if relative[quantity] > RELAXED_FIXED_TOLERANCE:
+                fail(f"{subjects} subjects: the relaxed {quantity} is {relative[quantity]:.2e} "
+                     f"from the strict one, outside the declared {sci(RELAXED_FIXED_TOLERANCE, 0)}")
+            largest_fixed = max(largest_fixed, relative[quantity])
+            fixed_rows.append([
+                f"{subjects:,}", quantity, audit["entries"][quantity],
+                f"{sci(relative[quantity])}", f"{ulps[quantity]:,.0f}",
+                f"{from_exact['strict'][quantity]:,.0f}", f"{from_exact['relaxed'][quantity]:,.0f}",
+                f"{audit['entries_with_other_bits']} of {entries}" if index == 0 else ""])
+            for mode in exact:
+                exact[mode][quantity].append(from_exact[mode][quantity])
+        sizes.append(subjects)
+
+        rows = {(row["numerical_mode"], row["threads"]): row
+                for row in cohort["sweep"] if row["lanes"] is None}
+        widths = sorted({threads for _, threads in rows})
+        ratios = [rows["relaxed", w]["closure_time_s"] / rows["strict", w]["closure_time_s"]
+                  for w in widths]
+        cost_rows.append([
+            f"{subjects:,}",
+            f"{rows['strict', widths[0]]['closure_time_s']:.3f}",
+            f"{rows['relaxed', widths[0]]['closure_time_s']:.3f}",
+            f"{rows['strict', widths[-1]]['closure_time_s']:.3f}",
+            f"{rows['relaxed', widths[-1]]['closure_time_s']:.3f}",
+            f"{min(ratios):.2f}x to {max(ratios):.2f}x"])
+
+    fit_rows, points = [], []
+    both, largest_objective, same_trace = 0, 0.0, 0
+    largest = {"well": 0.0, "parted": 0.0}
+    smallest_parted = float("inf")
+    for fit in fits["fits"]:
+        label = f"{fit['case']}, {fit['optimizer']}"
+        if "strict" not in fit:
+            fail(f"{label}: a fit ended in an error and the audit has no row for it")
+        strict, relaxed, nudged = fit["strict"], fit["relaxed"], fit["strict_from_a_nudged_start"]
+        ours, control = fit["relaxed_against_strict"], nudged["against_strict"]
+        if relaxed["execution"] != {"numerical_mode": "relaxed", "reduction": "pairwise_tree"}:
+            fail(f"{label}: the relaxed fit does not name its mode")
+        if not fit["strict_fit_names_no_mode"]:
+            fail(f"{label}: the strict fit names a mode")
+        difference = ours["largest_relative_estimate_difference"]
+        reference = control["largest_relative_estimate_difference"]
+        if difference > max(RELAXED_AGAINST_NUDGED * reference, RELAXED_ESTIMATE_FLOOR):
+            fail(f"{label}: the relaxed fit's estimates are {difference:.2e} from the strict "
+                 f"fit's, where a strict fit from a start moved in its last bits is {reference:.2e}")
+        if strict["converged"] != relaxed["converged"]:
+            fail(f"{label}: the fit converges in one numerical mode and not in the other")
+        if strict["converged"]:
+            both += 1
+            largest_objective = max(largest_objective, ours["objective_difference"])
+            if ours["objective_difference"] > RELAXED_OBJECTIVE_TOLERANCE:
+                fail(f"{label}: the two fits converge to objectives "
+                     f"{ours['objective_difference']:.2e} apart, outside the declared "
+                     f"{sci(RELAXED_OBJECTIVE_TOLERANCE, 0)}")
+        parted = ours["traces_part_at_iteration"] is not None and difference > RELAXED_ESTIMATE_FLOOR
+        same_trace += not parted
+        key = "parted" if parted else "well"
+        largest[key] = max(largest[key], difference)
+        if parted:
+            smallest_parted = min(smallest_parted, difference)
+        points.append((label, difference, reference, strict["converged"]))
+        at = lambda value: "never" if value is None else value
+        fit_rows.append([
+            fit["case"], fit["optimizer"],
+            ("yes" if strict["converged"] else "no") if nudged["converged"] == strict["converged"]
+            else "strict and relaxed " + ("yes" if strict["converged"] else "no") + ", moved start "
+            + ("yes" if nudged["converged"] else "no"),
+            f"{strict['iterations']} / {relaxed['iterations']} / {nudged['iterations']}",
+            f"{sci(ours['objective_difference'])}", f"{sci(difference)}", f"{sci(reference)}",
+            at(ours["traces_part_at_iteration"]), at(control["traces_part_at_iteration"])])
+
+    use_style()
+    figure, axes = plt.subplots(1, 2, figsize=(13.5, 5.6))
+    for quantity, colour in zip(QUANTITIES, style.SERIES):
+        for mode, linestyle in (("strict", ":"), ("relaxed", "-")):
+            axes[0].plot(sizes, [max(value, 0.5) for value in exact[mode][quantity]], marker="o",
+                         color=colour, linestyle=linestyle, linewidth=2,
+                         label=f"{quantity}, {mode}")
+    axes[0].set_xscale("log")
+    axes[0].set_yscale("log")
+    axes[0].set_xlabel("Subjects")
+    axes[0].set_ylabel("Representable numbers from the exactly rounded sum\n"
+                       "(largest over the entries; none drawn at 0.5)")
+    axes[0].set_title("Distance of each sum from the exact sum of its terms", fontsize=10)
+    axes[0].legend(fontsize=8)
+    order = sorted(points, key=lambda point: point[1])
+    floor = 1e-17
+    height = 0.38
+    positions = range(len(order))
+    axes[1].barh([p + height / 2 for p in positions], [max(point[1], floor) for point in order],
+                 height=height, color=style.SERIES[0], label="relaxed fit")
+    axes[1].barh([p - height / 2 for p in positions], [max(point[2], floor) for point in order],
+                 height=height, color=style.SERIES[1],
+                 label="strict fit from a start moved in its last bits")
+    axes[1].set_yticks(list(positions))
+    axes[1].set_yticklabels([point[0] + ("" if point[3] else " (not converged)") for point in order],
+                            fontsize=6.5)
+    axes[1].set_xscale("log")
+    axes[1].set_xlabel("Largest relative distance of an estimate from the strict fit's "
+                       "(none drawn at 1e-17)")
+    axes[1].set_title("What the relaxed mode does to a fit, beside what rounding does", fontsize=10)
+    axes[1].legend(fontsize=8, loc="lower right")
+    for axis in axes:
+        axis.grid(True)
+    figure.suptitle("Stage 7: the relaxed numerical mode against the strict one")
+    figure.tight_layout()
+    save(figure, assets / "execution_relaxed.svg", tight=True)
+    plt.close(figure)
+
+    total = len(fits["fits"])
+    tolerance = "\n".join([
+        f"- **At fixed parameters** the relaxed objective, gradient and Hessian are within "
+        f"`{sci(RELAXED_FIXED_TOLERANCE, 0)}` of the strict ones, relative to the largest entry of "
+        f"each. Measured: at most `{sci(largest_fixed)}` over cohorts of "
+        f"{', '.join(f'{s:,}' for s in sizes[:-1])} and {sizes[-1]:,} subjects.",
+        f"- **Two fits that converge end at the same objective** to `{sci(RELAXED_OBJECTIVE_TOLERANCE, 0)}` "
+        f"(absolute, in units of the objective). Measured: at most `{sci(largest_objective)}` over "
+        f"the {both} of {total} audited fits that converge. None converges in one mode and not "
+        f"in the other.",
+        f"- **A relaxed fit's estimates are as far from the strict fit's as rounding puts them, "
+        f"and no farther.** The reference is the strict fit again from a start whose first "
+        f"coordinate is moved by four units in its last place: a relaxed fit is held to "
+        f"{RELAXED_AGAINST_NUDGED:.0f} times that fit's distance from the strict one, or "
+        f"`{sci(RELAXED_ESTIMATE_FLOOR, 0)}`. Measured: on {same_trace} of {total} fits the "
+        f"relaxed estimates are within `{sci(largest['well'])}` of the strict ones, relative to "
+        f"each estimate; on the other {total - same_trace}, which are fits the moved start "
+        f"also sends elsewhere, between `{sci(smallest_parted)}` and `{sci(largest['parted'])}`.",
+        "- **A relaxed result is the same bits at every thread count and lane count**: the sweep "
+        "and the fits fail otherwise.",
+        "",
+        "`validation/scripts/execution_evidence.py` fails if a measurement is outside any of these."])
+    return {
+        "relaxed-fixed": "\n".join([table(
+            ["Subjects", "Quantity", "Entries",
+             "Largest difference, relaxed against strict, relative to the largest entry",
+             "The same in representable numbers", "Strict: representable numbers from the exact sum",
+             "Relaxed", "Entries with other bits"],
+            ["---:", "---", "---:", "---:", "---:", "---:", "---:", "---:"], fixed_rows),
+            "", "![The relaxed mode](assets/execution_relaxed.svg)"]),
+        "relaxed-cost": table(
+            ["Subjects", "Closure on one thread, strict (s)", "relaxed (s)",
+             "Widest count, strict (s)", "relaxed (s)", "Relaxed over strict, every thread count"],
+            ["---:"] * 6, cost_rows),
+        "relaxed-fits": table(
+            ["Case", "Optimizer", "Converged",
+             "Iterations: strict / relaxed / strict from the moved start", "Objective, relaxed against strict",
+             "Largest relative difference of an estimate, relaxed against strict",
+             "strict from the moved start against strict",
+             "Traces part at iteration: relaxed", "moved start"],
+            ["---", "---", "---", "---:", "---:", "---:", "---:", "---:", "---:"], fit_rows),
+        "relaxed-tolerance": tolerance,
+    }
+
+
 def reduced_ode_gate(report, source):
     """A gate report without its raw samples and lane groups: what `ode_gate_since_block` reads.
     `python3 validation/scripts/execution_evidence.py --reduce-ode-gate SOURCE.json NOTE > OUT.json`
@@ -1882,6 +2173,9 @@ def main():
     blocks["lane-fits"], blocks["lane-fits-bar"], blocks["lane-fits-sweep"] = lane_fits_block(
         load(reports, "execution_lane_fits.json"), assets)
     blocks.update(ode_gate_blocks(load(reports, "ode_gate.json"), assets))
+    blocks.update(scaling_blocks(baseline, load(reports, "execution_scaling.json"), assets))
+    blocks.update(relaxed_blocks(load(reports, "execution_scaling.json"),
+                                 load(reports, "relaxed_fits.json"), assets))
     blocks["ode-gate-since"] = ode_gate_since_block(
         load(reports, "ode_gate_before_gate_g5a.json"), load(reports, "ode_gate.json"))
     blocks.update(stiff_fixture_blocks(load(reports, "stiff_fixture.json"), assets))
@@ -1897,6 +2191,15 @@ def main():
     for name, body in blocks.items():
         text = replace_block(text, name, body, "validation/execution/README.md")
     readme.write_text(text)
+    # The contract states the tolerance the measurement above was held to.
+    contract = root / "docs/execution-contract.md"
+    text = contract.read_text()
+    begin, end = "<!-- tolerance:begin -->", "<!-- tolerance:end -->"
+    if text.count(begin) != 1 or text.count(end) != 1:
+        fail("docs/execution-contract.md has lost its tolerance markers")
+    head, rest = text.split(begin)
+    contract.write_text(head + begin + "\n" + blocks["relaxed-tolerance"] + "\n" + end
+                        + rest.split(end)[1])
     print("execution evidence: checks passed, README and plots rendered")
 
 

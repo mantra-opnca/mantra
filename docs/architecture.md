@@ -303,6 +303,27 @@ occasion-kappa/masked seeding already lived in kernel-agnostic, covariate-aware 
 and was left as is rather than folded into `seeding.rs`'s bare (covariate-unaware) seeders, which
 exist only to match `generic_ode`'s own covariate-handling convention.
 
+## Execution (issue #17)
+
+How a result is computed is separate from what is computed, and is runtime policy: it is never in
+a model package or a hash. [`execution-contract.md`](execution-contract.md) is the contract.
+
+- `mantra-exec` is the only crate that depends on rayon. `scope` opens a parallel region under a
+  thread request, `map`/`try_map` run a leaf axis (subjects, groups) in index order, and
+  `map_outer` runs an axis of tasks that fan out in turn (replicates, draws, points, candidates).
+- A run prepares its population once (`mantra-engine::prepared`), and a kernel pass can carry
+  several subjects, quadrature nodes or mixture classes in lanes (`RuntimePolicy.lanes`, opt-in).
+  Neither changes a bit of a result.
+- `RuntimePolicy.execution.numerical_mode` is `strict` by default: every sum is a left fold in
+  canonical order. The opt-in `relaxed` mode sums the population objective and its exact
+  derivatives over subjects as a fixed pairwise tree, through the one
+  `mantra_exec::reduce::Accumulator`; it is the same at every thread count, differs from `strict`
+  in the last bits, and a fit under it says so in its result.
+- `mantra_exec::backend` is the boundary a backend other than this process would implement: typed
+  operations over flat buffers, capability negotiation, one status per logical item, a declared
+  reduction and precision, and no silent fallback. Only a host backend exists; importance
+  sampling's weight normalisation is the one request made through it.
+
 ## Decision analysis (issue #66)
 
 ## Output traces

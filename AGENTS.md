@@ -89,6 +89,17 @@ memory, verify the declared objective and parameter-recovery criteria, re-check
 bitwise invariance across thread counts, confirm the documented Amdahl threshold,
 and regenerate the affected validation assets.
 
+How a result is computed is runtime policy and never part of a model package
+(issue #17, `docs/execution-contract.md`). Thread counts and lane counts must not
+change a bit of any result. The `strict` numerical mode is the default and sums
+in canonical index order; the opt-in `relaxed` mode sums the population objective
+and its exact derivatives over subjects as a fixed pairwise tree, is named in the
+result it produces, and is held to a declared tolerance against `strict`. A new
+sum over a population's units goes through `mantra_exec::reduce::Accumulator`
+with the policy's order, or is listed in that document as a left fold in both
+modes; a restructured execution path is checked with
+`just execution-invariance <rev>`.
+
 Automated repository gates remain issue #13 (`gen:G2`), not a G0 exit criterion;
 until they land, record local `just check`, `just schemas-check`, and
 `just validation` execution without implying CI ran. Lua model-structure macros

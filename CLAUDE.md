@@ -178,7 +178,12 @@ crates/
                        region inherits the enclosing pool); `map`/`try_map` run a leaf axis in index
                        order (`try_map` reports the lowest failing index); `map_outer` runs an outer
                        axis of tasks that fan out in turn (replicates, draws, points, candidates) on
-                       independent workers. Thread counts are runtime policy and never change a result
+                       independent workers. Thread counts are runtime policy and never change a result.
+                       `reduce::Accumulator` is the one function a population's contributions are summed
+                       through, in the order the policy's numerical mode declares (`strict`: left fold;
+                       opt-in `relaxed`: fixed pairwise tree, last bits differ, named in the result), and
+                       `backend` is the typed batch boundary a device backend would implement
+                       (`docs/execution-contract.md`)
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
