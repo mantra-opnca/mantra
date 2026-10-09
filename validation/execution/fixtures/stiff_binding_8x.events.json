@@ -1,0 +1,4217 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "records": [
+    {
+      "subject": "s00",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 10.0
+    },
+    {
+      "subject": "s00",
+      "time": 0.00034859579391568064,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 6.1320250311539475
+    },
+    {
+      "subject": "s00",
+      "time": 0.0008147994328283417,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3.6325159890015506
+    },
+    {
+      "subject": "s00",
+      "time": 0.003800753912730008,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.2972897031129962
+    },
+    {
+      "subject": "s00",
+      "time": 0.005858656310738182,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.0574382842197607
+    },
+    {
+      "subject": "s00",
+      "time": 0.026319713090428822,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.7558865149170997
+    },
+    {
+      "subject": "s00",
+      "time": 0.06169555611211857,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.5539521807973695
+    },
+    {
+      "subject": "s00",
+      "time": 0.1255807494470314,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.7261620991277389
+    },
+    {
+      "subject": "s00",
+      "time": 0.5561094453862281,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.4138838079213685
+    },
+    {
+      "subject": "s00",
+      "time": 0.958273790979021,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.2983095586517313
+    },
+    {
+      "subject": "s00",
+      "time": 4.017618412595268,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.1021253381414337
+    },
+    {
+      "subject": "s00",
+      "time": 7.720142986569842,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.05408632235220404
+    },
+    {
+      "subject": "s00",
+      "time": 22.018046545218187,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.009588212900837095
+    },
+    {
+      "subject": "s01",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 10.0
+    },
+    {
+      "subject": "s01",
+      "time": 0.0003865570407127932,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 5.179333778218921
+    },
+    {
+      "subject": "s01",
+      "time": 0.0016309826406556355,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.7794829683081557
+    },
+    {
+      "subject": "s01",
+      "time": 0.0022123081105236966,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.1472752159991444
+    },
+    {
+      "subject": "s01",
+      "time": 0.006839651896824391,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.8246380868629786
+    },
+    {
+      "subject": "s01",
+      "time": 0.028913430839270355,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.6787190548748139
+    },
+    {
+      "subject": "s01",
+      "time": 0.11213723428185061,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.5524096346447158
+    },
+    {
+      "subject": "s01",
+      "time": 0.21397728696990248,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.7204301974661368
+    },
+    {
+      "subject": "s01",
+      "time": 0.49634036566381534,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.4366235840886924
+    },
+    {
+      "subject": "s01",
+      "time": 2.512113551095582,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.1991242382333433
+    },
+    {
+      "subject": "s01",
+      "time": 2.7001948025282987,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.19378628815549567
+    },
+    {
+      "subject": "s01",
+      "time": 17.347289313773604,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.013426014986427013
+    },
+    {
+      "subject": "s01",
+      "time": 27.00582721385949,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.006400742451359008
+    },
+    {
+      "subject": "s02",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 10.0
+    },
+    {
+      "subject": "s02",
+      "time": 0.00028990567361858346,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 4.021757008231109
+    },
+    {
+      "subject": "s02",
+      "time": 0.0007876116853501456,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.9455761183453362
+    },
+    {
+      "subject": "s02",
+      "time": 0.002674150634776007,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.46182937809922975
+    },
+    {
+      "subject": "s02",
+      "time": 0.01257115601394515,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.1412254966896086
+    },
+    {
+      "subject": "s02",
+      "time": 0.01827820712908758,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.14685893709408934
+    },
+    {
+      "subject": "s02",
+      "time": 0.07700497364671528,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.11671078678483002
+    },
+    {
+      "subject": "s02",
+      "time": 0.2279954313724653,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.13833917964724377
+    },
+    {
+      "subject": "s02",
+      "time": 0.4841199212269283,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.15967543631385742
+    },
+    {
+      "subject": "s02",
+      "time": 1.6180281860291246,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.07253316204613483
+    },
+    {
+      "subject": "s02",
+      "time": 2.7454955123276603,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0835903741167404
+    },
+    {
+      "subject": "s02",
+      "time": 7.639297866356093,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.031273124123475306
+    },
+    {
+      "subject": "s02",
+      "time": 24.783437398627807,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.004802969248322035
+    },
+    {
+      "subject": "s03",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 10.0
+    },
+    {
+      "subject": "s03",
+      "time": 0.0005026886265864833,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 5.706164233345674
+    },
+    {
+      "subject": "s03",
+      "time": 0.0010825245411110068,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 4.4719268853491405
+    },
+    {
+      "subject": "s03",
+      "time": 0.0026897491857123066,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3.03681929856865
+    },
+    {
+      "subject": "s03",
+      "time": 0.009921494894677124,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.283188267929143
+    },
+    {
+      "subject": "s03",
+      "time": 0.02417742709684592,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.1009745655863896
+    },
+    {
+      "subject": "s03",
+      "time": 0.057658366103694354,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.0878599747650526
+    },
+    {
+      "subject": "s03",
+      "time": 0.26744919091405117,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.7366656873702808
+    },
+    {
+      "subject": "s03",
+      "time": 0.676966978133796,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.2659336821356804
+    },
+    {
+      "subject": "s03",
+      "time": 1.184686465745961,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.0070371939107157
+    },
+    {
+      "subject": "s03",
+      "time": 4.642320627323543,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.1361843586512681
+    },
+    {
+      "subject": "s03",
+      "time": 12.320858978176027,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.039272863591067464
+    },
+    {
+      "subject": "s03",
+      "time": 49.262628392052065,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0009375300929754455
+    },
+    {
+      "subject": "s04",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 10.0
+    },
+    {
+      "subject": "s04",
+      "time": 0.0005286474112819574,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 5.5102487059511445
+    },
+    {
+      "subject": "s04",
+      "time": 0.0009379338609108632,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3.985689609632958
+    },
+    {
+      "subject": "s04",
+      "time": 0.005329210681344861,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.9843015657849308
+    },
+    {
+      "subject": "s04",
+      "time": 0.006139628776039034,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.6758302596861852
+    },
+    {
+      "subject": "s04",
+      "time": 0.023322642109922936,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.4268638045716044
+    },
+    {
+      "subject": "s04",
+      "time": 0.09221133921744928,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.7214053831169678
+    },
+    {
+      "subject": "s04",
+      "time": 0.13830151285006673,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.8803206456509178
+    },
+    {
+      "subject": "s04",
+      "time": 0.5456625827633376,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.7773276825942563
+    },
+    {
+      "subject": "s04",
+      "time": 0.9599591076201405,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.1268003065282304
+    },
+    {
+      "subject": "s04",
+      "time": 5.111551443249944,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.11967961319991745
+    },
+    {
+      "subject": "s04",
+      "time": 15.753135337233665,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0284882592857185
+    },
+    {
+      "subject": "s04",
+      "time": 36.126004686498796,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0033173348211224638
+    },
+    {
+      "subject": "s05",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 10.0
+    },
+    {
+      "subject": "s05",
+      "time": 0.0006141511852448059,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 5.303291504342425
+    },
+    {
+      "subject": "s05",
+      "time": 0.0009631182099621273,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3.258402099473702
+    },
+    {
+      "subject": "s05",
+      "time": 0.003977848448927204,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.5856425191777149
+    },
+    {
+      "subject": "s05",
+      "time": 0.010011616406959472,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.3824015850426
+    },
+    {
+      "subject": "s05",
+      "time": 0.027536238342697018,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.35835297094810437
+    },
+    {
+      "subject": "s05",
+      "time": 0.06770347945925084,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.3251057590004275
+    },
+    {
+      "subject": "s05",
+      "time": 0.2802638050174332,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.2849080493599406
+    },
+    {
+      "subject": "s05",
+      "time": 0.8711799381855558,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.22886910247531952
+    },
+    {
+      "subject": "s05",
+      "time": 1.5002051836734627,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.17686171828039193
+    },
+    {
+      "subject": "s05",
+      "time": 5.090271428756997,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.05007489128367094
+    },
+    {
+      "subject": "s05",
+      "time": 7.64768041284412,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.03689409136352415
+    },
+    {
+      "subject": "s05",
+      "time": 41.21896193294082,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0014907692045493573
+    },
+    {
+      "subject": "s06",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s06",
+      "time": 0.00048580837555654567,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.821686962845916
+    },
+    {
+      "subject": "s06",
+      "time": 0.0019345047868957964,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.326788069089947
+    },
+    {
+      "subject": "s06",
+      "time": 0.004530086208345096,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 22.11222056017507
+    },
+    {
+      "subject": "s06",
+      "time": 0.007284337677993269,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 23.648938420405646
+    },
+    {
+      "subject": "s06",
+      "time": 0.02256122481537531,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 20.163470008616073
+    },
+    {
+      "subject": "s06",
+      "time": 0.08420376399041898,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 13.939750204491562
+    },
+    {
+      "subject": "s06",
+      "time": 0.12109432468855999,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 15.949183967995767
+    },
+    {
+      "subject": "s06",
+      "time": 0.5305993458793965,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 16.183643297791654
+    },
+    {
+      "subject": "s06",
+      "time": 1.0957136275858583,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 11.630286300110061
+    },
+    {
+      "subject": "s06",
+      "time": 2.9029105314446424,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 11.29589536358819
+    },
+    {
+      "subject": "s06",
+      "time": 7.634227323063604,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.6779318448455934
+    },
+    {
+      "subject": "s06",
+      "time": 44.14218001301677,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0033313787756254565
+    },
+    {
+      "subject": "s07",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s07",
+      "time": 0.00028550049411675104,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 27.736278854087978
+    },
+    {
+      "subject": "s07",
+      "time": 0.0008998996328773276,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.873835009975096
+    },
+    {
+      "subject": "s07",
+      "time": 0.002910412193613195,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 22.76586021689172
+    },
+    {
+      "subject": "s07",
+      "time": 0.013305432235123803,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 15.03917067921014
+    },
+    {
+      "subject": "s07",
+      "time": 0.016492386743336057,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 18.91487978100873
+    },
+    {
+      "subject": "s07",
+      "time": 0.06721744747110618,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 17.382566503032187
+    },
+    {
+      "subject": "s07",
+      "time": 0.20798595082143093,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.533208446699632
+    },
+    {
+      "subject": "s07",
+      "time": 0.8180469566126196,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 15.003159796382842
+    },
+    {
+      "subject": "s07",
+      "time": 2.1382142274283673,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 11.261840499281023
+    },
+    {
+      "subject": "s07",
+      "time": 6.2493803209081795,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1.4122280583693707
+    },
+    {
+      "subject": "s07",
+      "time": 9.563462729257498,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.24699986774598762
+    },
+    {
+      "subject": "s07",
+      "time": 30.725265156330458,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.011942409558542316
+    },
+    {
+      "subject": "s08",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s08",
+      "time": 0.00036132629541208117,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 25.81460331336753
+    },
+    {
+      "subject": "s08",
+      "time": 0.0017298757886405924,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.375798223527365
+    },
+    {
+      "subject": "s08",
+      "time": 0.005207824032490347,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.035877932499933
+    },
+    {
+      "subject": "s08",
+      "time": 0.006350248243217695,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.01295958693125
+    },
+    {
+      "subject": "s08",
+      "time": 0.018193799072627477,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 17.95796160092279
+    },
+    {
+      "subject": "s08",
+      "time": 0.05378100499827581,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 20.802964306542307
+    },
+    {
+      "subject": "s08",
+      "time": 0.15034806548656282,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.454165501047513
+    },
+    {
+      "subject": "s08",
+      "time": 0.543426225301949,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.373693512714766
+    },
+    {
+      "subject": "s08",
+      "time": 1.6882435238440463,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.024160463697385
+    },
+    {
+      "subject": "s08",
+      "time": 3.3711079053993678,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 13.608022625264816
+    },
+    {
+      "subject": "s08",
+      "time": 7.216143706275019,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 4.647545423932385
+    },
+    {
+      "subject": "s08",
+      "time": 30.84061284097996,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.017263856835760105
+    },
+    {
+      "subject": "s09",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s09",
+      "time": 0.0003652356753010935,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 22.126879473916908
+    },
+    {
+      "subject": "s09",
+      "time": 0.0012482440685019345,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 23.6375268490486
+    },
+    {
+      "subject": "s09",
+      "time": 0.0051831113103862105,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 25.06862877577609
+    },
+    {
+      "subject": "s09",
+      "time": 0.011049976981182678,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 26.707298385474097
+    },
+    {
+      "subject": "s09",
+      "time": 0.025774481235406318,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 24.41709610129169
+    },
+    {
+      "subject": "s09",
+      "time": 0.07990357578123522,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.871033641280853
+    },
+    {
+      "subject": "s09",
+      "time": 0.2368920741149624,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 24.832551208677344
+    },
+    {
+      "subject": "s09",
+      "time": 0.34913305358835817,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 23.04700239634854
+    },
+    {
+      "subject": "s09",
+      "time": 2.3218406635199025,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 13.936501977445245
+    },
+    {
+      "subject": "s09",
+      "time": 5.7329551064918025,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 11.99281370895026
+    },
+    {
+      "subject": "s09",
+      "time": 17.635396420668524,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.16291326432656741
+    },
+    {
+      "subject": "s09",
+      "time": 45.50603005047946,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.005381654052977808
+    },
+    {
+      "subject": "s10",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s10",
+      "time": 0.0003740104307910678,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 30.01327729541138
+    },
+    {
+      "subject": "s10",
+      "time": 0.001051187817563314,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 17.369476916460552
+    },
+    {
+      "subject": "s10",
+      "time": 0.0021667581523930435,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.961551401535004
+    },
+    {
+      "subject": "s10",
+      "time": 0.01043043820007125,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.95374721329217
+    },
+    {
+      "subject": "s10",
+      "time": 0.016184878933769856,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 25.801873942223494
+    },
+    {
+      "subject": "s10",
+      "time": 0.04541896363667212,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.429334864144703
+    },
+    {
+      "subject": "s10",
+      "time": 0.1466026833270524,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.031169908834066
+    },
+    {
+      "subject": "s10",
+      "time": 0.39019486082644694,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 15.948285511830665
+    },
+    {
+      "subject": "s10",
+      "time": 1.3073332365980492,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 21.02142420808178
+    },
+    {
+      "subject": "s10",
+      "time": 2.716858786579376,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 13.619225138575361
+    },
+    {
+      "subject": "s10",
+      "time": 7.187602211188532,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2.7817018929912423
+    },
+    {
+      "subject": "s10",
+      "time": 23.4302056690138,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.02796901162961031
+    },
+    {
+      "subject": "s11",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s11",
+      "time": 0.0002774458947769174,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 17.365286226087463
+    },
+    {
+      "subject": "s11",
+      "time": 0.001013703506896332,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.67927357341751
+    },
+    {
+      "subject": "s11",
+      "time": 0.001999943303911755,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 17.967344006469638
+    },
+    {
+      "subject": "s11",
+      "time": 0.013345246571401763,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 20.796067183930013
+    },
+    {
+      "subject": "s11",
+      "time": 0.028519448972171704,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 19.244576056822
+    },
+    {
+      "subject": "s11",
+      "time": 0.04936758068316961,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 13.719194421990087
+    },
+    {
+      "subject": "s11",
+      "time": 0.1532971737220294,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 20.442913142546914
+    },
+    {
+      "subject": "s11",
+      "time": 0.4718489995526968,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 18.2186111911755
+    },
+    {
+      "subject": "s11",
+      "time": 1.3400954962119387,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 11.83065063273528
+    },
+    {
+      "subject": "s11",
+      "time": 2.9200865408558663,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 11.146041303335396
+    },
+    {
+      "subject": "s11",
+      "time": 17.17836988203869,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.051117572638533004
+    },
+    {
+      "subject": "s11",
+      "time": 55.60487232254985,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.0012397030705628596
+    },
+    {
+      "subject": "s12",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s12",
+      "time": 0.00040336970147601334,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 102.9885009035345
+    },
+    {
+      "subject": "s12",
+      "time": 0.0011468685087468375,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 107.72427498113271
+    },
+    {
+      "subject": "s12",
+      "time": 0.0021278452085892663,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 91.82042674045321
+    },
+    {
+      "subject": "s12",
+      "time": 0.006040359278680663,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 98.9937468783179
+    },
+    {
+      "subject": "s12",
+      "time": 0.021583485224084903,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 79.1674718382691
+    },
+    {
+      "subject": "s12",
+      "time": 0.055622811380456605,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 99.5210459675037
+    },
+    {
+      "subject": "s12",
+      "time": 0.2770846739641825,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 108.65778670078001
+    },
+    {
+      "subject": "s12",
+      "time": 0.38984868161796266,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 62.28960703313008
+    },
+    {
+      "subject": "s12",
+      "time": 0.9442116194355618,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 89.44778000590328
+    },
+    {
+      "subject": "s12",
+      "time": 6.833241117367598,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 61.39484578982788
+    },
+    {
+      "subject": "s12",
+      "time": 12.359636475394405,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 42.291296122304566
+    },
+    {
+      "subject": "s12",
+      "time": 23.31832516530444,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 5.694098211072346
+    },
+    {
+      "subject": "s13",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s13",
+      "time": 0.0004366320472975013,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 87.81881348291616
+    },
+    {
+      "subject": "s13",
+      "time": 0.0007175480907572355,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 113.66807702587266
+    },
+    {
+      "subject": "s13",
+      "time": 0.0033504853183046876,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 57.11771081024224
+    },
+    {
+      "subject": "s13",
+      "time": 0.014851513277083915,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 107.42223545582122
+    },
+    {
+      "subject": "s13",
+      "time": 0.03683603985257122,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 95.92499729469772
+    },
+    {
+      "subject": "s13",
+      "time": 0.08661879528403903,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 78.0035482506292
+    },
+    {
+      "subject": "s13",
+      "time": 0.1546974921900405,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 82.19564247489393
+    },
+    {
+      "subject": "s13",
+      "time": 0.48129637299113953,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 60.785906444973705
+    },
+    {
+      "subject": "s13",
+      "time": 1.0945821975055137,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 75.48218804122129
+    },
+    {
+      "subject": "s13",
+      "time": 5.685879189730875,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 50.09424670789627
+    },
+    {
+      "subject": "s13",
+      "time": 12.414764210448272,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 32.59613175126781
+    },
+    {
+      "subject": "s13",
+      "time": 44.63533166738539,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.02360282094165529
+    },
+    {
+      "subject": "s14",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s14",
+      "time": 0.0003506892601907377,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 90.59190285334716
+    },
+    {
+      "subject": "s14",
+      "time": 0.0008774816286741381,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 81.98585918211012
+    },
+    {
+      "subject": "s14",
+      "time": 0.004481914303927045,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 85.16404000276192
+    },
+    {
+      "subject": "s14",
+      "time": 0.014949794886731992,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 76.16484285025803
+    },
+    {
+      "subject": "s14",
+      "time": 0.036433758603070215,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 85.53785554969117
+    },
+    {
+      "subject": "s14",
+      "time": 0.09696240498577542,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 88.32283907713088
+    },
+    {
+      "subject": "s14",
+      "time": 0.27410757355501186,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 105.39546661190185
+    },
+    {
+      "subject": "s14",
+      "time": 0.7059815738975448,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 83.322372802715
+    },
+    {
+      "subject": "s14",
+      "time": 1.1637634942843238,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 101.97505215318449
+    },
+    {
+      "subject": "s14",
+      "time": 4.379427276523307,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 72.47831279887792
+    },
+    {
+      "subject": "s14",
+      "time": 10.351636343946987,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 42.39073101814431
+    },
+    {
+      "subject": "s14",
+      "time": 20.66592941210768,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 8.471927834866666
+    },
+    {
+      "subject": "s15",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s15",
+      "time": 0.0002572739802886,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 79.49954458775329
+    },
+    {
+      "subject": "s15",
+      "time": 0.0009297664778994182,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 72.15713340305797
+    },
+    {
+      "subject": "s15",
+      "time": 0.0025421544843193277,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 108.0497612824305
+    },
+    {
+      "subject": "s15",
+      "time": 0.01107300999956541,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 86.77888202759809
+    },
+    {
+      "subject": "s15",
+      "time": 0.040534245086835466,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 99.64749659123562
+    },
+    {
+      "subject": "s15",
+      "time": 0.06708234966323193,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 73.91722448750872
+    },
+    {
+      "subject": "s15",
+      "time": 0.3096268895412302,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 91.32535264076364
+    },
+    {
+      "subject": "s15",
+      "time": 0.9108329671004267,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 79.8299641479014
+    },
+    {
+      "subject": "s15",
+      "time": 2.4578924403138456,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 92.68766825412354
+    },
+    {
+      "subject": "s15",
+      "time": 3.7428324922214737,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 69.85490539254369
+    },
+    {
+      "subject": "s15",
+      "time": 9.011021644021424,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 28.25557465469984
+    },
+    {
+      "subject": "s15",
+      "time": 25.320608890853087,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.2984812844944978
+    },
+    {
+      "subject": "s16",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s16",
+      "time": 0.00030594421012583914,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 68.99852602041044
+    },
+    {
+      "subject": "s16",
+      "time": 0.0008608246447574167,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 96.8703295861594
+    },
+    {
+      "subject": "s16",
+      "time": 0.0036973495604525,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 95.20150340960772
+    },
+    {
+      "subject": "s16",
+      "time": 0.013705916710036242,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 116.56210473365205
+    },
+    {
+      "subject": "s16",
+      "time": 0.03598053011190312,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 78.9022511560746
+    },
+    {
+      "subject": "s16",
+      "time": 0.06934021150611444,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 97.15760529249506
+    },
+    {
+      "subject": "s16",
+      "time": 0.2313113222332067,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 108.29136104222688
+    },
+    {
+      "subject": "s16",
+      "time": 0.7506584587858621,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 95.09808181867741
+    },
+    {
+      "subject": "s16",
+      "time": 1.0059371524607568,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 92.56094254968727
+    },
+    {
+      "subject": "s16",
+      "time": 5.071667553534924,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 62.883117192301185
+    },
+    {
+      "subject": "s16",
+      "time": 18.285540462381576,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 7.039040058370026
+    },
+    {
+      "subject": "s16",
+      "time": 44.78441409039018,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.024795035051589684
+    },
+    {
+      "subject": "s17",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s17",
+      "time": 0.0005399992223464375,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 92.09456305723069
+    },
+    {
+      "subject": "s17",
+      "time": 0.0011400576739122334,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 78.46340148306193
+    },
+    {
+      "subject": "s17",
+      "time": 0.002340144279150741,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 102.32990671702842
+    },
+    {
+      "subject": "s17",
+      "time": 0.01222759942732018,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 97.81140326282645
+    },
+    {
+      "subject": "s17",
+      "time": 0.021360437270988793,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 103.96577491822102
+    },
+    {
+      "subject": "s17",
+      "time": 0.09644071222346791,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 71.53840162127308
+    },
+    {
+      "subject": "s17",
+      "time": 0.32083468138861027,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 89.54563411538176
+    },
+    {
+      "subject": "s17",
+      "time": 0.49591151920626453,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 91.09325224713169
+    },
+    {
+      "subject": "s17",
+      "time": 1.392297168122195,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 84.3826908049328
+    },
+    {
+      "subject": "s17",
+      "time": 6.803920905877963,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 56.24299700995455
+    },
+    {
+      "subject": "s17",
+      "time": 15.122876632018663,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 20.982438890665563
+    },
+    {
+      "subject": "s17",
+      "time": 23.88530754282452,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.6365131604486225
+    },
+    {
+      "subject": "s18",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s18",
+      "time": 0.0002848266179647213,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 200.15414209618407
+    },
+    {
+      "subject": "s18",
+      "time": 0.0008150516947619365,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 315.31318279863103
+    },
+    {
+      "subject": "s18",
+      "time": 0.004932645894675406,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 268.5909673387143
+    },
+    {
+      "subject": "s18",
+      "time": 0.012447557731050413,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 321.44375274251576
+    },
+    {
+      "subject": "s18",
+      "time": 0.017641211845884703,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 211.25852428576383
+    },
+    {
+      "subject": "s18",
+      "time": 0.09901774245756911,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 271.18719920885746
+    },
+    {
+      "subject": "s18",
+      "time": 0.32369600947060634,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 305.51725233480056
+    },
+    {
+      "subject": "s18",
+      "time": 0.6485802469819788,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 273.68081085101767
+    },
+    {
+      "subject": "s18",
+      "time": 1.3213035820299033,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 275.9228855413189
+    },
+    {
+      "subject": "s18",
+      "time": 4.521143571392421,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 239.5663456002173
+    },
+    {
+      "subject": "s18",
+      "time": 8.220149166332666,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 175.7575774790376
+    },
+    {
+      "subject": "s18",
+      "time": 20.35561820057684,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 77.02283373593966
+    },
+    {
+      "subject": "s19",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s19",
+      "time": 0.0006773533440618176,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 319.30093458432634
+    },
+    {
+      "subject": "s19",
+      "time": 0.0013597343262224304,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 315.51845766266666
+    },
+    {
+      "subject": "s19",
+      "time": 0.0033452322786480305,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 284.05879226785834
+    },
+    {
+      "subject": "s19",
+      "time": 0.014182812730382058,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 283.7780102931535
+    },
+    {
+      "subject": "s19",
+      "time": 0.02370127383958761,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 238.45386772447694
+    },
+    {
+      "subject": "s19",
+      "time": 0.10372419884278167,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 263.02290808575964
+    },
+    {
+      "subject": "s19",
+      "time": 0.2763176602126131,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 284.53423736879193
+    },
+    {
+      "subject": "s19",
+      "time": 0.41021552247039594,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 294.35818415771763
+    },
+    {
+      "subject": "s19",
+      "time": 1.194135416841961,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 329.4355094358739
+    },
+    {
+      "subject": "s19",
+      "time": 3.4773337589915334,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 292.51138471963793
+    },
+    {
+      "subject": "s19",
+      "time": 9.198679228803954,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 199.39991180422345
+    },
+    {
+      "subject": "s19",
+      "time": 36.62683428664972,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 27.944283632858763
+    },
+    {
+      "subject": "s20",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s20",
+      "time": 0.0003262712753128439,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 293.18602031070594
+    },
+    {
+      "subject": "s20",
+      "time": 0.0010730314066025053,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 305.1082285796913
+    },
+    {
+      "subject": "s20",
+      "time": 0.002228885376649326,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 257.2648225745437
+    },
+    {
+      "subject": "s20",
+      "time": 0.01384320847399365,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 305.40772220745396
+    },
+    {
+      "subject": "s20",
+      "time": 0.02183192534297705,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 344.4093981294701
+    },
+    {
+      "subject": "s20",
+      "time": 0.06783954484838678,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 356.5399680506233
+    },
+    {
+      "subject": "s20",
+      "time": 0.21535373190817284,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 307.0005172954196
+    },
+    {
+      "subject": "s20",
+      "time": 0.8357999770169448,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 223.02398621391788
+    },
+    {
+      "subject": "s20",
+      "time": 1.420073485017024,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 200.20559568735823
+    },
+    {
+      "subject": "s20",
+      "time": 6.603826279334291,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 191.8721840871619
+    },
+    {
+      "subject": "s20",
+      "time": 12.026581860606294,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 126.47538829390695
+    },
+    {
+      "subject": "s20",
+      "time": 34.629826293522704,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.5891857558621524
+    },
+    {
+      "subject": "s21",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s21",
+      "time": 0.00042790515125018064,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 299.69991229081205
+    },
+    {
+      "subject": "s21",
+      "time": 0.0007114324171959845,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 325.6938034571142
+    },
+    {
+      "subject": "s21",
+      "time": 0.0030611137284777584,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 277.90672289906377
+    },
+    {
+      "subject": "s21",
+      "time": 0.006563589287225967,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 299.72254729821134
+    },
+    {
+      "subject": "s21",
+      "time": 0.015244364609853065,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 347.49421584489374
+    },
+    {
+      "subject": "s21",
+      "time": 0.09627717965613573,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 311.02085654262515
+    },
+    {
+      "subject": "s21",
+      "time": 0.14122301826063147,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 258.63042372825
+    },
+    {
+      "subject": "s21",
+      "time": 0.5370648605673652,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 369.7923737655686
+    },
+    {
+      "subject": "s21",
+      "time": 1.9413433053122688,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 265.263699461052
+    },
+    {
+      "subject": "s21",
+      "time": 4.557565370005713,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 227.7266343340252
+    },
+    {
+      "subject": "s21",
+      "time": 10.042005858887617,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 118.22185063054656
+    },
+    {
+      "subject": "s21",
+      "time": 34.15402352504303,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.13120882576677953
+    },
+    {
+      "subject": "s22",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s22",
+      "time": 0.0004421666581193327,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 245.72388688051205
+    },
+    {
+      "subject": "s22",
+      "time": 0.0015612233268782881,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 285.98314120837995
+    },
+    {
+      "subject": "s22",
+      "time": 0.002172487668317343,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 329.37576005228635
+    },
+    {
+      "subject": "s22",
+      "time": 0.009667457832727317,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 303.9304158717372
+    },
+    {
+      "subject": "s22",
+      "time": 0.01959513239644002,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 340.70216590152387
+    },
+    {
+      "subject": "s22",
+      "time": 0.05632155025263851,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 239.77544089882062
+    },
+    {
+      "subject": "s22",
+      "time": 0.2614446257704522,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 256.46280580262857
+    },
+    {
+      "subject": "s22",
+      "time": 0.5562683290559403,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 276.7444465283166
+    },
+    {
+      "subject": "s22",
+      "time": 1.6414260279487454,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 299.9193232609378
+    },
+    {
+      "subject": "s22",
+      "time": 5.616580737471524,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 303.1041483548064
+    },
+    {
+      "subject": "s22",
+      "time": 18.33650099204213,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 114.55157539913986
+    },
+    {
+      "subject": "s22",
+      "time": 31.619725503592257,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 44.69905075402252
+    },
+    {
+      "subject": "s23",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s23",
+      "time": 0.000468854422586301,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 294.47215471682233
+    },
+    {
+      "subject": "s23",
+      "time": 0.001172726925559481,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 320.8508283845755
+    },
+    {
+      "subject": "s23",
+      "time": 0.0032960762782308748,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 265.55565686197554
+    },
+    {
+      "subject": "s23",
+      "time": 0.011075386803532173,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 278.7293302509688
+    },
+    {
+      "subject": "s23",
+      "time": 0.024156621597816983,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 305.22831333273336
+    },
+    {
+      "subject": "s23",
+      "time": 0.07327865047442408,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 261.2802146065364
+    },
+    {
+      "subject": "s23",
+      "time": 0.1932851208149466,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 331.91664370171037
+    },
+    {
+      "subject": "s23",
+      "time": 0.8683405144631781,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 291.4597948342072
+    },
+    {
+      "subject": "s23",
+      "time": 1.8902581167942671,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 242.6236230794704
+    },
+    {
+      "subject": "s23",
+      "time": 6.330425096567066,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 146.86624642357236
+    },
+    {
+      "subject": "s23",
+      "time": 18.904056620665337,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 29.73454476352863
+    },
+    {
+      "subject": "s23",
+      "time": 26.186309018328135,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 10.580085517818183
+    },
+    {
+      "subject": "s24",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1000.0
+    },
+    {
+      "subject": "s24",
+      "time": 0.00044401892211254324,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 841.4746717602991
+    },
+    {
+      "subject": "s24",
+      "time": 0.0018380333698602813,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 985.4856671365449
+    },
+    {
+      "subject": "s24",
+      "time": 0.0046149316839741985,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 982.0835883315634
+    },
+    {
+      "subject": "s24",
+      "time": 0.006261003553121661,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 720.9424992063501
+    },
+    {
+      "subject": "s24",
+      "time": 0.017202107201847772,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1032.5114259638528
+    },
+    {
+      "subject": "s24",
+      "time": 0.06673138445524199,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1016.9239917156319
+    },
+    {
+      "subject": "s24",
+      "time": 0.12747029376240637,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 736.8415220686418
+    },
+    {
+      "subject": "s24",
+      "time": 0.4228708734068269,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 734.2946391815572
+    },
+    {
+      "subject": "s24",
+      "time": 0.9939698414484266,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1244.8298866764194
+    },
+    {
+      "subject": "s24",
+      "time": 5.11814820294076,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 690.041492920758
+    },
+    {
+      "subject": "s24",
+      "time": 16.069450794916268,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 467.3693373754817
+    },
+    {
+      "subject": "s24",
+      "time": 50.382167805228995,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 76.00355569365492
+    },
+    {
+      "subject": "s25",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1000.0
+    },
+    {
+      "subject": "s25",
+      "time": 0.0002929548240682837,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1052.877736656506
+    },
+    {
+      "subject": "s25",
+      "time": 0.0014557236091460879,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 738.9390672105629
+    },
+    {
+      "subject": "s25",
+      "time": 0.003837302362716615,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 965.999096069741
+    },
+    {
+      "subject": "s25",
+      "time": 0.006298683288313389,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 869.1451179341051
+    },
+    {
+      "subject": "s25",
+      "time": 0.037581193334103376,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 828.1095731165046
+    },
+    {
+      "subject": "s25",
+      "time": 0.11444418463031471,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 916.0986800669682
+    },
+    {
+      "subject": "s25",
+      "time": 0.148240929997378,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 703.1037226827331
+    },
+    {
+      "subject": "s25",
+      "time": 0.8782047802255857,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 939.4278137606876
+    },
+    {
+      "subject": "s25",
+      "time": 1.3878305462860607,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 995.0333462420599
+    },
+    {
+      "subject": "s25",
+      "time": 4.244955958013137,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 847.8251878418432
+    },
+    {
+      "subject": "s25",
+      "time": 19.852635690043293,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 155.1230274999021
+    },
+    {
+      "subject": "s25",
+      "time": 47.15012108963646,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.21246238340475293
+    },
+    {
+      "subject": "s26",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1000.0
+    },
+    {
+      "subject": "s26",
+      "time": 0.00029507356081323496,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 917.7017277180684
+    },
+    {
+      "subject": "s26",
+      "time": 0.0010869003772702862,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 930.3586906698338
+    },
+    {
+      "subject": "s26",
+      "time": 0.0033077493285964096,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1101.9328222966308
+    },
+    {
+      "subject": "s26",
+      "time": 0.007703681218284917,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1153.6882578399507
+    },
+    {
+      "subject": "s26",
+      "time": 0.01856220469096364,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 652.570534197426
+    },
+    {
+      "subject": "s26",
+      "time": 0.058779503797709534,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 979.1980713656108
+    },
+    {
+      "subject": "s26",
+      "time": 0.248334956911977,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1072.8543480776216
+    },
+    {
+      "subject": "s26",
+      "time": 0.33698033740914257,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1161.820209064245
+    },
+    {
+      "subject": "s26",
+      "time": 1.6285366656646572,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1035.338373026519
+    },
+    {
+      "subject": "s26",
+      "time": 4.045815087490311,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1012.4179587170047
+    },
+    {
+      "subject": "s26",
+      "time": 7.320520269269681,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 879.4872487737985
+    },
+    {
+      "subject": "s26",
+      "time": 28.19250628025247,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 448.7925931984394
+    },
+    {
+      "subject": "s27",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1000.0
+    },
+    {
+      "subject": "s27",
+      "time": 0.0004743734686012595,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1308.6482017500875
+    },
+    {
+      "subject": "s27",
+      "time": 0.0011808322331298016,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 964.9816283746317
+    },
+    {
+      "subject": "s27",
+      "time": 0.002081192819669576,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 899.5208723869524
+    },
+    {
+      "subject": "s27",
+      "time": 0.014952207642363671,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 999.9034951734632
+    },
+    {
+      "subject": "s27",
+      "time": 0.03410757462422968,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 914.4983924093212
+    },
+    {
+      "subject": "s27",
+      "time": 0.11493294835918397,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1053.4427709117513
+    },
+    {
+      "subject": "s27",
+      "time": 0.13175903919070914,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1214.4011165138054
+    },
+    {
+      "subject": "s27",
+      "time": 0.43383133059535917,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 963.2964628412567
+    },
+    {
+      "subject": "s27",
+      "time": 0.9603345942337813,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 930.2492188911403
+    },
+    {
+      "subject": "s27",
+      "time": 5.7272368507414235,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 677.5256172309358
+    },
+    {
+      "subject": "s27",
+      "time": 9.485484063698037,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 763.7402752757458
+    },
+    {
+      "subject": "s27",
+      "time": 22.913787966387268,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 332.9077020203704
+    },
+    {
+      "subject": "s28",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1000.0
+    },
+    {
+      "subject": "s28",
+      "time": 0.0003856592257765333,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 953.4407228438567
+    },
+    {
+      "subject": "s28",
+      "time": 0.0017788998856234322,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 766.9173186700815
+    },
+    {
+      "subject": "s28",
+      "time": 0.004516406949913213,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1066.4732498216604
+    },
+    {
+      "subject": "s28",
+      "time": 0.0070925740269839445,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1043.0208013114511
+    },
+    {
+      "subject": "s28",
+      "time": 0.017699146002958258,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 691.4424999924522
+    },
+    {
+      "subject": "s28",
+      "time": 0.1088996067510829,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 983.4342180252544
+    },
+    {
+      "subject": "s28",
+      "time": 0.21255241736589223,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1054.4624595199589
+    },
+    {
+      "subject": "s28",
+      "time": 0.6779566743743192,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 932.5353008338827
+    },
+    {
+      "subject": "s28",
+      "time": 1.0107857351433591,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1100.1645741342331
+    },
+    {
+      "subject": "s28",
+      "time": 2.730702878888467,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 513.6639718658768
+    },
+    {
+      "subject": "s28",
+      "time": 14.565293213116542,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 665.2149985299922
+    },
+    {
+      "subject": "s28",
+      "time": 31.04297463487762,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 289.13486147336323
+    },
+    {
+      "subject": "s29",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1000.0
+    },
+    {
+      "subject": "s29",
+      "time": 0.00026929365607230205,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1156.861020520979
+    },
+    {
+      "subject": "s29",
+      "time": 0.0018287779757475565,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 900.317107981469
+    },
+    {
+      "subject": "s29",
+      "time": 0.003736933799756255,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 844.3988054326795
+    },
+    {
+      "subject": "s29",
+      "time": 0.01238543682832406,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1280.8260339490455
+    },
+    {
+      "subject": "s29",
+      "time": 0.01654599753166145,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 933.5957401648418
+    },
+    {
+      "subject": "s29",
+      "time": 0.10208524609416622,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1413.547394344673
+    },
+    {
+      "subject": "s29",
+      "time": 0.12669746970437504,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1216.965134283585
+    },
+    {
+      "subject": "s29",
+      "time": 0.8009210199257569,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1022.7895091296951
+    },
+    {
+      "subject": "s29",
+      "time": 1.4692265271456308,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 804.8138075762012
+    },
+    {
+      "subject": "s29",
+      "time": 3.6461807967608544,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 831.2838691729986
+    },
+    {
+      "subject": "s29",
+      "time": 12.67844159275666,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 399.4220001528076
+    },
+    {
+      "subject": "s29",
+      "time": 51.938958157253104,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 0.281668594428327
+    },
+    {
+      "subject": "s30",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3000.0
+    },
+    {
+      "subject": "s30",
+      "time": 0.0003291291502991431,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2873.759677679403
+    },
+    {
+      "subject": "s30",
+      "time": 0.0007969102343965729,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2867.6494336224764
+    },
+    {
+      "subject": "s30",
+      "time": 0.003346379451360701,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2479.316651957988
+    },
+    {
+      "subject": "s30",
+      "time": 0.006947198908150771,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2605.7025434798666
+    },
+    {
+      "subject": "s30",
+      "time": 0.016988513845304226,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2548.1241110377423
+    },
+    {
+      "subject": "s30",
+      "time": 0.0500256499498647,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3598.858899834875
+    },
+    {
+      "subject": "s30",
+      "time": 0.12460228778688401,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2710.5485264594918
+    },
+    {
+      "subject": "s30",
+      "time": 0.40632842096446525,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3775.326128718007
+    },
+    {
+      "subject": "s30",
+      "time": 1.2702086990842192,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3399.6717820142558
+    },
+    {
+      "subject": "s30",
+      "time": 3.520577422845786,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2564.4483763606595
+    },
+    {
+      "subject": "s30",
+      "time": 15.67131210942412,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1309.713959819832
+    },
+    {
+      "subject": "s30",
+      "time": 27.0155755238438,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1745.4743980370383
+    },
+    {
+      "subject": "s31",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3000.0
+    },
+    {
+      "subject": "s31",
+      "time": 0.0004177404324967275,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2170.9214183466183
+    },
+    {
+      "subject": "s31",
+      "time": 0.0008377441145549083,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3787.871617750678
+    },
+    {
+      "subject": "s31",
+      "time": 0.0027820171696353187,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2089.213610198227
+    },
+    {
+      "subject": "s31",
+      "time": 0.005541152559048802,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3171.527552879913
+    },
+    {
+      "subject": "s31",
+      "time": 0.019634488635874237,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3927.4997653612854
+    },
+    {
+      "subject": "s31",
+      "time": 0.043057830538671224,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3346.6628436614956
+    },
+    {
+      "subject": "s31",
+      "time": 0.2511370799310202,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3785.723618341712
+    },
+    {
+      "subject": "s31",
+      "time": 0.5815746635728576,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3222.8578052779158
+    },
+    {
+      "subject": "s31",
+      "time": 1.1200617283384944,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2382.5716789822486
+    },
+    {
+      "subject": "s31",
+      "time": 4.190829119293376,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2488.7999029564417
+    },
+    {
+      "subject": "s31",
+      "time": 18.75833441807052,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 968.6329640682602
+    },
+    {
+      "subject": "s31",
+      "time": 22.37278187375338,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1064.7229821199514
+    },
+    {
+      "subject": "s32",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3000.0
+    },
+    {
+      "subject": "s32",
+      "time": 0.0005795071920145826,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3563.2295452820267
+    },
+    {
+      "subject": "s32",
+      "time": 0.0010876323491088033,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2969.456418054595
+    },
+    {
+      "subject": "s32",
+      "time": 0.003238518960222373,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3485.5608042551526
+    },
+    {
+      "subject": "s32",
+      "time": 0.01281203083330395,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3514.2924285599406
+    },
+    {
+      "subject": "s32",
+      "time": 0.02273081537371234,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2635.356176885408
+    },
+    {
+      "subject": "s32",
+      "time": 0.07130467021382611,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3598.7017180284934
+    },
+    {
+      "subject": "s32",
+      "time": 0.2397156690667207,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2303.7438270066705
+    },
+    {
+      "subject": "s32",
+      "time": 0.905613870433469,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2852.1739522066437
+    },
+    {
+      "subject": "s32",
+      "time": 1.3108960337978288,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3087.528973933905
+    },
+    {
+      "subject": "s32",
+      "time": 6.049288652838476,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1980.5501539204956
+    },
+    {
+      "subject": "s32",
+      "time": 14.844869095060929,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1709.4588545270803
+    },
+    {
+      "subject": "s32",
+      "time": 38.53779773517345,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 441.4205498113261
+    },
+    {
+      "subject": "s33",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3000.0
+    },
+    {
+      "subject": "s33",
+      "time": 0.0003787704601129452,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2319.7599268247645
+    },
+    {
+      "subject": "s33",
+      "time": 0.0009971294436266962,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3332.3734536886636
+    },
+    {
+      "subject": "s33",
+      "time": 0.0020601429598811494,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2704.6516445932257
+    },
+    {
+      "subject": "s33",
+      "time": 0.006214155936497237,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3076.839896262693
+    },
+    {
+      "subject": "s33",
+      "time": 0.016326310999638376,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2802.894217520365
+    },
+    {
+      "subject": "s33",
+      "time": 0.09068562072592741,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2485.6949753425756
+    },
+    {
+      "subject": "s33",
+      "time": 0.15382310393520338,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2568.8890005691655
+    },
+    {
+      "subject": "s33",
+      "time": 0.39057292455484127,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3357.2306615174384
+    },
+    {
+      "subject": "s33",
+      "time": 1.0056339797327165,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2702.247476717113
+    },
+    {
+      "subject": "s33",
+      "time": 6.1053302996924685,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2011.305340420881
+    },
+    {
+      "subject": "s33",
+      "time": 17.563569962986303,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 685.8180106924134
+    },
+    {
+      "subject": "s33",
+      "time": 39.92991981306443,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 185.70558812398784
+    },
+    {
+      "subject": "s34",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3000.0
+    },
+    {
+      "subject": "s34",
+      "time": 0.00033391896895836206,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3683.5653630266916
+    },
+    {
+      "subject": "s34",
+      "time": 0.0008949228891717484,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3598.9158349550335
+    },
+    {
+      "subject": "s34",
+      "time": 0.002632141989303992,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3303.3975044349113
+    },
+    {
+      "subject": "s34",
+      "time": 0.008716676864644519,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3179.479336577026
+    },
+    {
+      "subject": "s34",
+      "time": 0.017848129417700205,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2498.3613339858825
+    },
+    {
+      "subject": "s34",
+      "time": 0.06698579281679279,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3137.8627938734317
+    },
+    {
+      "subject": "s34",
+      "time": 0.155035799296897,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3107.664216098023
+    },
+    {
+      "subject": "s34",
+      "time": 0.8866136104324888,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2227.3768343126776
+    },
+    {
+      "subject": "s34",
+      "time": 2.502763867977859,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2309.0875895323925
+    },
+    {
+      "subject": "s34",
+      "time": 4.513785066776122,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1693.8757047106133
+    },
+    {
+      "subject": "s34",
+      "time": 9.235650110024208,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 1604.1985637548546
+    },
+    {
+      "subject": "s34",
+      "time": 54.060544927602464,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 56.47985451845866
+    },
+    {
+      "subject": "s35",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3000.0
+    },
+    {
+      "subject": "s35",
+      "time": 0.0003435209170215934,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 4091.7977663949423
+    },
+    {
+      "subject": "s35",
+      "time": 0.0010064179556484596,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3278.371291428588
+    },
+    {
+      "subject": "s35",
+      "time": 0.0019504040574038282,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3351.101368714133
+    },
+    {
+      "subject": "s35",
+      "time": 0.008047329109241467,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2799.3154826288987
+    },
+    {
+      "subject": "s35",
+      "time": 0.024715976599222568,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2487.9920271333285
+    },
+    {
+      "subject": "s35",
+      "time": 0.07101815089893057,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2331.2326062535335
+    },
+    {
+      "subject": "s35",
+      "time": 0.1454359523839228,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2962.463389707048
+    },
+    {
+      "subject": "s35",
+      "time": 0.5545700659675993,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 3218.7387817351164
+    },
+    {
+      "subject": "s35",
+      "time": 0.9267855101326685,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2220.3300054767074
+    },
+    {
+      "subject": "s35",
+      "time": 3.376033038523703,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2494.2239193811592
+    },
+    {
+      "subject": "s35",
+      "time": 7.879468715485514,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 2103.0336762268817
+    },
+    {
+      "subject": "s35",
+      "time": 30.231359613311042,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "LIGAND",
+      "kind": "observation",
+      "value": 206.94514800258338
+    }
+  ]
+}

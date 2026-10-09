@@ -1,30 +1,22 @@
 {
   "issue": 270,
-  "head": "074d231b",
-  "model": "validation/execution/fixtures/stiff_binding.model.json",
-  "truth": {
-    "KEL": 0.05,
-    "R0": 10.0,
-    "KON": 20.0,
-    "KOFF": 2.0,
-    "KINT": 0.1,
-    "KDEG": 0.2,
-    "SIG_PROP": 0.15
-  },
-  "start": {
-    "KEL": 0.065,
-    "R0": 8.0,
-    "KON": 12.0,
-    "KOFF": 3.0,
-    "KINT": 0.13999999999999999,
-    "KDEG": 0.13999999999999999,
-    "SIG_PROP": 0.15
-  },
+  "head": "d899c654",
   "omega_truth": 0.09,
   "designs": [
     {
       "design": "one dose level, sampled from 0.1",
       "status": "withdrawn",
+      "speed": 1,
+      "model": "validation/execution/fixtures/stiff_binding.model.json",
+      "truth": {
+        "KEL": 0.05,
+        "R0": 10.0,
+        "KON": 20.0,
+        "KOFF": 2.0,
+        "KINT": 0.1,
+        "KDEG": 0.2,
+        "SIG_PROP": 0.15
+      },
       "events": "validation/execution/fixtures/stiff_binding_one_dose.events.json",
       "subjects": 16,
       "observations": 128,
@@ -122,9 +114,53 @@
           "fit": "defaults, from the true values",
           "started_from": "validation/execution/fixtures/stiff_binding.model.json",
           "flags": [],
-          "wall_seconds": 4,
-          "finished": false,
-          "error": "Error: ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time"
+          "wall_seconds": 20,
+          "finished": true,
+          "converged": false,
+          "iterations": 30,
+          "accepted_steps": 19,
+          "derivative_rejections": 0,
+          "objective": 320.2719959550642,
+          "gradient_norm": 9.795563466234845e-05,
+          "estimates": {
+            "KEL": 0.05201529011679569,
+            "R0": 10.905966666299875,
+            "KON": 438121.60943327006,
+            "KOFF": 51122.71785887887,
+            "KINT": 0.10407754569104033,
+            "KDEG": 0.1922032046051422,
+            "SIG_PROP": 0.14106591486415665
+          },
+          "omega": [
+            [
+              0.009041322711538376,
+              0.026644978534228116
+            ],
+            [
+              0.026644978534228116,
+              0.07852357924316336
+            ]
+          ],
+          "covariance_at_boundary": [
+            "Omega is near-singular: eigenvalue ratio 3.584e6 exceeds 1e4 (min 2.443e-8, max 8.756e-2)",
+            "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
+          ],
+          "standard_errors": {
+            "KEL": 0.008015090151904462,
+            "R0": 1.691325448310034,
+            "KON": 14583361.017569026,
+            "KOFF": 1701676.0443313578,
+            "KINT": 0.004091343520266145,
+            "KDEG": 0.027232953101637484,
+            "SIG_PROP": 0.009552947849704972
+          },
+          "uncertainty_status": "warning",
+          "uncertainty_unqualified_for": [
+            "Omega is near-singular: eigenvalue ratio 3.584e6 exceeds 1e4 (min 2.443e-8, max 8.756e-2)",
+            "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0",
+            "the Omega metric block was replaced by the empirical outer-product-of-scores information in 3 of 20 metric assemblies, because its expected-information block was numerically degenerate there (a random effect referenced only by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); that block is an observed-data quantity, not an expectation",
+            "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 18 of 20 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+          ]
         },
         {
           "fit": "one iteration of the same",
@@ -139,76 +175,105 @@
           "converged": false,
           "iterations": 1,
           "accepted_steps": 1,
-          "objective": 321.4529299966059,
-          "gradient_norm": 1.0061389677034542,
+          "derivative_rejections": 0,
+          "objective": 321.45292700563317,
+          "gradient_norm": 1.0061397914182726,
           "estimates": {
-            "KEL": 0.04947153648301364,
-            "R0": 10.417682761305063,
-            "KON": 152.20117753869528,
-            "KOFF": 16.239164584911133,
-            "KINT": 0.1013418643826638,
-            "KDEG": 0.19226736206043624,
-            "SIG_PROP": 0.14456299890388755
+            "KEL": 0.04947153793410958,
+            "R0": 10.417682483046516,
+            "KON": 152.2037314031378,
+            "KOFF": 16.239436860883266,
+            "KINT": 0.10134186422924193,
+            "KDEG": 0.19226735964298053,
+            "SIG_PROP": 0.14456299918396734
           },
           "omega": [
             [
-              0.0605588470893283,
-              0.005078055544071316
+              0.060558851824580574,
+              0.005078052409207373
             ],
             [
-              0.005078055544071316,
-              0.09153083077146759
+              0.005078052409207373,
+              0.09153083414318416
             ]
-          ]
+          ],
+          "covariance_at_boundary": []
         },
         {
           "fit": "KOFF held at its true value",
           "started_from": "validation/execution/fixtures/stiff_binding.model.json",
           "flags": [
             "--held-request",
-            "target/execution-stiff-fixture/hold_koff.json",
+            "hold_koff.json",
             "--no-uncertainty"
           ],
-          "wall_seconds": 19,
+          "wall_seconds": 18,
           "finished": true,
           "converged": false,
           "iterations": 30,
-          "accepted_steps": 22,
-          "objective": 320.30256576600095,
-          "gradient_norm": 0.6307363487620614,
+          "accepted_steps": 23,
+          "derivative_rejections": 0,
+          "objective": 320.2893344177674,
+          "gradient_norm": 0.043969231357629694,
           "estimates": {
-            "KEL": 0.05149741412316175,
-            "R0": 10.887051360003555,
-            "KON": 17.061218074551686,
+            "KEL": 0.05192058863142101,
+            "R0": 10.916616608515248,
+            "KON": 17.139493888298876,
             "KOFF": 2.0,
-            "KINT": 0.10418352181803432,
-            "KDEG": 0.1929042147446516,
-            "SIG_PROP": 0.1409389076140469
+            "KINT": 0.10408693841550232,
+            "KDEG": 0.19249438527655519,
+            "SIG_PROP": 0.1410884949652045
           },
           "omega": [
             [
-              0.008862696263509166,
-              0.02507020729986724
+              0.009121100165843771,
+              0.026718437953028508
             ],
             [
-              0.02507020729986724,
-              0.07881179781898454
+              0.026718437953028508,
+              0.0782870548817544
             ]
+          ],
+          "covariance_at_boundary": [
+            "Omega is near-singular: eigenvalue ratio 4.039e4 exceeds 1e4 (min 2.164e-6, max 8.741e-2)",
+            "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
           ]
         }
       ]
     },
     {
-      "design": "four dose levels, sampled from 0.002",
+      "design": "six dose levels, sampled from 0.002",
       "status": "current",
+      "speed": 1,
+      "model": "validation/execution/fixtures/stiff_binding.model.json",
+      "truth": {
+        "KEL": 0.05,
+        "R0": 10.0,
+        "KON": 20.0,
+        "KOFF": 2.0,
+        "KINT": 0.1,
+        "KDEG": 0.2,
+        "SIG_PROP": 0.15
+      },
+      "start": {
+        "KEL": 0.065,
+        "R0": 8.0,
+        "KON": 12.0,
+        "KOFF": 3.0,
+        "KINT": 0.13999999999999999,
+        "KDEG": 0.13999999999999999,
+        "SIG_PROP": 0.15
+      },
       "events": "validation/execution/fixtures/stiff_binding.events.json",
-      "subjects": 24,
-      "observations": 288,
+      "subjects": 36,
+      "observations": 432,
       "dose_levels": [
         10.0,
         30.0,
         100.0,
-        300.0
+        300.0,
+        1000.0,
+        3000.0
       ],
       "samples_per_subject": 12,
       "first_sample": 0.002048251955258761,
@@ -234,63 +299,62 @@
             "relative": 0.0001
           }
         },
-        "weak_cutoff": 6.807234391947353,
-        "condition_number": 483.1071934115081,
+        "weak_cutoff": 6.906650869097167,
+        "condition_number": 484.81861961849705,
         "weak_dimension": 0,
         "null_dimension": 0,
         "directions": [
           {
-            "eigenvalue": 68072.34391947353,
+            "eigenvalue": 69066.50869097166,
             "class": "informed",
             "loadings": {
-              "log_KEL": 0.25752198386771014,
-              "log_R0": 0.8669020211487463,
-              "log_KDEG": 0.3536331195120109
+              "log_KEL": 0.28898126221498815,
+              "log_R0": 0.8574074038421385,
+              "log_KDEG": 0.3558115760125637
             }
           },
           {
-            "eigenvalue": 12872.702393610205,
+            "eigenvalue": 15400.807378778127,
             "class": "informed",
             "loadings": {
-              "log_KEL": 0.6398564360325593,
-              "log_R0": -0.24726063957877306,
-              "log_KON": -0.2527926855468639,
-              "log_KINT": -0.4307274838751188,
-              "log_KDEG": 0.4836008053649675
+              "log_KEL": 0.775526079938656,
+              "log_R0": -0.32772820076273046,
+              "log_KINT": -0.25167064487099156,
+              "log_KDEG": 0.3958682433571382
             }
           },
           {
-            "eigenvalue": 9914.315463453395,
+            "eigenvalue": 10214.597001593445,
             "class": "informed",
             "loadings": {
-              "log_KEL": 0.3465063960972059,
-              "log_R0": -0.35910240298662827,
-              "log_KINT": 0.8101482758285732
+              "log_KEL": 0.2273000124782469,
+              "log_R0": -0.2932868988973311,
+              "log_KINT": 0.8818568082234919
             }
           },
           {
-            "eigenvalue": 1733.8392770352616,
+            "eigenvalue": 2757.289735467625,
             "class": "informed",
             "loadings": {
-              "log_KEL": -0.6037168233858113,
-              "log_KDEG": 0.7615960737451722
+              "log_KEL": -0.5056094695747176,
+              "log_KDEG": 0.8412796769048017
             }
           },
           {
-            "eigenvalue": 708.0213034771125,
+            "eigenvalue": 755.689728197934,
             "class": "informed",
             "loadings": {
-              "log_KON": 0.6679278184680518,
-              "log_KOFF": -0.5819443773959408,
-              "log_KINT": -0.3711818342200267
+              "log_KON": 0.661172543747112,
+              "log_KOFF": -0.6102837261983325,
+              "log_KINT": -0.3781521580310052
             }
           },
           {
-            "eigenvalue": 140.90525839363744,
+            "eigenvalue": 142.4584491934736,
             "class": "informed",
             "loadings": {
-              "log_KON": 0.6693113058899173,
-              "log_KOFF": 0.7366831634416795
+              "log_KON": 0.6785076909518974,
+              "log_KOFF": 0.7302532634748031
             }
           }
         ]
@@ -300,83 +364,1275 @@
           "fit": "defaults, from the true values",
           "started_from": "validation/execution/fixtures/stiff_binding.model.json",
           "flags": [],
-          "wall_seconds": 9,
+          "wall_seconds": 10,
           "finished": true,
           "converged": true,
           "iterations": 7,
           "accepted_steps": 7,
-          "objective": 585.4715264532693,
-          "gradient_norm": 1.8455370619730245e-07,
+          "derivative_rejections": 0,
+          "objective": 1579.9835615124848,
+          "gradient_norm": 4.3067908763764133e-07,
           "estimates": {
-            "KEL": 0.053752653269135676,
-            "R0": 10.349561471066984,
-            "KON": 21.380450567338876,
-            "KOFF": 1.9628859972210588,
-            "KINT": 0.09889207372414832,
-            "KDEG": 0.19370744139465604,
-            "SIG_PROP": 0.14297083103453262
+            "KEL": 0.05052063043903894,
+            "R0": 10.483556465687455,
+            "KON": 21.379322901559362,
+            "KOFF": 1.978871405313979,
+            "KINT": 0.09924534074439698,
+            "KDEG": 0.1962865528245363,
+            "SIG_PROP": 0.15377777011760987
           },
           "omega": [
             [
-              0.07871708203934391,
-              0.0008533758940540451
+              0.11557667996832656,
+              0.009112550413889281
             ],
             [
-              0.0008533758940540451,
-              0.03781622437708615
+              0.009112550413889281,
+              0.03565131245227434
             ]
           ],
+          "covariance_at_boundary": [],
           "standard_errors": {
-            "KEL": 0.005531157425895575,
-            "R0": 0.5391221773156547,
-            "KON": 1.2301029518464421,
-            "KOFF": 0.11421910972222232,
-            "KINT": 0.002112914391650952,
-            "KDEG": 0.010255655159387816,
-            "SIG_PROP": 0.006332324912521916
-          }
+            "KEL": 0.00400999094117002,
+            "R0": 0.535181515057199,
+            "KON": 1.3153915395950022,
+            "KOFF": 0.12205483105928504,
+            "KINT": 0.0022057546000106582,
+            "KDEG": 0.010525698429911245,
+            "SIG_PROP": 0.005524553520627208
+          },
+          "uncertainty_status": "ok",
+          "uncertainty_unqualified_for": []
         },
         {
           "fit": "defaults, from 20% to 50% away",
           "started_from": "validation/execution/fixtures/stiff_binding_start.model.json",
-          "flags": [],
-          "wall_seconds": 19,
+          "flags": [
+            "--max-iterations",
+            "100"
+          ],
+          "wall_seconds": 28,
           "finished": true,
           "converged": true,
-          "iterations": 24,
-          "accepted_steps": 19,
-          "objective": 585.4715265328712,
-          "gradient_norm": 1.5744320413420048e-06,
+          "iterations": 33,
+          "accepted_steps": 26,
+          "derivative_rejections": 0,
+          "objective": 1579.9835613368498,
+          "gradient_norm": 2.849528957494843e-07,
           "estimates": {
-            "KEL": 0.05375266038760199,
-            "R0": 10.34956091433071,
-            "KON": 21.38045056996187,
-            "KOFF": 1.9628859812432617,
-            "KINT": 0.09889207350573498,
-            "KDEG": 0.1937074379878567,
-            "SIG_PROP": 0.1429708304044071
+            "KEL": 0.050520633393622776,
+            "R0": 10.483556993466115,
+            "KON": 21.37932280033169,
+            "KOFF": 1.9788713912321647,
+            "KINT": 0.09924534065570796,
+            "KDEG": 0.19628655025961772,
+            "SIG_PROP": 0.15377776988799233
           },
           "omega": [
             [
-              0.0787170619992585,
-              0.0008533435680161458
+              0.11557668358606106,
+              0.009112537470028964
             ],
             [
-              0.0008533435680161458,
-              0.037816227007604224
+              0.009112537470028964,
+              0.035651314381342926
             ]
           ],
+          "covariance_at_boundary": [],
           "standard_errors": {
-            "KEL": 0.00553115666166031,
-            "R0": 0.5391221520616599,
-            "KON": 1.2301031797210433,
-            "KOFF": 0.1142191169015182,
-            "KINT": 0.0021129144053175686,
-            "KDEG": 0.010255654930734649,
-            "SIG_PROP": 0.006332324891248411
+            "KEL": 0.004009991035455361,
+            "R0": 0.5351815479460875,
+            "KON": 1.315391564092241,
+            "KOFF": 0.12205482966066411,
+            "KINT": 0.0022057545746330906,
+            "KDEG": 0.010525698137260349,
+            "SIG_PROP": 0.0055245535064767076
+          },
+          "uncertainty_status": "ok",
+          "uncertainty_unqualified_for": []
+        }
+      ]
+    },
+    {
+      "design": "six dose levels, sampled from 0.00025",
+      "status": "current",
+      "speed": 8,
+      "model": "validation/execution/fixtures/stiff_binding_8x.model.json",
+      "truth": {
+        "KEL": 0.05,
+        "R0": 10.0,
+        "KON": 160.0,
+        "KOFF": 16.0,
+        "KINT": 0.1,
+        "KDEG": 0.2,
+        "SIG_PROP": 0.15
+      },
+      "start": {
+        "KEL": 0.065,
+        "R0": 8.0,
+        "KON": 96.0,
+        "KOFF": 24.0,
+        "KINT": 0.13999999999999999,
+        "KDEG": 0.13999999999999999,
+        "SIG_PROP": 0.15
+      },
+      "events": "validation/execution/fixtures/stiff_binding_8x.events.json",
+      "subjects": 36,
+      "observations": 432,
+      "dose_levels": [
+        10.0,
+        30.0,
+        100.0,
+        300.0,
+        1000.0,
+        3000.0
+      ],
+      "samples_per_subject": 12,
+      "first_sample": 0.0002572739802886,
+      "last_sample": 55.60487232254985,
+      "identifiability": {
+        "operator": "individual_expected_fim_at_eta_zero",
+        "parameters": [
+          "log_KEL",
+          "log_R0",
+          "log_KON",
+          "log_KOFF",
+          "log_KINT",
+          "log_KDEG"
+        ],
+        "state": "locally_identified_at_tested_points",
+        "thresholds": {
+          "null": {
+            "absolute": 0.0,
+            "relative": 1e-10
+          },
+          "weak": {
+            "absolute": 0.0,
+            "relative": 0.0001
           }
+        },
+        "weak_cutoff": 7.722581162282922,
+        "condition_number": 592.4109958841077,
+        "weak_dimension": 0,
+        "null_dimension": 0,
+        "directions": [
+          {
+            "eigenvalue": 77225.81162282922,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.24096227615234037,
+              "log_R0": 0.8932667745768796,
+              "log_KDEG": 0.3335542050242311
+            }
+          },
+          {
+            "eigenvalue": 14912.0276348453,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.7185926881542174,
+              "log_R0": -0.3464031523335033,
+              "log_KDEG": 0.546374394832881
+            }
+          },
+          {
+            "eigenvalue": 9160.981194946982,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.2352133904936078,
+              "log_KOFF": -0.25063339775440757,
+              "log_KINT": 0.9058539488822482
+            }
+          },
+          {
+            "eigenvalue": 2687.4608401923238,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": -0.6356750504455425,
+              "log_KDEG": 0.7611021283909054
+            }
+          },
+          {
+            "eigenvalue": 685.0278665797911,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.6801689730170042,
+              "log_KOFF": -0.5878613434783989,
+              "log_KINT": -0.38987297224254713
+            }
+          },
+          {
+            "eigenvalue": 130.35850475323852,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.6603591453889237,
+              "log_KOFF": 0.7492728516983693
+            }
+          }
+        ]
+      },
+      "fits": [
+        {
+          "fit": "defaults, from the true values",
+          "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+          "flags": [],
+          "wall_seconds": 10,
+          "finished": true,
+          "converged": true,
+          "iterations": 6,
+          "accepted_steps": 6,
+          "derivative_rejections": 0,
+          "objective": 1631.3723184802566,
+          "gradient_norm": 4.691624694603587e-06,
+          "estimates": {
+            "KEL": 0.051420423948614076,
+            "R0": 10.253115955496703,
+            "KON": 170.50719124216454,
+            "KOFF": 15.732642604692831,
+            "KINT": 0.09884715690054716,
+            "KDEG": 0.19857137267661581,
+            "SIG_PROP": 0.15388723781956065
+          },
+          "omega": [
+            [
+              0.12793247128257706,
+              -0.013345582623510337
+            ],
+            [
+              -0.013345582623510337,
+              0.041446890606634194
+            ]
+          ],
+          "covariance_at_boundary": [],
+          "standard_errors": {
+            "KEL": 0.004268795967727584,
+            "R0": 0.5522523329815613,
+            "KON": 10.776354137587404,
+            "KOFF": 1.0061099307537542,
+            "KINT": 0.00234763278838219,
+            "KDEG": 0.011930196549312492,
+            "SIG_PROP": 0.005536688909538022
+          },
+          "uncertainty_status": "warning",
+          "uncertainty_unqualified_for": [
+            "1 of 36 subjects' conditional mode stopped at the objective's numerical resolution (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the mode is as precise as the objective allows and is reported as converged"
+          ]
+        },
+        {
+          "fit": "defaults, from 20% to 50% away",
+          "started_from": "validation/execution/fixtures/stiff_binding_8x_start.model.json",
+          "flags": [
+            "--max-iterations",
+            "100"
+          ],
+          "wall_seconds": 22,
+          "finished": true,
+          "converged": true,
+          "iterations": 18,
+          "accepted_steps": 17,
+          "derivative_rejections": 0,
+          "objective": 1631.3723187000746,
+          "gradient_norm": 2.301978530681253e-06,
+          "estimates": {
+            "KEL": 0.05142044790130245,
+            "R0": 10.25311273336871,
+            "KON": 170.50720191417133,
+            "KOFF": 15.732641161245596,
+            "KINT": 0.09884714732605414,
+            "KDEG": 0.19857135575521187,
+            "SIG_PROP": 0.1538872385795669
+          },
+          "omega": [
+            [
+              0.1279325689657466,
+              -0.013345693053372663
+            ],
+            [
+              -0.013345693053372663,
+              0.04144696481877752
+            ]
+          ],
+          "covariance_at_boundary": [],
+          "standard_errors": {
+            "KEL": 0.004268798292994999,
+            "R0": 0.5522525225870867,
+            "KON": 10.77635535602973,
+            "KOFF": 1.006109960892987,
+            "KINT": 0.0023476343090809977,
+            "KDEG": 0.011930199984924453,
+            "SIG_PROP": 0.005536689122430965
+          },
+          "uncertainty_status": "warning",
+          "uncertainty_unqualified_for": [
+            "2 of 36 subjects' conditional mode stopped at the objective's numerical resolution (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the mode is as precise as the objective allows and is reported as converged"
+          ]
+        }
+      ]
+    },
+    {
+      "design": "six dose levels, sampled from 3.13e-05",
+      "status": "current",
+      "speed": 64,
+      "model": "validation/execution/fixtures/stiff_binding_64x.model.json",
+      "truth": {
+        "KEL": 0.05,
+        "R0": 10.0,
+        "KON": 1280.0,
+        "KOFF": 128.0,
+        "KINT": 0.1,
+        "KDEG": 0.2,
+        "SIG_PROP": 0.15
+      },
+      "start": {
+        "KEL": 0.065,
+        "R0": 8.0,
+        "KON": 768.0,
+        "KOFF": 192.0,
+        "KINT": 0.13999999999999999,
+        "KDEG": 0.13999999999999999,
+        "SIG_PROP": 0.15
+      },
+      "events": "validation/execution/fixtures/stiff_binding_64x.events.json",
+      "subjects": 36,
+      "observations": 432,
+      "dose_levels": [
+        10.0,
+        30.0,
+        100.0,
+        300.0,
+        1000.0,
+        3000.0
+      ],
+      "samples_per_subject": 12,
+      "first_sample": 3.231531197302189e-05,
+      "last_sample": 55.538452676488305,
+      "identifiability": {
+        "operator": "individual_expected_fim_at_eta_zero",
+        "parameters": [
+          "log_KEL",
+          "log_R0",
+          "log_KON",
+          "log_KOFF",
+          "log_KINT",
+          "log_KDEG"
+        ],
+        "state": "locally_identified_at_tested_points",
+        "thresholds": {
+          "null": {
+            "absolute": 0.0,
+            "relative": 1e-10
+          },
+          "weak": {
+            "absolute": 0.0,
+            "relative": 0.0001
+          }
+        },
+        "weak_cutoff": 5.904573741284454,
+        "condition_number": 522.405424331176,
+        "weak_dimension": 0,
+        "null_dimension": 0,
+        "directions": [
+          {
+            "eigenvalue": 59045.737412844544,
+            "class": "informed",
+            "loadings": {
+              "log_R0": 0.9625852548575039
+            }
+          },
+          {
+            "eigenvalue": 8994.116566519993,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": 0.8426700914193447,
+              "log_KDEG": 0.5033004038086315
+            }
+          },
+          {
+            "eigenvalue": 8170.774460419015,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.2604319301058269,
+              "log_KOFF": -0.26850577787893576,
+              "log_KINT": 0.9122401530382958
+            }
+          },
+          {
+            "eigenvalue": 1532.4524461579563,
+            "class": "informed",
+            "loadings": {
+              "log_KEL": -0.5181286671234703,
+              "log_KDEG": 0.8509882471212761
+            }
+          },
+          {
+            "eigenvalue": 610.4015316171606,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.6963212659207385,
+              "log_KOFF": -0.5700493009635014,
+              "log_KINT": -0.39803053887224893
+            }
+          },
+          {
+            "eigenvalue": 113.02665451538809,
+            "class": "informed",
+            "loadings": {
+              "log_KON": 0.6462966452719513,
+              "log_KOFF": 0.7612809415066711
+            }
+          }
+        ]
+      },
+      "fits": [
+        {
+          "fit": "defaults, from the true values",
+          "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+          "flags": [],
+          "wall_seconds": 10,
+          "finished": true,
+          "converged": true,
+          "iterations": 6,
+          "accepted_steps": 6,
+          "derivative_rejections": 0,
+          "objective": 1665.136838774829,
+          "gradient_norm": 4.333198740985069e-06,
+          "estimates": {
+            "KEL": 0.05191752685930732,
+            "R0": 10.086037868451244,
+            "KON": 1390.922840881963,
+            "KOFF": 124.27431897250635,
+            "KINT": 0.09783199201773872,
+            "KDEG": 0.19725637499217047,
+            "SIG_PROP": 0.15345252577287508
+          },
+          "omega": [
+            [
+              0.1368743853056708,
+              -0.02536790613236288
+            ],
+            [
+              -0.02536790613236288,
+              0.043809206325633884
+            ]
+          ],
+          "covariance_at_boundary": [],
+          "standard_errors": {
+            "KEL": 0.004469175891024316,
+            "R0": 0.5601260532727887,
+            "KON": 95.22408818227436,
+            "KOFF": 9.337891704501322,
+            "KINT": 0.0026306639068533855,
+            "KDEG": 0.013327527854520467,
+            "SIG_PROP": 0.0055167603619808185
+          },
+          "uncertainty_status": "ok",
+          "uncertainty_unqualified_for": []
+        },
+        {
+          "fit": "defaults, from 20% to 50% away",
+          "started_from": "validation/execution/fixtures/stiff_binding_64x_start.model.json",
+          "flags": [
+            "--max-iterations",
+            "100"
+          ],
+          "wall_seconds": 21,
+          "finished": true,
+          "converged": true,
+          "iterations": 24,
+          "accepted_steps": 15,
+          "derivative_rejections": 0,
+          "objective": 1665.1368369515671,
+          "gradient_norm": 1.366402253619732e-06,
+          "estimates": {
+            "KEL": 0.05191751784346126,
+            "R0": 10.086043019889733,
+            "KON": 1390.9227763415297,
+            "KOFF": 124.27432437667132,
+            "KINT": 0.09783200702251031,
+            "KDEG": 0.19725636598895646,
+            "SIG_PROP": 0.15345252649441457
+          },
+          "omega": [
+            [
+              0.13687439062388526,
+              -0.025367906605323873
+            ],
+            [
+              -0.025367906605323873,
+              0.04380920523706346
+            ]
+          ],
+          "covariance_at_boundary": [],
+          "standard_errors": {
+            "KEL": 0.004469175574080336,
+            "R0": 0.5601261917645638,
+            "KON": 95.224078129655,
+            "KOFF": 9.337890851469249,
+            "KINT": 0.0026306622948941475,
+            "KDEG": 0.013327522618860266,
+            "SIG_PROP": 0.00551676040368888
+          },
+          "uncertainty_status": "warning",
+          "uncertainty_unqualified_for": [
+            "1 of 36 subjects' conditional mode stopped at the objective's numerical resolution (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the mode is as precise as the objective allows and is reported as converged"
+          ]
         }
       ]
     }
-  ]
+  ],
+  "data_set_screen": {
+    "seeds": [
+      11,
+      22,
+      33,
+      44
+    ],
+    "rows": [
+      {
+        "design": "the first four dose levels, 24 subjects (commit 82eae107)",
+        "dose_levels": [
+          10.0,
+          30.0,
+          100.0,
+          300.0
+        ],
+        "subjects": 24,
+        "speed": 1,
+        "fits": [
+          {
+            "seed": 11,
+            "fit": "seed 11",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 6,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 614.5840660378482,
+            "gradient_norm": 6.067996160869687e-06,
+            "omega": [
+              [
+                0.11941230068443996,
+                -0.03172476520204489
+              ],
+              [
+                -0.03172476520204489,
+                0.19653130260139237
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 22,
+            "fit": "seed 22",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 16,
+            "finished": true,
+            "converged": false,
+            "iterations": 30,
+            "accepted_steps": 24,
+            "derivative_rejections": 0,
+            "objective": 611.2661214160399,
+            "gradient_norm": 0.025016464654696938,
+            "omega": [
+              [
+                0.0038821382948845172,
+                0.02037382941746833
+              ],
+              [
+                0.02037382941746833,
+                0.10692506124689259
+              ]
+            ],
+            "covariance_at_boundary": [
+              "Omega is near-singular: eigenvalue ratio 2.481e6 exceeds 1e4 (min 4.467e-8, max 1.108e-1)",
+              "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
+            ]
+          },
+          {
+            "seed": 33,
+            "fit": "seed 33",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 6,
+            "finished": true,
+            "converged": true,
+            "iterations": 16,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 587.0324710871469,
+            "gradient_norm": 3.852452996349947e-06,
+            "omega": [
+              [
+                0.015070705351172373,
+                -0.003667508651266698
+              ],
+              [
+                -0.003667508651266698,
+                0.11813724984211948
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 44,
+            "fit": "seed 44",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 7,
+            "finished": true,
+            "converged": true,
+            "iterations": 8,
+            "accepted_steps": 8,
+            "derivative_rejections": 0,
+            "objective": 670.4575709767045,
+            "gradient_norm": 4.279328540718923e-06,
+            "omega": [
+              [
+                0.15854111628307496,
+                -0.010573627761714388
+              ],
+              [
+                -0.010573627761714388,
+                0.12023637537742096
+              ]
+            ],
+            "covariance_at_boundary": []
+          }
+        ]
+      },
+      {
+        "design": "the first four dose levels, 24 subjects (commit 82eae107)",
+        "dose_levels": [
+          10.0,
+          30.0,
+          100.0,
+          300.0
+        ],
+        "subjects": 24,
+        "speed": 8,
+        "fits": [
+          {
+            "seed": 11,
+            "fit": "seed 11",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 9,
+            "finished": true,
+            "converged": true,
+            "iterations": 9,
+            "accepted_steps": 9,
+            "derivative_rejections": 0,
+            "objective": 653.6852769048481,
+            "gradient_norm": 1.9197787353916044e-06,
+            "omega": [
+              [
+                0.11829035048349848,
+                -0.07479092236210054
+              ],
+              [
+                -0.07479092236210054,
+                0.2508653005724988
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 22,
+            "fit": "seed 22",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 18,
+            "finished": true,
+            "converged": false,
+            "iterations": 30,
+            "accepted_steps": 20,
+            "derivative_rejections": 0,
+            "objective": 652.8128821469209,
+            "gradient_norm": 0.4961586825467518,
+            "omega": [
+              [
+                0.0035690571072309477,
+                0.01887772393571106
+              ],
+              [
+                0.01887772393571106,
+                0.09984947085289463
+              ]
+            ],
+            "covariance_at_boundary": [
+              "Omega is near-singular: eigenvalue ratio 4.101e9 exceeds 1e4 (min 2.522e-11, max 1.034e-1)",
+              "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
+            ]
+          },
+          {
+            "seed": 33,
+            "fit": "seed 33",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 18,
+            "finished": true,
+            "converged": false,
+            "iterations": 30,
+            "accepted_steps": 21,
+            "derivative_rejections": 0,
+            "objective": 628.2448565274107,
+            "gradient_norm": 0.24346702887045227,
+            "omega": [
+              [
+                0.0013945569591547178,
+                0.012328022899287076
+              ],
+              [
+                0.012328022899287076,
+                0.11996408627076913
+              ]
+            ],
+            "covariance_at_boundary": [
+              "near-boundary IIV correlation 0.953 between ETA_KEL and ETA_R0"
+            ]
+          },
+          {
+            "seed": 44,
+            "fit": "seed 44",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 8,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 719.4901521921771,
+            "gradient_norm": 3.98842270845882e-06,
+            "omega": [
+              [
+                0.18592667599033988,
+                -0.051726843022263255
+              ],
+              [
+                -0.051726843022263255,
+                0.13817172841287956
+              ]
+            ],
+            "covariance_at_boundary": []
+          }
+        ]
+      },
+      {
+        "design": "the first four dose levels, 24 subjects (commit 82eae107)",
+        "dose_levels": [
+          10.0,
+          30.0,
+          100.0,
+          300.0
+        ],
+        "subjects": 24,
+        "speed": 64,
+        "fits": [
+          {
+            "seed": 11,
+            "fit": "seed 11",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 11,
+            "finished": true,
+            "converged": true,
+            "iterations": 28,
+            "accepted_steps": 10,
+            "derivative_rejections": 0,
+            "objective": 679.7766699828738,
+            "gradient_norm": 0.00011098893842293111,
+            "omega": [
+              [
+                0.08537064086887836,
+                -0.04511290560952273
+              ],
+              [
+                -0.04511290560952273,
+                0.2747405601547341
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 22,
+            "fit": "seed 22",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 21,
+            "finished": true,
+            "converged": false,
+            "iterations": 30,
+            "accepted_steps": 21,
+            "derivative_rejections": 0,
+            "objective": 683.929392327687,
+            "gradient_norm": 0.11160140226350657,
+            "omega": [
+              [
+                0.006879281868782269,
+                0.02490438486763497
+              ],
+              [
+                0.02490438486763497,
+                0.09015911398048107
+              ]
+            ],
+            "covariance_at_boundary": [
+              "Omega is near-singular: eigenvalue ratio 5.988e6 exceeds 1e4 (min 1.620e-8, max 9.704e-2)",
+              "near-boundary IIV correlation 1.000 between ETA_KEL and ETA_R0"
+            ]
+          },
+          {
+            "seed": 33,
+            "fit": "seed 33",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 18,
+            "finished": true,
+            "converged": false,
+            "iterations": 30,
+            "accepted_steps": 22,
+            "derivative_rejections": 0,
+            "objective": 659.9480130515814,
+            "gradient_norm": 0.08642160786308924,
+            "omega": [
+              [
+                0.0020934337279872313,
+                0.015573365700377175
+              ],
+              [
+                0.015573365700377175,
+                0.11601283560270288
+              ]
+            ],
+            "covariance_at_boundary": [
+              "Omega is near-singular: eigenvalue ratio 4.158e4 exceeds 1e4 (min 2.840e-6, max 1.181e-1)",
+              "near-boundary IIV correlation 0.999 between ETA_KEL and ETA_R0"
+            ]
+          },
+          {
+            "seed": 44,
+            "fit": "seed 44",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 8,
+            "finished": true,
+            "converged": true,
+            "iterations": 8,
+            "accepted_steps": 8,
+            "derivative_rejections": 0,
+            "objective": 751.2107599372005,
+            "gradient_norm": 3.437739079749394e-06,
+            "omega": [
+              [
+                0.19303052128705422,
+                -0.0656304664481661
+              ],
+              [
+                -0.0656304664481661,
+                0.14714284685418388
+              ]
+            ],
+            "covariance_at_boundary": []
+          }
+        ]
+      },
+      {
+        "design": "six dose levels, 36 subjects (current)",
+        "dose_levels": [
+          10.0,
+          30.0,
+          100.0,
+          300.0,
+          1000.0,
+          3000.0
+        ],
+        "subjects": 36,
+        "speed": 1,
+        "fits": [
+          {
+            "seed": 11,
+            "fit": "seed 11",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 9,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1580.8138673887058,
+            "gradient_norm": 7.2462888964894605e-06,
+            "omega": [
+              [
+                0.12507580864540196,
+                -0.0683778913373741
+              ],
+              [
+                -0.0683778913373741,
+                0.21198190770038186
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 22,
+            "fit": "seed 22",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 7,
+            "finished": true,
+            "converged": true,
+            "iterations": 6,
+            "accepted_steps": 6,
+            "derivative_rejections": 0,
+            "objective": 1593.6865321136077,
+            "gradient_norm": 9.230597581353494e-06,
+            "omega": [
+              [
+                0.023469761414662334,
+                0.017103625929654285
+              ],
+              [
+                0.017103625929654285,
+                0.09486438951780367
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 33,
+            "fit": "seed 33",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 8,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1546.8409601622725,
+            "gradient_norm": 7.463540678278876e-07,
+            "omega": [
+              [
+                0.07252281751011548,
+                -0.02437894942614799
+              ],
+              [
+                -0.02437894942614799,
+                0.12362241091788913
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 44,
+            "fit": "seed 44",
+            "started_from": "validation/execution/fixtures/stiff_binding.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 9,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1642.7091003916335,
+            "gradient_norm": 2.8168618141668704e-06,
+            "omega": [
+              [
+                0.11240052173356957,
+                0.018353017938871532
+              ],
+              [
+                0.018353017938871532,
+                0.10873561055290945
+              ]
+            ],
+            "covariance_at_boundary": []
+          }
+        ]
+      },
+      {
+        "design": "six dose levels, 36 subjects (current)",
+        "dose_levels": [
+          10.0,
+          30.0,
+          100.0,
+          300.0,
+          1000.0,
+          3000.0
+        ],
+        "subjects": 36,
+        "speed": 8,
+        "fits": [
+          {
+            "seed": 11,
+            "fit": "seed 11",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 15,
+            "finished": true,
+            "converged": true,
+            "iterations": 20,
+            "accepted_steps": 11,
+            "derivative_rejections": 0,
+            "objective": 1625.6540142763356,
+            "gradient_norm": 7.257523250792852e-06,
+            "omega": [
+              [
+                0.13573098758203805,
+                -0.15439996382358936
+              ],
+              [
+                -0.15439996382358936,
+                0.33961888209356256
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 22,
+            "fit": "seed 22",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 14,
+            "finished": true,
+            "converged": true,
+            "iterations": 14,
+            "accepted_steps": 12,
+            "derivative_rejections": 0,
+            "objective": 1639.6788379304253,
+            "gradient_norm": 2.0502628690020024e-06,
+            "omega": [
+              [
+                0.021111675450780604,
+                0.018138024566037397
+              ],
+              [
+                0.018138024566037397,
+                0.09114434541622582
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 33,
+            "fit": "seed 33",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 11,
+            "finished": true,
+            "converged": true,
+            "iterations": 16,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1595.2447576872732,
+            "gradient_norm": 8.347690547119224e-06,
+            "omega": [
+              [
+                0.07323090123655702,
+                -0.017116130832085227
+              ],
+              [
+                -0.017116130832085227,
+                0.12383137624844745
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 44,
+            "fit": "seed 44",
+            "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 10,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1699.4497721087641,
+            "gradient_norm": 2.7285361581500496e-06,
+            "omega": [
+              [
+                0.1215532126852394,
+                -0.0067003331898787925
+              ],
+              [
+                -0.0067003331898787925,
+                0.12420322892437971
+              ]
+            ],
+            "covariance_at_boundary": []
+          }
+        ]
+      },
+      {
+        "design": "six dose levels, 36 subjects (current)",
+        "dose_levels": [
+          10.0,
+          30.0,
+          100.0,
+          300.0,
+          1000.0,
+          3000.0
+        ],
+        "subjects": 36,
+        "speed": 64,
+        "fits": [
+          {
+            "seed": 11,
+            "fit": "seed 11",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 27,
+            "finished": true,
+            "converged": false,
+            "iterations": 30,
+            "accepted_steps": 23,
+            "derivative_rejections": 0,
+            "objective": 1655.1353989750105,
+            "gradient_norm": 38.82497802105914,
+            "omega": [
+              [
+                0.137181822996259,
+                -0.2031392004731618
+              ],
+              [
+                -0.2031392004731618,
+                0.433544273002162
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 22,
+            "fit": "seed 22",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 10,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1673.9915807143723,
+            "gradient_norm": 2.6154146421284453e-06,
+            "omega": [
+              [
+                0.020007899484573766,
+                0.025447132694857117
+              ],
+              [
+                0.025447132694857117,
+                0.08342700944853489
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 33,
+            "fit": "seed 33",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 10,
+            "finished": true,
+            "converged": true,
+            "iterations": 7,
+            "accepted_steps": 7,
+            "derivative_rejections": 0,
+            "objective": 1632.073256429743,
+            "gradient_norm": 2.1189875957571826e-06,
+            "omega": [
+              [
+                0.07700758625371869,
+                -0.013728971027212803
+              ],
+              [
+                -0.013728971027212803,
+                0.11638401649248269
+              ]
+            ],
+            "covariance_at_boundary": []
+          },
+          {
+            "seed": 44,
+            "fit": "seed 44",
+            "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "flags": [
+              "--no-uncertainty"
+            ],
+            "wall_seconds": 12,
+            "finished": true,
+            "converged": true,
+            "iterations": 14,
+            "accepted_steps": 8,
+            "derivative_rejections": 0,
+            "objective": 1736.4116691223194,
+            "gradient_norm": 5.683225464719805e-06,
+            "omega": [
+              [
+                0.1266370074972148,
+                -0.02346182960142956
+              ],
+              [
+                -0.02346182960142956,
+                0.1360040958011019
+              ]
+            ],
+            "covariance_at_boundary": []
+          }
+        ]
+      }
+    ]
+  }
 }

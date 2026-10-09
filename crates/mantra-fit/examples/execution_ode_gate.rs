@@ -160,13 +160,26 @@ fn fixtures(root: &Path) -> Vec<Fixture> {
         ),
         // Target-mediated disposition: the ligand binds its receptor at 200 per unit time before
         // the receptor is used up and is eliminated at 0.05, so the fast and slow rates are more
-        // than three orders apart. Its design informs every parameter
+        // than three orders apart. The next two bind 8 and 64 times as fast and sample that much
+        // earlier. Each design informs every parameter
         // (`validation/scripts/execution_stiff_fixture.py`).
         from_files(
             root,
             "stiff binding",
             "validation/execution/fixtures/stiff_binding.model.json",
             "validation/execution/fixtures/stiff_binding.events.json",
+        ),
+        from_files(
+            root,
+            "stiff binding, 8x",
+            "validation/execution/fixtures/stiff_binding_8x.model.json",
+            "validation/execution/fixtures/stiff_binding_8x.events.json",
+        ),
+        from_files(
+            root,
+            "stiff binding, 64x",
+            "validation/execution/fixtures/stiff_binding_64x.model.json",
+            "validation/execution/fixtures/stiff_binding_64x.events.json",
         ),
     ]
 }

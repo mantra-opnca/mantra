@@ -192,16 +192,17 @@ execution-lane-pass:
 # default at the same accuracy, the step attempts each lane would make (the nodes of one subject's
 # quadrature grid, and subjects), one shared step sequence on the production stage code, and the
 # compiled right-hand side walked in lanes. Writes validation/execution/reports/ode_gate.json. On
-# demand (~8 min built); needs an otherwise idle machine.
+# demand (~40 min built, nearly all of it the three stiff fixtures); needs an otherwise idle machine.
 execution-ode-gate:
     cargo run -q --release -p mantra-fit --example execution_ode_gate
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
-# Issue #270 / issue #17 stage 5: the stiff fixture of the ODE gate against the design it
-# replaced. `mantra identifiability` on both (what each design informs) and `mantra fit` at its
-# defaults on both (validation/scripts/execution_stiff_fixture.py); writes
-# validation/execution/reports/stiff_fixture.json. `--write-fixtures` on the script rebuilds the
-# fixture itself. On demand (~1 min built).
+# Issue #270 / issue #17 stage 5: the stiff fixtures of the ODE gate (one model at three binding
+# speeds) against the designs they replaced. `mantra identifiability` on each (what the design
+# informs), `mantra fit` at its defaults on each, and four further simulated data sets of the
+# current and the previous design at each speed (validation/scripts/execution_stiff_fixture.py);
+# writes validation/execution/reports/stiff_fixture.json. `--write-fixtures` on the script
+# rebuilds the fixtures themselves. On demand.
 execution-stiff-fixture:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/execution_stiff_fixture.py .

@@ -213,6 +213,29 @@ See `reports/newton_block_triangular_spike.json` for the full machine-readable r
   bottleneck there, per Phase 1's finding) turns up a cheaper RHS-evaluation strategy first, since
   Phase 2's added cost would otherwise stack on top of an already-dominant cost.
 
+## Update (issue #270, 2026-10-08): the higher-order path, by another route
+
+The third- and fourth-order solves now have the exact Newton matrix, and not by Phase 2's route.
+What this spike left unexplored turned out to stop fits of stiff models: on target-mediated
+disposition with fast binding, the block-diagonal iteration fails at every step size the error
+test would allow, and the fourth-order pass exceeded its step budget.
+
+- **When.** A solve keeps the block-diagonal matrix until its Newton iteration first fails, and
+  is solved on the exact matrix for the rest of that solve. No flag.
+- **How.** Not finite-difference coupling blocks in the matrix diffsol assembles (Phase 2). The
+  packed system's linearisation is `(I - c J)` in jet arithmetic, with `J` an `n x n` matrix of
+  jets differenced once per compartment from the packed right-hand side; it is factored by the
+  Rosenbrock stepper's jet LU (`ode.rs` `JetNewton`, `shared_block_solver.rs` `ExactNewton`).
+- **What it costs where it is not needed.** Nothing measurable. The fourth-order pass of seven
+  fixtures that are not stiff takes 0.98 to 1.01 times as long as before. Six return the same
+  bits; the seventh met ten Newton failures before and differs at 6e-8. Always exact took 0.85
+  to 1.30 times as long, which is why it is not the rule.
+- **Not covered.** The directional solves (`solve_ode_*_directional`) are block-diagonal only,
+  as this spike left them.
+
+The measurements, the tests and their controls are in `validation/execution/README.md`,
+section 12 ("The stiff fixtures, and the designs they replaced").
+
 ## Reproducing
 
 ```sh
