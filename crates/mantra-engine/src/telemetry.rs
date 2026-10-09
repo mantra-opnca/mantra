@@ -152,6 +152,13 @@ static PREDICTOR_SEED_FALLBACK_UNAVAILABLE: AtomicU64 = AtomicU64::new(0);
 // `Directional`'s block-diagonal `jac` closure), so a full `ORDER_COUNT`-wide array would be
 // mostly unused.
 static NATIVE_SENS_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
+/// Issue #270: the explicit attempts of `GenericOdeSolverMethod::Auto` solves, how many fell back
+/// to the implicit stepper, how many of those were given up for their pace before the step
+/// budget, and the steps the attempts that fell back had taken.
+static AUTO_EXPLICIT_ATTEMPTS: AtomicU64 = AtomicU64::new(0);
+static AUTO_EXPLICIT_FALLBACKS: AtomicU64 = AtomicU64::new(0);
+static AUTO_EXPLICIT_GIVEN_UP_ON_PACE: AtomicU64 = AtomicU64::new(0);
+static AUTO_EXPLICIT_STEPS_DISCARDED: AtomicU64 = AtomicU64::new(0);
 static DIRECTIONAL_JAC_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
 
 // Issue #17, stage 0: counts of the per-call structural work a population evaluation repeats today,
@@ -224,6 +231,10 @@ pub fn reset() {
     PREDICTOR_SEED_FALLBACK_NONFINITE.store(0, Ordering::Relaxed);
     PREDICTOR_SEED_FALLBACK_UNAVAILABLE.store(0, Ordering::Relaxed);
     NATIVE_SENS_CLOSURE_CALLS.store(0, Ordering::Relaxed);
+    AUTO_EXPLICIT_ATTEMPTS.store(0, Ordering::Relaxed);
+    AUTO_EXPLICIT_FALLBACKS.store(0, Ordering::Relaxed);
+    AUTO_EXPLICIT_GIVEN_UP_ON_PACE.store(0, Ordering::Relaxed);
+    AUTO_EXPLICIT_STEPS_DISCARDED.store(0, Ordering::Relaxed);
     DIRECTIONAL_JAC_CLOSURE_CALLS.store(0, Ordering::Relaxed);
     for counter in [
         &COVARIATE_PLAN_BINDS,
@@ -502,6 +513,29 @@ pub fn record_predictor_seed_attempt(outcome: PredictorSeedOutcome) {
     };
 }
 
+/// Records the explicit attempt of one `Auto` solve, and whether it fell back.
+pub(crate) fn record_auto_explicit_attempt(fell_back: bool) {
+    if !is_enabled() {
+        return;
+    }
+    AUTO_EXPLICIT_ATTEMPTS.fetch_add(1, Ordering::Relaxed);
+    if fell_back {
+        AUTO_EXPLICIT_FALLBACKS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Records the steps an explicit attempt had taken when its drive stopped it, for its pace or
+/// for its budget.
+pub(crate) fn record_auto_explicit_steps_discarded(steps: usize, for_its_pace: bool) {
+    if !is_enabled() {
+        return;
+    }
+    AUTO_EXPLICIT_STEPS_DISCARDED.fetch_add(steps as u64, Ordering::Relaxed);
+    if for_its_pace {
+        AUTO_EXPLICIT_GIVEN_UP_ON_PACE.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 /// The diffsol-side counters for one completed segment solve, as read from
 /// `OdeSolverStatistics` after the stepping loop finishes.
 #[derive(Debug, Clone, Copy, Default)]
@@ -632,6 +666,20 @@ pub struct TelemetrySnapshot {
     pub mean_native_sens_closure_calls_per_solve: f64,
     /// `directional_jac_closure_calls / by_order[Directional].solves`.
     pub mean_directional_jac_closure_calls_per_solve: f64,
+    /// Issue #270: explicit (`tsit45`) attempts made by `auto` solves. Their steps are in no
+    /// `by_order` row unless the attempt finished.
+    #[serde(default)]
+    pub auto_explicit_attempts: u64,
+    /// Those that fell back to `bdf`.
+    #[serde(default)]
+    pub auto_explicit_fallbacks: u64,
+    /// The drives of those attempts that were given up for their pace before the step budget.
+    #[serde(default)]
+    pub auto_explicit_given_up_on_pace: u64,
+    /// Steps taken by drives that were given up or ran out of budget: the work a fallback throws
+    /// away.
+    #[serde(default)]
+    pub auto_explicit_steps_discarded: u64,
 }
 
 pub const TELEMETRY_SNAPSHOT_SCHEMA: &str = "mantra.solver-telemetry/v1alpha1";
@@ -725,6 +773,10 @@ pub fn snapshot() -> TelemetrySnapshot {
             directional_jac_closure_calls,
             directional_solves,
         ),
+        auto_explicit_attempts: AUTO_EXPLICIT_ATTEMPTS.load(Ordering::Relaxed),
+        auto_explicit_fallbacks: AUTO_EXPLICIT_FALLBACKS.load(Ordering::Relaxed),
+        auto_explicit_given_up_on_pace: AUTO_EXPLICIT_GIVEN_UP_ON_PACE.load(Ordering::Relaxed),
+        auto_explicit_steps_discarded: AUTO_EXPLICIT_STEPS_DISCARDED.load(Ordering::Relaxed),
     }
 }
 

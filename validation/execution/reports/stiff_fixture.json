@@ -1,6 +1,6 @@
 {
   "issue": 270,
-  "head": "d899c654",
+  "head": "2d50376d",
   "omega_truth": 0.09,
   "designs": [
     {
@@ -114,7 +114,7 @@
           "fit": "defaults, from the true values",
           "started_from": "validation/execution/fixtures/stiff_binding.model.json",
           "flags": [],
-          "wall_seconds": 20,
+          "wall_seconds": 11,
           "finished": true,
           "converged": false,
           "iterations": 30,
@@ -170,7 +170,7 @@
             "1",
             "--no-uncertainty"
           ],
-          "wall_seconds": 3,
+          "wall_seconds": 2,
           "finished": true,
           "converged": false,
           "iterations": 1,
@@ -364,7 +364,7 @@
           "fit": "defaults, from the true values",
           "started_from": "validation/execution/fixtures/stiff_binding.model.json",
           "flags": [],
-          "wall_seconds": 10,
+          "wall_seconds": 7,
           "finished": true,
           "converged": true,
           "iterations": 7,
@@ -411,7 +411,7 @@
             "--max-iterations",
             "100"
           ],
-          "wall_seconds": 28,
+          "wall_seconds": 20,
           "finished": true,
           "converged": true,
           "iterations": 33,
@@ -575,7 +575,7 @@
           "fit": "defaults, from the true values",
           "started_from": "validation/execution/fixtures/stiff_binding_8x.model.json",
           "flags": [],
-          "wall_seconds": 10,
+          "wall_seconds": 6,
           "finished": true,
           "converged": true,
           "iterations": 6,
@@ -624,7 +624,7 @@
             "--max-iterations",
             "100"
           ],
-          "wall_seconds": 22,
+          "wall_seconds": 14,
           "finished": true,
           "converged": true,
           "iterations": 18,
@@ -787,7 +787,7 @@
           "fit": "defaults, from the true values",
           "started_from": "validation/execution/fixtures/stiff_binding_64x.model.json",
           "flags": [],
-          "wall_seconds": 10,
+          "wall_seconds": 5,
           "finished": true,
           "converged": true,
           "iterations": 6,
@@ -834,7 +834,7 @@
             "--max-iterations",
             "100"
           ],
-          "wall_seconds": 21,
+          "wall_seconds": 9,
           "finished": true,
           "converged": true,
           "iterations": 24,
@@ -879,6 +879,83 @@
       ]
     }
   ],
+  "second_order_default": {
+    "step_budget": 5000,
+    "rows": [
+      {
+        "speed": 1,
+        "default": {
+          "wall_seconds": 6.06,
+          "converged": true,
+          "iterations": 7,
+          "objective": 1579.9835615124848,
+          "explicit_attempts": 4834,
+          "explicit_fallbacks": 1617,
+          "explicit_given_up_on_pace": 1350,
+          "explicit_steps_discarded": 2996767
+        },
+        "bdf": {
+          "wall_seconds": 4.26,
+          "converged": true,
+          "iterations": 15,
+          "objective": 1579.9835545040014,
+          "explicit_attempts": 0,
+          "explicit_fallbacks": 0,
+          "explicit_given_up_on_pace": 0,
+          "explicit_steps_discarded": 0
+        },
+        "same_result": false
+      },
+      {
+        "speed": 8,
+        "default": {
+          "wall_seconds": 5.88,
+          "converged": true,
+          "iterations": 6,
+          "objective": 1631.3723184802566,
+          "explicit_attempts": 4672,
+          "explicit_fallbacks": 2336,
+          "explicit_given_up_on_pace": 2306,
+          "explicit_steps_discarded": 4008530
+        },
+        "bdf": {
+          "wall_seconds": 3.7,
+          "converged": true,
+          "iterations": 6,
+          "objective": 1631.3723184802566,
+          "explicit_attempts": 0,
+          "explicit_fallbacks": 0,
+          "explicit_given_up_on_pace": 0,
+          "explicit_steps_discarded": 0
+        },
+        "same_result": true
+      },
+      {
+        "speed": 64,
+        "default": {
+          "wall_seconds": 4.23,
+          "converged": true,
+          "iterations": 6,
+          "objective": 1665.136838774829,
+          "explicit_attempts": 4458,
+          "explicit_fallbacks": 2229,
+          "explicit_given_up_on_pace": 2229,
+          "explicit_steps_discarded": 1126250
+        },
+        "bdf": {
+          "wall_seconds": 3.78,
+          "converged": true,
+          "iterations": 6,
+          "objective": 1665.136838774829,
+          "explicit_attempts": 0,
+          "explicit_fallbacks": 0,
+          "explicit_given_up_on_pace": 0,
+          "explicit_steps_discarded": 0
+        },
+        "same_result": true
+      }
+    ]
+  },
   "data_set_screen": {
     "seeds": [
       11,
@@ -932,7 +1009,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 16,
+            "wall_seconds": 15,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -989,7 +1066,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 7,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 8,
@@ -1029,7 +1106,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 9,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 9,
@@ -1056,7 +1133,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 18,
+            "wall_seconds": 13,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1086,7 +1163,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 18,
+            "wall_seconds": 14,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1115,7 +1192,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 8,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1155,7 +1232,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 11,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 28,
@@ -1182,7 +1259,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 21,
+            "wall_seconds": 11,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1212,7 +1289,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 18,
+            "wall_seconds": 10,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1242,7 +1319,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 8,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 8,
@@ -1284,7 +1361,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 9,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1311,7 +1388,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 7,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 6,
@@ -1338,7 +1415,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 8,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1365,7 +1442,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 9,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1407,7 +1484,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 15,
+            "wall_seconds": 9,
             "finished": true,
             "converged": true,
             "iterations": 20,
@@ -1434,7 +1511,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 14,
+            "wall_seconds": 10,
             "finished": true,
             "converged": true,
             "iterations": 14,
@@ -1461,7 +1538,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 11,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 16,
@@ -1488,7 +1565,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 10,
+            "wall_seconds": 7,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1530,7 +1607,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 27,
+            "wall_seconds": 13,
             "finished": true,
             "converged": false,
             "iterations": 30,
@@ -1557,7 +1634,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 10,
+            "wall_seconds": 4,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1584,7 +1661,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 10,
+            "wall_seconds": 5,
             "finished": true,
             "converged": true,
             "iterations": 7,
@@ -1611,7 +1688,7 @@
             "flags": [
               "--no-uncertainty"
             ],
-            "wall_seconds": 12,
+            "wall_seconds": 6,
             "finished": true,
             "converged": true,
             "iterations": 14,

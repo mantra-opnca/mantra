@@ -270,6 +270,9 @@ fn is_explicit_stiffness_failure(error: &MantraError) -> bool {
 /// method is passed straight through, so explicit policies are bit-for-bit what they were. `solve`
 /// must be a pure function of its captured inputs; the entry points that cannot be retried (they
 /// accumulate into a caller-owned integral) reject `Auto` instead of calling this.
+///
+/// The explicit attempt is watched for its pace ([`StepCount`]), so that on a stiff model it is
+/// given up long before its step budget (issue #270).
 fn solve_with_auto_fallback<T>(
     method: GenericOdeSolverMethod,
     mut solve: impl FnMut(GenericOdeSolverMethod) -> Result<T>,
@@ -277,9 +280,115 @@ fn solve_with_auto_fallback<T>(
     if method != GenericOdeSolverMethod::Auto {
         return solve(method);
     }
-    match solve(GenericOdeSolverMethod::Tsit45) {
-        Err(error) if is_explicit_stiffness_failure(&error) => solve(GenericOdeSolverMethod::Bdf),
-        other => other,
+    let attempt = {
+        let _paced = ExplicitAttemptOfAuto::begin();
+        solve(GenericOdeSolverMethod::Tsit45)
+    };
+    match attempt {
+        Err(error) if is_explicit_stiffness_failure(&error) => {
+            crate::telemetry::record_auto_explicit_attempt(true);
+            solve(GenericOdeSolverMethod::Bdf)
+        }
+        other => {
+            crate::telemetry::record_auto_explicit_attempt(false);
+            other
+        }
+    }
+}
+
+thread_local! {
+    /// Whether this thread is inside the explicit attempt of a `GenericOdeSolverMethod::Auto`
+    /// solve: the one case in which a drive loop judges a stepper by its pace.
+    static EXPLICIT_ATTEMPT_OF_AUTO: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Marks the explicit attempt of an `Auto` solve for as long as it lives.
+struct ExplicitAttemptOfAuto;
+
+impl ExplicitAttemptOfAuto {
+    fn begin() -> Self {
+        EXPLICIT_ATTEMPT_OF_AUTO.with(|inside| inside.set(true));
+        Self
+    }
+
+    fn is_running() -> bool {
+        EXPLICIT_ATTEMPT_OF_AUTO.with(Cell::get)
+    }
+}
+
+impl Drop for ExplicitAttemptOfAuto {
+    fn drop(&mut self) {
+        EXPLICIT_ATTEMPT_OF_AUTO.with(|inside| inside.set(false));
+    }
+}
+
+/// How often the explicit attempt of an `Auto` solve looks at its own pace, in steps.
+const AUTO_PACE_WINDOW: usize = 250;
+
+/// The explicit attempt of an `Auto` solve is given up when reaching the end of its run inside
+/// the step budget would take more than this many times the pace of its last
+/// [`AUTO_PACE_WINDOW`] steps.
+///
+/// An explicit stepper on a stiff model is held by stability to a pace that does not pick up, so
+/// its attempt used to run all [`GENERIC_ODE_STEP_BUDGET`] steps on every solve before the
+/// implicit stepper took over: about 60% of a default fit's time on the stiff fixtures of issue
+/// #270. An attempt that does finish starts slower than it ends, which is what the margin is for.
+/// Over twelve fits of nine models, no attempt that finished ever needed more than 5.2 times its
+/// recent pace at a look, and at 20 every one of those fits returned the bits it returned with no
+/// look at all (`validation/execution/README.md`, section 12).
+const AUTO_PACE_SHORTFALL: f64 = 20.0;
+
+/// The steps one drive of a stepper has taken, against its budget and, inside the explicit
+/// attempt of an `Auto` solve, against its own pace.
+struct StepCount {
+    taken: usize,
+    /// How far the run had come at the last look, when the attempt is paced.
+    paced_from: Option<f64>,
+}
+
+impl StepCount {
+    fn start() -> Self {
+        Self {
+            taken: 0,
+            paced_from: ExplicitAttemptOfAuto::is_running().then_some(0.0),
+        }
+    }
+
+    /// Counts a step that left the run `covered` of the way to `horizon`.
+    fn take(&mut self, covered: f64, horizon: f64) -> Result<()> {
+        self.taken += 1;
+        let out_of_budget = self.taken > GENERIC_ODE_STEP_BUDGET;
+        // No look on the budget's last step: nothing is left to judge, and the next call may be
+        // the one that arrives.
+        let too_slow = self.taken < GENERIC_ODE_STEP_BUDGET
+            && self.taken.is_multiple_of(AUTO_PACE_WINDOW)
+            && self.paced_from.as_mut().is_some_and(|from| {
+                let recent = (covered - std::mem::replace(from, covered)) / AUTO_PACE_WINDOW as f64;
+                let needed = (horizon - covered) / (GENERIC_ODE_STEP_BUDGET - self.taken) as f64;
+                needed > AUTO_PACE_SHORTFALL * recent
+            });
+        if !(out_of_budget || too_slow) {
+            return Ok(());
+        }
+        if self.paced_from.is_some() {
+            crate::telemetry::record_auto_explicit_steps_discarded(self.taken, too_slow);
+        }
+        Err(MantraError::OdeSolverFailure {
+            kind: mantra_types::OdeSolverFailureKind::StepBudgetExceeded,
+            message: if too_slow {
+                format!(
+                    "generic_ode explicit attempt given up after {} steps: reaching the target \
+                     time inside the {GENERIC_ODE_STEP_BUDGET}-step budget would take more than \
+                     {AUTO_PACE_SHORTFALL} times its recent pace",
+                    self.taken
+                )
+            } else {
+                format!(
+                    "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step \
+                     budget without reaching the target time"
+                )
+            },
+        })
     }
 }
 
@@ -357,7 +466,7 @@ where
     solver
         .set_stop_time(dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
+    let mut steps = StepCount::start();
     loop {
         match solver
             .step()
@@ -365,16 +474,7 @@ where
         {
             diffsol::OdeSolverStopReason::TstopReached => break,
             diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::OdeSolverFailure {
-                        kind: mantra_types::OdeSolverFailureKind::StepBudgetExceeded,
-                        message: format!(
-                            "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step \
-                             budget without reaching the target time"
-                        ),
-                    });
-                }
+                steps.take(solver.state().t, dt)?;
                 after_step(solver);
             }
             diffsol::OdeSolverStopReason::RootFound(..) => {
@@ -432,7 +532,7 @@ where
     solver
         .set_stop_time(last_dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
+    let mut steps = StepCount::start();
     loop {
         match solver
             .step()
@@ -464,16 +564,7 @@ where
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::OdeSolverFailure {
-                        kind: mantra_types::OdeSolverFailureKind::StepBudgetExceeded,
-                        message: format!(
-                            "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step \
-                             budget without reaching the target time"
-                        ),
-                    });
-                }
+                steps.take(solver.state().t, last_dt)?;
                 while next_idx < remaining_targets.len()
                     && remaining_targets[next_idx] - base_time <= solver.state().t
                 {
@@ -15737,6 +15828,171 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let error = auto_method_unsupported();
         assert!(matches!(error, MantraError::Unsupported(_)));
         assert!(error.to_string().contains("Auto"));
+    }
+
+    /// Runs a step count over a run that is `covered(k)` of the way to one after `k` steps, until
+    /// it stops the run or the run arrives; returns the step it ended on and the error, if any.
+    fn counted_run(paced: bool, covered: impl Fn(usize) -> f64) -> (usize, Option<String>) {
+        let _attempt = paced.then(ExplicitAttemptOfAuto::begin);
+        let mut steps = StepCount::start();
+        for step in 1.. {
+            if covered(step) >= 1.0 {
+                return (step, None);
+            }
+            if let Err(error) = steps.take(covered(step), 1.0) {
+                return (step, Some(error.to_string()));
+            }
+        }
+        unreachable!()
+    }
+
+    /// Issue #270: the explicit attempt of an `Auto` solve is given up when its last 250 steps say
+    /// it cannot arrive inside the budget, and no other drive is judged by its pace.
+    #[test]
+    fn an_explicit_attempt_of_auto_is_given_up_for_its_pace_and_no_other_drive_is() {
+        let budget = GENERIC_ODE_STEP_BUDGET as f64;
+        let given_up = |(step, error): (usize, Option<String>)| {
+            let error = error.expect("the run was not stopped");
+            assert!(
+                error.contains(&format!("given up after {step} steps")),
+                "{error}"
+            );
+            step
+        };
+        let out_of_budget = |(step, error): (usize, Option<String>)| {
+            let error = error.expect("the run was not stopped");
+            assert!(error.contains("exceeded the 5000-step budget"), "{error}");
+            step
+        };
+
+        // A steady pace that would need a hundred budgets: gone at the first look.
+        let hopeless = |step: usize| step as f64 / (100.0 * budget);
+        assert_eq!(given_up(counted_run(true, hopeless)), 250);
+        assert_eq!(out_of_budget(counted_run(false, hopeless)), 5001);
+
+        // A steady pace that would need four budgets needs `(4B - k) / (B - k)` times itself
+        // after `k` steps, which passes twenty between the looks at 4,000 and 4,250.
+        let slow = |step: usize| step as f64 / (4.0 * budget);
+        assert_eq!(given_up(counted_run(true, slow)), 4250);
+        assert_eq!(out_of_budget(counted_run(false, slow)), 5001);
+
+        // A run that does not advance at all.
+        assert_eq!(given_up(counted_run(true, |_| 0.0)), 250);
+
+        // An attempt that starts slowly and picks up: it needs 17 times its pace at the first
+        // look, less at every later one, and arrives on step 4,500 paced or not.
+        let picks_up = |step: usize| (step as f64 / 4500.0).powi(2);
+        assert_eq!(counted_run(true, picks_up), (4500, None));
+        assert_eq!(counted_run(false, picks_up), (4500, None));
+        // What the rule costs: the same curve arriving on step 4,990 needs 21 times its pace at
+        // the first look and is given up, where the budget alone would have let it arrive.
+        let barely = |step: usize| (step as f64 / 4990.0).powi(2);
+        assert_eq!(given_up(counted_run(true, barely)), 250);
+        assert_eq!(counted_run(false, barely), (4990, None));
+
+        // No look on the budget's last step: a run one step short there may still arrive.
+        let arrives_late = |step: usize| step as f64 / (budget + 1.0);
+        assert_eq!(counted_run(true, arrives_late), (5001, None));
+        assert_eq!(counted_run(false, arrives_late), (5001, None));
+    }
+
+    #[test]
+    fn only_the_explicit_attempt_of_auto_is_marked_for_pacing() {
+        let seen = std::cell::RefCell::new(Vec::new());
+        let stiff = || stepper_failure(mantra_types::OdeSolverFailureKind::StepBudgetExceeded);
+        let result = solve_with_auto_fallback(GenericOdeSolverMethod::Auto, |method| {
+            seen.borrow_mut()
+                .push((method, ExplicitAttemptOfAuto::is_running()));
+            match method {
+                GenericOdeSolverMethod::Tsit45 => Err(stiff()),
+                _ => Ok(()),
+            }
+        });
+        assert!(result.is_ok());
+        assert_eq!(
+            *seen.borrow(),
+            vec![
+                (GenericOdeSolverMethod::Tsit45, true),
+                (GenericOdeSolverMethod::Bdf, false)
+            ]
+        );
+        assert!(!ExplicitAttemptOfAuto::is_running());
+
+        // `tsit45` asked for by name is not an attempt of `auto`: it keeps its whole budget.
+        seen.borrow_mut().clear();
+        let named = solve_with_auto_fallback(GenericOdeSolverMethod::Tsit45, |method| {
+            seen.borrow_mut()
+                .push((method, ExplicitAttemptOfAuto::is_running()));
+            Err::<(), _>(stiff())
+        });
+        assert!(named.is_err());
+        assert_eq!(
+            *seen.borrow(),
+            vec![(GenericOdeSolverMethod::Tsit45, false)]
+        );
+    }
+
+    /// On a stiff system `auto` gives its explicit attempt up well inside the budget and returns
+    /// what `bdf` returns; `tsit45` by name still runs its budget out.
+    #[test]
+    fn auto_gives_up_its_explicit_attempt_on_a_stiff_system_inside_the_budget() {
+        let _guard = crate::telemetry::test_guard();
+        let plan = stiff_linear_generic_ode_model(1.0e5, 0.5);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0]);
+        let counted = |method: GenericOdeSolverMethod| {
+            crate::telemetry::enable();
+            crate::telemetry::reset();
+            let result = simulate_subject_with_joint_second_order_sensitivities(
+                &plan,
+                &subject,
+                &[0.0],
+                GenericOdeSolverPolicy {
+                    second_order: method,
+                    ..GenericOdeSolverPolicy::default()
+                },
+            );
+            let snapshot = crate::telemetry::snapshot();
+            crate::telemetry::disable();
+            (result, snapshot)
+        };
+
+        let (auto, counts) = counted(GenericOdeSolverMethod::Auto);
+        let (bdf, _) = counted(GenericOdeSolverMethod::Bdf);
+        let (auto, bdf) = (auto.unwrap(), bdf.unwrap());
+        for (a, b) in auto.iter().zip(&bdf) {
+            assert_eq!(
+                a.prediction.prediction.to_bits(),
+                b.prediction.prediction.to_bits()
+            );
+            assert_eq!(a.gradient, b.gradient);
+            assert_eq!(a.hessian, b.hessian);
+        }
+        // Two attempts: the stretch that ends at the dose finishes at once, the run after it is
+        // the stiff one.
+        assert_eq!(
+            (
+                counts.auto_explicit_attempts,
+                counts.auto_explicit_fallbacks
+            ),
+            (2, 1)
+        );
+        assert_eq!(
+            counts.auto_explicit_given_up_on_pace,
+            counts.auto_explicit_fallbacks
+        );
+        // Gone at the first look, a twentieth of the budget it used to run out.
+        assert_eq!(counts.auto_explicit_steps_discarded, 250);
+
+        let (named, counts) = counted(GenericOdeSolverMethod::Tsit45);
+        let error = named.unwrap_err().to_string();
+        assert!(error.contains("exceeded the 5000-step budget"), "{error}");
+        assert_eq!(
+            (
+                counts.auto_explicit_attempts,
+                counts.auto_explicit_steps_discarded
+            ),
+            (0, 0)
+        );
     }
 
     /// Issue #270: diffsol stops a solve past fifty Newton convergence failures counted over its

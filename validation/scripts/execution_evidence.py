@@ -1399,8 +1399,8 @@ def ode_gate_blocks(report, assets):
 def stiff_fixture_blocks(report, assets):
     """The stiff fixtures of the stage-5 gate against the designs they replaced (issue #270)."""
     names = ["stiff-fixture-designs", "stiff-fixture-fits", "stiff-fixture-recovery",
-             "stiff-fixture-data-sets"]
-    if report is None or "data_set_screen" not in report:
+             "stiff-fixture-data-sets", "stiff-fixture-second-order"]
+    if report is None or "second_order_default" not in report:
         return {name: NOT_MEASURED.format(recipe="just execution-stiff-fixture") for name in names}
     withdrawn = next(design for design in report["designs"] if design["status"] == "withdrawn")
     rungs = [design for design in report["designs"] if design["status"] == "current"]
@@ -1548,6 +1548,31 @@ def stiff_fixture_blocks(report, assets):
           "; ".join(failure(fit) for fit in row["fits"] if not passed(fit)) or "none",
           variances(row)] for row in screen["rows"]])
 
+    second = report["second_order_default"]
+    for row in second["rows"]:
+        default = row["default"]
+        if not (default["converged"] and row["bdf"]["converged"]):
+            fail(f"a second-order comparison fit at {row['speed']}x did not converge")
+        if not default["explicit_fallbacks"]:
+            fail(f"no explicit attempt fell back at {row['speed']}x: the fixture is not stiff")
+        if default["explicit_steps_discarded"] > 0.5 * second["step_budget"] * default["explicit_fallbacks"]:
+            fail(f"explicit attempts at {row['speed']}x fall back after more than half their budget")
+    second_order = table(
+        ["Binding speed", "Explicit attempts", "Fell back", "Of those, given up for their pace",
+         f"Mean steps taken when it fell back (budget {second['step_budget']:,})",
+         "Default fit (s)", "Iterations", "Second order `bdf` (s)", "Iterations with `bdf`",
+         "Same result as with `bdf`"],
+        ["---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---"],
+        [[f"{row['speed']}x", f"{row['default']['explicit_attempts']:,}",
+          f"{row['default']['explicit_fallbacks']:,}",
+          f"{row['default']['explicit_given_up_on_pace']:,}",
+          f"{row['default']['explicit_steps_discarded'] / row['default']['explicit_fallbacks']:,.0f}",
+          f"{row['default']['wall_seconds']:.2f}", row["default"]["iterations"],
+          f"{row['bdf']['wall_seconds']:.2f}", row["bdf"]["iterations"],
+          "yes, to the bit" if row["same_result"]
+          else f"no: objectives {abs(row['default']['objective'] - row['bdf']['objective']):.1e} apart"]
+         for row in second["rows"]])
+
     use_style()
     figure, axes = plt.subplots(1, 2, figsize=(12.6, 4.6))
     colors = [style.ORANGE, style.TEAL, style.BLUE, style.PURPLE]
@@ -1594,6 +1619,7 @@ def stiff_fixture_blocks(report, assets):
         "stiff-fixture-recovery": "\n".join(
             [recovery, "", "![The stiff fixtures](assets/execution_stiff_fixture.svg)"]),
         "stiff-fixture-data-sets": data_sets,
+        "stiff-fixture-second-order": second_order,
     }
 
 

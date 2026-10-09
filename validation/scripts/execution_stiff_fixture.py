@@ -15,6 +15,11 @@ validation/execution/reports/stiff_fixture.json (rendered by execution_evidence.
     it at each binding speed, each fitted at the defaults from the true values. A fit that does
     not converge, or ends with a covariance at its boundary, is the design's failure.
 
+  - what the second-order default (`auto`: the explicit `tsit45`, then `bdf` when that meets
+    stiffness) costs on each rung: a default fit against the same fit with second order set to
+    `bdf`, with the solver telemetry's count of explicit attempts, how many fell back, how many
+    were given up for their pace, and the steps they had taken by then.
+
 A fit that stops is a row of the report, with its error, not a failure of this script.
 
 The designs, all of free ligand after one intravenous dose:
@@ -283,6 +288,42 @@ def data_set_screen():
     return {"seeds": SCREEN_SEEDS, "rows": rows}
 
 
+def timed_fit(model, events, tag, *flags):
+    """A fit from `model` without the uncertainty stage: wall time, result and solver telemetry."""
+    out, telemetry = SCRATCH / f"{tag}.fit.json", SCRATCH / f"{tag}.telemetry.json"
+    began = time.time()
+    mantra("--solver-telemetry", telemetry, *flags, "fit", model, events, "--no-uncertainty",
+           "--output", out)
+    wall = time.time() - began
+    report, counts = json.loads(out.read_text()), json.loads(telemetry.read_text())
+
+    def result(node):
+        """The fit report without its evaluation counters, which a fallback does not change."""
+        if isinstance(node, dict):
+            return {key: result(value) for key, value in node.items() if key != "evaluations"}
+        return [result(value) for value in node] if isinstance(node, list) else node
+
+    return {"wall_seconds": round(wall, 2), "converged": report["converged"],
+            "iterations": len(report["iterations"]), "objective": report["objective"],
+            "explicit_attempts": counts["auto_explicit_attempts"],
+            "explicit_fallbacks": counts["auto_explicit_fallbacks"],
+            "explicit_given_up_on_pace": counts["auto_explicit_given_up_on_pace"],
+            "explicit_steps_discarded": counts["auto_explicit_steps_discarded"]}, result(report)
+
+
+def second_order_default():
+    """Each rung fitted from its true values with second order at its default and at `bdf`."""
+    rows = []
+    for speed in SPEEDS:
+        model, events = fixture(speed, "model.json"), fixture(speed, "events.json")
+        default, default_result = timed_fit(model, events, f"second_default_{speed}")
+        implicit, implicit_result = timed_fit(model, events, f"second_bdf_{speed}",
+                                             "--generic-ode-solver-second-order", "bdf")
+        rows.append({"speed": speed, "default": default, "bdf": implicit,
+                     "same_result": default_result == implicit_result})
+    return {"step_budget": 5000, "rows": rows}
+
+
 def values_of(model):
     return {p["id"]: p["value"] for p in json.loads(model.read_text())["scientific_model"]["parameters"]}
 
@@ -329,6 +370,7 @@ def main():
              ]},
             *rungs,
         ],
+        "second_order_default": second_order_default(),
         "data_set_screen": data_set_screen(),
     }
     out = REP / "stiff_fixture.json"
@@ -342,6 +384,11 @@ def main():
                   + (f"converged={fit['converged']} after {fit['iterations']} iterations, "
                      f"{fit['derivative_rejections']} rejected for a failed derivative pass"
                      if fit["finished"] else fit["error"]))
+    for row in report["second_order_default"]["rows"]:
+        default = row["default"]
+        print(f"second order at {row['speed']}x: default {default['wall_seconds']} s, bdf "
+              f"{row['bdf']['wall_seconds']} s, {default['explicit_fallbacks']} of "
+              f"{default['explicit_attempts']} explicit attempts fell back")
     for row in report["data_set_screen"]["rows"]:
         passed = sum(1 for fit in row["fits"] if fit["finished"] and fit["converged"]
                      and not fit["covariance_at_boundary"])

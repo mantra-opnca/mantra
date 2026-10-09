@@ -2789,7 +2789,7 @@ The gate was first measured (commit `68debd2e`) on a stiff case built in the exa
 and true values of the 1x fixture below, on one dose level, sixteen subjects and eight samples
 each from 0.1 on. `mantra fit` at its defaults did not finish on it (issue #270). Seven separate
 things were behind that, found in this order. Five were defects and are fixed. Two were designs
-and are replaced.
+and are replaced. An eighth did not stop a fit and made every stiff one slow.
 
 | | What stopped a fit | Kind | What was done | Commit |
 |---:|---|---|---|---|
@@ -2799,7 +2799,8 @@ and are replaced.
 | 4 | diffsol's smallest step is `1e-13` in the model's time unit. At 64 times the binding speed a first-order solve needs smaller first steps and stopped at time zero | defect, solver options | the floor is `1e-30` | `00455cc2` |
 | 5 | A candidate the trust region had accepted, at which the derivative pass then failed, ended the fit with that error | defect, fitter | it is a rejected step: the fit stays at the point it had, with its caches, and the radius shrinks | `d899c654` |
 | 6 | diffsol stops a step that fails its error test forty times in a row. A step that has grown across a gap in the samples needs more shrinks than that when the receptor comes free | defect, solver options | an implicit step may shrink until it passes or reaches the floor | `d899c654` |
-| 7 | The first replacement design (the first four dose levels below, 24 subjects) leaves the random-effect covariance at its boundary on some data sets | design | six dose levels, 36 subjects, with two more rungs that bind 8 and 64 times as fast | here |
+| 7 | The first replacement design (the first four dose levels below, 24 subjects) leaves the random-effect covariance at its boundary on some data sets | design | six dose levels, 36 subjects, with two more rungs that bind 8 and 64 times as fast | `2d50376d` |
+| 8 | The second-order default (`auto`) ran its explicit attempt through all 5,000 steps of its budget on every solve of a stiff model before the implicit stepper took over | cost, solver | the attempt looks at its own pace every 250 steps and is given up when the rest of the run would need more than twenty times it | here |
 
 **What each design informs.** `mantra identifiability` screens a design with the individual
 expected information at zero random effects, in the log chart of the six structural parameters
@@ -2916,6 +2917,45 @@ for solver work on its committed data set, and its count here is reported as mea
 fix 6 the same row read two of four: the fit of seed 33 stopped at its start point, on the solve
 the last test of the table below now holds.
 
+**What the second-order default costs on a stiff model.** The second-order default is `auto`
+(issue #251): the explicit `tsit45`, and `bdf` when that meets stiffness. Until this change an
+attempt met stiffness only by running out of its 5,000 steps. On the two faster rungs every
+attempt did, so a default fit spent most of its time on steps it threw away: 9.2 s and 10.2 s
+against 3.7 s and 3.9 s with second order set to `bdf`, for the same bits. At 1x the attempts of
+the two lowest dose levels finish and the others do not (8.4 s). Those times were measured once
+with the binary of commit `2d50376d` and are not regenerated.
+
+An attempt now looks at its own pace every 250 steps. It is given up when reaching the end of
+its run inside the budget would take more than twenty times the pace of its last 250 steps. The
+fallback and its result are what they were; only the steps spent before it change:
+
+<!-- generated:stiff-fixture-second-order:begin -->
+| Binding speed | Explicit attempts | Fell back | Of those, given up for their pace | Mean steps taken when it fell back (budget 5,000) | Default fit (s) | Iterations | Second order `bdf` (s) | Iterations with `bdf` | Same result as with `bdf` |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1x | 4,834 | 1,617 | 1,350 | 1,853 | 6.06 | 7 | 4.26 | 15 | no: objectives 7.0e-06 apart |
+| 8x | 4,672 | 2,336 | 2,306 | 1,716 | 5.88 | 6 | 3.70 | 6 | yes, to the bit |
+| 64x | 4,458 | 2,229 | 2,229 | 505 | 4.23 | 6 | 3.78 | 6 | yes, to the bit |
+<!-- generated:stiff-fixture-second-order:end -->
+
+- **Why twenty.** An explicit stepper held by stability keeps one pace. An attempt that finishes
+  starts slower than it ends. Over twelve fits (the three rungs from both starts, the four
+  `generic_ode` cases of `validation/ferx`, the Michaelis-Menten fit of the calibration ladder
+  and the covariate fixture), 3,781 attempts reached a look and finished, and the most any of
+  them needed at a look was 5.2 times its recent pace.
+- **What it changes.** On those twelve fits, nothing: each writes the report it wrote before,
+  whole. The invariance gate of section 1 moves no case. That comparison was run once.
+- **What it could change.** An attempt that would have finished after a slower start than any
+  measured here now falls back to `bdf`. The unit test holds one: a run that would arrive on
+  step 4,990 needs 21 times its pace at the first look and is given up.
+- **What it does not close.** A fit with second order set to `bdf` is still faster where every
+  attempt falls back, by the steps each attempt takes before it is given up.
+- **Two alternatives were weighed and not built.** Skipping the attempt when the Jacobian at
+  the start says it cannot finish: taking the largest rate at the start times the length of the
+  run, over a stability limit of 3.5, the 1x rung gives 6,400 and 12,800 steps for the two dose
+  levels whose attempts finish (in about 1,900 and 3,700) and 35,200 for the first that fails,
+  which leaves no threshold with a margin on both sides. Remembering a subject's fallback
+  within a fit: it makes a solve's result depend on the solves before it.
+
 **What is tested of the fixes.**
 
 | Property | Where it is tested | Control |
@@ -2929,16 +2969,21 @@ the last test of the table below now holds.
 | The loop records a candidate it cannot adopt as a rejected step, at the objective it had, and shrinks the radius | `mantra-fit`: `tests::failed_commit::the_loop_rejects_a_step_it_cannot_adopt_and_shrinks_the_radius` | the same problem undisturbed accepts that step and doubles its radius |
 | A failed adoption leaves the default fit, a mixture fit, the intrinsic-Hessian fit and the occasion fit exactly where a fit that never saw the candidate is: the next trial and the next accepted point are the same bits | `tests::failed_commit::a_failed_commit_leaves_*` | the failure is injected after the derivative pass and after the metric, once each, with the mode predictor and the adaptive curvature on and off; a commit that succeeds is shown to change everything compared |
 | A real fit goes on from a failed adoption to the optimum of the undisturbed fit | `tests::failed_commit::a_failed_commit_leaves_the_default_fit_at_its_point` | the trace entry, its detail and the next radius are asserted |
+| An explicit attempt of `auto` is given up at the look where the rest needs more than twenty times its pace: a steady pace that needs a hundred budgets at step 250, one that needs four at step 4,250, a run that does not advance at step 250 | `mantra-engine`: `ode::tests::an_explicit_attempt_of_auto_is_given_up_for_its_pace_and_no_other_drive_is` | the same runs outside an attempt of `auto` all end on step 5,001, out of budget; a run that picks up and arrives on step 4,500 is left alone; one a step short on the budget's last step still arrives |
+| Only the explicit attempt of `auto` is marked: not its `bdf` fallback, not `tsit45` asked for by name, and not anything after it | `ode::tests::only_the_explicit_attempt_of_auto_is_marked_for_pacing` | the mark is read inside each attempt and after the solve |
+| On a stiff system `auto` returns what `bdf` returns, having given its attempt up after 250 steps | `ode::tests::auto_gives_up_its_explicit_attempt_on_a_stiff_system_inside_the_budget` | `tsit45` by name runs out of its 5,000 steps on the same system and records no attempt of `auto` |
 
-Twenty-six wrong versions were each run against these tests. Twenty-five fail one. Among them:
+Thirty-seven wrong versions were each run against these tests. Thirty-six fail one. Among them:
 the loop returning the error, the loop keeping the agreement ratio of the step it could not take,
 each of the model, the evaluation, the objective, the mode cache, the per-class mode cache, the
 coordinates and the curvature monitor left as the candidate's, a gradient or a curvature estimate
-replaced before the metric exists, and the error-test allowance left at forty. The one that
+replaced before the metric exists, the error-test allowance left at forty, every drive judged by
+its pace, the mark outliving its attempt, a look on the budget's last step, the pace taken from
+the start of the run, and thresholds of 4 and 1,000. The one that
 passes leaves the verified-mode scope open after a failure, and the cache put back in the same
 branch already closes it.
 
-Reproduce: `just execution-stiff-fixture` (about eight minutes once built).
+Reproduce: `just execution-stiff-fixture` (about nine minutes once built).
 
 ### What the plan left open, and how it is read here
 
@@ -3033,7 +3078,9 @@ not a workload. On the three stiff fixtures at second order the Rosenbrock stepp
 the default, at 0.89x, 0.75x and 0.56x as binding gets faster: the default there is `auto`, which
 pays for a `tsit45` attempt before its fallback. That says more about the second-order default
 on a stiff model than about lanes. Its second-order pass takes 3.2 to 3.9 s on these fixtures,
-against 2.0 to 2.2 s for the fourth-order pass of the same subjects.
+against 2.0 to 2.2 s for the fourth-order pass of the same subjects. These rows were measured
+before that attempt was cut short (the eighth entry of the table above), and the default's
+second-order times here are from before it.
 
 The stiff fixtures have three more things to report.
 
