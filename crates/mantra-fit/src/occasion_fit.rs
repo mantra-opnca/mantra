@@ -49,6 +49,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
 use crate::trust_region::{model_hessian, run_trust_region, sr1_update, TrustRegionProblem};
+#[cfg(test)]
+use crate::trust_region::{refresh_fault, CommitProbe};
 use crate::{
     apply_coordinates, covariance_boundary_diagnostics, fixed_effect_metric_is_degenerate,
     read_coordinates, FitConfig, FitIteration, FixedEffectMetric, JointCoordinates,
@@ -419,7 +421,7 @@ fn predicted_cache(
 /// The occasion-aware fit as a trust-region problem: the exact conditional-term Hessian plus an
 /// SR1 estimate of the log-determinant curvature, under the block-diagonal expected-information
 /// metric.
-struct OccasionProblem<'a> {
+pub(crate) struct OccasionProblem<'a> {
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
     config: &'a OccasionFitConfig,
@@ -440,7 +442,7 @@ struct OccasionProblem<'a> {
     trace: Vec<FitIteration>,
 }
 
-struct OccasionCandidate {
+pub(crate) struct OccasionCandidate {
     model: ExecutableModelPlan,
     coordinates: JointCoordinates,
     point: Vec<f64>,
@@ -449,6 +451,37 @@ struct OccasionCandidate {
 }
 
 impl<'a> OccasionProblem<'a> {
+    /// The problem a fit under `config` runs, at its start point.
+    pub(crate) fn for_fit(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a OccasionFitConfig,
+    ) -> Result<Self> {
+        let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
+        let closure_policy = match config.inner {
+            OccasionInnerTreatment::InexactInner {
+                max_inner_iterations,
+            } => RuntimePolicy {
+                eta_max_iterations: max_inner_iterations,
+                ..policy.clone()
+            },
+            _ => policy.clone(),
+        };
+        let closure_settings = OccasionClosureSettings {
+            logdet_gradient: config.logdet_gradient,
+        };
+        Self::start(
+            initial,
+            population,
+            policy,
+            config,
+            closure_policy,
+            closure_settings,
+            use_cache,
+        )
+    }
+
     fn start(
         initial: &ExecutableModelPlan,
         population: &'a SegmentedPopulation,
@@ -515,6 +548,79 @@ impl<'a> OccasionProblem<'a> {
     }
 }
 
+impl OccasionProblem<'_> {
+    /// The derivatives, the log-determinant curvature estimate and the metric at the point
+    /// [`TrustRegionProblem::commit`] just adopted, reached by `step`. Nothing of the previous
+    /// point's is replaced until all of them exist; the mode cache is the caller's to put back.
+    fn refresh_at_adopted_point(&mut self, step: &[f64]) -> Result<()> {
+        let seeds = self.use_cache.then(|| self.cache.clone());
+        let (next, closure) = derivatives_at(
+            &self.model,
+            self.population,
+            &self.closure_policy,
+            &self.closure_settings,
+            self.config.inner,
+            &self.coordinates,
+            seeds.as_ref(),
+            &mut self.counters,
+        )?;
+        if self.use_cache
+            && !matches!(
+                self.config.inner,
+                OccasionInnerTreatment::InexactInner { .. }
+            )
+        {
+            closure.record_modes(&mut self.cache);
+        }
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Derivatives)?;
+        let seeds_for_metric = self.use_cache.then(|| self.cache.clone());
+        let metric = assemble_occasion_metric(
+            &self.model,
+            self.population,
+            self.policy,
+            &self.config.fit,
+            seeds_for_metric.as_ref(),
+        )?;
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Metric)?;
+        let logdet_change: Vec<f64> = next
+            .logdet_gradient
+            .iter()
+            .zip(&self.derivatives.logdet_gradient)
+            .map(|(n, o)| n - o)
+            .collect();
+        sr1_update(&mut self.logdet_curvature, step, &logdet_change);
+        self.derivatives = next;
+        (self.metric, self.metric_factor) = metric;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl CommitProbe for OccasionProblem<'_> {
+    fn hidden_state(&self) -> String {
+        format!(
+            "{:?}",
+            (
+                &self.model.model,
+                self.coordinates.to_vec(),
+                &self.evaluation,
+                &self.cache,
+                &self.derivatives.logdet_gradient,
+                &self.derivatives.sensitivities,
+                &self.logdet_curvature,
+            )
+        )
+    }
+    fn trial(candidate: &OccasionCandidate) -> String {
+        format!("{:?}", (&candidate.evaluation, candidate.objective))
+    }
+    fn trace(&self) -> &[FitIteration] {
+        &self.trace
+    }
+}
+
 impl TrustRegionProblem for OccasionProblem<'_> {
     type Candidate = OccasionCandidate;
 
@@ -574,56 +680,33 @@ impl TrustRegionProblem for OccasionProblem<'_> {
         Some(self.objective - candidate.objective)
     }
     fn commit(&mut self, candidate: OccasionCandidate, _iteration: usize) -> Result<()> {
-        self.model = candidate.model;
-        self.coordinates = candidate.coordinates;
         let step_vec: Vec<f64> = candidate
             .point
             .iter()
             .zip(&self.point)
             .map(|(c, x)| c - x)
             .collect();
-        self.point = candidate.point;
-        self.objective = candidate.objective;
-        self.evaluation = candidate.evaluation;
+        let previous = OccasionCandidate {
+            model: std::mem::replace(&mut self.model, candidate.model),
+            coordinates: std::mem::replace(&mut self.coordinates, candidate.coordinates),
+            point: std::mem::replace(&mut self.point, candidate.point),
+            objective: std::mem::replace(&mut self.objective, candidate.objective),
+            evaluation: std::mem::replace(&mut self.evaluation, candidate.evaluation),
+        };
+        let previous_cache = self.cache.clone();
         if self.use_cache {
             self.cache.record_from_evaluation(&self.evaluation);
         }
-        let seeds = self.use_cache.then(|| self.cache.clone());
-        let (next, closure) = derivatives_at(
-            &self.model,
-            self.population,
-            &self.closure_policy,
-            &self.closure_settings,
-            self.config.inner,
-            &self.coordinates,
-            seeds.as_ref(),
-            &mut self.counters,
-        )?;
-        if self.use_cache
-            && !matches!(
-                self.config.inner,
-                OccasionInnerTreatment::InexactInner { .. }
-            )
-        {
-            closure.record_modes(&mut self.cache);
+        let refreshed = self.refresh_at_adopted_point(&step_vec);
+        if refreshed.is_err() {
+            self.model = previous.model;
+            self.coordinates = previous.coordinates;
+            self.point = previous.point;
+            self.objective = previous.objective;
+            self.evaluation = previous.evaluation;
+            self.cache = previous_cache;
         }
-        let logdet_change: Vec<f64> = next
-            .logdet_gradient
-            .iter()
-            .zip(&self.derivatives.logdet_gradient)
-            .map(|(n, o)| n - o)
-            .collect();
-        sr1_update(&mut self.logdet_curvature, &step_vec, &logdet_change);
-        self.derivatives = next;
-        let seeds_for_metric = self.use_cache.then(|| self.cache.clone());
-        (self.metric, self.metric_factor) = assemble_occasion_metric(
-            &self.model,
-            self.population,
-            self.policy,
-            &self.config.fit,
-            seeds_for_metric.as_ref(),
-        )?;
-        Ok(())
+        refreshed
     }
     fn record(&mut self, entry: FitIteration) {
         self.trace.push(crate::run_context::stamped(entry));
@@ -680,28 +763,7 @@ fn fit_trust_region_occasion_experimental_in_region(
     )?;
     let fit = &config.fit;
     crate::clear_closure_cache();
-    let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
-    let closure_policy = match config.inner {
-        OccasionInnerTreatment::InexactInner {
-            max_inner_iterations,
-        } => RuntimePolicy {
-            eta_max_iterations: max_inner_iterations,
-            ..policy.clone()
-        },
-        _ => policy.clone(),
-    };
-    let closure_settings = OccasionClosureSettings {
-        logdet_gradient: config.logdet_gradient,
-    };
-    let mut problem = OccasionProblem::start(
-        initial,
-        population,
-        policy,
-        config,
-        closure_policy,
-        closure_settings,
-        use_cache,
-    )?;
+    let mut problem = OccasionProblem::for_fit(initial, population, policy, config)?;
     // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction rule
     // with no step gate declared convergence at gradient norm ~0.1 against a 1e-3 tolerance,
     // stopping along the CL-Omega valley at start-dependent objectives).

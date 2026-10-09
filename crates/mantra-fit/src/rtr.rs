@@ -74,7 +74,9 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::assemble_metric;
 #[cfg(test)]
 use crate::rbfgs::riemannian_inner_product;
-use crate::run_context::{FitRunContext, Trial};
+use crate::run_context::{FitRunContext, PreviousPoint, Trial};
+#[cfg(test)]
+use crate::trust_region::{refresh_fault, CommitProbe};
 use crate::trust_region::{run_trust_region, TrustRegionProblem};
 use crate::PlateauObjective;
 use crate::{
@@ -983,7 +985,7 @@ fn mask_cross_blocks(
 /// [`full_gradient_and_hessian_action`]).
 /// The default RTR fit as a trust-region problem: the exact implicit-function-theorem Hessian
 /// (dense, or matrix-free under the adjoint backend) under the Fisher information metric.
-struct RtrProblem<'a> {
+pub(crate) struct RtrProblem<'a> {
     run: FitRunContext<'a>,
     coordinates: JointCoordinates,
     point: Vec<f64>,
@@ -1001,10 +1003,23 @@ struct RtrProblem<'a> {
     metric_factor: Vec<Vec<f64>>,
 }
 
-struct RtrCandidate {
+pub(crate) struct RtrCandidate {
     trial: Trial,
     coordinates: JointCoordinates,
     point: Vec<f64>,
+}
+
+type MetricAndFactor = (Vec<Vec<f64>>, Vec<Vec<f64>>);
+
+/// What [`RtrProblem`]'s `commit` replaces before the derivatives at the new point exist, and puts
+/// back when they cannot be computed.
+struct RtrPreviousPoint {
+    run: PreviousPoint,
+    coordinates: JointCoordinates,
+    point: Vec<f64>,
+    logdet_hessian: LogDetHessianModel,
+    curvature_monitor: CheapCurvatureMonitor,
+    curvature_switched_at: Option<usize>,
 }
 
 /// A borrowed [`RtrHessianAction`] as an operator.
@@ -1020,6 +1035,43 @@ impl MatrixFreeOperator for BorrowedHessianAction<'_> {
 }
 
 impl<'a> RtrProblem<'a> {
+    /// The problem a fit under `policy` runs, at its start point.
+    pub(crate) fn for_fit(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a FitConfig,
+        mask_cross_block_curvature: bool,
+    ) -> Result<Self> {
+        // Issue #256 gate A: `RtrCurvature::Adaptive` builds the trust-region Hessian from the closure without the
+        // `0.5 log det H_i` curvature until it keeps mispredicting the gradient change, then switches to the exact one
+        // for the rest of the fit. The switch lives on this private policy copy, so mode searches, the objective and
+        // everything after the fit see the caller's policy.
+        let adaptive_curvature = policy.rtr_curvature == RtrCurvature::Adaptive;
+        let mut curvature_policy = policy.clone();
+        if adaptive_curvature {
+            curvature_policy.logdet_hessian = LogDetHessianModel::Excluded;
+        }
+        // Issue #256: at each accepted point the closure and the metric blocks need that point's conditional modes, which the trial
+        // evaluation just converged. Inside this scope they take the modes as given instead of re-running a search whose first
+        // solve would only find that out (and the Omega and residual metrics share their linearization). The scope covers
+        // exactly the calls made for one `model`, and a plan whose per-class modes differ (`population_mixture`) or whose
+        // sensitivity closure seeds from predicted modes does not open one. At the start point the closure rebuilds its model from
+        // chart coordinates, which can differ from the file's `initial` in the last bit (10 vs 10.000000000000002), so the modes of
+        // `initial` are not quite the modes the closure's model has; the start point therefore opens no scope (an evaluation of the
+        // rebuilt model did not reproduce the closure's own cold search bit for bit either). Every later point's model is itself the chart rebuild,
+        // so there the evaluated and the closure model agree bit for bit.
+        let verify_modes = initial.population_mixture.is_none();
+
+        Self::start(
+            FitRunContext::start(initial, population, policy, config)?,
+            curvature_policy,
+            adaptive_curvature,
+            verify_modes,
+            mask_cross_block_curvature,
+        )
+    }
+
     fn start(
         run: FitRunContext<'a>,
         curvature_policy: RuntimePolicy,
@@ -1100,15 +1152,54 @@ impl<'a> RtrProblem<'a> {
     }
 
     fn refresh_metric(&mut self) -> Result<()> {
+        (self.metric, self.metric_factor) = self.metric_at_current_point()?;
+        Ok(())
+    }
+
+    /// The metric and its Cholesky factor at the current point.
+    fn metric_at_current_point(&self) -> Result<MetricAndFactor> {
         let run = &self.run;
-        (self.metric, self.metric_factor) = assemble_metric(
+        assemble_metric(
             &run.model,
             &run.active_population,
             run.policy,
             run.config,
             Some(&run.cache),
             Some(&run.evaluation),
-        )?;
+        )
+    }
+
+    /// The gradient, Hessian action and metric at the point [`TrustRegionProblem::commit`] just
+    /// adopted, reached by `step_taken`. Nothing of the previous point's is replaced until all of
+    /// them exist, so an error leaves those as they were.
+    fn refresh_at_adopted_point(&mut self, step_taken: &[f64], iteration: usize) -> Result<()> {
+        let (mut next_grad, mut next_hessian_action) = self.derivatives()?;
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Derivatives)?;
+        // The cheap curvature is judged by the gradient change it predicted for the step just taken.
+        if self.adaptive_curvature && self.curvature_switched_at.is_none() {
+            let mut switch_to_exact = false;
+            if let (RtrHessianAction::Dense(h_old), RtrHessianAction::Dense(h_new)) =
+                (&self.hessian_action, &next_hessian_action)
+            {
+                let mismatch =
+                    gradient_change_mismatch(h_old, h_new, step_taken, &self.gradient, &next_grad);
+                switch_to_exact = self.curvature_monitor.observe(mismatch);
+            }
+            if switch_to_exact {
+                self.curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
+                self.curvature_switched_at = Some(iteration);
+                let (exact_grad, exact_action) = self.exact_backend_derivatives()?;
+                next_grad = exact_grad;
+                next_hessian_action = self.masked(exact_action)?;
+            }
+        }
+        let metric = self.metric_at_current_point()?;
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Metric)?;
+        self.gradient = next_grad;
+        self.hessian_action = next_hessian_action;
+        (self.metric, self.metric_factor) = metric;
         Ok(())
     }
 }
@@ -1171,44 +1262,56 @@ impl TrustRegionProblem for RtrProblem<'_> {
             .zip(&self.point)
             .map(|(new, old)| new - old)
             .collect();
-        self.run.model = candidate.trial.model;
-        self.coordinates = candidate.coordinates;
-        self.point = candidate.point;
-        self.run.objective = candidate.trial.objective;
-        self.run.evaluation = candidate.trial.evaluation;
-        self.run.cache.record_from_population(&self.run.evaluation);
+        let previous = RtrPreviousPoint {
+            run: self.run.adopt(candidate.trial),
+            coordinates: std::mem::replace(&mut self.coordinates, candidate.coordinates),
+            point: std::mem::replace(&mut self.point, candidate.point),
+            logdet_hessian: self.curvature_policy.logdet_hessian,
+            curvature_monitor: self.curvature_monitor,
+            curvature_switched_at: self.curvature_switched_at,
+        };
         if self.verify_modes {
             self.run.cache.set_verified_modes(&self.run.evaluation);
         }
-        self.run.record_current_failures_and_refresh_population();
-
-        let (mut next_grad, mut next_hessian_action) = self.derivatives()?;
-        // The cheap curvature is judged by the gradient change it predicted for the step just taken.
-        if self.adaptive_curvature && self.curvature_switched_at.is_none() {
-            let mut switch_to_exact = false;
-            if let (RtrHessianAction::Dense(h_old), RtrHessianAction::Dense(h_new)) =
-                (&self.hessian_action, &next_hessian_action)
-            {
-                let mismatch =
-                    gradient_change_mismatch(h_old, h_new, &step_taken, &self.gradient, &next_grad);
-                switch_to_exact = self.curvature_monitor.observe(mismatch);
-            }
-            if switch_to_exact {
-                self.curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
-                self.curvature_switched_at = Some(iteration);
-                let (exact_grad, exact_action) = self.exact_backend_derivatives()?;
-                next_grad = exact_grad;
-                next_hessian_action = self.masked(exact_action)?;
-            }
+        let refreshed = self.refresh_at_adopted_point(&step_taken, iteration);
+        if refreshed.is_err() {
+            self.run.restore(previous.run);
+            self.coordinates = previous.coordinates;
+            self.point = previous.point;
+            self.curvature_policy.logdet_hessian = previous.logdet_hessian;
+            self.curvature_monitor = previous.curvature_monitor;
+            self.curvature_switched_at = previous.curvature_switched_at;
         }
-        self.gradient = next_grad;
-        self.hessian_action = next_hessian_action;
-        self.refresh_metric()?;
         self.run.cache.clear_verified_modes();
-        Ok(())
+        refreshed
     }
     fn record(&mut self, entry: FitIteration) {
         self.run.push(entry);
+    }
+}
+
+#[cfg(test)]
+impl CommitProbe for RtrProblem<'_> {
+    fn hidden_state(&self) -> String {
+        format!(
+            "{} {:?}",
+            self.run.accepted_point(),
+            (
+                self.coordinates.to_vec(),
+                self.curvature_policy.logdet_hessian,
+                self.curvature_monitor,
+                self.curvature_switched_at,
+            )
+        )
+    }
+    fn trial(candidate: &RtrCandidate) -> String {
+        format!(
+            "{:?}",
+            (&candidate.trial.evaluation, candidate.trial.objective)
+        )
+    }
+    fn trace(&self) -> &[FitIteration] {
+        self.run.trace()
     }
 }
 
@@ -1221,33 +1324,14 @@ fn fit_rtr_with_hessian_action(
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     crate::validate_rtr_curvature_policy(OptimizerKind::Rtr, initial, policy)?;
-    // Issue #256 gate A: `RtrCurvature::Adaptive` builds the trust-region Hessian from the closure without the
-    // `0.5 log det H_i` curvature until it keeps mispredicting the gradient change, then switches to the exact one
-    // for the rest of the fit. The switch lives on this private policy copy, so mode searches, the objective and
-    // everything after the fit see the caller's policy.
-    let adaptive_curvature = policy.rtr_curvature == RtrCurvature::Adaptive;
-    let mut curvature_policy = policy.clone();
-    if adaptive_curvature {
-        curvature_policy.logdet_hessian = LogDetHessianModel::Excluded;
-    }
-    // Issue #256: at each accepted point the closure and the metric blocks need that point's conditional modes, which the trial
-    // evaluation just converged. Inside this scope they take the modes as given instead of re-running a search whose first
-    // solve would only find that out (and the Omega and residual metrics share their linearization). The scope covers
-    // exactly the calls made for one `model`, and a plan whose per-class modes differ (`population_mixture`) or whose
-    // sensitivity closure seeds from predicted modes does not open one. At the start point the closure rebuilds its model from
-    // chart coordinates, which can differ from the file's `initial` in the last bit (10 vs 10.000000000000002), so the modes of
-    // `initial` are not quite the modes the closure's model has; the start point therefore opens no scope (an evaluation of the
-    // rebuilt model did not reproduce the closure's own cold search bit for bit either). Every later point's model is itself the chart rebuild,
-    // so there the evaluated and the closure model agree bit for bit.
-    let verify_modes = initial.population_mixture.is_none();
-
-    let mut problem = RtrProblem::start(
-        FitRunContext::start(initial, population, policy, config)?,
-        curvature_policy,
-        adaptive_curvature,
-        verify_modes,
+    let mut problem = RtrProblem::for_fit(
+        initial,
+        population,
+        policy,
+        config,
         mask_cross_block_curvature,
     )?;
+    let adaptive_curvature = problem.adaptive_curvature;
     let converged = run_trust_region(&mut problem, config)?;
     let curvature_switched_at = problem.curvature_switched_at;
     let run = problem.run;
@@ -1283,7 +1367,7 @@ const CHEAP_CURVATURE_MISMATCH_CEILING: f64 = 0.1;
 const CHEAP_CURVATURE_PATIENCE: usize = 3;
 
 /// Counts consecutive accepted steps whose gradient change the cheap curvature mispredicted.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Copy)]
 struct CheapCurvatureMonitor {
     run: usize,
 }

@@ -3,6 +3,7 @@
 mod coordinates;
 mod diagnostics;
 mod dispatch;
+mod failed_commit;
 mod held;
 mod metric;
 mod predictor;

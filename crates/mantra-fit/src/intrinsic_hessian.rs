@@ -46,6 +46,8 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::assemble_metric;
 use crate::rtr::full_gradient_and_hessian;
 use crate::run_context::{FitRunContext, Trial};
+#[cfg(test)]
+use crate::trust_region::{refresh_fault, CommitProbe};
 use crate::trust_region::{run_trust_region, TrustRegionProblem};
 use crate::{
     apply_coordinates, read_coordinates, validate_eta_predictor_policy, FitConfig, FitIteration,
@@ -189,7 +191,7 @@ impl MatrixFreeOperator for IntrinsicHessianAction<'_> {
 
 /// The intrinsic-Hessian fit as a trust-region problem: [`crate::rtr::fit_rtr`]'s objective,
 /// gradient and metric, with the Hessian action corrected by the metric's connection.
-struct IntrinsicProblem<'a> {
+pub(crate) struct IntrinsicProblem<'a> {
     run: FitRunContext<'a>,
     coordinates: JointCoordinates,
     point: Vec<f64>,
@@ -203,7 +205,7 @@ struct IntrinsicProblem<'a> {
 }
 
 impl<'a> IntrinsicProblem<'a> {
-    fn start(run: FitRunContext<'a>) -> Result<Self> {
+    pub(crate) fn start(run: FitRunContext<'a>) -> Result<Self> {
         let coordinates = read_coordinates(&run.model)?;
         let point = coordinates.to_vec();
         let mut problem = Self {
@@ -222,9 +224,10 @@ impl<'a> IntrinsicProblem<'a> {
     }
 
     /// The gradient, Hessian, metric and metric derivatives at the current accepted point.
+    /// Nothing is replaced until all of them exist, so an error leaves the previous ones.
     fn refresh_derivatives(&mut self) -> Result<()> {
         let run = &self.run;
-        (self.gradient, self.h_euc) = full_gradient_and_hessian(
+        let (gradient, h_euc) = full_gradient_and_hessian(
             &run.model,
             &run.active_population,
             run.policy,
@@ -233,7 +236,9 @@ impl<'a> IntrinsicProblem<'a> {
             Some(&run.cache),
             None,
         )?;
-        (self.metric, self.metric_factor) = assemble_metric(
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Derivatives)?;
+        let (metric, metric_factor) = assemble_metric(
             &run.model,
             &run.active_population,
             run.policy,
@@ -241,7 +246,7 @@ impl<'a> IntrinsicProblem<'a> {
             Some(&run.cache),
             Some(&run.evaluation),
         )?;
-        self.dg = numerical_metric_jacobian(
+        let dg = numerical_metric_jacobian(
             &run.model,
             &run.active_population,
             run.policy,
@@ -249,8 +254,30 @@ impl<'a> IntrinsicProblem<'a> {
             &self.coordinates,
             Some(&run.cache),
         )?;
-        self.grad_riemann = solve_cholesky(&self.metric_factor, &self.gradient)?;
+        let grad_riemann = solve_cholesky(&metric_factor, &gradient)?;
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Metric)?;
+        (self.gradient, self.h_euc) = (gradient, h_euc);
+        (self.metric, self.metric_factor) = (metric, metric_factor);
+        (self.dg, self.grad_riemann) = (dg, grad_riemann);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+impl CommitProbe for IntrinsicProblem<'_> {
+    fn hidden_state(&self) -> String {
+        format!(
+            "{} {:?}",
+            self.run.accepted_point(),
+            (self.coordinates.to_vec(), &self.dg, &self.grad_riemann)
+        )
+    }
+    fn trial(candidate: &Self::Candidate) -> String {
+        format!("{:?}", (&candidate.0.evaluation, candidate.0.objective))
+    }
+    fn trace(&self) -> &[FitIteration] {
+        self.run.trace()
     }
 }
 
@@ -292,14 +319,16 @@ impl TrustRegionProblem for IntrinsicProblem<'_> {
     }
     fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
         let (trial, coordinates, point) = candidate;
-        self.run.model = trial.model;
-        self.coordinates = coordinates;
-        self.point = point;
-        self.run.objective = trial.objective;
-        self.run.evaluation = trial.evaluation;
-        self.run.cache.record_from_population(&self.run.evaluation);
-        self.run.record_current_failures_and_refresh_population();
-        self.refresh_derivatives()
+        let previous_run = self.run.adopt(trial);
+        let previous_coordinates = std::mem::replace(&mut self.coordinates, coordinates);
+        let previous_point = std::mem::replace(&mut self.point, point);
+        let refreshed = self.refresh_derivatives();
+        if refreshed.is_err() {
+            self.run.restore(previous_run);
+            self.coordinates = previous_coordinates;
+            self.point = previous_point;
+        }
+        refreshed
     }
     fn record(&mut self, entry: FitIteration) {
         self.run.push(entry);

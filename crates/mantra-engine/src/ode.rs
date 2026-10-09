@@ -209,15 +209,15 @@ fn narrow_quiet_tail_growth_deadzone<Eqn: OdeEquations<T = f64>>(
 /// own time zero, where a step of any size advances it, and a process running at `1e7` per unit
 /// time (target binding at a high dose) needs first steps below that floor to hold a state that
 /// starts at zero to the absolute tolerance. The first-order solve of such a subject stopped at
-/// time zero as `MinimumStepSizeReached`. This floor only keeps the step a normal number. What
-/// stops a solve that cannot advance is its error test (forty failures in one step), its Newton
-/// allowance or its step budget.
+/// time zero as `MinimumStepSizeReached`. This floor only keeps the step a normal number. A step
+/// that fails its error test or its Newton iteration at every size still ends here: each failure
+/// shrinks it by a tenth or more.
 const GENERIC_ODE_MIN_TIMESTEP: f64 = 1e-30;
 
 /// The options every `generic_ode` problem is solved under, set in one place: the step-growth
 /// dead-zone of [`narrow_quiet_tail_growth_deadzone`], the step floor
 /// ([`GENERIC_ODE_MIN_TIMESTEP`]), and (issue #270) how many Newton convergence failures a solve
-/// may meet.
+/// may meet and how many error-test failures one step of an implicit stepper may.
 ///
 /// diffsol counts those failures over the whole life of a solver, never resets the count, and
 /// stops the solve as `TooManyNonlinearSolverFailures` past `max_nonlinear_solver_failures`, 50 by
@@ -226,7 +226,15 @@ const GENERIC_ODE_MIN_TIMESTEP: f64 = 1e-30;
 /// routine there (3 to 45 a run on the fixture of the issue), and a long run was stopped for
 /// retries spread over a thousand steps. A solve may now retry as often as it may step
 /// ([`GENERIC_ODE_STEP_BUDGET`]). One that cannot converge at any step size still ends inside a
-/// single step: each further failure shrinks the step by 0.3, down to diffsol's minimum step size.
+/// single step: each further failure shrinks the step by 0.3, down to the minimum step size.
+///
+/// diffsol also stops a step that fails its error test forty times in a row. A step that has
+/// grown to the slow time scale and then meets a transition on the fast one (a receptor that
+/// comes free once the ligand is used up, at binding 64 times the fixture's) needs more shrinks
+/// than that to get under it, and the first-order solve was stopped there with a step that was
+/// still converging. An implicit step may now shrink until it passes or reaches the minimum step
+/// size. An explicit stepper keeps diffsol's forty: repeated error-test failures are how it meets
+/// stiffness, and `GenericOdeSolverMethod::Auto` falls back from them.
 fn generic_ode_solver_options<Eqn: OdeEquations<T = f64>>(
     problem: &mut OdeSolverProblem<Eqn>,
     method: GenericOdeSolverMethod,
@@ -234,6 +242,12 @@ fn generic_ode_solver_options<Eqn: OdeEquations<T = f64>>(
     narrow_quiet_tail_growth_deadzone(problem, method);
     problem.ode_options.max_nonlinear_solver_failures = GENERIC_ODE_STEP_BUDGET;
     problem.ode_options.min_timestep = GENERIC_ODE_MIN_TIMESTEP;
+    if matches!(
+        method,
+        GenericOdeSolverMethod::Bdf | GenericOdeSolverMethod::Esdirk34
+    ) {
+        problem.ode_options.max_error_test_failures = GENERIC_ODE_STEP_BUDGET;
+    }
 }
 
 /// Issue #251: whether `error` is the typed symptom of an explicit stepper hitting stiffness, i.e.

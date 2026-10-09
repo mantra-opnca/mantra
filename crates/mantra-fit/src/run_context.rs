@@ -26,6 +26,16 @@ pub(crate) struct Trial {
     pub(crate) objective: f64,
 }
 
+/// The accepted point [`FitRunContext::adopt`] replaced, for [`FitRunContext::restore`].
+pub(crate) struct PreviousPoint {
+    model: ExecutableModelPlan,
+    evaluation: PopulationEvaluation,
+    objective: f64,
+    cache: SubjectModeCache,
+    mixture_cache: MixtureModeCache,
+    permanently_excluded: BTreeMap<SubjectId, SubjectFailure>,
+}
+
 pub(crate) struct FitRunContext<'a> {
     pub(crate) population: &'a SegmentedPopulation,
     pub(crate) policy: &'a RuntimePolicy,
@@ -209,6 +219,37 @@ impl<'a> FitRunContext<'a> {
         })
     }
 
+    /// Makes an accepted trial the current point: its model, evaluation and objective, its modes
+    /// as the next warm start, and its failed subjects in the report. Returns the point it
+    /// replaced, which [`Self::restore`] puts back if the derivatives the optimizer needs at the
+    /// new point cannot be computed (issue #270).
+    pub(crate) fn adopt(&mut self, trial: Trial) -> PreviousPoint {
+        let previous = PreviousPoint {
+            model: std::mem::replace(&mut self.model, trial.model),
+            evaluation: std::mem::replace(&mut self.evaluation, trial.evaluation),
+            objective: std::mem::replace(&mut self.objective, trial.objective),
+            cache: self.cache.clone(),
+            mixture_cache: self.mixture_cache.clone(),
+            permanently_excluded: self.permanently_excluded.clone(),
+        };
+        self.cache.record_from_population(&self.evaluation);
+        self.record_current_failures_and_refresh_population();
+        previous
+    }
+
+    /// Undoes [`Self::adopt`]: the run is at the point it had, with the caches and exclusions it
+    /// had there, so the next trial is evaluated exactly as if the adopted one had been rejected.
+    pub(crate) fn restore(&mut self, previous: PreviousPoint) {
+        self.model = previous.model;
+        self.evaluation = previous.evaluation;
+        self.objective = previous.objective;
+        self.cache = previous.cache;
+        self.mixture_cache = previous.mixture_cache;
+        self.permanently_excluded = previous.permanently_excluded;
+        self.active_population =
+            active_population(self.population, self.policy, &self.permanently_excluded);
+    }
+
     /// Whether `trial` meets the Armijo threshold against the current evaluation, compared on the
     /// subjects both evaluated when either has failures.
     pub(crate) fn accepts(&self, trial: &Trial, threshold: f64) -> bool {
@@ -295,6 +336,29 @@ impl<'a> FitRunContext<'a> {
     /// Appends a trace entry, stamped with the evaluations spent since the previous one.
     pub(crate) fn push(&mut self, entry: FitIteration) {
         self.trace.push(stamped(entry));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn trace(&self) -> &[FitIteration] {
+        &self.trace
+    }
+
+    /// The accepted point as the tests of a failed commit compare it: model, evaluation, caches
+    /// and exclusions.
+    #[cfg(test)]
+    pub(crate) fn accepted_point(&self) -> String {
+        format!(
+            "{:?}",
+            (
+                &self.model.model,
+                &self.evaluation,
+                self.objective,
+                &self.cache,
+                &self.mixture_cache,
+                &self.permanently_excluded,
+                self.active_population.subjects.len(),
+            )
+        )
     }
 
     pub(crate) fn finish(

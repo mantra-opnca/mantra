@@ -1,7 +1,7 @@
 //! The default `generic_ode` steppers on a stiff model (issue #270): target-mediated disposition
 //! with binding from 4,000 to 80 million times faster than elimination.
 //!
-//! Three things stopped these solves, each reported as if the model had diverged:
+//! Four things stopped these solves, each reported as if the model had diverged:
 //!
 //! - diffsol counts Newton convergence failures over the whole life of a solver and stopped a
 //!   solve past fifty of them (`ode::tests::a_solve_may_retry_newton_as_often_as_it_may_step`).
@@ -11,6 +11,8 @@
 //!   A solve whose iteration has failed is now solved on the exact matrix.
 //! - diffsol's smallest step is `1e-13` in the model's time unit, and a first-order solve whose
 //!   states leave zero at `1e7` per unit time needs smaller first steps.
+//! - diffsol stops a step that fails its error test forty times in a row, and a step grown to the
+//!   slow time scale needs more shrinks than that when the receptor comes free.
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::{
@@ -165,8 +167,17 @@ fn first_order(
     subject: &SubjectEvents,
     solver: GenericOdeSolverPolicy,
 ) -> mantra_types::Result<Vec<Vec<Vec<f64>>>> {
+    first_order_at(plan, subject, &ETA, solver)
+}
+
+fn first_order_at(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> mantra_types::Result<Vec<Vec<Vec<f64>>>> {
     Ok(
-        simulate_subject_with_sensitivities(plan, subject, &ETA, solver)?
+        simulate_subject_with_sensitivities(plan, subject, eta, solver)?
             .into_iter()
             .map(|row| {
                 vec![
@@ -297,6 +308,40 @@ fn a_first_order_solve_starts_where_binding_needs_steps_below_diffsols_floor() {
     for (order, apart) in apart(
         &default,
         &first_order(&plan, &subject, rosenbrock()).unwrap(),
+    )
+    .into_iter()
+    .enumerate()
+    {
+        assert!(apart < 1e-6, "order {order}: {apart:.3e}");
+    }
+}
+
+#[test]
+fn a_first_order_solve_shrinks_its_step_as_often_as_a_transition_needs() {
+    // One subject of a simulated data set of the 64x fixture, at its conditional mode. Its samples
+    // leave a gap from 4.2 to 11.9, the step grows across it, and at 9.4 the ligand is used up
+    // and the receptor comes free at the binding rate. diffsol stopped the step after forty
+    // failed error tests in a row, and the fit of that data set did not start.
+    let times = [
+        8.348313023590205e-05,
+        0.00017425057998848745,
+        0.0006237693559021124,
+        0.00311251492128287,
+        0.006083278480940737,
+        0.023144478560564473,
+        0.0954792836873811,
+        0.4514312181898078,
+        0.6955515884956256,
+        4.154967346314658,
+        11.864454101392738,
+        36.18190497007385,
+    ];
+    let (plan, subject) = (plan(64.0), subject(3000.0, &times));
+    let eta = [0.39623040292943085, 0.007753176393084141];
+    let default = first_order_at(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+    for (order, apart) in apart(
+        &default,
+        &first_order_at(&plan, &subject, &eta, rosenbrock()).unwrap(),
     )
     .into_iter()
     .enumerate()

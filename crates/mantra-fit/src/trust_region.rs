@@ -46,7 +46,9 @@ pub(crate) trait TrustRegionProblem {
     /// The objective decrease the candidate achieves, or `None` when it cannot be compared with
     /// the current evaluation because a subject the current one holds dropped out.
     fn actual_reduction(&self, candidate: &Self::Candidate) -> Option<f64>;
-    /// Adopts an accepted candidate and refreshes the gradient, Hessian and metric there.
+    /// Adopts an accepted candidate and refreshes the gradient, Hessian and metric there. An
+    /// error means the refresh failed and the problem is back at the point it had, caches
+    /// included: the loop rejects the step and goes on from that point (issue #270).
     fn commit(&mut self, candidate: Self::Candidate, iteration: usize) -> Result<()>;
     /// Appends a trace entry.
     fn record(&mut self, entry: FitIteration);
@@ -192,9 +194,21 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
                     rho = Some(computed_rho);
 
                     if computed_rho > acceptance_ratio {
-                        step_accepted = true;
-                        problem.commit(candidate, iteration)?;
-                        (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+                        match problem.commit(candidate, iteration) {
+                            Ok(()) => {
+                                step_accepted = true;
+                                (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+                            }
+                            // A point the fit cannot be continued from is not a step. The
+                            // agreement ratio is dropped with it, so the radius shrinks as it
+                            // does for a candidate that did not evaluate.
+                            Err(error) => {
+                                rho = None;
+                                rejection_detail = Some(crate::rejection_detail(&error));
+                                rejection_reason =
+                                    Some(IterationRejectionReason::CandidateDerivativeError);
+                            }
+                        }
                     } else {
                         rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
                     }
@@ -452,5 +466,56 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
     }
     fn record(&mut self, entry: FitIteration) {
         self.trace.push(stamped(entry));
+    }
+}
+
+/// What the tests of [`TrustRegionProblem::commit`] read from a fitter's problem beyond the trait.
+#[cfg(test)]
+pub(crate) trait CommitProbe: TrustRegionProblem {
+    /// Everything `commit` may replace that the trait does not show: the model, its evaluation,
+    /// the warm-start caches and the fitter's own bookkeeping.
+    fn hidden_state(&self) -> String;
+    /// What a trial evaluation produced.
+    fn trial(candidate: &Self::Candidate) -> String;
+    fn trace(&self) -> &[FitIteration];
+}
+
+/// Test seam for [`TrustRegionProblem::commit`]: makes the next refresh on this thread fail once
+/// it has done the named stage's work, so a test can check that a commit which fails leaves its
+/// problem where it was.
+#[cfg(test)]
+pub(crate) mod refresh_fault {
+    use mantra_types::{MantraError, Result};
+    use std::cell::Cell;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum Stage {
+        Derivatives,
+        Metric,
+    }
+
+    thread_local! {
+        static ARMED: Cell<Option<Stage>> = const { Cell::new(None) };
+    }
+
+    pub(crate) fn arm(stage: Stage) {
+        ARMED.with(|armed| armed.set(Some(stage)));
+    }
+
+    pub(crate) fn armed() -> bool {
+        ARMED.with(|armed| armed.get().is_some())
+    }
+
+    pub(crate) fn check(stage: Stage) -> Result<()> {
+        ARMED.with(|armed| {
+            if armed.get() == Some(stage) {
+                armed.set(None);
+                Err(MantraError::Numerical(format!(
+                    "injected refresh fault after {stage:?}"
+                )))
+            } else {
+                Ok(())
+            }
+        })
     }
 }

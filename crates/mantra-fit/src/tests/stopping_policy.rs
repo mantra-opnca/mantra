@@ -22,19 +22,21 @@ fn run(optimizer: OptimizerKind, config: &FitConfig) -> FitResult {
 
 /// `f(x) = a x^2 / 2` under the identity metric, with a trust-region model whose Hessian is `h`.
 /// The first Newton-model step has `rho = 2 - a/h` exactly, so `h` sets the agreement ratio the
-/// acceptance rule sees. `candidates_fail` makes every trial an evaluation error.
-struct Toy {
+/// acceptance rule sees. `candidates_fail` makes every trial an evaluation error;
+/// `failing_commits` makes that many accepted candidates fail to be adopted.
+pub(super) struct Toy {
     a: f64,
-    point: Vec<f64>,
+    pub(super) point: Vec<f64>,
     gradient: Vec<f64>,
     hessian: Vec<Vec<f64>>,
     identity: Vec<Vec<f64>>,
     candidates_fail: bool,
-    trace: Vec<FitIteration>,
+    pub(super) failing_commits: usize,
+    pub(super) trace: Vec<FitIteration>,
 }
 
 impl Toy {
-    fn new(a: f64, model_hessian: f64, start: f64) -> Self {
+    pub(super) fn new(a: f64, model_hessian: f64, start: f64) -> Self {
         Self {
             a,
             point: vec![start],
@@ -42,11 +44,12 @@ impl Toy {
             hessian: vec![vec![model_hessian]],
             identity: vec![vec![1.0]],
             candidates_fail: false,
+            failing_commits: 0,
             trace: Vec::new(),
         }
     }
 
-    fn value(&self, x: f64) -> f64 {
+    pub(super) fn value(&self, x: f64) -> f64 {
         0.5 * self.a * x * x
     }
 }
@@ -84,6 +87,10 @@ impl TrustRegionProblem for Toy {
         Some(self.objective() - self.value(candidate[0]))
     }
     fn commit(&mut self, candidate: Vec<f64>, _iteration: usize) -> Result<()> {
+        if self.failing_commits > 0 {
+            self.failing_commits -= 1;
+            return Err(MantraError::Numerical("toy refresh failure".into()));
+        }
         self.gradient = vec![self.a * candidate[0]];
         self.point = candidate;
         Ok(())

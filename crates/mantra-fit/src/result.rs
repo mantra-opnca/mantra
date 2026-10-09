@@ -31,7 +31,8 @@ pub struct FitIteration {
     /// already converged).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub used_curvature_fallback: Option<bool>,
-    /// The (truncated) error behind a candidate that failed to build or evaluate: which stage
+    /// The (truncated) error behind a candidate that failed to build or evaluate, or whose
+    /// derivatives failed ([`IterationRejectionReason::CandidateDerivativeError`]): which stage
     /// failed and why. Issue #200: [`IterationRejectionReason::CandidateEvaluationError`] alone
     /// could not tell a coordinate overflow from a non-finite subject evaluation. `None` for an
     /// iteration that accepted a step or whose candidate evaluated.
@@ -74,6 +75,10 @@ pub enum IterationRejectionReason {
     SubjectStepDisagreement,
     /// The candidate model itself failed to construct or evaluate.
     CandidateEvaluationError,
+    /// The candidate evaluated and passed the agreement test, but the gradient, Hessian or metric
+    /// could not be computed there (issue #270), so it was not adopted: the fit stays at the point
+    /// it had and the radius shrinks, as for a candidate that did not evaluate.
+    CandidateDerivativeError,
     /// The gradient norm was already below tolerance when this (synthetic, trailing) iteration
     /// was recorded.
     AlreadyConverged,
