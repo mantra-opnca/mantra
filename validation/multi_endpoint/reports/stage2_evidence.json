@@ -427,12 +427,12 @@
   "fit": {
     "optimizer": "riemannian_trust_region_product_manifold",
     "converged": true,
-    "objective": 104.66615096050889,
+    "objective": 104.66615096050887,
     "iterations": 37,
     "boundary_diagnostics": [
       "1 of 12 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
       "3 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (subject-04, subject-05, subject-10); step directions computed from those evaluations may be inexact even where the final point above converged",
-      "the Omega metric block was replaced by the empirical outer-product-of-scores information in 26 of 29 metric assemblies, because its expected-information block was numerically degenerate there (a random effect referenced only by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); that block is an observed-data quantity, not an expectation",
+      "the Omega expected-information metric block had a coordinate with negligible information in 26 of 29 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it), so only the metric ridge scales it",
       "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 29 of 29 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
     ],
     "rates": [
@@ -449,8 +449,8 @@
         "rate": "k_el_p (CL_RENAL/V_PARENT)",
         "truth": 0.04,
         "start": 0.02726926479521999,
-        "estimate": 0.09331875753016654,
-        "estimate_over_truth": 2.3329689382541634,
+        "estimate": 0.09331875753016651,
+        "estimate_over_truth": 2.3329689382541625,
         "start_over_truth": 0.6817316198804997,
         "weakly_informed": true
       },
@@ -458,8 +458,8 @@
         "rate": "k_dist_p (Q_TISSUE/V_PARENT)",
         "truth": 0.1,
         "start": 0.07155417527999328,
-        "estimate": 0.0005420777045461028,
-        "estimate_over_truth": 0.005420777045461028,
+        "estimate": 0.0005420777045461136,
+        "estimate_over_truth": 0.005420777045461136,
         "start_over_truth": 0.7155417527999327,
         "weakly_informed": true
       },
@@ -467,8 +467,8 @@
         "rate": "k_redist_p (Q_TISSUE/V_TISSUE)",
         "truth": 0.05,
         "start": 0.03688939732334406,
-        "estimate": 6.821377634371284e-09,
-        "estimate_over_truth": 1.3642755268742568e-07,
+        "estimate": 6.821377634371423e-09,
+        "estimate_over_truth": 1.3642755268742846e-07,
         "start_over_truth": 0.7377879464668811,
         "weakly_informed": true
       },
@@ -555,20 +555,20 @@
       {
         "parameter": "CL_RENAL",
         "truth": 0.8,
-        "estimate": 1.883940693541167,
-        "estimate_over_truth": 2.3549258669264588
+        "estimate": 1.8839406935411673,
+        "estimate_over_truth": 2.354925866926459
       },
       {
         "parameter": "V_PARENT",
         "truth": 20.0,
-        "estimate": 20.188231641769963,
-        "estimate_over_truth": 1.0094115820884981
+        "estimate": 20.18823164176997,
+        "estimate_over_truth": 1.0094115820884986
       },
       {
         "parameter": "Q_TISSUE",
         "truth": 2.0,
-        "estimate": 0.010943590267215662,
-        "estimate_over_truth": 0.005471795133607831
+        "estimate": 0.010943590267215884,
+        "estimate_over_truth": 0.005471795133607942
       },
       {
         "parameter": "V_TISSUE",
@@ -579,8 +579,8 @@
       {
         "parameter": "CL_HEPATIC",
         "truth": 30.0,
-        "estimate": 31.372056973046995,
-        "estimate_over_truth": 1.0457352324348999
+        "estimate": 31.37205697304701,
+        "estimate_over_truth": 1.0457352324349003
       },
       {
         "parameter": "K_BILIARY",
@@ -621,11 +621,11 @@
     ],
     "omega": {
       "truth": 0.04,
-      "estimate": 3.28294048700053e-14
+      "estimate": 3.282940487000554e-14
     },
     "sigma_standard_deviation": {
       "SIGMA_ADD": 0.03470677333937147,
-      "SIGMA_MET": 0.019624799466595785
+      "SIGMA_MET": 0.019624799466595788
     }
   },
   "eta_curvature": {

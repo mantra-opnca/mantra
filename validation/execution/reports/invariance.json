@@ -1,17 +1,35 @@
 {
  "issue": 17,
  "baseline": "ea488bcdd845743fa0c91192d64c4625b28cb6ad",
- "head": "ea488bcdd845743fa0c91192d64c4625b28cb6ad",
+ "head": "a6e91b6c36ab43c2aa7938f0bede2e365c6324da",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 349,
- "identical": 349,
- "expected_differences": [],
- "expected_patterns": [],
+ "identical": 344,
+ "expected_differences": [
+  "canonicalize/rbfgs",
+  "generic-ode/fisher",
+  "generic-ode/rbfgs",
+  "recipe/fit/multi_endpoint.fit",
+  "recipe/uncertainty/multi_endpoint.uncertainty"
+ ],
+ "expected_patterns": [
+  "canonicalize/rbfgs",
+  "generic-ode/fisher",
+  "generic-ode/rbfgs",
+  "recipe/fit/multi_endpoint.fit",
+  "recipe/uncertainty/multi_endpoint.uncertainty"
+ ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
- "declared_differences": {},
+ "declared_differences": {
+  "canonicalize/rbfgs": "issue #272: 4 of 7 Omega metric assemblies keep the expected block; objective after 6 iterations 245.90 -> 190.68",
+  "generic-ode/fisher": "issue #272: 1 of 2 residual metric assemblies keeps the expected block; objective after 2 iterations 363.78 -> 299.37",
+  "generic-ode/rbfgs": "issue #272: 2 of 3 residual metric assemblies keep the expected block; objective after 2 iterations 366.08 -> 321.02",
+  "recipe/fit/multi_endpoint.fit": "issue #272: 26 of 29 Omega metric assemblies keep the expected block; the fit is the same to 13 digits and its diagnostic text changes",
+  "recipe/uncertainty/multi_endpoint.uncertainty": "issue #272: computed at that fit, whose diagnostic text and model hash it carries; its numbers move by a relative 1.2e-3 at most"
+ },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
   "baseline": "ea488bcdd845743fa0c91192d64c4625b28cb6ad",
@@ -419,7 +437,7 @@
   },
   "canonicalize/rbfgs": {
    "baseline": "2fa0aa5306b24f8d3b2d92f5b5f1235802408d0a0f57b0e72505e81116c126cf",
-   "new": "2fa0aa5306b24f8d3b2d92f5b5f1235802408d0a0f57b0e72505e81116c126cf"
+   "new": "2f32ed38b9394e5dbd2d09bf8130d85b67721b93fcebc942736828edc9b8ba23"
   },
   "canonicalize/rtr": {
    "baseline": "def22a176e666d1bcb6339634b93523fbccfe967eb6424743492431373baba17",
@@ -679,7 +697,7 @@
   },
   "generic-ode/fisher": {
    "baseline": "07484f47af05cc72e8ab0a9d597a94805be1afe6603360c2c4fafd5e943c8b12",
-   "new": "07484f47af05cc72e8ab0a9d597a94805be1afe6603360c2c4fafd5e943c8b12"
+   "new": "5a6fc5de1fb0fd92124570b3d29faa2a5bf0a8892a68a6c5c7163106eae7f786"
   },
   "generic-ode/joint-simultaneous": {
    "baseline": "4ba732c65d5626c9f0951c4693454fb42b665bc335ca63449ae6382782b48b33",
@@ -695,7 +713,7 @@
   },
   "generic-ode/rbfgs": {
    "baseline": "1d6975b95f080a3157d2eebe978ac98b018a41de3c63944886e96c7fc0d3513d",
-   "new": "1d6975b95f080a3157d2eebe978ac98b018a41de3c63944886e96c7fc0d3513d"
+   "new": "e43735989da5181487623785fe4d8c0c4202b6381f01c05a8b48e583012351de"
   },
   "generic-ode/rtr": {
    "baseline": "123d9fa9eefe91141d0d17c530fd9fc016bf72967a74f4dcdc64b33ad892b472",
@@ -1099,7 +1117,7 @@
   },
   "recipe/fit/multi_endpoint.fit": {
    "baseline": "30cca5db38f457c99603d7079eb09ba03759ec85d9c51e0c006806834cc3bf85",
-   "new": "30cca5db38f457c99603d7079eb09ba03759ec85d9c51e0c006806834cc3bf85"
+   "new": "1a1e04deb5b609e8086b9e639c37262c2fbc5b8c342872be1830694b44271c28"
   },
   "recipe/fit/run-bundle.golden_bundle": {
    "baseline": "6175ab6095337de2dbe371c356624fc2007c2979bd0a420c26284bd41422edd6",
@@ -1275,7 +1293,7 @@
   },
   "recipe/uncertainty/multi_endpoint.uncertainty": {
    "baseline": "0b0440de70ecffe6103bfbf134c08696dc9097f54b387307d5ab6b26568203e5",
-   "new": "0b0440de70ecffe6103bfbf134c08696dc9097f54b387307d5ab6b26568203e5"
+   "new": "8223981db3bb639f19edcd563e197a0f1c6ae49730e9e8161938f16e88e6e5aa"
   },
   "recipe/uncertainty/simulation.parameter_uncertainty_source": {
    "baseline": "9f398e271d61a2ccb50c07512c7c4208c28f79fd547c98aacfb8c8481b5dc0ec",

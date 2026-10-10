@@ -81,16 +81,16 @@
       "max_iterations": 100,
       "status": "ok",
       "converged": true,
-      "objective": 104.66615096050889,
+      "objective": 104.66615096050887,
       "iterations": 37,
       "rejected_steps": 9,
       "rate_over_truth": {
-        "k_dist_p": 0.005420777045461028,
-        "k_redist_p": 1.3642755268742568e-07,
-        "k_el_p": 2.3329689382541634,
+        "k_dist_p": 0.005420777045461136,
+        "k_redist_p": 1.3642755268742846e-07,
+        "k_el_p": 2.3329689382541625,
         "k_hep": 1.0359849748020993
       },
-      "omega": 3.28294048700053e-14
+      "omega": 3.282940487000554e-14
     },
     {
       "start_exponent": 0.75,

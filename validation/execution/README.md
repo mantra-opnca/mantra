@@ -55,7 +55,17 @@ differences of issues #17, #270 and #271. Moving it means committing first, runn
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `ea488bcdd8` against a dirty working tree on `ea488bcdd8`: **349 of 349 cases identical**.
+Baseline `ea488bcdd8` against a dirty working tree on `a6e91b6c36`: **344 of 349 cases identical**; 5 differ as declared.
+
+Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
+
+| Cases | Differ | Why |
+|---|---:|---|
+| `canonicalize/rbfgs` | 1 | issue #272: 4 of 7 Omega metric assemblies keep the expected block; objective after 6 iterations 245.90 -> 190.68 |
+| `generic-ode/fisher` | 1 | issue #272: 1 of 2 residual metric assemblies keeps the expected block; objective after 2 iterations 363.78 -> 299.37 |
+| `generic-ode/rbfgs` | 1 | issue #272: 2 of 3 residual metric assemblies keep the expected block; objective after 2 iterations 366.08 -> 321.02 |
+| `recipe/fit/multi_endpoint.fit` | 1 | issue #272: 26 of 29 Omega metric assemblies keep the expected block; the fit is the same to 13 digits and its diagnostic text changes |
+| `recipe/uncertainty/multi_endpoint.uncertainty` | 1 | issue #272: computed at that fit, whose diagnostic text and model hash it carries; its numbers move by a relative 1.2e-3 at most |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `ea488bcdd8`): **156 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
