@@ -75,11 +75,22 @@ below what the objective can show, and each retry costs a whole-subject solve. W
 is below the floor the line search therefore takes the full Newton step without evaluating the objective, and
 the search stops, reporting `converged` **with** `SubjectEvaluation::stopped_at_noise_floor = true`, once a
 step no longer at least halves the gradient norm (gradients come from the sensitivity equations and stay
-informative below the objective's resolution, so the mode remains precise). The floor is exactly `0.0` for
-the analytical and matrix-exponential kernels, so their searches are bitwise unchanged; `TrustRegion` is
-unaffected (a failed step there costs one solve). A noise-floor stop is never merged with a gradient-tolerance
+informative below the objective's resolution, so the mode remains precise). `TrustRegion` is unaffected at the
+solver floor (a failed step there costs one solve). A noise-floor stop is never merged with a gradient-tolerance
 convergence: `fit`'s boundary diagnostics count the subjects separately. Evidence:
 `validation/generic_ode_speed/README.md`.
+
+**Conditional-mode search at the rounding floor (issue #273).** Every kernel's conditional objective also has
+a rounding floor, `8 x eps x max(1, |objective|)` (`mantra_engine::conditional_objective_rounding_floor`): an
+analytical objective is deterministic to rounding, not exact. `DampedNewton`/`FisherScoring` search at the
+larger of the two floors and `TrustRegion` at the rounding floor alone, each taking a step whose predicted
+decrease is below its floor without evaluating the objective and stopping, flagged the same way, once such a
+step no longer halves the gradient norm. Without it the searches could not be asked for a tight `eta_tolerance`
+(they returned unconverged modes with the gradient near `4e-7` on `fixtures/one_compartment_oral`), and at a
+numerically singular Omega, where the default `1e-5` is below what the mode gradient itself resolves, they
+ended converged or unconverged by rounding luck. A fit reports a rounding-floor stop in its boundary
+diagnostics with the degenerate-region warning an unconverged mode carries. Evidence:
+`validation/conditional_mode_resolution/README.md`.
 
 **Outer line search at the objective's resolution (issues #254, #268).** The outer fitters that backtrack with
 Armijo (`bfgs`, `lbfgs`, `rbfgs` and the descent family) end a fit with `converged = true` and

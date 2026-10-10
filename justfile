@@ -51,6 +51,14 @@ line-search-noise:
     cargo run -q --release -p mantra-fit --example line_search_noise -- validation/line_search_noise/reports/ravine.json ravine
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/line_search_noise.py .
 
+# Issue #273: the conditional-mode search at the objective's rounding floor. Every `eta_optimizer` asked for
+# `eta_tolerance` from 1e-5 to 1e-14 over 922 subject evaluations, and the default tolerance as Omega goes
+# singular; gate, figure and validation/conditional_mode_resolution/README.md. About 3 s; needs the release
+# example (`just validation` builds it).
+conditional-mode-resolution:
+    ./target/release/examples/conditional_mode_resolution_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_conditional_mode_resolution.py .
+
 # Issue #252: the adaptive Gauss-Hermite objective's value ladder against a true-integral oracle, production against the independent
 # reference (value, gradient, Hessian), the implementation-error table, the Laplace-adequacy sweep and the n = 1 identities
 # (~2 min, release). Writes validation/agq/reports/agq_evidence.json, the figures and validation/agq/README.md.
@@ -635,6 +643,7 @@ validation:
     just output-traces
     just units
     just optimizer-invariance-smoke
+    just conditional-mode-resolution
     just omega-sigma-leaves
     just linear-algebra
     just decision

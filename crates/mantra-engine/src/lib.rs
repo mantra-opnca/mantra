@@ -369,9 +369,10 @@ pub struct SubjectEvaluation {
     pub iterations: usize,
     pub converged: bool,
     /// `converged` is `true`, but because the conditional-mode search reached the objective's
-    /// numerical resolution (a `generic_ode` solve at its tolerance) with the gradient norm still
-    /// above `eta_tolerance` — never silently merged with a gradient-tolerance convergence
-    /// (issue #253).
+    /// numerical resolution (a `generic_ode` solve at its tolerance, or any kernel's rounding
+    /// error when `eta_tolerance` is set below what the gradient itself resolves) with the
+    /// gradient norm still above `eta_tolerance` — never silently merged with a
+    /// gradient-tolerance convergence (issues #253, #273).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped_at_noise_floor: bool,
     pub gradient_norm: f64,
@@ -6765,6 +6766,47 @@ pub fn population_objective_noise_floor(
     ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, objective)
 }
 
+/// Multiple of `f64::EPSILON * max(1, |objective|)` below which a predicted decrease of one
+/// subject's conditional objective cannot be told apart from the rounding error of evaluating it.
+/// A Newton step realises half its predicted decrease, and the two evaluations an acceptance
+/// test compares may each be off by an ulp or two, so a predicted decrease of a few ulps is
+/// undecidable; 8 leaves a factor of two over that. On `fixtures/one_compartment_oral` every
+/// value from 2 to 64 gives the same modes and iteration counts at every `eta_tolerance` from
+/// `1e-5` to `1e-14` (issue #273), so the result is not sensitive to it.
+const CONDITIONAL_OBJECTIVE_ROUNDING_SAFETY: f64 = 8.0;
+
+/// The rounding error of evaluating one subject's conditional objective at the value `objective`:
+/// `CONDITIONAL_OBJECTIVE_ROUNDING_SAFETY * f64::EPSILON * max(1, |objective|)`, on every kernel.
+///
+/// "Deterministic to rounding" is not "exact": an analytical kernel's objective still cannot
+/// resolve a decrease of a few ulps. A search that accepts a step only on an observed decrease
+/// therefore stalls where the predicted decrease gets that small, which is short of a tight
+/// `eta_tolerance` (issue #273: on `fixtures/one_compartment_oral` it gave up with the mode
+/// gradient near `4e-7`, at a point whose Newton step predicted a decrease of `1.1e-15` against
+/// one ulp of `6.9e-16`, while that step taken unchecked reaches `7e-14`), and short of the
+/// default one wherever the conditional curvature is enormous (a numerically singular Omega,
+/// where `eta_tolerance = 1e-5` is below what the gradient itself resolves and the search used
+/// to end converged or unconverged by rounding luck). Below this floor the searches take the
+/// step unevaluated and stop once the gradient no longer halves.
+fn conditional_objective_rounding_floor(objective: f64) -> f64 {
+    CONDITIONAL_OBJECTIVE_ROUNDING_SAFETY * f64::EPSILON * objective.abs().max(1.0)
+}
+
+/// The numerical resolution of one subject's conditional objective in the
+/// `DampedNewton`/`FisherScoring` conditional-mode search: the `generic_ode` solver floor
+/// (`ode::objective_noise_floor`) where there is one, and never less than
+/// [`conditional_objective_rounding_floor`]. `TrustRegion` takes the rounding floor alone: at
+/// the solver floor a failed step costs it one solve, not a line search of them (issue #253).
+/// The population line searches keep [`population_objective_noise_floor`].
+fn conditional_objective_resolution(
+    model: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    objective: f64,
+) -> f64 {
+    ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, objective)
+        .max(conditional_objective_rounding_floor(objective))
+}
+
 /// Backtracking line search along `direction` from `eta`, halving the step until an Armijo
 /// sufficient-decrease condition is satisfied or 20 attempts are exhausted (`None`). Requires
 /// `gradient · direction > 0` (guaranteed whenever `direction` came from
@@ -6773,9 +6815,10 @@ pub fn population_objective_noise_floor(
 /// every kernel.
 ///
 /// `noise_floor` maps the objective value at `eta` to the smallest decrease the objective can
-/// resolve (see `ode::objective_noise_floor`; `0.0` for kernels whose objective is exact to
-/// rounding). When the predicted decrease `gradient · direction` is below it, the Armijo test
-/// cannot be decided — the objective carries solver error of that size — and each retry would
+/// resolve (see [`conditional_objective_resolution`]: the solver floor for `generic_ode`, the
+/// rounding error of the objective otherwise). When the predicted decrease
+/// `gradient · direction` is below it, the Armijo test cannot be decided — the objective carries
+/// solver or rounding error of that size — and each retry would
 /// burn a whole-subject solve (issue #253: 21 solves per failed search, ~77% of line-search
 /// solves on `warfarin_ode_laplace`). The full step is taken instead, unevaluated, and flagged
 /// [`LineSearchOutcome::noise_step`] so the caller can decide when to stop.
@@ -6916,6 +6959,9 @@ struct TrustRegionOutcome {
     point: Vec<f64>,
     iterations: usize,
     converged: bool,
+    /// `converged` is `true` but the gradient norm is still above `tolerance`: the search stopped
+    /// because a step below the objective's resolution no longer halved it.
+    stopped_at_noise_floor: bool,
     gradient_norm: Option<f64>,
 }
 
@@ -6935,11 +6981,19 @@ struct TrustRegionFailure {
 /// convention) so both the identifiability-subspace loop and the full-dimension loop in
 /// [`evaluate_subject_detailed_inner`] can share one implementation without duplicating the
 /// accept/reject bookkeeping.
+///
+/// `noise_floor` is the objective's rounding error at a value (see
+/// [`conditional_objective_rounding_floor`]). A step whose predicted reduction is below it cannot be
+/// judged by `rho`, so it is taken unevaluated with the radius left alone, exactly as
+/// [`backtracking_line_search`]'s noise step is, and the search stops (converged, flagged) once
+/// such a step no longer halves the gradient.
 fn trust_region_eta_search<
     Obj: Fn(&[f64]) -> Result<f64>,
+    Noise: Fn(f64) -> f64,
     GradHess: Fn(&[f64]) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)>,
 >(
     objective: Obj,
+    noise_floor: Noise,
     gradient_hessian: GradHess,
     initial: &[f64],
     tolerance: f64,
@@ -6951,6 +7005,8 @@ fn trust_region_eta_search<
     let mut point = initial.to_vec();
     let mut delta = 1.0_f64;
     let mut converged = false;
+    let mut stopped_at_noise_floor = false;
+    let mut pending_noise_step_from: Option<f64> = None;
     let mut iterations = 0;
     let mut last_gradient_norm = None;
 
@@ -6973,6 +7029,13 @@ fn trust_region_eta_search<
             converged = true;
             break;
         }
+        if let Some(previous_norm) = pending_noise_step_from.take() {
+            if gradient_norm >= 0.5 * previous_norm {
+                converged = true;
+                stopped_at_noise_floor = true;
+                break;
+            }
+        }
         if delta <= DELTA_MIN {
             break;
         }
@@ -6993,6 +7056,11 @@ fn trust_region_eta_search<
         let pred_reduction = -g_dot_step - 0.5 * step_h_step;
 
         let candidate: Vec<f64> = point.iter().zip(&step).map(|(x, s)| x + s).collect();
+        if pred_reduction.abs() < noise_floor(current_obj) {
+            pending_noise_step_from = Some(gradient_norm);
+            point = candidate;
+            continue;
+        }
         let candidate_obj = objective(&candidate);
 
         let rho = match candidate_obj {
@@ -7016,6 +7084,7 @@ fn trust_region_eta_search<
         point,
         iterations,
         converged,
+        stopped_at_noise_floor,
         gradient_norm: last_gradient_norm,
     })
 }
@@ -7654,157 +7723,158 @@ fn evaluate_subject_detailed_inner(
         };
         let q_a = subspace.q_a;
         let mut last_eval: Option<SubjectModeCarrier> = None;
-        let mut stopped_at_noise_floor = false;
-        let (eta_a, iterations, converged, last_gradient_norm) = if policy.eta_optimizer
-            == EtaOptimizerMode::TrustRegion
-        {
-            let objective = |val_a: &[f64]| {
-                conditional_nll(
-                    model,
-                    subject,
-                    &subspace.lift(val_a),
-                    policy.generic_ode_solver,
-                )
-            };
-            let gradient_hessian = |val_a: &[f64]| {
-                conditional_nll_gradient_hessian(
-                    model,
-                    subject,
-                    &subspace.lift(val_a),
-                    policy.generic_ode_solver,
-                )
-                .map(|(nll, grad, hess)| {
-                    (
-                        nll,
-                        subspace.project_gradient(&grad),
-                        subspace.project_curvature(&hess),
+        let stopped_at_noise_floor;
+        let (eta_a, iterations, converged, last_gradient_norm) =
+            if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
+                let objective = |val_a: &[f64]| {
+                    conditional_nll(
+                        model,
+                        subject,
+                        &subspace.lift(val_a),
+                        policy.generic_ode_solver,
                     )
-                })
-            };
-            match trust_region_eta_search(
-                objective,
-                gradient_hessian,
-                &vec![0.0; q_a],
-                policy.eta_tolerance,
-                policy.eta_max_iterations,
-            ) {
-                Ok(outcome) => (
-                    outcome.point,
-                    outcome.iterations,
-                    outcome.converged,
-                    outcome.gradient_norm,
-                ),
-                Err(failure) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: classify_subject_error(&failure.error),
-                        message: failure.error.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: failure.iterations,
-                            eta: subspace.lift(&failure.point),
-                            gradient_norm: failure.gradient_norm,
-                        }),
-                    });
+                };
+                let gradient_hessian = |val_a: &[f64]| {
+                    conditional_nll_gradient_hessian(
+                        model,
+                        subject,
+                        &subspace.lift(val_a),
+                        policy.generic_ode_solver,
+                    )
+                    .map(|(nll, grad, hess)| {
+                        (
+                            nll,
+                            subspace.project_gradient(&grad),
+                            subspace.project_curvature(&hess),
+                        )
+                    })
+                };
+                match trust_region_eta_search(
+                    objective,
+                    conditional_objective_rounding_floor,
+                    gradient_hessian,
+                    &vec![0.0; q_a],
+                    policy.eta_tolerance,
+                    policy.eta_max_iterations,
+                ) {
+                    Ok(outcome) => {
+                        stopped_at_noise_floor = outcome.stopped_at_noise_floor;
+                        (
+                            outcome.point,
+                            outcome.iterations,
+                            outcome.converged,
+                            outcome.gradient_norm,
+                        )
+                    }
+                    Err(failure) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: classify_subject_error(&failure.error),
+                            message: failure.error.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: failure.iterations,
+                                eta: subspace.lift(&failure.point),
+                                gradient_norm: failure.gradient_norm,
+                            }),
+                        });
+                    }
                 }
-            }
-        } else {
-            let objective = |val_a: &[f64]| {
-                conditional_nll(
-                    model,
-                    subject,
-                    &subspace.lift(val_a),
-                    policy.generic_ode_solver,
-                )
-            };
-            let gradient_curvature = |val_a: &[f64]| -> GradientCurvatureResult {
-                let current_eta = subspace.lift(val_a);
-                match policy.eta_optimizer {
-                    EtaOptimizerMode::DampedNewton => {
-                        match conditional_nll_gradient_hessian_internal(
-                            model,
-                            subject,
-                            &current_eta,
-                            policy.generic_ode_solver,
-                        ) {
-                            Ok(eval) => {
-                                let g_a = subspace.project_gradient(&eval.gradient);
-                                let c_a = subspace.project_curvature(&eval.hessian);
-                                Ok((g_a, c_a, Some(eval)))
-                            }
-                            Err(err) => {
-                                let kind = classify_subject_error(&err);
-                                Err((err, kind))
+            } else {
+                let objective = |val_a: &[f64]| {
+                    conditional_nll(
+                        model,
+                        subject,
+                        &subspace.lift(val_a),
+                        policy.generic_ode_solver,
+                    )
+                };
+                let gradient_curvature = |val_a: &[f64]| -> GradientCurvatureResult {
+                    let current_eta = subspace.lift(val_a);
+                    match policy.eta_optimizer {
+                        EtaOptimizerMode::DampedNewton => {
+                            match conditional_nll_gradient_hessian_internal(
+                                model,
+                                subject,
+                                &current_eta,
+                                policy.generic_ode_solver,
+                            ) {
+                                Ok(eval) => {
+                                    let g_a = subspace.project_gradient(&eval.gradient);
+                                    let c_a = subspace.project_curvature(&eval.hessian);
+                                    Ok((g_a, c_a, Some(eval)))
+                                }
+                                Err(err) => {
+                                    let kind = classify_subject_error(&err);
+                                    Err((err, kind))
+                                }
                             }
                         }
+                        EtaOptimizerMode::FisherScoring => {
+                            let gradient = match conditional_nll_gradient(
+                                model,
+                                subject,
+                                &current_eta,
+                                policy.generic_ode_solver,
+                            ) {
+                                Ok((_, grad)) => grad,
+                                Err(err) => {
+                                    let kind = classify_subject_error(&err);
+                                    return Err((err, kind));
+                                }
+                            };
+                            let information = match eta_fisher_information(
+                                model,
+                                subject,
+                                &current_eta,
+                                policy.generic_ode_solver,
+                            ) {
+                                Ok(info) => info,
+                                Err(err) => {
+                                    let kind = classify_subject_error(&err);
+                                    return Err((err, kind));
+                                }
+                            };
+                            let g_a = subspace.project_gradient(&gradient);
+                            let c_a = subspace.project_curvature(&information);
+                            Ok((g_a, c_a, None))
+                        }
+                        EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
                     }
-                    EtaOptimizerMode::FisherScoring => {
-                        let gradient = match conditional_nll_gradient(
-                            model,
-                            subject,
-                            &current_eta,
-                            policy.generic_ode_solver,
-                        ) {
-                            Ok((_, grad)) => grad,
-                            Err(err) => {
-                                let kind = classify_subject_error(&err);
-                                return Err((err, kind));
-                            }
-                        };
-                        let information = match eta_fisher_information(
-                            model,
-                            subject,
-                            &current_eta,
-                            policy.generic_ode_solver,
-                        ) {
-                            Ok(info) => info,
-                            Err(err) => {
-                                let kind = classify_subject_error(&err);
-                                return Err((err, kind));
-                            }
-                        };
-                        let g_a = subspace.project_gradient(&gradient);
-                        let c_a = subspace.project_curvature(&information);
-                        Ok((g_a, c_a, None))
+                };
+                match damped_newton_eta_search(
+                    objective,
+                    |value| conditional_objective_resolution(model, policy, value),
+                    gradient_curvature,
+                    &vec![0.0; q_a],
+                    policy.eta_tolerance,
+                    policy.eta_max_iterations,
+                ) {
+                    Ok(outcome) => {
+                        last_eval = outcome.last_eval;
+                        stopped_at_noise_floor = outcome.stopped_at_noise_floor;
+                        (
+                            outcome.point,
+                            outcome.iterations,
+                            outcome.converged,
+                            outcome.gradient_norm,
+                        )
                     }
-                    EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+                    Err(failure) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: failure.error_kind,
+                            message: failure.error.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: failure.iterations,
+                                eta: subspace.lift(&failure.point),
+                                gradient_norm: failure.gradient_norm,
+                            }),
+                        });
+                    }
                 }
             };
-            match damped_newton_eta_search(
-                objective,
-                |value| {
-                    ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value)
-                },
-                gradient_curvature,
-                &vec![0.0; q_a],
-                policy.eta_tolerance,
-                policy.eta_max_iterations,
-            ) {
-                Ok(outcome) => {
-                    last_eval = outcome.last_eval;
-                    stopped_at_noise_floor = outcome.stopped_at_noise_floor;
-                    (
-                        outcome.point,
-                        outcome.iterations,
-                        outcome.converged,
-                        outcome.gradient_norm,
-                    )
-                }
-                Err(failure) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: failure.error_kind,
-                        message: failure.error.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: failure.iterations,
-                            eta: subspace.lift(&failure.point),
-                            gradient_norm: failure.gradient_norm,
-                        }),
-                    });
-                }
-            }
-        };
 
         eta = subspace.lift(&eta_a);
         let carrier = match last_eval {
@@ -7892,7 +7962,7 @@ fn evaluate_subject_detailed_inner(
     let objective =
         |value: &[f64]| conditional_nll(model, subject, value, policy.generic_ode_solver);
 
-    let mut stopped_at_noise_floor = false;
+    let stopped_at_noise_floor;
     let (eta, iterations, converged, last_gradient_norm, last_eval) = if policy.eta_optimizer
         == EtaOptimizerMode::TrustRegion
     {
@@ -7901,18 +7971,22 @@ fn evaluate_subject_detailed_inner(
         };
         match trust_region_eta_search(
             objective,
+            conditional_objective_rounding_floor,
             gradient_hessian,
             &eta,
             policy.eta_tolerance,
             policy.eta_max_iterations,
         ) {
-            Ok(outcome) => (
-                outcome.point,
-                outcome.iterations,
-                outcome.converged,
-                outcome.gradient_norm,
-                None,
-            ),
+            Ok(outcome) => {
+                stopped_at_noise_floor = outcome.stopped_at_noise_floor;
+                (
+                    outcome.point,
+                    outcome.iterations,
+                    outcome.converged,
+                    outcome.gradient_norm,
+                    None,
+                )
+            }
             Err(failure) => {
                 return Err(SubjectFailure {
                     subject: subject.subject.clone(),
@@ -7976,7 +8050,7 @@ fn evaluate_subject_detailed_inner(
         };
         match damped_newton_eta_search(
             objective,
-            |value| ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value),
+            |value| conditional_objective_resolution(model, policy, value),
             gradient_curvature,
             &eta,
             policy.eta_tolerance,
@@ -9052,6 +9126,152 @@ mod tests {
                 "rtol {rtol} shifted the objective by {shift:e}"
             );
         }
+    }
+
+    /// The oral fixture with its Omega rebuilt from a perturbed Cholesky factor: `scale`
+    /// multiplies the whole factor, `log_l00_shift` is added to the log of its first diagonal
+    /// entry and `l10_shift` to its `(1, 0)` entry.
+    #[allow(clippy::needless_range_loop)]
+    fn oral_fixture_with_perturbed_omega(
+        scale: f64,
+        log_l00_shift: f64,
+        l10_shift: f64,
+    ) -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let q = model.omega.len();
+        let mut lower = cholesky(&model.omega).unwrap();
+        lower[0][0] = (lower[0][0].ln() + log_l00_shift).exp();
+        lower[1][0] += l10_shift;
+        let mut omega = vec![vec![0.0; q]; q];
+        for i in 0..q {
+            for j in 0..q {
+                omega[i][j] = scale * (0..q).map(|k| lower[i][k] * lower[j][k]).sum::<f64>();
+            }
+        }
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap()
+        .document;
+        (
+            model.with_omega(&omega).unwrap(),
+            mantra_data::compile_events(&document.records).unwrap(),
+        )
+    }
+
+    /// Issue #273: an analytical kernel's objective is deterministic to rounding, not exact. With
+    /// a zero resolution the searches accepted a step only on an observed decrease, so asked for
+    /// a tight `eta_tolerance` they gave up unconverged at some population points. Over the 922
+    /// subject evaluations below (Omega's scale, then the first two entries of its Cholesky
+    /// factor), a zero resolution leaves 44 modes short of `1e-12` under `DampedNewton` (worst
+    /// gradient norm `3.6e-7`), 436 under `TrustRegion` (`5.0e-7`) and 544 under `FisherScoring`
+    /// (`9.8e-8`). Every subject must reach the requested tolerance under all three.
+    #[test]
+    fn analytical_modes_reach_a_tight_tolerance_through_the_rounding_floor() {
+        let mut points: Vec<(f64, f64, f64)> = (0..61)
+            .map(|step| (1.0 + 1e-4 * step as f64, 0.0, 0.0))
+            .collect();
+        points.extend((0..400).map(|step| {
+            (
+                1.0,
+                1e-5 * (step as f64 - 200.0),
+                1e-5 * ((step * 7 % 13) as f64 - 6.0),
+            )
+        }));
+        assert_eq!(2 * points.len(), 922);
+        for optimizer in [
+            EtaOptimizerMode::DampedNewton,
+            EtaOptimizerMode::TrustRegion,
+            EtaOptimizerMode::FisherScoring,
+        ] {
+            let policy = RuntimePolicy {
+                eta_tolerance: 1e-12,
+                eta_optimizer: optimizer,
+                ..RuntimePolicy::default()
+            };
+            let mut stalled = Vec::new();
+            for &(scale, log_l00_shift, l10_shift) in &points {
+                let (model, population) =
+                    oral_fixture_with_perturbed_omega(scale, log_l00_shift, l10_shift);
+                for subject in &population.subjects {
+                    let evaluation = evaluate_subject(&model, subject, &policy).unwrap();
+                    if !evaluation.converged || evaluation.gradient_norm > 1e-12 {
+                        stalled.push((
+                            (scale, log_l00_shift, l10_shift),
+                            subject.subject.0.clone(),
+                            evaluation.gradient_norm,
+                        ));
+                    }
+                    assert!(
+                        !evaluation.stopped_at_noise_floor,
+                        "1e-12 is above the gradient's own resolution on this fixture"
+                    );
+                }
+            }
+            assert!(
+                stalled.is_empty(),
+                "{optimizer:?}: modes short of eta_tolerance 1e-12: {stalled:?}"
+            );
+        }
+    }
+
+    /// The other side of the test above: a tolerance below what the gradient itself resolves is
+    /// not reachable, and the search must say so (converged at the objective's resolution,
+    /// flagged) rather than burn its iteration budget or report an unconverged mode that is in
+    /// fact as precise as the arithmetic allows.
+    #[test]
+    fn an_unreachable_tolerance_ends_at_the_rounding_floor_and_says_so() {
+        let (model, population) = oral_fixture_with_perturbed_omega(1.0, 0.0, 0.0);
+        let policy = RuntimePolicy {
+            eta_tolerance: 1e-18,
+            ..RuntimePolicy::default()
+        };
+        for subject in &population.subjects {
+            let evaluation = evaluate_subject(&model, subject, &policy).unwrap();
+            assert!(evaluation.converged && evaluation.stopped_at_noise_floor);
+            assert!(
+                evaluation.gradient_norm < 1e-11,
+                "the mode must be at the gradient's resolution, got {:e}",
+                evaluation.gradient_norm
+            );
+            assert!(
+                evaluation.iterations < 20,
+                "{} iterations",
+                evaluation.iterations
+            );
+        }
+    }
+
+    /// The rounding floor is a few ulps of the objective and never displaces the solver floor.
+    #[test]
+    fn conditional_objective_resolution_is_rounding_sized_off_generic_ode() {
+        let (analytical, _) = oral_fixture_with_perturbed_omega(1.0, 0.0, 0.0);
+        let policy = RuntimePolicy::default();
+        let small = conditional_objective_resolution(&analytical, &policy, 0.25);
+        let large = conditional_objective_resolution(&analytical, &policy, -1234.5);
+        assert_eq!(small, CONDITIONAL_OBJECTIVE_ROUNDING_SAFETY * f64::EPSILON);
+        assert_eq!(small, conditional_objective_rounding_floor(0.25));
+        assert_eq!(
+            large,
+            CONDITIONAL_OBJECTIVE_ROUNDING_SAFETY * f64::EPSILON * 1234.5
+        );
+        assert!(
+            large < 1e-11,
+            "a rounding floor, not a tolerance: {large:e}"
+        );
+
+        let (ode_model, _) = warfarin_ode_perturbed_fixture();
+        assert_eq!(
+            conditional_objective_resolution(&ode_model, &policy, 76.0),
+            ode::objective_noise_floor(&ode_model, policy.generic_ode_solver.tolerances, 76.0),
+            "the solver floor is far above rounding and must win"
+        );
     }
 
     /// The objective noise floor follows the solver tolerance (issue #253): a floor pinned at the

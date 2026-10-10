@@ -7,12 +7,13 @@
 //! conditional mode. The oracle owns that mode: the production search only supplies a starting
 //! point, which the oracle then polishes with full Newton steps on the exact conditional
 //! gradient and Hessian until the mode gradient norm is at most [`ORACLE_MODE_GRADIENT_BOUND`],
-//! and it assembles the Laplace term itself. The production search alone is not enough (issue
-//! #273): it accepts a step only on an observed objective decrease, which cannot be decided once
-//! the predicted decrease reaches the objective's rounding error, so on this fixture it gives up
-//! with the mode gradient near `4e-7` at some points however tight `eta_tolerance` is, and the
-//! log-determinant term is first order in that mode error. Summing such subjects makes a second
-//! difference wrong by `error / h^2`.
+//! and it assembles the Laplace term itself. The production search alone was not enough (issue
+//! #273): it accepted a step only on an observed objective decrease, which cannot be decided
+//! once the predicted decrease reaches the objective's rounding error, so on this fixture it
+//! gave up with the mode gradient near `4e-7` at some points however tight `eta_tolerance` was,
+//! and the log-determinant term is first order in that mode error. Summing such subjects makes a
+//! second difference wrong by `error / h^2`. The search has a rounding floor since that issue;
+//! the oracle keeps its own modes so that it never leans on the search it checks.
 
 use std::fs;
 

@@ -242,15 +242,16 @@ order in the mode error (the conditional term is second order, which is why the 
 far less), so this grid's Hessian error at `h = 1e-4` went from `3.3e-5` to `0.98` with the closure
 unchanged; a build at `0e9ca46e` and at its parent reproduces both numbers. The regression sat in
 the committed report from 2026-09-14 on, under a hand-typed table that still showed the old values.
-Tightening the oracle's `eta_tolerance` does not repair it: on this fixture the production search
-(`DampedNewton` and `TrustRegion` alike) exits unconverged with the mode gradient near `4e-7` at some
-perturbed points at every tolerance tried from `1e-9` to `1e-14`. Both accept a step only on an
+Tightening the oracle's `eta_tolerance` did not repair it: on this fixture the production search
+(`DampedNewton` and `TrustRegion` alike) exited unconverged with the mode gradient near `4e-7` at some
+perturbed points at every tolerance tried from `1e-9` to `1e-14`. Both accepted a step only on an
 observed objective decrease, and that test cannot be decided once the predicted decrease reaches the
 objective's rounding error: at one stalled point the Newton step's predicted decrease was `1.1e-15`
 against one ulp of the objective at `6.9e-16`, while that same step, taken unchecked, moves the mode
 gradient from `3.6e-7` to `7e-14`. One such subject in a four-point stencil is an `error / h^2`
-outlier (measured: `4.6` at `h = 1e-5`). At the default `eta_tolerance = 1e-5` those points count as
-converged, so this is a limit on how tightly a mode can be requested, not a wrong default result.
+outlier (measured: `4.6` at `h = 1e-5`). The same issue then gave the production searches a rounding
+floor, so they now reach a tight tolerance (`validation/conditional_mode_resolution/README.md`); the
+oracle keeps its own modes regardless, since an oracle should not lean on the search it checks.
 The oracle therefore
 polishes each mode itself and refuses a point whose mode gradient norm exceeds `1e-12`, the tables
 are generated, and both examples exit non-zero when the best step of the grid exceeds the bounds

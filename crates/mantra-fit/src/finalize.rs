@@ -241,12 +241,25 @@ pub(crate) fn boundary_diagnostics(
     }
     let noise_floor = population_evaluation.noise_floor_subjects();
     if noise_floor > 0 {
+        // Off `generic_ode` the only resolution a mode search can stop at is the rounding error
+        // of the objective, and it is reached above `eta_tolerance` only where the conditional
+        // curvature is enormous, so this keeps the warning an unconverged mode used to carry
+        // there (issue #273).
+        let resolution = if matches!(model.kernel, mantra_model::CompiledComponent::GenericOde(_)) {
+            "(generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the \
+             mode is as precise as the objective allows and is reported as converged"
+        } else {
+            "(its rounding error) with the gradient norm still above eta_tolerance; the mode is \
+             as precise as the arithmetic allows and is reported as converged, but eta_tolerance \
+             is below what the gradient resolves there, which takes a near-singular conditional \
+             curvature: Omega, residual, and their uncertainty may reflect a degenerate region \
+             rather than a stable optimum"
+        };
         diagnostics.push(format!(
-            "{} of {} subjects' conditional mode stopped at the objective's numerical resolution \
-             (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the \
-             mode is as precise as the objective allows and is reported as converged",
+            "{} of {} subjects' conditional mode stopped at the objective's numerical resolution {}",
             noise_floor,
-            population_evaluation.subjects.len()
+            population_evaluation.subjects.len(),
+            resolution
         ));
     }
     if !population_evaluation.failures.is_empty() {

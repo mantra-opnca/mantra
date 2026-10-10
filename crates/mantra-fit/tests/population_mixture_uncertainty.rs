@@ -165,6 +165,14 @@ fn expected_block_product_information_supports_a_fitted_population_mixture() {
 /// should agree in order of magnitude — a gross disagreement (a fixed-effect SE off by a factor of
 /// 10, say) would be strong evidence one of the two new/changed code paths has a scaling or wiring
 /// bug, since both are supposed to approximate the same information.
+///
+/// The two reports are computed at `eta_tolerance = 1e-9`, not the default. This fixture's data
+/// are noise-free, so the fit ends unconverged at a near-singular Omega (smallest eigenvalue near
+/// `1e-12`; both reports are `qualified = false`), and there the observed Hessian is so
+/// ill-conditioned that conditional modes agreeing to `1e-9` move its standard errors threefold:
+/// at the default tolerance `CL_SLOW`'s is `0.0071` on one build and `0.0215` on the one before
+/// it, while every tolerance from `1e-7` down gives `0.0215` on both (issue #273). A comparison of
+/// estimators should not hang on which side of that a mode search happens to stop.
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn expected_block_product_and_observed_laplace_hessian_agree_in_order_of_magnitude() {
@@ -180,11 +188,15 @@ fn expected_block_product_and_observed_laplace_hessian_agree_in_order_of_magnitu
     let fit_result = fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config)
         .expect("the fit runs");
 
+    let tight_modes = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        ..RuntimePolicy::default()
+    };
     let observed_report = estimate_parameter_uncertainty(
         &package,
         &fit_result,
         &population,
-        &policy,
+        &tight_modes,
         &ParameterUncertaintyRequest::default(),
     )
     .expect("ObservedLaplaceHessian succeeds");
@@ -192,7 +204,7 @@ fn expected_block_product_and_observed_laplace_hessian_agree_in_order_of_magnitu
         &package,
         &fit_result,
         &population,
-        &policy,
+        &tight_modes,
         &ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
             ..ParameterUncertaintyRequest::default()
