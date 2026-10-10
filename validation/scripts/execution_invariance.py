@@ -222,60 +222,37 @@ VOLATILE = [
 # Each is applied to the parsed outputs of both builds, so the comparison still demands that every
 # value the two formats share is identical; only the declared difference is forgiven. An entry
 # is dead weight once the gate's baseline is past the commit that made the change.
-EXECUTION = {"numerical_mode": "strict", "reduction": "ordered_left_fold"}
-
-
-# What is declared to differ. First, what the wire changes leave different after `migrate_wire`:
-# content hashes of documents whose bytes changed. Then, cases whose behaviour an issue changed
-# on purpose. pattern -> why. Passed to the gate as expected differences, so a case listed here
-# that stops differing fails the gate too.
-DECLARED_DIFFERENCES = {
-    "explore/*": "`lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, "
-                 "which no longer carries `deterministic`",
-    "recipe/fit/run-bundle.golden_bundle": "the bundle manifest records the size and hash of the "
-                                           "runtime policy and of the two reports that embed it",
-    # Issue #270: a line-search fit whose derivatives fail at a point its search accepted keeps
-    # the step and ends there. Both cases meet that failure (the Monte Carlo metric of a mixture
-    # with fitted weights has no subject left to average).
-    "mixture/fisher/fit-weights-predictor": "issue #270, a metric that cannot be computed at a "
-                                            "point the line search accepted: the fit used to "
-                                            "return that as its error and is now a fit that is "
-                                            "not converged and says why",
-    "mixture/rbfgs/fit-weights-predictor": "issue #270, the same failure: the fit already ended "
-                                           "at the accepted point, and its report now carries "
-                                           "the line that says why",
-    # Issue #271: every fit audits its Laplace blocks at the point it reports. The checked-in
-    # three-subject occasion fixture ends with `subject-2`'s conditional Hessian nearly singular
-    # against its prior (smallest prior-whitened eigenvalue 0.0009 to 0.08 over these cases), so
-    # its fits carry the finding, in the result and as a boundary diagnostic, and their
-    # uncertainty reports are unqualified for it. No other fit case has a block under the default
-    # threshold: `just consolidation-invariance a38277e3` (the commit before the audit) leaves
-    # 245 of 255 cases byte-identical, these, the same fixture's CLI case and the four help
-    # texts of the fit commands (cases this gate does not run) being the rest.
-    "stopping/occasion/*": "issue #271, the fit names `subject-2` in its conditional-Hessian audit",
-    "uncertainty/occasion/*": "issue #271, the report is unqualified for the fit's "
-                              "conditional-Hessian finding",
-}
+#
+# The baseline is `BASELINE` below. It was 503bc80b until issues #275 and #277, by which time 168
+# of 349 cases differed from it:
+#   - 146 because of those two issues: CWRES without its ridge in every fit and diagnostics case
+#     (a relative 1.3e-8 at most), the content hashes of the golden run bundle that follow from
+#     it, and the smallest metric eigenvalue of the two curvature reports (last bits);
+#   - 11 that changed after the gate last passed (at issue #271) and were never declared. The
+#     commits in between are issue #273's, whose rounding floor for the conditional-mode search
+#     changes where a fit stops: eight `mixture/*` fits, `recipe/fit/initial_state.
+#     population_fit_no_reset`, and `recipe/fit/multi_endpoint.fit` with its uncertainty report
+#     (two of these are also among the 146);
+#   - the rest declared under issues #17, #270 and #271.
+# A gate that expects half its cases to differ tests little, so the baseline moved to the commit
+# that closed #275 and #277 and both lists below start empty. Move it again, the same way, when
+# declared differences have accumulated.
+BASELINE = "ea488bcdd845743fa0c91192d64c4625b28cb6ad"
 
 
 def migrate_wire(value):
-    """Issue #17, stage 1: `deterministic` (a flag nothing branched on) left `RuntimePolicy`; in
-    report and simulation provenance it became `execution`, and the simulation `scheduler` label
-    went with it."""
+    """No wire change is declared against the current baseline. A commit that renames or removes
+    a field of a report adds the rule here, applied to both builds' parsed outputs."""
     if isinstance(value, list):
         return [migrate_wire(item) for item in value]
     if not isinstance(value, dict):
         return value
-    # Issue #271: `mantra laplace-adequacy` gained a field per subject. Dropped from the new
-    # build's report, so every number the two reports share must still be identical.
-    if "smallest_prior_whitened_eigenvalue" in value and "predicted_log_marginal_gain" in value:
-        value = {k: v for k, v in value.items() if k != "smallest_prior_whitened_eigenvalue"}
-    if "deterministic" in value and "eta_tolerance" in value:
-        value = {k: v for k, v in value.items() if k != "deterministic"}
-    elif "deterministic" in value and ("rng_algorithm" in value or "engine" in value):
-        value = {("execution" if k == "deterministic" else k): (EXECUTION if k == "deterministic" else v)
-                 for k, v in value.items() if k != "scheduler"}
     return {key: migrate_wire(item) for key, item in value.items()}
+
+
+# Cases whose behaviour an issue changed on purpose since the baseline. pattern -> why. Passed to
+# the gate as expected differences, so a case listed here that stops differing fails the gate too.
+DECLARED_DIFFERENCES = {}
 
 
 def canonical_text(text):

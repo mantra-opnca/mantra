@@ -42,21 +42,22 @@ is not part of what is compared. The cases are
 A gate that cannot fail measures nothing, so `--control` rebuilds the baseline with one deliberate
 reassociation and requires the gate to notice.
 
+The baseline revision is recorded as `BASELINE` in `validation/scripts/execution_invariance.py`. A
+commit that changes results on purpose declares the cases it alters there, and the baseline is
+moved forward once those have accumulated, since a gate that expects many of its cases to differ
+tests little. It moved from `503bc80b` to `ea488bcd` at issues #275 and #277, when 168 of the 349
+cases differed from the old one: 146 because of those two issues (CWRES in every fit and
+diagnostics case, two curvature reports), 11 that had changed after the gate last passed and were
+never declared (issue #273's rounding floor for the conditional-mode search: eight mixture fits,
+one initial-state fit, and the multi-endpoint fit with its uncertainty report), and the declared
+differences of issues #17, #270 and #271. Moving it means committing first, running
+`just execution-invariance <that commit> --control`, and refreshing the control patch if it no
+longer applies to the baseline's source.
+
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `a38277e303`: **335 of 349 cases identical**; 14 differ as declared.
+Baseline `ea488bcdd8` against a dirty working tree on `ea488bcdd8`: **349 of 349 cases identical**.
 
-Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
-
-| Cases | Differ | Why |
-|---|---:|---|
-| `explore/*` | 6 | `lineage.runtime_policy_sha256` is the hash of the serialized runtime policy, which no longer carries `deterministic` |
-| `recipe/fit/run-bundle.golden_bundle` | 1 | the bundle manifest records the size and hash of the runtime policy and of the two reports that embed it |
-| `mixture/fisher/fit-weights-predictor` | 1 | issue #270, a metric that cannot be computed at a point the line search accepted: the fit used to return that as its error and is now a fit that is not converged and says why |
-| `mixture/rbfgs/fit-weights-predictor` | 1 | issue #270, the same failure: the fit already ended at the accepted point, and its report now carries the line that says why |
-| `stopping/occasion/*` | 3 | issue #271, the fit names `subject-2` in its conditional-Hessian audit |
-| `uncertainty/occasion/*` | 2 | issue #271, the report is unqualified for the fit's conditional-Hessian finding |
-
-Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
+Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `ea488bcdd8`): **156 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
 | Case group | Cases | Differ under the control |
 |---|---:|---:|
@@ -66,7 +67,7 @@ Reassociation control (`validation/execution/reassociation_control.patch`, the p
 | `canonicalize` | 8 | 6 |
 | `classify` | 1 | 0 |
 | `decode` | 1 | 0 |
-| `design` | 4 | 0 |
+| `design` | 6 | 0 |
 | `design-sampling` | 2 | 0 |
 | `explore` | 6 | 6 |
 | `failures` | 29 | 0 |
@@ -79,7 +80,7 @@ Reassociation control (`validation/execution/reassociation_control.patch`, the p
 | `identifiability` | 4 | 0 |
 | `iov-lumped` | 8 | 0 |
 | `metrics` | 2 | 0 |
-| `mixture` | 25 | 21 |
+| `mixture` | 25 | 22 |
 | `occasion` | 5 | 0 |
 | `outputs` | 2 | 0 |
 | `predictor` | 16 | 14 |
@@ -97,6 +98,7 @@ Reassociation control (`validation/execution/reassociation_control.patch`, the p
 | `recipe/uncertainty` | 5 | 1 |
 | `recipe/verify-bundle` | 1 | 0 |
 | `rejected-occasion` | 8 | 0 |
+| `sir` | 2 | 2 |
 | `stopping` | 56 | 33 |
 | `uncertainty/eta-only` | 3 | 2 |
 | `uncertainty/group` | 2 | 0 |

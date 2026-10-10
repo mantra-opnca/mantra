@@ -1,13 +1,11 @@
-diff --git a/crates/mantra-engine/src/lib.rs b/crates/mantra-engine/src/lib.rs
-index 3199fedf..66acf5d8 100644
 --- a/crates/mantra-engine/src/lib.rs
 +++ b/crates/mantra-engine/src/lib.rs
-@@ -9115,7 +9115,7 @@ pub fn evaluate_population_with_predicted_seed(
+@@ -8743,7 +8743,7 @@
  
-         let mut objective = 0.0;
+         let mut objective = mantra_exec::reduce::Accumulator::scalar(policy.execution.reduction());
          let mut unconverged = 0;
 -        for value in &subjects {
 +        for value in subjects.iter().rev() {
-             objective += value.laplace_nll;
+             objective.add(&value.laplace_nll);
              if !value.converged {
                  unconverged += 1;

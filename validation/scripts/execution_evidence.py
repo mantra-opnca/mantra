@@ -135,11 +135,9 @@ def invariance_block(report):
         reasons = report.get("declared_differences", {})
         lines += [
             "",
-            "Before comparison both builds' outputs are parsed and the declared wire change is "
-            "applied to them (`migrate_wire`: `deterministic` left the runtime policy and became "
-            "`execution` in report and simulation provenance), so every value the two formats "
-            "share must still be identical. What remains different is content hashes of documents "
-            "whose bytes changed:",
+            "Before comparison both builds' outputs are parsed and any declared wire change is "
+            "applied to them (`migrate_wire`), so every value the two formats share must still be "
+            "identical. What is declared to differ:",
             "",
             table(["Cases", "Differ", "Why"], ["---", "---:", "---"],
                   [[f"`{pattern}`",
