@@ -6,9 +6,9 @@
 | Fit | Lower class-typical CL | Higher class-typical CL | Separation |
 |---|---|---|---|
 | Truth | 2.00 | 8.00 | 6.00 |
-| Rtr (from exact shared midpoint) | 2.006 | 8.053 | 6.047 |
+| Rtr (from exact shared midpoint) | 2.007 | 8.051 | 6.044 |
 | Lbfgs (from a slightly perturbed start) | 2.026 | 8.001 | 5.975 |
-| Naive single-class control | 4.873 (shared) | — | stays near the population average, not either class |
+| Naive single-class control | 4.466 (shared) | — | stays near the population average, not either class |
 
 `MixtureWeights::Fit` recovers `w_slow = 0.300` from a misspecified 0.5 starting guess, against a true split of 0.3/0.7.
 

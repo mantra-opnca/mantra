@@ -228,7 +228,7 @@ Individual parameters (the null directions let a volume and its clearances drift
 | +1.00 | `rtr` | False | 100 | 80 | 6498.4146 | 0.497 | 2.85e+19 |
 | +1.00 | `joint-simultaneous` | True | 153 | 14 | 104.6665 | 0.104 | 1.97e-06 |
 | -1.00 | `rtr` | True | 46 | 17 | 104.6662 | 0.936 | 1.18e-11 |
-| -1.00 | `joint-simultaneous` | True | 156 | 15 | 104.6662 | 0.0227 | 4.84e-07 |
+| -1.00 | `joint-simultaneous` | True | 141 | 14 | 104.6664 | 0.0345 | 1.16e-06 |
 
 All eight optimizers are exercised on a smaller identifiable two-endpoint model by `cargo test -p mantra-fit --test multi_endpoint` (each improves the objective and moves both endpoints' error scales toward their truth; RTR recovers every parameter within 25%).
 <!-- stage2:end -->

@@ -11,8 +11,8 @@
       "se": 0.19792719733321323,
       "z": 0.2558529489157557,
       "relative_error": 0.012660064277083327,
-      "control_estimate": 4.919411880101417,
-      "control_z": 4.645202339492404
+      "control_estimate": 4.919411880101241,
+      "control_z": 4.645202339491515
     },
     {
       "parameter": "V",
@@ -21,8 +21,8 @@
       "se": 1.0823652097992769,
       "z": 1.131524833621753,
       "relative_error": 0.06123615569680503,
-      "control_estimate": 16.90715672786576,
-      "control_z": -2.8574858505548257
+      "control_estimate": 16.907156727864553,
+      "control_z": -2.8574858505559417
     },
     {
       "parameter": "A0",
@@ -31,8 +31,8 @@
       "se": 3.4971319099826648,
       "z": -0.49962748234389354,
       "relative_error": -0.02912105352681884,
-      "control_estimate": 48.99028401181612,
-      "control_z": -3.148212956095915
+      "control_estimate": 48.99028401181403,
+      "control_z": -3.148212956096512
     },
     {
       "parameter": "SIGMA_ADD",
@@ -41,8 +41,8 @@
       "se": 0.015161801124283227,
       "z": 0.07997875505818437,
       "relative_error": 0.024252439567199052,
-      "control_estimate": 0.028396835266299453,
-      "control_z": -1.4248415842297786
+      "control_estimate": 0.028396835265944703,
+      "control_z": -1.424841584253176
     },
     {
       "parameter": "SIGMA_PROP",
@@ -51,8 +51,8 @@
       "se": 0.005959727438248696,
       "z": -0.5202282420266684,
       "relative_error": -0.051673642135970324,
-      "control_estimate": 0.3732032943378184,
-      "control_z": 52.55329167030753
+      "control_estimate": 0.373203294338203,
+      "control_z": 52.55329167037206
     }
   ],
   "omega_diagonal": [
@@ -78,8 +78,8 @@
   "control": {
     "description": "same model, same cohort, reset records removed",
     "converged": false,
-    "iterations": 48,
-    "objective": 267.6694107614039,
-    "delta_objective": 309.24197044786416
+    "iterations": 45,
+    "objective": 267.6694107078792,
+    "delta_objective": 309.24197039433943
   }
 }

@@ -84,10 +84,10 @@
       "converged": 9,
       "fits": 9,
       "max_final_gradient_norm": 1.2245327049137257e-6,
-      "median": 0.14693882213630044,
+      "median": 0.14693882213733267,
       "parameter": "SIGMA_PROP",
       "q25": 0.1459865634344992,
-      "q75": 0.15149223755930716,
+      "q75": 0.15149223755930713,
       "scenario": "sample_size_scaled (event-declared n, proportional error)",
       "start": 0.3,
       "truth": 0.15

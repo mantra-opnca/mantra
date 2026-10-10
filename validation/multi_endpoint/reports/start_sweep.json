@@ -81,16 +81,16 @@
       "max_iterations": 100,
       "status": "ok",
       "converged": true,
-      "objective": 104.66615096050909,
+      "objective": 104.66615096050889,
       "iterations": 37,
       "rejected_steps": 9,
       "rate_over_truth": {
-        "k_dist_p": 0.00542077704592962,
-        "k_redist_p": 1.3642755335022928e-07,
-        "k_el_p": 2.3329689382538703,
-        "k_hep": 1.035984974802077
+        "k_dist_p": 0.005420777045461028,
+        "k_redist_p": 1.3642755268742568e-07,
+        "k_el_p": 2.3329689382541634,
+        "k_hep": 1.0359849748020993
       },
-      "omega": 3.283124176833288e-14
+      "omega": 3.28294048700053e-14
     },
     {
       "start_exponent": 0.75,
@@ -153,16 +153,16 @@
       "max_iterations": 100,
       "status": "ok",
       "converged": true,
-      "objective": 104.66615095905446,
+      "objective": 104.66615095905415,
       "iterations": 46,
       "rejected_steps": 17,
       "rate_over_truth": {
-        "k_dist_p": 0.9357528067250176,
-        "k_redist_p": 1.360796800687371e-18,
-        "k_el_p": 0.007138862921671049,
-        "k_hep": 1.0359849748416394
+        "k_dist_p": 0.9357493875016367,
+        "k_redist_p": 1.360841388835488e-18,
+        "k_el_p": 0.007147410892393888,
+        "k_hep": 1.0359849748448755
       },
-      "omega": 1.1779710787396084e-11
+      "omega": 1.1779899226461272e-11
     },
     {
       "start_exponent": -1.0,
@@ -171,16 +171,16 @@
       "max_iterations": 300,
       "status": "ok",
       "converged": true,
-      "objective": 104.66624467528752,
-      "iterations": 156,
-      "rejected_steps": 15,
+      "objective": 104.66637214682883,
+      "iterations": 141,
+      "rejected_steps": 14,
       "rate_over_truth": {
-        "k_dist_p": 0.022728883232152598,
-        "k_redist_p": 0.0009177616089711574,
-        "k_el_p": 2.289773851056169,
-        "k_hep": 1.035982920939889
+        "k_dist_p": 0.03445588975084655,
+        "k_redist_p": 0.0014443639514122868,
+        "k_el_p": 2.2605007578020797,
+        "k_hep": 1.035981877325746
       },
-      "omega": 4.836100202759482e-07
+      "omega": 1.161346227989868e-06
     }
   ]
 }
