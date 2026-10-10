@@ -17,8 +17,11 @@ check:
 # in a debug build and are `#[ignore = "heavy: run with just check-heavy"]` so `check` stays a fast gate.
 # Release build; run it before closing anything that touches mantra-fit's population-mixture, group/period
 # chain, likelihood-library, MBMA or TTE code paths.
+# Only the targets that can hold a test are built (library and binary unit tests, `tests/`). Without
+# the target flags `cargo test` also builds all 155 examples in release, none of which has a test:
+# about an hour of a cold build on this machine, measured at issue #275.
 check-heavy:
-    cargo test --workspace --release -- --ignored
+    cargo test --workspace --release --lib --bins --tests -- --ignored
 
 # Issue #231: every fit path (all eight optimizers, the occasion/group fitters, the uncertainty reports and
 # the fit commands' CLI surface) at `baseline` against the working tree, byte for byte. Builds the baseline
