@@ -51,30 +51,35 @@ sensitivity correction. Their elementwise sum is the exact adjoint gradient.
 
 ## 2. Machine-readable evidence and reproduction
 
-![Four-panel evidence: runtime, numerical equivalence, unrolled-Newton convergence, and the information-geometric STOP diagnostic](assets/adjoint-laplace-evidence.png)
-
 The primary artifact is
-[`reports/analytical_benchmark.json`](reports/analytical_benchmark.json). It is regenerated, along
-with PNG and SVG figures, by `just validation`, or directly with:
+[`reports/analytical_benchmark.json`](reports/analytical_benchmark.json), the full tier of this
+benchmark: ten repeats, regenerated on demand, with the PNG and SVG figures and the table below, by
 
 ```sh
-cargo run --release -p mantra-information --example adjoint_laplace_benchmark \
-  > validation/adjoint_laplace/reports/analytical_benchmark.json
-python3 validation/scripts/plot_adjoint_laplace.py .
+just adjoint-laplace-benchmark-full
 ```
 
+`just validation` runs a two-repeat smoke slice of the same benchmark into
+[`README.smoke.md`](README.smoke.md), `reports/analytical_benchmark_smoke.json` and
+`assets/adjoint-laplace-evidence-smoke.*`, and never rewrites the full tier's files.
+
 The fixture is the checked-in one-compartment oral model with two subjects. Its joint AD
-dimension is eight. Timings are the mean of ten release-mode population evaluations on the
-machine that generated the artifact; they are fixture evidence, not a universal performance
-claim.
+dimension is eight. Timings are fixture evidence from the machine that generated the artifact, not
+a universal performance claim.
+
+<!-- benchmark:start -->
+![Four-panel evidence: runtime, numerical equivalence, unrolled-Newton convergence, and the information-geometric STOP diagnostic](assets/adjoint-laplace-evidence.png)
+
+Timings are the mean of 10 release-mode population evaluations (`full` tier).
 
 | Quantity | Full IFT gradient + Hessian | Implicit-adjoint gradient | Comparison |
 |---|---:|---:|---:|
-| Mean population evaluation | 156 ms | 18 ms | approximately 9x faster |
+| Mean population evaluation | 1.84 ms | 0.374 ms | 4.9x faster |
 | Highest required order | 4 | 3 | fourth-order tensor avoided |
 | Canonical highest-order scalars at joint dimension 8 | 120 third + 330 fourth | 120 third | 3.75x ratio |
-| Maximum absolute gradient difference | — | — | `6.66e-16` |
-| Maximum adjoint-solve relative residual | — | `1.15e-16` | near machine precision |
+| Maximum absolute gradient difference | — | — | `1.33e-15` |
+| Maximum adjoint-solve relative residual | — | `1.81e-16` | near machine precision |
+<!-- benchmark:end -->
 
 For a symmetric order-`k` derivative tensor in `n` variables, canonical storage is
 `binomial(n+k-1, k)`. The reported 3.75 ratio therefore describes highest-order scalar storage,
@@ -445,3 +450,5 @@ the full fourth-order IFT closure. Every
 result retains the objective, chart, random-effect treatment, observation model, censoring,
 missingness, and failure provenance. Neither backend changes model grammar execution or claims
 NONMEM/FOCEI compatibility.
+
+<!-- evidence-tier: full -->

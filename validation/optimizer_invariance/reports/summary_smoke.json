@@ -1,0 +1,76 @@
+{
+ "mode": "smoke",
+ "gates": [
+  {
+   "gate": "analytical oracle: laws, adversarial detection, slopes",
+   "passed": true,
+   "detail": "6 chart pairs, tol 1e-10; slope 2.0\u00b10.15"
+  },
+  {
+   "gate": "production fixed point (undamped, declared-commuting)",
+   "passed": true,
+   "detail": "14 pair\u00d7metric rows, worst mapped-direction error 6.0e-13 (tol 1e-07)"
+  },
+  {
+   "gate": "matched scientific start points",
+   "passed": true,
+   "detail": "max 0.0e+00"
+  },
+  {
+   "gate": "false-invariance controls detect on nonconstant-Jacobian pairs",
+   "passed": true,
+   "detail": "omit-Jacobian min 9.6e-02, Euclidean min 7.1e-01"
+  },
+  {
+   "gate": "non-commuting policy is labelled and its loss is measured",
+   "passed": true,
+   "detail": "omega_swap_q2/natural_gradient: 1.3e-01"
+  },
+  {
+   "gate": "tensorially transformed regularizer preserves the direction",
+   "passed": true,
+   "detail": "worst 2.5e-15 over 60 rows"
+  },
+  {
+   "gate": "default RTR endpoints agree on the natural scale",
+   "passed": true,
+   "detail": "units 4.7e-15; log_authored 4.4e-15; raw_vs_log 9.8e-07; logit_bounded 1.3e-14; omega_swap_q2 1.7e-07"
+  },
+  {
+   "gate": "unit-paired RTR objective agrees after the density constant",
+   "passed": true,
+   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 9.2e-14"
+  },
+  {
+   "gate": "bitwise invariance across thread counts (1 vs 4)",
+   "passed": true,
+   "detail": "10 models, fixed point + default-RTR fit"
+  },
+  {
+   "gate": "production fixed-step sweep: first-order agreement, O(\u03b1\u00b2) remainder (declared-commuting)",
+   "passed": true,
+   "detail": "5 non-coincident pair\u00d7metric sweeps, slopes 2.00, 2.00, 2.00, 2.01, 2.01 (target 2.0\u00b10.15, fitted on k\u22654)"
+  },
+  {
+   "gate": "production sweep: non-commuting policy loses first-order agreement (labelled, measured)",
+   "passed": true,
+   "detail": "omega_swap_q2/natural_gradient: slope 1.02"
+  },
+  {
+   "gate": "evaluation counts reported for every fit and bitwise thread-invariant",
+   "passed": true,
+   "detail": "25 pair-fits carry objective/trial/gradient/metric counts; the bitwise thread comparison covers the counts (they are part of the fit trace)"
+  },
+  {
+   "gate": "RTR assembler ridge escalation is reported, not hidden",
+   "passed": true,
+   "detail": "0 of 30 pair\u00d7ridge rows escalated"
+  },
+  {
+   "gate": "failures stay in the denominator",
+   "passed": true,
+   "detail": "0 failed of 25 fits reported, none dropped"
+  }
+ ],
+ "passed": true
+}

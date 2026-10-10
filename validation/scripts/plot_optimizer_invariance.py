@@ -9,13 +9,17 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import dashboard_style as ds  # noqa: E402
+import evidence_tier  # noqa: E402
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+if len(sys.argv) != 3 or sys.argv[2] not in evidence_tier.MODES:
+    sys.exit("usage: plot_optimizer_invariance.py ROOT smoke|full")
+ROOT = Path(sys.argv[1]).resolve()
+MODE = sys.argv[2]
 OUT = ROOT / "validation" / "optimizer_invariance"
 R = OUT / "reports"
 oracle = json.loads((R / "analytical_oracle.json").read_text())
 fp = json.loads((R / "production_fixed_point.json").read_text())
-fits = json.loads((R / "production_fits.json").read_text())
+fits = json.loads(evidence_tier.report_path(R, "production_fits", MODE).read_text())
 sweep = json.loads((R / "production_step_sweep.json").read_text())
 
 ds.use()
@@ -113,5 +117,6 @@ a.legend(fontsize=7)
 
 fig.tight_layout()
 (OUT / "assets").mkdir(exist_ok=True)
-fig.savefig(OUT / "assets" / "optimizer_invariance.png", dpi=130)
-print("wrote", OUT / "assets" / "optimizer_invariance.png")
+figure = evidence_tier.asset_path(OUT / "assets", "optimizer_invariance", "png", MODE)
+fig.savefig(figure, dpi=130)
+print("wrote", figure)

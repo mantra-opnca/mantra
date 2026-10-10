@@ -8,6 +8,11 @@ Two figures:
   2. Exact-vs-finite-difference fit trajectory: a one-time migration record (see
      `reports/exact_vs_fd_fit_trajectory.json`'s own `note` field for why this one is not
      regenerated from the current tree).
+
+It also renders the two population closure step-size tables in README.md from the **full**
+reports (`population_{conditional,laplace}_nll_closure_step_size_grid.json`, written on demand by
+`just closure-step-size-grids-full`). `just validation` only writes the `_smoke` siblings of those
+reports, so re-rendering here is a no-op until the full grids are rerun (issue #273).
 """
 
 import json
@@ -16,6 +21,9 @@ import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import evidence_tier  # noqa: E402
 
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DERIV_DIR = ROOT / "validation" / "derivatives"
@@ -114,5 +122,51 @@ ax2_inset.annotate(
 fig2.savefig(ASSETS_DIR / "exact-vs-fd-convergence.png", dpi=200, bbox_inches="tight", facecolor=fig2.get_facecolor())
 fig2.savefig(ASSETS_DIR / "exact-vs-fd-convergence.svg", bbox_inches="tight", facecolor=fig2.get_facecolor())
 plt.close(fig2)
+
+
+# ---------------------------------------------------------------------------
+# 3. Population closure step-size tables (README, from the full reports)
+# ---------------------------------------------------------------------------
+def closure_grid_block(stem):
+    report = json.loads(evidence_tier.report_path(REPORTS_DIR, stem, "full").read_text())
+    if report["mode"] != "full":
+        sys.exit(f"{stem}.json says mode {report['mode']!r}; the README table needs the full grid")
+    closure, oracle, gate = report["closure"], report["oracle"], report["gate"]
+    lines = [
+        f"Closure evaluated at `eta_tolerance = {closure['eta_tolerance']:.0e}` (worst mode gradient norm "
+        f"`{closure['worst_mode_gradient_norm']:.1e}`); oracle modes polished to a gradient norm of at most "
+        f"`{oracle['mode_gradient_bound']:.0e}` (worst accepted `{oracle['worst_mode_gradient_norm']:.1e}` over "
+        f"{oracle['subject_evaluations']} subject evaluations). The last two columns are the same closure at the "
+        f"production default `eta_tolerance = {closure['default_eta_tolerance']:.0e}` against the same oracle.",
+        "",
+        "| step | gradient max abs error | Hessian max abs error | gradient, default tolerance | Hessian, default tolerance |",
+        "|---:|---:|---:|---:|---:|",
+    ]
+    for row in report["rows"]:
+        lines.append(
+            f"| {row['step']:.0e} | {row['gradient_max_abs_error']:.3e} | {row['hessian_max_abs_error']:.3e} | "
+            f"{row['default_eta_tolerance_gradient_max_abs_error']:.3e} | "
+            f"{row['default_eta_tolerance_hessian_max_abs_error']:.3e} |"
+        )
+    lines += [
+        "",
+        f"Gate (declared in the example, enforced by its exit status): best-step gradient error "
+        f"`{gate['best_step_gradient_max_abs_error']:.1e}` against a bound of `{gate['gradient_bound']:.0e}`, "
+        f"best-step Hessian error `{gate['best_step_hessian_max_abs_error']:.1e}` against "
+        f"`{gate['hessian_bound']:.0e}`: **{'passed' if gate['passed'] else 'FAILED'}**.",
+    ]
+    return "\n".join(lines)
+
+
+evidence_tier.splice_readme_blocks(
+    DERIV_DIR,
+    "full",
+    {
+        "conditional-closure-grid": closure_grid_block("population_conditional_nll_closure_step_size_grid"),
+        "laplace-closure-grid": closure_grid_block("population_laplace_nll_closure_step_size_grid"),
+    },
+    title="",
+    full_recipe="closure-step-size-grids-full",
+)
 
 print(f"Generated derivative validation diagnostics in {ASSETS_DIR}")

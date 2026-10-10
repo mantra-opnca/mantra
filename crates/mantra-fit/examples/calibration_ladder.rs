@@ -62,10 +62,11 @@ use calibration_ladder_support::{
 /// Issue #21 round 2, step 5 prep sweeps these across Tier 2 to check whether any is masking or
 /// causing part of Tier 2's convergence-budget gap (§6/§8/§10).
 ///
-/// `--dataset-label` (default `""`, issue #21 round 6) suffixes the exported
-/// `reports/datasets/<tier>.csv` filename to `reports/datasets/<tier>_{label}.csv` — pass a
-/// distinct label (e.g. `smoke`) whenever running at a replicate count other than the canonical
-/// full-scale one, so this run's exported dataset never silently overwrites another run's.
+/// `--dataset-label` (issue #21 round 6) names the exported dataset files: `full` writes the
+/// canonical `reports/datasets/<tier>.csv` every comparator reads, any other label writes
+/// `reports/datasets/<tier>_{label}.csv`. The default is `smoke`, matching the default replicate
+/// count, so only a run that says `--dataset-label full` can replace the full-scale export (issue
+/// #273: with the old default of an unmarked name, a bare 20-replicate run overwrote it).
 ///
 /// Step control (`--joint-step-control`) defaults to `TrustRegion`, not step 3's
 /// Levenberg-Marquardt: on this ladder's own Tier 2 (smoke scale, seed 20260910),
@@ -161,7 +162,7 @@ fn parse_args() -> (
     let mut eta_initialization = EtaInitialization::ConditionalModes;
     let mut trust_region_metric = TrustRegionMetric::BlockJacobi;
     let mut per_subject_safeguard = PerSubjectSafeguard::Disabled;
-    let mut dataset_label = String::new();
+    let mut dataset_label = String::from("smoke");
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -295,9 +296,10 @@ fn parse_args() -> (
             // `--replicates` — so a smoke-scale run (20 replicates) silently overwrites the
             // full-scale run's (500 replicates) exported dataset, and vice versa, even though
             // `audit_calibration_optimum_tier0.py` and this README hardcode that path expecting
-            // the full-scale content. Default "" reproduces the full-scale path byte-for-byte
-            // (`reports/datasets/<tier>.csv`); a non-empty label appends `_{label}` to the
-            // filename (`reports/datasets/<tier>_{label}.csv`) instead of overwriting it.
+            // the full-scale content. `full` is the full-scale path byte-for-byte
+            // (`reports/datasets/<tier>.csv`); any other label, the default `smoke` included,
+            // appends `_{label}` to the filename (`reports/datasets/<tier>_{label}.csv`) instead
+            // of overwriting it.
             "--dataset-label" => {
                 dataset_label = args[i + 1].clone();
                 i += 2;
@@ -479,11 +481,11 @@ fn run_tier(
     // `simulate_population_stochastic` (here, a fixed per-tier string), which differs from what
     // `mantra simulate` would use (the model's real semantic hash) for the same seed/replicate
     // index — so a dataset re-simulated via the CLI is NOT the same dataset as this harness's,
-    // even at the same replicate index. The filename is suffixed by `dataset_label` (default ""
-    // for the full-scale path's byte-for-byte name, `smoke` for the smoke-scale justfile recipes)
-    // so a smoke-scale run never overwrites the full-scale run's export or vice versa (issue #21
-    // round 6 found this exact collision: a smoke run had silently clobbered the committed
-    // full-scale dataset every consumer of the un-suffixed path expects).
+    // even at the same replicate index. The filename is suffixed by `dataset_label` (`full`, which
+    // the full-scale justfile recipes pass, is the unsuffixed canonical name; the default `smoke`
+    // and any other label are suffixed) so a smoke-scale run never overwrites the full-scale run's
+    // export or vice versa (issue #21 round 6 found this exact collision: a smoke run had silently
+    // clobbered the committed full-scale dataset every consumer of the un-suffixed path expects).
     let datasets_dir = fixtures_dir
         .parent()
         .ok_or("fixtures_dir has no parent")?
@@ -499,7 +501,10 @@ fn run_tier(
             ));
         }
     }
-    let dataset_filename = if dataset_label.is_empty() {
+    if dataset_label.is_empty() {
+        return Err("--dataset-label must not be empty: pass `full` for the canonical name".into());
+    }
+    let dataset_filename = if dataset_label == "full" {
         format!("{}.csv", tier.name)
     } else {
         format!("{}_{}.csv", tier.name, dataset_label)

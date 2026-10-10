@@ -103,23 +103,34 @@ closure produces states this exclusion explicitly in its `random_effect_treatmen
 ### Step-size error grid
 
 `reports/population_conditional_nll_closure_step_size_grid.json` (regenerate with
-`cargo run --release -p mantra-information --example population_conditional_nll_closure_step_size_grid`,
-wired into `just validation`) compares the exact population-level gradient/Hessian against an
-independent oracle that re-optimizes every subject's conditional mode at each perturbed `theta`
-and sums `conditional_nll` (not `laplace_nll`), on `fixtures/one_compartment_oral.model.json`:
+`just closure-step-size-grids-full`; `just validation` runs a three-step smoke slice into
+`..._grid_smoke.json` and never rewrites the full report) compares the exact population-level
+gradient/Hessian against an independent oracle that re-optimizes every subject's conditional mode at
+each perturbed `theta` and sums `conditional_nll` (not `laplace_nll`), on
+`fixtures/one_compartment_oral.model.json`. The oracle owns its modes: the production search only
+supplies a starting point, which the oracle polishes with full Newton steps on the exact conditional
+gradient and Hessian (the Laplace grid below records why). The table is rendered from the full
+report by `validation/scripts/plot_derivative_diagnostics.py`:
 
-| step | gradient max abs error | Hessian max abs error |
-|---:|---:|---:|
-| 1e-2 | 2.299e-4 | 1.561e-3 |
-| 1e-3 | 2.245e-6 | 1.370e-5 |
-| 1e-4 | 7.707e-7 | 2.236e-6 |
-| 1e-5 | 7.706e-7 | 9.998e-6 |
-| 1e-6 | 7.704e-7 | 1.311e-3 |
+<!-- conditional-closure-grid:start -->
+Closure evaluated at `eta_tolerance = 1e-10` (worst mode gradient norm `1.3e-12`); oracle modes polished to a gradient norm of at most `1e-12` (worst accepted `1.0e-12` over 2430 subject evaluations). The last two columns are the same closure at the production default `eta_tolerance = 1e-05` against the same oracle.
 
-The same U-shape as the conditional-mode grid above: truncation error falls until floating-point
-rounding takes over (here around `1e-4`), then the second-difference Hessian stencil degrades
-sharply as the step shrinks further, while the exact result — which has no step parameter — sits
-at the floor throughout.
+| step | gradient max abs error | Hessian max abs error | gradient, default tolerance | Hessian, default tolerance |
+|---:|---:|---:|---:|---:|
+| 1e-02 | 2.299e-04 | 1.563e-03 | 2.220e-04 | 1.562e-03 |
+| 1e-03 | 2.299e-06 | 1.563e-05 | 5.961e-06 | 1.400e-05 |
+| 1e-04 | 2.299e-08 | 3.390e-07 | 7.925e-06 | 1.909e-06 |
+| 1e-05 | 2.459e-10 | 2.452e-05 | 7.948e-06 | 2.432e-05 |
+| 1e-06 | 1.025e-09 | 3.386e-03 | 7.948e-06 | 3.386e-03 |
+
+Gate (declared in the example, enforced by its exit status): best-step gradient error `2.5e-10` against a bound of `1e-08`, best-step Hessian error `3.4e-07` against `1e-05`: **passed**.
+<!-- conditional-closure-grid:end -->
+
+The same U-shape as the conditional-mode grid above: truncation error falls as `h^2` until
+floating-point rounding takes over, then the second-difference Hessian stencil degrades as `1/h^2`
+as the step shrinks further, while the exact result — which has no step parameter — sits at the
+floor throughout. The default-tolerance columns show what the same closure carries at the
+production `eta_tolerance`: its gradient error is set by that tolerance, not by the algebra.
 
 ### Structural decomposition: the eta-eta block is an exact identity, not an approximation
 
@@ -198,26 +209,52 @@ use, and `joint_higher_order_individual_values_third_derivative_matches_finite_d
 
 ### Step-size error grid
 
-`reports/population_laplace_nll_closure_step_size_grid.json` (regenerate with `cargo run --release
--p mantra-information --example population_laplace_nll_closure_step_size_grid`, wired into `just
-validation`) compares the exact population-level **full** `laplace_nll` gradient/Hessian against an
-independent oracle that re-optimizes every subject's conditional mode at each perturbed `theta` and
-sums `laplace_nll` (log-determinant included, unlike the issue #25 grid above), on
+`reports/population_laplace_nll_closure_step_size_grid.json` (regenerate with
+`just closure-step-size-grids-full`; `just validation` runs a three-step smoke slice into
+`..._grid_smoke.json`) compares the exact population-level **full** `laplace_nll` gradient/Hessian
+against an independent oracle that re-optimizes every subject's conditional mode at each perturbed
+`theta` and sums the Laplace term (log-determinant included, unlike the issue #25 grid above), on
 `fixtures/one_compartment_oral.model.json`:
 
-| step | gradient max abs error | Hessian max abs error |
-|---:|---:|---:|
-| 1e-2 | 2.868e-4 | 1.590e-3 |
-| 1e-3 | 2.853e-6 | 6.066e-3 |
-| 1e-4 | 2.646e-6 | 3.331e-5 |
-| 1e-5 | 2.647e-6 | 4.766e-5 |
-| 1e-6 | 2.647e-6 | 4.805e-3 |
+<!-- laplace-closure-grid:start -->
+Closure evaluated at `eta_tolerance = 1e-10` (worst mode gradient norm `1.3e-12`); oracle modes polished to a gradient norm of at most `1e-12` (worst accepted `1.0e-12` over 2430 subject evaluations). The last two columns are the same closure at the production default `eta_tolerance = 1e-05` against the same oracle.
 
-The gradient error floors around `2.6e-6` from `1e-4` onward, the classic FD floating-point floor.
-The Hessian error is noisier (a second-difference stencil on a re-optimization oracle compounds
-truncation error from both the FD stencil and each perturbed subject's own conditional-mode
-convergence tolerance), but the exact result — which has no step parameter at all — sits at or below
-every FD point across the whole grid, the same qualitative evidence the issue #25 grid above gives.
+| step | gradient max abs error | Hessian max abs error | gradient, default tolerance | Hessian, default tolerance |
+|---:|---:|---:|---:|---:|
+| 1e-02 | 2.870e-04 | 1.589e-03 | 2.791e-04 | 1.587e-03 |
+| 1e-03 | 2.870e-06 | 1.588e-05 | 5.928e-06 | 1.418e-05 |
+| 1e-04 | 2.869e-08 | 8.130e-07 | 7.935e-06 | 2.038e-06 |
+| 1e-05 | 3.520e-10 | 7.593e-05 | 7.964e-06 | 7.574e-05 |
+| 1e-06 | 2.495e-09 | 8.093e-03 | 7.964e-06 | 8.093e-03 |
+
+Gate (declared in the example, enforced by its exit status): best-step gradient error `3.5e-10` against a bound of `1e-08`, best-step Hessian error `8.1e-07` against `1e-05`: **passed**.
+<!-- laplace-closure-grid:end -->
+
+With the closure's own modes converged, the gradient error falls as `h^2` for four decades and the
+Hessian error falls as `h^2` and then rises as `1/h^2`, the signature of an exact result against a
+central-difference oracle whose objective is clean to rounding.
+
+**Why the oracle owns its modes (issue #273).** This grid's oracle used to sum
+`evaluate_subject(...).laplace_nll` at `RuntimePolicy::default()`. That was accurate only while the
+production mode search happened to converge far past its `1e-5` tolerance. Since commit `0e9ca46e`
+(issue #154, 2026-09-12) the search stops nearer the tolerance, and the log-determinant term is first
+order in the mode error (the conditional term is second order, which is why the issue #25 grid moved
+far less), so this grid's Hessian error at `h = 1e-4` went from `3.3e-5` to `0.98` with the closure
+unchanged; a build at `0e9ca46e` and at its parent reproduces both numbers. The regression sat in
+the committed report from 2026-09-14 on, under a hand-typed table that still showed the old values.
+Tightening the oracle's `eta_tolerance` does not repair it: on this fixture the production search
+(`DampedNewton` and `TrustRegion` alike) exits unconverged with the mode gradient near `4e-7` at some
+perturbed points at every tolerance tried from `1e-9` to `1e-14`. Both accept a step only on an
+observed objective decrease, and that test cannot be decided once the predicted decrease reaches the
+objective's rounding error: at one stalled point the Newton step's predicted decrease was `1.1e-15`
+against one ulp of the objective at `6.9e-16`, while that same step, taken unchecked, moves the mode
+gradient from `3.6e-7` to `7e-14`. One such subject in a four-point stencil is an `error / h^2`
+outlier (measured: `4.6` at `h = 1e-5`). At the default `eta_tolerance = 1e-5` those points count as
+converged, so this is a limit on how tightly a mode can be requested, not a wrong default result.
+The oracle therefore
+polishes each mode itself and refuses a point whose mode gradient norm exceeds `1e-12`, the tables
+are generated, and both examples exit non-zero when the best step of the grid exceeds the bounds
+declared in their source.
 
 ### Production wiring
 
@@ -399,7 +436,7 @@ obtained from the log-Cholesky chart Jacobians and second derivatives.
    - **Symbolic verification**: Proves exact symbolic equivalence in SymPy for 2D SpdPoint log-Cholesky coordinates, confirming that the coordinate-level chain rule and algebraic matrix formula are symbolically identical.
    - **Numerical finite-difference oracle**: Evaluates central finite differences $\frac{\Delta (\Omega^{-1})}{\Delta \theta}$ and $\frac{\Delta^2 (\Omega^{-1})}{\Delta \theta_a \Delta \theta_b}$ in NumPy across $q \in \{1, 2, 3, 4, 5, 6, 8\}$, confirming machine-precision agreement ($\le 2.66 \times 10^{-15}$) between the legacy contraction and the algebraic matrix formulation (`validation/derivatives/reports/omega_derivatives_external_oracle.json`).
 2. **Internal Oracle (`validation/derivatives/reports/population_laplace_nll_closure_step_size_grid.json`)**:
-   - Compares the optimized full Laplace population IFT closure against the independent re-optimized conditional mode finite-difference oracle, confirming exact preservation of the step-size error grid floor (`hessian_max_abs_error = 3.33e-5` at $h=10^{-4}$).
+   - Compares the optimized full Laplace population IFT closure against the independent re-optimized conditional mode finite-difference oracle, confirming that the contraction rewrite left the closure's agreement with the oracle intact (`hessian_max_abs_error = 3.33e-5` at $h=10^{-4}$ when issue #83 landed; the current grid, with the oracle issue #273 repaired, is the generated table under "Step-size error grid" above).
 
 ### Visual and tabular benchmark evidence
 
@@ -422,3 +459,5 @@ and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
 floating-point machine precision ($\max |\Delta| \le 1.68 \times 10^{-14}$), while accelerating the contraction kernel by **8.0x** at $q=8$ in this rerun.
 For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **34.3 seconds** for coordinate contraction versus **4.27 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
+
+<!-- evidence-tier: full -->

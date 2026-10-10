@@ -49,10 +49,10 @@ are reported here rather than only in commit history:
    dataset re-simulated separately via `mantra simulate` (which uses the model's real semantic
    hash) at the "same" replicate index is therefore **not the same dataset** the harness actually
    fit, even at an identical seed. The harness now exports the exact datasets it fits to
-   `reports/datasets/<tier>.csv` (full-scale, the canonical path every comparator below reads) or
-   `reports/datasets/<tier>_{label}.csv` when `--dataset-label <label>` is passed (issue #21 round
-   6 — smoke-scale invocations pass `--dataset-label smoke` so they never overwrite the full-scale
-   export) for exactly this reason — any future comparator work should read from there, never
+   `reports/datasets/<tier>.csv` (full-scale, the canonical path every comparator below reads,
+   written only under `--dataset-label full`) or `reports/datasets/<tier>_{label}.csv` for any
+   other label (issue #21 round 6; the default is `smoke`, so neither a smoke-scale recipe nor a
+   bare invocation can overwrite the full-scale export, issue #273) for exactly this reason — any future comparator work should read from there, never
    re-simulate independently and assume replicate indices line up.
 2. **R's `lme4` and `nlmixr2` (both already available in this environment) were used as
    independent external comparators** — fit directly on the harness's exported datasets, not on
@@ -156,9 +156,9 @@ For each tier, `crates/mantra-fit/examples/calibration_ladder.rs`:
 
 1. Simulates `--replicates` independent, seeded, bitwise-reproducible keyed-ChaCha8 Monte Carlo
    replicate datasets from a known **truth** model (`mantra_engine::simulate_population_stochastic`),
-   and exports them to `reports/datasets/<tier>.csv` (or `reports/datasets/<tier>_{label}.csv` when
-   `--dataset-label <label>` is passed — issue #21 round 6: the smoke-scale `just` recipes pass
-   `--dataset-label smoke` so a smoke-scale run's export never overwrites the full-scale run's) (see
+   and exports them to `reports/datasets/<tier>.csv` under `--dataset-label full` (the full-scale
+   `just` recipes) or to `reports/datasets/<tier>_{label}.csv` otherwise — `smoke` by default, so a
+   smoke-scale run's export never overwrites the full-scale run's, issue #21 round 6 and #273) (see
    "External validation" above).
 2. Refits each replicate from a deliberately displaced **initial** model via
    `fit_with_optimizer(Rtr, ...)` (all four tiers — see "Decision: `Rtr` becomes every tier's

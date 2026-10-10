@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
-"""Plot exact-adjoint equivalence, cost, and validation-only unroll convergence."""
+"""Plot exact-adjoint equivalence, cost, and validation-only unroll convergence.
 
+`--mode full` reads `reports/analytical_benchmark.json` (ten repeats, on demand) and writes
+`assets/adjoint-laplace-evidence.{png,svg}`; `--mode smoke` (two repeats, `just validation`) reads
+and writes only the smoke-marked `..._smoke.json` / `...-smoke.{png,svg}` (`evidence_tier.py`,
+issue #273).
+"""
+
+import argparse
 import json
 import pathlib
 import sys
@@ -10,15 +17,24 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import evidence_tier  # noqa: E402
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+parser = argparse.ArgumentParser()
+parser.add_argument("root", nargs="?", default=".")
+evidence_tier.add_mode_argument(parser)
+args = parser.parse_args()
+
+ROOT = pathlib.Path(args.root).resolve()
 LAYER = ROOT / "validation" / "adjoint_laplace"
-REPORT = LAYER / "reports" / "analytical_benchmark.json"
+REPORT = evidence_tier.report_path(LAYER / "reports", "analytical_benchmark", args.mode)
 GEOMETRY_REPORT = LAYER / "reports" / "oral_ebe_sensitivity_geometry.json"
 ASSETS = LAYER / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
 
 data = json.loads(REPORT.read_text())
+if data["mode"] != args.mode:
+    sys.exit(f"{REPORT} says mode {data['mode']!r}, expected {args.mode!r}")
 geometry = json.loads(GEOMETRY_REPORT.read_text())["ebe_sensitivity"]
 unroll = data["validation_only_full_unroll"]["iteration_grid"]
 
@@ -157,7 +173,7 @@ fig.text(
 plt.tight_layout(rect=(0, 0.035, 1, 0.94))
 
 for suffix in ("png", "svg"):
-    output = ASSETS / f"adjoint-laplace-evidence.{suffix}"
+    output = evidence_tier.asset_path(ASSETS, "adjoint-laplace-evidence", suffix, args.mode)
     fig.savefig(output, dpi=200 if suffix == "png" else None, bbox_inches="tight", facecolor=background)
     if suffix == "svg":
         output.write_text(
@@ -165,3 +181,21 @@ for suffix in ("png", "svg"):
         )
     print(f"Generated {output}")
 plt.close(fig)
+
+figure_name = evidence_tier.asset_name("adjoint-laplace-evidence", "png", args.mode)
+block = f"""![Four-panel evidence: runtime, numerical equivalence, unrolled-Newton convergence, and the information-geometric STOP diagnostic](assets/{figure_name})
+
+Timings are the mean of {data['repeats']} release-mode population evaluations (`{args.mode}` tier).
+
+| Quantity | Full IFT gradient + Hessian | Implicit-adjoint gradient | Comparison |
+|---|---:|---:|---:|
+| Mean population evaluation | {data['full_ift_gradient_hessian_mean_ms']:.3g} ms | {data['implicit_adjoint_gradient_mean_ms']:.3g} ms | {data['gradient_speedup']:.1f}x faster |
+| Highest required order | 4 | 3 | fourth-order tensor avoided |
+| Canonical highest-order scalars at joint dimension {data['joint_derivative_dimension']} | {data['canonical_third_order_scalars']} third + {data['canonical_fourth_order_scalars_avoided']} fourth | {data['canonical_third_order_scalars']} third | {data['highest_derivative_storage_ratio_full_over_adjoint']:.2f}x ratio |
+| Maximum absolute gradient difference | — | — | `{data['max_abs_gradient_difference']:.2e}` |
+| Maximum adjoint-solve relative residual | — | `{data['max_adjoint_solve_relative_residual']:.2e}` | near machine precision |"""
+readme = evidence_tier.splice_readme_blocks(
+    LAYER, args.mode, {"benchmark": block},
+    title="Exact implicit-adjoint Laplace gradient: benchmark", full_recipe="adjoint-laplace-benchmark-full",
+)
+print(f"Generated {readme}")

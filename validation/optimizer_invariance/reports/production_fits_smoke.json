@@ -1,0 +1,2159 @@
+{
+ "mode": "smoke",
+ "fits": [
+  {
+   "pair": "units",
+   "optimizer": "rtr",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 25.173750000000002,
+    "B": 24.918291
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 7,
+    "B": 7
+   },
+   "final_natural_rel_diff": 4.680196128902359e-15,
+   "final_objective_diff_after_constant": 9.237055564881302e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 442.09633785485676
+   },
+   "max_objective_trajectory_diff": 4.547473508864641e-13,
+   "max_relative_step_diff": 1.6027844682057782e-09,
+   "max_relative_radius_diff": 0.0,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 3.768569557575764e-08,
+    "B": 3.7685698009994685e-08
+   },
+   "final_objective": {
+    "A": -32.98432451841084,
+    "B": 409.112013336446
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    },
+    "B": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 3.0551682834504473e-06,
+     "riemannian_gradient_norm": 2.007817998894916e-07
+    },
+    "B": {
+     "coordinate_gradient_norm": 3.0551686963676686e-06,
+     "riemannian_gradient_norm": 2.007818031591385e-07
+    }
+   }
+  },
+  {
+   "pair": "units",
+   "optimizer": "natural-gradient",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 57.117667,
+    "B": 62.067542
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 2.9977384957161886e-14,
+   "final_objective_diff_after_constant": 3.552713678800501e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 442.09633785485676
+   },
+   "max_objective_trajectory_diff": 1.0658141036401503e-13,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.743748840446952,
+    "B": 6.743748840446777
+   },
+   "final_objective": {
+    "A": -32.937899794924625,
+    "B": 409.15843805993217
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.461666839340606,
+     "riemannian_gradient_norm": 0.05694529021840422
+    },
+    "B": {
+     "coordinate_gradient_norm": 6.461666839337902,
+     "riemannian_gradient_norm": 0.0569452902183848
+    }
+   }
+  },
+  {
+   "pair": "units",
+   "optimizer": "fisher",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 73.15275,
+    "B": 72.85275
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 4.6319175759264594e-14,
+   "final_objective_diff_after_constant": 3.552713678800501e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 442.09633785485676
+   },
+   "max_objective_trajectory_diff": 9.414691248821327e-13,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.680326697224068,
+    "B": 6.680326697228997
+   },
+   "final_objective": {
+    "A": -32.93904030922348,
+    "B": 409.15729754563324
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.4000218888554965,
+     "riemannian_gradient_norm": 0.05631861681160909
+    },
+    "B": {
+     "coordinate_gradient_norm": 6.4000218888541545,
+     "riemannian_gradient_norm": 0.05631861681159279
+    }
+   }
+  },
+  {
+   "pair": "units",
+   "optimizer": "euclidean",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 91.54195800000001,
+    "B": 91.69870900000001
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 6.12525393707577e-14,
+   "final_objective_diff_after_constant": 0.0,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 442.09633785485676
+   },
+   "max_objective_trajectory_diff": 2.0605739337042905e-13,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 4.070641411934356,
+    "B": 4.070641411923634
+   },
+   "final_objective": {
+    "A": -32.72447929982178,
+    "B": 409.371858555035
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   }
+  },
+  {
+   "pair": "units",
+   "optimizer": "bfgs",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 70.26062499999999,
+    "B": 71.573
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 25,
+    "B": 25
+   },
+   "final_natural_rel_diff": 3.202781017844265e-14,
+   "final_objective_diff_after_constant": 4.973799150320701e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 442.09633785485676
+   },
+   "max_objective_trajectory_diff": 4.7400305902556283e-11,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 0.0005158625149699001,
+    "B": 0.0005158625139078307
+   },
+   "final_objective": {
+    "A": -32.984324520136916,
+    "B": 409.1120133347198
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 25,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 84,
+      "trial": 83,
+      "gradient": 25,
+      "metric": 0
+     }
+    },
+    "B": {
+     "accepted": 25,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 84,
+      "trial": 83,
+      "gradient": 25,
+      "metric": 0
+     }
+    }
+   }
+  },
+  {
+   "pair": "log_authored",
+   "optimizer": "rtr",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 24.813625,
+    "B": 30.572916
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 7,
+    "B": 7
+   },
+   "final_natural_rel_diff": 4.371653167463795e-15,
+   "final_objective_diff_after_constant": 0.0,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 7.815970093361102e-14,
+   "max_relative_step_diff": 4.734499400271285e-10,
+   "max_relative_radius_diff": 0.0,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 3.768569557575764e-08,
+    "B": 3.7685694034419825e-08
+   },
+   "final_objective": {
+    "A": -32.98432451841084,
+    "B": -32.98432451841084
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    },
+    "B": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 3.0551682834504473e-06,
+     "riemannian_gradient_norm": 2.007817998894916e-07
+    },
+    "B": {
+     "coordinate_gradient_norm": 3.0551687193265512e-06,
+     "riemannian_gradient_norm": 2.0078179913003514e-07
+    }
+   }
+  },
+  {
+   "pair": "log_authored",
+   "optimizer": "natural-gradient",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 56.283125000000005,
+    "B": 83.230917
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 5.9445559592069554e-15,
+   "final_objective_diff_after_constant": 7.105427357601002e-15,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 5.684341886080802e-14,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.743748840446952,
+    "B": 6.7437488404460195
+   },
+   "final_objective": {
+    "A": -32.937899794924625,
+    "B": -32.93789979492463
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.461666839340606,
+     "riemannian_gradient_norm": 0.05694529021840422
+    },
+    "B": {
+     "coordinate_gradient_norm": 6.461666839339956,
+     "riemannian_gradient_norm": 0.05694529021840075
+    }
+   }
+  },
+  {
+   "pair": "log_authored",
+   "optimizer": "fisher",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 73.962084,
+    "B": 106.82424999999999
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 7.378275784661616e-15,
+   "final_objective_diff_after_constant": 3.552713678800501e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 4.263256414560601e-14,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.680326697224068,
+    "B": 6.680326697226857
+   },
+   "final_objective": {
+    "A": -32.93904030922348,
+    "B": -32.939040309223515
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.4000218888554965,
+     "riemannian_gradient_norm": 0.05631861681160909
+    },
+    "B": {
+     "coordinate_gradient_norm": 6.400021888853132,
+     "riemannian_gradient_norm": 0.056318616811583885
+    }
+   }
+  },
+  {
+   "pair": "log_authored",
+   "optimizer": "euclidean",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 93.140209,
+    "B": 116.733375
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 1.6168751254265286e-13,
+   "final_objective_diff_after_constant": 1.6342482922482304e-13,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 5.186961971048731e-13,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 4.070641411934356,
+    "B": 4.070641411901252
+   },
+   "final_objective": {
+    "A": -32.72447929982178,
+    "B": -32.724479299821944
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   }
+  },
+  {
+   "pair": "log_authored",
+   "optimizer": "bfgs",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 69.806084,
+    "B": 90.74383399999999
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 25,
+    "B": 25
+   },
+   "final_natural_rel_diff": 3.9986235737934467e-14,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 1.2164491636212915e-11,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 0.0005158625149699001,
+    "B": 0.0005158625157770583
+   },
+   "final_objective": {
+    "A": -32.984324520136916,
+    "B": -32.984324520136894
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 25,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 84,
+      "trial": 83,
+      "gradient": 25,
+      "metric": 0
+     }
+    },
+    "B": {
+     "accepted": 25,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 84,
+      "trial": 83,
+      "gradient": 25,
+      "metric": 0
+     }
+    }
+   }
+  },
+  {
+   "pair": "raw_vs_log",
+   "optimizer": "rtr",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 24.377583,
+    "B": 24.439791999999997
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 7,
+    "B": 7
+   },
+   "final_natural_rel_diff": 9.808684725335227e-07,
+   "final_objective_diff_after_constant": 1.7406875940650934e-09,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 0.09159878196738447,
+   "max_relative_step_diff": 12.93356792235365,
+   "max_relative_radius_diff": 0.0,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 3.768569557575764e-08,
+    "B": 9.764463055461188e-07
+   },
+   "final_objective": {
+    "A": -32.98432451841084,
+    "B": -32.984324520151524
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    },
+    "B": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 3.0551682834504473e-06,
+     "riemannian_gradient_norm": 2.007817998894916e-07
+    },
+    "B": {
+     "coordinate_gradient_norm": 8.0957238810036e-06,
+     "riemannian_gradient_norm": 9.901370117034407e-07
+    }
+   }
+  },
+  {
+   "pair": "raw_vs_log",
+   "optimizer": "natural-gradient",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 57.91425,
+    "B": 58.538291
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 5.4129319069236374e-05,
+   "final_objective_diff_after_constant": 1.3438182079994476e-05,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 0.0004471764743172457,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.743748840446952,
+    "B": 1.929145457515017
+   },
+   "final_objective": {
+    "A": -32.937899794924625,
+    "B": -32.937913233106705
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.461666839340606,
+     "riemannian_gradient_norm": 0.05694529021840422
+    },
+    "B": {
+     "coordinate_gradient_norm": 1.8651307598790745,
+     "riemannian_gradient_norm": 0.056924293136786305
+    }
+   }
+  },
+  {
+   "pair": "raw_vs_log",
+   "optimizer": "fisher",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 72.85066699999999,
+    "B": 73.4635
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 8.043578934370113e-05,
+   "final_objective_diff_after_constant": 6.997122170560033e-07,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 0.0006708857338111329,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.680326697224068,
+    "B": 1.9078540081168882
+   },
+   "final_objective": {
+    "A": -32.93904030922348,
+    "B": -32.939041008935696
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.4000218888554965,
+     "riemannian_gradient_norm": 0.05631861681160909
+    },
+    "B": {
+     "coordinate_gradient_norm": 1.8440424472926582,
+     "riemannian_gradient_norm": 0.05630309079992342
+    }
+   }
+  },
+  {
+   "pair": "raw_vs_log",
+   "optimizer": "euclidean",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 93.99808399999999,
+    "B": 90.370958
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 0.4436566065028042,
+   "final_objective_diff_after_constant": 0.1309794666084727,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 2.0954002987076095,
+   "max_relative_step_diff": 3.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 4.070641411934356,
+    "B": 5.974307114381237
+   },
+   "final_objective": {
+    "A": -32.72447929982178,
+    "B": -32.59349983321331
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 149,
+      "trial": 148,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   }
+  },
+  {
+   "pair": "raw_vs_log",
+   "optimizer": "bfgs",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 71.662042,
+    "B": 52.198625
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 25,
+    "B": 20
+   },
+   "final_natural_rel_diff": 1.531700005397964e-05,
+   "final_objective_diff_after_constant": 5.97019322867709e-10,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 1.7766618974104134,
+   "max_relative_step_diff": 15.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 0.0005158625149699001,
+    "B": 0.0005474408230855879
+   },
+   "final_objective": {
+    "A": -32.984324520136916,
+    "B": -32.984324519539896
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 25,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 84,
+      "trial": 83,
+      "gradient": 25,
+      "metric": 0
+     }
+    },
+    "B": {
+     "accepted": 20,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 61,
+      "trial": 60,
+      "gradient": 20,
+      "metric": 0
+     }
+    }
+   }
+  },
+  {
+   "pair": "logit_bounded",
+   "optimizer": "rtr",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 24.640583,
+    "B": 29.618459
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 7,
+    "B": 7
+   },
+   "final_natural_rel_diff": 1.3199372435803065e-14,
+   "final_objective_diff_after_constant": 0.0,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 2.1316282072803006e-14,
+   "max_relative_step_diff": 3.6694003987344576e-10,
+   "max_relative_radius_diff": 0.0,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 1.5192532273381226e-07,
+    "B": 1.519253616097927e-07
+   },
+   "final_objective": {
+    "A": -32.984324509861914,
+    "B": -32.984324509861914
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    },
+    "B": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 4.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 2.9119107022383374e-06,
+     "riemannian_gradient_norm": 2.23260367367188e-07
+    },
+    "B": {
+     "coordinate_gradient_norm": 2.911911344447273e-06,
+     "riemannian_gradient_norm": 2.2326037273755066e-07
+    }
+   }
+  },
+  {
+   "pair": "logit_bounded",
+   "optimizer": "natural-gradient",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 57.910959,
+    "B": 74.38225
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 1.232116781963081e-14,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 4.263256414560601e-14,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.683505066003518,
+    "B": 6.683505066001848
+   },
+   "final_objective": {
+    "A": -32.93786061079374,
+    "B": -32.93786061079376
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 32,
+      "trial": 31,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.400011324048401,
+     "riemannian_gradient_norm": 0.056952619517962155
+    },
+    "B": {
+     "coordinate_gradient_norm": 6.400011324050592,
+     "riemannian_gradient_norm": 0.056952619517983395
+    }
+   }
+  },
+  {
+   "pair": "logit_bounded",
+   "optimizer": "fisher",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 71.856458,
+    "B": 88.65025
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 1.0864276931427744e-14,
+   "final_objective_diff_after_constant": 1.4210854715202004e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 6.394884621840902e-14,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 6.621435598981186,
+    "B": 6.621435598981041
+   },
+   "final_objective": {
+    "A": -32.93899237098913,
+    "B": -32.93899237098915
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 6.339788723347395,
+     "riemannian_gradient_norm": 0.056327762259022064
+    },
+    "B": {
+     "coordinate_gradient_norm": 6.339788723349912,
+     "riemannian_gradient_norm": 0.0563277622590399
+    }
+   }
+  },
+  {
+   "pair": "logit_bounded",
+   "optimizer": "euclidean",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 94.324875,
+    "B": 113.85733400000001
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 9.065823500092629e-13,
+   "final_objective_diff_after_constant": 8.526512829121202e-13,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 2.9984903449076228e-12,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 4.040527445880539,
+    "B": 4.040527446063439
+   },
+   "final_objective": {
+    "A": -32.725643007101276,
+    "B": -32.72564300710042
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 141,
+      "trial": 140,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   }
+  },
+  {
+   "pair": "logit_bounded",
+   "optimizer": "bfgs",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 67.23775,
+    "B": 86.57437499999999
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 24,
+    "B": 24
+   },
+   "final_natural_rel_diff": 3.7107267432979276e-14,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 2.5082158572331537e-12,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 0.00031695862432786615,
+    "B": 0.00031695862354310175
+   },
+   "final_objective": {
+    "A": -32.98432452014641,
+    "B": -32.98432452014639
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 24,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 82,
+      "trial": 81,
+      "gradient": 24,
+      "metric": 0
+     }
+    },
+    "B": {
+     "accepted": 24,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 82,
+      "trial": 81,
+      "gradient": 24,
+      "metric": 0
+     }
+    }
+   }
+  },
+  {
+   "pair": "omega_swap_q2",
+   "optimizer": "rtr",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 20.735917,
+    "B": 21.028042
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 7,
+    "B": 7
+   },
+   "final_natural_rel_diff": 1.741720794080534e-07,
+   "final_objective_diff_after_constant": 6.026198207109701e-09,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 0.0327488651236294,
+   "max_relative_step_diff": 5.37823816995666,
+   "max_relative_radius_diff": 0.0,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 2.0449973269923781e-07,
+    "B": 4.0795070683921935e-07
+   },
+   "final_objective": {
+    "A": -14.374392405980046,
+    "B": -14.374392399953848
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 8.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    },
+    "B": {
+     "accepted": 7,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": 1.0,
+     "radius_max": 8.0,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 8,
+      "trial": 7,
+      "gradient": 8,
+      "metric": 8
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 2.748125142457697e-06,
+     "riemannian_gradient_norm": 2.0226828149913471e-07
+    },
+    "B": {
+     "coordinate_gradient_norm": 8.004650481594146e-06,
+     "riemannian_gradient_norm": 4.0652585208304307e-07
+    }
+   }
+  },
+  {
+   "pair": "omega_swap_q2",
+   "optimizer": "natural-gradient",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 46.941042,
+    "B": 45.368
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 0.0007650076014457572,
+   "final_objective_diff_after_constant": 0.00035045263232547086,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 0.9273882617508411,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 1.176926623812236,
+    "B": 1.2369723914777506
+   },
+   "final_objective": {
+    "A": -14.371497431110491,
+    "B": -14.371847883742817
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 34,
+      "trial": 33,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 34,
+      "trial": 33,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 1.0872073254093002,
+     "riemannian_gradient_norm": 0.018045325026790373
+    },
+    "B": {
+     "coordinate_gradient_norm": 1.1234990145988057,
+     "riemannian_gradient_norm": 0.018321139973872934
+    }
+   }
+  },
+  {
+   "pair": "omega_swap_q2",
+   "optimizer": "fisher",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 56.917375,
+    "B": 58.643958000000005
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 0.0001986572063660852,
+   "final_objective_diff_after_constant": 1.0309156337484637e-05,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 0.38065170285872174,
+   "max_relative_step_diff": 0.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 1.051286332541013,
+    "B": 1.1057136950873983
+   },
+   "final_objective": {
+    "A": -14.372642928311059,
+    "B": -14.372653237467397
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 31,
+      "trial": 30,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   },
+   "final_point_norms": {
+    "A": {
+     "coordinate_gradient_norm": 0.9523018499703318,
+     "riemannian_gradient_norm": 0.015427860064538073
+    },
+    "B": {
+     "coordinate_gradient_norm": 0.996785815391191,
+     "riemannian_gradient_norm": 0.015888882437118657
+    }
+   }
+  },
+  {
+   "pair": "omega_swap_q2",
+   "optimizer": "euclidean",
+   "ridge": null,
+   "stop_reason": {
+    "A": "not_converged:max_iterations",
+    "B": "not_converged:max_iterations"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 71.69075,
+    "B": 68.370875
+   },
+   "converged": {
+    "A": false,
+    "B": false
+   },
+   "iterations": {
+    "A": 30,
+    "B": 30
+   },
+   "final_natural_rel_diff": 0.2867141504406052,
+   "final_objective_diff_after_constant": 0.665853994722795,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 14.774440384262386,
+   "max_relative_step_diff": 1.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 16.348272616767414,
+    "B": 27.69917405346311
+   },
+   "final_objective": {
+    "A": -13.832011634542543,
+    "B": -13.166157639819748
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 130,
+      "trial": 129,
+      "gradient": 30,
+      "metric": 30
+     }
+    },
+    "B": {
+     "accepted": 30,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 118,
+      "trial": 117,
+      "gradient": 30,
+      "metric": 30
+     }
+    }
+   }
+  },
+  {
+   "pair": "omega_swap_q2",
+   "optimizer": "bfgs",
+   "ridge": null,
+   "stop_reason": {
+    "A": "converged",
+    "B": "converged"
+   },
+   "failed": {
+    "A": false,
+    "B": false
+   },
+   "wall_ms": {
+    "A": 41.692875,
+    "B": 47.159833
+   },
+   "converged": {
+    "A": true,
+    "B": true
+   },
+   "iterations": {
+    "A": 20,
+    "B": 22
+   },
+   "final_natural_rel_diff": 1.5134855305456934e-06,
+   "final_objective_diff_after_constant": 5.467626351673971e-12,
+   "objective_constant_removed": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "max_objective_trajectory_diff": 7.827353244935249,
+   "max_relative_step_diff": 1.0,
+   "max_relative_radius_diff": null,
+   "rejected_iterations": {
+    "A": 0,
+    "B": 0
+   },
+   "coordinate_gradient_norm_at_stop": {
+    "A": 0.0001606362196524752,
+    "B": 0.00041506650737016315
+   },
+   "final_objective": {
+    "A": -14.374392406065695,
+    "B": -14.374392406060228
+   },
+   "trace_summary": {
+    "A": {
+     "accepted": 20,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 63,
+      "trial": 62,
+      "gradient": 20,
+      "metric": 0
+     }
+    },
+    "B": {
+     "accepted": 22,
+     "rejected": 0,
+     "rejection_reasons": {},
+     "radius_min": null,
+     "radius_max": null,
+     "curvature_fallbacks": 0,
+     "evaluations": {
+      "objective": 73,
+      "trial": 72,
+      "gradient": 22,
+      "metric": 0
+     }
+    }
+   }
+  }
+ ],
+ "paths": [],
+ "ridge_fits": [],
+ "thread_invariance": [
+  {
+   "pair": "units",
+   "side": "A",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "units",
+   "side": "B",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "log_authored",
+   "side": "A",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "log_authored",
+   "side": "B",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "raw_vs_log",
+   "side": "A",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "raw_vs_log",
+   "side": "B",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "logit_bounded",
+   "side": "A",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "logit_bounded",
+   "side": "B",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "omega_swap_q2",
+   "side": "A",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  },
+  {
+   "pair": "omega_swap_q2",
+   "side": "B",
+   "threads": [
+    1,
+    4
+   ],
+   "fixed_point_bitwise_equal": true,
+   "rtr_fit_bitwise_equal": true
+  }
+ ]
+}

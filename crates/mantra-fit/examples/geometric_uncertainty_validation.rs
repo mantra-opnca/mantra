@@ -58,8 +58,16 @@ fn parse_args() -> (usize, &'static [(usize, usize)], PathBuf) {
         }
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output =
-        output.unwrap_or_else(|| root.join("validation/geometric_uncertainty/reports/draws.json"));
+    // Without `--output`, a smoke run writes the smoke-marked report, never the full one (issue
+    // #273).
+    let output = output.unwrap_or_else(|| {
+        root.join("validation/geometric_uncertainty/reports")
+            .join(if mode == "smoke" {
+                "draws_smoke.json"
+            } else {
+                "draws.json"
+            })
+    });
     if mode == "smoke" {
         (DRAW_COUNT_SMOKE, SIR_SCHEDULE_SMOKE, output)
     } else {

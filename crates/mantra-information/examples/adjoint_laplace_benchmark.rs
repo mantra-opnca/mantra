@@ -73,6 +73,8 @@ fn main() {
     .document;
     let population = compile_events(&events.records).unwrap();
     let mut repeats = 2u32;
+    // The evidence tier this run is labelled as: `--mode` states it, a bare `--repeats` is `custom`.
+    let mut mode = String::from("custom");
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -84,7 +86,11 @@ fn main() {
                     .expect("valid integer for --repeats")
             }
             "--mode" => {
-                let mode = args.next().expect("--mode expects smoke|full");
+                mode = args.next().expect("--mode expects smoke|full");
+                assert!(
+                    mode == "smoke" || mode == "full",
+                    "--mode expects smoke|full, got '{mode}'"
+                );
                 repeats = if mode == "smoke" { 2 } else { 10 };
             }
             other => panic!("unknown argument '{other}'"),
@@ -161,6 +167,7 @@ fn main() {
         "{}",
         serde_json::to_string_pretty(&json!({
             "schema_version": "mantra.validation/adjoint-laplace/v1alpha1",
+            "mode": mode,
             "fixture": "one_compartment_oral",
             "subjects": population.subjects.len(),
             "joint_derivative_dimension": joint_dimension,

@@ -9,6 +9,7 @@ fmt:
 check:
     cargo fmt --all -- --check
     python3 validation/scripts/check_execution_layer.py .
+    python3 validation/scripts/check_evidence_tiers.py .
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
@@ -327,8 +328,9 @@ schemas-check:
 
 # `omega`/`sigma` expression-leaf evidence (issue #97): derivative checks against finite differences,
 # parameter recovery through the default `Rtr` with a naive and a wrong-form control, and the
-# reparametrization identity, then figures and validation/omega_sigma_leaves/README.md. About 15 s
-# (8 seeds); `omega-sigma-leaves-full` runs 24. Needs the release example (`just validation` builds it).
+# reparametrization identity, then the smoke-marked figures and validation/omega_sigma_leaves/README.smoke.md.
+# About 15 s (8 seeds); `omega-sigma-leaves-full` runs 24 and owns README.md and the unmarked figures
+# (issue #273). Needs the release example (`just validation` builds it).
 omega-sigma-leaves:
     python3 validation/scripts/generate_omega_sigma_fixtures.py .
     python3 validation/scripts/run_omega_sigma_fixture_fits.py .
@@ -344,7 +346,8 @@ omega-sigma-leaves-full:
 # `linear_algebra` expression-node evidence (issue #68): parameter recovery through the default `Rtr`
 # of a model whose conditional-variance correction is a `solve` over `omega` cells, against the
 # marginal control (6 seeds), plus a 5x5 conditional-slope case (1 seed, a few seconds per fit), then the
-# figure and validation/linear_algebra/README.md. ~25 s; `linear-algebra-full` runs 24 and 6 seeds. Needs the release example (`just validation` builds it).
+# smoke-marked figures and validation/linear_algebra/README.smoke.md. ~25 s; `linear-algebra-full` runs 24
+# and 6 seeds and owns README.md and the unmarked figures (issue #273). Needs the release example (`just validation` builds it).
 linear-algebra:
     ./target/release/examples/linear_algebra_evidence --mode smoke
     ./target/release/mantra fit validation/linear_algebra/fixtures/solve_initial.model.json validation/linear_algebra/fixtures/population_seed1.events.json --output validation/linear_algebra/reports/solve_fit_seed1.json
@@ -367,21 +370,24 @@ units:
 # Optimizer chart-invariance study (issue #42): independent analytical oracle, production fixed-point
 # extraction on paired authorings, paired fits, thread-count bitwise check, gate + README + figure.
 # Full mode adds iterate-by-iterate paths and ridge-swept fits (~1 min); needs the release example.
+# Writes the study's README.md, figure, `production_fits.json` and `summary.json`.
 # See validation/optimizer_invariance/README.md.
 optimizer-invariance:
     cargo build -q --release -p mantra-fit --example optimizer_invariance
     python3 validation/scripts/optimizer_invariance_oracle.py .
     python3 validation/scripts/run_optimizer_invariance.py . full
-    python3 validation/scripts/verify_optimizer_invariance.py .
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizer_invariance.py .
+    python3 validation/scripts/verify_optimizer_invariance.py . full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizer_invariance.py . full
 
 # Bounded slice of the above, run by `just validation` (final-fit pairs only; no prefixes or ridge fits).
+# Writes only smoke-marked files (README.smoke.md, `*_smoke.json`, `*-smoke.png`), never the full
+# study's (issue #273, validation/scripts/evidence_tier.py).
 optimizer-invariance-smoke:
     cargo build -q --release -p mantra-fit --example optimizer_invariance
     python3 validation/scripts/optimizer_invariance_oracle.py .
     python3 validation/scripts/run_optimizer_invariance.py . smoke
-    python3 validation/scripts/verify_optimizer_invariance.py .
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizer_invariance.py .
+    python3 validation/scripts/verify_optimizer_invariance.py . smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizer_invariance.py . smoke
 
 # Derived-metrics evidence (issue #64): authors the fixtures, runs every case through the real
 # `mantra metrics` CLI, checks each result against an independent numpy/scipy reference and
@@ -590,7 +596,7 @@ validation:
     ./target/release/examples/ift_tensor_contraction_benchmark
     ./target/release/examples/higher_order_dual_scaling
     python3 validation/scripts/verify_higher_order_dual_scaling.py .
-    ./target/release/examples/adjoint_laplace_benchmark --repeats 2 > validation/adjoint_laplace/reports/analytical_benchmark.json
+    ./target/release/examples/adjoint_laplace_benchmark --mode smoke > validation/adjoint_laplace/reports/analytical_benchmark_smoke.json
     python3 validation/scripts/plot_ift_contraction_optimization.py .
     ./target/release/examples/parameter_domain_step_size_grid
     python3 validation/scripts/plot_parameter_domain_diagnostics.py .
@@ -666,7 +672,7 @@ validation:
     cargo run -q --release -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/weak_direction_probes_evidence.py .
-    python3 validation/scripts/plot_adjoint_laplace.py .
+    python3 validation/scripts/plot_adjoint_laplace.py . --mode smoke
     ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     ./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json
     python3 validation/scripts/plot_simple_diagnostics.py .
@@ -751,6 +757,7 @@ validation:
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_check_evidence_tiers.py
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/render_parallel_readmes.py . --check
     ./target/release/examples/execution_shape_census
@@ -758,9 +765,10 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
     ./target/release/examples/population_mixture_evidence --mode smoke
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py . --mode smoke
     ./target/release/examples/mixture_geometry_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .
+    python3 validation/scripts/check_evidence_tiers.py .
 
 
 # Issue #93's population-level recovery check (K/KTR/N recovery for Savic transit into
@@ -830,30 +838,37 @@ hidden-markov-evidence-full: generate-hidden-markov-grid
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_hidden_markov_likelihoods.py .
 
 # Full distribution likelihood library evidence study. `just validation` runs
-# a reduced --mode smoke slice inline instead — this is the on-demand full study.
+# a reduced --mode smoke slice inline instead — this is the on-demand full study. It owns the
+# README evidence block, `evidence.json` and the unmarked figures; the smoke slice writes
+# README.smoke.md, `evidence_smoke.json` and `*-smoke.*` figures (issue #273).
 likelihood-library-evidence-full:
     ./target/release/examples/likelihood_library_evidence --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode full
 
 # Issue #175's Study I reproduction (Krzyzanski 2026 N-cohort paper) at full scale: 10 replicate
-# datasets, dense, sparse, and mixed designs, vs. `just validation`'s inline --mode smoke slice (3
+# datasets, dense, sparse, and mixed designs, vs. `just validation`'s inline --mode smoke slice (2
 # replicates, dense and mixed only). Not part of the default `validation` recipe because the
 # sparse/mixed designs' repeated `mantra fit` calls dominate runtime (~3 minutes) — see
-# validation/population_mixture/README.md.
+# validation/population_mixture/README.md. It owns the README evidence blocks, `evidence.json` and
+# the unmarked figures; the smoke slice writes README.smoke.md, `evidence_smoke.json` and
+# `*-smoke.*` figures (issue #273).
 validation-population-mixture-full:
     ./target/release/examples/population_mixture_evidence --mode full
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py . --mode full
 
 # Full population Laplace and conditional closure step-size grids. `just validation`
-# runs a 3-point smoke slice inline instead.
+# runs a 3-point smoke slice inline instead, into `..._grid_smoke.json`; the README tables are
+# rendered from the full reports this recipe writes (issue #273). Either tier exits non-zero when
+# its best step exceeds the bounds declared in the examples.
 closure-step-size-grids-full:
     ./target/release/examples/population_conditional_nll_closure_step_size_grid --mode full
     ./target/release/examples/population_laplace_nll_closure_step_size_grid --mode full
 
-# Full 10-repeat adjoint Laplace benchmark. `just validation` runs 2 repeats inline instead.
+# Full 10-repeat adjoint Laplace benchmark. `just validation` runs 2 repeats inline instead, into
+# the smoke-marked `analytical_benchmark_smoke.json` and `adjoint-laplace-evidence-smoke.*`.
 adjoint-laplace-benchmark-full:
-    ./target/release/examples/adjoint_laplace_benchmark --repeats 10 > validation/adjoint_laplace/reports/analytical_benchmark.json
-    python3 validation/scripts/plot_adjoint_laplace.py .
+    ./target/release/examples/adjoint_laplace_benchmark --mode full > validation/adjoint_laplace/reports/analytical_benchmark.json
+    python3 validation/scripts/plot_adjoint_laplace.py . --mode full
 
 validation-large-scale:
     cargo run -q --release -p mantra-fit --example large_scale_sparse_multidose_validation
@@ -1417,7 +1432,7 @@ calibration-ladder-joint-simultaneous-smoke:
 # optimizer-scaling): this is the on-demand full study, not the every-commit smoke slice.
 calibration-ladder:
     python3 validation/scripts/generate_calibration_ladder_events.py .
-    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --output validation/calibration_ladder/reports/calibration_ladder_full.json
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --dataset-label full --output validation/calibration_ladder/reports/calibration_ladder_full.json
     python3 validation/scripts/verify_calibration_ladder.py . --mode full
     python3 validation/scripts/plot_calibration_ladder.py . --mode full
 
@@ -1426,7 +1441,7 @@ calibration-ladder:
 # it is paired against `calibration_ladder_full.json` replicate-for-replicate.
 calibration-ladder-joint-simultaneous:
     python3 validation/scripts/generate_calibration_ladder_events.py .
-    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --population-optimizer joint-simultaneous --output validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --population-optimizer joint-simultaneous --dataset-label full --output validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json
     python3 validation/scripts/verify_calibration_ladder.py . --mode full --report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json
     python3 validation/scripts/compare_calibration_ladder_arms.py . --rtr-report validation/calibration_ladder/reports/calibration_ladder_full.json --joint-report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json --output validation/calibration_ladder/reports/joint_simultaneous_comparison_full.json --plot
 

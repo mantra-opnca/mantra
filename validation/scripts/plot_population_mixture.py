@@ -1,37 +1,52 @@
 """Renders the population_mixture (issue #175) figures and README tables.
 
-Reads `validation/population_mixture/reports/evidence.json` (written by
+Reads the tier's `validation/population_mixture/reports/evidence[_smoke].json` (written by
 `crates/mantra-fit/examples/population_mixture_evidence.rs`), and writes:
 
-  validation/population_mixture/assets/population-mixture-recovery.{png,svg}
-  validation/population_mixture/assets/population-mixture-study1.{png,svg}
+  validation/population_mixture/assets/population-mixture-recovery[-smoke].{png,svg}
+  validation/population_mixture/assets/population-mixture-study1[-smoke].{png,svg}
 
-and splices the generated evidence blocks into `validation/population_mixture/README.md` (two
-separate marker pairs: the freestanding-recovery table between `<!-- evidence:start/end -->`, the
-Study I table between `<!-- study1-evidence:start/end -->`). Nothing in either block is typed by
-hand.
+and the two generated evidence blocks (the freestanding-recovery table between
+`<!-- evidence:start/end -->`, the Study I table between `<!-- study1-evidence:start/end -->`):
+`--mode full` splices them into `validation/population_mixture/README.md`, `--mode smoke` writes
+them to `README.smoke.md` and never touches the full study's files (`evidence_tier.py`, issue
+#273). Nothing in either block is typed by hand.
 
 Fails if the evidence violates a tolerance, so a stale or regressed report cannot render green.
 """
 
+import argparse
 import json
 import pathlib
-import re
 import sys
 
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import dashboard_style as ds  # noqa: E402
+import evidence_tier  # noqa: E402
 
 ds.use()
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+parser = argparse.ArgumentParser()
+parser.add_argument("root", nargs="?", default=".")
+evidence_tier.add_mode_argument(parser)
+args = parser.parse_args()
+MODE = args.mode
+
+ROOT = pathlib.Path(args.root)
 DIR = ROOT / "validation/population_mixture"
 ASSETS = DIR / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
 
-EVIDENCE = json.loads((DIR / "reports/evidence.json").read_text())
+EVIDENCE = json.loads(evidence_tier.report_path(DIR / "reports", "evidence", MODE).read_text())
+if EVIDENCE["mode"] != MODE:
+    sys.exit(f"the {MODE} evidence report says mode {EVIDENCE['mode']!r}")
+
+
+def figure(stem, ext):
+    return evidence_tier.asset_path(ASSETS, stem, ext, MODE)
+
 
 # Tolerances. The two-class recovery models must separate materially; the naive control must not.
 SEPARATION_FLOOR = 2.0
@@ -85,8 +100,8 @@ ax.set_title("Two-class recovery: Rtr and Lbfgs separate; the naive control cann
 ax.legend(loc="lower right", fontsize=8)
 ax.grid(axis="x", alpha=0.3)
 fig.tight_layout()
-fig.savefig(ASSETS / "population-mixture-recovery.png", dpi=150)
-fig.savefig(ASSETS / "population-mixture-recovery.svg")
+fig.savefig(figure("population-mixture-recovery", "png"), dpi=150)
+fig.savefig(figure("population-mixture-recovery", "svg"))
 plt.close(fig)
 
 recovery_lines = []
@@ -108,12 +123,9 @@ recovery_lines.append(
     f"against a true split of {true_w_slow:.1f}/{1 - true_w_slow:.1f}."
 )
 recovery_lines.append("")
-recovery_lines.append("![Two-class recovery](assets/population-mixture-recovery.png)")
-
-block = "<!-- evidence:start -->\n" + "\n".join(recovery_lines) + "\n<!-- evidence:end -->"
-readme_path = DIR / "README.md"
-text = readme_path.read_text()
-text = re.sub(r"<!-- evidence:start -->.*<!-- evidence:end -->", lambda _m: block, text, flags=re.S)
+recovery_lines.append(
+    f"![Two-class recovery](assets/{evidence_tier.asset_name('population-mixture-recovery', 'png', MODE)})"
+)
 
 # ---- Section 2: Study I reproduction -----------------------------------------------------------
 
@@ -161,8 +173,8 @@ for ax, design in zip(axes, designs):
 axes[0].legend(loc="upper left", fontsize=7, ncol=1)
 fig.suptitle(f"Study I: N-cohort vs. continuous-Omega recovery, {', '.join(designs)}")
 fig.tight_layout()
-fig.savefig(ASSETS / "population-mixture-study1.png", dpi=150)
-fig.savefig(ASSETS / "population-mixture-study1.svg")
+fig.savefig(figure("population-mixture-study1", "png"), dpi=150)
+fig.savefig(figure("population-mixture-study1", "svg"))
 plt.close(fig)
 
 study1_lines = []
@@ -219,13 +231,19 @@ for sparser_design in ["mixed", "sparse"]:
         )
     )
     study1_lines.append("")
-study1_lines.append("![Study I recovery](assets/population-mixture-study1.png)")
+study1_lines.append(
+    f"![Study I recovery](assets/{evidence_tier.asset_name('population-mixture-study1', 'png', MODE)})"
+)
 
-block2 = "<!-- study1-evidence:start -->\n" + "\n".join(study1_lines) + "\n<!-- study1-evidence:end -->"
-text = re.sub(r"<!-- study1-evidence:start -->.*<!-- study1-evidence:end -->", lambda _m: block2, text, flags=re.S)
-readme_path.write_text(text)
+readme = evidence_tier.splice_readme_blocks(
+    DIR,
+    MODE,
+    {"evidence": "\n".join(recovery_lines), "study1-evidence": "\n".join(study1_lines)},
+    title="Population mixture / N-cohort models (issue #175)",
+    full_recipe="validation-population-mixture-full",
+)
 
 print(
-    f"wrote {ASSETS / 'population-mixture-recovery.png'} and "
-    f"{ASSETS / 'population-mixture-study1.png'} ({len(cells)} Study I cells, mode={EVIDENCE['mode']})"
+    f"wrote {figure('population-mixture-recovery', 'png')}, "
+    f"{figure('population-mixture-study1', 'png')} and {readme} ({len(cells)} Study I cells, mode={MODE})"
 )

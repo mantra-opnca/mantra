@@ -7,8 +7,9 @@ the subject-level block, `sigma` a residual parameter, each with a **mandatory**
 derivative contract are in [`docs/model-ir.md`](../../docs/model-ir.md); this directory is the
 evidence that the leaves are *differentiated*, not merely evaluated.
 
-Regenerate: `just omega-sigma-leaves` (the smoke run committed here) or
-`just omega-sigma-leaves-full` (24 seeds). Every-commit tests:
+This page is the `full` run (24 seeds). `just omega-sigma-leaves-full` (24 seeds, on demand)
+writes `README.md`; `just omega-sigma-leaves` (8 seeds, part of `just validation`) writes
+`README.smoke.md` and smoke-marked figures beside it, never the full study's. Every-commit tests:
 `cargo test -p mantra-engine --test sigma_leaf_derivatives`, `-p mantra-information --lib omega`,
 `-p mantra-reference --test omega_sigma_leaves`, `-p mantra-cli --test omega_sigma_leaf_cli`,
 `-p mantra-fit --test omega_sigma_recovery` (the multi-seed ones under `just check-heavy`), and the
@@ -143,18 +144,18 @@ scenario is fitted with the leaf model, a **naive control** that omits the corre
 
 | model | median K_MEAN bias | IQR | converged | max gradient norm |
 |---|---|---|---|---|
-| leaf, variance form | -2.7% | -5.9% to +7.0% | 8/8 | 1.6e-05 |
-| leaf, SD/correlation form | -2.7% | -5.9% to +7.0% | 8/8 | 1.6e-05 |
-| naive (no leaf) | -18.3% | -21.5% to -11.0% | 8/8 | 8.8e-07 |
-| wrong form | +8.2% | +3.5% to +36.6% | 8/8 | 8.9e-06 |
+| leaf, variance form | -0.3% | -5.9% to +4.9% | 24/24 | 1.6e-05 |
+| leaf, SD/correlation form | -0.3% | -5.9% to +4.9% | 24/24 | 1.6e-05 |
+| naive (no leaf) | -15.7% | -21.3% to -10.0% | 24/24 | 8.4e-06 |
+| wrong form | +6.9% | -0.2% to +19.0% | 23/24 | 2.4e-05 |
 
 ### `sigma`: mean-scale volume `V`
 
 | model | median V bias | IQR | converged | max gradient norm |
 |---|---|---|---|---|
-| leaf, variance form | -0.1% | -1.6% to +1.9% | 7/8 | 1.6e-04 |
-| naive (no leaf) | +13.7% | +12.8% to +16.8% | 8/8 | 1.3e-04 |
-| wrong form | -11.8% | -13.2% to -10.1% | 7/8 | 1.4e-05 |
+| leaf, variance form | -1.0% | -2.8% to +1.8% | 23/24 | 2.0e-04 |
+| naive (no leaf) | +13.1% | +9.5% to +15.9% | 24/24 | 1.3e-04 |
+| wrong form | -12.6% | -14.3% to -10.2% | 23/24 | 1.4e-05 |
 
 ![Recovery](assets/recovery.png)
 
@@ -172,10 +173,10 @@ at the fitted residual, and the maximized Laplace objective is unchanged. A grad
 
 | leaf | seeds | max estimate relation error | max objective difference |
 |---|---|---|---|
-| `omega` (variance vs naive) | 8 | 7.0e-06 | 1.9e-06 |
-| `sigma` (variance vs naive) | 8 | 7.8e-06 | 6.1e-06 |
-| `omega` (variance form vs SD/correlation form) | 8 | 8.5e-15 | - |
-| `sigma` (scale form vs `V exp(-sigma/2)`) | 8 | 2.1e-06 | - |
+| `omega` (variance vs naive) | 24 | 7.0e-06 | 1.9e-06 |
+| `sigma` (variance vs naive) | 24 | 7.8e-06 | 6.6e-06 |
+| `omega` (variance form vs SD/correlation form) | 24 | 8.5e-15 | - |
+| `sigma` (scale form vs `V exp(-sigma/2)`) | 24 | 2.1e-06 | - |
 
 ![Equivalence](assets/equivalence.png)
 
@@ -196,3 +197,5 @@ leave a fit a hair over the gradient tolerance at the right optimum, which is wh
 control's convergence count above can fall below its fit count while its objective matches the naive
 model's. And the expected-information reports assume the mean is free of `omega` and `sigma`, so they
 refuse a model that reads either instead of reporting an information that omits the term.
+
+<!-- evidence-tier: full -->

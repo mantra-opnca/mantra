@@ -30,8 +30,13 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-MODE = sys.argv[2] if len(sys.argv) > 2 else "full"  # smoke | full
+sys.path.insert(0, str(Path(__file__).parent))
+import evidence_tier  # noqa: E402
+
+if len(sys.argv) != 3 or sys.argv[2] not in evidence_tier.MODES:
+    sys.exit("usage: run_optimizer_invariance.py ROOT smoke|full")
+ROOT = Path(sys.argv[1]).resolve()
+MODE = sys.argv[2]
 EXE = os.environ.get("MANTRA_INVARIANCE_EXE", str(ROOT / "target/release/examples/optimizer_invariance"))
 OUT = ROOT / "validation" / "optimizer_invariance"
 FIX = OUT / "fixtures"
@@ -612,7 +617,8 @@ def main():
     records, paths, ridge_rows = fit_section(pairs)
     threads = thread_invariance(pairs)
     shutil.rmtree(REPORTS / "_tmp", ignore_errors=True)
-    (REPORTS / "production_fits.json").write_text(json.dumps(
+    # The oracle, fixed-point and step-sweep reports above do not depend on the tier; the fits do.
+    evidence_tier.report_path(REPORTS, "production_fits", MODE).write_text(json.dumps(
         {"mode": MODE, "fits": records, "paths": paths, "ridge_fits": ridge_rows,
          "thread_invariance": threads}, indent=1))
     n_fail = sum(1 for r in records + ridge_rows if any(r["failed"].values()))

@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """Render the likelihood-library evidence figures and README tables (issue #82).
 
-Reads validation/likelihood_library/reports/evidence.json (written by the
+Reads the tier's validation/likelihood_library/reports/evidence[_smoke].json (written by the
 `likelihood_library_evidence` example) and regenerates, in validation/likelihood_library/:
 
-  assets/likelihood-library-densities.{png,svg}   production density vs scipy, every family
-  assets/likelihood-library-errors.{png,svg}      log10 error heat map, family x check
-  assets/likelihood-library-samplers.{png,svg}    sampler histograms vs the production density
-  assets/likelihood-library-recovery.{png,svg}    parameter-recovery forest plot
-  README.md between the `evidence:start` / `evidence:end` markers: the coverage matrix, the
-  accuracy table and the recovery table.
+  assets/likelihood-library-densities[-smoke].{png,svg}   production density vs scipy, every family
+  assets/likelihood-library-errors[-smoke].{png,svg}      log10 error heat map, family x check
+  assets/likelihood-library-samplers[-smoke].{png,svg}    sampler histograms vs the production density
+  assets/likelihood-library-recovery[-smoke].{png,svg}    parameter-recovery forest plot
+  the `evidence:start` / `evidence:end` block (coverage matrix, accuracy table, recovery table):
+  spliced into README.md by `--mode full`, written to README.smoke.md by `--mode smoke`.
+
+A smoke run writes only the smoke-marked files, never the full study's (`evidence_tier.py`, issue
+#273).
 
 Fails if the evidence violates a tolerance, so a stale or regressed report cannot render green.
 """
 import json
 import math
 import pathlib
-import re
 import sys
 
 import matplotlib
@@ -27,6 +29,7 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import dashboard_style as ds
+import evidence_tier
 
 ds.use()
 
@@ -34,14 +37,16 @@ import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("root", nargs="?", default=".")
-parser.add_argument("--mode", choices=["smoke", "full"], default="smoke")
+evidence_tier.add_mode_argument(parser)
 args = parser.parse_args()
 
 ROOT = pathlib.Path(args.root)
 DIR = ROOT / "validation/likelihood_library"
 ASSETS = DIR / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
-evidence = json.loads((DIR / "reports/evidence.json").read_text())
+evidence = json.loads(evidence_tier.report_path(DIR / "reports", "evidence", args.mode).read_text())
+if evidence["mode"] != args.mode:
+    sys.exit(f"the {args.mode} evidence report says mode {evidence['mode']!r}")
 families = evidence["families"]
 
 # ---- tolerances (mirrors the Rust tests) ------------------------------------------------------
@@ -76,7 +81,8 @@ if problems:
 
 def save(fig, stem):
     for ext in ("png", "svg"):
-        fig.savefig(ASSETS / f"{stem}.{ext}", dpi=130 if ext == "png" else None, bbox_inches="tight")
+        fig.savefig(evidence_tier.asset_path(ASSETS, stem, ext, args.mode),
+                    dpi=130 if ext == "png" else None, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -162,7 +168,7 @@ for i, r in enumerate(rec):
 ax.axvline(1.0, color=ds.TEXT_LIGHT, lw=1, ls="--", label="truth")
 ax.axvspan(0.65, 1.35, color=ds.GRID_COLOR, zorder=0)
 ax.set_yticks(range(len(rec)), [f"{r['family']}: {r['parameter']}" for r in reversed(rec)], fontsize=8)
-ax.set_xlabel("estimate / truth over 9 simulated datasets (shaded: +-35%)")
+ax.set_xlabel(f"estimate / truth over {rec[0]['fits']} simulated datasets (shaded: +-35%)")
 ax.legend(fontsize=8, loc="upper right")
 ax.set_title("Parameter recovery through the production optimizers", fontsize=10)
 save(fig, "likelihood-library-recovery")
@@ -206,7 +212,7 @@ for f in families:
         f"{f['sampler_statistic'] / f['sampler_limit']:.2f} |"
     )
 lines += ["", "### Parameter recovery through the production optimizers", "",
-          "Each row simulates nine independent datasets "
+          f"Each row simulates {rec[0]['fits']} independent datasets "
           f"({rec[0]['subjects']} subjects, {rec[0]['observations']} observations each) from the exact family sampler at the "
           "true parameters, then refits from the perturbed start with the named optimizer. *Converged* counts fits "
           "meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of "
@@ -220,19 +226,16 @@ for r in rec:
         f"{r['median']:.3g} ({100 * (r['median'] / r['truth'] - 1):+.1f}%) | {r['q25']:.3g} to {r['q75']:.3g} | "
         f"{r['converged']}/{r['fits']} |"
     )
+image = lambda stem: f"assets/{evidence_tier.asset_name(stem, 'png', args.mode)}"
 lines += ["", "### Figures", "",
-          "![Production density against scipy](assets/likelihood-library-densities.png)", "",
-          "![Error heat map](assets/likelihood-library-errors.png)", "",
-          "![Sampler histograms](assets/likelihood-library-samplers.png)", "",
-          "![Parameter recovery](assets/likelihood-library-recovery.png)"]
+          f"![Production density against scipy]({image('likelihood-library-densities')})", "",
+          f"![Error heat map]({image('likelihood-library-errors')})", "",
+          f"![Sampler histograms]({image('likelihood-library-samplers')})", "",
+          f"![Parameter recovery]({image('likelihood-library-recovery')})"]
 
-readme = DIR / "README.md"
-text = readme.read_text()
-block = "<!-- evidence:start -->\n" + "\n".join(lines) + "\n<!-- evidence:end -->"
-if "<!-- evidence:start -->" in text:
-    text = re.sub(r"<!-- evidence:start -->.*<!-- evidence:end -->", lambda _m: block, text, flags=re.S)
-else:
-    text = text.rstrip() + "\n\n" + block + "\n"
-readme.write_text(text)
+evidence_tier.splice_readme_blocks(
+    DIR, args.mode, {"evidence": "\n".join(lines)},
+    title="Built-in distribution library", full_recipe="likelihood-library-evidence-full",
+)
 worst_ad = max(e for f in families if f["ad_error"] for e in f["ad_error"][1:4])
 print(f"wrote figures and README evidence ({len(families)} families, worst AD d1-d3 error {worst_ad:.1e})")

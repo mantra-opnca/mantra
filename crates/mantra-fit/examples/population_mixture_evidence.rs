@@ -1,6 +1,7 @@
 //! Quantitative evidence for `population_mixture`/`gauss_hermite_cohort` (issue #175).
 //!
-//! Writes `validation/population_mixture/reports/evidence.json`:
+//! Writes `validation/population_mixture/reports/evidence.json` (`--mode full`) or
+//! `evidence_smoke.json` beside it (`--mode smoke`, the default):
 //!
 //! - **two_class_recovery** — the primary evidence (mirrors `tests/population_mixture_recovery.rs`,
 //!   which is the every-commit gate; this section restates the same numbers for the README table):
@@ -261,8 +262,15 @@ fn main() {
         "study1": study1_evidence(&seeds, designs),
     });
 
+    // A smoke run writes only the smoke-marked report, never the full study's (issue #273).
+    let file = if mode == "smoke" {
+        "evidence_smoke.json"
+    } else {
+        "evidence.json"
+    };
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../validation/population_mixture/reports/evidence.json");
+        .join("../../validation/population_mixture/reports")
+        .join(file);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(
         &path,

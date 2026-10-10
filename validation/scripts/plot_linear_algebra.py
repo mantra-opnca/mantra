@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Figure and README for the `linear_algebra` expression-node evidence (issue #68).
 
-`python3 validation/scripts/plot_linear_algebra.py . [--mode smoke|full]` reads the report
+`python3 validation/scripts/plot_linear_algebra.py . --mode smoke|full` reads the tier's report
 `examples/linear_algebra_evidence` wrote under validation/linear_algebra/reports/ and regenerates
-validation/linear_algebra/assets/recovery.png and validation/linear_algebra/README.md, so the
-tables can never drift from the numbers.
+the tier's figures and README, so the tables can never drift from the numbers: `--mode full` writes
+assets/*.png and README.md, `--mode smoke` (run by `just validation`) writes assets/*-smoke.png and
+README.smoke.md and never the full study's files (`evidence_tier.py`, issue #273).
 """
 import argparse
 import json
@@ -18,16 +19,24 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+import evidence_tier  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument("root", nargs="?", default=".")
-parser.add_argument("--mode", default="smoke", choices=["smoke", "full"])
+evidence_tier.add_mode_argument(parser)
 args = parser.parse_args()
 
 OUT = Path(args.root).resolve() / "validation" / "linear_algebra"
 (OUT / "assets").mkdir(parents=True, exist_ok=True)
 report = json.loads((OUT / "reports" / f"evidence_{args.mode}.json").read_text())
+if report["mode"] != args.mode:
+    sys.exit(f"the {args.mode} evidence report says mode {report['mode']!r}")
 style.use()
+
+
+def figure_path(stem):
+    return evidence_tier.asset_path(OUT / "assets", stem, "png", args.mode)
+
 
 LABELS = {"solve": "solve over omega cells", "marginal": "marginal correction (control)"}
 COLOURS = {"solve": style.TEAL, "marginal": style.ORANGE}
@@ -54,7 +63,7 @@ def figure_recovery():
     ax.set_title("Mean clearance recovered through the default Rtr")
     ax.grid(axis="y")
     fig.tight_layout()
-    fig.savefig(OUT / "assets" / "recovery.png", dpi=150)
+    fig.savefig(figure_path("recovery"), dpi=150)
     plt.close(fig)
 
 
@@ -169,7 +178,7 @@ def five_by_five():
     right.legend(fontsize=7)
     right.grid(axis="y")
     fig.tight_layout()
-    fig.savefig(OUT / "assets" / "five_by_five.png", dpi=150)
+    fig.savefig(figure_path("five_by_five"), dpi=150)
     plt.close(fig)
     return "\n".join(rows), "\n".join(effect_rows), objectives, gap
 
@@ -184,6 +193,10 @@ every order the backend carries; a numerically singular matrix is an explicit er
 case is a baseline variance-covariance matrix whose conditional slopes `Sigma_xx^-1 Sigma_xy` set
 the independent effects of correlated baselines. Specification: `docs/model-ir.md`.
 
+This page is the `{mode}` run. `just linear-algebra-full` (on demand) writes `README.md`;
+`just linear-algebra` (part of `just validation`) writes `README.smoke.md` and smoke-marked figures
+beside it, never the full study's.
+
 ## Recovery (primary evidence)
 
 `eta_CL` and `eta_V` are correlated (`Omega = [[{o00}, {o01}], [{o01}, {o11}]]`), so the variance of
@@ -194,7 +207,7 @@ cells. Cohorts are drawn by a generator independent of the engine ({n_seeds} see
 each) and fitted through the default `Rtr`. The control writes the marginal correction
 `exp(-Omega_CC/2)`, which estimates `CLC exp(beta^2 Omega_VV/2)`, a factor `{factor:.4f}` too high.
 
-![recovery](assets/recovery.png)
+![recovery](assets/{recovery_png})
 
 {table}
 
@@ -216,7 +229,7 @@ its own solves has a ground truth that no solver produced:
 |---|---|---|---|
 {path_rows}
 
-![five by five](assets/five_by_five.png)
+![five by five](assets/{five_by_five_png})
 
 Direct plus indirect equals the total effect, which is the slope of a *separate* 3x3 solve of severity
 on the biomarkers alone (all values MANTRA's):
@@ -247,8 +260,8 @@ the explained variance `{explained:.3f}` and so estimates `CLC` times `exp({expl
 
 {five_table}
 
-The quick tier fits one seed (a single cohort of 80 carries about 4% sampling noise in `CLC`);
-`just linear-algebra-full` and the heavy test use six. What does not depend on sampling is the
+This run fits {five_seeds} seed(s): the quick tier fits one (a single cohort of 80 carries about 4%
+sampling noise in `CLC`); `just linear-algebra-full` and the heavy test use six. What does not depend on sampling is the
 ratio of the two estimates, since both models fit the same data with the same held covariance:
 marginal / solve = `{five_ratio:.4f}`, predicted `{five_factor:.4f}`.
 
@@ -301,7 +314,11 @@ assert fit["converged"]
 five_fit = json.loads((OUT / "reports" / "five_by_five_fit_seed1.json").read_text())
 FIVE_FITTED = next(p["value"] for p in five_fit["model"]["parameters"] if p["id"] == "CLC")
 assert five_fit["converged"]
-(OUT / "README.md").write_text(README.format(
+readme = evidence_tier.write_readme(OUT, args.mode, README.format(
+    mode=args.mode,
+    recovery_png=evidence_tier.asset_name("recovery", "png", args.mode),
+    five_by_five_png=evidence_tier.asset_name("five_by_five", "png", args.mode),
+    five_seeds=len(report["five_by_five"]["recovery"][0]["estimates"]),
     o00=truth["omega"][0][0], o01=truth["omega"][0][1], o11=truth["omega"][1][1],
     s2=truth["conditional_variance"], n_seeds=len(report["seeds"]),
     path_rows=PATH_ROWS, effect_rows=EFFECT_ROWS, objective_solve=FIVE_OBJECTIVES["solve"],
@@ -310,6 +327,7 @@ assert five_fit["converged"]
     five_factor=report["five_by_five"]["marginal_bias_factor"], five_table=five_table(),
     five_ratio=(lambda r: r["estimates"][0])(report["five_by_five"]["recovery"][1]) /
     report["five_by_five"]["recovery"][0]["estimates"][0],
-    fitted=FITTED, clc=truth['CLC'], factor=truth["marginal_bias_factor"], table=table()))
+    fitted=FITTED, clc=truth['CLC'], factor=truth["marginal_bias_factor"], table=table()),
+    "linear-algebra-full")
 figure_recovery()
-print(f"wrote figure and README ({args.mode}, {len(report['seeds'])} seeds)")
+print(f"wrote figures and {readme.name} ({args.mode}, {len(report['seeds'])} seeds)")

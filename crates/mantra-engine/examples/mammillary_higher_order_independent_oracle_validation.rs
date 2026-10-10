@@ -231,9 +231,13 @@ fn main() {
         mode == "smoke" || mode == "full",
         "--mode expects smoke|full, got '{mode}'"
     );
+    // Without `--output`, a smoke run writes the smoke-marked report, never the full one (issue
+    // #273).
     let output = output.unwrap_or_else(|| {
-        "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json"
-            .to_string()
+        let suffix = if mode == "smoke" { "_smoke" } else { "" };
+        format!(
+            "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order{suffix}.json"
+        )
     });
 
     let second_dose_time = 8.0; // fixtures/mammillary_four_compartment_extravascular.events.json's second dose.

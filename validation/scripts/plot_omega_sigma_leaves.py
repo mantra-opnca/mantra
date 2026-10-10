@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Figures and README for the omega/sigma expression-leaf evidence (issue #97).
 
-`python3 validation/scripts/plot_omega_sigma_leaves.py . [--mode smoke|full]` reads the report
+`python3 validation/scripts/plot_omega_sigma_leaves.py . --mode smoke|full` reads the tier's report
 `examples/omega_sigma_evidence` wrote under validation/omega_sigma_leaves/reports/ and regenerates
-validation/omega_sigma_leaves/assets/*.png and validation/omega_sigma_leaves/README.md, so the tables
-can never drift from the numbers.
+the tier's figures and README, so the tables can never drift from the numbers: `--mode full` writes
+assets/*.png and README.md, `--mode smoke` (run by `just validation`) writes assets/*-smoke.png and
+README.smoke.md and never the full study's files (`evidence_tier.py`, issue #273).
 """
 import argparse
 import json
@@ -17,18 +18,26 @@ import matplotlib.pyplot as plt
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+import evidence_tier  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument("root", nargs="?", default=".")
-parser.add_argument("--mode", default="smoke", choices=["smoke", "full"])
+evidence_tier.add_mode_argument(parser)
 args = parser.parse_args()
 
 ROOT = Path(args.root).resolve()
 OUT = ROOT / "validation" / "omega_sigma_leaves"
 (OUT / "assets").mkdir(parents=True, exist_ok=True)
 report = json.loads((OUT / "reports" / f"evidence_{args.mode}.json").read_text())
+if report["mode"] != args.mode:
+    sys.exit(f"the {args.mode} evidence report says mode {report['mode']!r}")
 fixture_fits = json.loads((OUT / "reports" / "fixture_fits.json").read_text())
 style.use()
+
+
+def figure_path(stem):
+    return evidence_tier.asset_path(OUT / "assets", stem, "png", args.mode)
+
 
 COLOURS = {
     "variance_form": style.TEAL,
@@ -66,7 +75,7 @@ def figure_recovery():
     strip(right, report["recovery"]["sigma"], "V",
           "Mean-scale volume V (sigma leaf)", "estimate vs truth, %")
     fig.tight_layout()
-    fig.savefig(OUT / "assets" / "recovery.png", dpi=150)
+    fig.savefig(figure_path("recovery"), dpi=150)
     plt.close(fig)
 
 
@@ -86,7 +95,7 @@ def figure_equivalence():
         ax.legend(fontsize=7)
         ax.grid(axis="y")
     fig.tight_layout()
-    fig.savefig(OUT / "assets" / "equivalence.png", dpi=150)
+    fig.savefig(figure_path("equivalence"), dpi=150)
     plt.close(fig)
 
 
@@ -113,7 +122,7 @@ def figure_derivatives():
     ax.set_title("Exact derivatives through the leaves vs central differences")
     ax.grid(axis="y")
     fig.tight_layout()
-    fig.savefig(OUT / "assets" / "derivative_checks.png", dpi=150)
+    fig.savefig(figure_path("derivative_checks"), dpi=150)
     plt.close(fig)
 
 
@@ -198,8 +207,9 @@ the subject-level block, `sigma` a residual parameter, each with a **mandatory**
 derivative contract are in [`docs/model-ir.md`](../../docs/model-ir.md); this directory is the
 evidence that the leaves are *differentiated*, not merely evaluated.
 
-Regenerate: `just omega-sigma-leaves` (the {mode} run committed here) or
-`just omega-sigma-leaves-full` (24 seeds). Every-commit tests:
+This page is the `{mode}` run ({seeds} seeds). `just omega-sigma-leaves-full` (24 seeds, on demand)
+writes `README.md`; `just omega-sigma-leaves` (8 seeds, part of `just validation`) writes
+`README.smoke.md` and smoke-marked figures beside it, never the full study's. Every-commit tests:
 `cargo test -p mantra-engine --test sigma_leaf_derivatives`, `-p mantra-information --lib omega`,
 `-p mantra-reference --test omega_sigma_leaves`, `-p mantra-cli --test omega_sigma_leaf_cli`,
 `-p mantra-fit --test omega_sigma_recovery` (the multi-seed ones under `just check-heavy`), and the
@@ -298,7 +308,7 @@ of the next-lower order. Measured at the start plans, away from any optimum.
 
 {derivative_table}
 
-![Derivative checks](assets/derivative_checks.png)
+![Derivative checks](assets/{derivative_checks_png})
 
 The same checks run every commit on a replicated ("same") covariance, on the simultaneous optimizer's
 joint blocks and log-determinant jet at a carried `eta`, and on the matrix-free Hessian-vector product
@@ -322,7 +332,7 @@ scenario is fitted with the leaf model, a **naive control** that omits the corre
 
 {sigma_table}
 
-![Recovery](assets/recovery.png)
+![Recovery](assets/{recovery_png})
 
 The leaf recovers the mean-scale parameter; the naive control estimates the median-scale one, off by
 exactly the factor the leaf supplies; and reading the wrong form of the same cell or parameter is a
@@ -338,7 +348,7 @@ at the fitted residual, and the maximized Laplace objective is unchanged. A grad
 
 {equivalence_table}
 
-![Equivalence](assets/equivalence.png)
+![Equivalence](assets/{equivalence_png})
 
 ## What is and is not differentiated
 
@@ -373,6 +383,10 @@ def main():
     figure_derivatives()
     body = README.format(
         mode=args.mode,
+        seeds=len(report["seeds"]),
+        recovery_png=evidence_tier.asset_name("recovery", "png", args.mode),
+        equivalence_png=evidence_tier.asset_name("equivalence", "png", args.mode),
+        derivative_checks_png=evidence_tier.asset_name("derivative_checks", "png", args.mode),
         subjects=report["subjects_per_cohort"],
         k_mean=omega["K_MEAN"],
         omega=omega["omega"],
@@ -388,8 +402,8 @@ def main():
         sigma_table=recovery_table(report["recovery"]["sigma"], "V", "V"),
         equivalence_table=equivalence_table(),
     )
-    (OUT / "README.md").write_text(body)
-    print(f"wrote figures and README ({args.mode}, {len(report['seeds'])} seeds)")
+    readme = evidence_tier.write_readme(OUT, args.mode, body, "omega-sigma-leaves-full")
+    print(f"wrote figures and {readme.name} ({args.mode}, {len(report['seeds'])} seeds)")
 
 
 main()

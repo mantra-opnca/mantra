@@ -1,6 +1,7 @@
 //! Issue #82, stage 3: evidence for the built-in distribution library.
 //!
-//! Writes `validation/likelihood_library/reports/evidence.json`: per-family accuracy against scipy
+//! Writes `validation/likelihood_library/reports/evidence.json` (`--mode full`) or
+//! `evidence_smoke.json` beside it (`--mode smoke`, the default): per-family accuracy against scipy
 //! and the independent oracle, AD derivative errors through fourth order, normalisation residuals,
 //! closed-form Fisher-weight checks, sampler goodness of fit, the family coverage matrix, density
 //! curves and sampler histograms for the figures, and parameter-recovery fits through the production
@@ -344,6 +345,7 @@ fn main() {
 
     let report = json!({
         "schema": "mantra.likelihood-library-evidence/v1",
+        "mode": mode,
         "scipy_grid_cases": cases.len(),
         "sampler_draws": sampler_draws,
         "families": F::ALL.iter().map(|f| families.get(f.name()).cloned().unwrap()).collect::<Vec<_>>(),
@@ -351,7 +353,12 @@ fn main() {
         "histograms": histograms,
         "recovery": recovery,
     });
-    let out = std::path::Path::new("validation/likelihood_library/reports/evidence.json");
+    // A smoke run writes only the smoke-marked report, never the full study's (issue #273).
+    let out = std::path::Path::new(if mode == "smoke" {
+        "validation/likelihood_library/reports/evidence_smoke.json"
+    } else {
+        "validation/likelihood_library/reports/evidence.json"
+    });
     std::fs::create_dir_all(out.parent().unwrap()).unwrap();
     std::fs::write(out, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
     println!(

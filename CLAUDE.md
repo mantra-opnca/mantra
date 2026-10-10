@@ -307,6 +307,11 @@ simulation, diagnostics, manifolds/optimizers, scaling/reproducibility, run
 bundles, and interop/commutability. It lives under `validation/` and is
 regenerated with `just validation`.
 
+- **Evidence tiers (issue #273):** a study with a smoke and a full mode writes smoke output only to
+  smoke-marked files (`reports/<stem>_smoke.json`, `assets/<stem>-smoke.<ext>`, `README.smoke.md`), so
+  `just validation` can never replace on-demand full evidence; `README.md` and the unmarked names belong
+  to the full tier. Name outputs through `validation/scripts/evidence_tier.py`, never by hand;
+  `check_evidence_tiers.py` (in `just check` and at the end of `just validation`) enforces it.
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
   are found or additional optimizers/preconditioners are added to `mantra-fit`,
   update `validation/parallel/` and `validation/large_scale/`: re-benchmark step
