@@ -2179,7 +2179,7 @@
               }
             ],
             "max_norm_drift": 5.962802990255862e-7,
-            "min_metric_eigenvalue": 27.992038571686034,
+            "min_metric_eigenvalue": 27.99203857168604,
             "integration_method": "rk4_fixed_step",
             "integration_steps": 8,
             "steps_completed": 8,
@@ -2410,7 +2410,7 @@
               }
             ],
             "max_norm_drift": 6.963747807287031e-7,
-            "min_metric_eigenvalue": 30.081212202916973,
+            "min_metric_eigenvalue": 30.081212202916962,
             "integration_method": "rk4_fixed_step",
             "integration_steps": 8,
             "steps_completed": 8,
@@ -2648,7 +2648,7 @@
               }
             ],
             "max_norm_drift": 8.803690432213074e-8,
-            "min_metric_eigenvalue": 30.081212202916973,
+            "min_metric_eigenvalue": 30.081212202916962,
             "integration_method": "rk4_fixed_step",
             "integration_steps": 8,
             "steps_completed": 8,
@@ -2879,7 +2879,7 @@
               }
             ],
             "max_norm_drift": 9.261184574782533e-8,
-            "min_metric_eigenvalue": 29.67776657557453,
+            "min_metric_eigenvalue": 29.677766575574523,
             "integration_method": "rk4_fixed_step",
             "integration_steps": 8,
             "steps_completed": 8,
