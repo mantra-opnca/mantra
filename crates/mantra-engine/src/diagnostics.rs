@@ -96,8 +96,9 @@ pub struct DiagnosticsProvenance {
 pub struct UnavailableResidual {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<SemanticId>,
-    /// `dev_res`, `geodesic_residual`, `pit`, or `variance` (an exact variance that fell back to the
-    /// inverse Fisher weight).
+    /// `dev_res`, `geodesic_residual`, `pit`, `variance` (an exact variance that fell back to the
+    /// inverse Fisher weight), `cwres` (a subject whose `V = J Omega J^T + Sigma` is not positive
+    /// definite to working precision) or `npde` (a simulated covariance that is not).
     pub residual: String,
     pub reason: String,
     pub affected_records: usize,
@@ -409,7 +410,80 @@ fn invert_symmetric_positive_definite(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64
     Ok(inv)
 }
 
+/// The Cholesky whitening `r -> L^{-1} r` of a covariance `V = L L^T`, factored on the correlation
+/// scale: `V = S C S` with `S = diag(sqrt(V_ii))` and `C = L_c L_c^T`, so `L = S L_c` and
+/// `L^{-1} r = L_c^{-1} (S^{-1} r)`. That is the vector the Cholesky factor of `V` itself gives;
+/// factoring `C` makes it, and the positive-definiteness test, independent of the units of the
+/// data.
+///
+/// Nothing is added to `V` (issue #277: CWRES used to add an absolute `1e-12` to every diagonal and
+/// NPDE `1e-10`, which replaced the answer on small-scale data and turned a singular covariance
+/// into a number). A covariance that is not positive definite to working precision is an error
+/// for the caller to report as an unavailable residual. The test is on the pivots of `C`, each the
+/// fraction of a record's variance not explained by the records before it: at or below
+/// [`Self::MIN_PIVOT`] the pivot's own rounding error (about `1e-15`) leaves the whitened vector
+/// fewer than about five correct digits, and a pivot that is zero in exact arithmetic can round
+/// to either side of any smaller threshold.
+struct CovarianceWhitening {
+    standard_deviations: Vec<f64>,
+    correlation_lower: Vec<Vec<f64>>,
+}
+
+impl CovarianceWhitening {
+    const MIN_PIVOT: f64 = 1e-10;
+
+    fn new(covariance: &[Vec<f64>], name: &str) -> Result<Self> {
+        let n = covariance.len();
+        let mut standard_deviations = Vec::with_capacity(n);
+        for (i, row) in covariance.iter().enumerate() {
+            let variance = row[i];
+            if !variance.is_finite() || variance <= 0.0 {
+                return Err(MantraError::Numerical(format!(
+                    "{name} is not positive definite: variance {variance:e} at observation {i}"
+                )));
+            }
+            standard_deviations.push(variance.sqrt());
+        }
+        let correlation: Vec<Vec<f64>> = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| {
+                        if i == j {
+                            1.0
+                        } else {
+                            covariance[i][j] / (standard_deviations[i] * standard_deviations[j])
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        let not_positive_definite = || {
+            MantraError::Numerical(format!(
+                "{name} is not positive definite to working precision"
+            ))
+        };
+        let correlation_lower = cholesky(&correlation).map_err(|_| not_positive_definite())?;
+        if (0..n).any(|i| correlation_lower[i][i].powi(2) <= Self::MIN_PIVOT) {
+            return Err(not_positive_definite());
+        }
+        Ok(Self {
+            standard_deviations,
+            correlation_lower,
+        })
+    }
+
+    fn whiten(&self, vector: &[f64]) -> Result<Vec<f64>> {
+        let scaled: Vec<f64> = vector
+            .iter()
+            .zip(&self.standard_deviations)
+            .map(|(value, sd)| value / sd)
+            .collect();
+        solve_cholesky_forward_substitution(&self.correlation_lower, &scaled)
+    }
+}
+
 /// Solves $V = L L^T$ where $V = J \Omega J^T + \Sigma$, and computes $\text{CWRES} = L^{-1} r$.
+/// An error means `V` is not positive definite to working precision.
 #[allow(clippy::needless_range_loop)]
 fn compute_cwres_vector(
     y_observed: &[f64],
@@ -462,14 +536,9 @@ fn compute_cwres_vector(
         }
     }
 
-    // Ridge regularization if needed to ensure strict positive-definiteness
-    for i in 0..n {
-        v[i][i] += 1e-12;
-    }
-
-    let lower = cholesky(&v)?;
-    // CWRES = L^{-1} r via forward substitution
-    solve_cholesky_forward_substitution(&lower, &r)
+    // CWRES = L^{-1} r. Nothing is added to V: a V that cannot be factored is the caller's to
+    // report, not a number.
+    CovarianceWhitening::new(&v, "V = J Omega J^T + Sigma")?.whiten(&r)
 }
 
 /// Declared definitions of the generalized residuals (issue #67), carried in report provenance.
@@ -621,7 +690,8 @@ fn generalized_residuals(
     out
 }
 
-/// Computes simulation-based NPDE per subject.
+/// Computes simulation-based NPDE per subject: one value per observed record, `None` where it could
+/// not be produced, with the reason those records share.
 #[allow(clippy::needless_range_loop)]
 #[allow(clippy::too_many_arguments)]
 fn compute_subject_npde(
@@ -634,10 +704,10 @@ fn compute_subject_npde(
     replicates: usize,
     base_seed: u64,
     generic_ode_solver: GenericOdeSolverPolicy,
-) -> Result<Vec<f64>> {
+) -> Result<(Vec<Option<f64>>, Option<String>)> {
     let n_obs = observed_indices.len();
     if n_obs == 0 || replicates == 0 {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
 
     let sim_config = SimulationConfig {
@@ -672,7 +742,8 @@ fn compute_subject_npde(
     // 2. Continuous rows are decorrelated jointly (Gaussian); discrete rows are not: a Gaussian
     // Cholesky transform of integer-valued data has no meaning and turns ties into spurious ranks.
     let continuous: Vec<usize> = (0..n_obs).filter(|&i| !discrete[i]).collect();
-    let mut npdes = vec![f64::NAN; n_obs];
+    let mut npdes: Vec<Option<f64>> = vec![None; n_obs];
+    let mut unavailable = None;
 
     if !continuous.is_empty() {
         let m = continuous.len();
@@ -707,41 +778,64 @@ fn compute_subject_npde(
         } else {
             1.0
         };
-        for i in 0..m {
-            for j in 0..m {
-                cov_sim[i][j] /= denom;
-                if i == j {
-                    cov_sim[i][i] = cov_sim[i][i].max(1e-12) + 1e-10;
-                }
+        for row in &mut cov_sim {
+            for value in row.iter_mut() {
+                *value /= denom;
             }
         }
 
-        // Decorrelate observed and simulated data via Cholesky L: V = L L^T => L^{-1} (y - mean)
-        let lower = cholesky(&cov_sim)?;
-        let y_diff: Vec<f64> = obs.iter().zip(&mean_sim).map(|(&y, &mu)| y - mu).collect();
-        let y_star = solve_cholesky_forward_substitution(&lower, &y_diff)?;
+        // Decorrelate observed and simulated data via Cholesky L: V = L L^T => L^{-1} (y - mean).
+        // Nothing is added to the simulated covariance: where it cannot be factored these records
+        // have no NPDE. A sample covariance of K replicates has rank at most K - 1, so K must
+        // exceed the number of observations; that is decided by the count, not left to whether a
+        // pivot that is zero in exact arithmetic happens to round above the threshold.
+        let whitening = if replicates <= m {
+            Err(MantraError::Numerical(format!(
+                "the simulated covariance of a subject's {m} continuous observations has rank at \
+most {} from {replicates} replicates",
+                replicates.saturating_sub(1)
+            )))
+        } else {
+            CovarianceWhitening::new(
+                &cov_sim,
+                "the simulated covariance of a subject's continuous observations",
+            )
+        };
+        match whitening {
+            Ok(whitening) => {
+                let y_diff: Vec<f64> = obs.iter().zip(&mean_sim).map(|(&y, &mu)| y - mu).collect();
+                let y_star = whitening.whiten(&y_diff)?;
 
-        let mut sim_stars = Vec::with_capacity(replicates);
-        for sim in &sims {
-            let diff: Vec<f64> = sim.iter().zip(&mean_sim).map(|(&v, &mu)| v - mu).collect();
-            sim_stars.push(solve_cholesky_forward_substitution(&lower, &diff)?);
-        }
+                let mut sim_stars = Vec::with_capacity(replicates);
+                for sim in &sims {
+                    let diff: Vec<f64> =
+                        sim.iter().zip(&mean_sim).map(|(&v, &mu)| v - mu).collect();
+                    sim_stars.push(whitening.whiten(&diff)?);
+                }
 
-        // Empirical percentile pde and npde = Phi^{-1}(pde)
-        for (slot, &i) in continuous.iter().enumerate() {
-            let mut count_less = 0;
-            let mut count_equal = 0;
-            for star in &sim_stars {
-                if star[slot] < y_star[slot] {
-                    count_less += 1;
-                } else if (star[slot] - y_star[slot]).abs() < 1e-12 {
-                    count_equal += 1;
+                // Empirical percentile pde and npde = Phi^{-1}(pde). The whitened values are of
+                // order one whatever the units of the data, so the tie tolerance is absolute.
+                for (slot, &i) in continuous.iter().enumerate() {
+                    let mut count_less = 0;
+                    let mut count_equal = 0;
+                    for star in &sim_stars {
+                        if star[slot] < y_star[slot] {
+                            count_less += 1;
+                        } else if (star[slot] - y_star[slot]).abs() < 1e-12 {
+                            count_equal += 1;
+                        }
+                    }
+                    // Continuous continuity-corrected empirical quantile estimator
+                    let pde = (count_less as f64 + 0.5 * count_equal as f64 + 0.5)
+                        / (replicates as f64 + 1.0);
+                    npdes[i] = Some(standard_normal_quantile(pde));
                 }
             }
-            // Continuous continuity-corrected empirical quantile estimator
-            let pde =
-                (count_less as f64 + 0.5 * count_equal as f64 + 0.5) / (replicates as f64 + 1.0);
-            npdes[i] = standard_normal_quantile(pde);
+            Err(error) => {
+                unavailable = Some(format!(
+                    "{error}; NPDE needs more replicates than a subject has continuous observations"
+                ));
+            }
         }
     }
 
@@ -769,10 +863,10 @@ fn compute_subject_npde(
         );
         let pde =
             (less as f64 + rng.sample_uniform() * (equal as f64 + 1.0)) / (replicates as f64 + 1.0);
-        npdes[i] = standard_normal_quantile(pde);
+        npdes[i] = Some(standard_normal_quantile(pde));
     }
 
-    Ok(npdes)
+    Ok((npdes, unavailable))
 }
 
 /// Computes the complete population diagnostics from a fitted or evaluated model.
@@ -1029,11 +1123,16 @@ pub fn compute_population_diagnostics(
             }
         }
 
-        // Compute CWRES for observed rows
-        let cwres_obs = compute_cwres_vector(&y_obs, &ipred_obs, &j_obs, eta_hat, omega, &var_obs)?;
+        // Compute CWRES for observed rows. A V that cannot be factored leaves this subject's
+        // records without a CWRES, counted and named in `unavailable_residuals`.
+        let (cwres_obs, cwres_unavailable) =
+            match compute_cwres_vector(&y_obs, &ipred_obs, &j_obs, eta_hat, omega, &var_obs) {
+                Ok(values) => (values, None),
+                Err(error) => (Vec::new(), Some(error.to_string())),
+            };
 
         // Compute NPDE for observed rows if enabled
-        let npde_obs = if config.npde_replicates > 0 {
+        let (npde_obs, npde_unavailable) = if config.npde_replicates > 0 {
             compute_subject_npde(
                 model,
                 subject_events,
@@ -1046,7 +1145,7 @@ pub fn compute_population_diagnostics(
                 policy.generic_ode_solver,
             )?
         } else {
-            Vec::new()
+            (Vec::new(), None)
         };
 
         // Information metric I_i = J^T Sigma^{-1} J
@@ -1182,13 +1281,17 @@ pub fn compute_population_diagnostics(
                     iwres_by_endpoint[ip_row.prediction.endpoint].push(iwres_val);
 
                     let cwres_val = cwres_obs.get(obs_counter).copied();
-                    let npde_val = if !npde_obs.is_empty() {
-                        let val = npde_obs[obs_counter];
-                        all_npde_observed.push(val);
-                        Some(val)
-                    } else {
-                        None
-                    };
+                    if let Some(reason) = &cwres_unavailable {
+                        notes.note(endpoint, "cwres", reason.clone());
+                    }
+                    let npde_val = npde_obs.get(obs_counter).copied().flatten();
+                    match (npde_val, &npde_unavailable) {
+                        (Some(val), _) => all_npde_observed.push(val),
+                        (None, Some(reason)) if !npde_obs.is_empty() => {
+                            notes.note(endpoint, "npde", reason.clone());
+                        }
+                        _ => {}
+                    }
                     let pde_val = npde_val.map(normal_cdf);
                     let lev_val = leverages.get(obs_counter).copied();
 
@@ -2276,6 +2379,252 @@ mod tests {
         assert!(
             (prod_norm_sq - ref_norm_sq).abs() < 1e-8,
             "Mahalanobis norm mismatch: {prod_norm_sq} vs {ref_norm_sq}"
+        );
+    }
+
+    /// Issue #277: CWRES used to add an absolute `1e-12` to every diagonal of `V`. In molar-scale
+    /// units (observations of order 1e-9, variances of order 1e-18) that ridge was a million times
+    /// `V`, and every CWRES came out near zero. CWRES is dimensionless, so rescaling the data must
+    /// not change it; the reference oracle factors `V` by a different algorithm on the raw scale.
+    #[test]
+    fn cwres_does_not_depend_on_the_units_of_the_data() {
+        let y = vec![1.2, 3.4, 2.8, 1.5];
+        let ipred = vec![1.1, 3.2, 2.9, 1.6];
+        let sensitivities = vec![
+            vec![0.5, -0.2],
+            vec![1.2, 0.3],
+            vec![0.8, 0.7],
+            vec![0.3, 0.9],
+        ];
+        let eta_hat = vec![0.15, -0.08];
+        let omega = vec![vec![0.09, 0.02], vec![0.02, 0.16]];
+        let sigma_vars = vec![0.04, 0.09, 0.05, 0.03];
+        let unit_scale =
+            compute_cwres_vector(&y, &ipred, &sensitivities, &eta_hat, &omega, &sigma_vars)
+                .unwrap();
+
+        for unit in [1e-9, 1e6] {
+            let scale = |values: &[f64]| values.iter().map(|x| x * unit).collect::<Vec<f64>>();
+            let (y, ipred) = (scale(&y), scale(&ipred));
+            let sensitivities: Vec<Vec<f64>> = sensitivities.iter().map(|row| scale(row)).collect();
+            let sigma_vars: Vec<f64> = sigma_vars.iter().map(|v| v * unit * unit).collect();
+            let rescaled =
+                compute_cwres_vector(&y, &ipred, &sensitivities, &eta_hat, &omega, &sigma_vars)
+                    .unwrap();
+            for (value, expected) in rescaled.iter().zip(&unit_scale) {
+                assert!(
+                    (value - expected).abs() < 1e-10,
+                    "unit {unit:e}: CWRES {value} vs {expected}"
+                );
+            }
+            let reference = mantra_reference::diagnostics::reference_cwres_via_eigendecomposition(
+                &y,
+                &ipred,
+                &sensitivities,
+                &eta_hat,
+                &omega,
+                &sigma_vars,
+            )
+            .unwrap();
+            let production_norm: f64 = rescaled.iter().map(|w| w * w).sum();
+            let reference_norm: f64 = reference.iter().map(|w| w * w).sum();
+            assert!(
+                (production_norm - reference_norm).abs() < 1e-9,
+                "unit {unit:e}: Mahalanobis {production_norm} vs {reference_norm}"
+            );
+        }
+    }
+
+    /// A subject with a hundred observations: a 100x100 `V` for the production Cholesky and for
+    /// the oracle's Jacobi eigendecomposition (issue #275: the oracle used to stop after 100
+    /// rotations, which is wrong from about ten observations). Three random effects, a smooth
+    /// sensitivity profile and a combined residual error, in two unit systems.
+    #[test]
+    fn cwres_of_a_hundred_observations_matches_the_reference_oracle() {
+        let n = 100;
+        let time = |i: usize| 0.25 * (i + 1) as f64;
+        let ipred: Vec<f64> = (0..n)
+            .map(|i| 8.0 * ((-0.11 * time(i)).exp() - (-1.3 * time(i)).exp()))
+            .collect();
+        let sensitivities: Vec<Vec<f64>> = (0..n)
+            .map(|i| {
+                let t = time(i);
+                vec![
+                    -0.9 * t * (-0.11 * t).exp(),
+                    -ipred[i],
+                    6.0 * t * (-1.3 * t).exp(),
+                ]
+            })
+            .collect();
+        let y: Vec<f64> = (0..n)
+            .map(|i| {
+                ipred[i] * (1.0 + 0.07 * (1.7 * i as f64).sin()) + 0.03 * (0.9 * i as f64).cos()
+            })
+            .collect();
+        let eta_hat = vec![0.12, -0.2, 0.31];
+        let omega = vec![
+            vec![0.09, 0.02, 0.0],
+            vec![0.02, 0.16, 0.01],
+            vec![0.0, 0.01, 0.25],
+        ];
+        let sigma_vars: Vec<f64> = ipred
+            .iter()
+            .map(|f| 0.05_f64.powi(2) + (0.1 * f).powi(2))
+            .collect();
+
+        let mut by_unit = Vec::new();
+        for unit in [1.0, 1e-9] {
+            let scale = |values: &[f64]| values.iter().map(|x| x * unit).collect::<Vec<f64>>();
+            let (y, ipred) = (scale(&y), scale(&ipred));
+            let sensitivities: Vec<Vec<f64>> = sensitivities.iter().map(|row| scale(row)).collect();
+            let sigma_vars: Vec<f64> = sigma_vars.iter().map(|v| v * unit * unit).collect();
+            let production =
+                compute_cwres_vector(&y, &ipred, &sensitivities, &eta_hat, &omega, &sigma_vars)
+                    .unwrap();
+            let reference = mantra_reference::diagnostics::reference_cwres_via_eigendecomposition(
+                &y,
+                &ipred,
+                &sensitivities,
+                &eta_hat,
+                &omega,
+                &sigma_vars,
+            )
+            .unwrap();
+            assert_eq!(production.len(), n);
+            let production_norm: f64 = production.iter().map(|w| w * w).sum();
+            let reference_norm: f64 = reference.iter().map(|w| w * w).sum();
+            assert!(
+                (production_norm / reference_norm - 1.0).abs() < 1e-10,
+                "unit {unit:e}: Mahalanobis {production_norm} vs {reference_norm}"
+            );
+            by_unit.push(production);
+        }
+        for (a, b) in by_unit[0].iter().zip(&by_unit[1]) {
+            assert!((a - b).abs() < 1e-9, "CWRES {a} vs {b} after rescaling");
+        }
+    }
+
+    /// Issue #277: a `V` that is not positive definite used to become a number on both sides (a
+    /// ridge in production, a clamped eigenvalue in the oracle), so the two agreed by sharing the
+    /// fudge. Here three observations share one random effect and the residual variance is
+    /// negligible against it, so `V` has rank one to working precision.
+    #[test]
+    fn cwres_of_a_singular_v_is_an_error_in_production_and_in_the_oracle() {
+        let y = vec![1.0, 2.1, 2.9];
+        let ipred = vec![1.0, 2.0, 3.0];
+        let sensitivities = vec![vec![1.0], vec![2.0], vec![3.0]];
+        let eta_hat = vec![0.1];
+        let omega = vec![vec![1.0]];
+        let sigma_vars = vec![1e-20; 3];
+
+        let error = compute_cwres_vector(&y, &ipred, &sensitivities, &eta_hat, &omega, &sigma_vars)
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("V = J Omega J^T + Sigma is not positive definite to working precision"),
+            "{error}"
+        );
+        let reference = mantra_reference::diagnostics::reference_cwres_via_eigendecomposition(
+            &y,
+            &ipred,
+            &sensitivities,
+            &eta_hat,
+            &omega,
+            &sigma_vars,
+        )
+        .unwrap_err();
+        assert!(reference.contains("not positive definite"), "{reference}");
+
+        let zero_variance = compute_cwres_vector(
+            &y,
+            &ipred,
+            &[vec![0.0], vec![2.0], vec![3.0]],
+            &eta_hat,
+            &omega,
+            &[0.0, 1.0, 1.0],
+        )
+        .unwrap_err();
+        assert!(zero_variance
+            .to_string()
+            .contains("variance 0e0 at observation 0"));
+    }
+
+    /// Issue #277 at the report: with a residual error negligible against the between-subject
+    /// variability, five observations driven by three random effects have a `V` of rank three, and
+    /// two NPDE replicates cannot span five observations. Neither residual may be a number; both
+    /// are `None` on every affected record and counted, with the reason, in the report.
+    #[test]
+    fn a_singular_covariance_makes_cwres_and_npde_unavailable_with_a_reason() {
+        let model_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let events_bytes = include_bytes!("../../../fixtures/one_compartment_oral.events.json");
+        let package: ModelPackage = serde_json::from_slice(model_bytes).unwrap();
+        let model = package.clone().compile().unwrap();
+        let events: CanonicalEventDocument = serde_json::from_slice(events_bytes).unwrap();
+        let population = compile_events(&events.records).unwrap();
+        let policy = RuntimePolicy::default();
+        let eval = evaluate_population(&model, &population, &policy).unwrap();
+
+        // The same model with both residual scales collapsed; the conditional modes are the ones
+        // above, which is all the residual computation needs from the evaluation.
+        let mut collapsed = package;
+        for parameter in &mut collapsed.scientific_model.parameters {
+            if parameter.id.0.starts_with("SIGMA") {
+                parameter.value = 1e-9;
+            }
+        }
+        let collapsed = collapsed.compile().unwrap();
+        let config = DiagnosticsConfig {
+            npde_replicates: 2,
+            npde_seed: Some(20260901),
+            enable_shash: None,
+        };
+        let diag = compute_population_diagnostics(
+            &collapsed,
+            &population,
+            "test_model_hash",
+            &policy,
+            &eval,
+            &config,
+        )
+        .unwrap();
+
+        let observed: Vec<&ResidualRecord> = diag
+            .residuals
+            .iter()
+            .filter(|r| {
+                r.record_state == PredictionRecordState::Observed && r.observation.is_some()
+            })
+            .collect();
+        assert_eq!(observed.len(), 10);
+        for record in &observed {
+            assert_eq!(record.cwres, None, "{record:?}");
+            assert_eq!(record.npde, None, "{record:?}");
+            assert_eq!(record.pde, None, "{record:?}");
+            // The per-record residuals do not need the joint covariance and are still reported.
+            assert!(record.iwres.is_some() && record.wres.is_some());
+        }
+        let unavailable = |name: &str| {
+            diag.unavailable_residuals
+                .iter()
+                .find(|entry| entry.residual == name)
+                .unwrap_or_else(|| panic!("no {name} entry in {:?}", diag.unavailable_residuals))
+        };
+        let cwres = unavailable("cwres");
+        assert_eq!(cwres.affected_records, 10);
+        assert!(
+            cwres
+                .reason
+                .contains("V = J Omega J^T + Sigma is not positive definite to working precision"),
+            "{}",
+            cwres.reason
+        );
+        let npde = unavailable("npde");
+        assert_eq!(npde.affected_records, 10);
+        assert!(
+            npde.reason.contains("has rank at most 1 from 2 replicates"),
+            "{}",
+            npde.reason
         );
     }
 

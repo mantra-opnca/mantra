@@ -3,6 +3,7 @@
 pub mod boundary;
 pub mod connection;
 pub mod curvature;
+pub mod eigen;
 pub mod operator;
 pub mod ordered_simplex;
 pub mod probability_simplex;
@@ -18,6 +19,7 @@ pub use curvature::{
     curvature_at, integrate_geodesic, sectional_curvature, CurvatureAtPoint, GeodesicPath,
     GeodesicTermination, PathSample, SectionalCurvature,
 };
+pub use eigen::{symmetric_eigen, symmetric_eigenvalues, EigenSystem};
 pub use operator::MatrixFreeOperator;
 pub use ordered_simplex::OrderedSimplexPoint;
 pub use probability_simplex::ProbabilitySimplexPoint;
@@ -195,69 +197,6 @@ impl SpdPoint {
             .collect();
         Self::from_coordinates(self.matrix.len(), &updated)
     }
-}
-
-/// Eigenvalues of a symmetric matrix via the classical cyclic Jacobi eigenvalue algorithm.
-/// Used only for small (random-effect-block-sized) matrices, where robustness and auditability
-/// matter far more than the asymptotic cost of a full off-diagonal sweep.
-#[allow(clippy::needless_range_loop)]
-pub fn symmetric_eigenvalues(matrix: &[Vec<f64>]) -> Result<Vec<f64>> {
-    let n = matrix.len();
-    if n == 0 || matrix.iter().any(|row| row.len() != n) {
-        return Err(MantraError::Validation(
-            "matrix must be non-empty and square".into(),
-        ));
-    }
-    for (i, row) in matrix.iter().enumerate() {
-        for (j, value) in row.iter().enumerate() {
-            if !value.is_finite() || (*value - matrix[j][i]).abs() > 1e-9 * value.abs().max(1.0) {
-                return Err(MantraError::Validation(
-                    "matrix must be finite and symmetric".into(),
-                ));
-            }
-        }
-    }
-    let mut a = matrix.to_vec();
-    for _ in 0..100 {
-        let mut off_diagonal = 0.0;
-        let (mut p, mut q, mut largest) = (0usize, 1usize, 0.0);
-        for i in 0..n {
-            for j in (i + 1)..n {
-                off_diagonal += a[i][j] * a[i][j];
-                if a[i][j].abs() > largest {
-                    largest = a[i][j].abs();
-                    p = i;
-                    q = j;
-                }
-            }
-        }
-        if off_diagonal.sqrt() < 1e-12 * n as f64 {
-            break;
-        }
-        let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
-        let t = theta.signum() / (theta.abs() + (1.0 + theta * theta).sqrt());
-        let t = if theta == 0.0 { 1.0 } else { t };
-        let c = 1.0 / (1.0 + t * t).sqrt();
-        let s = t * c;
-        let app = a[p][p];
-        let aqq = a[q][q];
-        let apq = a[p][q];
-        a[p][p] = c * c * app - 2.0 * s * c * apq + s * s * aqq;
-        a[q][q] = s * s * app + 2.0 * s * c * apq + c * c * aqq;
-        a[p][q] = 0.0;
-        a[q][p] = 0.0;
-        for k in 0..n {
-            if k != p && k != q {
-                let akp = a[k][p];
-                let akq = a[k][q];
-                a[k][p] = c * akp - s * akq;
-                a[p][k] = a[k][p];
-                a[k][q] = s * akp + c * akq;
-                a[q][k] = a[k][q];
-            }
-        }
-    }
-    Ok((0..n).map(|i| a[i][i]).collect())
 }
 
 /// Jacobian of the log-positive chart (`parameter = exp(log_coordinate)`) for a vector of
@@ -524,29 +463,6 @@ mod tests {
     }
 
     #[test]
-    fn symmetric_eigenvalues_match_known_spectrum_and_diagonal_case() {
-        let diagonal = vec![
-            vec![2.0, 0.0, 0.0],
-            vec![0.0, 5.0, 0.0],
-            vec![0.0, 0.0, 9.0],
-        ];
-        let mut values = symmetric_eigenvalues(&diagonal).unwrap();
-        values.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        for (value, expected) in values.iter().zip([2.0, 5.0, 9.0]) {
-            assert!((value - expected).abs() < 1e-9);
-        }
-
-        // [[2,1],[1,2]] has eigenvalues 1 and 3.
-        let coupled = vec![vec![2.0, 1.0], vec![1.0, 2.0]];
-        let mut values = symmetric_eigenvalues(&coupled).unwrap();
-        values.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        assert!((values[0] - 1.0).abs() < 1e-9);
-        assert!((values[1] - 3.0).abs() < 1e-9);
-
-        assert!(symmetric_eigenvalues(&[vec![1.0, 2.0], vec![3.0, 4.0]]).is_err());
-    }
-
-    #[test]
     fn ordered_simplex_round_trips_and_preserves_interior_under_extreme_steps() {
         let times = vec![0.5, 2.0, 4.0, 8.0];
         let max_time = 12.0;
@@ -730,6 +646,43 @@ mod tests {
         assert_eq!(diag.factors.len(), 5);
         assert!(diag.min_normalized_margin > 0.0);
         assert!(!diag.has_critical);
+    }
+
+    /// Issue #275: a 16x16 SPD factor is past what the old 100-rotation eigenvalue routine could
+    /// diagonalize; it overstated the smallest eigenvalue and understated the largest, so the
+    /// margin it reported was too wide. `a_ij = min(i, j)` has a closed-form spectrum.
+    #[test]
+    fn spd_factor_margin_is_exact_for_a_sixteen_dimensional_factor() {
+        let n = 16;
+        let matrix: Vec<Vec<f64>> = (1..=n)
+            .map(|i| (1..=n).map(|j| i.min(j) as f64).collect())
+            .collect();
+        let eigenvalue = |k: usize| {
+            let angle = (2 * k - 1) as f64 * std::f64::consts::PI / (4 * n + 2) as f64;
+            1.0 / (4.0 * angle.sin().powi(2))
+        };
+        let (largest, smallest) = (eigenvalue(1), eigenvalue(n));
+
+        let manifold = ProductManifold::new(vec![ManifoldFactor::SpdCholesky { dimension: n }]);
+        let point = ProductPoint {
+            factors: vec![ProductPointFactor::SpdCholesky(
+                SpdPoint::new(matrix).unwrap(),
+            )],
+        };
+        let diagnostics = point.boundary_diagnostics(&manifold, None).unwrap();
+        let status = &diagnostics.factors[0];
+        assert!(
+            (status.min_distance / smallest - 1.0).abs() < 1e-10,
+            "smallest eigenvalue {:e}, expected {smallest:e}",
+            status.min_distance
+        );
+        assert!(
+            (status.normalized_margin / (smallest / largest) - 1.0).abs() < 1e-10,
+            "margin {:e}, expected {:e}",
+            status.normalized_margin,
+            smallest / largest
+        );
+        assert_eq!(status.threat_level, BoundaryThreatLevel::Warning);
     }
 
     #[test]

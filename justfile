@@ -1217,6 +1217,12 @@ joint-simultaneous-step-spike:
     python3 validation/scripts/verify_joint_simultaneous_step.py .
     python3 validation/scripts/plot_joint_simultaneous_step.py .
 
+# Issue #275: recompute the Tier 4 stationarity spectra of the committed joint-step report at its
+# recorded final points, with the pre-#275 eigenvalue routine as a control and the converged
+# solver. On-demand only; writes reports/stationarity_reaudit.{json,md}.
+joint-simultaneous-stationarity-reaudit:
+    cargo run --release -p mantra-fit --example joint_simultaneous_stationarity_reaudit
+
 # Issue #167 research ablation: intrinsic (connection-aware) vs. retraction-pullback RTR Hessian
 # across five fixtures (well-conditioned, moderate, mixed-chart, near-singular-Omega, nonlinear
 # generic_ode). On-demand only, not part of `just validation` — see

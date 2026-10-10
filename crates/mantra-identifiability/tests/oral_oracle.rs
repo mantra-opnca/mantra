@@ -34,7 +34,7 @@ fn oracle_eigenvalues(times: &[f64], subjects: usize) -> Vec<f64> {
             }
         }
     }
-    let (mut values, _) = jacobi_eigenvalues_and_vectors(&g, 1000).unwrap();
+    let (mut values, _) = jacobi_eigenvalues_and_vectors(&g).unwrap();
     values.sort_by(|a, b| b.partial_cmp(a).unwrap());
     values
 }

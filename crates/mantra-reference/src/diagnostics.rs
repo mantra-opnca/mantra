@@ -5,19 +5,44 @@
 //! of production algorithms.
 
 /// Independent eigendecomposition for a real symmetric matrix via Jacobi rotations.
-#[allow(clippy::needless_range_loop)]
+///
+/// Iterates until the largest off-diagonal entry is at most `1e-14` of the largest entry of the
+/// input, and returns an error if `100 n^2` rotations do not get there (issue #275: the cap used to
+/// be the caller's, the stop test absolute, and an unconverged diagonal was returned as the
+/// spectrum). Returns `(eigenvalues, vectors)` with the eigenvector of `eigenvalues[k]` in column
+/// `k` of `vectors`; the eigenvalues are not sorted.
 pub fn jacobi_eigenvalues_and_vectors(
     matrix: &[Vec<f64>],
-    max_iter: usize,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>), String> {
     let n = matrix.len();
+    jacobi_with_rotation_cap(matrix, 100 * n * n)
+}
+
+#[allow(clippy::needless_range_loop)]
+fn jacobi_with_rotation_cap(
+    matrix: &[Vec<f64>],
+    max_rotations: usize,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>), String> {
+    let n = matrix.len();
+    if matrix.iter().any(|row| row.len() != n) {
+        return Err(format!("jacobi: matrix with {n} rows is not square"));
+    }
+    if matrix.iter().flatten().any(|value| !value.is_finite()) {
+        return Err("jacobi: matrix has a non-finite entry".into());
+    }
+    let scale = matrix
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |largest, value| largest.max(value.abs()));
+    let tolerance = 1e-14 * scale;
     let mut a = matrix.to_vec();
     let mut v = vec![vec![0.0; n]; n];
     for i in 0..n {
         v[i][i] = 1.0;
     }
 
-    for _ in 0..max_iter {
+    let mut rotations = 0usize;
+    loop {
         let mut max_off = 0.0;
         let mut p = 0;
         let mut q = 1;
@@ -30,9 +55,17 @@ pub fn jacobi_eigenvalues_and_vectors(
                 }
             }
         }
-        if max_off < 1e-14 {
+        // `<=`, so a zero matrix stops here instead of dividing by a zero pivot below.
+        if max_off <= tolerance {
             break;
         }
+        if rotations == max_rotations {
+            return Err(format!(
+                "jacobi: {n}x{n} matrix not diagonal after {max_rotations} rotations \
+(largest off-diagonal entry {max_off:e}, tolerance {tolerance:e})"
+            ));
+        }
+        rotations += 1;
 
         let app = a[p][p];
         let aqq = a[q][q];
@@ -116,7 +149,19 @@ pub fn reference_cwres_via_eigendecomposition(
     }
 
     // 3. Eigendecomposition V = Q Lambda Q^T
-    let (eigenvalues, q_mat) = jacobi_eigenvalues_and_vectors(&v, 100)?;
+    let (eigenvalues, q_mat) = jacobi_eigenvalues_and_vectors(&v)?;
+    // V^{-1/2} exists only for a positive-definite V. One that is not, to working precision, is an
+    // error: the eigenvalues are never clamped into a usable number (issue #277).
+    let largest = eigenvalues.iter().fold(0.0_f64, |m, value| m.max(*value));
+    let smallest = eigenvalues
+        .iter()
+        .fold(f64::INFINITY, |m, value| m.min(*value));
+    if smallest <= n as f64 * f64::EPSILON * largest {
+        return Err(format!(
+            "reference_cwres_via_eigendecomposition: V = J Omega J^T + Sigma is not positive \
+definite to working precision (eigenvalues from {smallest:e} to {largest:e})"
+        ));
+    }
 
     // 4. V^{-1/2} = Q Lambda^{-1/2} Q^T
     // and CWRES = V^{-1/2} r = Q Lambda^{-1/2} (Q^T r)
@@ -126,7 +171,7 @@ pub fn reference_cwres_via_eigendecomposition(
         for j in 0..n {
             sum += q_mat[j][i] * r[j];
         }
-        let lambda_inv_sqrt = 1.0 / eigenvalues[i].max(1e-12).sqrt();
+        let lambda_inv_sqrt = 1.0 / eigenvalues[i].sqrt();
         q_t_r[i] = sum * lambda_inv_sqrt;
     }
 
@@ -155,13 +200,17 @@ pub fn reference_posterior_variance_diagonal_via_eigendecomposition(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let (eigenvalues, v) = jacobi_eigenvalues_and_vectors(hessian, 200)?;
+    let (eigenvalues, v) = jacobi_eigenvalues_and_vectors(hessian)?;
+    // Singular relative to the matrix itself, not to an absolute constant (issue #277).
+    let largest = eigenvalues
+        .iter()
+        .fold(0.0_f64, |m, value| m.max(value.abs()));
     let mut diagonal = vec![0.0; n];
     for i in 0..n {
         let mut sum = 0.0;
         for k in 0..n {
             let lambda = eigenvalues[k];
-            if lambda.abs() < 1e-14 {
+            if lambda.abs() <= n as f64 * f64::EPSILON * largest {
                 return Err(format!(
                     "reference_posterior_variance_diagonal_via_eigendecomposition: \
 near-zero eigenvalue {lambda} (matrix is not positive definite to working precision)"
@@ -348,6 +397,60 @@ mod tests {
         }
     }
 
+    /// Issue #277: the oracle used to clamp every eigenvalue of `V` at `1e-12`, so a singular `V`
+    /// gave a number, and so did any `V` in small units (where the clamp replaced the spectrum).
+    #[test]
+    fn cwres_oracle_refuses_a_singular_v_and_is_exact_in_small_units() {
+        // Uncorrelated observations: CWRES is `(y - ipred) / sd`, whatever the scale.
+        let unit = 1e-9;
+        let cwres = reference_cwres_via_eigendecomposition(
+            &[3.0 * unit, 5.0 * unit],
+            &[1.0 * unit, 2.0 * unit],
+            &[vec![0.0], vec![0.0]],
+            &[0.4],
+            &[vec![0.25]],
+            &[4.0 * unit * unit, 9.0 * unit * unit],
+        )
+        .unwrap();
+        assert!((cwres[0] - 1.0).abs() < 1e-12 && (cwres[1] - 1.0).abs() < 1e-12);
+
+        let error = reference_cwres_via_eigendecomposition(
+            &[1.0, 2.1, 2.9],
+            &[1.0, 2.0, 3.0],
+            &[vec![1.0], vec![2.0], vec![3.0]],
+            &[0.1],
+            &[vec![1.0]],
+            &[1e-20; 3],
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("not positive definite to working precision"),
+            "{error}"
+        );
+    }
+
+    /// The singularity test of the posterior-variance oracle is relative to the matrix: a Hessian
+    /// in small units is not "near zero", and a rank-deficient one of unit scale is.
+    #[test]
+    fn posterior_variance_oracle_singularity_test_is_relative() {
+        let scale = 1e-16;
+        let diagonal = reference_posterior_variance_diagonal_via_eigendecomposition(&[
+            vec![2.0 * scale, 0.0],
+            vec![0.0, 4.0 * scale],
+        ])
+        .unwrap();
+        assert!((diagonal[0] * scale - 0.5).abs() < 1e-12);
+        assert!((diagonal[1] * scale - 0.25).abs() < 1e-12);
+
+        assert!(
+            reference_posterior_variance_diagonal_via_eigendecomposition(&[
+                vec![1.0, 1.0],
+                vec![1.0, 1.0],
+            ])
+            .is_err()
+        );
+    }
+
     #[test]
     fn empty_matrix_returns_empty_diagonal() {
         assert_eq!(
@@ -356,10 +459,80 @@ mod tests {
         );
     }
 
+    /// `a_ij = min(i, j)` (1-based): dense, with spectrum `1 / (4 sin^2((2k - 1) pi / (4n + 2)))`.
+    fn min_matrix(n: usize) -> Vec<Vec<f64>> {
+        (1..=n)
+            .map(|i| (1..=n).map(|j| i.min(j) as f64).collect())
+            .collect()
+    }
+
+    /// Issue #275: with the caller's cap of 100 rotations this returned an unconverged diagonal
+    /// for any matrix past about 9x9, which is an ordinary number of observations per subject.
+    #[test]
+    fn jacobi_converges_on_matrices_beyond_the_old_rotation_cap() {
+        // 100x100 is a subject with a hundred observations: ten times the size the defect
+        // appeared at, so a budget that failed to grow with the matrix would show here.
+        for n in [12usize, 20, 100] {
+            let matrix = min_matrix(n);
+            let (mut eigenvalues, v) = jacobi_eigenvalues_and_vectors(&matrix).unwrap();
+            // Each column of `v` is an eigenvector of its eigenvalue.
+            for k in 0..n {
+                for i in 0..n {
+                    let product: f64 = (0..n).map(|j| matrix[i][j] * v[j][k]).sum();
+                    assert!(
+                        (product - eigenvalues[k] * v[i][k]).abs() < 1e-11 * n as f64,
+                        "n={n}, pair {k}, row {i}"
+                    );
+                }
+            }
+            eigenvalues.sort_by(|a, b| b.total_cmp(a));
+            let mut expected: Vec<f64> = (1..=n)
+                .map(|k| {
+                    let angle = (2 * k - 1) as f64 * std::f64::consts::PI / (4 * n + 2) as f64;
+                    1.0 / (4.0 * angle.sin().powi(2))
+                })
+                .collect();
+            expected.sort_by(|a, b| b.total_cmp(a));
+            for (value, exact) in eigenvalues.iter().zip(&expected) {
+                assert!(
+                    (value - exact).abs() < 1e-12 * expected[0],
+                    "n={n}: {value:e} vs {exact:e}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn jacobi_reports_an_exhausted_rotation_cap_instead_of_a_diagonal() {
+        let error = jacobi_with_rotation_cap(&min_matrix(12), 100).unwrap_err();
+        assert!(
+            error.contains("not diagonal after 100 rotations"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn jacobi_tolerance_is_relative_to_the_matrix() {
+        // Every entry is far below the old absolute tolerance of 1e-14, which accepted the matrix
+        // as already diagonal.
+        let scale = 2f64.powi(-70);
+        let matrix = vec![vec![2.0 * scale, scale], vec![scale, 2.0 * scale]];
+        let (mut eigenvalues, _) = jacobi_eigenvalues_and_vectors(&matrix).unwrap();
+        eigenvalues.sort_by(|a, b| b.total_cmp(a));
+        assert!((eigenvalues[0] / scale - 3.0).abs() < 1e-12);
+        assert!((eigenvalues[1] / scale - 1.0).abs() < 1e-12);
+
+        let (zero, _) = jacobi_eigenvalues_and_vectors(&[vec![0.0, 0.0], vec![0.0, 0.0]]).unwrap();
+        assert_eq!(zero, vec![0.0, 0.0]);
+        assert!(
+            jacobi_eigenvalues_and_vectors(&[vec![1.0, f64::NAN], vec![f64::NAN, 1.0]]).is_err()
+        );
+    }
+
     #[test]
     fn jacobi_recovers_known_2x2_eigendecomposition() {
         let mat = vec![vec![2.0, 1.0], vec![1.0, 2.0]];
-        let (eigenvalues, v) = jacobi_eigenvalues_and_vectors(&mat, 50).unwrap();
+        let (eigenvalues, v) = jacobi_eigenvalues_and_vectors(&mat).unwrap();
         assert!((eigenvalues[0] - 3.0).abs() < 1e-10 || (eigenvalues[0] - 1.0).abs() < 1e-10);
         assert!((eigenvalues[1] - 3.0).abs() < 1e-10 || (eigenvalues[1] - 1.0).abs() < 1e-10);
         // Orthogonality: V^T V = I

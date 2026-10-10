@@ -83,6 +83,8 @@ $$L_i \, \text{CWRES}_i = r_{c, i} \implies \text{CWRES}_i = L_i^{-1} r_{c, i}$$
 This ensures that $\text{CWRES}_i \sim \mathcal{N}(0, I)$ under the null model, with Mahalanobis distance:
 $$\|\text{CWRES}_i\|_2^2 = r_{c, i}^T V_{c, i}^{-1} r_{c, i}$$
 
+The factorization is carried out on the correlation scale. With $S_i = \operatorname{diag}(\sqrt{V_{c,i,jj}})$ and $V_{c,i} = S_i C_i S_i$, the factor is $L_i = S_i L_{C,i}$ where $C_i = L_{C,i} L_{C,i}^T$, so $\text{CWRES}_i = L_{C,i}^{-1} S_i^{-1} r_{c,i}$: the same vector, computed in a way that does not depend on the units of the data. Nothing is added to $V_{c,i}$. A $V_{c,i}$ that is not positive definite to working precision (a pivot of $C_i$, the fraction of a record's variance not explained by the records before it, at or below $10^{-10}$) leaves that subject's records with `cwres: null`, counted and named under `unavailable_residuals`; it is never turned into a number (issue #277, §4).
+
 ### 3.4. Normalized Prediction Distribution Errors (NPDE)
 To eliminate reliance on first-order linearization, MANTRA implements decorrelated Monte Carlo NPDE:
 1. Simulate $K$ independent population datasets: $Y_i^{(1)}, \dots, Y_i^{(K)} \sim p(y_i \mid \theta, \Omega, \Sigma)$.
@@ -93,6 +95,8 @@ To eliminate reliance on first-order linearization, MANTRA implements decorrelat
    $$\text{PDE}_{ij} = \frac{\sum_{k=1}^K \mathbb{I}(\tilde{Y}_{ij}^{(k)} < \tilde{y}_{ij}) + 0.5 \sum_{k=1}^K \mathbb{I}(\tilde{Y}_{ij}^{(k)} = \tilde{y}_{ij}) + 0.5}{K + 1}$$
 5. Transform to standard normal quantiles using Acklam's inverse normal CDF:
    $$\text{NPDE}_{ij} = \Phi^{-1}(\text{PDE}_{ij})$$
+
+$\Sigma_{Y,i}$ is factored the same way as $V_{c,i}$: on the correlation scale, with nothing added. It has rank at most $K - 1$, so $K$ must exceed the number of continuous observations of the subject; where it does not, or where the factorization fails, the subject's continuous records carry `npde: null` and are counted under `unavailable_residuals` (issue #277).
 
 ### 3.5. Information Geometry & Riemannian Residual Metrics
 MANTRA extends classical diagnostics to the Riemannian parameter manifold:
@@ -172,7 +176,7 @@ All calculations are continuously verified against independent Rust and Python/N
 
 | Diagnostic Quantity | Production Implementation | Independent Oracle Method | Max Absolute Difference | Verification Tolerance | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **CWRES Mahalanobis Norm** | Cholesky forward substitution $\|L^{-1} r\|_2^2$ | NumPy solve ($r^T V^{-1} r$) & Jacobi $Q \Lambda Q^T$ | **$6.15 \times 10^{-13}$** | $< 10^{-8}$ | **PASS** |
+| **CWRES Mahalanobis Norm** | Cholesky forward substitution $\|L^{-1} r\|_2^2$ | NumPy solve ($r^T V^{-1} r$) & Jacobi $Q \Lambda Q^T$ | **$1.67 \times 10^{-16}$** | $< 10^{-8}$ | **PASS** |
 | **Riemannian Tangent Leverage** | $H = J (J^T \Sigma^{-1} J + \Omega^{-1})^{-1} J^T \Sigma^{-1}$ | Pure NumPy matrix inversion `np.linalg.inv` | **$3.33 \times 10^{-16}$** | $< 10^{-8}$ | **EXACT** |
 | **Fisher-Rao Information Distance** | $d_{\text{info}}^2 = \hat{\eta}^T (J^T \Sigma^{-1} J) \hat{\eta}$ | Pure NumPy quadratic form | **$4.44 \times 10^{-16}$** | $< 10^{-8}$ | **EXACT** |
 | **$\eta$-Shrinkage Percentages** | Sample variance & prior ratio | NumPy unbiased sample variance (`ddof=1`) | **$0.00\%$** | $< 10^{-8}$ | **BITWISE EXACT** |
@@ -182,6 +186,31 @@ All calculations are continuously verified against independent Rust and Python/N
 Reports generated at:
 - `validation/diagnostics/reports/oracle_verification.json` (Rust Jacobi Spectral Oracle)
 - `validation/diagnostics/reports/numpy_oracle_comparison.json` (Python/NumPy/SciPy Oracle)
+
+### Covariance conditioning: larger subjects, other units, singular covariances (issues #275, #277)
+
+The fixture above has five observations per subject and concentrations of order one, which is the easy case for both sides. Two defects sat outside it:
+
+- **Production and oracle both regularized the covariance silently.** Production added an absolute $10^{-12}$ to every diagonal of $V_c$ (and $10^{-10}$ to the simulated covariance of the NPDE); the oracle clamped every eigenvalue of $V_c$ at $10^{-12}$. The constants are absolute, so the answer depended on the units of the data, and on a singular $V_c$ the two sides agreed because they shared the fudge.
+- **The oracle's Jacobi eigensolver stopped after 100 rotations** whatever the size of the matrix and returned an unconverged diagonal, which is wrong from about ten observations per subject.
+
+`diagnostics_independent_oracle_validation` now also runs `validation/geometric_uncertainty/fixtures/positive_initial.model.json` on `population.events.json` (48 subjects, 12 observations each, 576 observed records, 100 NPDE replicates), as committed, with every amount and concentration rescaled (dose, observations and the additive residual SD, which is the same data set in other units), with the residual error collapsed, and with too few NPDE replicates. Written to `reports/covariance_conditioning_table.md` and the `covariance_conditioning` section of `reports/oracle_verification.json` by `just validation`:
+
+| case | subjects | observed records | CWRES reported | NPDE reported | max CWRES change vs. unit scale | max NPDE change vs. unit scale | max Mahalanobis difference vs. oracle | max CWRES error of the old 1e-12 ridge (control) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 12 observations per subject, as committed (mg, mg/L) | 48 | 576 | 576 | 576 | n/a | n/a | 7.2e-12 | 7.4e-10 |
+| the same data, ng and ng/L scale (x 1e-9) | 48 | 576 | 576 | 576 | 3.3e-14 | 0.0e0 | 7.1e-12 | 3.5e0 |
+| the same data, x 1e6 | 48 | 576 | 576 | 576 | 2.4e-14 | 0.0e0 | 7.0e-12 | 3.2e-14 |
+| residual error collapsed (V of rank 2 in 12) | 48 | 576 | 0 | 0 | n/a | n/a | oracle refuses V too | n/a |
+| 12 NPDE replicates for 12 observations | 48 | 576 | 576 | 0 | 0.0e0 | n/a | n/a | n/a |
+
+Reading the table:
+
+- **Twelve observations.** Production and oracle agree to $7 \times 10^{-12}$ in the Mahalanobis norm on a 12x12 $V_c$.
+- **Units.** CWRES and NPDE are dimensionless. Rescaling the data by $10^{-9}$ or $10^{6}$ moves no CWRES by more than $3 \times 10^{-14}$ and no NPDE at all.
+- **The control column** is CWRES computed the old way (a plain Cholesky of $V_c + 10^{-12} I$, kept in the example for this comparison). In the committed units it differs from the present value by $7 \times 10^{-10}$, which is how far every committed CWRES moved when the ridge was removed. At the nanogram scale it is wrong by 3.5, the size of a CWRES itself: there the ridge is larger than $V_c$ and the old CWRES were all near zero.
+- **Singular $V_c$.** With both residual scales set to $10^{-9}$, twelve observations driven by two random effects have a $V_c$ of rank two to working precision. No CWRES and no NPDE is reported for any of the 576 records, each is counted under `unavailable_residuals`, and the oracle returns an error for the same $V_c$ instead of a clamped answer.
+- **Too few replicates.** Twelve NPDE replicates cannot span twelve observations. No NPDE is reported; CWRES is unaffected.
 
 ---
 

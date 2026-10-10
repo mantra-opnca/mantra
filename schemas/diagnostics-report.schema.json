@@ -2292,7 +2292,7 @@
           "type": "string"
         },
         "residual": {
-          "description": "`dev_res`, `geodesic_residual`, `pit`, or `variance` (an exact variance that fell back to the\ninverse Fisher weight).",
+          "description": "`dev_res`, `geodesic_residual`, `pit`, `variance` (an exact variance that fell back to the\ninverse Fisher weight), `cwres` (a subject whose `V = J Omega J^T + Sigma` is not positive\ndefinite to working precision) or `npde` (a simulated covariance that is not).",
           "type": "string"
         }
       },

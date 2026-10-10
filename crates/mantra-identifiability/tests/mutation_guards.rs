@@ -70,7 +70,7 @@ fn parameter_dependent_variance_contributes_exactly_its_closed_form_term() {
             }
         }
     }
-    let (mut oracle, _) = jacobi_eigenvalues_and_vectors(&g, 1000).unwrap();
+    let (mut oracle, _) = jacobi_eigenvalues_and_vectors(&g).unwrap();
     oracle.sort_by(|a, b| b.partial_cmp(a).unwrap());
     let got = &report.points[0].spectrum.as_ref().unwrap().eigenvalues;
     for (a, b) in got.iter().zip(&oracle) {

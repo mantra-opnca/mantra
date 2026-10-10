@@ -1,0 +1,526 @@
+{
+  "arms": [
+    {
+      "arm": "rtr",
+      "committed": {
+        "hessian_max_eigenvalue": 33626.91053377277,
+        "hessian_min_eigenvalue": -3709.152618510455,
+        "marginal_gradient_norm": 48.40577935534519
+      },
+      "committed_max_relative_error": -1.038727230263167e-9,
+      "committed_min_relative_error": 3.738157317873723e-8,
+      "converged": false,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 1.1764004886810493e-15,
+          "hessian_max_eigenvalue": 33626.910568701955,
+          "hessian_min_eigenvalue": -3709.15275716442,
+          "negative_eigenvalues": 2,
+          "spectrum_descending": [
+            33626.910568701955,
+            8303.51042730733,
+            1017.4591237999575,
+            870.684449598218,
+            661.3421062388998,
+            492.80986156117916,
+            184.6051039650391,
+            127.15541151429218,
+            61.259750703579925,
+            14.097215261398496,
+            5.340431687919881,
+            -64.94448830428618,
+            -3709.15275716442
+          ],
+          "trace_relative_error": 5.248210507996614e-16
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 48.40577935534519,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 19359.874818557822,
+            "hessian_min_eigenvalue": -1950.3799012865861
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 12759.346644789262,
+            "hessian_min_eigenvalue": -1427.2865712728067
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 33626.91053377277,
+          "hessian_min_eigenvalue": -3709.152618510455,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "rtr_cross_blocks_masked",
+      "committed": {
+        "hessian_max_eigenvalue": 4925844.800897224,
+        "hessian_min_eigenvalue": -2841.3567962643447,
+        "marginal_gradient_norm": 1180.3062498442735
+      },
+      "committed_max_relative_error": -2.8360289826199122e-15,
+      "committed_min_relative_error": 9.628488411231373e-9,
+      "converged": false,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 1.5615213348618883e-16,
+          "hessian_max_eigenvalue": 4925844.800897238,
+          "hessian_min_eigenvalue": -2841.356823622316,
+          "negative_eigenvalues": 2,
+          "spectrum_descending": [
+            4925844.800897238,
+            861557.0109742037,
+            96952.37899089283,
+            5566.9346444354505,
+            989.1075715825182,
+            821.9008436845121,
+            657.0747536910477,
+            184.6620827702533,
+            135.64967710709897,
+            64.80035020786099,
+            14.19382582136728,
+            -5.396943147222044,
+            -2841.356823622316
+          ],
+          "trace_relative_error": 0.0
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 1180.3062498442735,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 4856816.715711883,
+            "hessian_min_eigenvalue": -15472.709206371734
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 4856816.715711883,
+            "hessian_min_eigenvalue": -15472.709206371734
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 4925844.800897224,
+          "hessian_min_eigenvalue": -2841.3567962643447,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/laplace_at_eta/modes",
+      "committed": {
+        "hessian_max_eigenvalue": 1002.9051989967611,
+        "hessian_min_eigenvalue": 0.021473562180128806,
+        "marginal_gradient_norm": 0.17053583748363227
+      },
+      "committed_max_relative_error": -5.792761549819159e-11,
+      "committed_min_relative_error": 0.00025115094641524674,
+      "converged": true,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 6.305898842417833e-16,
+          "hessian_max_eigenvalue": 1002.905199054857,
+          "hessian_min_eigenvalue": 0.021468170428807807,
+          "negative_eigenvalues": 0,
+          "spectrum_descending": [
+            1002.905199054857,
+            811.720492689679,
+            662.2812237073147,
+            628.4842196594368,
+            573.6243891710911,
+            257.53636890165177,
+            186.21007668732616,
+            143.29714898772062,
+            60.867454303000414,
+            30.927934157848558,
+            13.98018055787081,
+            7.812018946327252,
+            0.021468170428807807
+          ],
+          "trace_relative_error": 4.1532584909771573e-16
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.17053583748363227,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1002.9051958448359,
+            "hessian_min_eigenvalue": 0.0214681694755996
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1002.9051957902408,
+            "hessian_min_eigenvalue": 0.02146816950583534
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1002.9051989967611,
+          "hessian_min_eigenvalue": 0.021473562180128806,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
+      "committed": {
+        "hessian_max_eigenvalue": 1003.1549555939071,
+        "hessian_min_eigenvalue": 5.177123164013207e-7,
+        "marginal_gradient_norm": 0.1679482078438679
+      },
+      "committed_max_relative_error": -3.631750390285091e-11,
+      "committed_min_relative_error": 3.2733262103768053,
+      "converged": true,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 1.2583925819131355e-15,
+          "hessian_max_eigenvalue": 1003.1549556303391,
+          "hessian_min_eigenvalue": 1.211497299560641e-7,
+          "negative_eigenvalues": 0,
+          "spectrum_descending": [
+            1003.1549556303391,
+            811.9143855238225,
+            662.3465992626852,
+            629.0192488539573,
+            577.5433410030013,
+            258.3727110043877,
+            186.25491838038653,
+            143.29591287715704,
+            60.91984475865301,
+            30.93430295438915,
+            13.98085242986035,
+            7.882964838060784,
+            1.211497299560641e-7
+          ],
+          "trace_relative_error": 0.0
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.1679482078438679,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1003.1512285495834,
+            "hessian_min_eigenvalue": 1.2001101528088637e-7
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1003.1503243482472,
+            "hessian_min_eigenvalue": 1.2044254944451947e-7
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1003.1549555939071,
+          "hessian_min_eigenvalue": 5.177123164013207e-7,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+      "committed": {
+        "hessian_max_eigenvalue": 1003.1507609835122,
+        "hessian_min_eigenvalue": 2.653742824811855e-7,
+        "marginal_gradient_norm": 0.17171240169050264
+      },
+      "committed_max_relative_error": -1.0749724647664737e-10,
+      "committed_min_relative_error": 1.2994420908577697,
+      "converged": true,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 4.718128896892606e-16,
+          "hessian_max_eigenvalue": 1003.1507610913482,
+          "hessian_min_eigenvalue": -8.862290592515064e-7,
+          "negative_eigenvalues": 1,
+          "spectrum_descending": [
+            1003.1507610913482,
+            811.8991771048309,
+            662.330575294582,
+            629.0385891354796,
+            578.5505138463377,
+            257.2017889805313,
+            186.25466281421558,
+            143.29593678452466,
+            60.91979376271886,
+            30.924901171774167,
+            13.98075394437763,
+            7.826308949283762,
+            -8.862290592515064e-7
+          ],
+          "trace_relative_error": 2.0739274486821248e-16
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.17171240169050264,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1003.1504519990073,
+            "hessian_min_eigenvalue": -8.867526916590285e-7
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1003.148650940994,
+            "hessian_min_eigenvalue": -8.870858086230909e-7
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1003.1507609835122,
+          "hessian_min_eigenvalue": 2.653742824811855e-7,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
+      "committed": {
+        "hessian_max_eigenvalue": 1002.7117410205176,
+        "hessian_min_eigenvalue": -0.0003351987111723181,
+        "marginal_gradient_norm": 0.37236569721579926
+      },
+      "committed_max_relative_error": -1.139788075258649e-9,
+      "committed_min_relative_error": 0.004670775432332603,
+      "converged": false,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 1.6145617455984028e-16,
+          "hessian_max_eigenvalue": 1002.7117421633965,
+          "hessian_min_eigenvalue": -0.0003367716961369395,
+          "negative_eigenvalues": 1,
+          "spectrum_descending": [
+            1002.7117421633965,
+            809.8367211349741,
+            658.3261690262347,
+            630.4572708778595,
+            539.9953767303246,
+            200.77112945205494,
+            186.16348410693743,
+            143.2559022256723,
+            60.9292176084506,
+            30.8057195479313,
+            13.979292665018876,
+            7.633935903051081,
+            -0.0003367716961369395
+          ],
+          "trace_relative_error": 2.1225746182948937e-16
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.37236569721579926,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1002.7245041083324,
+            "hessian_min_eigenvalue": -0.0003542502031019163
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1002.7483283185445,
+            "hessian_min_eigenvalue": -0.00035318643715863033
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1002.7117410205176,
+          "hessian_min_eigenvalue": -0.0003351987111723181,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/laplace_at_eta/zero",
+      "committed": {
+        "hessian_max_eigenvalue": 1002.9136038054858,
+        "hessian_min_eigenvalue": 0.02046373938359485,
+        "marginal_gradient_norm": 0.1698152408422941
+      },
+      "committed_max_relative_error": -2.3270832500105067e-10,
+      "committed_min_relative_error": 0.00024003131256065014,
+      "converged": true,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 3.152851036199953e-16,
+          "hessian_max_eigenvalue": 1002.9136040388721,
+          "hessian_min_eigenvalue": 0.02045882862410675,
+          "negative_eigenvalues": 0,
+          "spectrum_descending": [
+            1002.9136040388721,
+            811.6736627552236,
+            662.2421862453185,
+            628.521558945587,
+            573.748513256905,
+            257.56138900106714,
+            186.21158159147467,
+            143.29712903047783,
+            60.869199805833674,
+            30.92794145055845,
+            13.980240263558812,
+            7.814272698314874,
+            0.02045882862410675
+          ],
+          "trace_relative_error": 0.0
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.1698152408422941,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1002.9136008298944,
+            "hessian_min_eigenvalue": 0.02045882771515488
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1002.9136007753071,
+            "hessian_min_eigenvalue": 0.020458827743985313
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1002.9136038054858,
+          "hessian_min_eigenvalue": 0.02046373938359485,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
+      "committed": {
+        "hessian_max_eigenvalue": 1003.1546065552816,
+        "hessian_min_eigenvalue": -2.404642424122599e-7,
+        "marginal_gradient_norm": 0.174860766020424
+      },
+      "committed_max_relative_error": -3.0295196035642748e-12,
+      "committed_min_relative_error": 0.882951693631914,
+      "converged": true,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 4.727297066158841e-16,
+          "hessian_max_eigenvalue": 1003.1546065583207,
+          "hessian_min_eigenvalue": -2.054401724157063e-6,
+          "negative_eigenvalues": 1,
+          "spectrum_descending": [
+            1003.1546065583207,
+            811.9127715412468,
+            662.1705358624803,
+            628.9575967536562,
+            573.0599078998717,
+            258.8807986055227,
+            186.25282968975432,
+            143.28940104888534,
+            60.91536095840502,
+            30.934516771875103,
+            13.981068322723564,
+            7.872324565038956,
+            -2.054401724157063e-6
+          ],
+          "trace_relative_error": 0.0
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.174860766020424,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1003.1551100205643,
+            "hessian_min_eigenvalue": -2.0543938649929026e-6
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1003.1526652959678,
+            "hessian_min_eigenvalue": -2.0551581213368475e-6
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1003.1546065552816,
+          "hessian_min_eigenvalue": -2.404642424122599e-7,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    },
+    {
+      "arm": "simultaneous/joint_penalized/modes",
+      "skipped": "the committed arm records no final point or no stationarity audit"
+    },
+    {
+      "arm": "rtr_restarted_from_laplace_at_eta_point",
+      "committed": {
+        "hessian_max_eigenvalue": 1002.5784821075667,
+        "hessian_min_eigenvalue": 9.413925305472543e-8,
+        "marginal_gradient_norm": 0.009708607562611125
+      },
+      "committed_max_relative_error": -2.1444024847106224e-12,
+      "committed_min_relative_error": 1.1555046575147594,
+      "converged": true,
+      "hessian_dimension": 13,
+      "rebuilt_point": {
+        "converged_solver": {
+          "frobenius_squared_relative_error": 9.428681462477429e-16,
+          "hessian_max_eigenvalue": 1002.5784821097167,
+          "hessian_min_eigenvalue": -6.053789935249398e-7,
+          "negative_eigenvalues": 1,
+          "spectrum_descending": [
+            1002.5784821097167,
+            811.9351080835314,
+            663.0447305875591,
+            630.1247147810503,
+            578.678355342222,
+            259.1766230744442,
+            186.20010396135532,
+            143.3130583702493,
+            60.92938807385371,
+            30.932465625394816,
+            14.034427081339318,
+            7.769832629990991,
+            -6.053789935249398e-7
+          ],
+          "trace_relative_error": 2.072347435157444e-16
+        },
+        "eta_tolerance": 0.00001,
+        "failed_subjects": 0,
+        "marginal_gradient_norm": 0.009708607562611125,
+        "mode_tolerance_sensitivity": [
+          {
+            "eta_tolerance": 1.0000000000000001e-7,
+            "hessian_max_eigenvalue": 1002.5798681896897,
+            "hessian_min_eigenvalue": -6.071468077916398e-7
+          },
+          {
+            "eta_tolerance": 1e-9,
+            "hessian_max_eigenvalue": 1002.5917119038256,
+            "hessian_min_eigenvalue": -6.117074492810301e-7
+          }
+        ],
+        "pre_275_routine": {
+          "hessian_max_eigenvalue": 1002.5784821075667,
+          "hessian_min_eigenvalue": 9.413925305472543e-8,
+          "relative_difference_to_committed_max": 0.0,
+          "relative_difference_to_committed_min": 0.0
+        }
+      }
+    }
+  ],
+  "audit": "joint_simultaneous_stationarity_reaudit",
+  "chart": "[fixed_log; residual_log; omega_log_cholesky]",
+  "fixture": "tier4_moderate",
+  "issue": 275,
+  "source_report": "validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json"
+}

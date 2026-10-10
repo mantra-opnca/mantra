@@ -30,6 +30,47 @@ fn omega_uncertainty_is_reported_on_the_natural_variance_covariance_scale() {
     }));
 }
 
+/// Issue #275: the eigenvalue routine behind this diagnostic used to stop after 100 Jacobi
+/// rotations and return the unconverged diagonal, which overstates the smallest eigenvalue and
+/// understates the largest. On a 14-dimensional Omega that hid a condition number of 5e4 behind a
+/// ratio under the 1e4 threshold. The matrix is `H D H` for a Householder reflector `H`, so its
+/// spectrum is `D` by construction: geometric from 1 down to 2e-5. The 100-dimensional case holds
+/// the same statement at ten times the size the defect appeared at.
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn boundary_diagnostics_resolve_the_spectrum_of_a_large_omega() {
+    for n in [14usize, 100] {
+        let spectrum: Vec<f64> = (0..n)
+            .map(|k| 2e-5_f64.powf(k as f64 / (n - 1) as f64))
+            .collect();
+        let v: Vec<f64> = (0..n).map(|i| 1.0 + 0.37 * i as f64).collect();
+        let vv: f64 = v.iter().map(|x| x * x).sum();
+        let reflector = |i: usize, j: usize| f64::from(u8::from(i == j)) - 2.0 * v[i] * v[j] / vv;
+        let mut omega = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in i..n {
+                let value: f64 = (0..n)
+                    .map(|k| reflector(i, k) * spectrum[k] * reflector(k, j))
+                    .sum();
+                omega[i][j] = value;
+                omega[j][i] = value;
+            }
+        }
+
+        let mut model = iv_model(TRUTH_CL, TRUTH_V, [[0.05, 0.0], [0.0, 0.05]], 0.1);
+        model.omega = omega;
+        model.eta_ids = (0..n)
+            .map(|i| mantra_types::SemanticId(format!("ETA_{i}")))
+            .collect();
+        let diagnostics = covariance_boundary_diagnostics(&model).unwrap();
+        assert!(
+            diagnostics.iter().any(|line| line
+                == "Omega is near-singular: eigenvalue ratio 5.000e4 exceeds 1e4 (min 2.000e-5, max 1.000e0)"),
+            "n={n}: {diagnostics:#?}"
+        );
+    }
+}
+
 #[test]
 fn boundary_diagnostics_flag_near_singular_omega_and_collapsed_residual() {
     let model = iv_model(TRUTH_CL, TRUTH_V, [[0.05, 0.0499], [0.0499, 0.05]], 1e-8);

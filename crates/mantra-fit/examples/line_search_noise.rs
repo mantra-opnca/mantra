@@ -385,36 +385,11 @@ fn rq4() -> Value {
     json!({"schema": "mantra.line-search-noise-rq4/v1", "rows": rows})
 }
 
-/// Eigenvalues of a small symmetric matrix by cyclic Jacobi sweeps, ascending.
-#[allow(clippy::needless_range_loop)]
+/// Eigenvalues of a symmetric matrix, ascending (the shared solver returns them descending).
 fn eigenvalues(m: &[Vec<f64>]) -> Vec<f64> {
-    let n = m.len();
-    let mut a = m.to_vec();
-    for _ in 0..60 {
-        for p in 0..n {
-            for q in p + 1..n {
-                if a[p][q].abs() < 1e-300 {
-                    continue;
-                }
-                let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
-                let t = theta.signum() / (theta.abs() + (theta * theta + 1.0).sqrt());
-                let (c, s) = (1.0 / (t * t + 1.0).sqrt(), t / (t * t + 1.0).sqrt());
-                for k in 0..n {
-                    let (akp, akq) = (a[k][p], a[k][q]);
-                    a[k][p] = c * akp - s * akq;
-                    a[k][q] = s * akp + c * akq;
-                }
-                for k in 0..n {
-                    let (apk, aqk) = (a[p][k], a[q][k]);
-                    a[p][k] = c * apk - s * aqk;
-                    a[q][k] = s * apk + c * aqk;
-                }
-            }
-        }
-    }
-    let mut e: Vec<f64> = (0..n).map(|i| a[i][i]).collect();
-    e.sort_by(|x, y| x.partial_cmp(y).unwrap());
-    e
+    let mut values = mantra_manifolds::symmetric_eigenvalues(m).expect("finite symmetric matrix");
+    values.reverse();
+    values
 }
 
 /// The `q = 3` `Bfgs` side finding of issue #268: `Bfgs` (24 subjects, `n = 3`) ends far below the

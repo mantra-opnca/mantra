@@ -139,10 +139,13 @@ pub fn mammillary_central_spectral_decomposition(
     for &(_, v_p) in peripherals {
         volumes.push(v_p);
     }
+    // `D^-1 K D` with `D = diag(sqrt(V))` is symmetric: `K[0][p] sqrt(V_p / V_1)` and
+    // `K[p][0] sqrt(V_1 / V_p)` are both `Q_p / sqrt(V_1 V_p)`. (The ratio was inverted before
+    // issue #275, which made this matrix asymmetric and the branch wrong for unequal volumes.)
     let mut s_mat = vec![vec![0.0; n_comp]; n_comp];
     for i in 0..n_comp {
         for j in 0..n_comp {
-            s_mat[i][j] = k[i][j] * (volumes[i] / volumes[j]).sqrt();
+            s_mat[i][j] = k[i][j] * (volumes[j] / volumes[i]).sqrt();
         }
     }
     let mut a = vec![vec![0.0; n_comp]; n_comp];
@@ -155,7 +158,17 @@ pub fn mammillary_central_spectral_decomposition(
     for i in 0..n_comp {
         v[i][i] = 1.0;
     }
-    for _ in 0..100 {
+    // Largest-pivot Jacobi to a tolerance relative to the matrix, with a size-derived cap that is
+    // an explicit failure (issue #275: this used to stop after 100 rotations at an absolute
+    // tolerance and use whatever diagonal it had).
+    let scale = a
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |largest, value| largest.max(value.abs()));
+    let tolerance = 1e-14 * scale;
+    let max_rotations = 100 * n_comp * n_comp;
+    let mut rotations = 0usize;
+    loop {
         let mut max_off = 0.0;
         let mut p_idx = 0;
         let mut q_idx = 1;
@@ -168,9 +181,15 @@ pub fn mammillary_central_spectral_decomposition(
                 }
             }
         }
-        if max_off < 1e-15 {
+        if max_off <= tolerance {
             break;
         }
+        assert!(
+            rotations < max_rotations,
+            "mammillary spectral decomposition: {n_comp}x{n_comp} rate matrix not diagonal after \
+{max_rotations} Jacobi rotations (largest off-diagonal entry {max_off:e})"
+        );
+        rotations += 1;
         let diff = a[q_idx][q_idx] - a[p_idx][p_idx];
         let t = if diff.abs() < 1e-30 {
             1.0
@@ -428,6 +447,62 @@ pub fn transit_absorption_multi_dose_quadrature(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The general branch (two or more peripherals) against quantities that do not come from an
+    /// eigensolver: every rate `mu_j` is a root of the mammillary secular equation
+    /// `k10 + sum k1p - mu - sum k1p kp1 / (kp1 - mu) = 0`, and its weight is the residue
+    /// `c_j = 1 / (1 + sum k1p kp1 / (kp1 - mu_j)^2)` of the central transfer function. Twelve
+    /// compartments is past what the old 100-rotation cap could diagonalize (issue #275); a hundred
+    /// is there to show the budget grows with the matrix.
+    #[test]
+    fn mammillary_spectral_decomposition_satisfies_the_secular_equation() {
+        for peripheral_count in [2usize, 3, 11, 99] {
+            let cl = 4.0;
+            let v1 = 20.0;
+            let peripherals: Vec<(f64, f64)> = (0..peripheral_count)
+                .map(|p| (0.6 + 0.45 * p as f64, 8.0 + 13.0 * ((p * 7) % 11) as f64))
+                .collect();
+            let k10 = cl / v1;
+            let k1p: Vec<f64> = peripherals.iter().map(|(q, _)| q / v1).collect();
+            let kp1: Vec<f64> = peripherals.iter().map(|(q, v)| q / v).collect();
+            let central_exit: f64 = k10 + k1p.iter().sum::<f64>();
+
+            let modes = mammillary_central_spectral_decomposition(cl, v1, &peripherals);
+            assert_eq!(modes.len(), peripheral_count + 1);
+            for &(c, mu) in &modes {
+                let secular: f64 = central_exit
+                    - mu
+                    - k1p
+                        .iter()
+                        .zip(&kp1)
+                        .map(|(a, b)| a * b / (b - mu))
+                        .sum::<f64>();
+                let slope: f64 = 1.0
+                    + k1p
+                        .iter()
+                        .zip(&kp1)
+                        .map(|(a, b)| a * b / (b - mu).powi(2))
+                        .sum::<f64>();
+                // `secular / slope` is the Newton correction to `mu`: its distance from the root.
+                assert!(
+                    (secular / slope).abs() < 1e-11 * mu.abs().max(1e-3),
+                    "{peripheral_count} peripherals: mu={mu:e} is {:e} from a root",
+                    secular / slope
+                );
+                assert!(
+                    (c - 1.0 / slope).abs() < 1e-9,
+                    "{peripheral_count} peripherals: weight {c:e} vs residue {:e}",
+                    1.0 / slope
+                );
+            }
+            let weight_sum: f64 = modes.iter().map(|(c, _)| c).sum();
+            let rate_sum: f64 = modes.iter().map(|(_, mu)| mu).sum();
+            let initial_slope: f64 = modes.iter().map(|(c, mu)| c * mu).sum();
+            assert!((weight_sum - 1.0).abs() < 1e-12);
+            assert!((rate_sum - (central_exit + kp1.iter().sum::<f64>())).abs() < 1e-11);
+            assert!((initial_slope - central_exit).abs() < 1e-11);
+        }
+    }
 
     #[test]
     fn matrix_exponential_and_quadrature_agree_for_integer_n() {
