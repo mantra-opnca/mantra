@@ -147,22 +147,92 @@
     "lbfgs": {
       "cl_fast": 8.001105369014311,
       "cl_slow": 2.025757024786331,
-      "converged": false
+      "converged": false,
+      "fit": {
+        "boundary_diagnostics": [],
+        "converged": false,
+        "final_gradient_norm": 7.882551308344614,
+        "final_trust_region_radius": null,
+        "iterations": 60,
+        "max_iterations": 60,
+        "objective": -60.72059336686362,
+        "omega_cl": 0.004634775014024643,
+        "omega_eigenvalue_ratio": 26.514624847620503,
+        "omega_min_eigenvalue": 0.0001839762243049558,
+        "rejected_steps": 0,
+        "termination": "iteration_budget"
+      }
     },
     "naive_control": {
-      "cl": 4.465961726650502,
-      "converged": false
+      "cl": 4.014906689343054,
+      "cl_tolerance": 0.1,
+      "converged": true,
+      "expected_cl": 4.0,
+      "expected_omega_cl": 0.4804530139182014,
+      "fit": {
+        "boundary_diagnostics": [
+          "Omega is near-singular: eigenvalue ratio 5.945e9 exceeds 1e4 (min 8.062e-11, max 4.793e-1)",
+          "the Omega expected-information metric block had a coordinate with negligible information in 13 of 24 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it), so only the metric ridge scales it"
+        ],
+        "converged": true,
+        "final_gradient_norm": 0.0005712379034121877,
+        "final_trust_region_radius": 3.814697265625e-6,
+        "iterations": 36,
+        "max_iterations": 60,
+        "objective": -44.53795924495327,
+        "omega_cl": 0.47913273439976406,
+        "omega_eigenvalue_ratio": 5944530807.039457,
+        "omega_min_eigenvalue": 8.062371200415825e-11,
+        "rejected_steps": 13,
+        "termination": "objective_plateau"
+      },
+      "omega_cl_relative_tolerance": 0.1,
+      "start_cl": 5.0
     },
     "rtr": {
       "cl_fast": 2.0066212726534385,
       "cl_slow": 8.050661562678105,
-      "converged": false
+      "converged": false,
+      "fit": {
+        "boundary_diagnostics": [
+          "Omega is near-singular: eigenvalue ratio 4.976e10 exceeds 1e4 (min 2.294e-13, max 1.142e-2)",
+          "the metric came from the Monte Carlo score outer product in 25 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
+        ],
+        "converged": false,
+        "final_gradient_norm": 3.5733261085652077,
+        "final_trust_region_radius": 3.637978807091713e-12,
+        "iterations": 60,
+        "max_iterations": 60,
+        "objective": -53.409515390539575,
+        "omega_cl": 0.007834530764207178,
+        "omega_eigenvalue_ratio": 49757334406.511536,
+        "omega_min_eigenvalue": 2.294481743660939e-13,
+        "rejected_steps": 36,
+        "termination": "trust_region_collapsed"
+      }
     },
     "truth": {
       "cl_fast": 8.0,
       "cl_slow": 2.0
     },
     "weights_rtr": {
+      "fit": {
+        "boundary_diagnostics": [
+          "Omega is near-singular: eigenvalue ratio 8.599e9 exceeds 1e4 (min 5.555e-13, max 4.777e-3)",
+          "the metric came from the Monte Carlo score outer product in 24 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
+        ],
+        "converged": false,
+        "final_gradient_norm": 3.263430099959037,
+        "final_trust_region_radius": 9.5367431640625e-7,
+        "iterations": 60,
+        "max_iterations": 60,
+        "objective": -73.28597700809279,
+        "omega_cl": 0.0044871579790392475,
+        "omega_eigenvalue_ratio": 8599229665.734838,
+        "omega_min_eigenvalue": 5.555084580013478e-13,
+        "rejected_steps": 37,
+        "termination": "iteration_budget"
+      },
       "true_w_slow": 0.3,
       "w_fast": 0.6999616184822509,
       "w_slow": 0.30003838151774903

@@ -1,7 +1,8 @@
 """Renders the population_mixture (issue #175) figures and README tables.
 
 Reads the tier's `validation/population_mixture/reports/evidence[_smoke].json` (written by
-`crates/mantra-fit/examples/population_mixture_evidence.rs`), and writes:
+`crates/mantra-fit/examples/population_mixture_evidence.rs`) and the recorded history of the naive
+control, `reports/issue272_bisect.json` (`validation/scripts/issue272_bisect.sh`), and writes:
 
   validation/population_mixture/assets/population-mixture-recovery[-smoke].{png,svg}
   validation/population_mixture/assets/population-mixture-study1[-smoke].{png,svg}
@@ -48,10 +49,18 @@ def figure(stem, ext):
     return evidence_tier.asset_path(ASSETS, stem, ext, MODE)
 
 
-# Tolerances. The two-class recovery models must separate materially; the naive control must not.
+# Tolerances, declared before the run. The two-class recovery models must separate materially.
 SEPARATION_FLOOR = 2.0
-CONTROL_MAX_APPROACH = 1.0
 WEIGHT_TOL = 0.15
+# The naive control (issue #272) must do what one log-normal clearance over two balanced classes
+# does: converge on the default optimizer, at the classes' geometric mean, with the class gap in
+# the ETA_CL variance. "Not near either class" alone is satisfied by a fit that never leaves its
+# start (5.0) and by the two points this control stalled at before the fix (4.47, 4.87); 0.1 around
+# the geometric mean excludes all three. The same numbers are in the heavy test's support module.
+CONTROL_CL_TOLERANCE = 0.1
+CONTROL_OMEGA_CL_RELATIVE_TOLERANCE = 0.1
+# The two-class fit must explain the data better than the control by far more than one parameter.
+CONTROL_OBJECTIVE_MARGIN = 1.0
 
 # ---- Section 1: freestanding 2-class recovery ------------------------------------------------
 
@@ -76,12 +85,30 @@ assert abs(recovery["rtr"]["cl_slow"] - recovery["rtr"]["cl_fast"]) > SEPARATION
 assert abs(recovery["lbfgs"]["cl_slow"] - recovery["lbfgs"]["cl_fast"]) > SEPARATION_FLOOR, (
     "Lbfgs should separate the two classes materially"
 )
-assert abs(naive_cl - truth_slow) > CONTROL_MAX_APPROACH and abs(naive_cl - truth_fast) > CONTROL_MAX_APPROACH, (
-    "the naive single-class control should not land near either true class-typical value"
-)
 assert abs(w_slow - true_w_slow) < WEIGHT_TOL, "MixtureWeights::Fit should recover close to the true split"
 
-fig, ax = plt.subplots(figsize=(7, 4))
+control = recovery["naive_control"]
+control_fit = control["fit"]
+assert (control["cl_tolerance"], control["omega_cl_relative_tolerance"]) == (
+    CONTROL_CL_TOLERANCE,
+    CONTROL_OMEGA_CL_RELATIVE_TOLERANCE,
+), "the control's tolerances here and in tests/support/population_mixture.rs must be the same numbers"
+control_problems = []
+if not control["converged"]:
+    control_problems.append(f"the control did not converge ({control_fit['termination']})")
+if abs(naive_cl - control["expected_cl"]) >= CONTROL_CL_TOLERANCE:
+    control_problems.append(f"control CL {naive_cl:.3f} is not within {CONTROL_CL_TOLERANCE} of {control['expected_cl']}")
+if abs(control_fit["omega_cl"] / control["expected_omega_cl"] - 1) >= CONTROL_OMEGA_CL_RELATIVE_TOLERANCE:
+    control_problems.append(
+        f"control ETA_CL variance {control_fit['omega_cl']:.3f} is not within "
+        f"{CONTROL_OMEGA_CL_RELATIVE_TOLERANCE:.0%} of {control['expected_omega_cl']:.3f}"
+    )
+if not recovery["rtr"]["fit"]["objective"] < control_fit["objective"] - CONTROL_OBJECTIVE_MARGIN:
+    control_problems.append("the two-class Rtr fit's objective is not below the control's")
+if not any("Omega is near-singular" in line for line in control_fit["boundary_diagnostics"]):
+    control_problems.append("the control's result no longer reports its nearly singular Omega")
+
+fig, ax = plt.subplots(figsize=(7, 4.6))
 rows = [
     ("Truth", truth_slow, truth_fast),
     ("Rtr", rtr_low, rtr_high),
@@ -97,7 +124,9 @@ ax.set_yticks(y_positions)
 ax.set_yticklabels([label for label, _, _ in rows])
 ax.set_xlabel("Class-typical clearance (L/h)")
 ax.set_title("Two-class recovery: Rtr and Lbfgs separate; the naive control cannot")
-ax.legend(loc="lower right", fontsize=8)
+ax.axvline(control["expected_cl"], color=ds.TEXT_MUTED, linestyle=":", linewidth=1.2, label=f"Geometric mean of the classes ({control['expected_cl']:.2f})")
+# Below the axes: inside them a four-entry legend covers a row's point.
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, fontsize=8)
 ax.grid(axis="x", alpha=0.3)
 fig.tight_layout()
 fig.savefig(figure("population-mixture-recovery", "png"), dpi=150)
@@ -115,7 +144,8 @@ recovery_lines.append(
     f"| Lbfgs (from a slightly perturbed start) | {lbfgs_low:.3f} | {lbfgs_high:.3f} | {lbfgs_high - lbfgs_low:.3f} |"
 )
 recovery_lines.append(
-    f"| Naive single-class control | {naive_cl:.3f} (shared) | — | stays near the population average, not either class |"
+    f"| Naive single-class control | {naive_cl:.3f} (shared) | — | none: one clearance, at the classes' "
+    f"geometric mean ({control['expected_cl']:.2f}) |"
 )
 recovery_lines.append("")
 recovery_lines.append(
@@ -125,6 +155,65 @@ recovery_lines.append(
 recovery_lines.append("")
 recovery_lines.append(
     f"![Two-class recovery](assets/{evidence_tier.asset_name('population-mixture-recovery', 'png', MODE)})"
+)
+
+# How each of those fits ended (issue #272): read off the fit result, never asserted to be converged.
+TERMINATION = {
+    "gradient_tolerance": "gradient tolerance",
+    "objective_plateau": "objective plateau",
+    "objective_resolution": "objective resolution",
+    "trust_region_collapsed": "trust region collapsed",
+    "iteration_budget": "iteration budget",
+    "stopped": "stopped",
+}
+ENDINGS = [
+    ("Rtr, two-class", recovery["rtr"]["fit"]),
+    ("Lbfgs, two-class", recovery["lbfgs"]["fit"]),
+    ("Rtr, fitted weights", recovery["weights_rtr"]["fit"]),
+    ("Rtr, naive single-class control", control_fit),
+]
+recovery_lines.append("")
+recovery_lines.append(
+    "| Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | "
+    "Smallest Omega eigenvalue |"
+)
+recovery_lines.append("|---|---|---|---:|---:|---:|---:|---:|")
+for label, fit in ENDINGS:
+    recovery_lines.append(
+        f"| {label} | {'yes' if fit['converged'] else 'no'} | {TERMINATION[fit['termination']]} | "
+        f"{fit['iterations']} of {fit['max_iterations']} | {fit['rejected_steps']} | {fit['objective']:.3f} | "
+        f"{fit['final_gradient_norm']:.1e} | {fit['omega_min_eigenvalue']:.1e} |"
+    )
+recovery_lines.append("")
+recovery_lines.append(
+    f"Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is "
+    f"within `{CONTROL_CL_TOLERANCE}` of the classes' geometric mean `{control['expected_cl']:.2f}` (its start, "
+    f"`{control['start_cl']:.1f}`, is not); its `ETA_CL` variance is within "
+    f"`{CONTROL_OMEGA_CL_RELATIVE_TOLERANCE:.0%}` of `(ln 2)^2 = {control['expected_omega_cl']:.3f}`; the "
+    f"two-class `Rtr` fit's objective is more than `{CONTROL_OBJECTIVE_MARGIN:g}` below the control's; and the "
+    f"control's result reports its nearly singular Omega."
+)
+recovery_lines.append("")
+recovery_lines.append(
+    f"Result: **{'passed' if not control_problems else 'FAILED'}**"
+    + ("" if not control_problems else ": " + "; ".join(control_problems))
+    + f" (control `CL = {naive_cl:.3f}`, `ETA_CL` variance `{control_fit['omega_cl']:.3f}`, objective "
+    f"`{control_fit['objective']:.3f}` against the two-class fit's `{recovery['rtr']['fit']['objective']:.3f}`)."
+)
+
+# The control's recorded history (issue #272): which commits changed its outcome.
+BISECT = json.loads((DIR / "reports" / "issue272_bisect.json").read_text())
+recovery_lines.append("")
+recovery_lines.append("| Commit | Date | Commits after the first | Control CL | Converged | Iterations | Objective |")
+recovery_lines.append("|---|---|---:|---:|---|---:|---:|")
+for row in BISECT["commits"]:
+    recovery_lines.append(
+        f"| `{row['commit']}` | {row['date']} | {row['commits_after_first']} | {row['cl']:.4f} | "
+        f"{'yes' if row['converged'] else 'no'} | {row['iterations']} | {row['objective']:.4f} |"
+    )
+recovery_lines.append(
+    f"| working tree | | | {naive_cl:.4f} | {'yes' if control['converged'] else 'no'} | "
+    f"{control_fit['iterations']} | {control_fit['objective']:.4f} |"
 )
 
 # ---- Section 2: Study I reproduction -----------------------------------------------------------
@@ -247,3 +336,5 @@ print(
     f"wrote {figure('population-mixture-recovery', 'png')}, "
     f"{figure('population-mixture-study1', 'png')} and {readme} ({len(cells)} Study I cells, mode={MODE})"
 )
+if control_problems:
+    sys.exit("naive control gate FAILED: " + "; ".join(control_problems))

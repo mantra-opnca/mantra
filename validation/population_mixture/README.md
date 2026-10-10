@@ -30,10 +30,10 @@ does and does not claim.
 | `ExpectedBlockProduct` uncertainty metric for a mixture plan | Complete — this session (fixed/Omega/residual via the same Monte Carlo score-outer-product estimator `monte_carlo_metric` every profiled optimizer's own fitting metric already used for a mixture plan; weight block via `mixture_weight_bhhh_metric` — see "Uncertainty reporting" below) |
 | Validation evidence, incl. checked-in `fixtures/` (now including a standalone `MixtureWeights::Fit` fixture) and a combined dense+sparse (`mixed`) Study I scenario | Complete |
 
-## Freestanding 2-class recovery (every commit) — the primary evidence
+## Freestanding 2-class recovery — the primary evidence
 
-`crates/mantra-fit/tests/population_mixture_recovery.rs` (part of `cargo test --workspace`, so it
-runs on every commit) is the primary evidence: a 2-class oral one-compartment model where `CL_i`
+`crates/mantra-fit/tests/population_mixture_recovery.rs` (heavy: `#[ignore]`d in `just check` and
+run by `just check-heavy`) is the primary evidence: a 2-class oral one-compartment model where `CL_i`
 picks between two real, independently fittable fixed parameters (`CL_SLOW = 2.0 L/h`,
 `CL_FAST = 8.0 L/h`) by mixture class, fit to 10 synthetic subjects (5 generated under each class)
 from a shared/near-shared, uninformative starting guess.
@@ -55,11 +55,66 @@ from a shared/near-shared, uninformative starting guess.
 - **`MixtureWeights::Fit`** recovers an unbalanced true `0.3`/`0.7` class split from a misspecified
   `0.5`/`0.5` starting guess, through `Rtr`.
 - **The naive control**: fitting a single shared `CL` (no `population_mixture` at all) to the
-  *same* two-class data cannot separate anything there is no structure to separate — it lands near
-  the population-average clearance, far from either true class-typical value. A test that only
+  *same* two-class data cannot separate anything there is no structure to separate. One log-normal
+  clearance over two balanced classes belongs at their geometric mean (`sqrt(2 x 8) = 4.0`), with
+  the class gap absorbed into the `ETA_CL` variance (`(ln 2)^2`, each class sitting `ln 2` from
+  that mean on the log scale), and that is where the default `Rtr` puts it. A test that only
   checked "the mixture fit recovers" would be weak evidence without this: it is what shows the
   mixture's separation is doing real work, not an artifact of always drifting toward
   informed-looking starting classes.
+
+Every parameter of these models is estimated: the class clearances, `V`, `Ka`, both residual scales
+and the full 3x3 Omega. Nothing is held.
+
+### How these fits end
+
+The second table below reads each fit's ending off its result. It is there because recovering the
+clearances and converging are different claims, and on this data only the control makes the second.
+
+The 10 subjects were generated with within-class etas of at most 0.1 and a perturbation that is the
+same five values at the same five times for every subject, so two of the three variances have
+almost nothing to explain. Every fit drives Omega toward a singular matrix, and every result says
+so (`Omega is near-singular`).
+
+- **The control converges there**, by the objective plateau, at a point whose fixed and residual
+  gradient components are below `1e-3`. Its Omega metric block has a log-Cholesky
+  coordinate with negligible expected information from the moment that variance collapses; the
+  block stays the expected information and the result reports the coordinate (issue #272, below).
+- **The three mixture fits do not converge.** They separate the classes and then stop short:
+  `Rtr` with its trust region collapsed, the others at their 60-iteration budget. Near a singular
+  Omega the analytic gradient in the Omega coordinates is wrong, by an error that grows as
+  `1 / lambda_min^2` (issue #280), so a fit that arrives there with other coordinates still moving
+  is given steps the objective does not follow. That is a defect of the derivative, not of the
+  mixture: it is measured on the single-class control's own model in #280.
+
+### The control's history (issue #272)
+
+The control reported `CL = 4.015`, converged, in every report checked in through `8b1c5b56`, and
+`CL = 4.873`, not converged, at the next regeneration (`a38277e3`). The third table below is the control built and run
+at historical commits (`validation/scripts/issue272_bisect.sh`, recorded in
+`reports/issue272_bisect.json`; the same bits at one and at the default thread count).
+
+- **`c9347b6d` changed it.** That commit gave the Omega metric block the fallback the residual
+  block already had: when a diagonal entry of the expected information is negligible, replace the
+  whole block by the outer product of the subjects' finite-difference scores. It was written for a
+  random effect that only a residual-effect binding reads, whose mean sensitivity is exactly zero
+  while its scores are not. A variance going to zero meets the same test for a different reason:
+  its expected information decays, and so do its scores. There the replacement repairs nothing —
+  the coordinate is still left to the metric ridge — and exchanges the rest of the block for an
+  outer product of ten subjects' scores, which for a misspecified model is not an estimate of the
+  expected information. The fit then stalled at `CL = 4.873` with every step rejected.
+- **`3ac4ed67` moved the stalled fit** to `CL = 4.466` (issue #273's rounding floor for the
+  conditional-mode search). Still not converged.
+- **The fix** is one rule for both blocks (`expected_block_or_empirical_repair`,
+  `crates/mantra-fit/src/metric_blocks.rs`): the empirical block replaces the expected one only
+  where it informs a coordinate the expected one does not. With it the control is, bit for bit,
+  the fit it was before `c9347b6d`. A block that keeps an uninformed coordinate is counted and
+  reported in the fit result's boundary diagnostics, as a replacement already was.
+
+The control's old check — its `CL` more than 1 from either class — could not have caught any of
+this: the start value, 5.0, passes it, and so do both stalled fits. The checks declared in
+`validation/scripts/plot_population_mixture.py` and asserted by the heavy test are the ones under
+the tables.
 
 A broken class-marginalized gradient/Hessian, a broken `Lbfgs` wiring, or a broken weight-simplex
 chart would each show up here as a fit that doesn't move, doesn't separate, or diverges — not as a
@@ -71,11 +126,38 @@ subtler numerical discrepancy a finite/no-panic assertion would miss.
 | Truth | 2.00 | 8.00 | 6.00 |
 | Rtr (from exact shared midpoint) | 2.007 | 8.051 | 6.044 |
 | Lbfgs (from a slightly perturbed start) | 2.026 | 8.001 | 5.975 |
-| Naive single-class control | 4.466 (shared) | — | stays near the population average, not either class |
+| Naive single-class control | 4.015 (shared) | — | none: one clearance, at the classes' geometric mean (4.00) |
 
 `MixtureWeights::Fit` recovers `w_slow = 0.300` from a misspecified 0.5 starting guess, against a true split of 0.3/0.7.
 
 ![Two-class recovery](assets/population-mixture-recovery.png)
+
+| Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
+|---|---|---|---:|---:|---:|---:|---:|
+| Rtr, two-class | no | trust region collapsed | 60 of 60 | 36 | -53.410 | 3.6e+00 | 2.3e-13 |
+| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.721 | 7.9e+00 | 1.8e-04 |
+| Rtr, fitted weights | no | iteration budget | 60 of 60 | 37 | -73.286 | 3.3e+00 | 5.6e-13 |
+| Rtr, naive single-class control | yes | objective plateau | 36 of 60 | 13 | -44.538 | 5.7e-04 | 8.1e-11 |
+
+Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is within `0.1` of the classes' geometric mean `4.00` (its start, `5.0`, is not); its `ETA_CL` variance is within `10%` of `(ln 2)^2 = 0.480`; the two-class `Rtr` fit's objective is more than `1` below the control's; and the control's result reports its nearly singular Omega.
+
+Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `-44.538` against the two-class fit's `-53.410`).
+
+| Commit | Date | Commits after the first | Control CL | Converged | Iterations | Objective |
+|---|---|---:|---:|---|---:|---:|
+| `8b1c5b56` | 2026-09-27 | 0 | 4.0149 | yes | 36 | -44.5380 |
+| `721ab3c0` | 2026-09-28 | 30 | 4.0149 | yes | 36 | -44.5380 |
+| `047f5f33` | 2026-09-28 | 31 | 4.0149 | yes | 36 | -44.5380 |
+| `c9347b6d` | 2026-09-28 | 32 | 4.8726 | no | 60 | -44.1581 |
+| `3e1dfba6` | 2026-09-30 | 92 | 4.8726 | no | 60 | -44.1581 |
+| `d9cbc059` | 2026-10-02 | 151 | 4.8726 | no | 60 | -44.1581 |
+| `0c2b2889` | 2026-10-04 | 211 | 4.8726 | no | 60 | -44.1581 |
+| `fa41d90a` | 2026-10-06 | 270 | 4.8726 | no | 60 | -44.1581 |
+| `a38277e3` | 2026-10-09 | 329 | 4.8726 | no | 60 | -44.1581 |
+| `8efc5e5f` | 2026-10-09 | 331 | 4.8726 | no | 60 | -44.1581 |
+| `3ac4ed67` | 2026-10-10 | 332 | 4.4660 | no | 60 | -44.4210 |
+| `a6e91b6c` | 2026-10-10 | 337 | 4.4660 | no | 60 | -44.4210 |
+| working tree | | | 4.0149 | yes | 36 | -44.5380 |
 <!-- evidence:end -->
 
 ## Study I reproduction: N-cohort vs. continuous-Omega, dense vs. sparse vs. mixed

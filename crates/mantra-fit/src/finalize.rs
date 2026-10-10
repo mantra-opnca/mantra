@@ -379,6 +379,24 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
     Ok(diagnostics)
 }
 
+/// The report of a metric block that kept its expected information although that has an
+/// uninformed coordinate (issue #272, `expected_block_or_empirical_repair`).
+fn uninformed_block_diagnostic(
+    block: &str,
+    usual_cause: &str,
+    assemblies: BlockMetricAssemblies,
+) -> String {
+    format!(
+        "the {block} expected-information metric block had a coordinate with negligible \
+         information in {} of {} metric assemblies and was kept, because the empirical \
+         outer-product-of-scores information had none there either: the data do not inform that \
+         coordinate ({usual_cause} is the usual cause, and the boundary diagnostics name it), so \
+         only the metric ridge scales it",
+        assemblies.expected_uninformed,
+        assemblies.total()
+    )
+}
+
 /// The closing evaluation of the fitted model under the objective the fit optimized (issue #252):
 /// the adaptive Gauss-Hermite grid for a multi-node request (each mixture class integrated on its
 /// own grid, warm-started from its own recorded mode), the historical mixture-aware Laplace
@@ -528,26 +546,42 @@ pub(crate) fn finalize_result(
             max_regularization
         ));
     }
-    let (residual_expected, residual_switched) = RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow());
-    if residual_switched > 0 {
+    let residual = RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if residual.empirical > 0 {
         boundary_diagnostics.push(format!(
             "the residual-error metric block was replaced by the empirical outer-product-of-scores \
-             information in {residual_switched} of {} metric assemblies, because its \
+             information in {} of {} metric assemblies, because its \
              expected-information block was numerically degenerate there (a residual parameter, \
              e.g. a survival-family shape, the prediction-bound Fisher weight does not depend on; \
              issue #200); that block is an observed-data quantity, not an expectation",
-            residual_expected + residual_switched
+            residual.empirical,
+            residual.total()
         ));
     }
-    let (omega_expected, omega_switched) = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
-    if omega_switched > 0 {
+    if residual.expected_uninformed > 0 {
+        boundary_diagnostics.push(uninformed_block_diagnostic(
+            "residual-error",
+            "a residual scale going to zero",
+            residual,
+        ));
+    }
+    let omega = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if omega.empirical > 0 {
         boundary_diagnostics.push(format!(
             "the Omega metric block was replaced by the empirical outer-product-of-scores \
-             information in {omega_switched} of {} metric assemblies, because its expected-\
+             information in {} of {} metric assemblies, because its expected-\
              information block was numerically degenerate there (a random effect referenced only \
              by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); \
              that block is an observed-data quantity, not an expectation",
-            omega_expected + omega_switched
+            omega.empirical,
+            omega.total()
+        ));
+    }
+    if omega.expected_uninformed > 0 {
+        boundary_diagnostics.push(uninformed_block_diagnostic(
+            "Omega",
+            "a variance going to zero",
+            omega,
         ));
     }
     if config.fixed_effect_metric == FixedEffectMetric::Auto {

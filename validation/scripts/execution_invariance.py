@@ -252,7 +252,23 @@ def migrate_wire(value):
 
 # Cases whose behaviour an issue changed on purpose since the baseline. pattern -> why. Passed to
 # the gate as expected differences, so a case listed here that stops differing fails the gate too.
-DECLARED_DIFFERENCES = {}
+DECLARED_DIFFERENCES = {
+    # Issue #272: the Omega and residual metric blocks take the empirical-score block only where it
+    # informs a coordinate the expected-information block does not. These four cases have a block
+    # that neither informs (a variance or residual scale going to zero), which used to be replaced
+    # and now stays the expected information.
+    "canonicalize/rbfgs": "issue #272: 4 of 7 Omega metric assemblies keep the expected block; "
+                          "objective after 6 iterations 245.90 -> 190.68",
+    "generic-ode/fisher": "issue #272: 1 of 2 residual metric assemblies keeps the expected block; "
+                          "objective after 2 iterations 363.78 -> 299.37",
+    "generic-ode/rbfgs": "issue #272: 2 of 3 residual metric assemblies keep the expected block; "
+                         "objective after 2 iterations 366.08 -> 321.02",
+    "recipe/fit/multi_endpoint.fit": "issue #272: 26 of 29 Omega metric assemblies keep the expected "
+                                     "block; the fit is the same to 13 digits and its diagnostic text changes",
+    "recipe/uncertainty/multi_endpoint.uncertainty": "issue #272: computed at that fit, whose diagnostic "
+                                                     "text and model hash it carries; its numbers move by a "
+                                                     "relative 1.2e-3 at most",
+}
 
 
 def canonical_text(text):

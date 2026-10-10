@@ -7,7 +7,10 @@
 //!   which is the every-commit gate; this section restates the same numbers for the README table):
 //!   `Rtr` and `Lbfgs` separating two class-typical clearances from a shared/near-shared starting
 //!   guess, `MixtureWeights::Fit` recovering an unbalanced split, and a naive single-class fit on
-//!   the same data failing to separate anything.
+//!   the same data failing to separate anything. Each of those fits also reports how it ended
+//!   (`fit_summary`: the fitter's `converged`, the stopping test, the objective, the rejected
+//!   steps, the smallest Omega eigenvalue and the boundary diagnostics), so a fit that stops short
+//!   of an optimum, or at one where Omega is nearly singular, is in the table (issue #272).
 //! - **study1** — a scaled-down reproduction of Krzyzanski (2026, JPKPD, `refs/Krzyzanski-2026-Mixture.pdf`)
 //!   Study I: `gauss_hermite_cohort` N-cohort mixtures (`N = 2, 3`) and the paper's own "1-cohort =
 //!   naive pooled" baseline, fit to dense, mixed (issue #175: half the subjects dense, half
@@ -31,17 +34,21 @@ mod support;
 use mantra_fit::OptimizerKind;
 use serde_json::{json, Value};
 use support::{
-    balanced_truth_population, fit, fixed_value, generate_study1_replicate, naive_one_class_model,
-    study1_cohort_estimate, study1_cohort_model, study1_continuous_estimate,
+    balanced_truth_population, fit, fit_summary, fixed_value, generate_study1_replicate,
+    naive_one_class_model, study1_cohort_estimate, study1_cohort_model, study1_continuous_estimate,
     study1_continuous_model, study1_naive_pooled_estimate, study1_naive_pooled_model,
-    two_class_mixture_model, Study1Estimate, CL_FAST, CL_SLOW, STUDY1_TRUE_CL, STUDY1_TRUE_CV,
-    STUDY1_TRUE_OMEGA_CL, STUDY1_TRUE_OMEGA_V, STUDY1_TRUE_V,
+    two_class_mixture_model, Study1Estimate, CL_FAST, CL_SLOW, NAIVE_CL_TOLERANCE,
+    NAIVE_EXPECTED_CL, NAIVE_EXPECTED_OMEGA_CL, NAIVE_OMEGA_CL_RELATIVE_TOLERANCE, STUDY1_TRUE_CL,
+    STUDY1_TRUE_CV, STUDY1_TRUE_OMEGA_CL, STUDY1_TRUE_OMEGA_V, STUDY1_TRUE_V,
 };
 
 fn median(mut values: Vec<f64>) -> f64 {
     values.sort_by(|a, b| a.partial_cmp(b).unwrap());
     values[values.len() / 2]
 }
+
+/// The iteration budget of every two-class fit.
+const TWO_CLASS_ITERATIONS: usize = 60;
 
 fn two_class_recovery_evidence() -> Value {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
@@ -55,7 +62,7 @@ fn two_class_recovery_evidence() -> Value {
         &rtr_model,
         &balanced_truth_population(),
         OptimizerKind::Rtr,
-        60,
+        TWO_CLASS_ITERATIONS,
     );
     let (rtr_slow, rtr_fast) = (
         fixed_value(&rtr_result, "CL_SLOW"),
@@ -72,7 +79,7 @@ fn two_class_recovery_evidence() -> Value {
         &lbfgs_model,
         &balanced_truth_population(),
         OptimizerKind::Lbfgs,
-        60,
+        TWO_CLASS_ITERATIONS,
     );
     let (lbfgs_slow, lbfgs_fast) = (
         fixed_value(&lbfgs_result, "CL_SLOW"),
@@ -83,7 +90,7 @@ fn two_class_recovery_evidence() -> Value {
         &naive_one_class_model(midpoint),
         &balanced_truth_population(),
         OptimizerKind::Rtr,
-        60,
+        TWO_CLASS_ITERATIONS,
     );
     let naive_cl = fixed_value(&naive_result, "CL");
 
@@ -96,7 +103,7 @@ fn two_class_recovery_evidence() -> Value {
         &weights_model,
         &support::truth_population(3),
         OptimizerKind::Rtr,
-        60,
+        TWO_CLASS_ITERATIONS,
     );
     let fitted_mixture = weights_result
         .model
@@ -105,12 +112,37 @@ fn two_class_recovery_evidence() -> Value {
         .expect("fitted model keeps its population_mixture");
     let weights = fitted_mixture.weights.values();
 
+    let summary = |result| fit_summary(result, TWO_CLASS_ITERATIONS);
     json!({
         "truth": {"cl_slow": CL_SLOW, "cl_fast": CL_FAST},
-        "rtr": {"cl_slow": rtr_slow, "cl_fast": rtr_fast, "converged": rtr_result.converged},
-        "lbfgs": {"cl_slow": lbfgs_slow, "cl_fast": lbfgs_fast, "converged": lbfgs_result.converged},
-        "naive_control": {"cl": naive_cl, "converged": naive_result.converged},
-        "weights_rtr": {"w_slow": weights[0], "w_fast": weights[1], "true_w_slow": 0.3},
+        "rtr": {
+            "cl_slow": rtr_slow,
+            "cl_fast": rtr_fast,
+            "converged": rtr_result.converged,
+            "fit": summary(&rtr_result),
+        },
+        "lbfgs": {
+            "cl_slow": lbfgs_slow,
+            "cl_fast": lbfgs_fast,
+            "converged": lbfgs_result.converged,
+            "fit": summary(&lbfgs_result),
+        },
+        "naive_control": {
+            "cl": naive_cl,
+            "converged": naive_result.converged,
+            "fit": summary(&naive_result),
+            "start_cl": midpoint,
+            "expected_cl": NAIVE_EXPECTED_CL,
+            "expected_omega_cl": NAIVE_EXPECTED_OMEGA_CL,
+            "cl_tolerance": NAIVE_CL_TOLERANCE,
+            "omega_cl_relative_tolerance": NAIVE_OMEGA_CL_RELATIVE_TOLERANCE,
+        },
+        "weights_rtr": {
+            "w_slow": weights[0],
+            "w_fast": weights[1],
+            "true_w_slow": 0.3,
+            "fit": summary(&weights_result),
+        },
     })
 }
 

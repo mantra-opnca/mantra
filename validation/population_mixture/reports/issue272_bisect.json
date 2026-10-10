@@ -1,0 +1,174 @@
+{
+ "issue": 272,
+ "what": "The naive single-class control of validation/population_mixture (naive_one_class_model(5.0), balanced_truth_population(), Rtr, 60 iterations), built and run at each listed commit.",
+ "method": "validation/scripts/issue272_bisect.sh: an untracked probe example in a detached worktree with its own target directory, release profile; every commit ran once, the two ends three times (twice at the default thread count, once with RAYON_NUM_THREADS=1) with identical bits.",
+ "recorded": "2026-10-10",
+ "regimes": [
+  {
+   "from": "8b1c5b56",
+   "through": "047f5f33",
+   "cl": 4.014906689343054,
+   "converged": true
+  },
+  {
+   "from": "c9347b6d",
+   "through": "8efc5e5f",
+   "cl": 4.872605207220353,
+   "converged": false,
+   "cause": "c9347b6d replaced the Omega expected-information metric block by the empirical score outer product whenever a diagonal entry was negligible, which a variance going to zero also produces"
+  },
+  {
+   "from": "3ac4ed67",
+   "through": "a6e91b6c",
+   "cl": 4.465961726650502,
+   "converged": false,
+   "cause": "3ac4ed67 (issue #273) gave the conditional-mode search a rounding floor; the path of the same stalled fit moved"
+  }
+ ],
+ "commits": [
+  {
+   "commit": "8b1c5b56",
+   "date": "2026-09-27",
+   "subject": "Speed up just validation back under budget (issue #224)",
+   "converged": true,
+   "cl": 4.014906689343054,
+   "objective": -44.53795924495327,
+   "objective_hex": "-0x1.644dbd939d3dcp+5",
+   "iterations": 36,
+   "last_rejection": null,
+   "commits_after_first": 0
+  },
+  {
+   "commit": "721ab3c0",
+   "date": "2026-09-28",
+   "subject": "Support Group+Occasion residual-effect bindings, the Cartesian combination (issue #81 axis 3 phase 10)",
+   "converged": true,
+   "cl": 4.014906689343054,
+   "objective": -44.53795924495327,
+   "objective_hex": "-0x1.644dbd939d3dcp+5",
+   "iterations": 36,
+   "last_rejection": null,
+   "commits_after_first": 30
+  },
+  {
+   "commit": "047f5f33",
+   "date": "2026-09-28",
+   "subject": "Add Variant B (independent-effect) recovery evidence and fix an Rtr metric-degeneracy bug (issue #81 axis 3 phase 11)",
+   "converged": true,
+   "cl": 4.014906689343054,
+   "objective": -44.53795924495327,
+   "objective_hex": "-0x1.644dbd939d3dcp+5",
+   "iterations": 36,
+   "last_rejection": null,
+   "commits_after_first": 31
+  },
+  {
+   "commit": "c9347b6d",
+   "date": "2026-09-28",
+   "subject": "Include the Omega metric fix and Variant B support code missed from the phase 11 commit",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 32
+  },
+  {
+   "commit": "3e1dfba6",
+   "date": "2026-09-30",
+   "subject": "Stamp evaluate-population with model/event identity and verify it in mantra outputs (issue #100)",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 92
+  },
+  {
+   "commit": "d9cbc059",
+   "date": "2026-10-02",
+   "subject": "Resolve the Laplace gradient backend per optimizer for generic_ode fits (issue #253)",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 151
+  },
+  {
+   "commit": "0c2b2889",
+   "date": "2026-10-04",
+   "subject": "Scope dose_values to a declared route and recover absolute bioavailability from a crossover (#259)",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 211
+  },
+  {
+   "commit": "fa41d90a",
+   "date": "2026-10-06",
+   "subject": "Stop a line search that accepts nothing at the plateau bound (issue #268)",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 270
+  },
+  {
+   "commit": "a38277e3",
+   "date": "2026-10-09",
+   "subject": "Regenerate the validation reports, tables and plots at the current tree",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 329
+  },
+  {
+   "commit": "8efc5e5f",
+   "date": "2026-10-09",
+   "subject": "Keep smoke runs out of full-mode evidence, restore the full studies they had replaced, and give the closure grids an oracle that owns its modes (issue #273)",
+   "converged": false,
+   "cl": 4.872605207220353,
+   "objective": -44.158112675503205,
+   "objective_hex": "-0x1.6143d09412f46p+5",
+   "iterations": 60,
+   "last_rejection": "poor-model-agreement",
+   "commits_after_first": 331
+  },
+  {
+   "commit": "3ac4ed67",
+   "date": "2026-10-10",
+   "subject": "Give the conditional-mode search a rounding floor on every kernel, so a tight eta_tolerance is reachable and a singular Omega ends at the resolution instead of by rounding luck (issue #273)",
+   "converged": false,
+   "cl": 4.465961726650502,
+   "objective": -44.42103800107094,
+   "objective_hex": "-0x1.635e492be7c88p+5",
+   "iterations": 60,
+   "last_rejection": null,
+   "commits_after_first": 332
+  },
+  {
+   "commit": "a6e91b6c",
+   "date": "2026-10-10",
+   "subject": "Build only the targets that can hold a test in check-heavy, not the 155 release examples",
+   "converged": false,
+   "cl": 4.465961726650502,
+   "objective": -44.42103800107094,
+   "objective_hex": "-0x1.635e492be7c88p+5",
+   "iterations": 60,
+   "last_rejection": null,
+   "commits_after_first": 337
+  }
+ ]
+}

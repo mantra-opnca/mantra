@@ -14,7 +14,9 @@
 use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
 };
-use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
+use mantra_fit::{
+    fit_with_optimizer, FitConfig, FitResult, IterationRejectionReason, OptimizerKind,
+};
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
@@ -28,9 +30,10 @@ pub const TRUE_KA: f64 = 1.2;
 
 /// A 2-class oral one-compartment `population_mixture` model: `CL_i` picks between the two real,
 /// independently fittable fixed parameters `CL_SLOW`/`CL_FAST` by mixture class (via
-/// `mixture_condition`); `V`/`Ka` and both residual scales are shared and fixed at their
-/// generative-truth values, isolating recovery to whether fitting moves the two class-typical
-/// clearances. `cl_slow_initial`/`cl_fast_initial` are the fitter's own starting iterate.
+/// `mixture_condition`); `V`, `Ka`, both residual scales and the 3x3 Omega are shared between the
+/// classes and start at (or near) their generative values, but nothing is held: every one of them
+/// is estimated along with the two class-typical clearances. `cl_slow_initial`/`cl_fast_initial`
+/// are the fitter's own starting iterate.
 pub fn two_class_mixture_model(
     cl_slow_initial: f64,
     cl_fast_initial: f64,
@@ -53,6 +56,11 @@ pub fn two_class_mixture_model(
 
 /// The **naive control**: the same oral one-compartment structure, but a single shared `CL` with
 /// no `population_mixture` at all — what an analyst who missed the two-class structure would fit.
+/// Every parameter is estimated here too. With one log-normal clearance for two classes at
+/// `CL_SLOW`/`CL_FAST`, its optimum is the classes' geometric mean with the class gap absorbed
+/// into the `ETA_CL` variance ([`NAIVE_EXPECTED_CL`], [`NAIVE_EXPECTED_OMEGA_CL`]); the other two
+/// variances have almost nothing to explain on this data, so that optimum sits where Omega is
+/// nearly singular (issue #272).
 pub fn naive_one_class_model(cl_initial: f64) -> ExecutableModelPlan {
     let mut document: Value = serde_json::from_slice(include_bytes!(
         "../../../../validation/population_mixture/fixtures/two_class_recovery_naive.model.json"
@@ -173,6 +181,66 @@ pub fn fit(
         &config,
     )
     .expect("the fit runs")
+}
+
+/// Where a single log-normal clearance lands on a balanced two-class population: the geometric
+/// mean of the class-typical values, since `ln CL_i` is then symmetric about its logarithm.
+pub const NAIVE_EXPECTED_CL: f64 = 4.0;
+/// The `ETA_CL` variance that single clearance needs: each class sits `ln 2` from the geometric
+/// mean on the log scale, so the between-class part alone is `(ln 2)^2`.
+pub const NAIVE_EXPECTED_OMEGA_CL: f64 = std::f64::consts::LN_2 * std::f64::consts::LN_2;
+/// The control's declared tolerances (issue #272), shared by the heavy test and stated again in
+/// `validation/scripts/plot_population_mixture.py`: the fitted clearance within 0.1 of the
+/// geometric mean (the start, 5.0, and the two points the control stalled at before the fix,
+/// 4.47 and 4.87, are all outside it) and the fitted `ETA_CL` variance within 10% of `(ln 2)^2`.
+pub const NAIVE_CL_TOLERANCE: f64 = 0.1;
+pub const NAIVE_OMEGA_CL_RELATIVE_TOLERANCE: f64 = 0.1;
+
+/// How a fit ended, read off its result and its trace, for the evidence tables: nothing here is
+/// recomputed by the fitter. `termination` is the fitter's own `converged` split by the test that
+/// set it (the metric gradient norm under the default tolerance, else the objective plateau), or,
+/// for a fit that did not converge, the reason its last trace entry gives, else the budget.
+pub fn fit_summary(result: &FitResult, max_iterations: usize) -> Value {
+    let last = result.iterations.last();
+    let rejected = result
+        .iterations
+        .iter()
+        .filter(|entry| entry.rejection_reason.is_some())
+        .count();
+    let termination = if result.converged {
+        if last.is_some_and(|e| e.gradient_norm < FitConfig::default().gradient_tolerance) {
+            "gradient_tolerance"
+        } else {
+            "objective_plateau"
+        }
+    } else if result.stopped_at_noise_floor {
+        "objective_resolution"
+    } else if last.and_then(|e| e.rejection_reason)
+        == Some(IterationRejectionReason::TrustRegionCollapsed)
+    {
+        "trust_region_collapsed"
+    } else if result.iterations.len() >= max_iterations {
+        "iteration_budget"
+    } else {
+        "stopped"
+    };
+    let omega = &result.model.random_effects[0].covariance;
+    let mut eigenvalues = mantra_manifolds::symmetric_eigenvalues(omega).unwrap();
+    eigenvalues.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    json!({
+        "converged": result.converged,
+        "termination": termination,
+        "objective": result.objective,
+        "iterations": result.iterations.len(),
+        "max_iterations": max_iterations,
+        "rejected_steps": rejected,
+        "final_gradient_norm": last.map(|e| e.gradient_norm),
+        "final_trust_region_radius": last.and_then(|e| e.trust_region_radius),
+        "omega_cl": omega[0][0],
+        "omega_min_eigenvalue": eigenvalues[0],
+        "omega_eigenvalue_ratio": eigenvalues[eigenvalues.len() - 1] / eigenvalues[0],
+        "boundary_diagnostics": result.boundary_diagnostics,
+    })
 }
 
 pub fn fixed_value(result: &FitResult, id: &str) -> f64 {

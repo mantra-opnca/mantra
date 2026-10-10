@@ -231,11 +231,121 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
         "expected the empirical-score fallback to produce a non-degenerate Omega metric, got \
          {values:?}"
     );
-    let (expected, switched) = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    let assemblies = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
     assert_eq!(
-        (expected, switched),
-        (0, 1),
+        assemblies,
+        BlockMetricAssemblies {
+            empirical: 1,
+            ..BlockMetricAssemblies::NONE
+        },
         "expected exactly one empirical-score fallback assembly"
+    );
+}
+
+thread_local! {
+    static CHOOSER_ASSEMBLIES: std::cell::RefCell<BlockMetricAssemblies> =
+        const { std::cell::RefCell::new(BlockMetricAssemblies::NONE) };
+}
+
+/// Issue #272: the empirical-score block replaces a degenerate expected-information block only
+/// where it informs a coordinate the expectation does not. A coordinate neither block informs
+/// (a variance going to zero) leaves the expected block in place; the rule c9347b6d shipped
+/// replaced it whenever the expected block was degenerate, whatever the scores held.
+#[test]
+fn empirical_block_replaces_the_expected_one_only_where_it_repairs_it() {
+    let reset = || CHOOSER_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
+    let counts = || CHOOSER_ASSEMBLIES.with(|c| *c.borrow());
+    let choose = |expected: &[Vec<f64>], empirical: &[Vec<f64>]| {
+        expected_block_or_empirical_repair(expected.to_vec(), &CHOOSER_ASSEMBLIES, || {
+            Ok(empirical.to_vec())
+        })
+        .unwrap()
+    };
+
+    // Every coordinate informed: the scores are not even computed.
+    reset();
+    let informed = vec![vec![300.0, 1.0], vec![1.0, 2.0]];
+    let chosen = expected_block_or_empirical_repair(informed.clone(), &CHOOSER_ASSEMBLIES, || {
+        panic!("the empirical block is not needed for an informed expected block")
+    })
+    .unwrap();
+    assert_eq!(chosen, informed);
+    assert_eq!(counts().expected, 1);
+
+    // A structural zero the scores do see (issues #200, #81): replaced.
+    reset();
+    let structural_zero = vec![vec![300.0, 0.0], vec![0.0, 0.0]];
+    let seen_by_scores = vec![vec![250.0, 3.0], vec![3.0, 40.0]];
+    assert_eq!(choose(&structural_zero, &seen_by_scores), seen_by_scores);
+    assert_eq!(counts().empirical, 1);
+
+    // A collapsing variance: both blocks decay together, so the expected block stays.
+    reset();
+    let collapsing = vec![vec![3.5e3, 0.0], vec![0.0, 1.8e-14]];
+    let scores_decay_too = vec![vec![1.6e3, 0.0], vec![0.0, 1.6e-13]];
+    assert_eq!(choose(&collapsing, &scores_decay_too), collapsing);
+    assert_eq!(counts().expected_uninformed, 1);
+    assert_eq!(counts().empirical, 0);
+
+    // Two uninformed coordinates of which the scores repair one: replaced.
+    reset();
+    let two_uninformed = vec![
+        vec![3.5e3, 0.0, 0.0],
+        vec![0.0, 0.0, 0.0],
+        vec![0.0, 0.0, 1.8e-14],
+    ];
+    let one_repaired = vec![
+        vec![1.6e3, 0.0, 0.0],
+        vec![0.0, 40.0, 0.0],
+        vec![0.0, 0.0, 1.6e-13],
+    ];
+    assert_eq!(choose(&two_uninformed, &one_repaired), one_repaired);
+    assert_eq!(counts().empirical, 1);
+}
+
+/// Issue #272, on a model: an Omega whose `ETA_V` variance has collapsed has an expected-
+/// information entry of rounding size for that log-Cholesky coordinate, and the empirical scores
+/// carry nothing there either, so the Omega metric block is the expected information and the
+/// fit result says a coordinate was left to the ridge.
+#[test]
+fn omega_metric_keeps_expected_information_at_a_collapsed_variance() {
+    let model = iv_model(
+        TRUTH_CL,
+        TRUTH_V,
+        [[0.09, 0.0], [0.0, 1e-11]],
+        TRUTH_SIGMA_ADD,
+    );
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let approximation = mantra_model::MarginalApproximation::LaplaceContinuous;
+
+    let expected = mantra_information::expected_information_omega_log_cholesky_metric_cached(
+        &model,
+        &population,
+        &policy,
+        1e-4,
+        None,
+    )
+    .unwrap()
+    .values;
+    let empirical =
+        empirical_score_omega_metric(&model, &population, &policy, approximation, 1e-4, None)
+            .unwrap();
+    let collapsed = expected.len() - 1;
+    assert_eq!(uninformed_coordinates(&expected), vec![collapsed]);
+    assert_eq!(uninformed_coordinates(&empirical), vec![collapsed]);
+
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
+    let values =
+        omega_expected_information_metric(&model, &population, &policy, approximation, 1e-4, None)
+            .unwrap();
+    assert_eq!(values, expected);
+    assert_eq!(
+        OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+        BlockMetricAssemblies {
+            expected_uninformed: 1,
+            ..BlockMetricAssemblies::NONE
+        }
     );
 }
 

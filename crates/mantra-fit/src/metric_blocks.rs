@@ -94,18 +94,18 @@ thread_local! {
     /// Cleared alongside the others at the start of every `fit_*` entry point.
     pub(crate) static AUTO_FIXED_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
 
-    /// `(expected-information assemblies, empirical-score assemblies)` of the residual-error
-    /// metric block during the current `fit_*` call (issue #200), so a switch away from the
-    /// expected-information block is reported in `finalize_result` rather than silent. Cleared
-    /// alongside the others at the start of every `fit_*` entry point.
-    pub(crate) static RESIDUAL_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+    /// Where the residual-error metric block came from in each assembly of the current `fit_*`
+    /// call (issue #200), so a switch away from the expected-information block, or a degenerate
+    /// block that was kept, is reported in `finalize_result` rather than silent. Cleared alongside
+    /// the others at the start of every `fit_*` entry point.
+    pub(crate) static RESIDUAL_METRIC_ASSEMBLIES: RefCell<BlockMetricAssemblies> = const { RefCell::new(BlockMetricAssemblies::NONE) };
 
-    /// The identical `(expected-information, empirical-score)` bookkeeping for the Omega metric
-    /// block (issue #81 axis 3 phase 11): a random effect referenced only by a residual-effect
-    /// binding has zero mean sensitivity, making `omega_expected_information_metric`'s own
-    /// mean-sensitivity sandwich degenerate for that coordinate the same way a shape-independent
-    /// residual family degenerates the residual block. Cleared alongside the others.
-    pub(crate) static OMEGA_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+    /// The identical bookkeeping for the Omega metric block (issue #81 axis 3 phase 11): a random
+    /// effect referenced only by a residual-effect binding has zero mean sensitivity, making
+    /// `omega_expected_information_metric`'s own mean-sensitivity sandwich degenerate for that
+    /// coordinate the same way a shape-independent residual family degenerates the residual
+    /// block. Cleared alongside the others.
+    pub(crate) static OMEGA_METRIC_ASSEMBLIES: RefCell<BlockMetricAssemblies> = const { RefCell::new(BlockMetricAssemblies::NONE) };
 
     /// The last Monte Carlo metric evaluation (issue #82, stage 7), keyed by the exact iterate and
     /// population it was computed at, so the fixed, Omega and residual metric blocks of one
@@ -196,8 +196,8 @@ pub(crate) fn clear_closure_cache() {
     FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
-    RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
-    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
     MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
@@ -403,21 +403,10 @@ pub(crate) fn omega_expected_information_metric(
     // J^T` sandwich is exactly zero for any Omega coordinate touching it — the identical
     // degenerate-block pathology `residual_expected_information_metric` already handles for a
     // shape-independent residual family (issue #200), one block over. Same diagnosis, same
-    // empirical-score-outer-product fallback.
-    let switched = expected_information_metric_is_degenerate(&info.values);
-    OMEGA_METRIC_ASSEMBLIES.with(|c| {
-        let mut counts = c.borrow_mut();
-        if switched {
-            counts.1 += 1;
-        } else {
-            counts.0 += 1;
-        }
-    });
-    if switched {
+    // empirical-score-outer-product fallback, through the same chooser.
+    expected_block_or_empirical_repair(info.values, &OMEGA_METRIC_ASSEMBLIES, || {
         empirical_score_omega_metric(model, population, policy, approximation, step, cache)
-    } else {
-        Ok(info.values)
-    }
+    })
 }
 
 /// Omega analog of [`empirical_score_residual_metric`]: perturbs each free Omega log-Cholesky
@@ -500,22 +489,86 @@ pub(crate) fn empirical_score_omega_metric(
 /// dependence carries. Shared by both blocks rather than duplicated, since the diagnosis and the
 /// fallback it triggers are identical in mechanism, not merely similar in shape.
 pub fn expected_information_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
+    !uninformed_coordinates(values).is_empty()
+}
+
+/// The coordinates [`expected_information_metric_is_degenerate`] flags: a diagonal entry that is
+/// non-finite, non-positive or negligible next to the block's largest (or next to 1).
+pub(crate) fn uninformed_coordinates(values: &[Vec<f64>]) -> Vec<usize> {
     let n = values.len();
-    if n == 0 {
-        return false;
-    }
     let floor = AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
         * (0..n)
             .map(|i| values[i][i])
             .filter(|v| v.is_finite())
             .fold(1.0_f64, f64::max);
-    (0..n).any(|i| !values[i][i].is_finite() || values[i][i] <= floor)
+    (0..n)
+        .filter(|&i| !values[i][i].is_finite() || values[i][i] <= floor)
+        .collect()
+}
+
+/// Where one metric block came from, counted over the assemblies of a fit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct BlockMetricAssemblies {
+    /// The expected-information block, with every coordinate informed.
+    pub(crate) expected: usize,
+    /// The empirical-score block, which informs a coordinate the expected block does not.
+    pub(crate) empirical: usize,
+    /// The expected-information block although it has an uninformed coordinate, because the
+    /// empirical-score block informs none of those coordinates either.
+    pub(crate) expected_uninformed: usize,
+}
+
+impl BlockMetricAssemblies {
+    pub(crate) const NONE: Self = Self {
+        expected: 0,
+        empirical: 0,
+        expected_uninformed: 0,
+    };
+
+    pub(crate) fn total(&self) -> usize {
+        self.expected + self.empirical + self.expected_uninformed
+    }
+}
+
+/// The one rule the Omega and residual metric blocks choose their source by (issue #272).
+///
+/// The expected-information block is the metric unless it has an uninformed coordinate
+/// ([`uninformed_coordinates`]). The empirical-score block replaces it only where that is a
+/// repair: where the observed scores inform at least one coordinate the expectation does not,
+/// which is the case the fallback exists for (a quantity the mean-sensitivity sandwich or the
+/// prediction-bound Fisher weight cannot see). Where the scores inform none of them, the data
+/// hold no information about that direction at all — a variance or residual scale collapsing to
+/// zero in its log chart, where both blocks decay together — and the expected block stays: the
+/// replacement would leave the same coordinate to the metric ridge while exchanging every other
+/// entry of the block for an outer product of a few subjects' scores, which is not the expected
+/// information of a misspecified model. Either way the choice is counted in `assemblies` and
+/// reported in `FitResult::boundary_diagnostics`.
+pub(crate) fn expected_block_or_empirical_repair(
+    expected: Vec<Vec<f64>>,
+    assemblies: &'static std::thread::LocalKey<RefCell<BlockMetricAssemblies>>,
+    empirical: impl FnOnce() -> Result<Vec<Vec<f64>>>,
+) -> Result<Vec<Vec<f64>>> {
+    let uninformed = uninformed_coordinates(&expected);
+    if uninformed.is_empty() {
+        assemblies.with(|c| c.borrow_mut().expected += 1);
+        return Ok(expected);
+    }
+    let empirical = empirical()?;
+    let still_uninformed = uninformed_coordinates(&empirical);
+    if uninformed.iter().any(|c| !still_uninformed.contains(c)) {
+        assemblies.with(|c| c.borrow_mut().empirical += 1);
+        Ok(empirical)
+    } else {
+        assemblies.with(|c| c.borrow_mut().expected_uninformed += 1);
+        Ok(expected)
+    }
 }
 
 /// Residual analog of [`omega_expected_information_metric`].
 ///
 /// The expected-information block is used unchanged unless it is degenerate
-/// ([`expected_information_metric_is_degenerate`]); then the whole block is replaced by the empirical
+/// ([`expected_information_metric_is_degenerate`]) and the empirical block repairs it
+/// ([`expected_block_or_empirical_repair`]); then the whole block is replaced by the empirical
 /// (outer-product-of-scores) information `S_ab = sum_i s_ia s_ib`, with `s_ia` the central
 /// finite-difference derivative of subject `i`'s Laplace NLL in residual log-coordinate `a`.
 /// It is positive semidefinite, a property of the observed data rather than an expectation, and
@@ -538,20 +591,9 @@ pub(crate) fn residual_expected_information_metric(
         "residual-error expected-information metric",
         info.regularization,
     );
-    let switched = expected_information_metric_is_degenerate(&info.values);
-    RESIDUAL_METRIC_ASSEMBLIES.with(|c| {
-        let mut counts = c.borrow_mut();
-        if switched {
-            counts.1 += 1;
-        } else {
-            counts.0 += 1;
-        }
-    });
-    if switched {
+    expected_block_or_empirical_repair(info.values, &RESIDUAL_METRIC_ASSEMBLIES, || {
         empirical_score_residual_metric(model, population, policy, approximation, step, cache)
-    } else {
-        Ok(info.values)
-    }
+    })
 }
 
 pub(crate) fn empirical_score_residual_metric(

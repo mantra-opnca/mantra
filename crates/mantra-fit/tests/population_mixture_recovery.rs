@@ -17,8 +17,9 @@ mod support;
 use mantra_fit::OptimizerKind;
 use serde_json::json;
 use support::{
-    balanced_truth_population, fit, fixed_value, naive_one_class_model, two_class_mixture_model,
-    CL_FAST, CL_SLOW,
+    balanced_truth_population, fit, fit_summary, fixed_value, naive_one_class_model,
+    two_class_mixture_model, CL_FAST, CL_SLOW, NAIVE_CL_TOLERANCE, NAIVE_EXPECTED_CL,
+    NAIVE_EXPECTED_OMEGA_CL, NAIVE_OMEGA_CL_RELATIVE_TOLERANCE,
 };
 
 /// **The primary evidence.** Starting `CL_SLOW`/`CL_FAST` at their shared, uninformative midpoint,
@@ -113,10 +114,18 @@ the {:.1} starting gap",
 }
 
 /// **The naive control.** Fitting a single shared `CL` (no `population_mixture` at all) to the
-/// *same* two-class data cannot separate anything there is no structure to separate: it lands near
-/// the population-average clearance, far from either true class-typical value — proving the
+/// *same* two-class data cannot separate anything there is no structure to separate — proving the
 /// mixture fits' separation above is doing real work, not an artifact of always drifting toward
 /// informed-looking starting classes.
+///
+/// What it must do instead is stated, not just "stay away from both classes" (which a fit that
+/// never left its start, 5.0, also satisfies; issue #272): one log-normal clearance over two
+/// balanced classes belongs at their geometric mean, with the class gap in the `ETA_CL` variance.
+/// The default `Rtr` reaches that point and reports convergence. The optimum is one where Omega
+/// is nearly singular (the other two variances have almost nothing to explain on this data), and
+/// the result says so; the Omega metric block stays the expected information there, which is
+/// what issue #272 restored — with the empirical-score block substituted on a collapsing
+/// variance, this fit ended unconverged at `CL` 4.47.
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_naive_control_does_not_separate() {
@@ -126,11 +135,52 @@ fn population_mixture_naive_control_does_not_separate() {
 
     let result = fit(&naive, &population, OptimizerKind::Rtr, 60);
     let cl = fixed_value(&result, "CL");
+    let summary = fit_summary(&result, 60);
 
     assert!(
-        (cl - CL_SLOW).abs() > 1.0 && (cl - CL_FAST).abs() > 1.0,
-        "the naive single-class fit ({cl}) should not land near either true class-typical value \
-({CL_SLOW}/{CL_FAST}) — there is no per-class structure in this model for it to find"
+        result.converged,
+        "the naive single-class fit should converge on the default optimizer: {summary}"
+    );
+    assert!(
+        (cl - NAIVE_EXPECTED_CL).abs() < NAIVE_CL_TOLERANCE,
+        "the naive single-class fit ({cl}) should land on the geometric mean of the two \
+         class-typical clearances ({NAIVE_EXPECTED_CL}), not at its start ({midpoint}) and not \
+         near either class ({CL_SLOW}/{CL_FAST})"
+    );
+    let omega_cl = summary["omega_cl"].as_f64().unwrap();
+    assert!(
+        (omega_cl / NAIVE_EXPECTED_OMEGA_CL - 1.0).abs() < NAIVE_OMEGA_CL_RELATIVE_TOLERANCE,
+        "the class gap should be absorbed into the ETA_CL variance ({omega_cl} against \
+         (ln 2)^2 = {NAIVE_EXPECTED_OMEGA_CL})"
+    );
+    let diagnostics = result.boundary_diagnostics.join("\n");
+    assert!(
+        diagnostics.contains("Omega is near-singular"),
+        "the result should say that this optimum has a nearly singular Omega: {diagnostics}"
+    );
+    assert!(
+        diagnostics.contains("expected-information metric block had a coordinate with negligible")
+            && !diagnostics.contains("replaced by the empirical"),
+        "the Omega metric block should stay the expected information on a collapsing variance, \
+         and the result should say a coordinate was left to the ridge: {diagnostics}"
+    );
+
+    // The mixture model explains the same data better, by far more than its one extra parameter.
+    let mixture = fit(
+        &two_class_mixture_model(
+            midpoint,
+            midpoint,
+            json!({"kind": "fixed", "values": [0.5, 0.5]}),
+        ),
+        &population,
+        OptimizerKind::Rtr,
+        60,
+    );
+    assert!(
+        mixture.objective < result.objective - 1.0,
+        "the two-class fit's objective ({}) should be well below the naive control's ({})",
+        mixture.objective,
+        result.objective
     );
 }
 
