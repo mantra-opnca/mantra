@@ -397,7 +397,7 @@ nothing now ends the fit under the plateau gradient bound; the row reads `conver
 The adaptive gradient is linear in the mode sensitivity `S`, so an implicit-adjoint form exists: one solve `lambda = H^-1 psi` with
 `psi_m = a_m + <G, T_m>` (`a = sum_k w_k Q_eta(eta_k)`, `T_m = dH/d eta_m`, `G = 1/2 Sigma + sym(-L P L^T)`, `P` the lower triangle with halved diagonal of
 `L^T sqrt(2) sum_k w_k Q_eta(eta_k) z_k^T`) replaces the `p` per-parameter node moves with one `q x q` accumulation. It would not remove the dominant cost. Each
-non-centre node evaluates a second-order joint block (`subject_joint_blocks_at`), and the table gives that share of the adaptive gradient (`agq_node_share.rs`, one
+non-centre node evaluates a second-order joint block (`subject_whitened_joint_blocks_at`), and the table gives that share of the adaptive gradient (`agq_node_share.rs`, one
 thread, medians of five; regenerate with `just agq-node-share`):
 
 | case | nodes per dimension | adaptive gradient (ms) | per-node blocks | everything else (upper bound on what an adjoint could save) |

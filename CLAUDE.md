@@ -61,8 +61,7 @@ Newton step of a mode search that the objective can neither confirm nor refuse (
 and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
 is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still
 in the eta basis: a factor of `H` a caller supplies itself
-(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`), and the public
-`subject_joint_blocks_at`, which nothing in the production paths reads any more. A metric block is replaced by the empirical scores only where they inform a
+(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`). A metric block is replaced by the empirical scores only where they inform a
 coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
 takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
 and `validation/population_mixture/README.md` are the evidence.

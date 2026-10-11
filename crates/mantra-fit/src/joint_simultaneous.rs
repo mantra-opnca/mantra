@@ -471,7 +471,7 @@ struct MixtureClassState {
     theta_gradient: Vec<f64>,
     /// `d(f_ik)/d(eta_ik)`, `q` (this class's own per-subject random-effect dimension).
     eta_gradient: Vec<f64>,
-    /// This class's own `[theta; eta_ik]` Hessian: `blocks_ik`'s own (from `subject_joint_blocks_at`
+    /// This class's own `[theta; eta_ik]` Hessian: `blocks_ik`'s own (from `subject_whitened_joint_blocks_at`
     /// on the class-bound plan), plus the log-determinant Hessian under
     /// [`LogDetCurvature::Exact`]. `Excluded`/`Secant` leave the log-determinant term out here —
     /// `Secant`'s own approximation is added by `assemble_model` from the per-subject-per-class
@@ -1057,7 +1057,7 @@ fn combine_mixture_classes_with_weight_block(
 /// concatenation of every class's own `eta_ik` (`K*q`-dimensional rather than `q`), and the merit
 /// is `sum_i -logsumexp_k(ln w_k - f_ik)` in place of the single-class `sum_i f_i`. Each class,
 /// once bound via `bind_mixture_class`, is an ordinary non-mixture plan whose own
-/// `subject_joint_blocks_at`/`subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`
+/// `subject_whitened_joint_blocks_at`/`subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`
 /// calls are exactly what the non-mixture path already uses — nothing in those kernels rejects or
 /// even notices `population_mixture` on a class-bound plan. `combine_mixture_classes` does the
 /// only genuinely new part: the responsibility-weighted combination across classes.
@@ -1700,7 +1700,7 @@ pub fn fit_joint_simultaneous_experimental(
     // `validation/nested_random_effects/README.md`'s RQ2 spike — but that fitting path does not
     // exist yet (Stage 2b), so a group-bearing plan is rejected here exactly like every other
     // entry point.
-    // Issue #81 axis 3 phase 6: `subject_joint_blocks_at` (the per-subject/per-class joint
+    // Issue #81 axis 3 phase 6: `subject_whitened_joint_blocks_at` (the per-subject/per-class joint
     // `[theta; eta]` block this optimizer's Newton step is built from) calls
     // `conditional_nll_joint_gradient_hessian` directly — the same phase-4a-verified engine
     // closure every other optimizer's Subject-level residual-effect-binding support rests on, with
@@ -1715,7 +1715,7 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         OptimizerKind::JointSimultaneous.spec().entry_point,
     )?;
-    // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
+    // Issue #210: this optimizer's own theta assembly (`subject_whitened_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
     // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero
     // Omega group stays out of scope for population-level fitting generally (not a
@@ -2840,7 +2840,7 @@ mod tests {
     /// Wiring-level correctness gate for [`evaluate_mixture`] (issue #175), on a real PK model —
     /// `combine_mixture_classes_matches_finite_differences_off_mode` above validates the
     /// combination *formula* in isolation; this validates that `evaluate_mixture` feeds it the
-    /// right per-class inputs (`bind_mixture_class`, `subject_joint_blocks_at`'s per-class
+    /// right per-class inputs (`bind_mixture_class`, `subject_whitened_joint_blocks_at`'s per-class
     /// `eta_k` slice, the logdet terms) by finite-differencing the whole population merit it
     /// returns, at a genuinely off-mode `eta` (every class's own conditional-nll gradient nonzero
     /// there) — the two tests together are the full correctness gate for this session's addition.
@@ -3369,7 +3369,7 @@ mod tests {
 
         // `combine_mixture_classes`'s own inputs at `z0`, built from the toy `f_k`'s exact
         // closed-form quantities (mirroring what `evaluate_mixture` would assemble from
-        // `subject_joint_blocks_at` for a real model).
+        // `subject_whitened_joint_blocks_at` for a real model).
         let f_values: Vec<f64> = toys
             .iter()
             .zip(&etas0)

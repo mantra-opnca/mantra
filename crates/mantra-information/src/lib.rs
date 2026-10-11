@@ -30,8 +30,8 @@ pub use population_conditional_nll_closure::{
     subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at,
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
     subject_implicit_function_theorem_closure_with_precomputed,
-    subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
-    subject_joint_gradient_blocks_at, subject_laplace_implicit_adjoint_gradient,
+    subject_implicit_function_theorem_closure_with_precomputed_cached,
+    subject_laplace_implicit_adjoint_gradient,
     subject_laplace_implicit_adjoint_gradient_with_precomputed,
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
     subject_laplace_implicit_function_theorem_closure,
@@ -6379,13 +6379,17 @@ mod tests {
         assert_matrix_free_matches_dense(&iv_model_sigma_reads());
     }
 
-    /// Issue #280: the joint blocks at a carried `eta` in the basis where `Omega` is the identity
-    /// are the eta-basis blocks under that change of basis where `Omega` is well conditioned,
-    /// with and without a free `omega` cell read; and as `Omega` goes singular off the axes their
-    /// Omega rows still agree with a central difference of the conditional objective at that
-    /// `eta`, taken from the objective written through the factor (the observation term plus
-    /// `0.5 |L^-1 eta|^2 + ln|L|`), where the eta-basis rows do not: at a last pivot of `1e-6`
-    /// those are off by `0.11` and `0.53` on a largest entry of `2.8e5`, twenty times this bound.
+    /// Issue #280: the joint blocks at a carried `eta`, in the basis where `Omega` is the identity.
+    /// Where `Omega` is well conditioned, with and without a free `omega` cell read: the value is
+    /// the conditional objective; without a cell read, the fixed and residual rows and the eta
+    /// block are the engine's joint derivative of it (taken in the eta coordinates, through
+    /// `Omega^-1`) under the change of basis; and every block is the central difference of the
+    /// gradient over `[theta; z]` with the factor held. As `Omega` goes singular off the axes the
+    /// Omega rows of the gradient still agree with a central difference of the conditional
+    /// objective at that `eta`, taken from the objective written through the factor (the
+    /// observation term plus `0.5 |L^-1 eta|^2 + ln|L|`). Rows assembled in the eta coordinates do
+    /// not: at a last pivot of `1e-6` they were off by `0.11` and `0.53` on a largest entry of
+    /// `2.8e5`, twenty times this bound, which is why no eta-basis form of these blocks is kept.
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn whitened_joint_blocks_at_a_carried_eta_are_the_eta_basis_blocks_and_hold_near_a_singular_omega(
@@ -6400,62 +6404,122 @@ mod tests {
             );
         };
 
-        for model in [iv_model(0.4), iv_model_omega_reads()] {
+        for (model, reads_omega) in [(iv_model(0.4), false), (iv_model_omega_reads(), true)] {
             let eta = vec![0.13, -0.07];
             let q = eta.len();
-            let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
-            let lower = &precomputed.whitening().unwrap().lower;
-            let plain =
-                subject_joint_blocks_at(&model, subject, &eta, &precomputed, solver).unwrap();
-            let whitened =
-                subject_whitened_joint_blocks_at(&model, subject, &eta, &precomputed, solver)
-                    .unwrap();
-            close(
-                whitened.conditional_nll,
-                plain.conditional_nll,
-                1e-12,
-                "value",
-            );
+            let theta0 = theta_coordinates(&model);
+            let n = theta0.len();
+            let blocks_at = |theta: &[f64], eta: &[f64]| {
+                let moved = apply_theta(&model, theta);
+                let precomputed = OmegaPrecomputedDerivatives::for_omega(&moved).unwrap();
+                let lower = precomputed.whitening().unwrap().lower.clone();
+                (
+                    subject_whitened_joint_blocks_at(&moved, subject, eta, &precomputed, solver)
+                        .unwrap(),
+                    lower,
+                )
+            };
+            let (whitened, lower) = blocks_at(&theta0, &eta);
             let times_lower = |row: &[f64]| -> Vec<f64> {
                 (0..q)
                     .map(|k| (k..q).map(|i| row[i] * lower[i][k]).sum())
                     .collect()
             };
-            for (got, want) in whitened
-                .eta_gradient
-                .iter()
-                .zip(times_lower(&plain.eta_gradient))
-            {
-                close(*got, want, 1e-10, "eta gradient");
-            }
-            for c in 0..plain.theta_gradient.len() {
-                close(
-                    whitened.theta_gradient[c],
-                    plain.theta_gradient[c],
-                    1e-10,
-                    "theta gradient",
-                );
-                for (got, want) in whitened.cross[c].iter().zip(times_lower(&plain.cross[c])) {
-                    close(*got, want, 1e-10, "cross block");
+            close(
+                whitened.conditional_nll,
+                mantra_engine::conditional_nll(&model, subject, &eta, solver).unwrap(),
+                1e-12,
+                "value",
+            );
+
+            if !reads_omega {
+                let (_, gradient, hessian) = mantra_engine::conditional_nll_joint_gradient_hessian(
+                    &model, subject, &eta, solver,
+                )
+                .unwrap();
+                let p = gradient.len() - q;
+                for (got, want) in whitened
+                    .eta_gradient
+                    .iter()
+                    .zip(times_lower(&gradient[p..]))
+                {
+                    close(*got, want, 1e-10, "eta gradient");
                 }
-                for e in 0..plain.theta_gradient.len() {
+                for c in 0..p {
                     close(
-                        whitened.theta_hessian[c][e],
-                        plain.theta_hessian[c][e],
-                        1e-9,
-                        "theta Hessian",
+                        whitened.theta_gradient[c],
+                        gradient[c],
+                        1e-10,
+                        "theta gradient",
                     );
+                    for (got, want) in whitened.cross[c].iter().zip(times_lower(&hessian[c][p..])) {
+                        close(*got, want, 1e-10, "cross block");
+                    }
+                    for e in 0..p {
+                        close(
+                            whitened.theta_hessian[c][e],
+                            hessian[c][e],
+                            1e-9,
+                            "theta Hessian",
+                        );
+                    }
+                }
+                let right: Vec<Vec<f64>> =
+                    (0..q).map(|i| times_lower(&hessian[p + i][p..])).collect();
+                for k in 0..q {
+                    let column: Vec<f64> = (0..q).map(|i| right[i][k]).collect();
+                    for (l, want) in times_lower(&column).into_iter().enumerate() {
+                        close(whitened.eta_hessian[l][k], want, 1e-10, "eta Hessian");
+                    }
                 }
             }
-            let right: Vec<Vec<f64>> = plain
-                .eta_hessian
-                .iter()
-                .map(|row| times_lower(row))
-                .collect();
-            for k in 0..q {
-                let column: Vec<f64> = (0..q).map(|i| right[i][k]).collect();
-                for (l, want) in times_lower(&column).into_iter().enumerate() {
-                    close(whitened.eta_hessian[l][k], want, 1e-10, "eta Hessian");
+
+            // Every block against a central difference of the gradient over `[theta; z]`, the
+            // base point's factor held: a perturbed point's eta gradient is taken back to eta
+            // with its own factor and contracted with the base one, and `z_k` is moved along
+            // the base factor's column `k`.
+            let gradient_in_base = |theta: &[f64], eta: &[f64]| -> Vec<f64> {
+                let (moved, moved_lower) = blocks_at(theta, eta);
+                // `L'^-T g_z'`, by back substitution.
+                let mut in_eta = vec![0.0; q];
+                for i in (0..q).rev() {
+                    let tail: f64 = ((i + 1)..q).map(|k| moved_lower[k][i] * in_eta[k]).sum();
+                    in_eta[i] = (moved.eta_gradient[i] - tail) / moved_lower[i][i];
+                }
+                moved
+                    .theta_gradient
+                    .iter()
+                    .copied()
+                    .chain(times_lower(&in_eta))
+                    .collect()
+            };
+            let step = 1e-5;
+            for column in 0..n + q {
+                let moved = |sign: f64| {
+                    let (mut theta, mut at) = (theta0.clone(), eta.clone());
+                    if column < n {
+                        theta[column] += sign * step;
+                    } else {
+                        for i in 0..q {
+                            at[i] += sign * step * lower[i][column - n];
+                        }
+                    }
+                    gradient_in_base(&theta, &at)
+                };
+                let (plus, minus) = (moved(1.0), moved(-1.0));
+                for row in 0..n + q {
+                    let difference = (plus[row] - minus[row]) / (2.0 * step);
+                    let analytic = match (row < n, column < n) {
+                        (true, true) => whitened.theta_hessian[row][column],
+                        (true, false) => whitened.cross[row][column - n],
+                        (false, true) => whitened.cross[column][row - n],
+                        (false, false) => whitened.eta_hessian[row - n][column - n],
+                    };
+                    assert!(
+                        (analytic - difference).abs() <= 1e-5 * difference.abs().max(1.0),
+                        "block [{row}][{column}] of {n} + {q}: {analytic} against a difference of \
+                         {difference}"
+                    );
                 }
             }
         }
@@ -6534,7 +6598,9 @@ mod tests {
         let solver = policy.generic_ode_solver;
         let eta = vec![0.13, -0.07];
         let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
-        let blocks = subject_joint_blocks_at(&model, subject, &eta, &precomputed, solver).unwrap();
+        // The theta blocks do not depend on the basis the eta index is held in.
+        let blocks =
+            subject_whitened_joint_blocks_at(&model, subject, &eta, &precomputed, solver).unwrap();
         let theta0 = theta_coordinates(&model);
         let n = theta0.len();
         assert_eq!(blocks.theta_gradient.len(), n);

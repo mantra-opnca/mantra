@@ -41,9 +41,9 @@ use mantra_exec::reduce::Accumulator;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::{
-    conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
-    conditional_nll_joint_third_order_derivatives, eta_prior_omega_natural_derivatives,
-    eta_prior_omega_natural_hessian, evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
+    conditional_nll_joint_higher_order_derivatives, conditional_nll_joint_third_order_derivatives,
+    eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject_seeded,
+    solve_cholesky, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
@@ -168,7 +168,7 @@ pub struct PopulationGradientDecomposition {
 /// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
 pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     // Issue #199: a held-nonzero structural/residual parameter has no fitting coordinate — name
-    // only the free ones. `subject_joint_blocks_at`'s own theta assembly (via
+    // only the free ones. `joint_blocks_from`'s own theta assembly (via
     // `free_theta_prefix_positions`) selects the identical set, in the identical order, from the
     // raw joint AD tensors, so this list and that function's `theta_gradient`/`theta_hessian`
     // output always agree on both length and position.
@@ -809,60 +809,26 @@ pub(crate) fn free_theta_prefix_positions(model: &ExecutableModelPlan) -> Vec<us
     positions
 }
 
-/// Computes [`SubjectJointBlocks`] at `eta`. The implicit-function-theorem closures call this at
-/// `eta_hat`; issue #21's simultaneous optimizer calls it at whatever `eta` it currently carries.
-///
-/// A plan that reads free `omega` cells (issue #97, stage 3) is differentiated with each cell
-/// promoted to a fixed coordinate and folded onto the covariance chart (`omega_cell_fold`); the
-/// returned `joint_hessian` is then the raw one in the promoted-cell layout
-/// `[fixed; cells; residual; eta]`, not the plan's own.
-pub fn subject_joint_blocks_at(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
-    precomputed: &OmegaPrecomputedDerivatives,
-    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<SubjectJointBlocks> {
-    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
-        return joint_blocks_without_omega_reads(
-            model,
-            subject,
-            eta,
-            precomputed,
-            generic_ode_solver,
-        );
-    };
-    let inner = joint_blocks_without_omega_reads(
-        &fold.plan,
-        subject,
-        eta,
-        precomputed,
-        generic_ode_solver,
-    )?;
-    Ok(SubjectJointBlocks {
-        conditional_nll: inner.conditional_nll,
-        theta_hessian: fold.fold_hessian(&inner.theta_gradient, &inner.theta_hessian)?,
-        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
-        cross: fold.fold_leading_axis(&inner.cross)?,
-        eta_gradient: inner.eta_gradient,
-        eta_hessian: inner.eta_hessian,
-        joint_hessian: inner.joint_hessian,
-    })
-}
-
-/// [`subject_joint_blocks_at`] at the same `eta`, with the random-effect index in the basis where
+/// Computes [`SubjectJointBlocks`] at a carried `eta` (issue #21's simultaneous optimizer calls
+/// it at whatever `eta` it currently holds), with the random-effect index in the basis where
 /// `Omega = L L^T` is the identity at the current point (issue #280): `eta_gradient`, `cross` and
 /// `eta_hessian` are with respect to `z = L^-1 eta`, the eta block is `I + L^T A L` for the
 /// observation term's own `A`, and the Omega rows chain the prior through the whitened chart
 /// derivatives (`OmegaWhitening`), so no `Omega^-1` or derivative of it is formed.
 ///
-/// It is the same function of `(theta, eta)` differentiated in other eta coordinates, with `L`
-/// held where it is: `conditional_nll`, `theta_gradient` and `theta_hessian` are the eta-basis
-/// numbers, `eta_gradient` is `L^T` times the eta-basis one, a `cross` row is its eta-basis row
-/// times `L`, and `eta_hessian` is `L^T (A + Omega^-1) L`. What differs is how they are computed
-/// near a singular `Omega`, where the eta-basis Omega rows are differences of terms that grow as
-/// the inverse square of its smallest eigenvalue. `joint_hessian` is the raw joint Hessian in the
-/// same whitened layout.
+/// It is the joint conditional objective `Q(theta, eta)` differentiated in other eta
+/// coordinates, with `L` held where it is: `conditional_nll`, `theta_gradient` and
+/// `theta_hessian` do not depend on the basis, `eta_gradient` is `L^T dQ/d(eta)`, a `cross` row
+/// is `d^2Q/d(theta_c) d(eta)` times `L`, and `eta_hessian` is `L^T (A + Omega^-1) L`. Assembled
+/// in the eta coordinates themselves, the Omega rows are differences of terms that grow as the
+/// inverse square of Omega's smallest eigenvalue, and lose it as Omega goes singular; there is
+/// no eta-basis sibling of this function for that reason. `joint_hessian` is the raw joint
+/// Hessian in the same whitened layout.
+///
+/// A plan that reads free `omega` cells (issue #97, stage 3) is differentiated with each cell
+/// promoted to a fixed coordinate and folded onto the covariance chart (`omega_cell_fold`); the
+/// returned `joint_hessian` is then the raw one in the promoted-cell layout
+/// `[fixed; cells; residual; eta]`, not the plan's own.
 pub fn subject_whitened_joint_blocks_at(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -921,94 +887,10 @@ pub struct SubjectJointGradientBlocks {
     pub eta_gradient: Vec<f64>,
 }
 
-/// [`subject_joint_blocks_at`] restricted to first order, from the engine's first-order joint
-/// pass (`conditional_nll_joint_gradient`) instead of the second-order one. Its three fields equal
-/// the like-named fields of [`subject_joint_blocks_at`] to round-off (to solver tolerance for a
-/// `generic_ode` plan, whose first- and second-order solves take different steps). A free `omega`
-/// cell is folded exactly as there.
-pub fn subject_joint_gradient_blocks_at(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
-    precomputed: &OmegaPrecomputedDerivatives,
-    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<SubjectJointGradientBlocks> {
-    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
-        return joint_gradient_blocks_without_omega_reads(
-            model,
-            subject,
-            eta,
-            precomputed,
-            generic_ode_solver,
-        );
-    };
-    let inner = joint_gradient_blocks_without_omega_reads(
-        &fold.plan,
-        subject,
-        eta,
-        precomputed,
-        generic_ode_solver,
-    )?;
-    Ok(SubjectJointGradientBlocks {
-        conditional_nll: inner.conditional_nll,
-        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
-        eta_gradient: inner.eta_gradient,
-    })
-}
-
-fn joint_gradient_blocks_without_omega_reads(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
-    precomputed: &OmegaPrecomputedDerivatives,
-    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<SubjectJointGradientBlocks> {
-    let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
-    let free_positions = free_theta_prefix_positions(model);
-    let free_len = free_positions.len();
-    let q = eta.len();
-    let (conditional_nll, joint_gradient) =
-        mantra_engine::conditional_nll_joint_gradient(model, subject, eta, generic_ode_solver)?;
-    let (omega_gradient, _) = eta_prior_omega_natural_derivatives(eta, &model.omega)?;
-    let mut theta_gradient = vec![0.0; free_len + precomputed.m];
-    for (out, &full) in free_positions.iter().enumerate() {
-        theta_gradient[out] = joint_gradient[full];
-    }
-    for c in 0..precomputed.m {
-        theta_gradient[free_len + c] = (0..precomputed.omega_rows)
-            .map(|row| omega_gradient[row] * precomputed.omega_jacobian[row][c])
-            .sum();
-    }
-    Ok(SubjectJointGradientBlocks {
-        conditional_nll,
-        theta_gradient,
-        eta_gradient: joint_gradient[p_full + r_full..p_full + r_full + q].to_vec(),
-    })
-}
-
-#[allow(clippy::needless_range_loop)]
-fn joint_blocks_without_omega_reads(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
-    precomputed: &OmegaPrecomputedDerivatives,
-    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<SubjectJointBlocks> {
-    // Issue #199: held-nonzero fixed/residual/Omega parameters are fully supported here (a held-
-    // zero Omega group already can't reach this point — `precomputed` itself would have rejected
-    // it in `OmegaPrecomputedDerivatives::for_omega`).
-    joint_blocks_from(
-        model,
-        eta,
-        precomputed,
-        conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)?,
-    )
-}
-
-/// [`subject_joint_blocks_at`]'s blocks of a plan with no free `omega` cell read, from the
-/// engine's joint derivative of the conditional objective at `eta`: for a caller that takes
-/// that derivative some other way (the points of a quadrature grid in the lanes of one pass).
+/// [`SubjectJointBlocks`] of a plan with no free `omega` cell read, from a joint second-order
+/// derivative over `[fixed; residual; eta]` that already carries the eta prior, and the Omega
+/// chart derivatives `precomputed` in the same eta basis: the whitened set with a derivative
+/// whose eta slots are in `z` ([`whitened_joint_blocks_from`]).
 pub(crate) fn joint_blocks_from(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -1122,7 +1004,7 @@ struct LogDetFirstOrder {
 /// Issue #210: `model` locates the eta block inside the raw joint AD tensors (`mantra-engine`'s
 /// AD always differentiates every *declared* fixed/residual coordinate — held or not — so
 /// `eta_pos` must stay full-indexed) and selects which raw fixed/residual positions survive into
-/// `dh_dtheta`, via `free_theta_prefix_positions`, exactly like `subject_joint_blocks_at`.
+/// `dh_dtheta`, via `free_theta_prefix_positions`, exactly like `joint_blocks_from`.
 ///
 /// `higher` is the observation term's own jet (it carries no eta prior), so its second-order
 /// eta block is `A`.
@@ -2154,7 +2036,7 @@ fn laplace_closure_without_omega_reads(
     let sensitivity = &base.whitened.sensitivity;
     // Issue #199: `free_positions[c]` maps an *output* theta position `c < free_len` (this
     // closure's own, already-reduced fixed/residual block — matching `base`'s own theta_dim
-    // exactly, since `base` was itself assembled by `subject_joint_blocks_at`) back to its raw
+    // exactly, since `base` was itself assembled by `joint_blocks_from`) back to its raw
     // position in `higher`'s full-space `[fixed_full; residual_full; eta]` tensor, wherever a
     // fixed/residual output index is used to index into `higher.d3`/`higher.d4` directly. Once
     // `c >= free_len` (`is_omega`), no such mapping is needed: the Omega block's own output
@@ -3882,7 +3764,7 @@ mod tests {
     }
 
     /// `subject_half_logdet_and_gradient_at`'s gradient against central differences of the
-    /// value `½ log det H_etaeta` (from `subject_joint_blocks_at` at the perturbed point) along
+    /// value `½ log det H_etaeta` (the same function at the perturbed point) along
     /// every `theta` and `eta` coordinate. No such check existed before issue #21 round 2.
     #[test]
     fn half_logdet_gradient_matches_central_differences_of_the_value() {

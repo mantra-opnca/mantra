@@ -2,7 +2,7 @@
 //!
 //! `agq_node_share [OUTPUT.json]` times, per kernel and random-effect dimension, the adaptive
 //! gradient (`population_agq_nll_gradient_cached`) against the cost of the per-node second-order
-//! blocks it evaluates (`subject_joint_blocks_at` once per non-centre node, at the conditional
+//! blocks it evaluates (`subject_whitened_joint_blocks_at` once per non-centre node, at the conditional
 //! mode, times the subject count). The implicit-adjoint form of the gradient contracts the
 //! `p` per-parameter node moves into one `q x q` accumulation, so it can only remove the
 //! non-block part of the time: the share below bounds what an adjoint could ever save. Timing only
@@ -13,7 +13,8 @@ mod agq_models;
 
 use agq_models::{plan, population, Config, BASELINE};
 use mantra_information::{
-    population_agq_nll_gradient_cached, subject_joint_blocks_at, OmegaPrecomputedDerivatives,
+    population_agq_nll_gradient_cached, subject_whitened_joint_blocks_at,
+    OmegaPrecomputedDerivatives,
 };
 use mantra_model::{GenericOdeSolverPolicy, RuntimePolicy};
 use serde_json::{json, Value};
@@ -46,7 +47,7 @@ fn row(label: &str, config: Config, nodes: usize) -> Value {
     let eta = vec![0.02; config.q];
     let per_node = median_seconds(5, || {
         for subject in &people.subjects {
-            subject_joint_blocks_at(
+            subject_whitened_joint_blocks_at(
                 &truth,
                 subject,
                 &eta,

@@ -1265,12 +1265,12 @@ for Pi, and `rho_free_indices`/`expand_rho_like` (issue #81 Stage 2a phase 5e) m
 for Rho, neither of which `same` reaches at all): the natural `Omega`/`Pi`/`Rho` matrix stays genuinely
 positive definite and is inverted whole, so every consumer of that matrix needs no change beyond
 the chart reduction — including the exact population Laplace closure
-(`OmegaPrecomputedDerivatives::for_omega`, `subject_joint_blocks_at` and the theta-space assembly
+(`OmegaPrecomputedDerivatives::for_omega`, `subject_whitened_joint_blocks_at` and the theta-space assembly
 around them in `crates/mantra-information/src/population_conditional_nll_closure.rs`), so `mantra
 fit` reaches a genuine fitted point for a held-nonzero declaration on every `OptimizerKind`,
 including `joint-simultaneous` (issue #210 extended its own log-determinant derivative assembly —
 `logdet_first_order`, `subject_half_logdet_and_gradient_at`, `subject_half_logdet_jet_at` — to the
-same free-coordinate space `subject_joint_blocks_at` already used). A held-zero
+same free-coordinate space `subject_whitened_joint_blocks_at` already used). A held-zero
 entry is the harder, genuinely deterministic boundary case: the corresponding eta is provably
 always exactly `0` (value *and* every derivative order), which needs excluding that row/column from
 `Omega⁻¹`/its log-determinant entirely — not merely from the fitting chart — and masking the eta's
