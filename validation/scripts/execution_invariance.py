@@ -235,9 +235,20 @@ VOLATILE = [
 #     (two of these are also among the 146);
 #   - the rest declared under issues #17, #270 and #271.
 # A gate that expects half its cases to differ tests little, so the baseline moved to the commit
-# that closed #275 and #277 and both lists below start empty. Move it again, the same way, when
-# declared differences have accumulated.
-BASELINE = "ea488bcdd845743fa0c91192d64c4625b28cb6ad"
+# that closed #275 and #277 (ea488bcd) and both lists below started empty.
+#
+# It moved again at issue #280, when 172 of the 349 cases differed from ea488bcd:
+#   - 5 declared under issue #272 (the metric-block repair rule: `canonicalize/rbfgs`,
+#     `generic-ode/fisher`, `generic-ode/rbfgs`, the multi-endpoint fit and its uncertainty);
+#   - 167 because of issue #280: the single-level Laplace closure eliminates the random effects
+#     in the basis where Omega is the identity, which moves the last digits of every gradient and
+#     Hessian it returns and so of every fit, uncertainty report, geometry report and importance-
+#     sampling run that reads them. The 177 that did not move are the commands that never reach
+#     that closure: simulation, point evaluation, diagnostics, expected-information reports,
+#     design, surface exploration, fits of zero iterations, the joint-simultaneous optimizer, and
+#     the occasion and group fitters, whose closures are still in the eta basis.
+# Move it again, the same way, when declared differences have accumulated.
+BASELINE = "ad40f7723b64f571aeddcd9602deb80bc070861f"
 
 
 def migrate_wire(value):
@@ -252,23 +263,7 @@ def migrate_wire(value):
 
 # Cases whose behaviour an issue changed on purpose since the baseline. pattern -> why. Passed to
 # the gate as expected differences, so a case listed here that stops differing fails the gate too.
-DECLARED_DIFFERENCES = {
-    # Issue #272: the Omega and residual metric blocks take the empirical-score block only where it
-    # informs a coordinate the expected-information block does not. These four cases have a block
-    # that neither informs (a variance or residual scale going to zero), which used to be replaced
-    # and now stays the expected information.
-    "canonicalize/rbfgs": "issue #272: 4 of 7 Omega metric assemblies keep the expected block; "
-                          "objective after 6 iterations 245.90 -> 190.68",
-    "generic-ode/fisher": "issue #272: 1 of 2 residual metric assemblies keeps the expected block; "
-                          "objective after 2 iterations 363.78 -> 299.37",
-    "generic-ode/rbfgs": "issue #272: 2 of 3 residual metric assemblies keep the expected block; "
-                         "objective after 2 iterations 366.08 -> 321.02",
-    "recipe/fit/multi_endpoint.fit": "issue #272: 26 of 29 Omega metric assemblies keep the expected "
-                                     "block; the fit is the same to 13 digits and its diagnostic text changes",
-    "recipe/uncertainty/multi_endpoint.uncertainty": "issue #272: computed at that fit, whose diagnostic "
-                                                     "text and model hash it carries; its numbers move by a "
-                                                     "relative 1.2e-3 at most",
-}
+DECLARED_DIFFERENCES = {}
 
 
 def canonical_text(text):
