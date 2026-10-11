@@ -24,14 +24,15 @@ use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::Result;
 
-use crate::block_elimination::{arrow_posterior_variance, ArrowSchur};
+use crate::block_elimination::ArrowSchur;
 use crate::occasion_execution::{
-    laplace_nll_from, newton_mode_search, LineSearchMerit, ModeLinearAlgebra, NewtonModeOutcome,
-    SearchTermination,
+    laplace_nll_from, newton_mode_search, NewtonModeOutcome, SearchTermination, MODE_SEARCH_MERIT,
 };
+use crate::prior_whitened_curvature::PriorBlock;
+use crate::prior_whitening::PriorWhitening;
 use crate::{
-    conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky, solve_cholesky,
-    SubjectModeCarrier,
+    conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky,
+    observation_nll_with_group_joint_gradient_hessian, solve_cholesky, SubjectModeCarrier,
 };
 
 /// Warm-start seeds for each group's own joint mode search (issue #81 axis 1 phase 4b-ii+): the
@@ -79,13 +80,22 @@ pub struct GroupJointModeResult {
     pub conditional_nll: f64,
     /// `[kappa_g; eta_{i1}; ...; eta_{im}]` at convergence, index-aligned with `members`.
     pub mode: Vec<f64>,
-    /// Posterior variance of the same coordinates, from the arrow Schur factorization
-    /// (`arrow_posterior_variance`) — the diagonal of `H^-1` without ever assembling the dense
-    /// `r + m*q` inverse.
+    /// Posterior variance of the same coordinates, from the arrow Schur factorization of the
+    /// whitened Hessian — the diagonal of `H^-1` without ever assembling the dense `r + m*q`
+    /// inverse.
     pub posterior_variance: Vec<f64>,
+    /// `mode` in the basis where the block's priors are the identity (issue #280): `mode = L z`
+    /// for this `z`, the point the search itself ended at.
+    pub whitened_mode: Vec<f64>,
+    /// `ln|W|` of the block's Hessian in that basis: the `ln|H|` inside `laplace_nll` plus the
+    /// priors' `ln|Sigma|`. What a finite difference of the log-determinant term is taken of
+    /// ([`crate::occasion_execution::occasion_aware_whitened_hessian_logdet`]).
+    pub whitened_hessian_log_determinant: f64,
+    /// The norm of the conditional objective's gradient with respect to the latent vector, the
+    /// search's own convergence measure.
+    pub gradient_norm: f64,
     pub iterations: usize,
     pub converged: bool,
-    pub gradient_norm: f64,
     pub termination: SearchTermination,
 }
 
@@ -101,6 +111,52 @@ pub fn group_full_joint_gradient_hessian(
     members: &[&SubjectEvents],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    group_full_joint_terms(model, members, point, generic_ode_solver, true)
+}
+
+/// [`group_full_joint_gradient_hessian`]'s observation term: every member's own, with neither a
+/// member's `N(0, Omega)` prior nor the group's `N(0, Sigma_group)`. The caller adds them in the
+/// basis it works in (issue #280, [`crate::prior_whitening`]).
+pub fn group_full_joint_observation_term(
+    model: &ExecutableModelPlan,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    group_full_joint_terms(model, members, point, generic_ode_solver, false)
+}
+
+/// The prior of a group's latent vector `[kappa_g; eta_1; ..; eta_m]` as blocks: `Sigma_group`,
+/// then `Omega` once per member.
+pub fn group_prior_blocks(model: &ExecutableModelPlan, members: usize) -> Result<Vec<PriorBlock>> {
+    let r = model.group_dimension();
+    let q = model.eta_dimension();
+    let mut blocks = Vec::with_capacity(1 + members);
+    if r > 0 {
+        blocks.push(PriorBlock {
+            offset: 0,
+            covariance_lower: cholesky(&model.group_chain[0].sigma_group)?,
+        });
+    }
+    if q > 0 {
+        let omega_lower = cholesky(&model.omega)?;
+        for member in 0..members {
+            blocks.push(PriorBlock {
+                offset: r + member * q,
+                covariance_lower: omega_lower.clone(),
+            });
+        }
+    }
+    Ok(blocks)
+}
+
+fn group_full_joint_terms(
+    model: &ExecutableModelPlan,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    with_priors: bool,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -121,14 +177,13 @@ pub fn group_full_joint_gradient_hessian(
         // subject's own `conditional_nll_with_group_joint_gradient_hessian`'s struct_index); the
         // group's own order is `[fixed(p); residual(r); kappa_g(group_r); eta_1..eta_m(q each)]`,
         // so eta and group swap places past the shared `[fixed; residual]` prefix.
+        let member_terms = if with_priors {
+            conditional_nll_with_group_joint_gradient_hessian
+        } else {
+            observation_nll_with_group_joint_gradient_hessian
+        };
         let (member_nll, member_gradient, member_hessian) =
-            conditional_nll_with_group_joint_gradient_hessian(
-                model,
-                subject,
-                eta,
-                group,
-                generic_ode_solver,
-            )?;
+            member_terms(model, subject, eta, group, generic_ode_solver)?;
         conditional_nll += member_nll;
         for a in 0..theta_prefix {
             gradient[a] += member_gradient[a];
@@ -166,6 +221,9 @@ pub fn group_full_joint_gradient_hessian(
             }
         }
     }
+    if !with_priors {
+        return Ok((conditional_nll, gradient, hessian));
+    }
     let sigma_group_lower = cholesky(&model.group_chain[0].sigma_group)?;
     let sigma_group_inv_kappa = solve_cholesky(&sigma_group_lower, group)?;
     let quad = group
@@ -202,11 +260,32 @@ pub(crate) fn group_joint_carrier(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
+    group_joint_carrier_terms(model, members, point, generic_ode_solver, true)
+}
+
+/// [`group_joint_carrier`]'s observation term, with no prior (issue #280): what the mode search
+/// evaluates, adding the priors in the basis where they are the identity.
+pub(crate) fn group_joint_observation_carrier(
+    model: &ExecutableModelPlan,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    group_joint_carrier_terms(model, members, point, generic_ode_solver, false)
+}
+
+fn group_joint_carrier_terms(
+    model: &ExecutableModelPlan,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    with_priors: bool,
+) -> Result<SubjectModeCarrier> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let offset = p + r;
     let (conditional_nll, gradient, hessian) =
-        group_full_joint_gradient_hessian(model, members, point, generic_ode_solver)?;
+        group_full_joint_terms(model, members, point, generic_ode_solver, with_priors)?;
     let n_local = gradient.len() - offset;
     let local_gradient = gradient[offset..].to_vec();
     let local_hessian: Vec<Vec<f64>> = hessian[offset..]
@@ -267,40 +346,42 @@ pub fn group_joint_mode_search(
     let q = model.eta_dimension();
     let m = members.len();
     let n = r + m * q;
-    let warm_started = matches!(seed, Some(seed) if seed.len() == n);
+    // The search runs in the basis where the priors are the identity (issue #280): `Sigma_group`
+    // and each member's `Omega` are blocks of the arrow's own root and leaves, so the whitened
+    // Hessian keeps its shape.
+    let whitening = PriorWhitening::new(group_prior_blocks(model, m)?, n)?;
     let start = match seed {
-        Some(seed) if seed.len() == n => seed.to_vec(),
-        _ => vec![0.0; n],
-    };
-    // A warm start begins where the remaining decrease in the conditional NLL is at or below
-    // floating-point resolution, so the plain objective-value merit backtracks every step to its
-    // floor and the search runs to its iteration cap without moving (`occasion_execution.rs`'s
-    // own `evaluate_subject_occasion_aware_laplace_detailed_and_period` documents the identical
-    // regime). A cold start converges before reaching that regime and keeps the plain merit, bit
-    // for bit. Keyed on whether `seed` was actually usable (dimension-matched), not merely
-    // present — a mismatched seed silently falls back to the zero start above and must keep the
-    // matching (plain) merit.
-    let merit = if warm_started {
-        LineSearchMerit::ObjectiveValueWithRoundoffSlack
-    } else {
-        LineSearchMerit::ObjectiveValue
+        Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
+        _ => whitening.cold_start(),
     };
     let arrow = ArrowSchur::uniform(r, q, m);
     let outcome: NewtonModeOutcome = newton_mode_search(
-        |point| group_joint_carrier(model, members, point, generic_ode_solver),
-        start,
+        |z| {
+            Ok(whitening.conditional_carrier(
+                z,
+                group_joint_observation_carrier(
+                    model,
+                    members,
+                    &whitening.latent_from(&start, z),
+                    generic_ode_solver,
+                )?,
+            ))
+        },
+        start.coordinates().to_vec(),
         tolerance,
         max_iterations,
         &arrow,
-        merit,
+        MODE_SEARCH_MERIT,
         None,
+        &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let logdet = arrow.log_determinant(&outcome.carrier.hessian)?;
-    let posterior_variance = arrow_posterior_variance(&outcome.carrier.hessian, &arrow)?;
+    let (logdet, posterior_variance) = whitening.laplace_terms(&arrow, &outcome.carrier.hessian)?;
     Ok(GroupJointModeResult {
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
         conditional_nll: outcome.carrier.conditional_nll,
-        mode: outcome.point,
+        mode: whitening.latent_from(&start, &outcome.point),
+        whitened_mode: outcome.point,
+        whitened_hessian_log_determinant: logdet + whitening.prior_log_determinant(),
         posterior_variance,
         iterations: outcome.iterations,
         converged: outcome.converged,

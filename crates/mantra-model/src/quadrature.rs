@@ -167,6 +167,21 @@ pub fn inverse_transpose_of_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
         .collect()
 }
 
+/// The upper triangular `A` with `A A^T = sigma`, by a Cholesky factorization in reversed index
+/// order. For `sigma = H^-1` it is [`inverse_transpose_of_lower`] of `H`'s Cholesky factor,
+/// `L_H^-T`, without factoring `H`: a caller that holds `H^-1` in a well-scaled form (issue #280:
+/// `L W^-1 L^T` from the basis where the eta prior is the identity) gets the factor from it.
+pub fn upper_triangular_factor(sigma: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let q = sigma.len();
+    let reversed: Vec<Vec<f64>> = (0..q)
+        .map(|i| (0..q).map(|j| sigma[q - 1 - i][q - 1 - j]).collect())
+        .collect();
+    let lower = crate::cholesky(&reversed)?;
+    Ok((0..q)
+        .map(|i| (0..q).map(|j| lower[q - 1 - i][q - 1 - j]).collect())
+        .collect())
+}
+
 /// How the subject-level marginal integral of the population objective is approximated.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -627,6 +642,20 @@ mod tests {
         for i in 0..3 {
             for j in 0..i {
                 assert_eq!(a[i][j], 0.0, "strictly lower entries are zero");
+            }
+        }
+        // The same factor from `H^-1 = A A^T` alone.
+        let sigma: Vec<Vec<f64>> = (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| (0..3).map(|k| a[i][k] * a[j][k]).sum())
+                    .collect()
+            })
+            .collect();
+        let from_inverse = upper_triangular_factor(&sigma).unwrap();
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((from_inverse[i][j] - a[i][j]).abs() < 1e-13);
             }
         }
         // H = L_H L_H^T, A A^T = H^-1 means H (A A^T) = I.

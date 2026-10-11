@@ -1,0 +1,581 @@
+//! The latent basis in which a Laplace block's Gaussian prior is the identity (issue #280).
+//!
+//! A Laplace block is a latent vector `x` with a block-diagonal prior `Sigma = L L^T` and a
+//! conditional objective `f(x) = obs(x) + 0.5 x' Sigma^-1 x + 0.5 ln|Sigma| + 0.5 n ln 2 pi`. With
+//! `x = L z` the same objective is
+//!
+//! ```text
+//! f(z) = obs(L z) + 0.5 z'z + 0.5 ln|Sigma| + 0.5 n ln 2 pi
+//! gradient  = L^T g + z
+//! Hessian   = I + L^T A L
+//! ```
+//!
+//! for the observation term's own gradient `g` and Hessian `A` in `x`. Everything a mode search
+//! and the Laplace value read is of order one there, however small `Sigma`'s smallest eigenvalue
+//! is: the gradient whose norm the search stops on, the damping a non-convex observation term
+//! needs, the factor the log-determinant is read from. In the `x` basis the same quantities carry
+//! `Sigma^-1`, and three things went wrong as `Sigma` went singular with a null direction that is
+//! not a coordinate axis:
+//!
+//! - the gradient could not be resolved below `eps * |Sigma^-1| * |x|`, so a search stopped by its
+//!   iteration budget at a tolerance it had in fact met;
+//! - `cholesky_with_damping_floor`'s Gershgorin floor is the size of `Sigma^-1`'s off-diagonal
+//!   entries, so a search that started where the observation term is not convex was damped by
+//!   `1e4` and more, and crawled;
+//! - the same floor went into the factor the log-determinant is read from, and the reported
+//!   Laplace value was off by nats.
+//!
+//! This is a change of basis, not of parameterization: `L` is the factor of the prior at the
+//! current population point, the mode is reported as `x = L z`, and the Laplace value is the same
+//! number. It is the value-path counterpart of `mantra-information`'s `whitened_eta`.
+
+use crate::prior_whitened_curvature::PriorBlock;
+use crate::{solve_cholesky, solve_cholesky_forward_substitution, SubjectModeCarrier};
+use mantra_types::{MantraError, Result};
+
+/// The block-diagonal Cholesky factor `L` of a Laplace block's prior, over the block's whole
+/// latent vector.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PriorWhitening {
+    blocks: Vec<PriorBlock>,
+    dimension: usize,
+}
+
+/// Where a whitened search begins: a latent point `x_0` and its whitened coordinates
+/// `z_0 = L^-1 x_0`.
+///
+/// The search maps its coordinates to the latent vector as `x_0 + L (z - z_0)`
+/// ([`PriorWhitening::latent_from`]). From the prior mean that is `L z`. From a latent seed it
+/// makes the seed itself, to the bit, the point evaluated at `z_0`: a search that is already
+/// converged where it starts reports the mode it was given, where `L (L^-1 x_0)` would differ
+/// from it in its last digits and with it everything computed at the mode.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WhitenedStart {
+    latent: Vec<f64>,
+    z: Vec<f64>,
+}
+
+impl WhitenedStart {
+    /// `z_0`: the search's starting coordinates.
+    pub fn coordinates(&self) -> &[f64] {
+        &self.z
+    }
+}
+
+impl PriorWhitening {
+    /// `blocks` must tile `dimension` coordinates exactly, in order: a coordinate with no prior
+    /// has no whitened counterpart.
+    pub fn new(blocks: Vec<PriorBlock>, dimension: usize) -> Result<Self> {
+        let mut next = 0usize;
+        for block in &blocks {
+            let d = block.dimension();
+            if block.offset != next
+                || d == 0
+                || block.covariance_lower.iter().any(|row| row.len() != d)
+            {
+                return Err(MantraError::Validation(format!(
+                    "prior whitening: prior blocks must tile the {dimension} latent coordinates in \
+                     order; a block of dimension {d} starts at {} where {next} was expected",
+                    block.offset
+                )));
+            }
+            next += d;
+        }
+        if next != dimension {
+            return Err(MantraError::Validation(format!(
+                "prior whitening: prior blocks cover {next} of {dimension} latent coordinates"
+            )));
+        }
+        Ok(Self { blocks, dimension })
+    }
+
+    /// One dense block: the whitening of a single covariance.
+    pub fn single(covariance_lower: Vec<Vec<f64>>) -> Result<Self> {
+        let dimension = covariance_lower.len();
+        Self::new(
+            vec![PriorBlock {
+                offset: 0,
+                covariance_lower,
+            }],
+            dimension,
+        )
+    }
+
+    pub fn dimension(&self) -> usize {
+        self.dimension
+    }
+
+    pub fn blocks(&self) -> &[PriorBlock] {
+        &self.blocks
+    }
+
+    /// `ln|Sigma|`.
+    pub fn prior_log_determinant(&self) -> f64 {
+        self.blocks
+            .iter()
+            .map(|block| crate::logdet_from_cholesky(&block.covariance_lower))
+            .sum()
+    }
+
+    /// `L z`: the latent vector of whitened coordinates `z`.
+    pub fn latent(&self, z: &[f64]) -> Vec<f64> {
+        debug_assert_eq!(z.len(), self.dimension);
+        let mut latent = vec![0.0; self.dimension];
+        for block in &self.blocks {
+            let lower = &block.covariance_lower;
+            for i in 0..lower.len() {
+                latent[block.offset + i] = (0..=i).map(|j| lower[i][j] * z[block.offset + j]).sum();
+            }
+        }
+        latent
+    }
+
+    /// The start of a search at the prior mean.
+    pub fn cold_start(&self) -> WhitenedStart {
+        WhitenedStart {
+            latent: vec![0.0; self.dimension],
+            z: vec![0.0; self.dimension],
+        }
+    }
+
+    /// The start of a search at a latent `seed`.
+    pub fn warm_start(&self, seed: &[f64]) -> Result<WhitenedStart> {
+        Ok(WhitenedStart {
+            z: self.coordinates(seed)?,
+            latent: seed.to_vec(),
+        })
+    }
+
+    /// The latent vector of whitened coordinates `z` in a search that began at `start`:
+    /// `x_0 + L (z - z_0)`. At a cold start this is `L z`.
+    pub fn latent_from(&self, start: &WhitenedStart, z: &[f64]) -> Vec<f64> {
+        let moved: Vec<f64> = z.iter().zip(&start.z).map(|(z, z_0)| z - z_0).collect();
+        let mut latent = self.latent(&moved);
+        for (value, x_0) in latent.iter_mut().zip(&start.latent) {
+            *value += x_0;
+        }
+        latent
+    }
+
+    /// `L^-1 x`: the whitened coordinates of a latent vector.
+    pub fn coordinates(&self, latent: &[f64]) -> Result<Vec<f64>> {
+        if latent.len() != self.dimension {
+            return Err(MantraError::Validation(format!(
+                "prior whitening: a latent vector of dimension {} where {} was expected",
+                latent.len(),
+                self.dimension
+            )));
+        }
+        let mut z = vec![0.0; self.dimension];
+        for block in &self.blocks {
+            let range = block.offset..block.offset + block.dimension();
+            z[range.clone()].copy_from_slice(&solve_cholesky_forward_substitution(
+                &block.covariance_lower,
+                &latent[range],
+            )?);
+        }
+        Ok(z)
+    }
+
+    /// `L^T g`: a derivative with respect to the latent vector as one with respect to `z`.
+    pub fn covector(&self, covector: &[f64]) -> Vec<f64> {
+        debug_assert_eq!(covector.len(), self.dimension);
+        let mut out = vec![0.0; self.dimension];
+        for block in &self.blocks {
+            let lower = &block.covariance_lower;
+            let d = lower.len();
+            for k in 0..d {
+                out[block.offset + k] = (k..d)
+                    .map(|i| lower[i][k] * covector[block.offset + i])
+                    .sum();
+            }
+        }
+        out
+    }
+
+    /// `L^-T g`: a derivative with respect to `z` as one with respect to the latent vector.
+    ///
+    /// A mode search runs in `z`, where its gradient is `L^T g_x + z` without the prior's
+    /// inverse. What it stops on, what a gradient-norm merit compares and what it reports is the
+    /// norm of the gradient with respect to the latent vector itself, as it was before the
+    /// search moved basis: this map of the search's own gradient, by back substitution. Its
+    /// rounding error grows as the inverse of `L`'s smallest pivot, where the latent-basis
+    /// gradient computed through `Sigma^-1` had one that grows as its inverse square.
+    pub fn latent_covector(&self, covector: &[f64]) -> Vec<f64> {
+        debug_assert_eq!(covector.len(), self.dimension);
+        let mut out = vec![0.0; self.dimension];
+        for block in &self.blocks {
+            let lower = &block.covariance_lower;
+            let d = lower.len();
+            for i in (0..d).rev() {
+                let tail: f64 = ((i + 1)..d)
+                    .map(|k| lower[k][i] * out[block.offset + k])
+                    .sum();
+                out[block.offset + i] = (covector[block.offset + i] - tail) / lower[i][i];
+            }
+        }
+        out
+    }
+
+    /// The Euclidean norm of [`Self::latent_covector`]: a whitened gradient's norm in the latent
+    /// basis.
+    pub fn latent_gradient_norm(&self, whitened_gradient: &[f64]) -> f64 {
+        self.latent_covector(whitened_gradient)
+            .iter()
+            .map(|g| g * g)
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    /// The Euclidean norm of `L d`: a whitened step's length in the latent basis.
+    pub fn latent_step_norm(&self, whitened_step: &[f64]) -> f64 {
+        self.latent(whitened_step)
+            .iter()
+            .map(|d| d * d)
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    /// `L^T M L` for any square `M`: a second derivative with respect to the latent vector, or
+    /// the Jacobian of an estimating equation in it, as one with respect to `z`.
+    pub fn congruence(&self, matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let n = self.dimension;
+        debug_assert_eq!(matrix.len(), n);
+        // B = M L, row by row: each row of M is a covector.
+        let right: Vec<Vec<f64>> = matrix.iter().map(|row| self.covector(row)).collect();
+        // L^T B, column by column.
+        let mut out = vec![vec![0.0; n]; n];
+        let mut column = vec![0.0; n];
+        for j in 0..n {
+            for (slot, row) in column.iter_mut().zip(&right) {
+                *slot = row[j];
+            }
+            for (i, value) in self.covector(&column).into_iter().enumerate() {
+                out[i][j] = value;
+            }
+        }
+        out
+    }
+
+    /// `L^T A L` for a symmetric `A`, symmetrized.
+    #[allow(clippy::needless_range_loop)]
+    pub fn curvature(&self, matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let n = self.dimension;
+        let mut out = self.congruence(matrix);
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let average = 0.5 * (out[i][j] + out[j][i]);
+                out[i][j] = average;
+                out[j][i] = average;
+            }
+        }
+        out
+    }
+
+    /// The conditional objective's carrier in `z`, from the observation term's carrier at
+    /// `x = L z` (value, gradient and Hessian in `x`, no prior): the prior is added here, as
+    /// `0.5 z'z`, `z` and the identity.
+    pub(crate) fn conditional_carrier(
+        &self,
+        z: &[f64],
+        observation: SubjectModeCarrier,
+    ) -> SubjectModeCarrier {
+        let mut gradient = self.covector(&observation.gradient);
+        for (g, value) in gradient.iter_mut().zip(z) {
+            *g += value;
+        }
+        let mut hessian = self.curvature(&observation.hessian);
+        for (i, row) in hessian.iter_mut().enumerate() {
+            row[i] += 1.0;
+        }
+        SubjectModeCarrier {
+            conditional_nll: observation.conditional_nll + self.prior_nll(z),
+            gradient,
+            hessian,
+            predictions: observation.predictions,
+        }
+    }
+
+    /// [`Self::conditional_carrier`] for an estimating equation: `observation.gradient` is the
+    /// equation's observation term `F` and `observation.hessian` its Jacobian, which is not
+    /// symmetric and is not symmetrized. The prior's term is the same, `z` and the identity.
+    pub(crate) fn estimating_equation_carrier(
+        &self,
+        z: &[f64],
+        observation: SubjectModeCarrier,
+    ) -> SubjectModeCarrier {
+        let mut gradient = self.covector(&observation.gradient);
+        for (g, value) in gradient.iter_mut().zip(z) {
+            *g += value;
+        }
+        let mut jacobian = self.congruence(&observation.hessian);
+        for (i, row) in jacobian.iter_mut().enumerate() {
+            row[i] += 1.0;
+        }
+        SubjectModeCarrier {
+            conditional_nll: observation.conditional_nll + self.prior_nll(z),
+            gradient,
+            hessian: jacobian,
+            predictions: observation.predictions,
+        }
+    }
+
+    /// The Laplace terms of the whitened Hessian `W` at a mode, through `algebra`: `ln|H|` of the
+    /// latent-basis Hessian `L^-T W L^-1` (`ln|W| - ln|Sigma|`) and the latent posterior
+    /// variances `diag(L W^-1 L^T)`.
+    pub(crate) fn laplace_terms(
+        &self,
+        algebra: &dyn crate::occasion_execution::ModeLinearAlgebra,
+        whitened_hessian: &[Vec<f64>],
+    ) -> Result<(f64, Vec<f64>)> {
+        let logdet = algebra.log_determinant(whitened_hessian)? - self.prior_log_determinant();
+        // Clamped at zero: a damped factor near a flat direction can return a form a few ulps
+        // below it, which is rounding and not a negative variance.
+        let variances = algebra
+            .inverse_quadratic_forms(whitened_hessian, &self.rows())?
+            .into_iter()
+            .map(|variance| variance.max(0.0))
+            .collect();
+        Ok((logdet, variances))
+    }
+
+    /// Row `i` of `L` over the whole latent index, for every `i`: `L^T e_i`.
+    fn rows(&self) -> Vec<Vec<f64>> {
+        let mut rows = vec![vec![0.0; self.dimension]; self.dimension];
+        for block in &self.blocks {
+            for (i, lower_row) in block.covariance_lower.iter().enumerate() {
+                rows[block.offset + i][block.offset..=block.offset + i]
+                    .copy_from_slice(&lower_row[..=i]);
+            }
+        }
+        rows
+    }
+
+    /// `0.5 z'z + 0.5 ln|Sigma| + 0.5 n ln 2 pi`: the prior's negative log density at `x = L z`.
+    pub fn prior_nll(&self, z: &[f64]) -> f64 {
+        0.5 * z.iter().map(|value| value * value).sum::<f64>()
+            + 0.5 * self.prior_log_determinant()
+            + 0.5 * self.dimension as f64 * (2.0 * std::f64::consts::PI).ln()
+    }
+
+    /// `diag(L W^-1 L^T)` from the Cholesky factor of the whitened Hessian `W`: the diagonal of
+    /// the inverse of the latent-basis Hessian `L^-T W L^-1`, the Laplace posterior variances.
+    pub fn latent_inverse_diagonal(&self, whitened_lower: &[Vec<f64>]) -> Result<Vec<f64>> {
+        // Row i of L as a vector over the whole latent index; its quadratic form in W^-1.
+        self.rows()
+            .iter()
+            .map(|row| {
+                let solved = solve_cholesky(whitened_lower, row)?;
+                Ok(row
+                    .iter()
+                    .zip(&solved)
+                    .map(|(a, b)| a * b)
+                    .sum::<f64>()
+                    .max(0.0))
+            })
+            .collect()
+    }
+
+    /// `L y` for `W y = rhs`, from the Cholesky factor of the whitened Hessian `W`, where `rhs`
+    /// is a whitened covector: the latent-basis solve `H^-1 (L^-T rhs)`.
+    pub fn latent_solve(&self, whitened_lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
+        Ok(self.latent(&solve_cholesky(whitened_lower, rhs)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::cholesky;
+
+    fn whitening() -> PriorWhitening {
+        let omega = vec![
+            vec![0.09, 0.012, 0.0],
+            vec![0.012, 0.04, 0.006],
+            vec![0.0, 0.006, 0.0225],
+        ];
+        let pi = vec![vec![0.05, 0.01], vec![0.01, 0.03]];
+        let pi_lower = cholesky(&pi).unwrap();
+        PriorWhitening::new(
+            vec![
+                PriorBlock {
+                    offset: 0,
+                    covariance_lower: cholesky(&omega).unwrap(),
+                },
+                PriorBlock {
+                    offset: 3,
+                    covariance_lower: pi_lower.clone(),
+                },
+                PriorBlock {
+                    offset: 5,
+                    covariance_lower: pi_lower,
+                },
+            ],
+            7,
+        )
+        .unwrap()
+    }
+
+    fn dense_lower(whitening: &PriorWhitening) -> Vec<Vec<f64>> {
+        let n = whitening.dimension();
+        let mut dense = vec![vec![0.0; n]; n];
+        for block in whitening.blocks() {
+            for (i, row) in block.covariance_lower.iter().enumerate() {
+                for (j, value) in row.iter().enumerate().take(i + 1) {
+                    dense[block.offset + i][block.offset + j] = *value;
+                }
+            }
+        }
+        dense
+    }
+
+    #[test]
+    fn blocks_that_do_not_tile_the_latent_vector_are_rejected() {
+        let lower = vec![vec![1.0]];
+        let gap = PriorWhitening::new(
+            vec![PriorBlock {
+                offset: 1,
+                covariance_lower: lower.clone(),
+            }],
+            2,
+        );
+        assert!(gap.is_err());
+        let short = PriorWhitening::new(
+            vec![PriorBlock {
+                offset: 0,
+                covariance_lower: lower,
+            }],
+            2,
+        );
+        assert!(short.is_err());
+    }
+
+    #[test]
+    fn the_maps_are_those_of_the_dense_block_diagonal_factor() {
+        let whitening = whitening();
+        let n = whitening.dimension();
+        let lower = dense_lower(&whitening);
+        let z: Vec<f64> = (0..n).map(|i| 0.3 - 0.11 * i as f64).collect();
+        let latent = whitening.latent(&z);
+        for i in 0..n {
+            let expected: f64 = (0..n).map(|j| lower[i][j] * z[j]).sum();
+            assert!((latent[i] - expected).abs() < 1e-15);
+        }
+        let back = whitening.coordinates(&latent).unwrap();
+        for (a, b) in back.iter().zip(&z) {
+            assert!((a - b).abs() < 1e-13);
+        }
+        let covector = whitening.covector(&z);
+        for k in 0..n {
+            let expected: f64 = (0..n).map(|i| lower[i][k] * z[i]).sum();
+            assert!((covector[k] - expected).abs() < 1e-15);
+        }
+        for (a, b) in whitening.latent_covector(&covector).iter().zip(&z) {
+            assert!((a - b).abs() < 1e-13);
+        }
+        // A symmetric matrix with entries in every block and across blocks.
+        let matrix: Vec<Vec<f64>> = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| 1.0 / (1.0 + i as f64 + j as f64) + if i == j { 2.0 } else { 0.0 })
+                    .collect()
+            })
+            .collect();
+        let curvature = whitening.curvature(&matrix);
+        for i in 0..n {
+            for j in 0..n {
+                let mut expected = 0.0;
+                for a in 0..n {
+                    for b in 0..n {
+                        expected += lower[a][i] * matrix[a][b] * lower[b][j];
+                    }
+                }
+                assert!((curvature[i][j] - expected).abs() < 1e-14);
+            }
+        }
+    }
+
+    #[test]
+    fn the_whitened_carrier_is_the_latent_basis_objective() {
+        let whitening = whitening();
+        let n = whitening.dimension();
+        let lower = dense_lower(&whitening);
+        // obs(x) = 0.5 x'Ax + b'x, a quadratic with a known Hessian.
+        let a: Vec<Vec<f64>> = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| if i == j { 3.0 + i as f64 } else { 0.2 })
+                    .collect()
+            })
+            .collect();
+        let b: Vec<f64> = (0..n).map(|i| 0.5 - 0.2 * i as f64).collect();
+        let z: Vec<f64> = (0..n).map(|i| 0.1 * (i as f64 - 2.5)).collect();
+        let x = whitening.latent(&z);
+        let ax: Vec<f64> = (0..n)
+            .map(|i| (0..n).map(|j| a[i][j] * x[j]).sum())
+            .collect();
+        let observation = SubjectModeCarrier {
+            conditional_nll: 0.5 * x.iter().zip(&ax).map(|(u, v)| u * v).sum::<f64>()
+                + b.iter().zip(&x).map(|(u, v)| u * v).sum::<f64>(),
+            gradient: ax.iter().zip(&b).map(|(u, v)| u + v).collect(),
+            hessian: a.clone(),
+            predictions: Vec::new(),
+        };
+        let observation_value = observation.conditional_nll;
+        let carrier = whitening.conditional_carrier(&z, observation);
+
+        // The latent-basis objective, through Sigma^-1.
+        let mut sigma = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                sigma[i][j] = (0..n).map(|k| lower[i][k] * lower[j][k]).sum();
+            }
+        }
+        let sigma_lower = cholesky(&sigma).unwrap();
+        let sigma_inverse_x = solve_cholesky(&sigma_lower, &x).unwrap();
+        let prior = 0.5
+            * x.iter()
+                .zip(&sigma_inverse_x)
+                .map(|(u, v)| u * v)
+                .sum::<f64>()
+            + 0.5 * crate::logdet_from_cholesky(&sigma_lower)
+            + 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln();
+        assert!((carrier.conditional_nll - (observation_value + prior)).abs() < 1e-12);
+
+        // Its gradient and Hessian in x, mapped to z.
+        let latent_gradient: Vec<f64> = (0..n).map(|i| ax[i] + b[i] + sigma_inverse_x[i]).collect();
+        let expected_gradient = whitening.covector(&latent_gradient);
+        for (got, want) in carrier.gradient.iter().zip(&expected_gradient) {
+            assert!((got - want).abs() < 1e-12);
+        }
+        let mut latent_hessian = a;
+        for column in 0..n {
+            let mut basis = vec![0.0; n];
+            basis[column] = 1.0;
+            for (row, value) in solve_cholesky(&sigma_lower, &basis)
+                .unwrap()
+                .into_iter()
+                .enumerate()
+            {
+                latent_hessian[row][column] += value;
+            }
+        }
+        let expected_hessian = whitening.curvature(&latent_hessian);
+        for (got_row, want_row) in carrier.hessian.iter().zip(&expected_hessian) {
+            for (got, want) in got_row.iter().zip(want_row) {
+                assert!((got - want).abs() < 1e-11);
+            }
+        }
+
+        // The posterior variances are those of the latent-basis Hessian's inverse.
+        let whitened_lower = cholesky(&carrier.hessian).unwrap();
+        let variances = whitening.latent_inverse_diagonal(&whitened_lower).unwrap();
+        let latent_lower = cholesky(&latent_hessian).unwrap();
+        for (i, variance) in variances.iter().enumerate() {
+            let mut basis = vec![0.0; n];
+            basis[i] = 1.0;
+            let expected = solve_cholesky(&latent_lower, &basis).unwrap()[i];
+            assert!((variance - expected).abs() < 1e-12);
+        }
+    }
+}

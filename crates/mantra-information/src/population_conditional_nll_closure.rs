@@ -39,6 +39,7 @@ use std::sync::Arc;
 use mantra_exec::reduce::Accumulator;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::{
     conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
     conditional_nll_joint_third_order_derivatives, eta_prior_omega_natural_derivatives,
@@ -213,10 +214,6 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     pub eta_theta_sensitivity: Vec<Vec<f64>>,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
-    /// Joint `(fixed_log, residual_log, eta)` Hessian, retained so downstream Laplace closures can reuse it (issue #135).
-    pub joint_hessian: Vec<Vec<f64>>,
-    /// Cholesky factor `L` of the `eta-eta` Hessian block `H_i = L L^T`, retained for Laplace closures (issue #135).
-    pub h_lower: Vec<Vec<f64>>,
     /// `evaluate_subject_seeded`'s own convergence flag for `eta_hat`'s conditional-mode search.
     /// `false` means the envelope/implicit-function-theorem assumption this closure's gradient and
     /// Hessian both rely on (`grad_eta Q = 0` at `eta_hat`) does not exactly hold here — callers
@@ -226,23 +223,17 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     /// `0.0` if none was needed. This block is mathematically guaranteed positive definite at a
     /// genuine conditional-mode minimum, but the higher-order joint AD/ODE sensitivity computation
     /// that produces it can lose that property to floating-point error at an extreme/near-
-    /// degenerate mode (issue #143); a nonzero value here means `h_lower` (and everything derived
-    /// from it, including `eta_theta_sensitivity`) is a regularized approximation, not the exact
-    /// factor — callers must check this rather than trusting it unconditionally, the same way
-    /// `converged` already must be checked (issue #154).
+    /// degenerate mode (issue #143); a nonzero value here means `whitened.h_lower` (and everything
+    /// derived from it, including `eta_theta_sensitivity`) is a regularized approximation, not the
+    /// exact factor — callers must check this rather than trusting it unconditionally, the same
+    /// way `converged` already must be checked (issue #154). The block and its damping are in the
+    /// basis where `Omega` is the identity.
     pub eta_hessian_damping: f64,
-    /// The subject's joint `(theta, eta)` derivative blocks at `eta_hat`, retained so a consumer
-    /// that needs the mode's own blocks (the adaptive Gauss-Hermite grid's centre node, issue #252)
-    /// does not evaluate them a second time.
-    pub mode_blocks: SubjectJointBlocks,
     /// The mode in the eta basis where `Omega` is the identity (issue #280): what `gradient`,
-    /// `hessian` and `eta_theta_sensitivity` were computed from, and what the Laplace closure
-    /// built on this one contracts over the eta index. `h_lower`, `joint_hessian` and
-    /// `mode_blocks` above stay in the eta basis for the consumers that read them there.
+    /// `hessian` and `eta_theta_sensitivity` were computed from, and what the closures built on
+    /// this one (the Laplace closure, the adaptive Gauss-Hermite grid) contract over the eta
+    /// index.
     pub whitened: WhitenedMode,
-    /// Damping the eta-basis factor `h_lower` needed. `eta_hessian_damping` is the whitened
-    /// factor's, which is the one this closure's own results depend on.
-    pub eta_basis_hessian_damping: f64,
 }
 
 /// A conditional mode in the whitened eta basis `eta = L z` (issue #280, `whitened_eta`).
@@ -254,12 +245,105 @@ pub struct WhitenedMode {
     pub sensitivity: Vec<Vec<f64>>,
     /// Cholesky factor of the whitened conditional Hessian `I + L^T A L`.
     pub h_lower: Vec<Vec<f64>>,
+    /// The subject's joint `(theta, z)` derivative blocks at the mode
+    /// ([`whitened_joint_blocks_from`]), retained so a consumer that needs the mode's own blocks
+    /// (the adaptive Gauss-Hermite grid's centre node, issue #252) does not evaluate them a second
+    /// time.
+    pub blocks: SubjectJointBlocks,
+}
+
+/// [`SubjectJointBlocks`] at `eta = L z` in the basis where `Omega = L L^T` is the identity
+/// (issue #280), from the observation term's joint derivative there: `eta_gradient`, `cross` and
+/// `eta_hessian` are with respect to `z`, the prior is `0.5 z'z`, and the Omega rows chain the
+/// prior through the whitened chart derivatives, so no `Omega^-1` is formed. `conditional_nll` is
+/// the observation NLL plus `0.5 z'z`: it leaves out the prior's normalizing constant
+/// `0.5 ln|Omega| + 0.5 q ln 2 pi`, which does not depend on `z`.
+pub(crate) fn whitened_joint_blocks_from(
+    model: &ExecutableModelPlan,
+    z: &[f64],
+    whitening: &OmegaWhitening,
+    observation: mantra_engine::lane_passes::JointGradientHessian,
+) -> Result<SubjectJointBlocks> {
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    joint_blocks_from(
+        model,
+        z,
+        &whitening.derivatives,
+        whitened_joint_with_prior(theta_count, &whitening.lower, z, observation),
+    )
+}
+
+/// [`whitened_joint_blocks_from`] at `z`, from one second-order pass of the observation term at
+/// `eta = L z`. `model` reads no free `omega` cell (a caller that folds them passes the folded
+/// plan).
+pub(crate) fn whitened_joint_blocks_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    z: &[f64],
+    whitening: &OmegaWhitening,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointBlocks> {
+    let eta = crate::whitened_eta::unwhiten_vector(&whitening.lower, z);
+    whitened_joint_blocks_from(
+        model,
+        z,
+        whitening,
+        mantra_engine::observation_nll_joint_gradient_hessian(
+            model,
+            subject,
+            &eta,
+            generic_ode_solver,
+        )?,
+    )
+}
+
+/// The first-order part of [`whitened_joint_blocks_at`], from the observation term's first-order
+/// joint pass.
+pub(crate) fn whitened_joint_gradient_blocks_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    z: &[f64],
+    whitening: &OmegaWhitening,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointGradientBlocks> {
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
+    let q = z.len();
+    let precomputed = &whitening.derivatives;
+    let eta = crate::whitened_eta::unwhiten_vector(&whitening.lower, z);
+    let (observation_nll, joint_gradient) =
+        mantra_engine::observation_nll_joint_gradient(model, subject, &eta, generic_ode_solver)?;
+    let (omega_gradient, _) = eta_prior_omega_natural_derivatives(z, &precomputed.omega)?;
+    let mut theta_gradient = vec![0.0; free_len + precomputed.m];
+    for (out, &full) in free_positions.iter().enumerate() {
+        theta_gradient[out] = joint_gradient[full];
+    }
+    for c in 0..precomputed.m {
+        theta_gradient[free_len + c] = (0..precomputed.omega_rows)
+            .map(|row| omega_gradient[row] * precomputed.omega_jacobian[row][c])
+            .sum();
+    }
+    let mut eta_gradient = crate::whitened_eta::whiten_covector(
+        &whitening.lower,
+        &joint_gradient[p_full + r_full..p_full + r_full + q],
+    );
+    for (g, value) in eta_gradient.iter_mut().zip(z) {
+        *g += value;
+    }
+    Ok(SubjectJointGradientBlocks {
+        conditional_nll: observation_nll + 0.5 * z.iter().map(|v| v * v).sum::<f64>(),
+        theta_gradient,
+        eta_gradient,
+    })
 }
 
 /// The observation term's joint second-order derivative over `[fixed; residual; eta]` in the
-/// whitened basis, with the prior added there: `L^T g + z` on the eta gradient, the theta-eta
-/// block times `L`, and `L^T A L + I` on the eta-eta block. What
-/// `mantra_engine::add_eta_prior_to_joint` returns, in the basis where `Omega` is the identity.
+/// whitened basis, with the prior added there: `0.5 z'z` on the value, `L^T g + z` on the eta
+/// gradient, the theta-eta block times `L`, and `L^T A L + I` on the eta-eta block. What
+/// `mantra_engine::add_eta_prior_to_joint` returns, in the basis where `Omega` is the identity,
+/// without the prior's normalizing constant.
 #[allow(clippy::needless_range_loop)]
 fn whitened_joint_with_prior(
     theta_count: usize,
@@ -267,6 +351,7 @@ fn whitened_joint_with_prior(
     z: &[f64],
     (value, mut gradient, mut hessian): (f64, Vec<f64>, Vec<Vec<f64>>),
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    let value = value + 0.5 * z.iter().map(|v| v * v).sum::<f64>();
     let q = z.len();
     let eta = theta_count..theta_count + q;
     let eta_gradient = crate::whitened_eta::whiten_covector(lower, &gradient[eta.clone()]);
@@ -950,16 +1035,26 @@ pub(crate) fn joint_blocks_from(
 /// coordinate at an arbitrary `(theta, eta)`, read from a joint jet of order ≥ 3 — the shared
 /// substrate of the Laplace log-determinant's value/gradient
 /// ([`subject_half_logdet_and_gradient_at`]) and its curvature ([`subject_half_logdet_jet_at`]).
+///
+/// Everything indexed by the two eta slots of `H_i` is held in the basis `eta = L z` where
+/// `Omega = L L^T` is the identity (issue #280): `H_i` there is `W = I + L^T A L` for the
+/// observation term's eta Hessian `A`, a derivative of `H_i` is `L^T (dA) L` or the whitened
+/// chart derivative of `Omega^-1`, and `tr(H^-1 dH) = tr(W^-1 L^T dH L)`. Only those two slots
+/// move: the coordinate a derivative is taken with respect to, `eta` included, is unchanged.
 struct LogDetFirstOrder {
-    /// `½ log det H_i` (from the damped-if-needed Cholesky factor).
+    /// `½ log det H_i`: `½ (log det W - log det Omega)`, from `W`'s damped-if-needed Cholesky
+    /// factor.
     value: f64,
+    /// `W^-1`.
     h_inverse: Vec<Vec<f64>>,
-    /// `dH_i/d(theta_c)`, `free_len + m` matrices of `q x q` (free fixed/residual positions in
-    /// `free_theta_prefix_positions` order, then free Omega coordinates from the closed form) —
-    /// issue #210.
+    /// `L^T (dH_i/d(theta_c)) L`, `free_len + m` matrices of `q x q` (free fixed/residual
+    /// positions in `free_theta_prefix_positions` order, then free Omega coordinates from the
+    /// closed form) — issue #210.
     dh_dtheta: Vec<Vec<Vec<f64>>>,
-    /// `dH_i/d(eta_a)`, `q` matrices of `q x q`.
+    /// `L^T (dH_i/d(eta_a)) L`, `q` matrices of `q x q`.
     dh_deta: Vec<Vec<Vec<f64>>>,
+    /// The whitening `L`, for the second derivatives the jet contracts the same way.
+    whitening: PriorWhitening,
     damping: f64,
 }
 
@@ -967,22 +1062,37 @@ struct LogDetFirstOrder {
 /// AD always differentiates every *declared* fixed/residual coordinate — held or not — so
 /// `eta_pos` must stay full-indexed) and selects which raw fixed/residual positions survive into
 /// `dh_dtheta`, via `free_theta_prefix_positions`, exactly like `subject_joint_blocks_at`.
+///
+/// `higher` is the observation term's own jet (it carries no eta prior), so its second-order
+/// eta block is `A`.
 #[allow(clippy::needless_range_loop)]
 fn logdet_first_order(
     model: &ExecutableModelPlan,
-    eta_hessian: &[Vec<f64>],
     higher: &HigherOrderDual,
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<LogDetFirstOrder> {
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_ids().len();
     let free_positions = free_theta_prefix_positions(model);
-    let q = eta_hessian.len();
+    let q = model.eta_dimension();
     let m = precomputed.m;
     let eta_pos = |k: usize| p_full + r_full + k;
+    let whitened = precomputed.whitening()?;
+    let whitening = PriorWhitening::single(whitened.lower.clone())?;
+    let matrix_of = |entry: &dyn Fn(usize, usize) -> f64| -> Vec<Vec<f64>> {
+        (0..q)
+            .map(|k| (0..q).map(|l| entry(k, l)).collect())
+            .collect()
+    };
+    let mut whitened_hessian =
+        whitening.curvature(&matrix_of(&|k, l| higher.d2[eta_pos(k)][eta_pos(l)]));
+    for (i, row) in whitened_hessian.iter_mut().enumerate() {
+        row[i] += 1.0;
+    }
     let mut damping = 0.0_f64;
-    let lower = mantra_model::cholesky_with_damping_floor(eta_hessian, &mut damping)?;
-    let value: f64 = (0..q).map(|i| lower[i][i].ln()).sum();
+    let lower = mantra_model::cholesky_with_damping_floor(&whitened_hessian, &mut damping)?;
+    let value: f64 =
+        (0..q).map(|i| lower[i][i].ln()).sum::<f64>() - 0.5 * whitening.prior_log_determinant();
     let mut h_inverse = vec![vec![0.0; q]; q];
     for a in 0..q {
         let mut basis = vec![0.0; q];
@@ -992,28 +1102,28 @@ fn logdet_first_order(
             h_inverse[row][a] = v;
         }
     }
-    let matrix_of = |entry: &dyn Fn(usize, usize) -> f64| -> Vec<Vec<f64>> {
-        (0..q)
-            .map(|k| (0..q).map(|l| entry(k, l)).collect())
-            .collect()
-    };
     let mut dh_dtheta = Vec::with_capacity(free_positions.len() + m);
     for &full_c in &free_positions {
-        dh_dtheta.push(matrix_of(&|k, l| {
+        dh_dtheta.push(whitening.curvature(&matrix_of(&|k, l| {
             higher.d3[[eta_pos(k), eta_pos(l), full_c]]
-        }));
+        })));
     }
     for co in 0..m {
-        dh_dtheta.push(matrix_of(&|k, l| precomputed.d1_omega_inv[co][k][l]));
+        dh_dtheta.push(whitened.derivatives.d1_omega_inv[co].clone());
     }
     let dh_deta: Vec<Vec<Vec<f64>>> = (0..q)
-        .map(|a| matrix_of(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(a)]]))
+        .map(|a| {
+            whitening.curvature(&matrix_of(&|k, l| {
+                higher.d3[[eta_pos(k), eta_pos(l), eta_pos(a)]]
+            }))
+        })
         .collect();
     Ok(LogDetFirstOrder {
         value,
         h_inverse,
         dh_dtheta,
         dh_deta,
+        whitening,
         damping,
     })
 }
@@ -1035,13 +1145,14 @@ fn half_trace_product(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
 /// log-determinant term evaluated away from the conditional mode, differentiated through the
 /// third-order joint derivatives at that point and Omega^-1's chart derivatives. Returns
 /// `(value, d/d(theta), d/d(eta), damping)`, `theta` in `[fixed_log; residual_log;
-/// omega_log_cholesky]`; `damping` is what `eta_hessian`'s Cholesky needed to stay positive
-/// definite (`0.0` when it was).
+/// omega_log_cholesky]`; `damping` is what the Cholesky factor of `H` needed to stay positive
+/// definite (`0.0` when it was), in the basis where `Omega` is the identity, which is where `H`
+/// is factored (issue #280): the value is `0.5 (log det(I + L^T A L) - log det Omega)` and no
+/// `Omega^-1` is formed.
 pub fn subject_half_logdet_and_gradient_at(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
-    eta_hessian: &[Vec<f64>],
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
@@ -1052,7 +1163,6 @@ pub fn subject_half_logdet_and_gradient_at(
             model,
             subject,
             eta,
-            eta_hessian,
             precomputed,
             generic_ode_solver,
         );
@@ -1062,7 +1172,6 @@ pub fn subject_half_logdet_and_gradient_at(
             &fold.plan,
             subject,
             eta,
-            eta_hessian,
             precomputed,
             generic_ode_solver,
         )?;
@@ -1078,7 +1187,6 @@ fn half_logdet_and_gradient_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
-    eta_hessian: &[Vec<f64>],
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
@@ -1089,7 +1197,7 @@ fn half_logdet_and_gradient_without_omega_reads(
         GradingPolicy::HessianVector,
         generic_ode_solver,
     )?;
-    let first = logdet_first_order(model, eta_hessian, &higher, precomputed)?;
+    let first = logdet_first_order(model, &higher, precomputed)?;
     let theta_gradient: Vec<f64> = first
         .dh_dtheta
         .iter()
@@ -1139,7 +1247,6 @@ pub fn subject_half_logdet_jet_at(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
-    eta_hessian: &[Vec<f64>],
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectLogDetJet> {
@@ -1150,7 +1257,6 @@ pub fn subject_half_logdet_jet_at(
             model,
             subject,
             eta,
-            eta_hessian,
             precomputed,
             generic_ode_solver,
         );
@@ -1159,7 +1265,6 @@ pub fn subject_half_logdet_jet_at(
         &fold.plan,
         subject,
         eta,
-        eta_hessian,
         precomputed,
         generic_ode_solver,
     )?;
@@ -1179,7 +1284,6 @@ fn half_logdet_jet_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
-    eta_hessian: &[Vec<f64>],
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectLogDetJet> {
@@ -1199,7 +1303,7 @@ fn half_logdet_jet_without_omega_reads(
         GradingPolicy::Hessian,
         generic_ode_solver,
     )?;
-    let first = logdet_first_order(model, eta_hessian, &higher, precomputed)?;
+    let first = logdet_first_order(model, &higher, precomputed)?;
     let h_inverse = &first.h_inverse;
     let multiply = |a: &[Vec<f64>], b: &[Vec<f64>]| -> Vec<Vec<f64>> {
         (0..q)
@@ -1231,16 +1335,15 @@ fn half_logdet_jet_without_omega_reads(
         .iter()
         .map(|dh| half_trace_product(h_inverse, dh))
         .collect();
-    // ½ tr(H^-1 D) for a second-derivative matrix D given entrywise.
+    // ½ tr(H^-1 D) for a second-derivative matrix D given entrywise in the eta basis, taken as
+    // ½ tr(W^-1 L^T D L).
     let half_trace_with = |entry: &dyn Fn(usize, usize) -> f64| -> f64 {
-        let mut total = 0.0;
-        for k in 0..q {
-            for l in 0..q {
-                total += h_inverse[k][l] * entry(l, k);
-            }
-        }
-        0.5 * total
+        let matrix: Vec<Vec<f64>> = (0..q)
+            .map(|k| (0..q).map(|l| entry(k, l)).collect())
+            .collect();
+        half_trace_product(h_inverse, &first.whitening.curvature(&matrix))
     };
+    let whitened_omega = &precomputed.whitening()?.derivatives;
 
     let mut theta_hessian = vec![vec![0.0; theta_dim]; theta_dim];
     for a in 0..theta_dim {
@@ -1251,7 +1354,7 @@ fn half_logdet_jet_without_omega_reads(
                 })
             } else if is_omega(a) && is_omega(b) {
                 let (co_a, co_b) = (a - free_len, b - free_len);
-                half_trace_with(&|k, l| precomputed.d2_omega_inv[co_a][co_b][k][l])
+                half_trace_product(h_inverse, &whitened_omega.d2_omega_inv[co_a][co_b])
             } else {
                 0.0
             };
@@ -1340,39 +1443,26 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         }
     };
     let q = eta_hat.len();
-    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
 
-    // One second-order pass of the observation term at the mode. The prior is added to it in the
-    // eta basis, for the blocks other consumers read there, and in the basis where `Omega` is the
-    // identity, which is where this closure eliminates eta (issue #280): the eta-basis blocks
-    // hold `Omega^-1` and its derivatives, and solving against them loses the result as `Omega`
-    // goes singular.
+    // One second-order pass of the observation term at the mode. The prior is added to it in
+    // the basis where `Omega` is the identity, which is where this closure eliminates eta (issue
+    // #280): the eta-basis blocks hold `Omega^-1` and its derivatives, and solving against them
+    // loses the result as `Omega` goes singular.
     let observation = mantra_engine::observation_nll_joint_gradient_hessian(
         model,
         subject,
         &eta_hat,
         policy.generic_ode_solver,
     )?;
-    let mode_blocks = joint_blocks_from(
-        model,
-        &eta_hat,
-        precomputed,
-        mantra_engine::add_eta_prior_to_joint(model, &eta_hat, observation.clone())?,
-    )?;
     let whitening = precomputed.whitening()?;
     let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
-    let SubjectJointBlocks {
-        theta_gradient: gradient,
-        theta_hessian: hessian,
-        cross,
-        eta_hessian: whitened_eta_eta,
-        ..
-    } = joint_blocks_from(
-        model,
-        &z,
-        &whitening.derivatives,
-        whitened_joint_with_prior(theta_count, &whitening.lower, &z, observation),
-    )?;
+    let blocks = whitened_joint_blocks_from(model, &z, whitening, observation)?;
+    let (gradient, hessian, cross, whitened_eta_eta) = (
+        blocks.theta_gradient.clone(),
+        &blocks.theta_hessian,
+        &blocks.cross,
+        &blocks.eta_hessian,
+    );
     let theta_dim = gradient.len();
     // One-shot damping (issue #143): this Cholesky runs once per closure evaluation at an
     // already-fixed `eta_hat`, not across iterations of a search, so there is no persistent
@@ -1382,7 +1472,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     // floating-point error.
     let mut eta_hessian_damping = 0.0_f64;
     let whitened_lower =
-        mantra_model::cholesky_with_damping_floor(&whitened_eta_eta, &mut eta_hessian_damping)?;
+        mantra_model::cholesky_with_damping_floor(whitened_eta_eta, &mut eta_hessian_damping)?;
     let mut whitened_sensitivity = vec![vec![0.0; theta_dim]; q];
     let mut eta_theta_sensitivity = vec![vec![0.0; theta_dim]; q];
     for c in 0..theta_dim {
@@ -1418,29 +1508,19 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         }
     }
 
-    // The eta-basis factor of `H_i`, for the consumers that still work there.
-    let mut eta_basis_hessian_damping = 0.0_f64;
-    let eta_eta_lower = mantra_model::cholesky_with_damping_floor(
-        &mode_blocks.eta_hessian,
-        &mut eta_basis_hessian_damping,
-    )?;
-
     Ok(SubjectImplicitFunctionTheoremClosure {
         eta_hat,
         eta_theta_sensitivity,
         gradient,
         hessian: total_hessian,
-        joint_hessian: mode_blocks.joint_hessian.clone(),
-        h_lower: eta_eta_lower,
         converged,
         eta_hessian_damping,
-        mode_blocks,
         whitened: WhitenedMode {
             z,
             sensitivity: whitened_sensitivity,
             h_lower: whitened_lower,
+            blocks,
         },
-        eta_basis_hessian_damping,
     })
 }
 
@@ -3755,40 +3835,18 @@ mod tests {
             let solver = policy.generic_ode_solver;
             let value_at = |model: &ExecutableModelPlan, eta: &[f64]| -> f64 {
                 let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
-                let blocks = subject_joint_blocks_at(
-                    model,
-                    subject_ref(&subject),
-                    eta,
-                    &precomputed,
-                    solver,
-                )
-                .unwrap();
-                let (value, _, _, damping) = subject_half_logdet_and_gradient_at(
-                    model,
-                    &subject,
-                    eta,
-                    &blocks.eta_hessian,
-                    &precomputed,
-                    solver,
-                )
-                .unwrap();
+                let (value, _, _, damping) =
+                    subject_half_logdet_and_gradient_at(model, &subject, eta, &precomputed, solver)
+                        .unwrap();
                 assert_eq!(
                     damping, 0.0,
                     "{name}: H_etaeta must be positive definite at the test point"
                 );
                 value
             };
-            let blocks =
-                subject_joint_blocks_at(&model, &subject, &eta, &precomputed, solver).unwrap();
-            let (_, theta_gradient, eta_gradient, _) = subject_half_logdet_and_gradient_at(
-                &model,
-                &subject,
-                &eta,
-                &blocks.eta_hessian,
-                &precomputed,
-                solver,
-            )
-            .unwrap();
+            let (_, theta_gradient, eta_gradient, _) =
+                subject_half_logdet_and_gradient_at(&model, &subject, &eta, &precomputed, solver)
+                    .unwrap();
             let theta0 = crate::test_support::joint_coordinates(&model);
             let h = 1e-4;
             for c in 0..theta0.len() {
@@ -3822,10 +3880,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    fn subject_ref(subject: &mantra_data::SubjectEvents) -> &mantra_data::SubjectEvents {
-        subject
     }
 
     /// Issue #210: with a held structural parameter (Ka), `subject_half_logdet_and_gradient_at`'s
@@ -3885,16 +3939,9 @@ mod tests {
 
         let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
         let m = precomputed.m;
-        let blocks = subject_joint_blocks_at(&model, &subject, &eta, &precomputed, solver).unwrap();
-        let (_, theta_gradient, _, damping) = subject_half_logdet_and_gradient_at(
-            &model,
-            &subject,
-            &eta,
-            &blocks.eta_hessian,
-            &precomputed,
-            solver,
-        )
-        .unwrap();
+        let (_, theta_gradient, _, damping) =
+            subject_half_logdet_and_gradient_at(&model, &subject, &eta, &precomputed, solver)
+                .unwrap();
         assert_eq!(
             damping, 0.0,
             "H_etaeta must be positive definite at the test point"
@@ -3911,17 +3958,9 @@ mod tests {
         // then free residual.
         let value_at = |model: &ExecutableModelPlan| -> f64 {
             let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
-            let blocks =
-                subject_joint_blocks_at(model, &subject, &eta, &precomputed, solver).unwrap();
-            let (value, _, _, damping) = subject_half_logdet_and_gradient_at(
-                model,
-                &subject,
-                &eta,
-                &blocks.eta_hessian,
-                &precomputed,
-                solver,
-            )
-            .unwrap();
+            let (value, _, _, damping) =
+                subject_half_logdet_and_gradient_at(model, &subject, &eta, &precomputed, solver)
+                    .unwrap();
             assert_eq!(damping, 0.0);
             value
         };
@@ -3971,31 +4010,14 @@ mod tests {
             let solver = policy.generic_ode_solver;
             let gradient_at = |model: &ExecutableModelPlan, eta: &[f64]| -> (Vec<f64>, Vec<f64>) {
                 let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
-                let blocks =
-                    subject_joint_blocks_at(model, &subject, eta, &precomputed, solver).unwrap();
-                let (_, theta_gradient, eta_gradient, _) = subject_half_logdet_and_gradient_at(
-                    model,
-                    &subject,
-                    eta,
-                    &blocks.eta_hessian,
-                    &precomputed,
-                    solver,
-                )
-                .unwrap();
+                let (_, theta_gradient, eta_gradient, _) =
+                    subject_half_logdet_and_gradient_at(model, &subject, eta, &precomputed, solver)
+                        .unwrap();
                 (theta_gradient, eta_gradient)
             };
             let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
-            let blocks =
-                subject_joint_blocks_at(&model, &subject, &eta, &precomputed, solver).unwrap();
-            let jet = subject_half_logdet_jet_at(
-                &model,
-                &subject,
-                &eta,
-                &blocks.eta_hessian,
-                &precomputed,
-                solver,
-            )
-            .unwrap();
+            let jet =
+                subject_half_logdet_jet_at(&model, &subject, &eta, &precomputed, solver).unwrap();
             let (theta_gradient, eta_gradient) = gradient_at(&model, &eta);
             for (c, (a, b)) in jet.theta_gradient.iter().zip(&theta_gradient).enumerate() {
                 assert!((a - b).abs() < jet_tolerance * b.abs().max(1.0), "{name}: theta gradient {c} disagrees between the jet and the third-order helper: {a} vs {b}");

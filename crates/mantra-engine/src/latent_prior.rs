@@ -118,14 +118,15 @@ impl LatentPrior {
                 covariance_lower: self.omega_lower.clone(),
             });
         }
-        for group in 0..self.k {
+        // A tier the plan has no block for has no coordinates, whatever its group count.
+        for group in 0..if self.r > 0 { self.k } else { 0 } {
             blocks.push(PriorBlock {
                 offset: offset + self.q + group * self.r,
                 covariance_lower: self.pi_lower.clone(),
             });
         }
         let period_base = offset + self.q + self.r * self.k;
-        for group in 0..self.m {
+        for group in 0..if self.s > 0 { self.m } else { 0 } {
             blocks.push(PriorBlock {
                 offset: period_base + group * self.s,
                 covariance_lower: self.rho_lower.clone(),
@@ -177,6 +178,23 @@ impl LatentPrior {
             gradient[start..start + self.s].copy_from_slice(&block);
         }
         Ok(gradient)
+    }
+
+    /// Adds this prior to an observation-term carrier over `latent`, in the latent basis: its
+    /// value to `conditional_nll`, `Σ⁻¹·latent` to the gradient and `Σ⁻¹` to the Hessian (or to a
+    /// non-symmetric Jacobian of an estimating equation, whose prior term is the same).
+    pub fn add_to_carrier(
+        &self,
+        latent: &[f64],
+        carrier: &mut crate::SubjectModeCarrier,
+    ) -> Result<()> {
+        let prior_nll = self.nll(latent)?;
+        for (g, p) in carrier.gradient.iter_mut().zip(self.gradient(latent)?) {
+            *g += p;
+        }
+        self.hessian_add_into(&mut carrier.hessian)?;
+        carrier.conditional_nll += prior_nll;
+        Ok(())
     }
 
     /// Adds this prior's Hessian (`Σ⁻¹`: block-diagonal, `Ω⁻¹` on the eta block, `Π⁻¹` repeated

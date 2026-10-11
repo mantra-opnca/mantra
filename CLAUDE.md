@@ -39,13 +39,24 @@ result, its boundary diagnostics and on stderr, and a block that could not be
 audited is named too. The threshold (`conditional_hessian_flag_below`, default
 0.3) is an analysis request on `FitConfig`; the stop on such a block
 (`StoppingPolicy::conditional_hessian_stop_below`) is opt-in.
-`validation/laplace_curvature/README.md` is the evidence. The single-level Laplace closure (dense
-gradient and Hessian, adjoint gradient, matrix-free Hessian operator, the per-class closures of a
-mixture) eliminates the random effects in the basis `eta = L z` where Omega is the identity (issue
-#280, `crates/mantra-information/src/whitened_eta.rs`): the same formulas on jets contracted with
-`L`, never through `Omega^-1`, which lost the Omega-coordinate gradient as `1/lambda_min^2`. The
-occasion and group closures, the AGQ grid and the conditional-mode search are still in the eta
-basis (#280 stage 2). A metric block is replaced by the empirical scores only where they inform a
+`validation/laplace_curvature/README.md` is the evidence. A Laplace block's random effects are
+handled in the basis `x = L z` where the block's prior covariance `L L^T` is the identity (issue
+#280): the same formulas on quantities contracted with `L`, never through `Omega^-1`, which lost
+the Omega-coordinate gradient as `1/lambda_min^2` and gave a search that starts where the
+observation term is not convex a damping the size of `Omega^-1`'s entries. That covers every
+conditional-mode search and the Laplace log-determinant read at its mode (single-level, the
+occasion-aware treatments, group, group-occasion, group-chain;
+`crates/mantra-engine/src/prior_whitening.rs`), the closures' elimination of the latent vector
+(`mantra-information`'s `whitened_eta.rs` for the single-level dense, adjoint, matrix-free and
+per-class closures, `latent_elimination.rs` for the occasion and group ones), the AGQ grid and its
+closure, the conditional-Hessian audit, and the joint-simultaneous optimizer's log-determinant and
+trust-region step. It is a change of basis, not of meaning: a search stops on, and reports, the
+gradient with respect to the latent vector itself, so `eta_tolerance` means what it meant. A
+Newton step of a mode search that the objective can neither confirm nor refuse (predicted decrease
+and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
+is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still
+in the eta basis, by their own definition: the joint-simultaneous optimizer's blocks and its
+Levenberg-Marquardt control, and `mantra-geometry`'s Laplace-adequacy probe. A metric block is replaced by the empirical scores only where they inform a
 coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
 takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
 and `validation/population_mixture/README.md` are the evidence.

@@ -7,6 +7,7 @@ pub use agq_closure::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
     subject_agq_closure_cached, PopulationAgqGradient, SubjectAgqClosure,
 };
+mod latent_elimination;
 mod omega_cell_fold;
 mod perturbed_plans;
 mod subject_axis;
@@ -6414,24 +6415,10 @@ mod tests {
             (0..h.len()).map(|i| lower[i][i].ln()).sum()
         };
         let h = 1e-4;
-        let (_, logdet_gradient, _, _) = subject_half_logdet_and_gradient_at(
-            &model,
-            subject,
-            &eta,
-            &eta_hessian_of(&theta0),
-            &precomputed,
-            solver,
-        )
-        .unwrap();
-        let jet = subject_half_logdet_jet_at(
-            &model,
-            subject,
-            &eta,
-            &eta_hessian_of(&theta0),
-            &precomputed,
-            solver,
-        )
-        .unwrap();
+        let (_, logdet_gradient, _, _) =
+            subject_half_logdet_and_gradient_at(&model, subject, &eta, &precomputed, solver)
+                .unwrap();
+        let jet = subject_half_logdet_jet_at(&model, subject, &eta, &precomputed, solver).unwrap();
         for c in 0..n {
             let shifted = |sign: f64| {
                 let mut x = theta0.clone();

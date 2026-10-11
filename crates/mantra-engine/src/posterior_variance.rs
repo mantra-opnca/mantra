@@ -1,12 +1,9 @@
-//! Posterior-variance diagonal extraction shared by the occasion-aware latent-treatment
-//! strategies (issue #52 Stage 3): the substrate the shrinkage/EBE-under-IOV diagnostics need,
-//! reusing whatever Cholesky factor of the conditional-mode Hessian a strategy already computed
-//! for its Newton step or `logdet`, rather than a separate dense inversion.
+//! The posterior-variance diagonal of a latent-basis conditional-mode Hessian by dense inversion
+//! (issue #52 Stage 3): the oracle the tests set the production extraction against.
 //!
-//! `diagnostics.rs`'s `invert_symmetric_positive_definite` is the eta-only precedent this mirrors
-//! (dense Cholesky, one solve per basis vector); the difference here is that a caller may already
-//! hold a Cholesky factor (dense or, for `block_elimination`, the Schur/`D_g` factors) and wants
-//! only the diagonal, not the full inverse.
+//! Production reads the variances from the factor of the Hessian in the basis where the prior is
+//! the identity (issue #280, `crate::prior_whitening::PriorWhitening::laplace_terms`), dense or
+//! arrow-structured; nothing outside the tests forms a latent-basis Hessian to invert.
 
 use mantra_types::Result;
 

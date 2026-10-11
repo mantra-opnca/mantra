@@ -39,15 +39,16 @@ use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
-use crate::block_elimination::{arrow_posterior_variance, ArrowSchur};
+use crate::block_elimination::ArrowSchur;
 use crate::group_membership::GroupChainUnit;
 use crate::occasion_execution::{
-    laplace_nll_from, newton_mode_search, LineSearchMerit, ModeLinearAlgebra, NewtonModeOutcome,
-    SearchTermination,
+    laplace_nll_from, newton_mode_search, NewtonModeOutcome, SearchTermination, MODE_SEARCH_MERIT,
 };
+use crate::prior_whitened_curvature::PriorBlock;
+use crate::prior_whitening::PriorWhitening;
 use crate::{
-    conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky, solve_cholesky,
-    SubjectModeCarrier,
+    conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky,
+    observation_nll_with_group_joint_gradient_hessian, solve_cholesky, SubjectModeCarrier,
 };
 
 /// Warm-start seeds for each unit's own joint mode search, keyed by root label — the multi-tier
@@ -88,9 +89,18 @@ pub struct GroupChainJointModeResult {
     /// `[hub (unit.hub_dimension); eta_1; ...; eta_m]` at convergence, `members` order.
     pub mode: Vec<f64>,
     pub posterior_variance: Vec<f64>,
+    /// `mode` in the basis where the block's priors are the identity (issue #280): `mode = L z`
+    /// for this `z`, the point the search itself ended at.
+    pub whitened_mode: Vec<f64>,
+    /// `ln|W|` of the block's Hessian in that basis: the `ln|H|` inside `laplace_nll` plus the
+    /// priors' `ln|Sigma|`. What a finite difference of the log-determinant term is taken of
+    /// ([`crate::occasion_execution::occasion_aware_whitened_hessian_logdet`]).
+    pub whitened_hessian_log_determinant: f64,
+    /// The norm of the conditional objective's gradient with respect to the latent vector, the
+    /// search's own convergence measure.
+    pub gradient_norm: f64,
     pub iterations: usize,
     pub converged: bool,
-    pub gradient_norm: f64,
     pub termination: SearchTermination,
 }
 
@@ -150,6 +160,88 @@ pub fn group_chain_full_joint_gradient_hessian(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    group_chain_full_joint_terms(
+        model,
+        unit,
+        subject_paths,
+        members,
+        point,
+        generic_ode_solver,
+        true,
+    )
+}
+
+/// [`group_chain_full_joint_gradient_hessian`]'s observation term: every member's own, with
+/// neither a member's `N(0, Omega)` prior nor any tier instance's `N(0, Sigma_tier)`. The caller
+/// adds them in the basis it works in (issue #280, [`crate::prior_whitening`]).
+pub fn group_chain_full_joint_observation_term(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    subject_paths: &BTreeMap<SubjectId, Vec<String>>,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    group_chain_full_joint_terms(
+        model,
+        unit,
+        subject_paths,
+        members,
+        point,
+        generic_ode_solver,
+        false,
+    )
+}
+
+/// The prior of a unit's latent vector `[hub; eta_1; ..; eta_m]` as blocks: one `Sigma_tier` per
+/// distinct `(tier, instance)` the unit reaches, at that instance's own hub offset, then `Omega`
+/// once per member.
+pub fn group_chain_prior_blocks(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    members: usize,
+) -> Result<Vec<PriorBlock>> {
+    let mut instances: Vec<(usize, usize)> = unit
+        .offsets
+        .iter()
+        .map(|((tier, _), offset)| (*offset, *tier))
+        .collect();
+    instances.sort_unstable();
+    let mut blocks = instances
+        .into_iter()
+        .map(|(offset, tier)| {
+            let tier = model.group_chain.get(tier).ok_or_else(|| {
+                MantraError::Validation(format!("the plan has no group tier {tier}"))
+            })?;
+            Ok(PriorBlock {
+                offset,
+                covariance_lower: cholesky(&tier.sigma_group)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let q = model.eta_dimension();
+    if q > 0 {
+        let omega_lower = cholesky(&model.omega)?;
+        for member in 0..members {
+            blocks.push(PriorBlock {
+                offset: unit.hub_dimension + member * q,
+                covariance_lower: omega_lower.clone(),
+            });
+        }
+    }
+    Ok(blocks)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn group_chain_full_joint_terms(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    subject_paths: &BTreeMap<SubjectId, Vec<String>>,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    with_priors: bool,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let group_r = model.group_dimension();
@@ -173,14 +265,13 @@ pub fn group_chain_full_joint_gradient_hessian(
             ))
         })?;
         let group = gather_subject_group_vector(model, unit, path, hub);
+        let member_terms = if with_priors {
+            conditional_nll_with_group_joint_gradient_hessian
+        } else {
+            observation_nll_with_group_joint_gradient_hessian
+        };
         let (member_nll, member_gradient, member_hessian) =
-            conditional_nll_with_group_joint_gradient_hessian(
-                model,
-                subject,
-                eta,
-                &group,
-                generic_ode_solver,
-            )?;
+            member_terms(model, subject, eta, &group, generic_ode_solver)?;
         conditional_nll += member_nll;
         // Global hub index for this subject's own group-coordinate `c`.
         let hub_index = |c: usize| -> usize {
@@ -229,6 +320,9 @@ pub fn group_chain_full_joint_gradient_hessian(
             }
         }
     }
+    if !with_priors {
+        return Ok((conditional_nll, gradient, hessian));
+    }
     // Each distinct (tier, instance) pair's own N(0, Sigma_tier) prior, added exactly once.
     for (&(tier_index, ref _label), &offset) in &unit.offsets {
         let tier = &model.group_chain[tier_index];
@@ -270,16 +364,58 @@ pub(crate) fn group_chain_joint_carrier(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
-    let offset = p + r;
-    let (conditional_nll, gradient, hessian) = group_chain_full_joint_gradient_hessian(
+    group_chain_joint_carrier_terms(
         model,
         unit,
         subject_paths,
         members,
         point,
         generic_ode_solver,
+        true,
+    )
+}
+
+/// [`group_chain_joint_carrier`]'s observation term, with no prior (issue #280).
+pub(crate) fn group_chain_joint_observation_carrier(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    subject_paths: &BTreeMap<SubjectId, Vec<String>>,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    group_chain_joint_carrier_terms(
+        model,
+        unit,
+        subject_paths,
+        members,
+        point,
+        generic_ode_solver,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn group_chain_joint_carrier_terms(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    subject_paths: &BTreeMap<SubjectId, Vec<String>>,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    with_priors: bool,
+) -> Result<SubjectModeCarrier> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let offset = p + r;
+    let (conditional_nll, gradient, hessian) = group_chain_full_joint_terms(
+        model,
+        unit,
+        subject_paths,
+        members,
+        point,
+        generic_ode_solver,
+        with_priors,
     )?;
     let n_local = gradient.len() - offset;
     let local_gradient = gradient[offset..].to_vec();
@@ -353,41 +489,43 @@ pub fn group_chain_joint_mode_search(
     let q = model.eta_dimension();
     let m = members.len();
     let n = hub_dim + m * q;
-    let warm_started = matches!(seed, Some(seed) if seed.len() == n);
+    // In the basis where the priors are the identity (issue #280); every tier instance's block
+    // lies inside the arrow's dense hub and each member's `Omega` is a leaf.
+    let whitening = PriorWhitening::new(group_chain_prior_blocks(model, unit, m)?, n)?;
     let start = match seed {
-        Some(seed) if seed.len() == n => seed.to_vec(),
-        _ => vec![0.0; n],
-    };
-    let merit = if warm_started {
-        LineSearchMerit::ObjectiveValueWithRoundoffSlack
-    } else {
-        LineSearchMerit::ObjectiveValue
+        Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
+        _ => whitening.cold_start(),
     };
     let arrow = ArrowSchur::contiguous(hub_dim, vec![q; m]);
     let outcome: NewtonModeOutcome = newton_mode_search(
-        |point| {
-            group_chain_joint_carrier(
-                model,
-                unit,
-                subject_paths,
-                members,
-                point,
-                generic_ode_solver,
-            )
+        |z| {
+            Ok(whitening.conditional_carrier(
+                z,
+                group_chain_joint_observation_carrier(
+                    model,
+                    unit,
+                    subject_paths,
+                    members,
+                    &whitening.latent_from(&start, z),
+                    generic_ode_solver,
+                )?,
+            ))
         },
-        start,
+        start.coordinates().to_vec(),
         tolerance,
         max_iterations,
         &arrow,
-        merit,
+        MODE_SEARCH_MERIT,
         None,
+        &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let logdet = arrow.log_determinant(&outcome.carrier.hessian)?;
-    let posterior_variance = arrow_posterior_variance(&outcome.carrier.hessian, &arrow)?;
+    let (logdet, posterior_variance) = whitening.laplace_terms(&arrow, &outcome.carrier.hessian)?;
     Ok(GroupChainJointModeResult {
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
         conditional_nll: outcome.carrier.conditional_nll,
-        mode: outcome.point,
+        mode: whitening.latent_from(&start, &outcome.point),
+        whitened_mode: outcome.point,
+        whitened_hessian_log_determinant: logdet + whitening.prior_log_determinant(),
         posterior_variance,
         iterations: outcome.iterations,
         converged: outcome.converged,

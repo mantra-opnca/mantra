@@ -37,6 +37,7 @@ use crate::ode::{
     shift_kappa_blocks, CarryOverTracker, DerivativeScope, LiveSegments, OccasionSecondOrderPass,
     OccasionSecondOrderRecord,
 };
+use crate::prior_whitening::PriorWhitening;
 use crate::{
     propagate, record_nll_derivatives, record_nll_dual,
     seed_residual_log_positive_through_directed, widen_structural, Prediction,
@@ -1741,7 +1742,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
 /// `period_schedule: None` — every other production call site of this function is period-blind and
 /// stays that way, so this signature (and its callers) is left untouched (issue #81 Stage 2a
 /// phase 4).
-#[allow(clippy::needless_range_loop)]
+#[cfg(test)]
 pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -1761,8 +1762,43 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
 
 /// [`conditional_nll_occasion_aware_gradient_hessian`], threading a period schedule and a
 /// period-aware [`LatentPrior`] (issue #81 Stage 2a phase 4).
-#[allow(clippy::needless_range_loop)]
+///
+/// The conditional objective in the latent basis, prior included through its inverse. No search
+/// evaluates it any more (issue #280: each takes
+/// [`occasion_aware_observation_gradient_hessian_and_period`] and adds the prior where it is the
+/// identity); the tests keep it as the latent-basis statement those searches are set against.
+#[cfg(test)]
 pub(crate) fn conditional_nll_occasion_aware_gradient_hessian_and_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    let mut carrier = occasion_aware_observation_gradient_hessian_and_period(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+    )?;
+    LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?
+    .add_to_carrier(latent, &mut carrier)?;
+    Ok(carrier)
+}
+
+/// The observation term of [`conditional_nll_occasion_aware_gradient_hessian_and_period`]: its
+/// value, gradient and Hessian over the latent vector, with no prior (`conditional_nll` holds the
+/// observation NLL alone). The prior is added by the caller in whichever basis it works in
+/// (issue #280, [`crate::prior_whitening`]).
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -1916,19 +1952,8 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let prior = LatentPrior::new(
-        model,
-        schedule.group_count(),
-        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
-    )?;
-    let prior_nll = prior.nll(latent)?;
-    let prior_gradient = prior.gradient(latent)?;
-    for (g, p) in gradient.iter_mut().zip(&prior_gradient) {
-        *g += p;
-    }
-    prior.hessian_add_into(&mut hessian)?;
     Ok(SubjectModeCarrier {
-        conditional_nll: observation_nll_val + prior_nll,
+        conditional_nll: observation_nll_val,
         gradient,
         hessian,
         predictions,
@@ -1978,8 +2003,66 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
 /// `DerivativeScope::Full` only, exactly as the non-period sibling always was —
 /// `occasion_aware_second_order_pass_with_fixed` itself rejects a period block outside `Full` scope
 /// (phase 3b-iii), so this function can never reach that guard with anything else.
-#[allow(clippy::needless_range_loop)]
 pub fn conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    add_latent_prior_to_joint(
+        model,
+        schedule,
+        period_schedule,
+        latent,
+        occasion_aware_joint_observation_term_and_period(
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            latent,
+            generic_ode_solver,
+        )?,
+    )
+}
+
+/// Adds the subject's `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` prior, in the latent basis, to the latent block
+/// (starting at `[fixed_log; residual_log]`'s end) of a joint observation term.
+fn add_latent_prior_to_joint(
+    model: &ExecutableModelPlan,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    (observation_nll, mut gradient, mut hessian): (f64, Vec<f64>, Vec<Vec<f64>>),
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let offset = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let n_latent = latent.len();
+    let prior = LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?;
+    let prior_nll = prior.nll(latent)?;
+    for (k, value) in prior.gradient(latent)?.into_iter().enumerate() {
+        gradient[offset + k] += value;
+    }
+    let mut prior_hessian = vec![vec![0.0; n_latent]; n_latent];
+    prior.hessian_add_into(&mut prior_hessian)?;
+    for k in 0..n_latent {
+        for l in 0..n_latent {
+            hessian[offset + k][offset + l] += prior_hessian[k][l];
+        }
+    }
+    Ok((observation_nll + prior_nll, gradient, hessian))
+}
+
+/// The observation term of [`conditional_nll_occasion_aware_joint_gradient_hessian_and_period`]:
+/// the same value, gradient and Hessian over `[fixed_log; residual_log; latent]` without the
+/// latent prior, which the caller adds in the basis it works in (issue #280,
+/// [`crate::prior_whitening`]).
+#[allow(clippy::needless_range_loop)]
+pub fn occasion_aware_joint_observation_term_and_period(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -2208,24 +2291,7 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let prior = LatentPrior::new(
-        model,
-        schedule.group_count(),
-        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
-    )?;
-    let prior_nll = prior.nll(latent)?;
-    let prior_gradient = prior.gradient(latent)?;
-    for (k, value) in prior_gradient.into_iter().enumerate() {
-        gradient[p + s + k] += value;
-    }
-    let mut prior_hessian = vec![vec![0.0; n_latent]; n_latent];
-    prior.hessian_add_into(&mut prior_hessian)?;
-    for k in 0..n_latent {
-        for l in 0..n_latent {
-            hessian[p + s + k][p + s + l] += prior_hessian[k][l];
-        }
-    }
-    Ok((observation_nll_val + prior_nll, gradient, hessian))
+    Ok((observation_nll_val, gradient, hessian))
 }
 
 /// [`conditional_nll_occasion_aware_joint_gradient_hessian_and_period`], with an additional
@@ -2248,8 +2314,36 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
 /// `Group` arm — `Group`'s own bound coordinate is `group` itself (a plain argument here, not part
 /// of `latent`), so its pass-dual index is `p + n_latent + effect_index`, right after the entire
 /// latent block.
-#[allow(clippy::needless_range_loop)]
 pub fn conditional_nll_occasion_aware_with_group_joint_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    add_latent_prior_to_joint(
+        model,
+        schedule,
+        period_schedule,
+        latent,
+        occasion_aware_with_group_joint_observation_term(
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            latent,
+            group,
+            generic_ode_solver,
+        )?,
+    )
+}
+
+/// The observation term of [`conditional_nll_occasion_aware_with_group_joint_gradient_hessian`],
+/// without the subject's latent prior (issue #280).
+#[allow(clippy::needless_range_loop)]
+pub fn occasion_aware_with_group_joint_observation_term(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -2471,24 +2565,7 @@ yet"
             }
         }
     }
-    let prior = LatentPrior::new(
-        model,
-        schedule.group_count(),
-        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
-    )?;
-    let prior_nll = prior.nll(latent)?;
-    let prior_gradient = prior.gradient(latent)?;
-    for (k, value) in prior_gradient.into_iter().enumerate() {
-        gradient[p + s + k] += value;
-    }
-    let mut prior_hessian = vec![vec![0.0; n_latent]; n_latent];
-    prior.hessian_add_into(&mut prior_hessian)?;
-    for k in 0..n_latent {
-        for l in 0..n_latent {
-            hessian[p + s + k][p + s + l] += prior_hessian[k][l];
-        }
-    }
-    Ok((observation_nll_val + prior_nll, gradient, hessian))
+    Ok((observation_nll_val, gradient, hessian))
 }
 
 /// Directed third-order occasion-aware sensitivity pass (issue #52 Stage 4 Gate A spike): one
@@ -3346,26 +3423,41 @@ pub fn evaluate_subject_occasion_aware_laplace_and_period(
 }
 
 /// [`evaluate_subject_occasion_aware_laplace`]'s outcome together with everything the search
-/// computed at the mode and would otherwise drop (issue #52 Stage 4): the conditional-NLL gradient
-/// and Hessian over the latent vector, the one damping-floored Cholesky factor the log-determinant
-/// and posterior variance were both read from, and why the search stopped. A population closure
-/// over `(theta, Omega, Pi, sigma)` factors the latent Hessian exactly once per subject, so it
-/// consumes this rather than re-deriving the mode's curvature.
+/// computed at the mode and would otherwise drop (issue #52 Stage 4): the conditional objective's
+/// gradient and Hessian, the one damping-floored Cholesky factor the log-determinant and posterior
+/// variance were both read from, and why the search stopped. A population closure over
+/// `(theta, Omega, Pi, sigma)` factors the latent Hessian exactly once per subject, so it consumes
+/// this rather than re-deriving the mode's curvature.
+///
+/// The search runs in the basis `latent = L z` in which the prior is the identity (issue #280,
+/// [`crate::prior_whitening`]), and the gradient, Hessian and factor here are in that basis:
+/// `result.mode` is `L z` for `whitened_mode = z`.
 #[derive(Debug, Clone)]
 pub struct OccasionAwareLaplaceDetailed {
     pub result: OccasionAwareLaplaceResult,
-    /// `d(conditional_nll)/d(latent)` at `result.mode`; the search's own final gradient (zero to
-    /// `tolerance` when `result.converged`, and the authoritative non-zero residual otherwise).
-    pub gradient: Vec<f64>,
-    /// `d²(conditional_nll)/d(latent)²` at `result.mode`, undamped.
-    pub hessian: Vec<Vec<f64>>,
-    /// Cholesky lower triangle of `hessian + hessian_damping·I`
+    /// The prior's block-diagonal Cholesky factor `L` at this population point.
+    pub whitening: PriorWhitening,
+    /// `z`, with `result.mode = L z`.
+    pub whitened_mode: Vec<f64>,
+    /// `d(conditional_nll)/dz` at the mode, `L^T g + z` for the observation term's latent
+    /// gradient `g`: the search's own final gradient (zero to `tolerance` when
+    /// `result.converged`, and the authoritative non-zero residual otherwise).
+    pub whitened_gradient: Vec<f64>,
+    /// `d²(conditional_nll)/dz²` at the mode, `I + L^T A L` for the observation term's latent
+    /// Hessian `A`, undamped. The latent-basis Hessian is `L^-T (.) L^-1` of it.
+    pub whitened_hessian: Vec<Vec<f64>>,
+    /// Cholesky lower triangle of `whitened_hessian + hessian_damping·I`
     /// (`mantra_model::cholesky_with_damping_floor`), the factor both `result.laplace_nll`'s
     /// log-determinant and `result.posterior_variance` were computed from.
-    pub hessian_lower: Vec<Vec<f64>>,
-    /// The damping that factorization needed; `0.0` whenever the exact Hessian was positive
-    /// definite at the mode.
+    pub whitened_hessian_lower: Vec<Vec<f64>>,
+    /// The damping that factorization needed, in the whitened basis (a multiple of the prior's
+    /// own curvature); `0.0` whenever the exact Hessian was positive definite at the mode.
     pub hessian_damping: f64,
+    /// `ln|W|` of `whitened_hessian` (damped if it was): `result.hessian_log_determinant` plus
+    /// the prior's `ln|Sigma|`. The Laplace value is `obs + 0.5 z'z + 0.5 ln|W|`; a closure that
+    /// differentiates the log-determinant term by finite differences differences this, which
+    /// does not carry `ln|Sigma|` of a re-factored covariance.
+    pub whitened_hessian_log_determinant: f64,
     pub termination: SearchTermination,
 }
 
@@ -3418,18 +3510,9 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
     let n = model.eta_dimension()
         + model.kappa_dimension() * schedule.group_count()
         + model.period_dimension() * m;
-    // A warm start begins where the remaining decrease in the conditional NLL is at or below
-    // floating-point resolution, so the plain objective-value merit backtracks every step to its
-    // floor and the search runs to its iteration cap without moving (the regime
-    // `LineSearchMerit::ObjectiveValueWithRoundoffSlack` exists for). A cold start converges
-    // before reaching that regime and keeps the plain merit, bit for bit.
-    let merit = if seed.is_some() {
-        LineSearchMerit::ObjectiveValueWithRoundoffSlack
-    } else {
-        LineSearchMerit::ObjectiveValue
-    };
+    let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
     let start = match seed {
-        Some(seed) if seed.len() == n => seed.to_vec(),
+        Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
         Some(seed) => {
             return Err(MantraError::Validation(format!(
                 "occasion-aware mode seed has dimension {} but subject {} has latent width {n}",
@@ -3437,35 +3520,38 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
                 subject.subject.0
             )))
         }
-        None => vec![0.0; n],
+        None => whitening.cold_start(),
     };
     let outcome = newton_mode_search(
-        |point| {
-            conditional_nll_occasion_aware_gradient_hessian_and_period(
-                model,
-                subject,
-                schedule,
-                period_schedule,
-                point,
-                generic_ode_solver,
-            )
+        |z| {
+            Ok(whitening.conditional_carrier(
+                z,
+                occasion_aware_observation_gradient_hessian_and_period(
+                    model,
+                    subject,
+                    schedule,
+                    period_schedule,
+                    &whitening.latent_from(&start, z),
+                    generic_ode_solver,
+                )?,
+            ))
         },
-        start,
+        start.coordinates().to_vec(),
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
-        merit,
+        MODE_SEARCH_MERIT,
         None,
+        &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    // One factorization serves both the log-determinant and the posterior variance: exactly the
-    // computation `DenseDampedCholesky::log_determinant` and
-    // `posterior_variance::dense_posterior_variance_diagonal` each performed on their own.
+    // One factorization serves both the log-determinant and the posterior variance.
     let mut hessian_damping = 0.0;
-    let hessian_lower =
+    let whitened_hessian_lower =
         mantra_model::cholesky_with_damping_floor(&outcome.carrier.hessian, &mut hessian_damping)?;
-    let logdet = crate::logdet_from_cholesky(&hessian_lower);
-    let posterior_variance =
-        crate::posterior_variance::diagonal_of_inverse_from_cholesky(&hessian_lower)?;
+    // `ln|H|` of the latent-basis Hessian `L^-T W L^-1`, from the whitened factor.
+    let whitened_hessian_log_determinant = crate::logdet_from_cholesky(&whitened_hessian_lower);
+    let logdet = whitened_hessian_log_determinant - whitening.prior_log_determinant();
+    let posterior_variance = whitening.latent_inverse_diagonal(&whitened_hessian_lower)?;
     let SubjectModeCarrier {
         conditional_nll,
         gradient,
@@ -3476,28 +3562,53 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         result: OccasionAwareLaplaceResult {
             laplace_nll: laplace_nll_from(conditional_nll, logdet, n),
             hessian_log_determinant: logdet,
-            mode: outcome.point,
+            mode: whitening.latent_from(&start, &outcome.point),
             posterior_variance,
             conditional_nll,
             iterations: outcome.iterations,
             converged: outcome.converged,
             gradient_norm: outcome.gradient_norm,
         },
-        gradient,
-        hessian,
-        hessian_lower,
+        whitening,
+        whitened_mode: outcome.point,
+        whitened_gradient: gradient,
+        whitened_hessian: hessian,
+        whitened_hessian_lower,
         hessian_damping,
+        whitened_hessian_log_determinant,
         termination: outcome.termination,
     })
 }
 
-/// `log det H_xx` of the occasion-aware latent Hessian (prior included) at a *given* latent
-/// point, with no mode search (issue #257). The factorization and damping convention are exactly
-/// those of [`evaluate_subject_occasion_aware_laplace_detailed_and_period`], so at a converged mode
-/// the two agree bit for bit. The population closure evaluates it off the mode, along the
-/// implicit-function-theorem path, to differentiate the Laplace log-determinant without the
-/// mode-solve noise a re-solved finite difference carries.
-pub fn occasion_aware_latent_hessian_logdet(
+/// The whitening of a subject's occasion-aware latent prior `Omega ⊕ (I_K ⊗ Pi) ⊕ (I_M ⊗ Rho)`
+/// at the plan's current covariances (issue #280).
+pub fn occasion_prior_whitening(
+    model: &ExecutableModelPlan,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+) -> Result<PriorWhitening> {
+    let prior = LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?;
+    PriorWhitening::new(prior.whitening_blocks(0), prior.latent_dimension())
+}
+
+/// `ln|W|` of the occasion-aware latent Hessian in the basis where the prior is the identity,
+/// `W = I + L^T A L`, at a *given* latent point, with no mode search (issue #257). The
+/// factorization and damping convention are exactly those of
+/// [`evaluate_subject_occasion_aware_laplace_detailed_and_period`], so at a converged mode it is
+/// that evaluation's `whitened_hessian_log_determinant` bit for bit. The population closure
+/// evaluates it off the mode, along the implicit-function-theorem path, to differentiate the
+/// Laplace log-determinant without the mode-solve noise a re-solved finite difference carries.
+///
+/// `ln|H| = ln|W| - ln|Sigma|` for the latent-basis Hessian `H`. The difference is taken of
+/// `ln|W|`: the covariance of a perturbed plan is a matrix that is factored again, and once it is
+/// nearly singular its recovered `ln|Sigma|` is good to `eps |Sigma| / lambda_min` only, which a
+/// finite difference then divides by its step (issue #280). `ln|Sigma|`'s own derivative is
+/// known in closed form.
+pub fn occasion_aware_whitened_hessian_logdet(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -3505,7 +3616,8 @@ pub fn occasion_aware_latent_hessian_logdet(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    let carrier = conditional_nll_occasion_aware_gradient_hessian_and_period(
+    let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
+    let observation = occasion_aware_observation_gradient_hessian_and_period(
         model,
         subject,
         schedule,
@@ -3513,8 +3625,12 @@ pub fn occasion_aware_latent_hessian_logdet(
         latent,
         generic_ode_solver,
     )?;
+    let mut whitened = whitening.curvature(&observation.hessian);
+    for (i, row) in whitened.iter_mut().enumerate() {
+        row[i] += 1.0;
+    }
     let mut damping = 0.0;
-    let lower = mantra_model::cholesky_with_damping_floor(&carrier.hessian, &mut damping)?;
+    let lower = mantra_model::cholesky_with_damping_floor(&whitened, &mut damping)?;
     Ok(crate::logdet_from_cholesky(&lower))
 }
 
@@ -3530,6 +3646,14 @@ pub(crate) fn laplace_nll_from(conditional_nll: f64, logdet: f64, n: usize) -> f
 pub(crate) trait ModeLinearAlgebra {
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>>;
     fn log_determinant(&self, hessian: &[Vec<f64>]) -> Result<f64>;
+    /// `v' H^-1 v` for each of `vectors`, from one factorization of `hessian` (the one
+    /// `log_determinant` reads): what a posterior variance in another basis is made of
+    /// ([`PriorWhitening::latent_variances`]).
+    fn inverse_quadratic_forms(
+        &self,
+        hessian: &[Vec<f64>],
+        vectors: &[Vec<f64>],
+    ) -> Result<Vec<f64>>;
 }
 
 /// Dense Cholesky with `mantra_model::cholesky_with_damping_floor`'s fallback for a
@@ -3547,6 +3671,22 @@ impl ModeLinearAlgebra for DenseDampedCholesky {
         let mut damping = 0.0;
         let lower = mantra_model::cholesky_with_damping_floor(hessian, &mut damping)?;
         Ok(crate::logdet_from_cholesky(&lower))
+    }
+
+    fn inverse_quadratic_forms(
+        &self,
+        hessian: &[Vec<f64>],
+        vectors: &[Vec<f64>],
+    ) -> Result<Vec<f64>> {
+        let mut damping = 0.0;
+        let lower = mantra_model::cholesky_with_damping_floor(hessian, &mut damping)?;
+        vectors
+            .iter()
+            .map(|vector| {
+                let solved = crate::solve_cholesky(&lower, vector)?;
+                Ok(vector.iter().zip(&solved).map(|(a, b)| a * b).sum())
+            })
+            .collect()
     }
 }
 
@@ -3677,7 +3817,8 @@ pub(crate) enum LineSearchMerit {
     /// valid merit function for its direction.
     GradientNorm,
     /// The conditional NLL, but also accepting a step that raises it by no more than rounding
-    /// noise (`1e-12 · max(1, |NLL|)`) while lowering the gradient norm: for tight inner solves
+    /// noise (`crate::conditional_objective_roundoff_slack`, `1e-12 · max(1, |NLL|)`) while
+    /// lowering the gradient norm: for tight inner solves
     /// (`linearized_kappa`'s kappa mode) and screened full-width searches (`shrink_to_prior_mean`, the
     /// composed fallback) whose tolerance sits where an exact decrease is no longer representable in
     /// the objective. With the plain merit a K = 181 screened search spent ~60 full-width evaluations
@@ -3695,6 +3836,27 @@ pub(crate) enum LineSearchMerit {
     GradientNormOrObjectiveValue,
 }
 
+/// The Euclidean norm: [`newton_mode_search`]'s gradient norm for a search in the latent
+/// coordinates themselves. Every production search runs in a whitened basis; the tests of the
+/// search itself do not.
+#[cfg(test)]
+pub(crate) fn euclidean_norm(vector: &[f64]) -> f64 {
+    vector.iter().map(|g| g * g).sum::<f64>().sqrt()
+}
+
+/// The merit of a search for the mode of an exact conditional objective (`joint_laplace` and the
+/// group searches), cold or warm started.
+///
+/// Near the mode the decrease a Newton step still has to make is below the objective's rounding
+/// resolution, and the plain [`LineSearchMerit::ObjectiveValue`] then accepts or refuses the step
+/// by rounding luck: a refused step is backtracked to its floor, and the search runs to its
+/// iteration budget one `1e-8` fraction of a step at a time. A warm start begins in that regime.
+/// A cold start reaches it whenever its tolerance is tighter than the gradient at which the
+/// decrease stops being resolvable (issue #280: at `1e-9`, subjects of a three-subject fixture
+/// used all 200 iterations at points whose next step met the tolerance).
+pub(crate) const MODE_SEARCH_MERIT: LineSearchMerit =
+    LineSearchMerit::ObjectiveValueWithRoundoffSlack;
+
 /// How close, relative to magnitude, both the gradient norm and the NLL of a candidate must be to an
 /// accepted point's for [`LineSearchMerit::GradientNormOrObjectiveValue`] to treat it as a revisit.
 const REVISIT_RELATIVE_TOLERANCE: f64 = 1e-6;
@@ -3703,6 +3865,14 @@ const REVISIT_RELATIVE_TOLERANCE: f64 = 1e-6;
 /// is parameterized by (issue #52 Stage 2): `joint_laplace` searches the full `[eta; kappa]`
 /// vector, `shrink_to_prior_mean` only its identified coordinates, and `linearized_kappa` only
 /// eta. `evaluate` returns the objective, gradient, and curvature *in those same coordinates*.
+///
+/// `gradient_norm` is the norm the search stops on, the gradient-norm merits compare and the
+/// outcome reports. A search in the basis where the prior is the identity (issue #280) passes the
+/// norm of its gradient mapped back to the latent vector
+/// ([`PriorWhitening::latent_gradient_norm`]), so that the tolerance means what it meant before
+/// the search moved basis; a search in the latent coordinates themselves passes
+/// [`euclidean_norm`].
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn newton_mode_search<F>(
     evaluate: F,
     start: Vec<f64>,
@@ -3711,6 +3881,7 @@ pub(crate) fn newton_mode_search<F>(
     linear_algebra: &dyn ModeLinearAlgebra,
     merit: LineSearchMerit,
     trust_region: Option<&TrustRegion<'_>>,
+    gradient_norm_of: &dyn Fn(&[f64]) -> f64,
 ) -> Result<NewtonModeOutcome>
 where
     F: Fn(&[f64]) -> Result<SubjectModeCarrier>,
@@ -3720,8 +3891,7 @@ where
     let mut iterations = 0;
     let mut termination = SearchTermination::IterationLimit;
     let mut gradient_norm = 0.0;
-    let norm_of =
-        |carrier: &SubjectModeCarrier| carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+    let norm_of = |carrier: &SubjectModeCarrier| gradient_norm_of(&carrier.gradient);
     // Every accepted (gradient norm, NLL) pair, so the either-or merit can refuse a revisit.
     let mut accepted = vec![(norm_of(&carrier), carrier.conditional_nll)];
     // The trust region starts at one prior standard deviation and doubles after every step taken in
@@ -3729,7 +3899,7 @@ where
     let mut trust_region_radius = 1.0_f64;
     'iterations: for iteration in 0..max_iterations {
         iterations = iteration + 1;
-        gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+        gradient_norm = norm_of(&carrier);
         if gradient_norm <= tolerance {
             termination = SearchTermination::Converged;
             break;
@@ -3763,7 +3933,8 @@ where
             LineSearchMerit::ObjectiveValueWithRoundoffSlack => {
                 candidate.conditional_nll <= start.conditional_nll
                     || (candidate.conditional_nll
-                        <= start.conditional_nll + 1e-12 * start.conditional_nll.abs().max(1.0)
+                        <= start.conditional_nll
+                            + crate::conditional_objective_roundoff_slack(start.conditional_nll)
                         && norm_of(candidate) < norm_of(start))
             }
         };
@@ -4011,6 +4182,7 @@ mod tests {
             &DenseDampedCholesky,
             LineSearchMerit::ObjectiveValue,
             None,
+            &euclidean_norm,
         )
         .expect("the search must not propagate the error");
         assert_eq!(outcome.termination, SearchTermination::StepNotEvaluable);
@@ -5556,6 +5728,7 @@ mod tests {
                 &DenseDampedCholesky,
                 merit,
                 None,
+                &euclidean_norm,
             )
             .unwrap()
         };
@@ -5606,6 +5779,7 @@ mod tests {
                 &DenseDampedCholesky,
                 merit,
                 None,
+                &euclidean_norm,
             )
             .unwrap();
             (outcome, evaluations.get())
@@ -6192,7 +6366,9 @@ mod tests {
     }
 
     /// The detailed evaluation reads the log-determinant and the posterior variance from one
-    /// factorization; both must be bitwise what the two separate factorizations produced before.
+    /// factorization, of the Hessian in the basis where the prior is the identity (issue #280).
+    /// Both must be those of the latent-basis Hessian at the reported mode, and the retained
+    /// gradient and Hessian that carrier's, mapped with the prior's factor.
     #[test]
     fn detailed_evaluation_reads_logdet_and_posterior_variance_from_one_factorization() {
         let subject = stage4_iv_subject();
@@ -6208,37 +6384,20 @@ mod tests {
         assert_eq!(detailed.termination, SearchTermination::Converged);
         assert_eq!(detailed.hessian_damping, 0.0);
         let n = detailed.result.mode.len();
-        let logdet = DenseDampedCholesky
-            .log_determinant(&detailed.hessian)
+        let whitened_logdet = DenseDampedCholesky
+            .log_determinant(&detailed.whitened_hessian)
             .unwrap();
+        let logdet = whitened_logdet - detailed.whitening.prior_log_determinant();
         assert_eq!(
             detailed.result.laplace_nll.to_bits(),
             laplace_nll_from(detailed.result.conditional_nll, logdet, n).to_bits()
         );
         // The reported log-determinant is the one inside `laplace_nll`, and equals an independent
-        // textbook Cholesky of the same Hessian (issue #243).
+        // textbook Cholesky of the latent-basis Hessian at the mode (issue #243).
         assert_eq!(
             detailed.result.hessian_log_determinant.to_bits(),
             logdet.to_bits()
         );
-        let mut lower = vec![vec![0.0_f64; n]; n];
-        for i in 0..n {
-            for j in 0..=i {
-                let dot: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
-                lower[i][j] = if i == j {
-                    (detailed.hessian[i][i] - dot).sqrt()
-                } else {
-                    (detailed.hessian[i][j] - dot) / lower[j][j]
-                };
-            }
-        }
-        let by_hand: f64 = 2.0 * (0..n).map(|i| lower[i][i].ln()).sum::<f64>();
-        assert!((detailed.result.hessian_log_determinant - by_hand).abs() < 1e-10);
-        let variance =
-            crate::posterior_variance::dense_posterior_variance_diagonal(&detailed.hessian)
-                .unwrap();
-        assert_eq!(detailed.result.posterior_variance, variance);
-        // The retained gradient is the search's final gradient, at the mode.
         let at_mode = conditional_nll_occasion_aware_gradient_hessian(
             &plan,
             &subject,
@@ -6247,9 +6406,46 @@ mod tests {
             solver,
         )
         .unwrap();
-        assert_eq!(detailed.gradient, at_mode.gradient);
-        assert_eq!(detailed.hessian, at_mode.hessian);
-        assert!(detailed.gradient.iter().all(|g| g.abs() <= 1e-8));
+        let mut lower = vec![vec![0.0_f64; n]; n];
+        for i in 0..n {
+            for j in 0..=i {
+                let dot: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
+                lower[i][j] = if i == j {
+                    (at_mode.hessian[i][i] - dot).sqrt()
+                } else {
+                    (at_mode.hessian[i][j] - dot) / lower[j][j]
+                };
+            }
+        }
+        let by_hand: f64 = 2.0 * (0..n).map(|i| lower[i][i].ln()).sum::<f64>();
+        assert!((detailed.result.hessian_log_determinant - by_hand).abs() < 1e-10);
+        let variance =
+            crate::posterior_variance::dense_posterior_variance_diagonal(&at_mode.hessian).unwrap();
+        for (got, want) in detailed.result.posterior_variance.iter().zip(&variance) {
+            assert!(
+                (got - want).abs() < 1e-12 * want.abs().max(1.0),
+                "{got} vs {want}"
+            );
+        }
+        // The retained gradient is the search's final gradient, at the mode.
+        let whitened_gradient = detailed.whitening.covector(&at_mode.gradient);
+        for (got, want) in detailed.whitened_gradient.iter().zip(&whitened_gradient) {
+            assert!((got - want).abs() < 1e-10, "{got} vs {want}");
+        }
+        let whitened_hessian = detailed.whitening.curvature(&at_mode.hessian);
+        for (got_row, want_row) in detailed.whitened_hessian.iter().zip(&whitened_hessian) {
+            for (got, want) in got_row.iter().zip(want_row) {
+                assert!(
+                    (got - want).abs() < 1e-9 * want.abs().max(1.0),
+                    "{got} vs {want}"
+                );
+            }
+        }
+        assert!(detailed.whitened_gradient.iter().all(|g| g.abs() <= 1e-8));
+        assert_eq!(
+            detailed.whitening.latent(&detailed.whitened_mode),
+            detailed.result.mode
+        );
         // The plain entry point is the detailed one's `result`, bit for bit.
         let plain =
             evaluate_subject_occasion_aware_laplace(&plan, &subject, &schedule, 1e-8, 100, solver)
@@ -7296,7 +7492,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
         .unwrap();
         assert!(detailed.result.converged, "{:?}", detailed.termination);
         assert_eq!(detailed.result.mode.len(), 7);
-        for g in &detailed.gradient {
+        for g in &detailed.whitened_gradient {
             assert!(g.abs() < 1e-6, "{g}");
         }
     }

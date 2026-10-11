@@ -11,7 +11,9 @@
 //!
 //! The golden file was generated from the code *before* issue #99's loop changes. Regenerate only
 //! for an intended numerical change: `MANTRA_UPDATE_GOLDEN=1 cargo test -p mantra-engine --test
-//! occasion_dose_paths_golden`.
+//! occasion_dose_paths_golden`. The eight `block_elimination_*` entries, which record a whole
+//! mode search and not a loop's own output, were regenerated when that search moved to the basis
+//! where the prior is the identity (issue #280); every loop entry is still the pre-#99 record.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

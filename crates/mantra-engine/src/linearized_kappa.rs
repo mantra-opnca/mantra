@@ -38,10 +38,12 @@ use mantra_types::{MantraError, Result};
 
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
-    conditional_nll_occasion_aware_gradient_hessian, laplace_nll_from, newton_mode_search,
+    laplace_nll_from, newton_mode_search, occasion_aware_observation_gradient_hessian_and_period,
     occasion_aware_second_order_pass, DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra,
 };
 use crate::occasions::SubjectOccasionSchedule;
+use crate::prior_whitened_curvature::PriorBlock;
+use crate::prior_whitening::PriorWhitening;
 use crate::{logdet_from_cholesky, solve_cholesky, PredictionRecordState, SubjectModeCarrier};
 
 /// Where predictions are linearized in kappa.
@@ -139,8 +141,37 @@ struct LinearizedMarginal {
     kappa_posterior_mean: Vec<f64>,
 }
 
-#[allow(clippy::needless_range_loop)]
+/// The outer objective at one eta: the linearized Gaussian marginal of the observations plus
+/// eta's own `N(0, Omega)` prior, in the eta basis. The search takes
+/// [`linearized_marginal_observation_term`] and adds the prior in the basis where it is the
+/// identity (issue #280).
+#[cfg(test)]
 fn linearized_marginal(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    eta: &[f64],
+    kappa_reference: &[f64],
+    kappa_sensitivity: Option<&[Vec<f64>]>,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<LinearizedMarginal> {
+    let mut marginal = linearized_marginal_observation_term(
+        model,
+        subject,
+        schedule,
+        eta,
+        kappa_reference,
+        kappa_sensitivity,
+        generic_ode_solver,
+    )?;
+    LatentPrior::new(model, 0, 0)?.add_to_carrier(eta, &mut marginal.carrier)?;
+    Ok(marginal)
+}
+
+/// [`linearized_marginal`] without eta's prior: the linearized marginal of the observations
+/// alone, with its eta gradient and expected-information curvature.
+#[allow(clippy::needless_range_loop)]
+fn linearized_marginal_observation_term(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -267,16 +298,13 @@ observation",
         row[i] += variance[i];
     }
 
-    let prior = LatentPrior::new(model, 0, 0)?;
-    let prior_nll = prior.nll(eta)?;
-    let mut gradient = prior.gradient(eta)?;
+    let mut gradient = vec![0.0; q];
     let mut hessian = vec![vec![0.0; q]; q];
-    prior.hessian_add_into(&mut hessian)?;
 
     if n_obs == 0 {
         return Ok(LinearizedMarginal {
             carrier: SubjectModeCarrier {
-                conditional_nll: prior_nll,
+                conditional_nll: 0.0,
                 gradient,
                 hessian,
                 predictions,
@@ -351,7 +379,7 @@ observation",
 
     Ok(LinearizedMarginal {
         carrier: SubjectModeCarrier {
-            conditional_nll: data_nll + prior_nll,
+            conditional_nll: data_nll,
             gradient,
             hessian,
             predictions,
@@ -383,55 +411,82 @@ fn kappa_mode_at_fixed_eta(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<KappaModeAtEta> {
     let q = eta.len();
-    let full_at = |kappa: &[f64]| {
+    let m = kappa_start.len();
+    // The observation term over the full latent vector; kappa's own prior `I_K (x) Pi` is added
+    // in the basis where it is the identity (issue #280). Eta is held, so its prior is a
+    // constant of this search.
+    let observation_at = |kappa: &[f64]| {
         let latent: Vec<f64> = eta.iter().chain(kappa).copied().collect();
-        conditional_nll_occasion_aware_gradient_hessian(
+        occasion_aware_observation_gradient_hessian_and_period(
             model,
             subject,
             schedule,
+            None,
             &latent,
             generic_ode_solver,
         )
     };
-    let outcome = newton_mode_search(
-        |kappa| {
-            let full = full_at(kappa)?;
-            Ok(SubjectModeCarrier {
-                conditional_nll: full.conditional_nll,
-                gradient: full.gradient[q..].to_vec(),
-                hessian: full.hessian[q..]
-                    .iter()
-                    .map(|row| row[q..].to_vec())
-                    .collect(),
-                predictions: full.predictions,
+    let kappa_block = |full: SubjectModeCarrier| SubjectModeCarrier {
+        conditional_nll: full.conditional_nll,
+        gradient: full.gradient[q..].to_vec(),
+        hessian: full.hessian[q..]
+            .iter()
+            .map(|row| row[q..].to_vec())
+            .collect(),
+        predictions: full.predictions,
+    };
+    let whitening = PriorWhitening::new(
+        LatentPrior::new(model, schedule.group_count(), 0)?
+            .whitening_blocks(0)
+            .into_iter()
+            .filter(|block| block.offset >= q)
+            .map(|block| PriorBlock {
+                offset: block.offset - q,
+                covariance_lower: block.covariance_lower,
             })
+            .collect(),
+        m,
+    )?;
+    let start = whitening.warm_start(&kappa_start)?;
+    let outcome = newton_mode_search(
+        |w| {
+            let kappa = whitening.latent_from(&start, w);
+            Ok(whitening.conditional_carrier(w, kappa_block(observation_at(&kappa)?)))
         },
-        kappa_start,
+        start.coordinates().to_vec(),
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
         LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         None,
+        &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let full = full_at(&outcome.point)?;
-    let m = outcome.point.len();
-    let h_kk: Vec<Vec<f64>> = full.hessian[q..]
-        .iter()
-        .map(|row| row[q..].to_vec())
-        .collect();
+    let kappa_hat = whitening.latent_from(&start, &outcome.point);
+    let full = observation_at(&kappa_hat)?;
+    // `dκ̂/dη = −H_κκ⁻¹ H_κη`, with `H_κκ⁻¹ = L W⁻¹ Lᵀ` from the whitened kappa block; the prior
+    // has no kappa-eta block.
+    let mut whitened = whitening.curvature(
+        &full.hessian[q..]
+            .iter()
+            .map(|row| row[q..].to_vec())
+            .collect::<Vec<_>>(),
+    );
+    for (i, row) in whitened.iter_mut().enumerate() {
+        row[i] += 1.0;
+    }
     let mut damping = 0.0;
-    let lower = mantra_model::cholesky_with_damping_floor(&h_kk, &mut damping)?;
+    let lower = mantra_model::cholesky_with_damping_floor(&whitened, &mut damping)?;
     let columns: Vec<Vec<f64>> = (0..q)
         .map(|j| {
             let rhs: Vec<f64> = (0..m).map(|a| -full.hessian[q + a][j]).collect();
-            solve_cholesky(&lower, &rhs)
+            whitening.latent_solve(&lower, &whitening.covector(&rhs))
         })
         .collect::<Result<_>>()?;
     let sensitivity = (0..m)
         .map(|a| (0..q).map(|j| columns[j][a]).collect())
         .collect();
     Ok(KappaModeAtEta {
-        kappa_hat: outcome.point,
+        kappa_hat,
         sensitivity,
         iterations: outcome.iterations,
         converged: outcome.converged,
@@ -480,7 +535,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
     let evaluate_outer = |eta: &[f64]| -> Result<OuterEvaluation> {
         match linearization {
             LinearizationPoint::Zero => Ok(OuterEvaluation {
-                marginal: linearized_marginal(
+                marginal: linearized_marginal_observation_term(
                     model,
                     subject,
                     schedule,
@@ -513,7 +568,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
                 }
                 *warm_start.borrow_mut() = kappa_hat.clone();
                 Ok(OuterEvaluation {
-                    marginal: linearized_marginal(
+                    marginal: linearized_marginal_observation_term(
                         model,
                         subject,
                         schedule,
@@ -527,24 +582,32 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
             }
         }
     };
+    // The outer search runs in the basis where eta's prior is the identity (issue #280).
+    let whitening = PriorWhitening::new(LatentPrior::new(model, 0, 0)?.whitening_blocks(0), q)?;
     let outcome = newton_mode_search(
-        |eta| evaluate_outer(eta).map(|evaluation| evaluation.marginal.carrier),
+        |z| {
+            Ok(whitening
+                .conditional_carrier(z, evaluate_outer(&whitening.latent(z))?.marginal.carrier))
+        },
         vec![0.0; q],
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
         LineSearchMerit::ObjectiveValue,
         None,
+        &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
+    let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?
+        - whitening.prior_log_determinant();
     // Re-evaluate at the accepted mode: the last evaluation may have been a rejected trial.
     inner_converged.set(true);
-    let at_mode = evaluate_outer(&outcome.point)?;
+    let eta_mode = whitening.latent(&outcome.point);
+    let at_mode = evaluate_outer(&eta_mode)?;
     Ok(LinearizedKappaResult {
         linearization,
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, q),
         conditional_nll: outcome.carrier.conditional_nll,
-        eta_mode: outcome.point,
+        eta_mode,
         kappa_reference: at_mode.kappa_reference,
         kappa_posterior_mean: at_mode.marginal.kappa_posterior_mean,
         iterations: outcome.iterations,

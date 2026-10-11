@@ -39,22 +39,20 @@
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::occasion_execution::{
     conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse,
-    conditional_nll_occasion_aware_joint_gradient_hessian_and_period,
     evaluate_subject_occasion_aware_laplace_detailed_and_period,
-    occasion_aware_latent_hessian_logdet, OccasionAwareLaplaceDetailed,
+    occasion_aware_joint_observation_term_and_period, occasion_aware_whitened_hessian_logdet,
 };
 use mantra_engine::occasion_population::OccasionSubjectModeCache;
 use mantra_engine::occasions::{
     build_subject_schedules_with_period, SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
-use mantra_engine::{
-    eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, solve_cholesky,
-};
+use mantra_engine::{eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian};
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
+use crate::latent_elimination::{eliminate_latent, LatentPriorChart};
 use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
 use crate::population_conditional_nll_closure::{
     theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
@@ -248,12 +246,6 @@ pub fn occasion_model_at_theta(
     Ok(candidate)
 }
 
-fn logdet_of(detailed: &OccasionAwareLaplaceDetailed) -> f64 {
-    let n = detailed.result.mode.len() as f64;
-    2.0 * (detailed.result.laplace_nll - detailed.result.conditional_nll)
-        + n * (2.0 * std::f64::consts::PI).ln()
-}
-
 /// Adds one SPD prior block's chart-chained gradient, latent cross block, and Hessian for the
 /// term `0.5 xᵀ Σ⁻¹ x + 0.5 log det Σ` — `x` occupying latent `slots` — into the theta block
 /// starting at `offset`. Exactly the `Omega` chain rule of
@@ -381,11 +373,11 @@ fn subject_occasion_laplace_closure_sharing(
     // already rejects any held model before reaching this function; this guard is defense in depth
     // for any other caller.
     model.reject_any_held("subject_occasion_laplace_closure")?;
-    let block = model.occasion_block.as_ref().ok_or_else(|| {
-        MantraError::Validation(
+    if model.occasion_block.is_none() {
+        return Err(MantraError::Validation(
             "subject_occasion_laplace_closure needs an occasion-level block".into(),
-        )
-    })?;
+        ));
+    }
     let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
         model,
         subject,
@@ -400,19 +392,20 @@ fn subject_occasion_laplace_closure_sharing(
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     let q = model.eta_dimension();
-    let r = model.kappa_dimension();
-    let u = model.period_dimension();
     let k = schedule.group_count();
     let period_group_count = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
-    let period_base = q + r * k;
     let n_x = mode.len();
     let m = omega_precomputed.m;
     let m_pi = pi_precomputed.m;
     let m_rho = rho_precomputed.map_or(0, |precomputed| precomputed.m);
     let theta_dim = p + s + m + m_pi + m_rho;
 
-    let (_, joint_gradient, joint_hessian) =
-        conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+    // The latent vector is eliminated in the basis where its prior is the identity (issue #280,
+    // `latent_elimination`): the observation term's joint derivative at the mode, the prior's
+    // blocks in the order the engine whitened the latent vector by, and the whitened mode the
+    // search itself ended at.
+    let (_, observation_gradient, observation_hessian) =
+        occasion_aware_joint_observation_term_and_period(
             model,
             subject,
             schedule,
@@ -420,103 +413,48 @@ fn subject_occasion_laplace_closure_sharing(
             &mode,
             policy.generic_ode_solver,
         )?;
-
-    let mut gradient = vec![0.0; theta_dim];
-    let mut hessian = zero_matrix(theta_dim);
-    let mut cross = vec![vec![0.0; n_x]; theta_dim];
-    for i in 0..(p + s) {
-        gradient[i] = joint_gradient[i];
-        for j in 0..(p + s) {
-            hessian[i][j] = joint_hessian[i][j];
-        }
-        for kx in 0..n_x {
-            cross[i][kx] = joint_hessian[i][p + s + kx];
-        }
+    let whitening = &detailed.whitening;
+    let mut charts = Vec::with_capacity(1 + k + period_group_count);
+    if q > 0 {
+        charts.push(LatentPriorChart {
+            precomputed: omega_precomputed,
+            theta_offset: p + s,
+        });
     }
-    let eta_slots: Vec<usize> = (0..q).collect();
-    add_spd_prior_block(
-        &mode[..q],
-        &model.omega,
-        omega_precomputed,
-        p + s,
-        &eta_slots,
-        &mut gradient,
-        &mut cross,
-        &mut hessian,
-    )?;
-    for group in 0..k {
-        let start = q + group * r;
-        let slots: Vec<usize> = (start..start + r).collect();
-        add_spd_prior_block(
-            &mode[start..start + r],
-            &block.pi,
-            pi_precomputed,
-            p + s + m,
-            &slots,
-            &mut gradient,
-            &mut cross,
-            &mut hessian,
-        )?;
-    }
-    if let Some(rho_precomputed) = rho_precomputed {
-        let period_block = model.period_block.as_ref().ok_or_else(|| {
+    charts.extend((0..k).map(|_| LatentPriorChart {
+        precomputed: pi_precomputed,
+        theta_offset: p + s + m,
+    }));
+    if period_group_count > 0 {
+        let rho_precomputed = rho_precomputed.ok_or_else(|| {
             MantraError::Validation(
-                "subject_occasion_laplace_closure was given rho_precomputed but the model has no \
-period-level block"
-                    .into(),
+                "subject_occasion_laplace_closure has period groups but no rho_precomputed".into(),
             )
         })?;
-        for group in 0..period_group_count {
-            let start = period_base + group * u;
-            let slots: Vec<usize> = (start..start + u).collect();
-            add_spd_prior_block(
-                &mode[start..start + u],
-                &period_block.rho,
-                rho_precomputed,
-                p + s + m + m_pi,
-                &slots,
-                &mut gradient,
-                &mut cross,
-                &mut hessian,
-            )?;
-        }
+        charts.extend((0..period_group_count).map(|_| LatentPriorChart {
+            precomputed: rho_precomputed,
+            theta_offset: p + s + m + m_pi,
+        }));
     }
+    let elimination = eliminate_latent(
+        p + s,
+        theta_dim,
+        &observation_gradient,
+        &observation_hessian,
+        whitening,
+        &detailed.whitened_mode,
+        &charts,
+    )?;
+    let latent_theta_sensitivity = &elimination.latent_theta_sensitivity;
+    let latent_gradient_norm = whitening.latent_gradient_norm(&detailed.whitened_gradient);
+    let inexact_inner_correction =
+        elimination.inexact_inner_correction(&detailed.whitened_gradient)?;
 
-    let latent_hessian: Vec<Vec<f64>> = (0..n_x)
-        .map(|i| joint_hessian[p + s + i][p + s..p + s + n_x].to_vec())
-        .collect();
-    let mut latent_hessian_damping = 0.0_f64;
-    let latent_lower = cholesky_with_damping_floor(&latent_hessian, &mut latent_hessian_damping)?;
-    let mut latent_theta_sensitivity = vec![vec![0.0; theta_dim]; n_x];
-    for c in 0..theta_dim {
-        let solved = solve_cholesky(&latent_lower, &cross[c])?;
-        for (kx, value) in solved.into_iter().enumerate() {
-            latent_theta_sensitivity[kx][c] = -value;
-        }
-    }
-    let latent_gradient_norm = detailed.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
-    let h_inv_g = solve_cholesky(&latent_lower, &detailed.gradient)?;
-    let inexact_inner_correction: Vec<f64> = (0..theta_dim)
-        .map(|c| -(0..n_x).map(|kx| cross[c][kx] * h_inv_g[kx]).sum::<f64>())
-        .collect();
-    let mut total_hessian = zero_matrix(theta_dim);
-    for c in 0..theta_dim {
-        for e in 0..theta_dim {
-            let mut value = hessian[c][e];
-            for kx in 0..n_x {
-                value += cross[c][kx] * latent_theta_sensitivity[kx][e];
-            }
-            total_hessian[c][e] = value;
-        }
-    }
-    for c in 0..theta_dim {
-        for e in (c + 1)..theta_dim {
-            let averaged = 0.5 * (total_hessian[c][e] + total_hessian[e][c]);
-            total_hessian[c][e] = averaged;
-            total_hessian[e][c] = averaged;
-        }
-    }
-
+    // The finite differences below are of `0.5 ln|W|`, the log-determinant of the latent Hessian
+    // in the basis where the prior is the identity; `0.5 ln|H| = 0.5 ln|W| - 0.5 ln|Sigma|`, and
+    // the prior's part is subtracted in closed form afterwards (`LatentElimination::
+    // half_prior_logdet_gradient`).
+    //
     // The log-determinant at a perturbed plan with the mode re-solved there, warm-started from
     // the base mode.
     let resolved_logdet = |perturbed: &ExecutableModelPlan| -> Result<f64> {
@@ -530,9 +468,9 @@ period-level block"
             policy.generic_ode_solver,
             Some(&mode),
         )?;
-        Ok(logdet_of(&detailed))
+        Ok(detailed.whitened_hessian_log_determinant)
     };
-    let logdet_gradient = match settings.logdet_gradient {
+    let mut logdet_gradient = match settings.logdet_gradient {
         LogdetGradientCandidate::Excluded => vec![0.0; theta_dim],
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
             let mut logdet_gradient = vec![0.0; theta_dim];
@@ -558,7 +496,7 @@ period-level block"
                     let latent: Vec<f64> = (0..n_x)
                         .map(|kx| mode[kx] + sign * step * latent_theta_sensitivity[kx][c])
                         .collect();
-                    occasion_aware_latent_hessian_logdet(
+                    occasion_aware_whitened_hessian_logdet(
                         perturbed,
                         subject,
                         schedule,
@@ -588,15 +526,9 @@ period-level block"
                     &fixed_residual_direction,
                     &latent_direction,
                 )?;
-                // 0.5 * d(logdet H_xx)/d(theta_c) = 0.5 * tr(H_xx^-1 * D_w[H_xx]); D_w[H_xx] is
-                // symmetric (H_xx is, at every theta), so summing solve_cholesky(L, D_w[H_xx][kx])[kx]
-                // over kx computes the trace without forming H_xx^-1 explicitly.
-                let mut trace = 0.0;
-                for (kx, row) in d_w.iter().enumerate() {
-                    let solved = solve_cholesky(&latent_lower, row)?;
-                    trace += solved[kx];
-                }
-                logdet_gradient[c] = 0.5 * trace;
+                // 0.5 * d(logdet H_xx)/d(theta_c) = 0.5 * tr(H_xx^-1 * D_w[H_xx]), taken in the
+                // whitened basis the latent Hessian is factored in.
+                logdet_gradient[c] = 0.5 * elimination.inverse_trace(whitening, &d_w)?;
             }
             // Omega/Pi coordinates: the data term doesn't depend on Omega/Pi at all, so the fast
             // contraction (a data-term-only primitive) has nothing to contribute here; these
@@ -614,6 +546,9 @@ period-level block"
             logdet_gradient
         }
     };
+    if settings.logdet_gradient != LogdetGradientCandidate::Excluded {
+        elimination.half_logdet_gradient(&mut logdet_gradient);
+    }
 
     Ok(SubjectOccasionLaplaceClosure {
         subject: subject.subject.clone(),
@@ -621,13 +556,13 @@ period-level block"
         group_count: k,
         conditional_nll: detailed.result.conditional_nll,
         laplace_nll: detailed.result.laplace_nll,
-        conditional_gradient: gradient,
-        conditional_hessian: total_hessian,
+        conditional_gradient: elimination.gradient,
+        conditional_hessian: elimination.hessian,
         logdet_gradient,
-        latent_theta_sensitivity,
+        latent_theta_sensitivity: elimination.latent_theta_sensitivity,
         latent_gradient_norm,
         inexact_inner_correction,
-        latent_hessian_damping,
+        latent_hessian_damping: elimination.damping,
         converged: detailed.result.converged,
         iterations: detailed.result.iterations,
     })
@@ -1035,6 +970,72 @@ mod tests {
         .unwrap()
         .objective
         .unwrap()
+    }
+
+    /// Issue #280: the Laplace objective and its gradient as a prior covariance goes singular
+    /// along a direction that is not a coordinate axis. The last Cholesky pivot of Omega, then of
+    /// Pi, is taken from `1e-1` down to `1e-6`; at each, every subject's mode search converges and
+    /// the closure's gradient is a central difference of the objective.
+    ///
+    /// With the mode search in the latent basis this failed twice over. From an Omega pivot of
+    /// `1e-4` on, the gradient could not be resolved below the search tolerance and the damping a
+    /// non-convex start needed was the size of `Omega^-1`'s entries, so the objective was off by
+    /// nats (the difference below was 5.6 where it is 1e-7). And at this tolerance a cold search
+    /// could run out its iteration budget at any Omega, the first row included: its merit refused
+    /// a last step whose decrease the objective cannot resolve (`MODE_SEARCH_MERIT`).
+    #[test]
+    fn objective_and_gradient_agree_as_a_prior_covariance_goes_singular() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let base_theta = occasion_theta_coordinates(&model).unwrap();
+        let names = theta_parameter_names(&model);
+        let last = |prefix: &str| {
+            names
+                .iter()
+                .rposition(|name| name.starts_with(prefix))
+                .unwrap()
+        };
+        let step = 1e-4;
+        for coordinate in [last("omega_log_cholesky"), last("pi_log_cholesky")] {
+            for exponent in 1..=6 {
+                let pivot = 10f64.powi(-exponent);
+                let mut theta = base_theta.clone();
+                theta[coordinate] = pivot.ln();
+                let closure = population_occasion_laplace_nll_closure(
+                    &occasion_model_at_theta(&model, &theta).unwrap(),
+                    &population,
+                    &policy,
+                    &OccasionClosureSettings::default(),
+                    None,
+                )
+                .unwrap();
+                assert!(
+                    closure.unconverged_subjects.is_empty() && closure.damped_subjects.is_empty(),
+                    "{} at {pivot:e}: unconverged {:?}, damped {:?}",
+                    names[coordinate],
+                    closure.unconverged_subjects,
+                    closure.damped_subjects
+                );
+                for c in 0..theta.len() {
+                    let objective_at = |shift: f64| {
+                        let mut point = theta.clone();
+                        point[c] += shift;
+                        population_objective(
+                            &occasion_model_at_theta(&model, &point).unwrap(),
+                            &population,
+                        )
+                    };
+                    let fd = (objective_at(step) - objective_at(-step)) / (2.0 * step);
+                    let exact = closure.gradient.gradient.values[c];
+                    assert!(
+                        (exact - fd).abs() < 2e-5 * exact.abs().max(1.0),
+                        "{} at {pivot:e}: gradient[{}] {exact} vs fd {fd}",
+                        names[coordinate],
+                        names[c]
+                    );
+                }
+            }
+        }
     }
 
     #[test]

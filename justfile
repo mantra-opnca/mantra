@@ -62,11 +62,13 @@ conditional-mode-resolution:
     ./target/release/examples/conditional_mode_resolution_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_conditional_mode_resolution.py .
 
-# Issue #280: the Laplace gradient and Hessian in the Omega coordinates against finite differences as
-# Omega's last Cholesky pivot goes from 1e-1 to 1e-6, for the dense closure, the adjoint gradient and the
-# matrix-free Hessian operator, beside the same study recorded at the commit before the fix
+# Issue #280: the Laplace objective and its derivatives as Omega's last Cholesky pivot goes from 1e-1 to
+# 1e-6. The gradient and Hessian in the Omega coordinates against finite differences (dense closure,
+# adjoint gradient, matrix-free Hessian operator, adaptive Gauss-Hermite gradient); an occasion-aware
+# plan's mode searches, objective and gradient; and the two-class mixture by JointSimultaneous against the
+# default optimizer's optimum. Beside the same study recorded at the commit before the issue's first change
 # (`validation/scripts/omega_conditioning_baseline.sh`, history, not regenerated here); gate, figure and
-# validation/omega_conditioning/README.md. About 1 s; needs the release example (`just validation`
+# validation/omega_conditioning/README.md. About 10 s; needs the release example (`just validation`
 # builds it).
 omega-conditioning:
     ./target/release/examples/omega_conditioning_evidence

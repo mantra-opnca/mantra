@@ -49,6 +49,28 @@ fn simple() -> (ExecutableModelPlan, SegmentedPopulation) {
     )
 }
 
+/// [`simple`] with every subject present twice, the copy under its own id: whatever fails in one
+/// subject at a trial point fails in its copy too.
+fn simple_with_twins() -> (ExecutableModelPlan, SegmentedPopulation) {
+    let (plan, mut population) = simple();
+    let twins: Vec<_> = population
+        .subjects
+        .iter()
+        .map(|subject| {
+            let id = mantra_types::SubjectId(format!("{}-twin", subject.subject.0));
+            let mut twin = subject.clone();
+            twin.subject = id.clone();
+            for event in &mut twin.events {
+                event.subject = id.clone();
+            }
+            twin
+        })
+        .collect();
+    population.subjects.extend(twins);
+    population.total_records *= 2;
+    (plan, population)
+}
+
 /// Three subjects, one of which cannot be evaluated.
 fn one_failing_subject() -> (ExecutableModelPlan, SegmentedPopulation) {
     load(
@@ -113,20 +135,27 @@ fn every_optimizer_is_bitwise_identical_across_thread_counts() {
 
 /// Issue #264: when a trial point fails in several subjects, the subject its `rejection_detail`
 /// names is the first failing one in canonical order, not whichever worker reported first — so the
-/// trace is identical across thread counts and repeated runs. An initial trust-region radius of 1000
-/// on the eight-subject `basic` fixture rejects a trial on a `LaplaceLogDeterminant` failure; before
-/// the fix a multi-threaded run named `simple-02` in a few percent of runs, so the repeats matter.
+/// trace is identical across thread counts and repeated runs.
+///
+/// The forcing fit: every subject of the eight-subject `basic` fixture is present twice, a mode
+/// search may take two iterations, and the trust region starts at a radius of 120. The first trial
+/// is then rejected on a `LaplaceLogDeterminant` failure of `simple-02` and of its copy, which
+/// fail together, so two workers race to report: the copy was seen first in one of two
+/// single runs while this was set up. (The fixture alone with a radius of 1000 used to fail in
+/// `simple-01` and `simple-02`; since the mode search runs in the basis where the eta prior is the
+/// identity, issue #280, no radius makes a subject of it fail at all.)
 #[test]
 fn a_rejected_trial_names_the_same_subject_at_every_thread_count() {
-    let (plan, population) = simple();
+    let (plan, population) = simple_with_twins();
     let config = FitConfig {
         max_iterations: 8,
-        initial_step: 1000.0,
+        initial_step: 120.0,
         ..FitConfig::default()
     };
     let at = |threads| {
         let policy = RuntimePolicy {
             num_threads: Some(threads),
+            eta_max_iterations: 2,
             ..RuntimePolicy::default()
         };
         let result =
@@ -142,7 +171,7 @@ fn a_rejected_trial_names_the_same_subject_at_every_thread_count() {
     let named: Vec<&String> = reference_details
         .iter()
         .flatten()
-        .filter(|d| d.contains("subject simple-01 failed during"))
+        .filter(|d| d.contains("subject simple-02 failed during"))
         .collect();
     assert!(
         !named.is_empty(),

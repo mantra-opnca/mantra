@@ -3,6 +3,109 @@
   "gradient_step": 0.0001,
   "hessian_step": 0.001,
   "issue": 280,
+  "mixture_fit": {
+    "fixture": "validation/population_mixture/fixtures/two_class_recovery.model.json, fixed weights, balanced truth population",
+    "iterations": 60,
+    "joint_simultaneous": {
+      "cl_fast": 7.6929836064781725,
+      "cl_slow": 2.2165932368332935,
+      "converged": false,
+      "final_gradient_norm": 143.15981858501215,
+      "iterations": 60,
+      "objective": -57.14153941078812
+    },
+    "rtr": {
+      "cl_fast": 7.979661599745373,
+      "cl_slow": 2.0231917516758466,
+      "converged": true,
+      "final_gradient_norm": 0.00041799059381756703,
+      "iterations": 41,
+      "objective": -60.887533443177645
+    },
+    "start_offset": 2.5
+  },
+  "occasion": {
+    "fixture": "fixtures/one_compartment_oral_iov_formulation.model.json with Omega's factor given the last row (0.03, 0.01, pivot)",
+    "mode_iterations": 200,
+    "mode_tolerance": 1e-09,
+    "rows": [
+      {
+        "converged_subjects": 2,
+        "gradient_error": 1.2426945111165821e-05,
+        "gradient_scale": 5.749280122140377,
+        "mode_iterations": 217,
+        "objective": 6.597219784836495,
+        "omega_smallest_eigenvalue": 0.009885376578943473,
+        "pivot": 0.1,
+        "subjects": 3
+      },
+      {
+        "converged_subjects": 3,
+        "gradient_error": 4.96000232708127e-06,
+        "gradient_scale": 5.74690513658993,
+        "mode_iterations": 45,
+        "objective": 6.580480360623051,
+        "omega_smallest_eigenvalue": 9.897028176225663e-05,
+        "pivot": 0.01,
+        "subjects": 3
+      },
+      {
+        "converged_subjects": 1,
+        "gradient_error": 71.3252229725826,
+        "gradient_scale": 184.01568961579073,
+        "mode_iterations": 406,
+        "objective": 42.69456451309175,
+        "omega_smallest_eigenvalue": 9.89713275881661e-07,
+        "pivot": 0.001,
+        "subjects": 3
+      },
+      {
+        "converged_subjects": 1,
+        "gradient_error": 0.8908406260949278,
+        "gradient_scale": 113.33718860740305,
+        "mode_iterations": 407,
+        "objective": 61.35162108641761,
+        "omega_smallest_eigenvalue": 9.897133803421368e-09,
+        "pivot": 0.0001,
+        "subjects": 3
+      },
+      {
+        "converged_subjects": 1,
+        "gradient_error": 0.008895400165812362,
+        "gradient_scale": 112.45183566508388,
+        "mode_iterations": 406,
+        "objective": 77.497988029449,
+        "omega_smallest_eigenvalue": 9.897133808343889e-11,
+        "pivot": 1e-05,
+        "subjects": 3
+      },
+      {
+        "converged_subjects": 0,
+        "gradient_error": 0.0031714488790157702,
+        "gradient_scale": 112.4506165498218,
+        "mode_iterations": 600,
+        "objective": 93.61636671766064,
+        "omega_smallest_eigenvalue": 9.897134436028899e-13,
+        "pivot": 1e-06,
+        "subjects": 3
+      }
+    ]
+  },
+  "quadrature_nodes": 3,
+  "resolution_fit": {
+    "conditional_mode_iterations": 3182,
+    "converged": true,
+    "fixture": "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
+    "iterations": 37,
+    "iterations_allowed": 60,
+    "line_search_exhausted": 360,
+    "line_search_trials": 8360,
+    "line_searches": 2045,
+    "objective": 104.66615096050887,
+    "subject_evaluations": 1137,
+    "subject_evaluations_unconverged": 31,
+    "subjects": 12
+  },
   "rows": [
     {
       "adjoint_gradient_error": 7.87973714544421e-06,
@@ -16,7 +119,10 @@
       "omega_gradient_scale": 72.75626791865442,
       "omega_smallest_eigenvalue": 0.009767706348608228,
       "operator_hessian_error": 0.003354560711841259,
-      "pivot": 0.1
+      "pivot": 0.1,
+      "quadrature_failure": null,
+      "quadrature_gradient_error": 1.97321202222156e-06,
+      "quadrature_gradient_scale": 72.7012047090625
     },
     {
       "adjoint_gradient_error": 9.09717664967502e-05,
@@ -30,7 +136,10 @@
       "omega_gradient_scale": 426.1842514662817,
       "omega_smallest_eigenvalue": 9.811595445942989e-05,
       "operator_hessian_error": 0.1086580148048597,
-      "pivot": 0.01
+      "pivot": 0.01,
+      "quadrature_failure": null,
+      "quadrature_gradient_error": 9.211033983547168e-05,
+      "quadrature_gradient_scale": 426.17887970424204
     },
     {
       "adjoint_gradient_error": 9.775629013120124e-05,
@@ -44,7 +153,10 @@
       "omega_gradient_scale": 438.8928133969827,
       "omega_smallest_eigenvalue": 9.811948104071586e-07,
       "operator_hessian_error": 0.1177945279459891,
-      "pivot": 0.001
+      "pivot": 0.001,
+      "quadrature_failure": null,
+      "quadrature_gradient_error": 9.762584517147843e-05,
+      "quadrature_gradient_scale": 438.8874018981781
     },
     {
       "adjoint_gradient_error": 9.837830452852359e-05,
@@ -58,7 +170,10 @@
       "omega_gradient_scale": 439.02243404691177,
       "omega_smallest_eigenvalue": 9.811951623914807e-09,
       "operator_hessian_error": 0.11586029381942353,
-      "pivot": 0.0001
+      "pivot": 0.0001,
+      "quadrature_failure": null,
+      "quadrature_gradient_error": 9.767280045025473e-05,
+      "quadrature_gradient_scale": 439.017019166954
     },
     {
       "adjoint_gradient_error": 0.01663864177702834,
@@ -72,7 +187,10 @@
       "omega_gradient_scale": 439.0237300378175,
       "omega_smallest_eigenvalue": 9.811951664147977e-11,
       "operator_hessian_error": 325.6948147292472,
-      "pivot": 1e-05
+      "pivot": 1e-05,
+      "quadrature_failure": null,
+      "quadrature_gradient_error": 0.00020321134547884867,
+      "quadrature_gradient_scale": 439.0183154139926
     },
     {
       "adjoint_gradient_error": 327.12701663502355,
@@ -86,7 +204,10 @@
       "omega_gradient_scale": 439.02371491146397,
       "omega_smallest_eigenvalue": 9.811953218723574e-13,
       "operator_hessian_error": 2132683.7387435874,
-      "pivot": 1e-06
+      "pivot": 1e-06,
+      "quadrature_failure": null,
+      "quadrature_gradient_error": 0.8130424191115253,
+      "quadrature_gradient_scale": 439.01832425762063
     }
   ],
   "subjects": 8,

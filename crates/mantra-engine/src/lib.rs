@@ -51,8 +51,10 @@ pub mod occasions;
 pub mod ode;
 mod one_compartment_lanes;
 pub mod output_trace;
+#[cfg(test)]
 mod posterior_variance;
 pub mod prior_whitened_curvature;
+pub mod prior_whitening;
 mod record_data;
 pub mod rng;
 mod rodas4;
@@ -4508,6 +4510,21 @@ pub fn conditional_nll(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
+    Ok(
+        observation_nll_at_eta(model, subject, eta, generic_ode_solver)?
+            + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?,
+    )
+}
+
+/// The observation term of [`conditional_nll`]: the subject's observation NLL at `eta`, with no
+/// eta prior. The conditional-mode search adds the prior in the basis where it is the identity
+/// (issue #280, [`prior_whitening`]).
+pub(crate) fn observation_nll_at_eta(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<f64> {
     reject_occasion_level_random_effects(model, "conditional_nll")?;
     reject_group_level_random_effects(model, "conditional_nll")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll")?;
@@ -4517,8 +4534,7 @@ pub fn conditional_nll(
     // here (issue #81 axis 3 phase 4a, mirroring phase 3's own `simulate_subject_stochastic`
     // precedent, see that function's own doc comment).
     let predictions = simulate_subject_predictions(model, subject, eta, generic_ode_solver)?;
-    Ok(observation_nll_for_plan_with_eta(&predictions, model, eta)?
-        + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
+    observation_nll_for_plan_with_eta(&predictions, model, eta)
 }
 
 /// Group-aware sibling of `conditional_nll` (issue #81 axis 1 phase 4b-ii-A): data NLL plus the
@@ -4600,8 +4616,61 @@ pub(crate) struct SubjectModeCarrier {
 /// `eta_fisher_information` already uses for its prior term). No finite differencing anywhere in
 /// this chain. The returned value and predictions are obtained directly from the second-order
 /// sensitivity pass, avoiding an independent 0th-order simulation (issue #135).
-#[allow(clippy::needless_range_loop)]
 pub(crate) fn conditional_nll_gradient_hessian_internal(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    let SubjectModeCarrier {
+        conditional_nll: observation_nll_val,
+        mut gradient,
+        mut hessian,
+        predictions,
+    } = observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
+    let q = eta.len();
+    let held_zero = model.held_zero_omega_indices();
+    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
+    let logdet = logdet_from_cholesky(&lower);
+    let free_count = free.len();
+    // Direct triangular solve against `eta` itself, not a matrix-vector product against a
+    // separately-computed `Omega^-1` — bit-identical to the pre-#199 `solve_cholesky(&omega_lower,
+    // eta)` when `held_zero` is empty (see `omega_reduced_solve`'s doc comment for why this
+    // distinction matters).
+    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
+    for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
+        *g += o;
+    }
+    for &a in &free {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = omega_reduced_solve(&lower, &free, q, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            hessian[b][a] += value;
+        }
+    }
+    Ok(SubjectModeCarrier {
+        conditional_nll: total_nll,
+        gradient,
+        hessian,
+        predictions,
+    })
+}
+
+/// The observation term of [`conditional_nll_gradient_hessian_internal`]: its value (in
+/// `conditional_nll`), gradient and Hessian with respect to `eta`, with no eta prior (issue #280).
+/// A held-zero eta's row and column are zero: its sensitivities are masked.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn observation_nll_gradient_hessian_internal(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -4695,37 +4764,8 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let held_zero = model.held_zero_omega_indices();
-    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
-    let logdet = logdet_from_cholesky(&lower);
-    let free_count = free.len();
-    // Direct triangular solve against `eta` itself, not a matrix-vector product against a
-    // separately-computed `Omega^-1` — bit-identical to the pre-#199 `solve_cholesky(&omega_lower,
-    // eta)` when `held_zero` is empty (see `omega_reduced_solve`'s doc comment for why this
-    // distinction matters).
-    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
-    let quad = eta
-        .iter()
-        .zip(&omega_inv_eta)
-        .map(|(a, b)| a * b)
-        .sum::<f64>();
-    let prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
-    let total_nll = observation_nll_val + prior_nll;
-
-    for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
-        *g += o;
-    }
-    for &a in &free {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        let column = omega_reduced_solve(&lower, &free, q, &basis)?;
-        for (b, value) in column.into_iter().enumerate() {
-            hessian[b][a] += value;
-        }
-    }
     Ok(SubjectModeCarrier {
-        conditional_nll: total_nll,
+        conditional_nll: observation_nll_val,
         gradient,
         hessian,
         predictions,
@@ -4799,25 +4839,6 @@ fn record_nll_joint_derivatives(
 /// reaching here (`ExecutableModelPlan::reject_held_zero_omega`).
 fn omega_inverse(omega: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     Ok(omega_inverse_and_logdet(omega, &BTreeSet::new())?.0)
-}
-
-/// The principal submatrix of `matrix` restricted to the indices *not* in `held_zero` (issue
-/// #199) — shared by `omega_inverse_and_logdet` and every Laplace log-determinant site that
-/// factors a per-subject conditional-mode Hessian, whose held-zero row/column is exactly zero
-/// (data term masked, prior curvature zero) and therefore singular in the full shape: the Laplace
-/// approximation's own log-determinant/normalizing-constant term must be computed over the
-/// reduced (deterministic dimensions excluded) space, since a Dirac point mass contributes no
-/// entropy. Passing an empty `held_zero` returns `matrix` unchanged.
-fn reduced_matrix(matrix: &[Vec<f64>], held_zero: &BTreeSet<usize>) -> Vec<Vec<f64>> {
-    if held_zero.is_empty() {
-        return matrix.to_vec();
-    }
-    let free: Vec<usize> = (0..matrix.len())
-        .filter(|i| !held_zero.contains(i))
-        .collect();
-    free.iter()
-        .map(|&i| free.iter().map(|&j| matrix[i][j]).collect())
-        .collect()
 }
 
 /// The Cholesky lower factor of Omega's *reduced* principal submatrix over the non-held-zero
@@ -5484,8 +5505,38 @@ fn add_record_joint_gradient(gradient: &mut [f64], terms: &RecordGradientTerms<'
 ///
 /// The adaptive Gauss-Hermite gradient reads only `Q`, `Q_eta` and `Q_theta` at an off-mode node
 /// (issue #252), so it calls this rather than paying for the second-order block there.
-#[allow(clippy::needless_range_loop)]
 pub fn conditional_nll_joint_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>)> {
+    let (observation_nll_val, mut gradient) =
+        observation_nll_joint_gradient(model, subject, eta, generic_ode_solver)?;
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    for (k, o) in omega_inv_eta.into_iter().enumerate() {
+        gradient[p + r + k] += o;
+    }
+    Ok((observation_nll_val + prior_nll, gradient))
+}
+
+/// The observation term of [`conditional_nll_joint_gradient`]: its value and gradient over
+/// `[fixed_log; residual_log; eta]` with no eta prior, which the caller adds in the basis it
+/// works in (issue #280), as [`observation_nll_joint_gradient_hessian`] is for the second-order
+/// carrier.
+#[allow(clippy::needless_range_loop)]
+pub fn observation_nll_joint_gradient(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -5565,19 +5616,7 @@ pub fn conditional_nll_joint_gradient(
     for i in 0..n {
         gradient[i] += chain_gradient[i];
     }
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
-    let quad = eta
-        .iter()
-        .zip(&omega_inv_eta)
-        .map(|(a, b)| a * b)
-        .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
-    for (k, o) in omega_inv_eta.into_iter().enumerate() {
-        gradient[p + r + k] += o;
-    }
-    Ok((observation_nll_val + prior_nll, gradient))
+    Ok((observation_nll_val, gradient))
 }
 
 /// A prediction with its first-order gradient in the joint `[fixed_log; eta]` coordinate (the
@@ -5645,8 +5684,55 @@ impl From<PredictionSensitivity> for JointFirstOrderRow {
 /// prior exactly once per group, after summing every member subject's own contribution — the
 /// mirror image of how `conditional_nll_joint_gradient_hessian` adds `eta`'s own prior once per
 /// subject because nothing else in the population shares that subject's `eta`.
-#[allow(clippy::needless_range_loop)]
 pub fn conditional_nll_with_group_joint_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let (observation_nll_val, mut gradient, mut hessian) =
+        observation_nll_with_group_joint_gradient_hessian(
+            model,
+            subject,
+            eta,
+            group,
+            generic_ode_solver,
+        )?;
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = model.eta_dimension();
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
+    for (k, o) in omega_inv_eta.into_iter().enumerate() {
+        gradient[p + r + k] += o;
+    }
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&omega_lower, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            hessian[p + r + b][p + r + a] += value;
+        }
+    }
+    Ok((total_nll, gradient, hessian))
+}
+
+/// The observation term of [`conditional_nll_with_group_joint_gradient_hessian`]: the same
+/// value, gradient and Hessian over `[fixed_log; residual_log; eta; group]` without the member's
+/// `N(0, Omega)` prior, which the caller adds in the basis it works in (issue #280,
+/// [`prior_whitening`]).
+#[allow(clippy::needless_range_loop)]
+pub fn observation_nll_with_group_joint_gradient_hessian(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -5835,29 +5921,7 @@ group-aware yet"
             }
         }
     }
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
-    let quad = eta
-        .iter()
-        .zip(&omega_inv_eta)
-        .map(|(a, b)| a * b)
-        .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
-    let total_nll = observation_nll_val + prior_nll;
-
-    for (k, o) in omega_inv_eta.into_iter().enumerate() {
-        gradient[p + r + k] += o;
-    }
-    for a in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        let column = solve_cholesky(&omega_lower, &basis)?;
-        for (b, value) in column.into_iter().enumerate() {
-            hessian[p + r + b][p + r + a] += value;
-        }
-    }
-    Ok((total_nll, gradient, hessian))
+    Ok((observation_nll_val, gradient, hessian))
 }
 
 /// Widens a `p+q`-dimensional `[fixed_log; eta]` `HigherOrderDual` into the `n = p+r+q`-dimensional
@@ -6577,6 +6641,37 @@ pub fn conditional_nll_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
+    let (observation_nll_val, mut gradient) =
+        observation_nll_gradient(model, subject, eta, generic_ode_solver)?;
+    let q = eta.len();
+    let held_zero = model.held_zero_omega_indices();
+    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
+    let logdet = logdet_from_cholesky(&lower);
+    let free_count = free.len();
+    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
+    for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
+        *g += o;
+    }
+    Ok((total_nll, gradient))
+}
+
+/// The observation term of [`conditional_nll_gradient`]: its value and gradient with respect to
+/// `eta`, with no eta prior (issue #280).
+pub(crate) fn observation_nll_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
     reject_group_level_random_effects(model, "conditional_nll_gradient")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll_gradient")?;
@@ -6639,24 +6734,7 @@ pub fn conditional_nll_gradient(
     for (g, d) in gradient.iter_mut().zip(&chain_gradient) {
         *g += d;
     }
-    let held_zero = model.held_zero_omega_indices();
-    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
-    let logdet = logdet_from_cholesky(&lower);
-    let free_count = free.len();
-    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
-    let quad = eta
-        .iter()
-        .zip(&omega_inv_eta)
-        .map(|(a, b)| a * b)
-        .sum::<f64>();
-    let prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
-    let total_nll = observation_nll_val + prior_nll;
-
-    for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
-        *g += o;
-    }
-    Ok((total_nll, gradient))
+    Ok((observation_nll_val, gradient))
 }
 
 /// Individual subject data Fisher Information Matrix F_i = J_i^T \Sigma_i^-1 J_i,
@@ -6729,6 +6807,7 @@ pub fn subject_data_fisher_information(
 /// plus the exact `Omega^-1` prior curvature (the Gaussian eta prior's Hessian is exactly
 /// `Omega^-1`, so no finite differencing is needed for that term). SPD by construction whenever
 /// the weights are non-negative and Omega is SPD.
+#[cfg(test)]
 fn eta_fisher_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -6796,9 +6875,10 @@ pub(crate) struct LineSearchOutcome {
     pub point: Vec<f64>,
     pub starting_objective: f64,
     pub accepted_objective: f64,
-    /// `true` when the predicted decrease was below the objective's resolution, so the full
-    /// step was taken *without* evaluating the objective at the candidate (issue #253).
-    /// `accepted_objective` is then just `starting_objective`, not an observed value.
+    /// `true` when the full step was taken without the objective confirming it: its predicted
+    /// decrease was below the objective's resolution and the candidate was not evaluated (issue
+    /// #253), or the candidate was evaluated and could not be told from the starting point
+    /// ([`step_is_undecidable`]). `accepted_objective` is then just `starting_objective`.
     pub noise_step: bool,
 }
 
@@ -6856,6 +6936,57 @@ fn conditional_objective_resolution(
         .max(conditional_objective_rounding_floor(objective))
 }
 
+/// Relative size of the band around a conditional objective's value inside which two evaluations
+/// of it are not ordered: `1e-12 * max(1, |objective|)`.
+///
+/// [`conditional_objective_rounding_floor`] is the rounding of the final sum, a few ulps, and
+/// below it a step is taken without asking. The objective's real error can be orders larger than
+/// that and is not known in advance: a residual standardized by a small sigma carries its
+/// prediction's rounding error multiplied by `prediction / sigma`, summed over the subject's
+/// records. Between the floor and this band the objective is therefore asked, and believed when
+/// it confirms the step; when it does not, and the point it was asked about is inside the band
+/// too, the refusal is not evidence ([`step_is_undecidable`]).
+pub(crate) const CONDITIONAL_OBJECTIVE_ROUNDOFF_SLACK: f64 = 1e-12;
+
+/// [`CONDITIONAL_OBJECTIVE_ROUNDOFF_SLACK`] at the value `objective`.
+pub(crate) fn conditional_objective_roundoff_slack(objective: f64) -> f64 {
+    CONDITIONAL_OBJECTIVE_ROUNDOFF_SLACK * objective.abs().max(1.0)
+}
+
+/// Whether a full step the objective did not confirm is one it could not have judged: the
+/// decrease the step predicts and the change the objective showed are both inside the band its
+/// own error occupies ([`conditional_objective_roundoff_slack`]).
+///
+/// Such a step is taken as a noise step, on the same terms as one below the rounding floor: the
+/// gradient, which comes from the sensitivity equations and stays informative, decides at the
+/// next point whether the search goes on. A search that instead backtracks it shortens a step
+/// whose only fault is the objective's resolution until nothing is left of it, and ends
+/// unconverged one Newton step from its mode. Issue #280: in the `validation/multi_endpoint` fit,
+/// at an Omega variance of `2.8e-13`, a step predicting a decrease of `7.1e-14` on an objective
+/// of `-4.24` (rounding floor `7.5e-15`) measured `+3.0e-14`; twenty halvings and twenty radius
+/// reductions later, 420 evaluations, the search gave up with the eta gradient at `0.89`, where
+/// the step itself leaves it at `1e-12`. The same merit rule is
+/// `occasion_execution::LineSearchMerit::ObjectiveValueWithRoundoffSlack`, whose candidates carry
+/// their gradient and are checked on the spot.
+///
+/// Only a Newton step can be one ([`SearchStep`]). A step shortened by its radius or its damping
+/// predicts a small decrease because it is short, wherever the search is, and one short enough
+/// leaves the objective inside the band too: taken for a step at the objective's resolution, it
+/// would end a search that has merely stalled as one that converged there.
+pub(crate) fn step_is_undecidable(current: f64, candidate: f64, predicted_decrease: f64) -> bool {
+    let slack = conditional_objective_roundoff_slack(current);
+    predicted_decrease.abs() <= slack && candidate.is_finite() && candidate <= current + slack
+}
+
+/// What a conditional-mode search's step is, for [`step_is_undecidable`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SearchStep {
+    /// The Newton step itself: undamped and inside the step radius.
+    Newton,
+    /// A step its damping or its radius made shorter than the Newton step.
+    Shortened,
+}
+
 /// Backtracking line search along `direction` from `eta`, halving the step until an Armijo
 /// sufficient-decrease condition is satisfied or 20 attempts are exhausted (`None`). Requires
 /// `gradient · direction > 0` (guaranteed whenever `direction` came from
@@ -6871,6 +7002,9 @@ fn conditional_objective_resolution(
 /// burn a whole-subject solve (issue #253: 21 solves per failed search, ~77% of line-search
 /// solves on `warfarin_ode_laplace`). The full step is taken instead, unevaluated, and flagged
 /// [`LineSearchOutcome::noise_step`] so the caller can decide when to stop.
+///
+/// A Newton step (`step`) the objective was asked about and could not judge
+/// ([`step_is_undecidable`]) is taken on the same terms, after its one evaluation.
 pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) -> f64>(
     objective: F,
     noise_floor: N,
@@ -6878,6 +7012,7 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
     direction: &[f64],
     gradient: &[f64],
     armijo_c1: f64,
+    step: SearchStep,
 ) -> Result<Option<LineSearchOutcome>> {
     let current = objective(eta)?;
     let directional_derivative: f64 = gradient.iter().zip(direction).map(|(g, d)| g * d).sum();
@@ -6908,6 +7043,18 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
                     starting_objective: current,
                     accepted_objective: cand_obj,
                     noise_step: false,
+                }));
+            }
+            if trial == 1
+                && step == SearchStep::Newton
+                && step_is_undecidable(current, cand_obj, directional_derivative)
+            {
+                telemetry::record_line_search(telemetry::LineSearchEnd::Undecided);
+                return Ok(Some(LineSearchOutcome {
+                    point: candidate,
+                    starting_objective: current,
+                    accepted_objective: current,
+                    noise_step: true,
                 }));
             }
         }
@@ -7036,6 +7183,9 @@ struct TrustRegionFailure {
 /// judged by `rho`, so it is taken unevaluated with the radius left alone, exactly as
 /// [`backtracking_line_search`]'s noise step is, and the search stops (converged, flagged) once
 /// such a step no longer halves the gradient.
+///
+/// `gradient_norm_of` is the norm the search stops on and reports (see [`SearchNorms`]). The
+/// trust region itself is a ball in the coordinates searched.
 fn trust_region_eta_search<
     Obj: Fn(&[f64]) -> Result<f64>,
     Noise: Fn(f64) -> f64,
@@ -7047,6 +7197,7 @@ fn trust_region_eta_search<
     initial: &[f64],
     tolerance: f64,
     max_iterations: usize,
+    gradient_norm_of: &dyn Fn(&[f64]) -> f64,
 ) -> std::result::Result<TrustRegionOutcome, TrustRegionFailure> {
     const DELTA_MIN: f64 = 1e-12;
     const DELTA_MAX: f64 = 100.0;
@@ -7072,7 +7223,7 @@ fn trust_region_eta_search<
                 });
             }
         };
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let gradient_norm = gradient_norm_of(&gradient);
         last_gradient_norm = Some(gradient_norm);
         if gradient_norm <= tolerance {
             converged = true;
@@ -7089,7 +7240,10 @@ fn trust_region_eta_search<
             break;
         }
 
-        let cg_tolerance = 0.1_f64.min(gradient_norm.sqrt()) * gradient_norm;
+        // The subproblem is solved in the searched coordinates, to a tolerance relative to the
+        // gradient's norm there.
+        let searched_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let cg_tolerance = 0.1_f64.min(searched_norm.sqrt()) * searched_norm;
         let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, cg_tolerance);
         let step_norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
 
@@ -7117,6 +7271,18 @@ fn trust_region_eta_search<
             Ok(obj) if obj < current_obj => 1.0,
             _ => 0.0,
         };
+        // A Newton step the objective was asked about and could not judge is a noise step too,
+        // and says nothing about the radius.
+        if rho <= 1e-4
+            && !hit_boundary
+            && candidate_obj
+                .as_ref()
+                .is_ok_and(|&obj| step_is_undecidable(current_obj, obj, pred_reduction))
+        {
+            pending_noise_step_from = Some(gradient_norm);
+            point = candidate;
+            continue;
+        }
 
         if rho < 0.25 {
             delta = (0.25 * delta).max(DELTA_MIN);
@@ -7136,6 +7302,31 @@ fn trust_region_eta_search<
         stopped_at_noise_floor,
         gradient_norm: last_gradient_norm,
     })
+}
+
+/// The norms a conditional-mode search measures in, when it runs in other coordinates than the
+/// random effects themselves (issue #280).
+///
+/// The search runs in the basis where the eta prior is the identity, which is where its linear
+/// algebra is well scaled. What it stops on and reports is still the norm of the conditional
+/// objective's gradient with respect to eta, and what its step radius bounds is still the length
+/// of the step in eta, as before the search moved basis: `eta_tolerance` and the radius constants
+/// keep their meaning, and a search of a well-conditioned problem ends where it did.
+#[derive(Clone, Copy)]
+struct SearchNorms<'a> {
+    /// The norm of a gradient in the searched coordinates.
+    gradient: &'a dyn Fn(&[f64]) -> f64,
+    /// The length of a step in the searched coordinates.
+    step: &'a dyn Fn(&[f64]) -> f64,
+}
+
+#[cfg(test)]
+impl SearchNorms<'static> {
+    /// Both Euclidean in the searched coordinates: a search in eta itself.
+    const EUCLIDEAN: Self = Self {
+        gradient: &|v| v.iter().map(|x| x * x).sum::<f64>().sqrt(),
+        step: &|v| v.iter().map(|x| x * x).sum::<f64>().sqrt(),
+    };
 }
 
 /// Per-iteration gradient/curvature result shared by [`damped_newton_eta_search`]'s
@@ -7216,6 +7407,9 @@ const DAMPED_NEWTON_RADIUS_MAX: f64 = 100.0;
 /// under `FisherScoring`, whose curvature is the Fisher information instead) so the caller can
 /// reuse the last iteration's exact Hessian at convergence instead of recomputing it, matching
 /// prior behavior.
+///
+/// `norms` gives the gradient norm the search stops on and reports, and the step length its
+/// radius caps (see [`SearchNorms`]).
 fn damped_newton_eta_search<
     Obj: Fn(&[f64]) -> Result<f64>,
     Noise: Fn(f64) -> f64,
@@ -7227,6 +7421,7 @@ fn damped_newton_eta_search<
     initial: &[f64],
     tolerance: f64,
     max_iterations: usize,
+    norms: SearchNorms<'_>,
 ) -> std::result::Result<DampedNewtonSearchOutcome, DampedNewtonSearchFailure> {
     let mut point = initial.to_vec();
     let mut damping = 0.0_f64;
@@ -7258,7 +7453,7 @@ fn damped_newton_eta_search<
             last_eval = eval;
         }
 
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let gradient_norm = (norms.gradient)(&gradient);
         last_gradient_norm = Some(gradient_norm);
         if gradient_norm <= tolerance {
             converged = true;
@@ -7291,7 +7486,7 @@ fn damped_newton_eta_search<
                 });
             }
         };
-        let direction_norm = direction.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let direction_norm = (norms.step)(&direction);
         let capped = direction_norm > radius;
         if capped && direction_norm > 0.0 {
             let scale = radius / direction_norm;
@@ -7307,6 +7502,11 @@ fn damped_newton_eta_search<
             &direction,
             &gradient,
             DAMPED_NEWTON_ARMIJO_C1,
+            if capped || damping > 0.0 {
+                SearchStep::Shortened
+            } else {
+                SearchStep::Newton
+            },
         ) {
             // No objective was evaluated at the new point, so there is no actual reduction to
             // form `rho` from: leave the radius and damping alone.
@@ -7327,7 +7527,7 @@ fn damped_newton_eta_search<
                     .zip(&point)
                     .map(|(new, old)| new - old)
                     .collect();
-                let step_norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let step_norm = (norms.step)(&step);
                 let dim = step.len();
                 let mut h_step = vec![0.0; dim];
                 for i in 0..dim {
@@ -7442,7 +7642,8 @@ impl SubspaceProjection {
                 identified,
                 unidentifiable,
                 clamped_names,
-                w: Vec::new(),
+                // Nothing to condition on: every unsearched coordinate lifts to exactly zero.
+                w: vec![Vec::new(); q_u],
                 q,
                 q_a,
             });
@@ -7524,6 +7725,177 @@ impl SubspaceProjection {
         }
         c_a
     }
+}
+
+/// The coordinates a single-level conditional-mode search runs in, and the Laplace term is read
+/// in (issue #280, [`prior_whitening`]): `eta = P L_A w`.
+///
+/// `A` is the set of searched eta coordinates and `P` the lift from them to the full eta vector:
+/// the identity on `A`, and on the rest the prior's conditional mean given `A`
+/// (`Omega_UA Omega_AA^-1`), which is exactly zero for a held-zero eta. Under that lift the
+/// searched coordinates have the prior `N(0, Omega_AA)`, since `(P a)' Omega^-1 (P a) =
+/// a' Omega_AA^-1 a`, and `L_A` is its Cholesky factor. In `w` the prior is `0.5 w'w`, the
+/// gradient `L_A^T P^T g + w` and the Hessian `I + L_A^T P^T A P L_A`, for the observation term's
+/// own gradient `g` and Hessian `A` in eta.
+///
+/// Three searches are this one object: every free eta (`A` everything, `P` the identity), every
+/// free eta of a plan with held-zero ones (`A` the free ones), and the identified subspace of
+/// `UnidentifiableEtaPolicy::ShrinkToPriorMean`.
+#[derive(Clone)]
+pub(crate) struct EtaSearchBasis {
+    projection: std::sync::Arc<SubspaceProjection>,
+    pub(crate) whitening: prior_whitening::PriorWhitening,
+    /// `0.5 ln|Omega| + 0.5 q ln 2 pi` over the free (not held-zero) etas: the prior's constant
+    /// at any lifted point.
+    prior_constant: f64,
+    /// The eta seed a warm search starts from, with its coordinates: `eta(w)` is then the seed
+    /// plus the lift of `L_A (w - w_0)`, so the seed itself is what is evaluated at `w_0`
+    /// ([`prior_whitening::WhitenedStart`]).
+    start: Option<(Vec<f64>, prior_whitening::WhitenedStart)>,
+}
+
+impl EtaSearchBasis {
+    /// `searched` and `rest` partition the eta indices.
+    pub(crate) fn new(
+        model: &ExecutableModelPlan,
+        searched: Vec<usize>,
+        rest: Vec<usize>,
+    ) -> Result<Self> {
+        let searched_omega: Vec<Vec<f64>> = searched
+            .iter()
+            .map(|&a| searched.iter().map(|&b| model.omega[a][b]).collect())
+            .collect();
+        let whitening = if searched.is_empty() {
+            prior_whitening::PriorWhitening::new(Vec::new(), 0)?
+        } else {
+            prior_whitening::PriorWhitening::single(cholesky(&searched_omega)?)?
+        };
+        let held_zero = model.held_zero_omega_indices();
+        let (free_lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
+        let prior_constant =
+            0.5 * logdet_from_cholesky(&free_lower) + 0.5 * free.len() as f64 * (2.0 * PI).ln();
+        Ok(Self {
+            projection: std::sync::Arc::new(SubspaceProjection::new(model, searched, rest)?),
+            whitening,
+            prior_constant,
+            start: None,
+        })
+    }
+
+    /// This basis for a search that starts at the eta `seed`.
+    fn started_at(mut self, seed: &[f64]) -> Result<Self> {
+        let searched: Vec<f64> = self
+            .projection
+            .identified
+            .iter()
+            .map(|&a| seed[a])
+            .collect();
+        self.start = Some((seed.to_vec(), self.whitening.warm_start(&searched)?));
+        Ok(self)
+    }
+
+    /// Where the search starts: the seed's coordinates, or the prior mean.
+    fn start_coordinates(&self) -> Vec<f64> {
+        match &self.start {
+            Some((_, start)) => start.coordinates().to_vec(),
+            None => vec![0.0; self.dimension()],
+        }
+    }
+
+    fn dimension(&self) -> usize {
+        self.whitening.dimension()
+    }
+
+    /// `eta = P L_A w`, or from a seed `eta_0 + P L_A (w - w_0)`.
+    fn eta(&self, w: &[f64]) -> Vec<f64> {
+        match &self.start {
+            None => self.projection.lift(&self.whitening.latent(w)),
+            Some((seed, start)) => {
+                let moved: Vec<f64> = w
+                    .iter()
+                    .zip(start.coordinates())
+                    .map(|(w, w_0)| w - w_0)
+                    .collect();
+                let mut eta = self.projection.lift(&self.whitening.latent(&moved));
+                for (value, eta_0) in eta.iter_mut().zip(seed) {
+                    *value += eta_0;
+                }
+                eta
+            }
+        }
+    }
+
+    /// `w = L_A^-1 eta_A`, the coordinates of the lifted point that agrees with `eta` on `A`.
+    fn coordinates(&self, eta: &[f64]) -> Result<Vec<f64>> {
+        let searched: Vec<f64> = self.projection.identified.iter().map(|&a| eta[a]).collect();
+        self.whitening.coordinates(&searched)
+    }
+
+    /// The conditional objective at `w`, from the observation NLL at `eta(w)`.
+    fn objective(&self, w: &[f64], observation_nll: f64) -> f64 {
+        observation_nll + 0.5 * w.iter().map(|v| v * v).sum::<f64>() + self.prior_constant
+    }
+
+    /// Its gradient in `w`, from the observation term's gradient in eta.
+    fn gradient(&self, w: &[f64], observation_gradient: &[f64]) -> Vec<f64> {
+        let mut gradient = self
+            .whitening
+            .covector(&self.projection.project_gradient(observation_gradient));
+        for (g, value) in gradient.iter_mut().zip(w) {
+            *g += value;
+        }
+        gradient
+    }
+
+    /// The norm of a gradient in `w` as one with respect to the searched eta coordinates,
+    /// `|L_A^-T g_w|`.
+    fn gradient_norm(&self, gradient: &[f64]) -> f64 {
+        self.whitening.latent_gradient_norm(gradient)
+    }
+
+    /// The length of a step in `w` in the searched eta coordinates, `|L_A d|`.
+    fn step_norm(&self, step: &[f64]) -> f64 {
+        self.whitening.latent_step_norm(step)
+    }
+
+    /// Its Hessian in `w` (or its expected-information counterpart), from the observation term's
+    /// own in eta.
+    pub(crate) fn curvature(&self, observation_curvature: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let mut curvature = self
+            .whitening
+            .curvature(&self.projection.project_curvature(observation_curvature));
+        for (i, row) in curvature.iter_mut().enumerate() {
+            row[i] += 1.0;
+        }
+        curvature
+    }
+}
+
+/// The Laplace posterior variance of each eta at `eta`: the diagonal of the inverse of the
+/// conditional Hessian `H = A + Omega^-1` there, taken as `diag(L W^-1 L^T)` in the basis where
+/// the prior is the identity (issue #280), `W = I + L^T A L`. A held-zero eta has none. An error
+/// where `W` is not positive definite, as inverting `H` was.
+pub(crate) fn eta_posterior_variances(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    let q = model.eta_dimension();
+    let held_zero = model.held_zero_omega_indices();
+    let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
+    let basis = EtaSearchBasis::new(model, free.clone(), held_zero.iter().copied().collect())?;
+    let observation =
+        observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
+    let lower = cholesky(&basis.curvature(&observation.hessian))?;
+    let mut variances = vec![0.0; q];
+    for (k, variance) in free
+        .into_iter()
+        .zip(basis.whitening.latent_inverse_diagonal(&lower)?)
+    {
+        variances[k] = variance;
+    }
+    Ok(variances)
 }
 
 /// Thin telemetry wrapper over [`evaluate_subject_detailed_inner`].
@@ -7628,16 +8000,17 @@ fn evaluate_subject_detailed_inner(
         }
     };
     let q = model.eta_dimension();
-    let mut eta = vec![0.0; q];
+    let cold = vec![0.0; q];
+    let held_zero = model.held_zero_omega_indices();
+    let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
+    let held: Vec<usize> = held_zero.iter().copied().collect();
 
-    let (identified, unidentifiable) =
-        if policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore {
-            let data_info = match subject_data_fisher_information(
-                model,
-                subject,
-                &eta,
-                policy.generic_ode_solver,
-            ) {
+    let (identified, unidentifiable) = if policy.unidentifiable_eta_policy
+        != UnidentifiableEtaPolicy::Ignore
+    {
+        let data_info =
+            match subject_data_fisher_information(model, subject, &cold, policy.generic_ode_solver)
+            {
                 Ok(info) => info,
                 Err(err) => {
                     return Err(SubjectFailure {
@@ -7649,382 +8022,147 @@ fn evaluate_subject_detailed_inner(
                     });
                 }
             };
-            let mut id = Vec::new();
-            let mut unid = Vec::new();
-            for (k, row) in data_info.iter().enumerate().take(q) {
-                if row[k] >= policy.identifiability_threshold {
-                    id.push(k);
-                } else {
-                    unid.push(k);
-                }
+        let mut id = Vec::new();
+        let mut unid = Vec::new();
+        for (k, row) in data_info.iter().enumerate().take(q) {
+            if row[k] >= policy.identifiability_threshold {
+                id.push(k);
+            } else {
+                unid.push(k);
             }
-            (id, unid)
-        } else {
-            ((0..q).collect(), Vec::new())
-        };
-
-    if !unidentifiable.is_empty() {
-        let clamped_etas: Vec<String> = unidentifiable
-            .iter()
-            .map(|&k| model.eta_ids[k].0.clone())
-            .collect();
-
-        if policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::StrictError {
-            return Err(SubjectFailure {
-                subject: subject.subject.clone(),
-                stage: EvaluationStage::IdentifiabilityCheck,
-                error_kind: SubjectErrorKind::UnidentifiableRandomEffect,
-                message: format!(
-                    "subject {} has unidentifiable random effects along coordinates: {:?}",
-                    subject.subject.0, clamped_etas
-                ),
-                partial_state: Some(SubjectPartialState {
-                    iteration: 0,
-                    eta,
-                    gradient_norm: None,
-                }),
-            });
         }
-    }
+        (id, unid)
+    } else {
+        ((0..q).collect(), Vec::new())
+    };
 
-    if policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
-        && identified.is_empty()
+    if !unidentifiable.is_empty()
+        && policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::StrictError
     {
         let clamped_etas: Vec<String> = unidentifiable
             .iter()
             .map(|&k| model.eta_ids[k].0.clone())
             .collect();
-        let carrier = match conditional_nll_gradient_hessian_internal(
+        return Err(SubjectFailure {
+            subject: subject.subject.clone(),
+            stage: EvaluationStage::IdentifiabilityCheck,
+            error_kind: SubjectErrorKind::UnidentifiableRandomEffect,
+            message: format!(
+                "subject {} has unidentifiable random effects along coordinates: {:?}",
+                subject.subject.0, clamped_etas
+            ),
+            partial_state: Some(SubjectPartialState {
+                iteration: 0,
+                eta: cold,
+                gradient_norm: None,
+            }),
+        });
+    }
+
+    // The search runs, and the Laplace term is read, in the basis where the eta prior is the
+    // identity (issue #280, [`EtaSearchBasis`]). The Laplace term is always over every free eta;
+    // `ShrinkToPriorMean` searches the identified ones only and lifts the rest to their
+    // conditional prior mean.
+    let shrinks = policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
+        && !unidentifiable.is_empty();
+    let basis_failure = |err: MantraError| SubjectFailure {
+        subject: subject.subject.clone(),
+        stage: EvaluationStage::ConditionalModeSearch,
+        error_kind: classify_subject_error(&err),
+        message: err.to_string(),
+        partial_state: None,
+    };
+    let laplace_basis = EtaSearchBasis::new(model, free, held).map_err(basis_failure)?;
+    // Identifiability screening and the ShrinkToPriorMean subspace search always run from a cold
+    // start, regardless of `seed` (AGENTS.md: which etas are "identified" must be a fixed,
+    // reproducible property of the subject's data, not a function of optimizer history). Only
+    // the full-dimension search is warm-startable.
+    let (search_basis, identified_dimensions, clamped_etas) = if shrinks {
+        let dimensions = identified.len();
+        let basis =
+            EtaSearchBasis::new(model, identified, unidentifiable).map_err(basis_failure)?;
+        let clamped_etas = basis.projection.clamped_names.clone();
+        (basis, Some(dimensions), clamped_etas)
+    } else {
+        let basis = match seed {
+            Some(seed) => {
+                debug_assert_eq!(
+                    seed.len(),
+                    q,
+                    "eta warm-start seed dimension must match the subject's eta dimension"
+                );
+                if seed.len() == q {
+                    laplace_basis
+                        .clone()
+                        .started_at(seed)
+                        .map_err(basis_failure)?
+                } else {
+                    laplace_basis.clone()
+                }
+            }
+            None => laplace_basis.clone(),
+        };
+        (
+            basis,
+            (policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore).then_some(q),
+            Vec::new(),
+        )
+    };
+    let start = search_basis.start_coordinates();
+
+    let objective = |w: &[f64]| {
+        observation_nll_at_eta(
             model,
             subject,
-            &eta,
+            &search_basis.eta(w),
             policy.generic_ode_solver,
-        ) {
-            Ok(res) => res,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::FinalHessian,
-                    error_kind: classify_subject_error(&err),
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: 0,
-                        eta,
-                        gradient_norm: None,
-                    }),
-                });
-            }
-        };
-        let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let held_zero = model.held_zero_omega_indices();
-        let lower = match cholesky(&reduced_matrix(&carrier.hessian, &held_zero)) {
-            Ok(l) => l,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::LaplaceLogDeterminant,
-                    error_kind: SubjectErrorKind::NonPositiveDefiniteHessian,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: 0,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
-            }
-        };
-        let logdet = logdet_from_cholesky(&lower);
-        let free_q = q - held_zero.len();
-        let laplace =
-            carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
-        return Ok(SubjectEvaluation {
-            quadrature: None,
-            subject: subject.subject.clone(),
-            eta,
-            conditional_nll: carrier.conditional_nll,
-            laplace_nll: laplace,
-            hessian_log_determinant: logdet,
-            iterations: 0,
-            converged: true,
-            stopped_at_noise_floor: false,
+        )
+        .map(|value| search_basis.objective(w, value))
+    };
+    let search_failure = |error: &MantraError,
+                          error_kind: SubjectErrorKind,
+                          iterations: usize,
+                          point: &[f64],
+                          gradient_norm: Option<f64>| SubjectFailure {
+        subject: subject.subject.clone(),
+        stage: EvaluationStage::ConditionalModeSearch,
+        error_kind,
+        message: error.to_string(),
+        partial_state: Some(SubjectPartialState {
+            iteration: iterations,
+            eta: search_basis.eta(point),
             gradient_norm,
-            predictions: carrier.predictions,
-            identified_dimensions: Some(0),
-            clamped_etas,
-            mixture: None,
-        });
-    }
-
-    if policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
-        && !unidentifiable.is_empty()
-    {
-        let subspace = match SubspaceProjection::new(model, identified, unidentifiable) {
-            Ok(s) => s,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: classify_subject_error(&err),
-                    message: err.to_string(),
-                    partial_state: None,
-                });
-            }
-        };
-        let q_a = subspace.q_a;
-        let mut last_eval: Option<SubjectModeCarrier> = None;
-        let stopped_at_noise_floor;
-        let (eta_a, iterations, converged, last_gradient_norm) =
-            if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
-                let objective = |val_a: &[f64]| {
-                    conditional_nll(
-                        model,
-                        subject,
-                        &subspace.lift(val_a),
-                        policy.generic_ode_solver,
-                    )
-                };
-                let gradient_hessian = |val_a: &[f64]| {
-                    conditional_nll_gradient_hessian(
-                        model,
-                        subject,
-                        &subspace.lift(val_a),
-                        policy.generic_ode_solver,
-                    )
-                    .map(|(nll, grad, hess)| {
-                        (
-                            nll,
-                            subspace.project_gradient(&grad),
-                            subspace.project_curvature(&hess),
-                        )
-                    })
-                };
-                match trust_region_eta_search(
-                    objective,
-                    conditional_objective_rounding_floor,
-                    gradient_hessian,
-                    &vec![0.0; q_a],
-                    policy.eta_tolerance,
-                    policy.eta_max_iterations,
-                ) {
-                    Ok(outcome) => {
-                        stopped_at_noise_floor = outcome.stopped_at_noise_floor;
-                        (
-                            outcome.point,
-                            outcome.iterations,
-                            outcome.converged,
-                            outcome.gradient_norm,
-                        )
-                    }
-                    Err(failure) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&failure.error),
-                            message: failure.error.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: failure.iterations,
-                                eta: subspace.lift(&failure.point),
-                                gradient_norm: failure.gradient_norm,
-                            }),
-                        });
-                    }
-                }
-            } else {
-                let objective = |val_a: &[f64]| {
-                    conditional_nll(
-                        model,
-                        subject,
-                        &subspace.lift(val_a),
-                        policy.generic_ode_solver,
-                    )
-                };
-                let gradient_curvature = |val_a: &[f64]| -> GradientCurvatureResult {
-                    let current_eta = subspace.lift(val_a);
-                    match policy.eta_optimizer {
-                        EtaOptimizerMode::DampedNewton => {
-                            match conditional_nll_gradient_hessian_internal(
-                                model,
-                                subject,
-                                &current_eta,
-                                policy.generic_ode_solver,
-                            ) {
-                                Ok(eval) => {
-                                    let g_a = subspace.project_gradient(&eval.gradient);
-                                    let c_a = subspace.project_curvature(&eval.hessian);
-                                    Ok((g_a, c_a, Some(eval)))
-                                }
-                                Err(err) => {
-                                    let kind = classify_subject_error(&err);
-                                    Err((err, kind))
-                                }
-                            }
-                        }
-                        EtaOptimizerMode::FisherScoring => {
-                            let gradient = match conditional_nll_gradient(
-                                model,
-                                subject,
-                                &current_eta,
-                                policy.generic_ode_solver,
-                            ) {
-                                Ok((_, grad)) => grad,
-                                Err(err) => {
-                                    let kind = classify_subject_error(&err);
-                                    return Err((err, kind));
-                                }
-                            };
-                            let information = match eta_fisher_information(
-                                model,
-                                subject,
-                                &current_eta,
-                                policy.generic_ode_solver,
-                            ) {
-                                Ok(info) => info,
-                                Err(err) => {
-                                    let kind = classify_subject_error(&err);
-                                    return Err((err, kind));
-                                }
-                            };
-                            let g_a = subspace.project_gradient(&gradient);
-                            let c_a = subspace.project_curvature(&information);
-                            Ok((g_a, c_a, None))
-                        }
-                        EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
-                    }
-                };
-                match damped_newton_eta_search(
-                    objective,
-                    |value| conditional_objective_resolution(model, policy, value),
-                    gradient_curvature,
-                    &vec![0.0; q_a],
-                    policy.eta_tolerance,
-                    policy.eta_max_iterations,
-                ) {
-                    Ok(outcome) => {
-                        last_eval = outcome.last_eval;
-                        stopped_at_noise_floor = outcome.stopped_at_noise_floor;
-                        (
-                            outcome.point,
-                            outcome.iterations,
-                            outcome.converged,
-                            outcome.gradient_norm,
-                        )
-                    }
-                    Err(failure) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: failure.error_kind,
-                            message: failure.error.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: failure.iterations,
-                                eta: subspace.lift(&failure.point),
-                                gradient_norm: failure.gradient_norm,
-                            }),
-                        });
-                    }
-                }
-            };
-
-        eta = subspace.lift(&eta_a);
-        let carrier = match last_eval {
-            Some(eval) if converged => eval,
-            _ => match conditional_nll_gradient_hessian_internal(
-                model,
-                subject,
-                &eta,
-                policy.generic_ode_solver,
-            ) {
-                Ok(res) => res,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::FinalHessian,
-                        error_kind: classify_subject_error(&err),
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta,
-                            gradient_norm: last_gradient_norm,
-                        }),
-                    });
-                }
-            },
-        };
-
-        let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let held_zero = model.held_zero_omega_indices();
-        let lower = match cholesky(&reduced_matrix(&carrier.hessian, &held_zero)) {
-            Ok(l) => l,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::LaplaceLogDeterminant,
-                    error_kind: SubjectErrorKind::NonPositiveDefiniteHessian,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
-            }
-        };
-
-        let logdet = logdet_from_cholesky(&lower);
-        let free_q = q - held_zero.len();
-        let laplace =
-            carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
-
-        return Ok(SubjectEvaluation {
-            quadrature: None,
-            subject: subject.subject.clone(),
-            eta,
-            conditional_nll: carrier.conditional_nll,
-            laplace_nll: laplace,
-            hessian_log_determinant: logdet,
-            iterations,
-            converged,
-            stopped_at_noise_floor,
-            gradient_norm,
-            predictions: carrier.predictions,
-            identified_dimensions: Some(q_a),
-            clamped_etas: subspace.clamped_names,
-            mixture: None,
-        });
-    }
-
-    // Identifiability screening and the ShrinkToPriorMean subspace search above always run
-    // from a cold `eta`, regardless of `seed` (AGENTS.md: which etas are "identified" must be a
-    // fixed, reproducible property of the subject's data, not a function of optimizer history).
-    // Only the default full-dimension search below is warm-startable.
-    if let Some(seed) = seed {
-        debug_assert_eq!(
-            seed.len(),
-            q,
-            "eta warm-start seed dimension must match the subject's eta dimension"
-        );
-        if seed.len() == q {
-            eta = seed.to_vec();
-        }
-    }
-
-    let objective =
-        |value: &[f64]| conditional_nll(model, subject, value, policy.generic_ode_solver);
+        }),
+    };
 
     let stopped_at_noise_floor;
-    let (eta, iterations, converged, last_gradient_norm, last_eval) = if policy.eta_optimizer
-        == EtaOptimizerMode::TrustRegion
+    let (w, iterations, converged, last_gradient_norm, last_eval) = if search_basis.dimension() == 0
     {
-        let gradient_hessian = |value: &[f64]| {
-            conditional_nll_gradient_hessian(model, subject, value, policy.generic_ode_solver)
+        // Nothing is searched: every eta is held at zero or lifted from nothing.
+        stopped_at_noise_floor = false;
+        (Vec::new(), 0, true, None, None)
+    } else if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
+        let gradient_hessian = |w: &[f64]| {
+            let carrier = observation_nll_gradient_hessian_internal(
+                model,
+                subject,
+                &search_basis.eta(w),
+                policy.generic_ode_solver,
+            )?;
+            Ok((
+                search_basis.objective(w, carrier.conditional_nll),
+                search_basis.gradient(w, &carrier.gradient),
+                search_basis.curvature(&carrier.hessian),
+            ))
         };
         match trust_region_eta_search(
             objective,
             conditional_objective_rounding_floor,
             gradient_hessian,
-            &eta,
+            &start,
             policy.eta_tolerance,
             policy.eta_max_iterations,
+            &|gradient| search_basis.gradient_norm(gradient),
         ) {
             Ok(outcome) => {
                 stopped_at_noise_floor = outcome.stopped_at_noise_floor;
@@ -8037,62 +8175,53 @@ fn evaluate_subject_detailed_inner(
                 )
             }
             Err(failure) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: classify_subject_error(&failure.error),
-                    message: failure.error.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: failure.iterations,
-                        eta: failure.point,
-                        gradient_norm: failure.gradient_norm,
-                    }),
-                });
+                return Err(search_failure(
+                    &failure.error,
+                    classify_subject_error(&failure.error),
+                    failure.iterations,
+                    &failure.point,
+                    failure.gradient_norm,
+                ));
             }
         }
     } else {
-        let gradient_curvature = |value: &[f64]| -> GradientCurvatureResult {
+        let gradient_curvature = |w: &[f64]| -> GradientCurvatureResult {
+            let classified = |err: MantraError| {
+                let kind = classify_subject_error(&err);
+                (err, kind)
+            };
+            let eta = search_basis.eta(w);
             match policy.eta_optimizer {
                 EtaOptimizerMode::DampedNewton => {
-                    match conditional_nll_gradient_hessian_internal(
+                    let carrier = observation_nll_gradient_hessian_internal(
                         model,
                         subject,
-                        value,
+                        &eta,
                         policy.generic_ode_solver,
-                    ) {
-                        Ok(eval) => Ok((eval.gradient.clone(), eval.hessian.clone(), Some(eval))),
-                        Err(err) => {
-                            let kind = classify_subject_error(&err);
-                            Err((err, kind))
-                        }
-                    }
+                    )
+                    .map_err(classified)?;
+                    Ok((
+                        search_basis.gradient(w, &carrier.gradient),
+                        search_basis.curvature(&carrier.hessian),
+                        Some(carrier),
+                    ))
                 }
                 EtaOptimizerMode::FisherScoring => {
-                    let gradient = match conditional_nll_gradient(
+                    let (_, gradient) =
+                        observation_nll_gradient(model, subject, &eta, policy.generic_ode_solver)
+                            .map_err(classified)?;
+                    let information = subject_data_fisher_information(
                         model,
                         subject,
-                        value,
+                        &eta,
                         policy.generic_ode_solver,
-                    ) {
-                        Ok((_, grad)) => grad,
-                        Err(err) => {
-                            let kind = classify_subject_error(&err);
-                            return Err((err, kind));
-                        }
-                    };
-                    let information = match eta_fisher_information(
-                        model,
-                        subject,
-                        value,
-                        policy.generic_ode_solver,
-                    ) {
-                        Ok(info) => info,
-                        Err(err) => {
-                            let kind = classify_subject_error(&err);
-                            return Err((err, kind));
-                        }
-                    };
-                    Ok((gradient, information, None))
+                    )
+                    .map_err(classified)?;
+                    Ok((
+                        search_basis.gradient(w, &gradient),
+                        search_basis.curvature(&information),
+                        None,
+                    ))
                 }
                 EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
             }
@@ -8101,9 +8230,13 @@ fn evaluate_subject_detailed_inner(
             objective,
             |value| conditional_objective_resolution(model, policy, value),
             gradient_curvature,
-            &eta,
+            &start,
             policy.eta_tolerance,
             policy.eta_max_iterations,
+            SearchNorms {
+                gradient: &|gradient| search_basis.gradient_norm(gradient),
+                step: &|step| search_basis.step_norm(step),
+            },
         ) {
             Ok(outcome) => {
                 stopped_at_noise_floor = outcome.stopped_at_noise_floor;
@@ -8116,24 +8249,23 @@ fn evaluate_subject_detailed_inner(
                 )
             }
             Err(failure) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: failure.error_kind,
-                    message: failure.error.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: failure.iterations,
-                        eta: failure.point,
-                        gradient_norm: failure.gradient_norm,
-                    }),
-                });
+                return Err(search_failure(
+                    &failure.error,
+                    failure.error_kind,
+                    failure.iterations,
+                    &failure.point,
+                    failure.gradient_norm,
+                ));
             }
         }
     };
 
-    let carrier = match last_eval {
+    let eta = search_basis.eta(&w);
+    // The observation term at the mode: the search's own last evaluation where it converged on
+    // one, recomputed otherwise.
+    let observation = match last_eval {
         Some(eval) if converged => eval,
-        _ => match conditional_nll_gradient_hessian_internal(
+        _ => match observation_nll_gradient_hessian_internal(
             model,
             subject,
             &eta,
@@ -8156,9 +8288,32 @@ fn evaluate_subject_detailed_inner(
         },
     };
 
-    let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let held_zero = model.held_zero_omega_indices();
-    let lower = match cholesky(&reduced_matrix(&carrier.hessian, &held_zero)) {
+    // The Laplace term over every free eta, in that prior's own whitened basis `eta = L z`:
+    // `ln|H| = ln|I + L^T A L| - ln|Omega|`.
+    let z = if shrinks {
+        match laplace_basis.coordinates(&eta) {
+            Ok(z) => z,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::FinalHessian,
+                    error_kind: classify_subject_error(&err),
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: iterations,
+                        eta,
+                        gradient_norm: last_gradient_norm,
+                    }),
+                });
+            }
+        }
+    } else {
+        w
+    };
+    // The conditional objective's gradient with respect to the free etas, at the reported mode.
+    let gradient_norm =
+        laplace_basis.gradient_norm(&laplace_basis.gradient(&z, &observation.gradient));
+    let lower = match cholesky(&laplace_basis.curvature(&observation.hessian)) {
         Ok(l) => l,
         Err(err) => {
             return Err(SubjectFailure {
@@ -8174,31 +8329,25 @@ fn evaluate_subject_detailed_inner(
             });
         }
     };
-
-    let logdet = logdet_from_cholesky(&lower);
-    let free_q = q - held_zero.len();
-    let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
+    let logdet = logdet_from_cholesky(&lower) - laplace_basis.whitening.prior_log_determinant();
+    let free_q = laplace_basis.dimension();
+    let conditional_nll = laplace_basis.objective(&z, observation.conditional_nll);
+    let laplace = conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
 
     Ok(SubjectEvaluation {
         quadrature: None,
         subject: subject.subject.clone(),
         eta,
-        conditional_nll: carrier.conditional_nll,
+        conditional_nll,
         laplace_nll: laplace,
         hessian_log_determinant: logdet,
         iterations,
         converged,
         stopped_at_noise_floor,
         gradient_norm,
-        predictions: carrier.predictions,
-        identified_dimensions: if policy.unidentifiable_eta_policy
-            != UnidentifiableEtaPolicy::Ignore
-        {
-            Some(q)
-        } else {
-            None
-        },
-        clamped_etas: Vec::new(),
+        predictions: observation.predictions,
+        identified_dimensions,
+        clamped_etas,
         mixture: None,
     })
 }
@@ -8958,18 +9107,32 @@ mod tests {
         let gradient = [1e-6];
         let direction = [1e-6];
 
-        let with_floor =
-            backtracking_line_search(objective, |_| 1e-7, &start, &direction, &gradient, 1e-4)
-                .unwrap()
-                .expect("a noise step is always taken");
+        let with_floor = backtracking_line_search(
+            objective,
+            |_| 1e-7,
+            &start,
+            &direction,
+            &gradient,
+            1e-4,
+            SearchStep::Newton,
+        )
+        .unwrap()
+        .expect("a noise step is always taken");
         assert!(with_floor.noise_step);
         assert_eq!(calls.get(), 1, "only the starting objective is evaluated");
         assert!((with_floor.point[0] - (-1e-6)).abs() < 1e-18, "full step");
 
         calls.set(0);
-        let without_floor =
-            backtracking_line_search(objective, |_| 0.0, &start, &direction, &gradient, 1e-4)
-                .unwrap();
+        let without_floor = backtracking_line_search(
+            objective,
+            |_| 0.0,
+            &start,
+            &direction,
+            &gradient,
+            1e-4,
+            SearchStep::Newton,
+        )
+        .unwrap();
         assert!(without_floor.is_none(), "Armijo cannot pass at this noise");
         assert_eq!(calls.get(), 21, "the stall costs 21 whole-subject solves");
     }
@@ -8984,17 +9147,31 @@ mod tests {
         let gradient = [1.0];
         let direction = [1.0];
 
-        let right =
-            backtracking_line_search(objective, |_| 1e-7, &start, &direction, &gradient, 1e-4)
-                .unwrap()
-                .unwrap();
+        let right = backtracking_line_search(
+            objective,
+            |_| 1e-7,
+            &start,
+            &direction,
+            &gradient,
+            1e-4,
+            SearchStep::Newton,
+        )
+        .unwrap()
+        .unwrap();
         assert!(!right.noise_step);
         assert_eq!(right.accepted_objective, 0.0);
 
-        let too_loose =
-            backtracking_line_search(objective, |_| 1e3, &start, &direction, &gradient, 1e-4)
-                .unwrap()
-                .unwrap();
+        let too_loose = backtracking_line_search(
+            objective,
+            |_| 1e3,
+            &start,
+            &direction,
+            &gradient,
+            1e-4,
+            SearchStep::Newton,
+        )
+        .unwrap()
+        .unwrap();
         assert!(too_loose.noise_step, "a 1e3 floor hides a decrease of 1");
     }
 
@@ -9029,6 +9206,7 @@ mod tests {
                 &[0.0],
                 1e-5,
                 200,
+                SearchNorms::EUCLIDEAN,
             )
             .ok()
             .unwrap();
@@ -9058,6 +9236,118 @@ mod tests {
             "without the floor the search spends {evals_without} objective solves against \
              {evals_with} with it"
         );
+    }
+
+    /// Issue #280: an objective whose own error is larger than the rounding of its final sum. Its
+    /// value is `-4.24` and every point but the start reads `1e-13` high, forty times the rounding
+    /// floor; the Newton step from the start predicts a decrease of `7e-14`, so no step length
+    /// passes Armijo. The search has to take the step the objective cannot judge and let the
+    /// gradient decide, not shorten it to nothing. An error of `1e-9`, outside the band two
+    /// evaluations may differ by, is a refusal the search still believes.
+    #[test]
+    fn a_step_the_objective_cannot_judge_is_taken_and_one_it_can_is_not() {
+        use std::cell::Cell;
+        const MODE: f64 = 0.37;
+        const START: f64 = MODE + 2.67e-7;
+        let run = |error: f64, search: EtaOptimizerMode| {
+            let evaluations = Cell::new(0usize);
+            let objective = |x: &[f64]| -> Result<f64> {
+                evaluations.set(evaluations.get() + 1);
+                let bias = if x[0] == START { 0.0 } else { error };
+                Ok(-4.24 + 0.5 * (x[0] - MODE).powi(2) + bias)
+            };
+            let floor = conditional_objective_rounding_floor;
+            let (point, converged, at_noise_floor) = match search {
+                EtaOptimizerMode::TrustRegion => {
+                    let outcome = trust_region_eta_search(
+                        objective,
+                        floor,
+                        |x: &[f64]| Ok((objective(x)?, vec![x[0] - MODE], vec![vec![1.0]])),
+                        &[START],
+                        1e-9,
+                        50,
+                        &|g: &[f64]| g[0].abs(),
+                    )
+                    .ok()
+                    .unwrap();
+                    (
+                        outcome.point[0],
+                        outcome.converged,
+                        outcome.stopped_at_noise_floor,
+                    )
+                }
+                _ => {
+                    let outcome = damped_newton_eta_search(
+                        objective,
+                        floor,
+                        |x: &[f64]| -> GradientCurvatureResult {
+                            Ok((vec![x[0] - MODE], vec![vec![1.0]], None))
+                        },
+                        &[START],
+                        1e-9,
+                        50,
+                        SearchNorms::EUCLIDEAN,
+                    )
+                    .ok()
+                    .unwrap();
+                    (
+                        outcome.point[0],
+                        outcome.converged,
+                        outcome.stopped_at_noise_floor,
+                    )
+                }
+            };
+            (point, converged, at_noise_floor, evaluations.get())
+        };
+        assert!(
+            7e-14 > 4.0 * conditional_objective_rounding_floor(-4.24),
+            "the step's predicted decrease must be one the rounding floor leaves to the objective"
+        );
+
+        // The same refusal of a step that is not the Newton step is a failed line search: a
+        // shortened step predicts a small decrease because it is short.
+        let high = |x: &[f64]| -> Result<f64> {
+            Ok(-4.24 + 0.5 * (x[0] - MODE).powi(2) + if x[0] == START { 0.0 } else { 1e-13 })
+        };
+        let line_search = |step: SearchStep| {
+            backtracking_line_search(
+                high,
+                conditional_objective_rounding_floor,
+                &[START],
+                &[START - MODE],
+                &[START - MODE],
+                1e-4,
+                step,
+            )
+            .unwrap()
+        };
+        assert!(line_search(SearchStep::Newton).is_some_and(|outcome| outcome.noise_step));
+        assert!(line_search(SearchStep::Shortened).is_none());
+
+        for search in [
+            EtaOptimizerMode::DampedNewton,
+            EtaOptimizerMode::TrustRegion,
+        ] {
+            let (point, converged, at_noise_floor, evaluations) = run(1e-13, search);
+            assert!(
+                converged && !at_noise_floor,
+                "{search:?}: the step reaches the mode, where the gradient says so"
+            );
+            assert!((point - MODE).abs() < 1e-15, "{search:?}: {point}");
+            assert!(
+                evaluations <= 4,
+                "{search:?}: {evaluations} objective evaluations for one step"
+            );
+
+            // (`DampedNewton` shortens the refused step until what is left of it is under the
+            // rounding floor, and ends there flagged; `TrustRegion` ends unconverged.)
+            let (point, converged, at_noise_floor, _) = run(1e-9, search);
+            assert!(
+                (point - START).abs() < 0.5 * (START - MODE) && (!converged || at_noise_floor),
+                "{search:?}: a rise of 1e-9 is the objective refusing the step, not failing to \
+                 resolve it (ended at {point}, converged {converged})"
+            );
+        }
     }
 
     /// The FeRx `warfarin_ode_laplace` case (`generic_ode`, default `bdf`) at its perturbed

@@ -663,9 +663,37 @@ pub fn conditional_nll_joint_gradient_hessians_at(
     lanes: usize,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> (Vec<Result<JointGradientHessian>>, usize) {
+    joint_gradient_hessians_at(model, subject, etas, lanes, generic_ode_solver, true)
+}
+
+/// [`conditional_nll_joint_gradient_hessians_at`] for the observation term alone:
+/// [`crate::observation_nll_joint_gradient_hessian`] at each of `etas`, bit for bit, the eta
+/// prior left to the caller (issue #280).
+pub fn observation_nll_joint_gradient_hessians_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    etas: &[&[f64]],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> (Vec<Result<JointGradientHessian>>, usize) {
+    joint_gradient_hessians_at(model, subject, etas, lanes, generic_ode_solver, false)
+}
+
+fn joint_gradient_hessians_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    etas: &[&[f64]],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    with_prior: bool,
+) -> (Vec<Result<JointGradientHessian>>, usize) {
     let name = "conditional_nll_joint_gradient_hessian";
     let single = |eta: &[f64]| {
-        crate::conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)
+        if with_prior {
+            crate::conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)
+        } else {
+            crate::observation_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)
+        }
     };
     let columns = (LANE_COUNTS.contains(&lanes) && etas.len() > 1)
         .then(|| prepared::columns_of(subject))
@@ -712,7 +740,12 @@ pub fn conditional_nll_joint_gradient_hessians_at(
             results.push(pass.rows.and_then(|rows| {
                 let rows: Vec<PredictionJointSecondOrderSensitivity> =
                     rows.into_iter().map(Into::into).collect();
-                crate::SecondOrderJoint::new(model)?.compose(seat.eta, &rows)
+                let joint = crate::SecondOrderJoint::new(model)?;
+                if with_prior {
+                    joint.compose(seat.eta, &rows)
+                } else {
+                    joint.compose_observation_term(seat.eta, &rows)
+                }
             }));
         }
     }

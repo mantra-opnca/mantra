@@ -332,6 +332,9 @@ pub enum LineSearchEnd {
     Accepted { trials: u64 },
     /// No trial was accepted.
     Exhausted { trials: u64 },
+    /// The full step was evaluated, could not be told from the starting point at the objective's
+    /// resolution, and was taken: one evaluation, and a noise step.
+    Undecided,
 }
 
 /// Records one conditional-mode line search. A search accepted on its first trial is the case in
@@ -356,6 +359,10 @@ pub fn record_line_search(end: LineSearchEnd) {
         LineSearchEnd::Exhausted { trials } => {
             LINE_SEARCH_TRIALS.fetch_add(trials, Ordering::Relaxed);
             LINE_SEARCH_EXHAUSTED.fetch_add(1, Ordering::Relaxed);
+        }
+        LineSearchEnd::Undecided => {
+            LINE_SEARCH_TRIALS.fetch_add(1, Ordering::Relaxed);
+            LINE_SEARCH_NOISE_STEPS.fetch_add(1, Ordering::Relaxed);
         }
     }
 }

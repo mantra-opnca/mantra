@@ -32,17 +32,17 @@ use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::group_execution::{
-    group_full_joint_gradient_hessian, group_joint_mode_search, GroupModeCache,
+    group_full_joint_observation_term, group_joint_mode_search, group_prior_blocks, GroupModeCache,
 };
 use mantra_engine::group_membership::{require_single_group_tier, resolve_group_membership};
 use mantra_engine::occasion_execution::SearchTermination;
-use mantra_engine::solve_cholesky;
+use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::occasion_population_closure::add_spd_prior_block;
+use crate::latent_elimination::{eliminate_latent, LatentPriorChart};
 use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
 use crate::population_conditional_nll_closure::{
     theta_parameter_names, OmegaPrecomputedDerivatives,
@@ -162,76 +162,33 @@ fn group_laplace_closure(
     )?;
     let mode = mode_result.mode.clone();
 
-    let (_, joint_gradient, joint_hessian) =
-        group_full_joint_gradient_hessian(model, members, &mode, policy.generic_ode_solver)?;
-
-    let mut gradient = vec![0.0; theta_dim];
-    let mut hessian = zero_matrix(theta_dim);
-    let mut cross = vec![vec![0.0; n_x]; theta_dim];
-    for i in 0..(p + s) {
-        gradient[i] = joint_gradient[i];
-        for j in 0..(p + s) {
-            hessian[i][j] = joint_hessian[i][j];
-        }
-        for kx in 0..n_x {
-            cross[i][kx] = joint_hessian[i][p + s + kx];
-        }
+    // The latent vector is eliminated in the basis where its priors are the identity (issue
+    // #280, `latent_elimination`), block by block in the order the search whitened it by.
+    let (_, observation_gradient, observation_hessian) =
+        group_full_joint_observation_term(model, members, &mode, policy.generic_ode_solver)?;
+    let whitening = PriorWhitening::new(group_prior_blocks(model, m)?, n_x)?;
+    let mut charts = Vec::with_capacity(1 + m);
+    if t > 0 {
+        charts.push(LatentPriorChart {
+            precomputed: sigma_group_precomputed,
+            theta_offset: p + s + omega_precomputed.m,
+        });
     }
-    let group_slots: Vec<usize> = (0..t).collect();
-    add_spd_prior_block(
-        &mode[..t],
-        &model.group_chain[0].sigma_group,
-        sigma_group_precomputed,
-        p + s + omega_precomputed.m,
-        &group_slots,
-        &mut gradient,
-        &mut cross,
-        &mut hessian,
+    if q > 0 {
+        charts.extend((0..m).map(|_| LatentPriorChart {
+            precomputed: omega_precomputed,
+            theta_offset: p + s,
+        }));
+    }
+    let elimination = eliminate_latent(
+        p + s,
+        theta_dim,
+        &observation_gradient,
+        &observation_hessian,
+        &whitening,
+        &mode_result.whitened_mode,
+        &charts,
     )?;
-    for member_index in 0..m {
-        let start = t + member_index * q;
-        let slots: Vec<usize> = (start..start + q).collect();
-        add_spd_prior_block(
-            &mode[start..start + q],
-            &model.omega,
-            omega_precomputed,
-            p + s,
-            &slots,
-            &mut gradient,
-            &mut cross,
-            &mut hessian,
-        )?;
-    }
-
-    let latent_hessian: Vec<Vec<f64>> = (0..n_x)
-        .map(|i| joint_hessian[p + s + i][p + s..p + s + n_x].to_vec())
-        .collect();
-    let mut latent_hessian_damping = 0.0_f64;
-    let latent_lower = cholesky_with_damping_floor(&latent_hessian, &mut latent_hessian_damping)?;
-    let mut latent_theta_sensitivity = vec![vec![0.0; theta_dim]; n_x];
-    for c in 0..theta_dim {
-        let solved = solve_cholesky(&latent_lower, &cross[c])?;
-        for (kx, value) in solved.into_iter().enumerate() {
-            latent_theta_sensitivity[kx][c] = -value;
-        }
-    }
-    let mut total_hessian = zero_matrix(theta_dim);
-    for c in 0..theta_dim {
-        for e in 0..theta_dim {
-            let mut value = hessian[c][e];
-            for kx in 0..n_x {
-                value += cross[c][kx] * latent_theta_sensitivity[kx][e];
-            }
-            total_hessian[c][e] = value;
-        }
-    }
-    for c in 0..theta_dim {
-        for e in (c + 1)..theta_dim {
-            let averaged = 0.5 * (total_hessian[c][e] + total_hessian[e][c]);
-            total_hessian[c][e] = averaged;
-            total_hessian[e][c] = averaged;
-        }
-    }
 
     let mut logdet_gradient = vec![0.0; theta_dim];
     half_logdet_central_differences(
@@ -248,12 +205,13 @@ fn group_laplace_closure(
                 policy.generic_ode_solver,
                 Some(&mode),
             )?;
-            // `laplace_nll_from` is the algebraic identity `nll + 0.5*logdet - 0.5*n*ln(2*pi)`;
-            // inverting it here avoids a separate raw-logdet-returning entry point.
-            Ok(2.0 * (result.laplace_nll - result.conditional_nll)
-                + n_x as f64 * (2.0 * std::f64::consts::PI).ln())
+            // `0.5 ln|W|` is what is differenced, the block's log-determinant in the basis
+            // where its priors are the identity; the priors' own part of `0.5 ln|H|` is
+            // subtracted in closed form below (`LatentElimination::half_prior_logdet_gradient`).
+            Ok(result.whitened_hessian_log_determinant)
         },
     )?;
+    elimination.half_logdet_gradient(&mut logdet_gradient);
 
     Ok(GroupLaplaceClosure {
         group_label: group_label.to_string(),
@@ -262,8 +220,8 @@ fn group_laplace_closure(
         posterior_variance: mode_result.posterior_variance,
         conditional_nll: mode_result.conditional_nll,
         laplace_nll: mode_result.laplace_nll,
-        conditional_gradient: gradient,
-        conditional_hessian: total_hessian,
+        conditional_gradient: elimination.gradient,
+        conditional_hessian: elimination.hessian,
         logdet_gradient,
         converged: mode_result.converged,
         iterations: mode_result.iterations,

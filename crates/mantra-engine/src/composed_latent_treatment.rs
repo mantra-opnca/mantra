@@ -60,11 +60,12 @@ use serde::{Deserialize, Serialize};
 use crate::block_elimination::{
     direction_sensitivity_width, evaluate_subject_occasion_aware_block_elimination,
     periods_nested_in_group, segment_groups_increase, truncated_carrier,
-    truncated_gradient_jacobian_carrier, washout_truncated_carrier, BlockSearchDirection,
+    truncated_gradient_jacobian_observation_carrier, truncated_observation_carrier,
+    washout_truncated_carrier, washout_truncated_observation_carrier, BlockSearchDirection,
 };
 use crate::occasion_execution::{
-    conditional_nll_occasion_aware_gradient_hessian_and_period,
     evaluate_subject_occasion_aware_laplace_detailed_and_period, laplace_nll_from,
+    occasion_aware_observation_gradient_hessian_and_period, occasion_prior_whitening,
     subject_occasion_aware_screening_inputs_with_period, KappaCoordinateProvenance,
     LineSearchMerit, SearchTermination, TrustRegion,
 };
@@ -73,8 +74,8 @@ use crate::occasions::{
     SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
 use crate::shrink_to_prior_mean::{
-    fully_shrunk_groups, shrink_posterior_variance, shrunk_coordinate_labels, shrunk_mode_search,
-    KappaShrinkProjection, SearchCarrier, ShrinkCurvature,
+    fully_shrunk_groups, shrunk_coordinate_labels, shrunk_mode_search, KappaShrinkProjection,
+    SearchCarrier, ShrinkCurvature,
 };
 use crate::{logdet_from_cholesky, solve_cholesky};
 
@@ -941,8 +942,60 @@ fn estimate_carry_over_error(
             .collect()
     };
     let projection = KappaShrinkProjection::new(model, schedule, period_schedule, &pinned)?;
-    let free_gradient = projection.project_gradient(&carrier.gradient);
-    let free_hessian = projection.project_curvature(&carrier.hessian);
+    // The decrement and the log-determinant are read in the basis where the prior is the identity
+    // (issue #280): neither changes with the basis, and there neither goes through the prior's
+    // inverse. `whitened` is the check carrier in the full prior's basis at the block mode, and
+    // the free subspace is spanned there by the columns of `L⁻¹ T L_A`, which are orthonormal.
+    let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
+    let (observation, _) = truncated_observation_carrier(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        &block.mode,
+        generic_ode_solver,
+        lookahead,
+        period_lookahead,
+    )?;
+    let whitened = whitening.conditional_carrier(&whitening.coordinates(&block.mode)?, observation);
+    let free_whitening = projection.searched_whitening()?;
+    let free_dimension = projection.searched_dimension();
+    let free_basis: Vec<Vec<f64>> = (0..free_dimension)
+        .map(|column| {
+            let mut unit = vec![0.0; free_dimension];
+            unit[column] = 1.0;
+            whitening.coordinates(&projection.lift(&free_whitening.latent(&unit)))
+        })
+        .collect::<Result<_>>()?;
+    let free_gradient: Vec<f64> = free_basis
+        .iter()
+        .map(|column| {
+            column
+                .iter()
+                .zip(&whitened.gradient)
+                .map(|(m, g)| m * g)
+                .sum()
+        })
+        .collect();
+    let hessian_columns: Vec<Vec<f64>> = free_basis
+        .iter()
+        .map(|column| {
+            whitened
+                .hessian
+                .iter()
+                .map(|row| row.iter().zip(column).map(|(h, m)| h * m).sum())
+                .collect()
+        })
+        .collect();
+    let free_hessian: Vec<Vec<f64>> = free_basis
+        .iter()
+        .map(|left| {
+            hessian_columns
+                .iter()
+                .map(|right| left.iter().zip(right).map(|(m, hm)| m * hm).sum())
+                .collect()
+        })
+        .collect();
     let mut damping = 0.0;
     let free_lower = cholesky_with_damping_floor(&free_hessian, &mut damping)?;
     let step = solve_cholesky(&free_lower, &free_gradient)?;
@@ -953,8 +1006,9 @@ fn estimate_carry_over_error(
             .map(|(g, s)| g * s)
             .sum::<f64>();
     let mut full_damping = 0.0;
-    let full_lower = cholesky_with_damping_floor(&carrier.hessian, &mut full_damping)?;
-    let logdet_nats = 0.5 * (block_logdet - logdet_from_cholesky(&full_lower));
+    let full_lower = cholesky_with_damping_floor(&whitened.hessian, &mut full_damping)?;
+    let logdet_nats = 0.5
+        * (block_logdet - (logdet_from_cholesky(&full_lower) - whitening.prior_log_determinant()));
     Ok(CarryOverErrorEstimate {
         lookahead,
         period_lookahead,
@@ -1274,7 +1328,7 @@ fn block_path(
         });
     }
     let jacobian_search = |latent: &[f64]| {
-        truncated_gradient_jacobian_carrier(
+        truncated_gradient_jacobian_observation_carrier(
             model,
             subject,
             schedule,
@@ -1303,7 +1357,7 @@ fn block_path(
         period_schedule,
         &shrunk,
         |latent| {
-            washout_truncated_carrier(
+            washout_truncated_observation_carrier(
                 model,
                 subject,
                 schedule,
@@ -1319,20 +1373,13 @@ fn block_path(
         max_iterations,
         Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
-    let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
-        model,
-        schedule,
-        period_schedule,
-        &shrunk,
-        &search.carrier.hessian,
-    )?;
     Ok(PathOutcome {
-        conditional_nll: search.carrier.conditional_nll,
-        laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        conditional_nll: search.conditional_nll,
+        laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         hessian_log_determinant: search.logdet,
         mode: search.mode,
-        posterior_variance,
-        kappa_coordinate_provenance,
+        posterior_variance: search.posterior_variance,
+        kappa_coordinate_provenance: search.kappa_coordinate_provenance,
         shrunk,
         relative_information,
         estimated_screening_cost_nats: estimated_cost_nats,
@@ -1429,7 +1476,7 @@ fn joint_path(
         period_schedule,
         &shrunk,
         |latent| {
-            conditional_nll_occasion_aware_gradient_hessian_and_period(
+            occasion_aware_observation_gradient_hessian_and_period(
                 model,
                 subject,
                 schedule,
@@ -1458,20 +1505,13 @@ fn joint_path(
         // draws, and hand-built subjects at this π converge with or without the trust region.
         Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
-    let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
-        model,
-        schedule,
-        period_schedule,
-        &shrunk,
-        &search.carrier.hessian,
-    )?;
     Ok(PathOutcome {
-        conditional_nll: search.carrier.conditional_nll,
-        laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        conditional_nll: search.conditional_nll,
+        laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         hessian_log_determinant: search.logdet,
         mode: search.mode,
-        posterior_variance,
-        kappa_coordinate_provenance,
+        posterior_variance: search.posterior_variance,
+        kappa_coordinate_provenance: search.kappa_coordinate_provenance,
         shrunk,
         relative_information,
         estimated_screening_cost_nats: estimated_cost_nats,
@@ -2736,7 +2776,9 @@ mod tests {
             )
             .unwrap();
             let attempt = result.block_attempt.as_ref().unwrap();
-            // Before the fix each of these spent the whole 100-iteration budget.
+            // Before the fix each of these spent the whole 100-iteration budget. They stop
+            // within 5, 5 and 8 iterations (the last was 5 before the search's Newton steps were
+            // solved in the basis where the prior is the identity, issue #280).
             assert_eq!(
                 result.fallback,
                 Some(FallbackReason::BlockNotConverged {
@@ -2744,7 +2786,7 @@ mod tests {
                 }),
                 "scale {scale}"
             );
-            assert!(attempt.iterations <= 5, "scale {scale}: {attempt:?}");
+            assert!(attempt.iterations <= 8, "scale {scale}: {attempt:?}");
             assert_eq!(result.carrier, ComposedCarrier::Joint);
             assert!(result.converged);
             let joint = evaluate_subject_occasion_aware_laplace(

@@ -26,12 +26,14 @@ use mantra_types::Result;
 
 use crate::block_elimination::{periods_nested_in_group, ArrowSchur, EstimatingEquationJacobian};
 use crate::occasion_execution::{
-    conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
-    laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
-    DenseDampedCholesky, KappaCoordinateProvenance, LineSearchMerit, ModeLinearAlgebra,
-    SearchTermination, TrustRegion,
+    evaluate_subject_occasion_aware_laplace, laplace_nll_from, newton_mode_search,
+    occasion_aware_observation_gradient_hessian_and_period, occasion_prior_whitening,
+    subject_occasion_aware_data_fisher_information, DenseDampedCholesky, KappaCoordinateProvenance,
+    LineSearchMerit, ModeLinearAlgebra, SearchTermination, TrustRegion,
 };
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
+use crate::prior_whitened_curvature::PriorBlock;
+use crate::prior_whitening::PriorWhitening;
 use crate::{solve_cholesky, SubjectModeCarrier};
 
 /// The `shrink_to_prior_mean` strategy's outcome for one subject (issue #52 Stage 2).
@@ -103,6 +105,10 @@ struct LiftBlock {
     /// `Some(conditional prior variance)` for a shrunk row, `None` for a searched one; one entry
     /// per local row (issue #52 Stage 3).
     prior_variance: Vec<Option<f64>>,
+    /// Cholesky factor of the block's prior covariance over its searched coordinates (`Σ_AA`):
+    /// the prior of the searched coordinates under the conditional-mean lift, since
+    /// `(T a)ᵀ Σ⁻¹ (T a) = aᵀ Σ_AA⁻¹ a` (issue #280).
+    searched_prior_lower: Vec<Vec<f64>>,
 }
 
 impl LiftBlock {
@@ -134,14 +140,18 @@ impl KappaShrinkProjection {
             .filter(|local| shrunk.contains(&(offset + local)))
             .collect();
         let mut prior_variance = vec![None; size];
+        let prior_aa: Vec<Vec<f64>> = local_identified
+            .iter()
+            .map(|&a| local_identified.iter().map(|&b| prior[a][b]).collect())
+            .collect();
+        let prior_aa_lower = if local_identified.is_empty() {
+            Vec::new()
+        } else {
+            cholesky(&prior_aa)?
+        };
         // Nothing shrunk, or the whole group shrunk (its conditional mean is exactly 0): the
         // lift is already complete. Otherwise shrunk rows get `Π_UA Π_AA⁻¹`.
         if !local_shrunk.is_empty() && !local_identified.is_empty() {
-            let prior_aa: Vec<Vec<f64>> = local_identified
-                .iter()
-                .map(|&a| local_identified.iter().map(|&b| prior[a][b]).collect())
-                .collect();
-            let prior_aa_lower = cholesky(&prior_aa)?;
             for &u in &local_shrunk {
                 let rhs: Vec<f64> = local_identified.iter().map(|&a| prior[u][a]).collect();
                 let x = solve_cholesky(&prior_aa_lower, &rhs)?;
@@ -165,6 +175,7 @@ impl KappaShrinkProjection {
             lift,
             identified: local_identified,
             prior_variance,
+            searched_prior_lower: prior_aa_lower,
         })
     }
 
@@ -193,6 +204,11 @@ impl KappaShrinkProjection {
             lift: identity(q),
             identified: (0..q).collect(),
             prior_variance: vec![None; q],
+            searched_prior_lower: if q == 0 {
+                Vec::new()
+            } else {
+                cholesky(&model.omega)?
+            },
         }];
         let mut searched_offset = q;
         for group in 0..kappa_groups {
@@ -230,6 +246,21 @@ impl KappaShrinkProjection {
 
     pub(crate) fn searched_dimension(&self) -> usize {
         self.blocks.iter().map(LiftBlock::searched_size).sum()
+    }
+
+    /// The whitening of the searched coordinates' own prior, `Σ_AA` block by block (issue #280).
+    pub(crate) fn searched_whitening(&self) -> Result<PriorWhitening> {
+        PriorWhitening::new(
+            self.blocks
+                .iter()
+                .filter(|block| block.searched_size() > 0)
+                .map(|block| PriorBlock {
+                    offset: block.searched_offset,
+                    covariance_lower: block.searched_prior_lower.clone(),
+                })
+                .collect(),
+            self.searched_dimension(),
+        )
     }
 
     /// Searched width of every kappa *and* period group's block, flat, in storage order (the eta
@@ -360,42 +391,6 @@ impl KappaShrinkProjection {
     }
 }
 
-/// The full-width posterior-variance diagonal and provenance a screened Newton search's dense
-/// full-width Hessian at the lifted mode implies (issue #52 Stage 3): the reduced curvature `TᵀHT`
-/// inverted for the searched coordinates (the exact curvature the search itself used for its
-/// Newton step), and each pinned coordinate's conditional prior variance instead of a value read
-/// off a Hessian that was never evaluated at a stationary point in that direction. Shared by
-/// `shrink_to_prior_mean`'s own general case and the composed treatment's screened joint/block
-/// paths, since all three lift a Newton search over `Π` the same way — `full_hessian` may be dense
-/// (`joint_laplace`-style) or arrow-shaped-but-densely-stored (`block_elimination`'s washout-
-/// truncated carrier); `project_curvature` does not care which.
-pub(crate) fn shrink_posterior_variance(
-    model: &ExecutableModelPlan,
-    schedule: &SubjectOccasionSchedule,
-    period_schedule: Option<&SubjectPeriodSchedule>,
-    shrunk: &[usize],
-    full_hessian: &[Vec<f64>],
-) -> Result<(Vec<f64>, Vec<KappaCoordinateProvenance>)> {
-    let projection = KappaShrinkProjection::new(model, schedule, period_schedule, shrunk)?;
-    let reduced_hessian = projection.project_curvature(full_hessian);
-    let reduced_variance =
-        crate::posterior_variance::dense_posterior_variance_diagonal(&reduced_hessian)?;
-    let provenance = projection.full_provenance();
-    let mut posterior_variance = vec![0.0; full_hessian.len()];
-    for (reduced_index, full_index) in projection.searched_full_indices().into_iter().enumerate() {
-        posterior_variance[full_index] = reduced_variance[reduced_index];
-    }
-    for (full_index, entry) in provenance.iter().enumerate() {
-        if let KappaCoordinateProvenance::Pinned {
-            conditional_prior_variance,
-        } = entry
-        {
-            posterior_variance[full_index] = *conditional_prior_variance;
-        }
-    }
-    Ok((posterior_variance, provenance))
-}
-
 /// Runs `shrink_to_prior_mean` for one subject (issue #52 Stage 2). A kappa coordinate is kept
 /// (searched) when its data-information diagonal is `>= identifiability_threshold`, matching
 /// #77's convention. When nothing is shrunk this delegates to `joint_laplace` unmodified, so the
@@ -462,10 +457,11 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         None,
         &shrunk_coordinates,
         |latent| {
-            conditional_nll_occasion_aware_gradient_hessian(
+            occasion_aware_observation_gradient_hessian_and_period(
                 model,
                 subject,
                 schedule,
+                None,
                 latent,
                 generic_ode_solver,
             )
@@ -478,28 +474,18 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         max_iterations,
         None,
     )?;
-    // Rebuilding the projection here (rather than threading it out of `shrunk_mode_search`) is
-    // cheap — pure linear algebra over `Π`, no simulation — and keeps that function's signature
-    // shared with the composed treatment unchanged.
-    let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
-        model,
-        schedule,
-        None,
-        &shrunk_coordinates,
-        &search.carrier.hessian,
-    )?;
     Ok(ShrinkToPriorMeanResult {
         mode: search.mode,
-        posterior_variance,
-        kappa_coordinate_provenance,
+        posterior_variance: search.posterior_variance,
+        kappa_coordinate_provenance: search.kappa_coordinate_provenance,
         shrunk_coordinates,
         shrunk_coordinate_labels,
         fully_shrunk_groups,
         data_information_diagonal,
         reduced_latent_dimension: search.reduced_latent_dimension,
         full_latent_dimension: n,
-        conditional_nll: search.carrier.conditional_nll,
-        laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        conditional_nll: search.conditional_nll,
+        laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         iterations: search.iterations,
         converged: search.converged,
         reduced_gradient_norm: search.reduced_gradient_norm,
@@ -583,11 +569,19 @@ pub(crate) enum ShrinkCurvature {
 /// A Newton search restricted to the identified coordinates, lifted back to full width.
 pub(crate) struct ShrunkModeSearch<X> {
     pub mode: Vec<f64>,
-    /// The full-width carrier at `mode`, and whatever else the evaluation reported there.
-    pub carrier: SubjectModeCarrier,
+    /// The conditional NLL at `mode`: the observation term `evaluate_full` reports there plus the
+    /// prior.
+    pub conditional_nll: f64,
+    /// Whatever else `evaluate_full` reported at `mode`.
     pub extra: X,
-    /// `logdet` of the full-width curvature at `mode`.
+    /// `logdet` of the full-width curvature at `mode`, in the latent basis.
     pub logdet: f64,
+    /// The full-width posterior-variance diagonal (issue #52 Stage 3): the reduced curvature
+    /// `TᵀHT` inverted for the searched coordinates (the exact curvature the search itself used
+    /// for its Newton step), and each pinned coordinate's conditional prior variance instead of a
+    /// value read off a Hessian that was never evaluated at a stationary point in that direction.
+    pub posterior_variance: Vec<f64>,
+    pub kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     pub reduced_latent_dimension: usize,
     pub iterations: usize,
     pub converged: bool,
@@ -601,9 +595,17 @@ pub(crate) type SearchCarrier<'a> = &'a dyn Fn(&[f64]) -> Result<SubjectModeCarr
 
 /// The shared core of `shrink_to_prior_mean` and the composed treatment: builds the conditional-
 /// prior-mean lift for `shrunk`, searches the projected objective of `evaluate_full` (a full-width
-/// carrier, plus any extra report `X`) — or of `evaluate_search` when given, whose full-width
-/// "Hessian" may be a non-symmetric Jacobian — and evaluates `evaluate_full`'s carrier and
-/// `logdet` at the lifted mode. The projection `Tᵀ M T` is the chain rule for either.
+/// **observation-term** carrier, plus any extra report `X`) — or of `evaluate_search` when given,
+/// whose full-width "Hessian" may be a non-symmetric Jacobian — and evaluates `evaluate_full`'s
+/// carrier and `logdet` at the lifted mode. The projection `Tᵀ M T` is the chain rule for either.
+///
+/// The prior is added here, in the basis where it is the identity (issue #280,
+/// [`crate::prior_whitening`]). Under the conditional-mean lift the searched coordinates `a` have
+/// the prior `N(0, Σ_AA)`, so the search runs over `w` with `a = L_A w`, `Σ_AA = L_A L_Aᵀ`; the
+/// full-width curvature at the lifted mode is whitened by the full prior's own factor. Both
+/// factors are block diagonal over the same eta / occasion / period blocks the arrow shapes are
+/// built from, so they keep those shapes. The gradient norms the search stops on and reports
+/// are those of the gradient with respect to the searched and the full latent coordinates.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn shrunk_mode_search<F, X>(
     model: &ExecutableModelPlan,
@@ -631,6 +633,14 @@ where
     let periods_in_group = periods_nested_in_group(schedule, period_schedule, kappa_groups);
     let projection = KappaShrinkProjection::new(model, schedule, period_schedule, shrunk)?;
     let reduced_latent_dimension = projection.searched_dimension();
+    let searched_whitening = projection.searched_whitening()?;
+    let full_whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
+    // The prior's value at a lifted point `T L_A w` is `0.5 w'w` plus the full prior's constant.
+    let prior_nll = |w: &[f64]| {
+        0.5 * w.iter().map(|value| value * value).sum::<f64>()
+            + 0.5 * full_whitening.prior_log_determinant()
+            + 0.5 * full_whitening.dimension() as f64 * (2.0 * std::f64::consts::PI).ln()
+    };
     let (searched_algebra, full_algebra): (Box<dyn ModeLinearAlgebra>, Box<dyn ModeLinearAlgebra>) =
         match curvature {
             ShrinkCurvature::Dense => {
@@ -672,24 +682,32 @@ where
                 )),
             ),
         };
-    let lift_for_trust_region = |searched: &[f64]| projection.lift(searched);
+    let lift = |w: &[f64]| projection.lift(&searched_whitening.latent(w));
     let trust_region = trust_region_caps.map(|caps| TrustRegion {
         caps,
-        lift: Some(&lift_for_trust_region),
+        lift: Some(&lift),
     });
+    // The projected observation term of a full-width carrier, over the searched coordinates.
+    let project = |full: SubjectModeCarrier| SubjectModeCarrier {
+        conditional_nll: full.conditional_nll,
+        gradient: projection.project_gradient(&full.gradient),
+        hessian: projection.project_curvature(&full.hessian),
+        predictions: full.predictions,
+    };
     let outcome = newton_mode_search(
-        |searched| {
-            let lifted = projection.lift(searched);
-            let full = match evaluate_search {
-                Some(evaluate_search) => evaluate_search(&lifted)?,
-                None => evaluate_full(&lifted)?.0,
+        |w| {
+            let lifted = lift(w);
+            let mut carrier = match evaluate_search {
+                Some(evaluate_search) => searched_whitening
+                    .estimating_equation_carrier(w, project(evaluate_search(&lifted)?)),
+                None => {
+                    searched_whitening.conditional_carrier(w, project(evaluate_full(&lifted)?.0))
+                }
             };
-            Ok(SubjectModeCarrier {
-                conditional_nll: full.conditional_nll,
-                gradient: projection.project_gradient(&full.gradient),
-                hessian: projection.project_curvature(&full.hessian),
-                predictions: full.predictions,
-            })
+            // `searched_whitening` added its own prior's constant; the lifted point's is the full
+            // prior's.
+            carrier.conditional_nll += prior_nll(w) - searched_whitening.prior_nll(w);
+            Ok(carrier)
         },
         vec![0.0; reduced_latent_dimension],
         tolerance,
@@ -697,16 +715,49 @@ where
         searched_algebra.as_ref(),
         merit,
         trust_region.as_ref(),
+        &|gradient| searched_whitening.latent_gradient_norm(gradient),
     )?;
-    let mode = projection.lift(&outcome.point);
-    let (carrier, extra) = evaluate_full(&mode)?;
-    let logdet = full_algebra.log_determinant(&carrier.hessian)?;
-    let full_gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+    let mode = lift(&outcome.point);
+    let (observation, extra) = evaluate_full(&mode)?;
+    let conditional_nll = observation.conditional_nll + prior_nll(&outcome.point);
+    // The searched coordinates' posterior variances from the reduced curvature the search used,
+    // the pinned ones' from the prior.
+    let reduced = searched_whitening.conditional_carrier(
+        &outcome.point,
+        SubjectModeCarrier {
+            conditional_nll: 0.0,
+            gradient: projection.project_gradient(&observation.gradient),
+            hessian: projection.project_curvature(&observation.hessian),
+            predictions: Vec::new(),
+        },
+    );
+    let (_, reduced_variance) =
+        searched_whitening.laplace_terms(&DenseDampedCholesky, &reduced.hessian)?;
+    let kappa_coordinate_provenance = projection.full_provenance();
+    let mut posterior_variance = vec![0.0; mode.len()];
+    for (reduced_index, full_index) in projection.searched_full_indices().into_iter().enumerate() {
+        posterior_variance[full_index] = reduced_variance[reduced_index];
+    }
+    for (full_index, entry) in kappa_coordinate_provenance.iter().enumerate() {
+        if let KappaCoordinateProvenance::Pinned {
+            conditional_prior_variance,
+        } = entry
+        {
+            posterior_variance[full_index] = *conditional_prior_variance;
+        }
+    }
+    // The full-width curvature at the lifted mode, in the full prior's own whitened basis.
+    let full = full_whitening.conditional_carrier(&full_whitening.coordinates(&mode)?, observation);
+    let logdet =
+        full_algebra.log_determinant(&full.hessian)? - full_whitening.prior_log_determinant();
+    let full_gradient_norm = full_whitening.latent_gradient_norm(&full.gradient);
     Ok(ShrunkModeSearch {
         mode,
-        carrier,
+        conditional_nll,
         extra,
         logdet,
+        posterior_variance,
+        kappa_coordinate_provenance,
         reduced_latent_dimension,
         iterations: outcome.iterations,
         converged: outcome.converged,

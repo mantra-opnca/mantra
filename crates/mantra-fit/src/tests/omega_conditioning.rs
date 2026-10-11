@@ -156,3 +156,63 @@ fn omega_hessian_action_matches_finite_differences_as_omega_goes_singular() {
         }
     }
 }
+
+/// The adaptive Gauss-Hermite objective's gradient against a central difference of that
+/// objective, for both grid factors. Its closure builds the grid and differentiates it in the
+/// basis where Omega is the identity too; in the eta basis it missed the difference by `1.5e-3`
+/// at a pivot of `1e-5` and by `8.3` at `1e-6` (the transposed factor by `0.77`), on a gradient
+/// whose largest component is `5.3e2`.
+#[test]
+fn adaptive_quadrature_gradient_matches_finite_differences_as_omega_goes_singular() {
+    let people = truth_population();
+    let policy = RuntimePolicy::default();
+    for factor in [
+        mantra_model::GridFactor::LowerCholeskyOfInverse,
+        mantra_model::GridFactor::InverseTransposeCholesky,
+    ] {
+        let approximation =
+            MarginalApproximation::from_spec(mantra_model::AgqSpec::new(3, factor)).unwrap();
+        for pivot in pivots() {
+            let model = collapsing_model(pivot);
+            let base = read_coordinates(&model).unwrap();
+            let x = base.to_vec();
+            let analytic =
+                full_gradient(&model, &people, &policy, approximation, &base, None, None)
+                    .unwrap()
+                    .to_vec();
+            let objective = |v: &[f64]| {
+                let moved = apply_coordinates(&model, &base.with_vec(v)).unwrap();
+                mantra_engine::agq::evaluate_population_with_approximation(
+                    &moved,
+                    &people,
+                    &policy,
+                    approximation,
+                    None,
+                    None,
+                )
+                .unwrap()
+                .objective
+                .unwrap()
+            };
+            let h = 1e-4;
+            let finite: Vec<f64> = (0..x.len())
+                .map(|j| {
+                    let (mut a, mut b) = (x.clone(), x.clone());
+                    a[j] += h;
+                    b[j] -= h;
+                    (objective(&a) - objective(&b)) / (2.0 * h)
+                })
+                .collect();
+            let scale = finite.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+            for j in 0..x.len() {
+                assert!(
+                    (analytic[j] - finite[j]).abs() <= 2e-6 * scale,
+                    "{factor:?}, pivot {pivot:.0e}, coordinate {j}: analytic {} against finite \
+                     difference {} (gradient scale {scale})",
+                    analytic[j],
+                    finite[j]
+                );
+            }
+        }
+    }
+}

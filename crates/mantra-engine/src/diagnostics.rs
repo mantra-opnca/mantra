@@ -12,10 +12,9 @@
 //! - Full schema serialization (`mantra.diagnostics-report/v1alpha2`) and declared scientific provenance.
 
 use super::{
-    cholesky, conditional_nll_gradient_hessian, normal_cdf, simulate_subject_predictions,
-    simulate_subject_stochastic, simulate_subject_with_sensitivities, solve_cholesky,
-    solve_cholesky_forward_substitution, PopulationEvaluation, PredictionRecordState,
-    PredictionSensitivity, SimulationConfig,
+    cholesky, normal_cdf, simulate_subject_predictions, simulate_subject_stochastic,
+    simulate_subject_with_sensitivities, solve_cholesky, solve_cholesky_forward_substitution,
+    PopulationEvaluation, PredictionRecordState, PredictionSensitivity, SimulationConfig,
 };
 use crate::iov_lumped;
 use crate::observation_law::{ObservationLaw, Support};
@@ -392,22 +391,6 @@ pub fn standard_normal_quantile(p: f64) -> f64 {
         let den = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
         -num / den
     }
-}
-
-/// Inverts a symmetric positive-definite matrix via its Cholesky decomposition.
-fn invert_symmetric_positive_definite(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
-    let n = matrix.len();
-    let lower = cholesky(matrix)?;
-    let mut inv = vec![vec![0.0; n]; n];
-    for col in 0..n {
-        let mut basis = vec![0.0; n];
-        basis[col] = 1.0;
-        let col_inv = solve_cholesky(&lower, &basis)?;
-        for row in 0..n {
-            inv[row][col] = col_inv[row];
-        }
-    }
-    Ok(inv)
 }
 
 /// The Cholesky whitening `r -> L^{-1} r` of a covariance `V = L L^T`, factored on the correlation
@@ -1048,20 +1031,20 @@ pub fn compute_population_diagnostics(
             .map(|(name, value)| SubjectIndividualParameter { name, value })
             .collect();
 
-        // Conditional Hessian and posterior covariance C_i = H_i^{-1}
-        let (_, _, hessian) = conditional_nll_gradient_hessian(
+        // The diagonal of the posterior covariance C_i = H_i^{-1}, from the conditional Hessian
+        // in the basis where the eta prior is the identity.
+        let posterior_variances = crate::eta_posterior_variances(
             model,
             subject_events,
             eta_hat,
             policy.generic_ode_solver,
         )?;
-        let posterior_cov = invert_symmetric_positive_definite(&hessian)?;
         let mut eta_se = vec![0.0; q];
         let mut indiv_shrinkage_pct = vec![0.0; q];
         let mut post_vars = vec![0.0; q];
 
         for k in 0..q {
-            let var_k = posterior_cov[k][k].max(0.0);
+            let var_k = posterior_variances[k];
             post_vars[k] = var_k;
             eta_se[k] = var_k.sqrt();
             let omega_k = omega[k][k];
@@ -1168,26 +1151,25 @@ pub fn compute_population_diagnostics(
         }
         let information_distance = d_info_sq.max(0.0).sqrt();
 
-        // Tangent leverage: h_{jj} = J_j (I_i + Omega^{-1})^{-1} J_j^T / v_j
-        // Precision P = I_i + Omega^{-1}
-        let inv_omega = invert_symmetric_positive_definite(omega)?;
-        let mut precision = vec![vec![0.0; q]; q];
-        for k in 0..q {
-            for l in 0..q {
-                precision[k][l] = info_matrix[k][l] + inv_omega[k][l];
-            }
+        // Tangent leverage: h_{jj} = J_j (I_i + Omega^{-1})^{-1} J_j^T / v_j, taken in the basis
+        // `eta = L z` where `Omega = L L^T` is the identity (issue #280): with `W = I + L^T I_i L`
+        // it is `(L^T J_j)^T W^-1 (L^T J_j) / v_j`, and no `Omega^-1` is formed.
+        let whitening = crate::prior_whitening::PriorWhitening::single(cholesky(omega)?)?;
+        let mut whitened_precision = whitening.curvature(&info_matrix);
+        for (k, row) in whitened_precision.iter_mut().enumerate() {
+            row[k] += 1.0;
         }
-        let m_cov = invert_symmetric_positive_definite(&precision)?;
+        let precision_lower = cholesky(&whitened_precision)?;
 
         let mut leverages = Vec::with_capacity(observed_indices.len());
         for i in 0..observed_indices.len() {
             let inv_v = 1.0 / var_obs[i];
-            let mut h_jj = 0.0;
-            for k in 0..q {
-                for l in 0..q {
-                    h_jj += j_obs[i][k] * m_cov[k][l] * j_obs[i][l];
-                }
-            }
+            let tangent = whitening.covector(&j_obs[i]);
+            let h_jj: f64 = tangent
+                .iter()
+                .zip(solve_cholesky(&precision_lower, &tangent)?)
+                .map(|(a, b)| a * b)
+                .sum();
             leverages.push((h_jj * inv_v).clamp(0.0, 1.0));
         }
 

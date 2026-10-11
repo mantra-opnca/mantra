@@ -31,8 +31,8 @@ use mantra_types::{MantraError, Result};
 
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
-    laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass, LineSearchMerit,
-    ModeLinearAlgebra, SearchTermination, TrustRegion,
+    laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass,
+    occasion_prior_whitening, LineSearchMerit, ModeLinearAlgebra, SearchTermination, TrustRegion,
 };
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::ode::DerivativeScope;
@@ -46,7 +46,8 @@ use crate::{
 pub struct BlockEliminationResult {
     pub mode: Vec<f64>,
     /// Diagonal of the posterior covariance at `mode` under the arrow-shaped truncated Hessian,
-    /// full width, same order as `mode` (issue #52 Stage 3, via [`arrow_posterior_variance`]).
+    /// full width, same order as `mode` (issue #52 Stage 3): `diag(L W⁻¹ Lᵀ)` from the arrow
+    /// factors of the whitened Hessian `W` ([`crate::prior_whitening::PriorWhitening::laplace_terms`]).
     /// `block_elimination` never screens, so every coordinate here is estimated, not pinned or
     /// marginalized.
     pub posterior_variance: Vec<f64>,
@@ -109,6 +110,28 @@ pub(crate) fn washout_truncated_carrier(
     )
 }
 
+/// [`washout_truncated_carrier`]'s observation term alone ([`truncated_observation_carrier`] at
+/// lookahead 0).
+pub(crate) fn washout_truncated_observation_carrier(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
+    truncated_observation_carrier(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+        0,
+        0,
+    )
+}
+
 /// Conditional NLL, gradient, and Hessian over the full latent vector from a truncated pass
 /// (`DerivativeScope::Truncated { lookahead, period_lookahead }`), plus that pass's
 /// `WashoutDiagnostics`. Each record's local slots map to global indices through its live
@@ -129,6 +152,39 @@ pub(crate) fn washout_truncated_carrier(
 /// truncates away.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn truncated_carrier(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    lookahead: usize,
+    period_lookahead: usize,
+) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
+    let (mut carrier, diagnostics) = truncated_observation_carrier(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+        lookahead,
+        period_lookahead,
+    )?;
+    LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?
+    .add_to_carrier(latent, &mut carrier)?;
+    Ok((carrier, diagnostics))
+}
+
+/// The observation term of [`truncated_carrier`]: value, truncated gradient and truncated Hessian
+/// over the latent vector with no prior, which the caller adds in the basis it works in (issue
+/// #280, [`crate::prior_whitening`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn truncated_observation_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -205,16 +261,9 @@ pub(crate) fn truncated_carrier(
             }
         }
     }
-    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
-    let prior = LatentPrior::new(model, kappa_groups, m)?;
-    let prior_nll = prior.nll(latent)?;
-    for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
-        *g += p;
-    }
-    prior.hessian_add_into(&mut hessian)?;
     Ok((
         SubjectModeCarrier {
-            conditional_nll: observation_nll + prior_nll,
+            conditional_nll: observation_nll,
             gradient,
             hessian,
             predictions,
@@ -437,8 +486,51 @@ impl ModeLinearAlgebra for ArrowSchur {
     /// For every pre-phase-5b caller (contiguous leaves from [`Self::uniform`]) this is the same
     /// vector the old compact form was, bit for bit.
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
-        let q = self.q;
         let factors = self.factor(hessian)?;
+        self.solve_with(&factors, hessian, gradient)
+    }
+
+    fn log_determinant(&self, hessian: &[Vec<f64>]) -> Result<f64> {
+        let factors = self.factor(hessian)?;
+        let blocks: f64 = factors
+            .d_lower
+            .iter()
+            .map(|l| logdet_from_cholesky(l))
+            .sum();
+        let schur = if self.q == 0 {
+            0.0
+        } else {
+            logdet_from_cholesky(&factors.s_lower)
+        };
+        Ok(blocks + schur)
+    }
+
+    fn inverse_quadratic_forms(
+        &self,
+        hessian: &[Vec<f64>],
+        vectors: &[Vec<f64>],
+    ) -> Result<Vec<f64>> {
+        let factors = self.factor(hessian)?;
+        vectors
+            .iter()
+            .map(|vector| {
+                let solved = self.solve_with(&factors, hessian, vector)?;
+                Ok(vector.iter().zip(&solved).map(|(a, b)| a * b).sum())
+            })
+            .collect()
+    }
+}
+
+impl ArrowSchur {
+    /// `(hessian + damping·I)⁻¹ gradient` from `factors` (those of `hessian`, with whatever
+    /// damping [`Self::factor`] needed).
+    fn solve_with(
+        &self,
+        factors: &ArrowFactors,
+        hessian: &[Vec<f64>],
+        gradient: &[f64],
+    ) -> Result<Vec<f64>> {
+        let q = self.q;
         let mut rhs_eta = gradient[..q].to_vec();
         let mut y: Vec<Vec<f64>> = Vec::with_capacity(self.block_indices.len());
         for (group, indices) in self.block_indices.iter().enumerate() {
@@ -472,66 +564,6 @@ impl ModeLinearAlgebra for ArrowSchur {
         }
         Ok(step)
     }
-
-    fn log_determinant(&self, hessian: &[Vec<f64>]) -> Result<f64> {
-        let factors = self.factor(hessian)?;
-        let blocks: f64 = factors
-            .d_lower
-            .iter()
-            .map(|l| logdet_from_cholesky(l))
-            .sum();
-        let schur = if self.q == 0 {
-            0.0
-        } else {
-            logdet_from_cholesky(&factors.s_lower)
-        };
-        Ok(blocks + schur)
-    }
-}
-
-/// Diagonal of `H⁻¹` for an arrow-shaped Hessian, from the block-inverse identity
-/// `[H⁻¹]_{eta,eta} = S⁻¹`, `[H⁻¹]_{kappa_g,kappa_g} = D_g⁻¹ + W_g S⁻¹ W_gᵀ` (issue #52 Stage 3),
-/// where `S`, `D_g` and `W_g = D_g⁻¹B_gᵀ` are exactly [`ArrowSchur::factor`]'s own factors — the
-/// same Cholesky solves the Newton step and `logdet` already pay for, so this needs no separate
-/// dense inversion of the full `q + r·K` latent width.
-///
-/// The `W_g S⁻¹ W_gᵀ` term is the η–κ coupling's contribution to κ's posterior variance and is not
-/// optional: a matrix with `q > 0` and any nonzero `B_g` (real η–κ coupling) has it strictly
-/// positive, so dropping it (reporting `D_g⁻¹` alone) understates the variance exactly where the
-/// coupling is largest — the failure mode `posterior_variance::tests` and this module's own tests
-/// exist to catch.
-pub(crate) fn arrow_posterior_variance(
-    hessian: &[Vec<f64>],
-    arrow: &ArrowSchur,
-) -> Result<Vec<f64>> {
-    let factors = arrow.factor(hessian)?;
-    let q = arrow.q;
-    let eta_variance =
-        crate::posterior_variance::diagonal_of_inverse_from_cholesky(&factors.s_lower)?;
-    // Full global-order output, scattered at each leaf's own indices — see `newton_step`'s
-    // matching note (issue #81 Stage 2a phase 5b: nested leaves are not contiguous).
-    let mut variance = vec![0.0; arrow.dimension()];
-    variance[..q].copy_from_slice(&eta_variance);
-    for (group, indices) in arrow.block_indices.iter().enumerate() {
-        if indices.is_empty() {
-            continue;
-        }
-        let d_inverse_diagonal =
-            crate::posterior_variance::diagonal_of_inverse_from_cholesky(&factors.d_lower[group])?;
-        for (a, &global_a) in indices.iter().enumerate() {
-            // Row `a` of `W_g` (length `q`): `factors.w[group]` stores `W_g` as `q` columns of
-            // length `r`, so row `a` is column `j`'s `a`-th entry for every `j`.
-            let w_row: Vec<f64> = (0..q).map(|j| factors.w[group][j][a]).collect();
-            let coupling_correction = if q == 0 {
-                0.0
-            } else {
-                let x = solve_cholesky(&factors.s_lower, &w_row)?;
-                w_row.iter().zip(&x).map(|(w, x)| w * x).sum::<f64>()
-            };
-            variance[global_a] = (d_inverse_diagonal[a] + coupling_correction).max(0.0);
-        }
-    }
-    Ok(variance)
 }
 
 /// How `block_elimination` steps towards the zero of its washout-truncated gradient `F`
@@ -607,19 +639,31 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     let n = q + r * k + s * m;
     let periods_in_group = periods_nested_in_group(schedule, period_schedule, k);
     let arrow = ArrowSchur::nested_with_period(q, r, k, s, &periods_in_group);
-    let trust_region = TrustRegion::from_prior(model, k, m);
+    // The search runs in the basis where the prior is the identity (issue #280). Its factor is
+    // block diagonal over the eta, occasion and period blocks, so the whitened Hessian keeps the
+    // arrow shape and the whitened Jacobian its block structure. The trust region still bounds
+    // the step in latent coordinates, each by its own prior standard deviation.
+    let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
+    let lift = |step: &[f64]| whitening.latent(step);
+    let trust_region = TrustRegion {
+        caps: TrustRegion::from_prior(model, k, m).caps,
+        lift: Some(&lift),
+    };
+    // The truncated gradient's norm with respect to the latent vector: what the search stops
+    // on and its merits compare, as before the search moved basis.
+    let latent_norm = |gradient: &[f64]| whitening.latent_gradient_norm(gradient);
     let outcome = match direction {
         BlockSearchDirection::TruncatedHessian => newton_mode_search(
-            |latent| {
-                washout_truncated_carrier(
+            |z| {
+                let (observation, _) = washout_truncated_observation_carrier(
                     model,
                     subject,
                     schedule,
                     period_schedule,
-                    latent,
+                    &whitening.latent(z),
                     generic_ode_solver,
-                )
-                .map(|(carrier, _)| carrier)
+                )?;
+                Ok(whitening.conditional_carrier(z, observation))
             },
             vec![0.0; n],
             tolerance,
@@ -627,17 +671,21 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
             &arrow,
             LineSearchMerit::GradientNorm,
             Some(&trust_region),
+            &latent_norm,
         )?,
         BlockSearchDirection::LookaheadJacobian => newton_mode_search(
-            |latent| {
-                truncated_gradient_jacobian_carrier(
-                    model,
-                    subject,
-                    schedule,
-                    period_schedule,
-                    latent,
-                    generic_ode_solver,
-                )
+            |z| {
+                Ok(whitening.estimating_equation_carrier(
+                    z,
+                    truncated_gradient_jacobian_observation_carrier(
+                        model,
+                        subject,
+                        schedule,
+                        period_schedule,
+                        &whitening.latent(z),
+                        generic_ode_solver,
+                    )?,
+                ))
             },
             vec![0.0; n],
             tolerance,
@@ -645,25 +693,27 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
             &EstimatingEquationJacobian::uniform(schedule, q, r, s > 0),
             LineSearchMerit::GradientNormOrObjectiveValue,
             Some(&trust_region),
+            &latent_norm,
         )?,
     };
     // The Laplace value always pairs the exact NLL with the arrow `logdet` of the truncated Hessian,
     // re-evaluated at the mode (for `TruncatedHessian` this is the search's own last carrier).
-    let (carrier, diagnostics) = washout_truncated_carrier(
+    let mode = whitening.latent(&outcome.point);
+    let (observation, diagnostics) = washout_truncated_observation_carrier(
         model,
         subject,
         schedule,
         period_schedule,
-        &outcome.point,
+        &mode,
         generic_ode_solver,
     )?;
-    let logdet = arrow.log_determinant(&carrier.hessian)?;
-    let posterior_variance = arrow_posterior_variance(&carrier.hessian, &arrow)?;
+    let carrier = whitening.conditional_carrier(&outcome.point, observation);
+    let (logdet, posterior_variance) = whitening.laplace_terms(&arrow, &carrier.hessian)?;
     Ok(BlockEliminationResult {
         laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
         hessian_log_determinant: logdet,
         conditional_nll: carrier.conditional_nll,
-        mode: outcome.point,
+        mode,
         posterior_variance,
         iterations: outcome.iterations,
         converged: outcome.converged,
@@ -705,7 +755,34 @@ pub(crate) fn direction_sensitivity_width(
 /// live slot, `Σ d2·s_a·s_b + d1·s_ab`, so it also sees the previous segment's kappa through
 /// carry-over, which the arrow Hessian drops. The prior is added to both. Only carry-over two or
 /// more segments back is missing.
+#[cfg(test)]
 pub(crate) fn truncated_gradient_jacobian_carrier(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    let mut carrier = truncated_gradient_jacobian_observation_carrier(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+    )?;
+    LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?
+    .add_to_carrier(latent, &mut carrier)?;
+    Ok(carrier)
+}
+
+/// The observation term of [`truncated_gradient_jacobian_carrier`], with no prior (issue #280).
+pub(crate) fn truncated_gradient_jacobian_observation_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -764,15 +841,8 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
             }
         }
     }
-    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
-    let prior = LatentPrior::new(model, kappa_groups, m)?;
-    let prior_nll = prior.nll(latent)?;
-    for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
-        *g += p;
-    }
-    prior.hessian_add_into(&mut jacobian)?;
     Ok(SubjectModeCarrier {
-        conditional_nll: observation_nll + prior_nll,
+        conditional_nll: observation_nll,
         gradient,
         hessian: jacobian,
         predictions,
@@ -916,6 +986,18 @@ impl ModeLinearAlgebra for EstimatingEquationJacobian {
                 .into(),
         ))
     }
+
+    fn inverse_quadratic_forms(
+        &self,
+        _jacobian: &[Vec<f64>],
+        _vectors: &[Vec<f64>],
+    ) -> Result<Vec<f64>> {
+        Err(MantraError::Validation(
+            "an estimating-equation Jacobian is a search direction, not a curvature: it has no \
+             posterior variance"
+                .into(),
+        ))
+    }
 }
 
 /// Whether every occasion segment of `schedule` uses a newer group than the segment before it.
@@ -989,11 +1071,21 @@ mod tests {
     use crate::ode::shift_kappa_blocks;
     use mantra_model::SecondOrderDual;
 
-    /// Issue #52 Stage 3: `arrow_posterior_variance` must match a dense inversion of the same
-    /// Hessian wherever η and κ are genuinely coupled (`B ≠ 0`) — a decoupled fixture would pass
-    /// even with the `W_g S⁻¹ W_gᵀ` correction dropped entirely, so this fixture's `B = [1, 0.5]`
-    /// is deliberately nonzero. The negative half shows that shortcut (`D_g⁻¹` alone) is not just
-    /// theoretically incomplete but visibly wrong here.
+    /// The diagonal of `H⁻¹` from the arrow factors: `ArrowSchur::inverse_quadratic_forms` on the
+    /// unit vectors.
+    fn arrow_posterior_variance(hessian: &[Vec<f64>], arrow: &ArrowSchur) -> Result<Vec<f64>> {
+        let n = hessian.len();
+        let units: Vec<Vec<f64>> = (0..n)
+            .map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
+            .collect();
+        arrow.inverse_quadratic_forms(hessian, &units)
+    }
+
+    /// Issue #52 Stage 3: the arrow factors' inverse quadratic forms must match a dense inversion
+    /// of the same Hessian wherever η and κ are genuinely coupled (`B ≠ 0`) — a decoupled fixture
+    /// would pass even with the `W_g S⁻¹ W_gᵀ` correction dropped entirely, so this fixture's
+    /// `B = [1, 0.5]` is deliberately nonzero. The negative half shows that shortcut (`D_g⁻¹`
+    /// alone) is not just theoretically incomplete but visibly wrong here.
     #[test]
     fn arrow_posterior_variance_matches_dense_inversion_under_real_eta_kappa_coupling() {
         // q = 1 eta, one kappa group of width 2: A = [5], B = [1, 0.5], D = [[4, 0.2], [0.2, 3]].
@@ -1094,6 +1186,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &EstimatingEquationJacobian::uniform(&schedule, q, r, false),
             crate::occasion_execution::LineSearchMerit::GradientNormOrObjectiveValue,
             None,
+            &crate::occasion_execution::euclidean_norm,
         )
         .unwrap();
 
@@ -1520,7 +1613,7 @@ nonzero under real carry-over"
         }
     }
 
-    /// Issue #81 Stage 2a phase 5b: [`arrow_posterior_variance`] against dense inversion of the
+    /// Issue #81 Stage 2a phase 5b: `arrow_posterior_variance` against dense inversion of the
     /// same truncated Hessian, with a genuine period block present — the direct analogue of
     /// [`arrow_posterior_variance_matches_dense_inversion_under_real_eta_kappa_coupling`] one tier
     /// deeper, via [`ArrowSchur::nested_with_period`].

@@ -14,9 +14,10 @@
 //! result is bitwise identical across thread counts (subjects are reduced serially in canonical
 //! order by the caller).
 
+use crate::prior_whitening::PriorWhitening;
 use crate::{
-    classify_subject_error, conditional_nll, conditional_nll_gradient_hessian_internal, covariates,
-    eval_counts, evaluate_subject_detailed_seeded, logdet_from_cholesky,
+    classify_subject_error, covariates, eval_counts, evaluate_subject_detailed_seeded,
+    logdet_from_cholesky, observation_nll_at_eta, observation_nll_gradient_hessian_internal,
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
     reject_occasion_level_random_effects, solve_cholesky, EvaluationStage, PopulationEvaluation,
     PopulationStatus, SubjectErrorKind, SubjectEvaluation, SubjectFailure, SubjectModeCache,
@@ -24,9 +25,8 @@ use crate::{
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, inverse_transpose_of_lower, AgqRule, ExecutableModelPlan, GridFactor,
-    MarginalApproximation, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid,
-    RuntimePolicy,
+    cholesky, AgqRule, ExecutableModelPlan, GridFactor, MarginalApproximation,
+    MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
@@ -164,64 +164,122 @@ pub(crate) fn evaluate_subject_agq(
     let log_det = evaluation.hessian_log_determinant;
     let conditional_at_mode = evaluation.conditional_nll;
 
+    // The grid is `eta_hat + A x` with `A A^T = H^-1`. `H` is read in the basis `eta = L z` where
+    // `Omega = L L^T` is the identity (issue #280): there it is `W = I + L^T A_obs L`, and
+    // `H^-1 = L W^-1 L^T` without `Omega^-1`. The lower Cholesky factor of `H^-1` is `L` times
+    // that of `W^-1`, so the default grid is the same one in either basis; the transposed factor
+    // is defined by `H` in the eta basis and is taken from `H^-1` there. `whitened_scale` is
+    // `L^-1 A`, a node's displacement in `z`.
+    //
     // `q = 0` is the ordinary conditional likelihood: one effective grid point, no scaling.
-    let scale = if q == 0 {
-        Vec::new()
+    let node_failure = |stage: EvaluationStage, kind: SubjectErrorKind, message: String| {
+        subject_failure(
+            subject,
+            stage,
+            kind,
+            message,
+            evaluation.iterations,
+            eta_hat.clone(),
+        )
+    };
+    let not_positive_definite = |err: MantraError| {
+        node_failure(
+            EvaluationStage::LaplaceLogDeterminant,
+            SubjectErrorKind::NonPositiveDefiniteHessian,
+            err.to_string(),
+        )
+    };
+    let (whitening, z_hat, whitened_scale) = if q == 0 {
+        (
+            PriorWhitening::new(Vec::new(), 0).map_err(not_positive_definite)?,
+            Vec::new(),
+            Vec::new(),
+        )
     } else {
-        let carrier = conditional_nll_gradient_hessian_internal(
+        let whitening = cholesky(&model.omega)
+            .and_then(PriorWhitening::single)
+            .map_err(not_positive_definite)?;
+        let z_hat = whitening
+            .coordinates(&eta_hat)
+            .map_err(not_positive_definite)?;
+        let observation = observation_nll_gradient_hessian_internal(
             model,
             subject,
             &eta_hat,
             policy.generic_ode_solver,
         )
         .map_err(|err| {
-            subject_failure(
-                subject,
+            node_failure(
                 EvaluationStage::FinalHessian,
                 classify_subject_error(&err),
                 err.to_string(),
-                evaluation.iterations,
-                eta_hat.clone(),
             )
         })?;
+        let mut whitened_hessian = whitening.curvature(&observation.hessian);
+        for (i, row) in whitened_hessian.iter_mut().enumerate() {
+            row[i] += 1.0;
+        }
         // The undamped Hessian that defines `LaplaceContinuous`; a failed factorization is a typed
         // subject failure, never regularized.
-        let lower_h = cholesky(&carrier.hessian).map_err(|err| {
-            subject_failure(
-                subject,
-                EvaluationStage::LaplaceLogDeterminant,
-                SubjectErrorKind::NonPositiveDefiniteHessian,
-                err.to_string(),
-                evaluation.iterations,
-                eta_hat.clone(),
-            )
-        })?;
-        let inverse = inverse_from_cholesky(&lower_h).map_err(|err| {
-            subject_failure(
-                subject,
-                EvaluationStage::LaplaceLogDeterminant,
-                SubjectErrorKind::NonPositiveDefiniteHessian,
-                err.to_string(),
-                evaluation.iterations,
-                eta_hat.clone(),
-            )
-        })?;
+        let lower_w = cholesky(&whitened_hessian).map_err(not_positive_definite)?;
+        let inverse_w = inverse_from_cholesky(&lower_w).map_err(not_positive_definite)?;
         debug_assert!(
-            (logdet_from_cholesky(&lower_h) - log_det).abs() <= 1e-6 * log_det.abs().max(1.0)
+            (logdet_from_cholesky(&lower_w) - whitening.prior_log_determinant() - log_det).abs()
+                <= 1e-6 * log_det.abs().max(1.0)
         );
-        match factor {
-            GridFactor::LowerCholeskyOfInverse => cholesky(&inverse).map_err(|err| {
-                subject_failure(
-                    subject,
+        let whitened_scale = match factor {
+            GridFactor::LowerCholeskyOfInverse => cholesky(&inverse_w).map_err(|err| {
+                node_failure(
                     EvaluationStage::LaplaceLogDeterminant,
                     SubjectErrorKind::NonPositiveDefiniteHessian,
                     format!("lower Cholesky factor of the inverse conditional Hessian: {err}"),
-                    evaluation.iterations,
-                    eta_hat.clone(),
                 )
             })?,
-            GridFactor::InverseTransposeCholesky => inverse_transpose_of_lower(&lower_h),
-        }
+            GridFactor::InverseTransposeCholesky => {
+                // `H^-1 = L W^-1 L^T`, column by column, then its upper factor `L_H^-T`.
+                let mut inverse = vec![vec![0.0; q]; q];
+                for j in 0..q {
+                    let mut unit = vec![0.0; q];
+                    unit[j] = 1.0;
+                    let column = whitening.latent(
+                        &solve_cholesky(&lower_w, &whitening.covector(&unit))
+                            .map_err(not_positive_definite)?,
+                    );
+                    for (i, value) in column.into_iter().enumerate() {
+                        inverse[i][j] = value;
+                    }
+                }
+                let inverse: Vec<Vec<f64>> = (0..q)
+                    .map(|i| {
+                        (0..q)
+                            .map(|j| 0.5 * (inverse[i][j] + inverse[j][i]))
+                            .collect()
+                    })
+                    .collect();
+                let scale = mantra_model::upper_triangular_factor(&inverse).map_err(|err| {
+                    node_failure(
+                        EvaluationStage::LaplaceLogDeterminant,
+                        SubjectErrorKind::NonPositiveDefiniteHessian,
+                        format!("upper factor of the inverse conditional Hessian: {err}"),
+                    )
+                })?;
+                // `L^-1 A`, a column at a time.
+                let mut whitened = vec![vec![0.0; q]; q];
+                for j in 0..q {
+                    let column: Vec<f64> = (0..q).map(|i| scale[i][j]).collect();
+                    for (i, value) in whitening
+                        .coordinates(&column)
+                        .map_err(not_positive_definite)?
+                        .into_iter()
+                        .enumerate()
+                    {
+                        whitened[i][j] = value;
+                    }
+                }
+                whitened
+            }
+        };
+        (whitening, z_hat, whitened_scale)
     };
 
     let n = grid.nodes_per_dimension();
@@ -230,15 +288,21 @@ pub(crate) fn evaluate_subject_agq(
     let mut outer = OnlineLogSumExp::new(0);
     let mut nodes = 0usize;
     for point in grid.points(std::sync::Arc::new(rule.clone())) {
-        let node_eta: Vec<f64> = (0..q)
-            .map(|i| eta_hat[i] + (0..q).map(|j| scale[i][j] * point.z[j]).sum::<f64>())
+        let node_z: Vec<f64> = (0..q)
+            .map(|i| {
+                z_hat[i]
+                    + (0..q)
+                        .map(|j| whitened_scale[i][j] * point.z[j])
+                        .sum::<f64>()
+            })
             .collect();
+        let node_eta = whitening.latent(&node_z);
         let node_nll = if point.x_norm_sq == 0.0 {
             // The grid centre is exactly `eta_hat` (every `z` is zero); the mode's own value.
             conditional_at_mode
         } else {
-            match conditional_nll(model, subject, &node_eta, policy.generic_ode_solver) {
-                Ok(v) => v,
+            match observation_nll_at_eta(model, subject, &node_eta, policy.generic_ode_solver) {
+                Ok(v) => v + whitening.prior_nll(&node_z),
                 Err(err) => {
                     return Err(subject_failure(
                         subject,

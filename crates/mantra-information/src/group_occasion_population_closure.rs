@@ -35,18 +35,18 @@ use std::collections::BTreeMap;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::group_membership::{require_single_group_tier, resolve_group_membership};
 use mantra_engine::group_occasion_execution::{
-    group_occasion_full_joint_gradient_hessian, group_occasion_joint_mode_search,
-    GroupOccasionModeCache, MemberSchedule,
+    group_occasion_full_joint_observation_term, group_occasion_joint_mode_search,
+    group_occasion_prior_blocks, GroupOccasionModeCache, MemberSchedule,
 };
 use mantra_engine::occasion_execution::SearchTermination;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
-use mantra_engine::solve_cholesky;
+use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::occasion_population_closure::add_spd_prior_block;
+use crate::latent_elimination::{eliminate_latent, LatentPriorChart};
 use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
 use crate::population_conditional_nll_closure::{
     theta_parameter_names, OmegaPrecomputedDerivatives,
@@ -174,8 +174,6 @@ fn group_occasion_laplace_closure(
     let s = model.residual_parameter_ids().len();
     let group_r = model.group_dimension();
     let q = model.eta_dimension();
-    let r = model.kappa_dimension();
-    let u = model.period_dimension();
 
     let widths: Vec<usize> = schedules
         .iter()
@@ -197,136 +195,71 @@ fn group_occasion_laplace_closure(
     )?;
     let mode = mode_result.mode.clone();
 
-    let (_, joint_gradient, joint_hessian) = group_occasion_full_joint_gradient_hessian(
-        model,
-        members,
-        schedules,
-        &mode,
-        policy.generic_ode_solver,
-    )?;
-
-    let mut gradient = vec![0.0; theta_dim];
-    let mut hessian = zero_matrix(theta_dim);
-    let mut cross = vec![vec![0.0; n_x]; theta_dim];
-    for i in 0..(p + s) {
-        gradient[i] = joint_gradient[i];
-        for j in 0..(p + s) {
-            hessian[i][j] = joint_hessian[i][j];
-        }
-        for kx in 0..n_x {
-            cross[i][kx] = joint_hessian[i][p + s + kx];
-        }
-    }
-
-    let group_slots: Vec<usize> = (0..group_r).collect();
-    add_spd_prior_block(
-        &mode[..group_r],
-        &model.group_chain[0].sigma_group,
-        sigma_group_precomputed,
-        p + s + omega_precomputed.m + pi_m + rho_m,
-        &group_slots,
-        &mut gradient,
-        &mut cross,
-        &mut hessian,
-    )?;
-
-    let mut leaf_offset = group_r;
-    for (member_index, schedule) in schedules.iter().enumerate() {
-        let (occasion_schedule, period_schedule) = schedule;
-        let width_i = widths[member_index];
-        let eta_slots: Vec<usize> = (leaf_offset..leaf_offset + q).collect();
-        add_spd_prior_block(
-            &mode[leaf_offset..leaf_offset + q],
-            &model.omega,
-            omega_precomputed,
-            p + s,
-            &eta_slots,
-            &mut gradient,
-            &mut cross,
-            &mut hessian,
+    // The latent vector is eliminated in the basis where its priors are the identity (issue
+    // #280, `latent_elimination`), block by block in the order the search whitened it by:
+    // `Sigma_group`, then each member's `Omega`, its `Pi` once per occasion group and its `Rho`
+    // once per period group.
+    let (_, observation_gradient, observation_hessian) =
+        group_occasion_full_joint_observation_term(
+            model,
+            members,
+            schedules,
+            &mode,
+            policy.generic_ode_solver,
         )?;
-        if let Some(pi_precomputed) = pi_precomputed {
-            let block = model.occasion_block.as_ref().ok_or_else(|| {
+    let whitening = PriorWhitening::new(group_occasion_prior_blocks(model, schedules)?, n_x)?;
+    let mut charts = Vec::new();
+    if group_r > 0 {
+        charts.push(LatentPriorChart {
+            precomputed: sigma_group_precomputed,
+            theta_offset: p + s + omega_precomputed.m + pi_m + rho_m,
+        });
+    }
+    for (occasion_schedule, period_schedule) in schedules {
+        if q > 0 {
+            charts.push(LatentPriorChart {
+                precomputed: omega_precomputed,
+                theta_offset: p + s,
+            });
+        }
+        let occasion_groups = occasion_schedule.group_count();
+        if occasion_groups > 0 && model.occasion_block.is_some() {
+            let pi_precomputed = pi_precomputed.ok_or_else(|| {
                 MantraError::Validation(
-                    "group_occasion_laplace_closure was given pi_precomputed but the model has \
-no occasion-level block"
+                    "group_occasion_laplace_closure has occasion groups but no pi_precomputed"
                         .into(),
                 )
             })?;
-            for occasion_group in 0..occasion_schedule.group_count() {
-                let start = leaf_offset + q + occasion_group * r;
-                let slots: Vec<usize> = (start..start + r).collect();
-                add_spd_prior_block(
-                    &mode[start..start + r],
-                    &block.pi,
-                    pi_precomputed,
-                    p + s + omega_precomputed.m,
-                    &slots,
-                    &mut gradient,
-                    &mut cross,
-                    &mut hessian,
-                )?;
-            }
+            charts.extend((0..occasion_groups).map(|_| LatentPriorChart {
+                precomputed: pi_precomputed,
+                theta_offset: p + s + omega_precomputed.m,
+            }));
         }
-        if let Some(rho_precomputed) = rho_precomputed {
-            let period_block = model.period_block.as_ref().ok_or_else(|| {
+        let period_groups = period_schedule
+            .as_ref()
+            .map_or(0, SubjectPeriodSchedule::group_count);
+        if period_groups > 0 && model.period_block.is_some() {
+            let rho_precomputed = rho_precomputed.ok_or_else(|| {
                 MantraError::Validation(
-                    "group_occasion_laplace_closure was given rho_precomputed but the model has \
-no period-level block"
+                    "group_occasion_laplace_closure has period groups but no rho_precomputed"
                         .into(),
                 )
             })?;
-            let period_base = leaf_offset + q + r * occasion_schedule.group_count();
-            let period_group_count = period_schedule
-                .as_ref()
-                .map_or(0, SubjectPeriodSchedule::group_count);
-            for period_group in 0..period_group_count {
-                let start = period_base + period_group * u;
-                let slots: Vec<usize> = (start..start + u).collect();
-                add_spd_prior_block(
-                    &mode[start..start + u],
-                    &period_block.rho,
-                    rho_precomputed,
-                    p + s + omega_precomputed.m + pi_m,
-                    &slots,
-                    &mut gradient,
-                    &mut cross,
-                    &mut hessian,
-                )?;
-            }
-        }
-        leaf_offset += width_i;
-    }
-
-    let latent_hessian: Vec<Vec<f64>> = (0..n_x)
-        .map(|i| joint_hessian[p + s + i][p + s..p + s + n_x].to_vec())
-        .collect();
-    let mut latent_hessian_damping = 0.0_f64;
-    let latent_lower = cholesky_with_damping_floor(&latent_hessian, &mut latent_hessian_damping)?;
-    let mut latent_theta_sensitivity = vec![vec![0.0; theta_dim]; n_x];
-    for c in 0..theta_dim {
-        let solved = solve_cholesky(&latent_lower, &cross[c])?;
-        for (kx, value) in solved.into_iter().enumerate() {
-            latent_theta_sensitivity[kx][c] = -value;
+            charts.extend((0..period_groups).map(|_| LatentPriorChart {
+                precomputed: rho_precomputed,
+                theta_offset: p + s + omega_precomputed.m + pi_m,
+            }));
         }
     }
-    let mut total_hessian = zero_matrix(theta_dim);
-    for c in 0..theta_dim {
-        for e in 0..theta_dim {
-            let mut value = hessian[c][e];
-            for kx in 0..n_x {
-                value += cross[c][kx] * latent_theta_sensitivity[kx][e];
-            }
-            total_hessian[c][e] = value;
-        }
-    }
-    for c in 0..theta_dim {
-        for e in (c + 1)..theta_dim {
-            let averaged = 0.5 * (total_hessian[c][e] + total_hessian[e][c]);
-            total_hessian[c][e] = averaged;
-            total_hessian[e][c] = averaged;
-        }
-    }
+    let elimination = eliminate_latent(
+        p + s,
+        theta_dim,
+        &observation_gradient,
+        &observation_hessian,
+        &whitening,
+        &mode_result.whitened_mode,
+        &charts,
+    )?;
 
     let mut logdet_gradient = vec![0.0; theta_dim];
     half_logdet_central_differences(
@@ -344,10 +277,13 @@ no period-level block"
                 policy.generic_ode_solver,
                 Some(&mode),
             )?;
-            Ok(2.0 * (result.laplace_nll - result.conditional_nll)
-                + n_x as f64 * (2.0 * std::f64::consts::PI).ln())
+            // `0.5 ln|W|` is what is differenced, the block's log-determinant in the basis
+            // where its priors are the identity; the priors' own part of `0.5 ln|H|` is
+            // subtracted in closed form below (`LatentElimination::half_prior_logdet_gradient`).
+            Ok(result.whitened_hessian_log_determinant)
         },
     )?;
+    elimination.half_logdet_gradient(&mut logdet_gradient);
 
     Ok(GroupOccasionLaplaceClosure {
         group_label: group_label.to_string(),
@@ -356,8 +292,8 @@ no period-level block"
         posterior_variance: mode_result.posterior_variance,
         conditional_nll: mode_result.conditional_nll,
         laplace_nll: mode_result.laplace_nll,
-        conditional_gradient: gradient,
-        conditional_hessian: total_hessian,
+        conditional_gradient: elimination.gradient,
+        conditional_hessian: elimination.hessian,
         logdet_gradient,
         converged: mode_result.converged,
         iterations: mode_result.iterations,

@@ -31,9 +31,9 @@ use crate::occasion_population::{OccasionPopulationEvaluation, OccasionSubjectOu
 use crate::occasions::{
     build_subject_schedules_with_period, SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
+use crate::prior_whitening::PriorWhitening;
 use crate::{
-    bind_mixture_class, cholesky, conditional_nll_gradient_hessian_internal, covariates,
-    logdet_from_cholesky, omega_reduced_cholesky, reduced_matrix,
+    bind_mixture_class, cholesky, covariates, logdet_from_cholesky,
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
     reject_occasion_level_random_effects, PopulationEvaluation, SubjectEvaluation,
 };
@@ -138,13 +138,57 @@ pub fn prior_whitened_curvature(
         Ok(factor) => whitened_spectrum_from_factors(&factor, &lower)?,
         Err(_) => whitened_spectrum_direct(hessian, &lower),
     };
+    curvature_from_spectrum(eigenvalues, &(&lower * vector))
+}
+
+/// The spectrum of a Hessian that is already in the basis where its prior is the identity
+/// (issue #280): `whitened_hessian` is `W = I + L^T J L`, formed from the observation term and
+/// `whitening`'s factor `L` without the prior's inverse, and `whitened_lower` its Cholesky factor
+/// where it has one. The same small-end accuracy as [`prior_whitened_curvature`]: with a factor,
+/// the eigenvalues are read from a singular value decomposition of its inverse.
+pub fn whitened_curvature(
+    whitened_hessian: &[Vec<f64>],
+    whitened_lower: Option<&[Vec<f64>]>,
+    whitening: &PriorWhitening,
+) -> Result<PriorWhitenedCurvature> {
+    let n = whitened_hessian.len();
+    if n == 0 || whitened_hessian.iter().any(|row| row.len() != n) || whitening.dimension() != n {
+        return Err(MantraError::Validation(
+            "prior-whitened curvature needs a non-empty square Hessian of the prior's dimension"
+                .into(),
+        ));
+    }
+    if whitened_hessian
+        .iter()
+        .flatten()
+        .any(|value| !value.is_finite())
+    {
+        return Err(MantraError::Numerical(
+            "prior-whitened curvature: the Hessian is not finite".into(),
+        ));
+    }
+    let identity = DMatrix::<f64>::identity(n, n);
+    let (eigenvalues, vector) = match whitened_lower {
+        Some(factor) => whitened_spectrum_from_factors(factor, &identity)?,
+        None => whitened_spectrum_direct(whitened_hessian, &identity),
+    };
+    let direction = whitening.latent(vector.as_slice());
+    curvature_from_spectrum(eigenvalues, &nalgebra::DVector::<f64>::from_vec(direction))
+}
+
+/// A spectrum with its widest direction (`L v`), the sign fixed so that the largest-magnitude
+/// component is positive.
+fn curvature_from_spectrum(
+    eigenvalues: Vec<f64>,
+    widest: &nalgebra::DVector<f64>,
+) -> Result<PriorWhitenedCurvature> {
     if eigenvalues.iter().any(|value| !value.is_finite()) {
         return Err(MantraError::Numerical(
             "prior-whitened curvature: the eigenvalue decomposition did not produce finite values"
                 .into(),
         ));
     }
-    let mut widest_direction: Vec<f64> = (&lower * vector).iter().copied().collect();
+    let mut widest_direction: Vec<f64> = widest.iter().copied().collect();
     let pivot = widest_direction
         .iter()
         .copied()
@@ -264,40 +308,61 @@ pub fn subject_mode_curvature(
         }
         None => model,
     };
+    let q = model.eta_dimension();
     let held_zero = model.held_zero_omega_indices();
-    if held_zero.len() >= model.eta_dimension() {
+    if held_zero.len() >= q {
         return Ok(None);
     }
-    let (omega_lower, coordinates) = omega_reduced_cholesky(&model.omega, &held_zero)?;
-    let carrier =
-        conditional_nll_gradient_hessian_internal(model, subject, eta, policy.generic_ode_solver)?;
-    let hessian = reduced_matrix(&carrier.hessian, &held_zero);
-    let curvature = prior_whitened_curvature(
-        &hessian,
-        &[PriorBlock {
-            offset: 0,
-            covariance_lower: omega_lower,
-        }],
+    // The evaluation's own basis and its own matrix: `I + L^T A L` over the free etas, from the
+    // observation term.
+    let coordinates: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
+    let basis = crate::EtaSearchBasis::new(
+        model,
+        coordinates.clone(),
+        held_zero.iter().copied().collect(),
     )?;
-    Ok(Some(ModeCurvature {
-        curvature,
-        hessian_log_determinant: cholesky(&hessian)
-            .ok()
-            .map(|lower| logdet_from_cholesky(&lower)),
+    let observation = crate::observation_nll_gradient_hessian_internal(
+        model,
+        subject,
+        eta,
+        policy.generic_ode_solver,
+    )?;
+    Ok(Some(whitened_mode_curvature(
+        basis.curvature(&observation.hessian),
+        &basis.whitening,
         coordinates,
-    }))
+    )?))
 }
 
-/// `ModeCurvature` of a joint Hessian over a whole latent vector: its log-determinant from an
-/// undamped factor, every coordinate audited.
-fn joint_mode_curvature(hessian: &[Vec<f64>], prior: &[PriorBlock]) -> Result<ModeCurvature> {
+/// `ModeCurvature` of a block whose Hessian is `whitened_hessian` in the basis where its prior
+/// is the identity: `ln|H| = ln|W| - ln|Sigma|` from an undamped factor of `W`.
+fn whitened_mode_curvature(
+    whitened_hessian: Vec<Vec<f64>>,
+    whitening: &PriorWhitening,
+    coordinates: Vec<usize>,
+) -> Result<ModeCurvature> {
+    let lower = cholesky(&whitened_hessian).ok();
     Ok(ModeCurvature {
-        curvature: prior_whitened_curvature(hessian, prior)?,
-        hessian_log_determinant: cholesky(hessian)
-            .ok()
-            .map(|lower| logdet_from_cholesky(&lower)),
-        coordinates: (0..hessian.len()).collect(),
+        curvature: whitened_curvature(&whitened_hessian, lower.as_deref(), whitening)?,
+        hessian_log_determinant: lower
+            .map(|lower| logdet_from_cholesky(&lower) - whitening.prior_log_determinant()),
+        coordinates,
     })
+}
+
+/// `ModeCurvature` of a joint block over a whole latent vector, from its observation term's
+/// Hessian `A` and its prior: `W = I + L^T A L`, every coordinate audited.
+fn joint_mode_curvature(
+    observation_hessian: &[Vec<f64>],
+    prior: Vec<PriorBlock>,
+) -> Result<ModeCurvature> {
+    let n = observation_hessian.len();
+    let whitening = PriorWhitening::new(prior, n)?;
+    let mut whitened = whitening.curvature(observation_hessian);
+    for (i, row) in whitened.iter_mut().enumerate() {
+        row[i] += 1.0;
+    }
+    whitened_mode_curvature(whitened, &whitening, (0..n).collect())
 }
 
 /// The prior-whitened curvature of a subject's joint `[eta; kappa_0..; period_0..]` Hessian at
@@ -315,8 +380,8 @@ pub fn occasion_mode_curvature(
     latent: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<ModeCurvature> {
-    let carrier =
-        crate::occasion_execution::conditional_nll_occasion_aware_gradient_hessian_and_period(
+    let observation =
+        crate::occasion_execution::occasion_aware_observation_gradient_hessian_and_period(
             model,
             subject,
             schedule,
@@ -329,7 +394,7 @@ pub fn occasion_mode_curvature(
         schedule.group_count(),
         period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
     )?;
-    joint_mode_curvature(&carrier.hessian, &prior.whitening_blocks(0))
+    joint_mode_curvature(&observation.hessian, prior.whitening_blocks(0))
 }
 
 /// The prior-whitened curvature of a group's joint `[kappa_g; eta_1; ..; eta_m]` Hessian at
@@ -341,25 +406,14 @@ pub fn group_mode_curvature(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<ModeCurvature> {
-    let (_, _, hessian) = crate::group_execution::group_joint_nll_gradient_hessian(
+    let observation = crate::group_execution::group_joint_observation_carrier(
         model,
         members,
         point,
         generic_ode_solver,
     )?;
-    let r = model.group_dimension();
-    let q = model.eta_dimension();
-    let mut prior = group_tier_blocks(model, &[(0, 0)])?;
-    if q > 0 {
-        let omega_lower = cholesky(&model.omega)?;
-        for member in 0..members.len() {
-            prior.push(PriorBlock {
-                offset: r + member * q,
-                covariance_lower: omega_lower.clone(),
-            });
-        }
-    }
-    joint_mode_curvature(&hessian, &prior)
+    let prior = crate::group_execution::group_prior_blocks(model, members.len())?;
+    joint_mode_curvature(&observation.hessian, prior)
 }
 
 /// The prior-whitened curvature of a group's joint `[kappa_g; latent_1; ..; latent_m]` Hessian at
@@ -372,28 +426,15 @@ pub fn group_occasion_mode_curvature(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<ModeCurvature> {
-    let (_, _, hessian) =
-        crate::group_occasion_execution::group_occasion_joint_nll_gradient_hessian(
-            model,
-            members,
-            schedules,
-            point,
-            generic_ode_solver,
-        )?;
-    let mut prior = group_tier_blocks(model, &[(0, 0)])?;
-    let mut offset = model.group_dimension();
-    for (occasion_schedule, period_schedule) in schedules {
-        let member_prior = LatentPrior::new(
-            model,
-            occasion_schedule.group_count(),
-            period_schedule
-                .as_ref()
-                .map_or(0, SubjectPeriodSchedule::group_count),
-        )?;
-        prior.extend(member_prior.whitening_blocks(offset));
-        offset += member_prior.latent_dimension();
-    }
-    joint_mode_curvature(&hessian, &prior)
+    let observation = crate::group_occasion_execution::group_occasion_joint_observation_carrier(
+        model,
+        members,
+        schedules,
+        point,
+        generic_ode_solver,
+    )?;
+    let prior = crate::group_occasion_execution::group_occasion_prior_blocks(model, schedules)?;
+    joint_mode_curvature(&observation.hessian, prior)
 }
 
 /// The prior-whitened curvature of a unit's joint `[hub; eta_1; ..; eta_m]` Hessian at `point`
@@ -407,7 +448,7 @@ pub fn group_chain_mode_curvature(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<ModeCurvature> {
-    let (_, _, hessian) = crate::group_chain_execution::group_chain_joint_nll_gradient_hessian(
+    let observation = crate::group_chain_execution::group_chain_joint_observation_carrier(
         model,
         unit,
         subject_paths,
@@ -415,45 +456,8 @@ pub fn group_chain_mode_curvature(
         point,
         generic_ode_solver,
     )?;
-    let mut instances: Vec<(usize, usize)> = unit
-        .offsets
-        .iter()
-        .map(|((tier, _), offset)| (*offset, *tier))
-        .collect();
-    instances.sort_unstable();
-    let mut prior = group_tier_blocks(model, &instances)?;
-    let q = model.eta_dimension();
-    if q > 0 {
-        let omega_lower = cholesky(&model.omega)?;
-        for member in 0..members.len() {
-            prior.push(PriorBlock {
-                offset: unit.hub_dimension + member * q,
-                covariance_lower: omega_lower.clone(),
-            });
-        }
-    }
-    joint_mode_curvature(&hessian, &prior)
-}
-
-/// One `Sigma_tier` block per `(offset, tier)`.
-fn group_tier_blocks(
-    model: &ExecutableModelPlan,
-    instances: &[(usize, usize)],
-) -> Result<Vec<PriorBlock>> {
-    instances
-        .iter()
-        .map(|(offset, tier)| {
-            let tier = model.group_chain.get(*tier).ok_or_else(|| {
-                MantraError::Validation(format!(
-                    "prior-whitened curvature: the plan has no group tier {tier}"
-                ))
-            })?;
-            Ok(PriorBlock {
-                offset: *offset,
-                covariance_lower: cholesky(&tier.sigma_group)?,
-            })
-        })
-        .collect()
+    let prior = crate::group_chain_execution::group_chain_prior_blocks(model, unit, members.len())?;
+    joint_mode_curvature(&observation.hessian, prior)
 }
 
 /// A mixture class a block was evaluated under, with the posterior probability the subject

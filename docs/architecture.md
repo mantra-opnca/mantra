@@ -92,6 +92,17 @@ ended converged or unconverged by rounding luck. A fit reports a rounding-floor 
 diagnostics with the degenerate-region warning an unconverged mode carries. Evidence:
 `validation/conditional_mode_resolution/README.md`.
 
+The floor is the rounding of the objective's final sum. Its real error can be orders larger and is not known
+in advance (a residual standardized by a small sigma carries its prediction's rounding error multiplied by
+`prediction / sigma`), so above the floor the objective is asked, and believed when it confirms a step. A
+Newton step it does not confirm is taken as a noise step all the same when the step's predicted decrease and
+the change the objective showed are both within `1e-12 x max(1, |objective|)`
+(`mantra_engine::step_is_undecidable`, issue #280): the refusal is then not evidence, and a search that
+backtracks such a step shortens it to nothing and ends unconverged one step from its mode. A step shortened
+by its radius or its damping is never treated so. The occasion-aware searches apply the same band as their
+merit (`LineSearchMerit::ObjectiveValueWithRoundoffSlack`), where a candidate carries its gradient and is
+checked on the spot. Evidence: `validation/omega_conditioning/README.md`.
+
 **Outer line search at the objective's resolution (issues #254, #268).** The outer fitters that backtrack with
 Armijo (`bfgs`, `lbfgs`, `rbfgs` and the descent family) end a fit with `converged = true` and
 `FitResult::stopped_at_noise_floor = true` in two cases: the `generic_ode` floor above, and a search that

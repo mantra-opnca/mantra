@@ -809,14 +809,20 @@ mod tests {
         let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
         let population = synthetic_cohort(&model, 8);
         let policy = policy();
-        let blocks =
-            occasion_expected_information_blocks_cached(&model, &population, &policy, 1e-4, None)
-                .unwrap();
         let field = field(&model, &population, &policy);
         let coordinates = field.coordinates().unwrap();
         let metric = field.metric_at(&coordinates).unwrap();
         let values = metric.values();
-
+        // The blocks at the plan the field itself evaluates: the chart round trip moves `Pi` by
+        // an ulp (0.04 to 0.04000000000000001), and the comparison below is exact.
+        let blocks = occasion_expected_information_blocks_cached(
+            &field.apply_coordinates(&coordinates).unwrap(),
+            &population,
+            &policy,
+            1e-4,
+            None,
+        )
+        .unwrap();
         let p = blocks.fixed.len();
         let o = blocks.omega.len();
         let k = blocks.pi.len();
