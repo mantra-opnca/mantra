@@ -53,6 +53,7 @@
 use crate::prior_whitened_curvature::PriorBlock;
 use crate::{solve_cholesky, solve_cholesky_forward_substitution, SubjectModeCarrier};
 use mantra_types::{MantraError, Result};
+use std::cmp::Ordering;
 
 /// The block-diagonal Cholesky factor `L` of a Laplace block's prior, over the block's whole
 /// latent vector, and the diagonal `C` of the coordinates it maps: `x = L C u`.
@@ -82,6 +83,24 @@ pub struct WhitenedStart {
     latent: Vec<f64>,
     z: Vec<f64>,
 }
+
+/// How far from the prior mean, in the search's own coordinates (prior standard deviations where
+/// the prior is tight), a seed may be and still be where a search starts: `2^26`, about
+/// `1 / sqrt(eps)`.
+///
+/// A search from a seed maps its coordinates to the latent vector as `x_0 + L (z - z_0)`, which
+/// holds `z` only to about `eps |z_0|`: the latent vector of a mode far from the seed is the
+/// rounding left over from cancelling the seed. In latent units that is nothing (`eps |x_0|`), so
+/// the search's own objective is right, but everything that differentiates at the reported mode
+/// reads it back in whitened coordinates, where it is `eps |z_0|` prior standard deviations off.
+/// At the reach that is `1.5e-8` of one. Beyond it the seed is no start at all (a prior this
+/// tight puts the mode at the prior mean to within a few of its standard deviations unless the
+/// data overwhelm it), and the search begins at the prior mean. It arises when a fit moves a
+/// variance down by many orders of magnitude in one step and the modes of the previous point
+/// seed the next (issue #278: at a variance of `1e-68` after one of `4e-6`, a seed of `1e-5` is
+/// `1e29` standard deviations out, the reported mode was `8e-22` where it is `8e-68`, and the
+/// Omega gradient computed there was `-1e26`).
+pub const WARM_START_REACH: f64 = 67_108_864.0;
 
 impl WhitenedStart {
     /// `z_0`: the search's starting coordinates.
@@ -279,10 +298,17 @@ impl PriorWhitening {
         }
     }
 
-    /// The start of a search at a latent `seed`.
+    /// The start of a search at a latent `seed`, or at the prior mean where the seed is out of
+    /// reach ([`WARM_START_REACH`]).
     pub fn warm_start(&self, seed: &[f64]) -> Result<WhitenedStart> {
+        let z = self.coordinates(seed)?;
+        if z.iter()
+            .any(|z| z.abs().partial_cmp(&WARM_START_REACH) != Some(Ordering::Less))
+        {
+            return Ok(self.cold_start());
+        }
         Ok(WhitenedStart {
-            z: self.coordinates(seed)?,
+            z,
             latent: seed.to_vec(),
         })
     }
@@ -721,6 +747,55 @@ mod tests {
             vec![0.01, 0.02, 1.0e-4],
         ])
         .unwrap()
+    }
+
+    /// Issue #278: a seed is where a search starts only while the search can resolve its
+    /// coordinates from there. Within reach the seed is kept to the bit and is the point at its
+    /// own coordinates; a seed `2^26` prior standard deviations out or more, or one that is not a
+    /// number, starts the search at the prior mean, where the map is `L z`.
+    #[test]
+    fn a_seed_out_of_reach_of_the_prior_starts_the_search_at_the_prior_mean() {
+        let whitening = PriorWhitening::single(vec![vec![1e-30, 0.0], vec![0.0, 0.5]]).unwrap();
+        let within = [1e-25, 3.0];
+        let start = whitening.warm_start(&within).unwrap();
+        assert_eq!(
+            whitening.latent_from(&start, start.coordinates()),
+            within.to_vec(),
+            "a seed within reach is the point at its own coordinates, to the bit"
+        );
+
+        // The first coordinate is `1e-5 / 1e-30 = 1e25` standard deviations out. From there
+        // `x_0 + L (z - z_0)` holds a mode of `2e-30` only as the rounding of `1e-5 - 1e-5`.
+        for out_of_reach in [[1e-5, 3.0], [f64::NAN, 3.0], [f64::INFINITY, 3.0]] {
+            let start = whitening.warm_start(&out_of_reach).unwrap();
+            assert_eq!(start, whitening.cold_start(), "{out_of_reach:?}");
+            let mode = [2.0, 0.1];
+            assert_eq!(
+                whitening.latent_from(&start, &mode),
+                whitening.latent(&mode),
+                "{out_of_reach:?}"
+            );
+        }
+        // What the old map did with that seed: the mode's first latent coordinate is lost.
+        let kept = WhitenedStart {
+            z: whitening.coordinates(&[1e-5, 3.0]).unwrap(),
+            latent: vec![1e-5, 3.0],
+        };
+        let lost = whitening.latent_from(&kept, &[2.0, 0.1])[0];
+        assert!(
+            (lost - 2e-30).abs() > 1e-25,
+            "control: from the far seed the mode comes back as {lost:e}, not 2e-30"
+        );
+        // Exactly at the reach is out of it; just inside is kept.
+        let unit = PriorWhitening::single(vec![vec![1.0]]).unwrap();
+        assert_eq!(
+            unit.warm_start(&[WARM_START_REACH]).unwrap(),
+            unit.cold_start()
+        );
+        assert_ne!(
+            unit.warm_start(&[WARM_START_REACH / 2.0]).unwrap(),
+            unit.cold_start()
+        );
     }
 
     #[test]

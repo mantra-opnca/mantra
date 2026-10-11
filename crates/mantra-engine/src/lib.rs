@@ -7798,7 +7798,11 @@ impl EtaSearchBasis {
             .iter()
             .map(|&a| seed[a])
             .collect();
-        self.start = Some((seed.to_vec(), self.whitening.warm_start(&searched)?));
+        let start = self.whitening.warm_start(&searched)?;
+        // A seed out of reach (`prior_whitening::WARM_START_REACH`) starts the search at the prior
+        // mean, and the map is then the cold one.
+        self.start = (start != self.whitening.cold_start() || searched.iter().all(|v| *v == 0.0))
+            .then(|| (seed.to_vec(), start));
         Ok(self)
     }
 
@@ -9638,6 +9642,70 @@ mod tests {
                     subject.subject.0,
                     subject.laplace_nll,
                     at_reference.laplace_nll
+                );
+            }
+        }
+    }
+
+    /// Issue #278: a conditional mode seeded from far outside a tight prior is the mode, in the
+    /// prior's own units. A fit that takes a variance down by many orders of magnitude in one step
+    /// seeds each subject's search at the new point with its mode at the old one, which is then
+    /// `1e20` and more prior standard deviations out; the search's objective was right there, but
+    /// the eta it reported was the rounding left from cancelling the seed (`1e-18` where the mode
+    /// is `1e-50`), and the closures, which read the mode back in whitened coordinates, returned
+    /// an Omega gradient of `1e26`.
+    #[test]
+    fn a_mode_seeded_from_outside_a_tight_prior_is_the_mode_in_the_prior_s_units() {
+        let base = load_model_package(include_bytes!(
+            "../../../validation/explore/fixtures/simple.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/explore/fixtures/simple.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = RuntimePolicy::default();
+        let seeds = evaluate_population(&base, &population, &policy).unwrap();
+        for standard_deviation in [1e-3, 1e-12, 1e-25, 1e-60] {
+            let mut omega = base.omega.clone();
+            for cell in omega[0].iter_mut() {
+                *cell = 0.0;
+            }
+            for row in omega.iter_mut() {
+                row[0] = 0.0;
+            }
+            omega[0][0] = standard_deviation * standard_deviation;
+            let model = base.with_omega(&omega).unwrap();
+            for (subject, seed) in population.subjects.iter().zip(&seeds.subjects) {
+                assert!(
+                    seed.eta[0].abs() > 1e-4,
+                    "control: the seed is far outside the tight prior"
+                );
+                let cold = evaluate_subject(&model, subject, &policy).unwrap();
+                let warm =
+                    evaluate_subject_seeded(&model, subject, &policy, Some(&seed.eta)).unwrap();
+                assert!(cold.converged && warm.converged);
+                assert!(
+                    (warm.eta[0] - cold.eta[0]).abs() <= 1e-6 * standard_deviation,
+                    "{} at {standard_deviation:e}: seeded mode {:e} against {:e} from the prior                      mean, {:e} prior standard deviations apart",
+                    seed.subject.0,
+                    warm.eta[0],
+                    cold.eta[0],
+                    (warm.eta[0] - cold.eta[0]).abs() / standard_deviation
+                );
+                // Two searches at the default tolerance agree to about `1e-7` in the objective.
+                assert!(
+                    (warm.laplace_nll - cold.laplace_nll).abs()
+                        <= 1e-6 * cold.laplace_nll.abs().max(1.0),
+                    "{} at {standard_deviation:e}: {} against {}",
+                    seed.subject.0,
+                    warm.laplace_nll,
+                    cold.laplace_nll
                 );
             }
         }
