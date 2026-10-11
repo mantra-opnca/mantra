@@ -32,7 +32,10 @@
 //! scale worked before the issue and is a control that it still does.
 //!
 //! Writes the report to the path given as the first argument, or to
-//! `validation/omega_conditioning/reports/conditioning.json`. It reads only the public surface
+//! `validation/omega_conditioning/reports/conditioning.json`. The second argument is the last
+//! decade of the pivot sweeps (`6` for `1e-6`, the default). A row that cannot be evaluated (a
+//! covariance the plan refuses, issue #278) is recorded with its failure, not a panic, so the
+//! baseline commit can be asked for rows it has no answer to. It reads only the public surface
 //! that existed before the fix, so `validation/scripts/omega_conditioning_baseline.sh` can build
 //! and run this same file at an earlier commit; `plot_omega_conditioning.py` sets the two beside
 //! each other.
@@ -476,11 +479,30 @@ fn resolution_fit() -> Value {
     })
 }
 
+/// A row, or the reason there is none: every step of a row that cannot be taken panics (a
+/// covariance the plan refuses, an evaluation that fails), and the row is then that message.
+fn row_or_failure(pivot: f64, row: impl FnOnce() -> Value) -> Value {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(row)) {
+        Ok(row) => row,
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|text| text.to_string()))
+                .unwrap_or_else(|| "not evaluable".to_string());
+            json!({ "pivot": pivot, "failure": message })
+        }
+    }
+}
+
 fn main() {
     let out = std::env::args().nth(1).map_or_else(
         || root().join("validation/omega_conditioning/reports/conditioning.json"),
         PathBuf::from,
     );
+    let last_decade: i32 = std::env::args().nth(2).map_or(6, |text| {
+        text.parse().expect("the last decade of the pivot sweeps")
+    });
     let base = load_model_package(
         &fs::read(root().join("validation/basic/fixtures/simple_initial.model.json")).unwrap(),
     )
@@ -495,8 +517,11 @@ fn main() {
     .unwrap();
     let people = mantra_data::compile_event_document(&loaded.document).unwrap();
 
-    let rows: Vec<Value> = (1..=6)
-        .map(|exponent| row(&base, &people, 10f64.powi(-exponent)))
+    let rows: Vec<Value> = (1..=last_decade)
+        .map(|exponent| {
+            let pivot = 10f64.powi(-exponent);
+            row_or_failure(pivot, || row(&base, &people, pivot))
+        })
         .collect();
 
     let occasion_model = load_model_package(
@@ -514,8 +539,13 @@ fn main() {
         .document,
     )
     .unwrap();
-    let occasion_rows: Vec<Value> = (1..=6)
-        .map(|exponent| occasion_row(&occasion_model, &occasion_people, 10f64.powi(-exponent)))
+    let occasion_rows: Vec<Value> = (1..=last_decade)
+        .map(|exponent| {
+            let pivot = 10f64.powi(-exponent);
+            row_or_failure(pivot, || {
+                occasion_row(&occasion_model, &occasion_people, pivot)
+            })
+        })
         .collect();
 
     let loose_model = load_model_package(

@@ -74,6 +74,16 @@ omega-conditioning:
     ./target/release/examples/omega_conditioning_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_conditioning.py .
 
+# Issue #278: what `mantra_model::cholesky` calls positive definite. Rank-deficient and full-rank sample
+# covariances in three units (the pivot tested against its own diagonal entry, beside the absolute `1e-14`
+# it replaced as a control), the verdict on a known pivot fraction by scale, the accuracy of a factor
+# recovered from `L L^T`, and the damping floor in the matrix's own unit; gate, figure and
+# validation/positive_definiteness/README.md. About 2 s; needs the release example (`just validation`
+# builds it).
+positive-definiteness:
+    ./target/release/examples/positive_definiteness_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_positive_definiteness.py .
+
 # Issue #252: the adaptive Gauss-Hermite objective's value ladder against a true-integral oracle, production against the independent
 # reference (value, gradient, Hessian), the implementation-error table, the Laplace-adequacy sweep and the n = 1 identities
 # (~2 min, release). Writes validation/agq/reports/agq_evidence.json, the figures and validation/agq/README.md.
@@ -660,6 +670,7 @@ validation:
     just optimizer-invariance-smoke
     just conditional-mode-resolution
     just omega-conditioning
+    just positive-definiteness
     just omega-sigma-leaves
     just linear-algebra
     just decision

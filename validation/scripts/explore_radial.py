@@ -128,7 +128,7 @@ for name, (axes, radii, curve, metric) in specs.items():
     runs[name] = explore(path, name, FITARG)
     timings[name] = time.time() - t
 t = time.time()
-runs["omega"] = explore(request("radial_omega", ["omega_log_cholesky_0_0"], [1, 2, 4, 8, 16, 32, 64], chart,
+runs["omega"] = explore(request("radial_omega", ["omega_log_cholesky_0_0"], [1, 2, 4, 8, 16, 32, 64, 2048], chart,
                                 "observed_laplace_hessian", directions="coordinate_axes"), "omega", FITARG)
 timings["omega"] = time.time() - t
 
@@ -335,9 +335,12 @@ Observed-Hessian metric, chart ray ({den_row('observed_chart')}):
 ## Nonlinearity and boundary: an Omega coordinate
 
 `omega_log_cholesky_0_0` is the log of the first Cholesky diagonal. Along it the surface bends and is asymmetric
-(`q(+r)` and `q(-r)` separate by more than 2x by `r = 4`), and the minus ray stops evaluating at
-r = {omega_fail[1]}: that is the first radius at which the surface cannot be evaluated (denominators
-{den_row('omega')}). The failed point stays in the table and the denominators.
+(`q(+r)` and `q(-r)` separate by more than 2x by `r = 4`). The rays are walked out to a real boundary: the
+minus ray stops evaluating at r = {omega_fail[1]} and the plus ray at r = {omega_fail[0]}, where the variance,
+the square of that pivot, underflows to zero on one side and overflows on the other (denominators
+{den_row('omega')}). The failed points stay in the table and the denominators. A variance that is merely small
+is a positive definite matrix and evaluates: until issue #278 the minus ray stopped at `r = 64`, at a variance
+near `1e-14`, on `mantra_model::cholesky`'s absolute pivot threshold.
 
 {qtable(runs['omega'][0]['summaries'][0])}
 

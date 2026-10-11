@@ -1,0 +1,82 @@
+{
+  "issue": 278,
+  "before": "2069068441b86a0fc0c3c20a049d08ce352bf4e9",
+  "method": "builds compared on one machine through `just execution-invariance 20690684`: the tree before the change, the tree after it, and the tree after it with `validation/positive_definiteness/absolute_pivot_control.patch` applied (the absolute pivot rule put back and nothing else); the tree after it without the warm-start reach; and two variants over the joint-simultaneous cases, with the theta block's unit forced to one and with the floor's headroom term removed as well",
+  "cases_compared": 349,
+  "identical": 327,
+  "moved_by_the_pivot_test": 9,
+  "moved_by_the_damping_margin": 12,
+  "cases": [
+    {
+      "case": "uncertainty/group-occasion/connection-aware",
+      "flip": "refused to accepted",
+      "before": "10 of 16 uncertainty draws failed in the Omega or Pi log-Cholesky retraction",
+      "now": "all 16 draws evaluate",
+      "reason": "the pivot test: a drawn covariance with a variance below 1e-14 is a positive definite matrix"
+    },
+    {
+      "case": "uncertainty/group-chain/connection-aware",
+      "flip": "refused to accepted",
+      "before": "2 of 16 uncertainty draws failed with 'matrix is not numerically positive definite'",
+      "now": "all 16 draws evaluate",
+      "reason": "the pivot test, as above"
+    },
+    {
+      "case": "iov-lumped/natural-gradient",
+      "flip": "refused to accepted",
+      "before": "the full step of iteration 2 was refused and halved; objective -110.80 after the 4 iterations allowed, smallest Omega eigenvalue 1.3e-9",
+      "now": "the full step is taken; objective -102.08 after the 4 iterations, smallest Omega eigenvalue 2.3e-19",
+      "reason": "the pivot test: the step lands on an Omega with a variance near 1e-19. Neither fit converges in its budget; the absolute threshold had been acting as a wall this optimizer backed away from. (The warm-start reach moves this case's last digits only.)"
+    },
+    {
+      "case": "mixture/rbfgs/fixed-weights, fit-weights, fit-weights-predictor",
+      "flip": "refused to accepted",
+      "before": "objectives -28.9433, -27.3506, -27.3295 at the iteration budget; smallest Omega eigenvalue near 1e-15",
+      "now": "objectives -28.9718, -27.3631, -27.3431 at the same budget; smallest eigenvalue near 1e-16",
+      "reason": "the pivot test: steps toward the collapsing eigenvalue are evaluated where they were refused"
+    },
+    {
+      "case": "failures/bfgs/retry, no-retry",
+      "flip": "refused to accepted",
+      "before": "30 line-search trials",
+      "now": "33 line-search trials; same iterations and final objective",
+      "reason": "the pivot test: a trial at a small-variance Omega is evaluated where it was refused"
+    },
+    {
+      "case": "mixture/bfgs/fixed-weights",
+      "flip": "refused to accepted",
+      "before": "40 line-search trials",
+      "now": "39 line-search trials; same iterations and final objective",
+      "reason": "the pivot test, as above"
+    },
+    {
+      "case": "backend, base, generic-ode, iov-lumped, mixture and stopping /joint-simultaneous (11 cases)",
+      "flip": "none (a damped block's margin)",
+      "before": "theta block damped by its Gershgorin shift + 1e-8",
+      "now": "theta block damped by its Gershgorin shift + 1e-8 of its largest entry; same iterations, rejections and convergence, objectives within 4e-7 relative",
+      "reason": "issue #278, the damping margin: the preconditioner of the joint step factors a theta block in chart units, and where it is not positive definite as assembled the margin above the Gershgorin shift is 1e-8 of the block's largest entry, where it was an absolute 1e-8. With the unit forced back to one these eleven return to their bits"
+    },
+    {
+      "case": "canonicalize/joint-simultaneous",
+      "flip": "none (a damped block's margin)",
+      "before": "as above",
+      "now": "same iterations and convergence, objective within 2e-8 relative",
+      "reason": "issue #278, the damping margin: the preconditioner of the joint step factors a theta block in chart units, and where it is not positive definite as assembled the margin above the Gershgorin shift is 1e-8 of the block's largest entry, where it was an absolute 1e-8; this fit also damps a block above 1e5 units, where the margin is the larger 1e-13 of the block that lets the damped matrix clear the pivot test at its first attempt. It returns to its bits with both removed"
+    },
+    {
+      "case": "recipe/fit/multi_endpoint.fit",
+      "flip": "none (where a mode search starts)",
+      "before": "37 iterations, 9 rejected, converged, objective 104.66615096051545",
+      "now": "37 iterations, 9 rejected, converged, objective 104.66615096051534; estimates within 1e-8 relative",
+      "reason": "the warm-start reach: at an Omega variance near 1e-13 this fit seeds a mode search 2^26 or more prior standard deviations out, which now starts at the prior mean and finds the same mode. It differs with the absolute pivot rule put back too, and did not differ before the reach was added"
+    }
+  ],
+  "moved_by_the_warm_start_reach": 1,
+  "notes": [
+    "**What the absolute threshold was hiding.** With every positive definite covariance accepted, a fit can take a variance down by many orders of magnitude in one trust-region step. The first full regeneration of the evidence after the pivot test showed it: the default `Rtr` recovery of `validation/observed_lag_likelihoods`' `gaussian_ar_dt` scenario went from 9 of 9 converged to 5 of 9, with a final gradient norm of `1e143` in one fit. In four of its nine data sets the optimum has a vanishing variance, and a step took Omega from `4e-6` to `1e-68`. Each subject's mode search at the new point was seeded with its mode at the old one, `1e29` prior standard deviations out. A seeded search maps its coordinates to the latent vector as `x_0 + L (z - z_0)`, which holds `z` to about `eps |z_0|`: the objective it minimised was right (526.2029744646443 seeded and from the prior mean alike), but the eta it reported was the rounding left from cancelling the seed, `8e-22` where the mode is `8e-68`, and the closure, which reads the mode back in whitened coordinates, returned an Omega gradient of `-1e26`. The old threshold refused that step and the fit never got there.",
+    "A seed `2^26` or more prior standard deviations from the prior mean is now no start: the search begins at the prior mean (`prior_whitening::WARM_START_REACH`, the one constructor every seeded search of every plan kind goes through). With it the nine fits converge to the estimates they had before the issue, four of them at variances from `1e-68` to `1e-187`. `crates/mantra-engine/src/lib.rs`, `a_mode_seeded_from_outside_a_tight_prior_is_the_mode_in_the_prior_s_units`, and `crates/mantra-engine/src/prior_whitening.rs`, `a_seed_out_of_reach_of_the_prior_starts_the_search_at_the_prior_mean`, hold it and fail without it; the observed-lag study now gates the final gradient norm of its recovery fits, which nothing had checked.",
+    "**Outside the 349 cases.** Two studies of `validation/explore` had been using the old refusal as their example of a real numerical failure: the failure-denominator scan (`failures.md`) had four points with variances from `5e-15` to `5e-28`, which are positive definite matrices and now evaluate, and the Omega ray of the radial audit (`radial.md`) stopped at `r = 64` for the same reason. Both now go out to where the variance, the square of the chart's pivot, underflows to exactly zero, which is refused as it should be. Four information matrices of `validation/identifiability_design` change their `factorization_status`. Three that are rank deficient at a scale of `1e3` (smallest eigenvalues `5e-14`, `6e-14` and exactly zero) were `spd_cholesky` on their rounding noise and are not any more. One (late-only sampling, eigenvalues 212, 0.077 and `7.5e-15`) was refused and now factors: its smallest pivot is small in absolute terms and above the floor next to its own diagonal entry. It is the other face of \"not a rank test\": those reports classify rank by eigenvalue, with a cutoff of their own, and that classification (a null direction, mostly `log_Ka`) is unchanged in all four.",
+    "**Regenerated evidence that moved with the issue and is not one of the 349 cases** (a full `just validation` at the commit before and at the commit of the change, compared report by report): the two-class mixture fit of `validation/omega_conditioning` by the default `Rtr` reaches the same objective (-60.888) in 31 iterations where it took 20, its steps toward the vanishing eigenvalue now being evaluated, and by `JointSimultaneous` ends its sixty iterations at -60.696 where it ended at -60.699 (the damping margin); the five `JointSimultaneous` rows of `validation/multi_endpoint`'s start sweep converge to the same objective within `2e-4` in a different number of iterations (the damping margin again), and its fit, uncertainty and identifiability reports move with the warm-start reach as the case above does; one fit of `validation/optimizer_invariance`'s smoke tier and the `JointSimultaneous` rows of `validation/stopping_policy` move in an evaluation count and in the last digits. Eight reports (`decision_uncertainty`, `derived_metrics`, the SIR parity check) differ from their committed versions identically at both commits: they were stale, and are regenerated in a commit of their own.",
+    "**The reports that recorded refused retractions.** Both on-demand studies below were regenerated at the commit before the change as well, since their committed versions were older than that. `validation/mbma/reports/biomarker_fit.json` (a one-eta fit): the candidate at an Omega log-Cholesky coordinate of -20.96, refused before as `Omega log-Cholesky retraction failed`, is now evaluated and rejected on its objective; the fit is the same, iteration for iteration (46 iterations, 9 rejected, objective 464.98714). `validation/iov/reports/fit_occasion_spike.json` (200 uncertainty draws of a three-eta Omega): 46 draws were refused in the retraction before and 50 are now. The four more are draws whose second pivot is `2e-14` to `1e-12`, between `2.5e-16` and `8e-15` of its diagonal entry: above the absolute threshold, so the matrix was accepted, and with it a third pivot recovered from `L L^T` as 54, 3.2, 0.075 and 27 where the chart point has `1.9e-3`, `4.0e-6`, `9.8e-3` and `5.9e-7`. Those draws were being evaluated at a covariance that was not the one drawn. `validation/initial_state/reports/population_fit_no_reset.json` keeps its six refused candidates, as predicted: forming `L L^T` and factoring it again loses the pivot there under any threshold. A chart point is a positive definite matrix by construction, and refusing it, or evaluating it at the wrong factor, ends only when the factor is handed on and not recovered (the next stage of this issue)."
+  ]
+}

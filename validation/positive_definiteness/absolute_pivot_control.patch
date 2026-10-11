@@ -1,0 +1,11 @@
+--- a/crates/mantra-model/src/lib.rs
++++ b/crates/mantra-model/src/lib.rs
+@@ -22312,7 +22312,7 @@
+             let correction: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
+             if i == j {
+                 let pivot = diagonal - correction;
+-                if !pivot.is_finite() || pivot <= CHOLESKY_RELATIVE_PIVOT_FLOOR * diagonal {
++                if !pivot.is_finite() || pivot <= 1e-14 {
+                     return Err(not_positive_definite());
+                 }
+                 lower[i][j] = pivot.sqrt();

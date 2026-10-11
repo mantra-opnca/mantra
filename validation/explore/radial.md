@@ -90,9 +90,12 @@ Observed-Hessian metric, chart ray (43/43/43/0):
 ## Nonlinearity and boundary: an Omega coordinate
 
 `omega_log_cholesky_0_0` is the log of the first Cholesky diagonal. Along it the surface bends and is asymmetric
-(`q(+r)` and `q(-r)` separate by more than 2x by `r = 4`), and the minus ray stops evaluating at
-r = 64.0: that is the first radius at which the surface cannot be evaluated (denominators
-15/15/14/1). The failed point stays in the table and the denominators.
+(`q(+r)` and `q(-r)` separate by more than 2x by `r = 4`). The rays are walked out to a real boundary: the
+minus ray stops evaluating at r = 2048.0 and the plus ray at r = 2048.0, where the variance,
+the square of that pivot, underflows to zero on one side and overflows on the other (denominators
+17/17/15/2). The failed points stay in the table and the denominators. A variance that is merely small
+is a positive definite matrix and evaluates: until issue #278 the minus ray stopped at `r = 64`, at a variance
+near `1e-14`, on `mantra_model::cholesky`'s absolute pivot threshold.
 
 | direction | r | q(+r) | q(-r) | q_even | odd slope | odd/even |
 |---|---|---|---|---|---|---|
@@ -102,7 +105,8 @@ r = 64.0: that is the first radius at which the surface cannot be evaluated (den
 | omega_log_cholesky_0_0 | 8 | 0.385 | 1.662 | 1.023 | -2.5549 | -0.624 |
 | omega_log_cholesky_0_0 | 16 | 0.219 | 0.590 | 0.404 | -1.4836 | -0.459 |
 | omega_log_cholesky_0_0 | 32 | 0.115 | 0.148 | 0.132 | -0.2565 | -0.122 |
-| omega_log_cholesky_0_0 | 64 | 0.059 | n/a | n/a | n/a | n/a |
+| omega_log_cholesky_0_0 | 64 | 0.059 | 0.037 | 0.048 | 0.3574 | 0.232 |
+| omega_log_cholesky_0_0 | 2048 | n/a | n/a | n/a | n/a | n/a |
 
 ## Reparameterization ablation and the geodesic arm
 
@@ -112,7 +116,7 @@ the varying observed-Hessian metric (RK4, Christoffel symbols from central diffe
 Natural-scale rays leave the positive domain, which is a boundary found by the curve; first failing radii
 (plus, minus) per direction: eigen_0: None, 48.0; eigen_1: None, 24.0; eigen_2: None, 16.0 (denominators
 49/49/41/8). The geodesic arm needs a metric evaluation per finite-difference stencil per
-RK4 stage (3.5 s here for 6 rays x 6 radii) and holds the nuisance coordinates at the
+RK4 stage (3.4 s here for 6 rays x 6 radii) and holds the nuisance coordinates at the
 anchor; it is a research arm, not the default.
 
 Stiffest direction (`eigen_2`), observed-Hessian metric:
@@ -172,5 +176,5 @@ is the stage 1 one (single start, finite-difference gradients).
   the chart offsets in `vector`.
 * Single anchor and one fixture: this is an audit of how this metric describes this surface, not a calibration of
   any estimator's coverage.
-* Wall time of the script's own explore steps: observed_chart 0.1 s, expected_chart 0.1 s, observed_chart_large 0.1 s, observed_natural_large 0.1 s, observed_geodesic_large 1.9 s, expected_geodesic 3.5 s, omega 0.1 s, profile_vs_held 0.8 s
-  (total 7.1 s including the fit).
+* Wall time of the script's own explore steps: observed_chart 0.1 s, expected_chart 0.1 s, observed_chart_large 0.1 s, observed_natural_large 0.1 s, observed_geodesic_large 1.9 s, expected_geodesic 3.4 s, omega 0.1 s, profile_vs_held 0.8 s
+  (total 6.9 s including the fit).

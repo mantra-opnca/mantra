@@ -39,10 +39,10 @@ are defined for the negative log likelihood and are explicit errors here (checke
 
 | omega_0_0 | status | log det | reason |
 |---|---|---|---|
-| -32.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
-| -27.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
-| -22.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
-| -17.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
+| -32.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387743486589643e1); log-determinant undefined |
+| -27.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387743487403923e1); log-determinant undefined |
+| -22.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387743617525721e1); log-determinant undefined |
+| -17.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3877614290918565e1); log-determinant undefined |
 | -12.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3904100659879944e1); log-determinant undefined |
 | -7.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.92391684797656e1); log-determinant undefined |
 | -2.16 | evaluated | 46.255 |  |

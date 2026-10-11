@@ -38,7 +38,9 @@ transitions = evidence["transitions"]
 recovery = evidence["recovery"]
 
 TOL = {"nll": 1e-10, "norm": 1e-8, "d1": 1e-6, "d2": 1e-5, "residual": 1e-5, "fisher": 1e-6,
-       "transition": 0.01, "blind": 0.05, "z": 4.0, "blind_z": 8.0, "ar": 0.03, "recovery": 0.35}
+       "transition": 0.01, "blind": 0.05, "z": 4.0, "blind_z": 8.0, "ar": 0.03, "recovery": 0.35,
+       # A fit that stops is at a stationary point: the worst final gradient norm of a recovery row.
+       "recovery_gradient": 1e-3}
 
 for s in scenarios:
     assert s["nll_vs_scipy"] < TOL["nll"], (s["name"], "nll vs scipy")
@@ -59,6 +61,9 @@ assert abs(ar["estimate"] - ar["truth"]) < TOL["ar"], "autoregression"
 assert abs(ar["blind_estimate"]) < TOL["ar"], "the blind chain has no autoregression to find"
 for r in recovery:
     assert abs(r["median"] - r["truth"]) / abs(r["truth"]) < TOL["recovery"], (r["scenario"], r["parameter"])
+    assert r["max_final_gradient_norm"] < TOL["recovery_gradient"], (
+        r["scenario"], r["parameter"], "a recovery fit stopped away from a stationary point",
+        r["max_final_gradient_norm"])
 
 
 def save(fig, name):
