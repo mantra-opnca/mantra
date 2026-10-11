@@ -69,7 +69,20 @@ committing first, running
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `3c961b0fef` against `3c961b0fef`: **349 of 349 cases identical**.
+Baseline `3c961b0fef` against a dirty working tree on `e9ee27fc7b`: **336 of 349 cases identical**; 13 differ as declared.
+
+Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
+
+| Cases | Differ | Why |
+|---|---:|---|
+| `backend/joint-simultaneous/*` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `base/joint-simultaneous/iterations-[16]` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `canonicalize/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `held/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `iov-lumped/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `mixture/joint-simultaneous/fit-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `mixture/joint-simultaneous/fixed-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `stopping/joint-simultaneous/*` | 4 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `3c961b0fef`): **160 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 

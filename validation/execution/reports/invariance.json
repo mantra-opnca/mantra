@@ -1,17 +1,49 @@
 {
  "issue": 17,
  "baseline": "3c961b0fefa40c710eb07cf58b1a8a7b629fa268",
- "head": "3c961b0fefa40c710eb07cf58b1a8a7b629fa268",
- "working_tree_dirty": false,
+ "head": "e9ee27fc7bad2b22e3634119919991c4597aae3c",
+ "working_tree_dirty": true,
  "filter": null,
  "cases": 349,
- "identical": 349,
- "expected_differences": [],
- "expected_patterns": [],
+ "identical": 336,
+ "expected_differences": [
+  "backend/joint-simultaneous/full-implicit-closure",
+  "backend/joint-simultaneous/implicit-adjoint",
+  "base/joint-simultaneous/iterations-1",
+  "base/joint-simultaneous/iterations-6",
+  "canonicalize/joint-simultaneous",
+  "held/joint-simultaneous",
+  "iov-lumped/joint-simultaneous",
+  "mixture/joint-simultaneous/fit-weights",
+  "mixture/joint-simultaneous/fixed-weights",
+  "stopping/joint-simultaneous/already-converged",
+  "stopping/joint-simultaneous/loose-gradient",
+  "stopping/joint-simultaneous/plateau",
+  "stopping/joint-simultaneous/to-convergence"
+ ],
+ "expected_patterns": [
+  "backend/joint-simultaneous/*",
+  "base/joint-simultaneous/iterations-[16]",
+  "canonicalize/joint-simultaneous",
+  "held/joint-simultaneous",
+  "iov-lumped/joint-simultaneous",
+  "mixture/joint-simultaneous/fit-weights",
+  "mixture/joint-simultaneous/fixed-weights",
+  "stopping/joint-simultaneous/*"
+ ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
- "declared_differences": {},
+ "declared_differences": {
+  "backend/joint-simultaneous/*": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "base/joint-simultaneous/iterations-[16]": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "canonicalize/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "held/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "iov-lumped/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "mixture/joint-simultaneous/fit-weights": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "mixture/joint-simultaneous/fixed-weights": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "stopping/joint-simultaneous/*": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative"
+ },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
   "baseline": "3c961b0fefa40c710eb07cf58b1a8a7b629fa268",
@@ -247,11 +279,11 @@
   },
   "backend/joint-simultaneous/full-implicit-closure": {
    "baseline": "dc079ce8cbd597ada05a4df52e525330862691121c5fce7d7f51c60589ec220f",
-   "new": "dc079ce8cbd597ada05a4df52e525330862691121c5fce7d7f51c60589ec220f"
+   "new": "066e8f3857d75261a87504bc1b2ce13aa281a23b1e63da0d94c783751a5e95f5"
   },
   "backend/joint-simultaneous/implicit-adjoint": {
    "baseline": "bbaa9fe260544064f29d4d99753be1943eb1cb294d134e6edb043944f3474894",
-   "new": "bbaa9fe260544064f29d4d99753be1943eb1cb294d134e6edb043944f3474894"
+   "new": "a1af38e6a3a72f6e72d0bdbe845f0552a60d865c6e772235d70082cd221e350f"
   },
   "backend/lbfgs/full-implicit-closure": {
    "baseline": "67ebaa1ec3235f486537320a7dbf30b0ef203d04cae62eedd3dbd3cc3bbdb6d4",
@@ -327,11 +359,11 @@
   },
   "base/joint-simultaneous/iterations-1": {
    "baseline": "19b1b63eb78d6ea7c778521b6c0ee2a6edaafda1762de7541b4b26f43297e998",
-   "new": "19b1b63eb78d6ea7c778521b6c0ee2a6edaafda1762de7541b4b26f43297e998"
+   "new": "001456996c5a774277af0ca5fdc24a601c010d5c0bbb28d094946ce3aac97682"
   },
   "base/joint-simultaneous/iterations-6": {
    "baseline": "81065f6bbfb412be80c1d2c4474b480a29407f099b0e387ba72ad05489b0a2fa",
-   "new": "81065f6bbfb412be80c1d2c4474b480a29407f099b0e387ba72ad05489b0a2fa"
+   "new": "fa74bcd0b93fd0959fecd8ffb64281a983cc668c9b7e9e3f8ea3a0d1147a6e7f"
   },
   "base/lbfgs/iterations-0": {
    "baseline": "6ac61108b40ab187d34be28f5d897481250c804926ab86ffd46e74ebe6915b40",
@@ -407,7 +439,7 @@
   },
   "canonicalize/joint-simultaneous": {
    "baseline": "d312570dc34a50ed7873d6daf5f41f22ae1bead26a0344dd8118160281841f0b",
-   "new": "d312570dc34a50ed7873d6daf5f41f22ae1bead26a0344dd8118160281841f0b"
+   "new": "d2d5bf51ae6fb7f09e6ab8530aa167d39410e6cb0e47753ca088d7d699f34963"
   },
   "canonicalize/lbfgs": {
    "baseline": "d63c844a0255f052b2135846df8a749de4105ab4474115ebf9a852362a6ad4a3",
@@ -727,7 +759,7 @@
   },
   "held/joint-simultaneous": {
    "baseline": "8e875a200fbe34eb18956a4ee9fa49e34e9c7b9cd30ca7293296d527558803ba",
-   "new": "8e875a200fbe34eb18956a4ee9fa49e34e9c7b9cd30ca7293296d527558803ba"
+   "new": "bb357606771e03978e8366fb743ed26b99b6672d1a8a1cdd60adcb491c0640e5"
   },
   "held/lbfgs": {
    "baseline": "3c8e00ac190881019a90166d4ce0740b7b539a30d8ec875dd7f5ef0ddbf24270",
@@ -775,7 +807,7 @@
   },
   "iov-lumped/joint-simultaneous": {
    "baseline": "aab5b3461df142914f6a3ecc98482d148a39c6ea81e7e6ee86f632487e86ab3b",
-   "new": "aab5b3461df142914f6a3ecc98482d148a39c6ea81e7e6ee86f632487e86ab3b"
+   "new": "c8f6d7285323842088deac16cbcccff728bdfb73abcab6f9f3f8810b18bb86e1"
   },
   "iov-lumped/lbfgs": {
    "baseline": "3afcc5d3a9f7d7721085d241894131f2bcbcb4f97054b6549a845517168d8906",
@@ -843,7 +875,7 @@
   },
   "mixture/joint-simultaneous/fit-weights": {
    "baseline": "3af49f2578492330cad8fc854737dda58c291765a4749ac42de2d794ccbb0c43",
-   "new": "3af49f2578492330cad8fc854737dda58c291765a4749ac42de2d794ccbb0c43"
+   "new": "8a211417e89fbc33ff36a839fdb0199e06ce01f320eff9a53dd4eb80c8ad94d5"
   },
   "mixture/joint-simultaneous/fit-weights-predictor": {
    "baseline": "c501119d1ba5e31881ad5646056bc4ae4d9a9998b500f6d635a326314c637f20",
@@ -851,7 +883,7 @@
   },
   "mixture/joint-simultaneous/fixed-weights": {
    "baseline": "ed16fb15516fdb7bda54207c6efe59392272e948908ce4605f90151f49632386",
-   "new": "ed16fb15516fdb7bda54207c6efe59392272e948908ce4605f90151f49632386"
+   "new": "c9349379ddf5e8dc8f4269320fc25430b6a568bca73bc896f131dfb3a3fcb9dd"
   },
   "mixture/lbfgs/fit-weights": {
    "baseline": "a7f27f7076db7cd7536d0d5d498fe4d276e294fa9dafe5dd9f2fba4c51f0bd88",
@@ -1423,19 +1455,19 @@
   },
   "stopping/joint-simultaneous/already-converged": {
    "baseline": "f06e2f48473db67a7e8d22d6e9d2cabfec2e488fddb02ac4d29ae8681206ef16",
-   "new": "f06e2f48473db67a7e8d22d6e9d2cabfec2e488fddb02ac4d29ae8681206ef16"
+   "new": "82aa64fb88fc903f2b163f704bc18328bd761be8a95b9e52c92eb3c9d27dfb57"
   },
   "stopping/joint-simultaneous/loose-gradient": {
    "baseline": "6916515379bbe531980a53663e7417e27ef80feac3dd4f12dca175b3e92e73b3",
-   "new": "6916515379bbe531980a53663e7417e27ef80feac3dd4f12dca175b3e92e73b3"
+   "new": "f09e579b265ac4d0ae9ac06c745fa667d8be41c66d1bd884031427972bb90810"
   },
   "stopping/joint-simultaneous/plateau": {
    "baseline": "670422eeb4427766f26e97c6cfa96c8a17d833c3aafa5f2c21f8d36ec3f8bf78",
-   "new": "670422eeb4427766f26e97c6cfa96c8a17d833c3aafa5f2c21f8d36ec3f8bf78"
+   "new": "d1969a0a4a680e96c541a5938aa973d4a88e0584a6bee0aea8b7529731ed3b39"
   },
   "stopping/joint-simultaneous/to-convergence": {
    "baseline": "7c0ed1db770745f35f48be92efd0e06f651e39573889eb82499a43ad9b35daff",
-   "new": "7c0ed1db770745f35f48be92efd0e06f651e39573889eb82499a43ad9b35daff"
+   "new": "78b99824c8498ac5feccaff114c6734e28dd8539ac1d122c2170601067385760"
   },
   "stopping/lbfgs/already-converged": {
    "baseline": "0a9d7fe9ada7a99e3ba47b609b175545a79ab08e51aa2e5ab8e1b3bad95fea3d",

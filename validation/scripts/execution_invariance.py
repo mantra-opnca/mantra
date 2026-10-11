@@ -272,7 +272,29 @@ def migrate_wire(value):
 
 # Cases whose behaviour an issue changed on purpose since the baseline. pattern -> why. Passed to
 # the gate as expected differences, so a case listed here that stops differing fails the gate too.
-DECLARED_DIFFERENCES = {}
+DECLARED_DIFFERENCES = {
+    # Issue #280: the joint-simultaneous optimizer assembles its joint blocks and solves its step
+    # with each subject's random effects in the basis where the eta prior is the identity. It is
+    # the same Newton step computed without `Omega^-1`, so every fit of it that takes a step moves
+    # in its last digits and nothing else does: the thirteen cases below have the iteration
+    # counts and convergence flags of the baseline and objectives within 3e-12 relative of it
+    # (the two mixture fits and the lumped-occasion fit move most, in the eleventh digit), and the
+    # other 336 cases are identical.
+    **{
+        pattern: "issue #280: the joint step is assembled and solved in the whitened eta basis; "
+                 "same iterations and convergence, objective within 3e-12 relative"
+        for pattern in (
+            "backend/joint-simultaneous/*",
+            "base/joint-simultaneous/iterations-[16]",
+            "canonicalize/joint-simultaneous",
+            "held/joint-simultaneous",
+            "iov-lumped/joint-simultaneous",
+            "mixture/joint-simultaneous/fit-weights",
+            "mixture/joint-simultaneous/fixed-weights",
+            "stopping/joint-simultaneous/*",
+        )
+    },
+}
 
 
 def canonical_text(text):
