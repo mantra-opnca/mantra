@@ -494,12 +494,15 @@ pub(crate) fn agq_at_mode<'a>(
         request.precomputed,
         cache,
     )?;
-    if base.eta_hessian_damping > 0.0 {
+    // The grid is built on the eta-basis factor and the closure's derivatives on the whitened
+    // one (issue #280); neither may have been damped.
+    let damping = base.eta_hessian_damping.max(base.eta_basis_hessian_damping);
+    if damping > 0.0 {
         return Err(MantraError::Numerical(format!(
             "AdaptiveGaussHermiteContinuous needs the exact undamped conditional Hessian, but \
              subject {} is not numerically positive definite without damping {} (a regularized \
              Hessian would define a different, separately named approximation)",
-            subject.subject.0, base.eta_hessian_damping
+            subject.subject.0, damping
         )));
     }
     let bound = mantra_engine::covariates::bind_subject_covariates(inner, subject)?;

@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20261010132847",
-  "created_at": "2026-10-10T13:28:47Z",
+  "bundle_id": "run-20261010224357",
+  "created_at": "2026-10-10T22:43:57Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -45,8 +45,8 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "662b4cfab7a76ffacc451524971cc900483cbe5dd65b87ea63b502b2d0d8fcf8",
-      "size_bytes": 126554
+      "sha256": "f1128702e4fb1d961c055e0061eafe1f518ecab168ba34ffde17749cb0ebbe4e",
+      "size_bytes": 126524
     },
     {
       "name": "configuration",
@@ -59,15 +59,15 @@
       "name": "subject-results",
       "path": "subject-results.json",
       "kind": "population_evaluation",
-      "sha256": "5ea34d4de34f0c51121c13af3dfdb731106cde7cbd6132adbc33bd05a3ba7410",
-      "size_bytes": 21720
+      "sha256": "b884ff3451499bc94677bf62d5fa9d0c5e850e518eacb867f9a1268f5b861fa9",
+      "size_bytes": 21714
     },
     {
       "name": "diagnostics",
       "path": "diagnostics.json",
       "kind": "population_diagnostics",
-      "sha256": "93916ed68ff999b1b3ff7fb9f6b4e7644c1c1d04006b436c368af89b147d5ef7",
-      "size_bytes": 48297
+      "sha256": "137679f0fd97761e950513558c673a4ba58b1d9ae8b6bb3981b3fc33d6b27819",
+      "size_bytes": 48255
     },
     {
       "name": "uncertainty-request",
@@ -80,8 +80,8 @@
       "name": "parameter-uncertainty",
       "path": "parameter-uncertainty.json",
       "kind": "parameter_uncertainty_report",
-      "sha256": "f0aa2263ceda45090b62719f8b9bc20a19a329dc180056c7a54234fb86a693cc",
-      "size_bytes": 42386
+      "sha256": "c09fe6a6dce30b7c20c8280e52fb5076d3654841968ddc5dc5ac62d176bad6ae",
+      "size_bytes": 42368
     }
   ],
   "warnings_count": 0,

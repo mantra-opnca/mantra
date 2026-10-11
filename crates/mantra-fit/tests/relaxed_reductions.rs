@@ -13,7 +13,7 @@ mod support;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::{evaluate_population, evaluate_population_with_approximation};
-use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_information::{
     population_agq_nll_observed_hessian_cached,
     population_conditional_nll_implicit_function_theorem_closure,
@@ -597,9 +597,17 @@ fn a_relaxed_fit_names_its_mode_and_ends_where_the_strict_fit_does() {
             strict.iterations.len(),
             relaxed.iterations.len()
         );
+        // The end point as a whole: two sums in different orders can round to the same
+        // objective at estimates that differ in their last bits.
+        let bits = |fit: &FitResult| -> Vec<u64> {
+            std::iter::once(fit.objective)
+                .chain(fit.model.parameters.iter().map(|parameter| parameter.value))
+                .map(f64::to_bits)
+                .collect()
+        };
         assert_ne!(
-            strict.objective.to_bits(),
-            relaxed.objective.to_bits(),
+            bits(&strict),
+            bits(&relaxed),
             "{optimizer:?}: the relaxed mode reached nothing"
         );
         assert!(

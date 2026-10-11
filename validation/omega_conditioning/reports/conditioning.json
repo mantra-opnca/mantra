@@ -1,0 +1,93 @@
+{
+  "fixture": "validation/basic/fixtures/simple_initial.model.json with Omega = L L^T, last pivot varied",
+  "gradient_step": 0.0001,
+  "hessian_step": 0.001,
+  "issue": 280,
+  "rows": [
+    {
+      "adjoint_gradient_error": 7.879737143667853e-6,
+      "dense_gradient_error": 7.879737163207778e-6,
+      "dense_hessian_error": 0.0033545607254836796,
+      "dense_omega_gradient_error": 7.064588345429001e-7,
+      "dense_other_gradient_error": 7.879737163207778e-6,
+      "gradient_scale": 72.75626791865442,
+      "hessian_scale": 518.867019008681,
+      "omega_condition_number": 5.625426381677779,
+      "omega_gradient_scale": 72.75626791865442,
+      "omega_smallest_eigenvalue": 0.009767706348608228,
+      "operator_hessian_error": 0.0033545607257110532,
+      "pivot": 0.1
+    },
+    {
+      "adjoint_gradient_error": 0.00009097176638306337,
+      "dense_gradient_error": 0.00009097176638306337,
+      "dense_hessian_error": 0.10865801438467315,
+      "dense_omega_gradient_error": 0.00009097176638306337,
+      "dense_other_gradient_error": 8.488029314079881e-6,
+      "gradient_scale": 426.1842514662817,
+      "hessian_scale": 4858.993165926733,
+      "omega_condition_number": 557.8480545907219,
+      "omega_gradient_scale": 426.1842514662817,
+      "omega_smallest_eigenvalue": 0.00009811595445942989,
+      "operator_hessian_error": 0.10865801438376366,
+      "pivot": 0.01
+    },
+    {
+      "adjoint_gradient_error": 0.00009775639381359724,
+      "dense_gradient_error": 0.00009775639381359724,
+      "dense_hessian_error": 0.11779441441922245,
+      "dense_omega_gradient_error": 0.00009775639381359724,
+      "dense_other_gradient_error": 2.3807762055128023e-6,
+      "gradient_scale": 438.8928133969827,
+      "hessian_scale": 5058.411673351088,
+      "omega_condition_number": 55781.01213232458,
+      "omega_gradient_scale": 438.8928133969827,
+      "omega_smallest_eigenvalue": 9.811948104071586e-7,
+      "operator_hessian_error": 0.11779441441740346,
+      "pivot": 0.001
+    },
+    {
+      "adjoint_gradient_error": 0.00009782321615148248,
+      "dense_gradient_error": 0.00009782321603779565,
+      "dense_hessian_error": 0.11789484446853749,
+      "dense_omega_gradient_error": 0.00009782321603779565,
+      "dense_other_gradient_error": 0.000022815221136340824,
+      "gradient_scale": 439.02243404691177,
+      "hessian_scale": 5060.449979542227,
+      "omega_condition_number": 5578097.427087133,
+      "omega_gradient_scale": 439.02243404691177,
+      "omega_smallest_eigenvalue": 9.811951623914807e-9,
+      "operator_hessian_error": 0.11789484358450864,
+      "pivot": 0.0001
+    },
+    {
+      "adjoint_gradient_error": 0.00009762994847051232,
+      "dense_gradient_error": 0.00009762994847051232,
+      "dense_hessian_error": 0.11792600261833286,
+      "dense_omega_gradient_error": 0.00009762994847051232,
+      "dense_other_gradient_error": 2.560882350621796e-6,
+      "gradient_scale": 439.0237300378175,
+      "hessian_scale": 5060.47038805778,
+      "omega_condition_number": 557809738.6363765,
+      "omega_gradient_scale": 439.0237300378175,
+      "omega_smallest_eigenvalue": 9.811951664147977e-11,
+      "operator_hessian_error": 0.11792600611079251,
+      "pivot": 0.00001
+    },
+    {
+      "adjoint_gradient_error": 0.00007698413935486315,
+      "dense_gradient_error": 0.00007698413929801973,
+      "dense_hessian_error": 0.12645461796546442,
+      "dense_omega_gradient_error": 0.00007698413929801973,
+      "dense_other_gradient_error": 0.000026697746562831526,
+      "gradient_scale": 439.02371491146397,
+      "hessian_scale": 5060.475628521431,
+      "omega_condition_number": 55780965024.08715,
+      "omega_gradient_scale": 439.02371491146397,
+      "omega_smallest_eigenvalue": 9.811953218723574e-13,
+      "operator_hessian_error": 0.12646541385674936,
+      "pivot": 1e-6
+    }
+  ],
+  "subjects": 8
+}

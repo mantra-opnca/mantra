@@ -404,9 +404,47 @@ pub(crate) fn omega_expected_information_metric(
     // degenerate-block pathology `residual_expected_information_metric` already handles for a
     // shape-independent residual family (issue #200), one block over. Same diagnosis, same
     // empirical-score-outer-product fallback, through the same chooser.
-    expected_block_or_empirical_repair(info.values, &OMEGA_METRIC_ASSEMBLIES, || {
-        empirical_score_omega_metric(model, population, policy, approximation, step, cache)
-    })
+    let mut values =
+        expected_block_or_empirical_repair(info.values, &OMEGA_METRIC_ASSEMBLIES, || {
+            empirical_score_omega_metric(model, population, policy, approximation, step, cache)
+        })?;
+    // Issue #280: a coordinate neither block informs — a variance going to zero — takes the
+    // information the random effects themselves would carry if they were observed.
+    let uninformed = uninformed_coordinates(&values);
+    if !uninformed.is_empty() {
+        let complete = random_effect_information_diagonal(model, population.subjects.len())?;
+        for c in uninformed {
+            values[c][c] = complete[c];
+        }
+    }
+    Ok(values)
+}
+
+/// The diagonal of the information `N` observed random-effect vectors would carry about Omega's
+/// log-Cholesky coordinates: `(N/2) tr(Omega^-1 dOmega_c Omega^-1 dOmega_c)`, which in the basis
+/// where Omega is the identity is `(N/2) tr(S_c S_c)` with `S_c = L^-1 dOmega_c L^-T` (issue
+/// #280). It is the affine-invariant metric of the covariance manifold scaled by `N/2`, of order
+/// `N` whatever Omega is, and an upper bound on what data that only see the random effects
+/// through a model can hold. It is the metric entry of an Omega coordinate the data do not inform
+/// at all: with the bare ridge there (`1e-6`), that coordinate's vanishing gradient dominated both
+/// the Riemannian gradient norm and the trust-region step, and a fit whose optimum has a zero
+/// variance followed it until the chart could no longer represent Omega.
+pub(crate) fn random_effect_information_diagonal(
+    model: &ExecutableModelPlan,
+    subjects: usize,
+) -> Result<Vec<f64>> {
+    let precomputed = mantra_information::OmegaPrecomputedDerivatives::for_omega(model)?;
+    // `d1_omega_inv[c]` of the whitened set is `-S_c`.
+    Ok(precomputed
+        .whitening()?
+        .derivatives
+        .d1_omega_inv
+        .iter()
+        .map(|s| {
+            let squared: f64 = s.iter().flatten().map(|v| v * v).sum();
+            0.5 * subjects as f64 * squared
+        })
+        .collect())
 }
 
 /// Omega analog of [`empirical_score_residual_metric`]: perturbs each free Omega log-Cholesky
@@ -539,10 +577,13 @@ impl BlockMetricAssemblies {
 /// prediction-bound Fisher weight cannot see). Where the scores inform none of them, the data
 /// hold no information about that direction at all — a variance or residual scale collapsing to
 /// zero in its log chart, where both blocks decay together — and the expected block stays: the
-/// replacement would leave the same coordinate to the metric ridge while exchanging every other
-/// entry of the block for an outer product of a few subjects' scores, which is not the expected
-/// information of a misspecified model. Either way the choice is counted in `assemblies` and
-/// reported in `FitResult::boundary_diagnostics`.
+/// replacement would repair nothing while exchanging every other entry of the block for an outer
+/// product of a few subjects' scores, which is not the expected information of a misspecified
+/// model. Either way the choice is counted in `assemblies` and reported in
+/// `FitResult::boundary_diagnostics`. What an uninformed coordinate's own entry then is belongs
+/// to the block: the Omega block gives it the random effects' own information
+/// ([`random_effect_information_diagonal`], issue #280), the residual block leaves it to the
+/// metric ridge.
 pub(crate) fn expected_block_or_empirical_repair(
     expected: Vec<Vec<f64>>,
     assemblies: &'static std::thread::LocalKey<RefCell<BlockMetricAssemblies>>,

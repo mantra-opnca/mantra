@@ -39,7 +39,16 @@ result, its boundary diagnostics and on stderr, and a block that could not be
 audited is named too. The threshold (`conditional_hessian_flag_below`, default
 0.3) is an analysis request on `FitConfig`; the stop on such a block
 (`StoppingPolicy::conditional_hessian_stop_below`) is opt-in.
-`validation/laplace_curvature/README.md` is the evidence.
+`validation/laplace_curvature/README.md` is the evidence. The single-level Laplace closure (dense
+gradient and Hessian, adjoint gradient, matrix-free Hessian operator, the per-class closures of a
+mixture) eliminates the random effects in the basis `eta = L z` where Omega is the identity (issue
+#280, `crates/mantra-information/src/whitened_eta.rs`): the same formulas on jets contracted with
+`L`, never through `Omega^-1`, which lost the Omega-coordinate gradient as `1/lambda_min^2`. The
+occasion and group closures, the AGQ grid and the conditional-mode search are still in the eta
+basis (#280 stage 2). A metric block is replaced by the empirical scores only where they inform a
+coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
+takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
+and `validation/population_mixture/README.md` are the evidence.
 
 ## The grammar boundary
 

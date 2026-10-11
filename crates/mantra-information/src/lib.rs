@@ -11,6 +11,7 @@ mod omega_cell_fold;
 mod perturbed_plans;
 mod subject_axis;
 mod third_order_jet_memo;
+mod whitened_eta;
 pub use third_order_jet_memo::ThirdOrderJetMemo;
 
 mod population_conditional_nll_closure;

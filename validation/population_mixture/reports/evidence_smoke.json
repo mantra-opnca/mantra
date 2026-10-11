@@ -54,16 +54,16 @@
         "config": "continuous_reference",
         "converged": 2,
         "design": "dense",
-        "median_cl": 0.3112583289973945,
+        "median_cl": 0.3112583289973939,
         "median_cv": 0.10995416532350454,
-        "median_omega_cl": 0.3422875434467474,
-        "median_omega_v": 0.3878976090651221,
-        "median_v": 2.846519764171456,
-        "pct_diff_cl": 3.7527763324648284,
+        "median_omega_cl": 0.3422875434467475,
+        "median_omega_v": 0.3878976090651222,
+        "median_v": 2.846519764171469,
+        "pct_diff_cl": 3.7527763324646433,
         "pct_diff_cv": 9.954165323504528,
-        "pct_diff_omega_cl": 71.14377172337367,
-        "pct_diff_omega_v": 29.299203021707374,
-        "pct_diff_v": -5.116007860951462,
+        "pct_diff_omega_cl": 71.14377172337375,
+        "pct_diff_omega_v": 29.29920302170741,
+        "pct_diff_v": -5.116007860951033,
         "replicates": 2
       },
       {
@@ -120,13 +120,13 @@
         "design": "mixed",
         "median_cl": 0.44403347182427044,
         "median_cv": 0.11989247526173158,
-        "median_omega_cl": 0.45408918874797055,
-        "median_omega_v": 0.3035452021781273,
+        "median_omega_cl": 0.45408918874797144,
+        "median_omega_v": 0.3035452021781283,
         "median_v": 2.890627203031018,
         "pct_diff_cl": 48.01115727475682,
         "pct_diff_cv": 19.892475261731573,
-        "pct_diff_omega_cl": 127.04459437398526,
-        "pct_diff_omega_v": 1.181734059375772,
+        "pct_diff_omega_cl": 127.0445943739857,
+        "pct_diff_omega_v": 1.181734059376105,
         "pct_diff_v": -3.6457598989660647,
         "replicates": 2
       }
@@ -145,70 +145,70 @@
   },
   "two_class_recovery": {
     "lbfgs": {
-      "cl_fast": 8.001105369014311,
-      "cl_slow": 2.025757024786331,
+      "cl_fast": 8.001105707333284,
+      "cl_slow": 2.0257570049309854,
       "converged": false,
       "fit": {
         "boundary_diagnostics": [],
         "converged": false,
-        "final_gradient_norm": 7.882551308344614,
+        "final_gradient_norm": 7.882587960966382,
         "final_trust_region_radius": null,
         "iterations": 60,
         "max_iterations": 60,
-        "objective": -60.72059336686362,
-        "omega_cl": 0.004634775014024643,
-        "omega_eigenvalue_ratio": 26.514624847620503,
-        "omega_min_eigenvalue": 0.0001839762243049558,
+        "objective": -60.7205887948357,
+        "omega_cl": 0.004634757216485833,
+        "omega_eigenvalue_ratio": 26.51511615348508,
+        "omega_min_eigenvalue": 0.0001839727733313797,
         "rejected_steps": 0,
         "termination": "iteration_budget"
       }
     },
     "naive_control": {
-      "cl": 4.014906689343054,
+      "cl": 4.014905771043809,
       "cl_tolerance": 0.1,
       "converged": true,
       "expected_cl": 4.0,
       "expected_omega_cl": 0.4804530139182014,
       "fit": {
         "boundary_diagnostics": [
-          "Omega is near-singular: eigenvalue ratio 5.945e9 exceeds 1e4 (min 8.062e-11, max 4.793e-1)",
-          "the Omega expected-information metric block had a coordinate with negligible information in 13 of 24 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it), so only the metric ridge scales it"
+          "Omega is near-singular: eigenvalue ratio 3.589e7 exceeds 1e4 (min 1.335e-8, max 4.793e-1)",
+          "the Omega expected-information metric block had a coordinate with negligible information in 10 of 21 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
         ],
         "converged": true,
-        "final_gradient_norm": 0.0005712379034121877,
-        "final_trust_region_radius": 3.814697265625e-6,
-        "iterations": 36,
+        "final_gradient_norm": 5.3910239925906085e-6,
+        "final_trust_region_radius": 64.0,
+        "iterations": 23,
         "max_iterations": 60,
-        "objective": -44.53795924495327,
-        "omega_cl": 0.47913273439976406,
-        "omega_eigenvalue_ratio": 5944530807.039457,
-        "omega_min_eigenvalue": 8.062371200415825e-11,
-        "rejected_steps": 13,
-        "termination": "objective_plateau"
+        "objective": -44.537950687497116,
+        "omega_cl": 0.4791341452820494,
+        "omega_eigenvalue_ratio": 35893966.83946606,
+        "omega_min_eigenvalue": 1.3352426526468494e-8,
+        "rejected_steps": 3,
+        "termination": "gradient_tolerance"
       },
       "omega_cl_relative_tolerance": 0.1,
       "start_cl": 5.0
     },
     "rtr": {
-      "cl_fast": 2.0066212726534385,
-      "cl_slow": 8.050661562678105,
-      "converged": false,
+      "cl_fast": 2.023192297223391,
+      "cl_slow": 7.979659744313531,
+      "converged": true,
       "fit": {
         "boundary_diagnostics": [
-          "Omega is near-singular: eigenvalue ratio 4.976e10 exceeds 1e4 (min 2.294e-13, max 1.142e-2)",
-          "the metric came from the Monte Carlo score outer product in 25 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
+          "Omega is near-singular: eigenvalue ratio 8.379e8 exceeds 1e4 (min 5.866e-12, max 4.915e-3)",
+          "the metric came from the Monte Carlo score outer product in 15 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
         ],
-        "converged": false,
-        "final_gradient_norm": 3.5733261085652077,
-        "final_trust_region_radius": 3.637978807091713e-12,
-        "iterations": 60,
+        "converged": true,
+        "final_gradient_norm": 9.055196811577309e-6,
+        "final_trust_region_radius": 8.0,
+        "iterations": 17,
         "max_iterations": 60,
-        "objective": -53.409515390539575,
-        "omega_cl": 0.007834530764207178,
-        "omega_eigenvalue_ratio": 49757334406.511536,
-        "omega_min_eigenvalue": 2.294481743660939e-13,
-        "rejected_steps": 36,
-        "termination": "trust_region_collapsed"
+        "objective": -60.88753353494195,
+        "omega_cl": 0.004676033573144751,
+        "omega_eigenvalue_ratio": 837887100.5893846,
+        "omega_min_eigenvalue": 5.866094085157474e-12,
+        "rejected_steps": 3,
+        "termination": "gradient_tolerance"
       }
     },
     "truth": {
@@ -218,24 +218,24 @@
     "weights_rtr": {
       "fit": {
         "boundary_diagnostics": [
-          "Omega is near-singular: eigenvalue ratio 8.599e9 exceeds 1e4 (min 5.555e-13, max 4.777e-3)",
-          "the metric came from the Monte Carlo score outer product in 24 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
+          "Omega is near-singular: eigenvalue ratio 1.158e9 exceeds 1e4 (min 4.112e-12, max 4.760e-3)",
+          "the metric came from the Monte Carlo score outer product in 19 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
         ],
-        "converged": false,
-        "final_gradient_norm": 3.263430099959037,
-        "final_trust_region_radius": 9.5367431640625e-7,
-        "iterations": 60,
+        "converged": true,
+        "final_gradient_norm": 4.170548945345708e-6,
+        "final_trust_region_radius": 2.0,
+        "iterations": 21,
         "max_iterations": 60,
-        "objective": -73.28597700809279,
-        "omega_cl": 0.0044871579790392475,
-        "omega_eigenvalue_ratio": 8599229665.734838,
-        "omega_min_eigenvalue": 5.555084580013478e-13,
-        "rejected_steps": 37,
-        "termination": "iteration_budget"
+        "objective": -73.28671420930597,
+        "omega_cl": 0.004477928450341058,
+        "omega_eigenvalue_ratio": 1157585543.18894,
+        "omega_min_eigenvalue": 4.11197287876332e-12,
+        "rejected_steps": 3,
+        "termination": "gradient_tolerance"
       },
       "true_w_slow": 0.3,
-      "w_fast": 0.6999616184822509,
-      "w_slow": 0.30003838151774903
+      "w_fast": 0.7000000000018636,
+      "w_slow": 0.2999999999981365
     }
   }
 }

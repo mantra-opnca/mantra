@@ -8,6 +8,7 @@ mod dispatch;
 mod failed_commit;
 mod held;
 mod metric;
+mod omega_conditioning;
 mod predictor;
 mod q3_gradient_fd;
 mod recovery;

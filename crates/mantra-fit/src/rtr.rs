@@ -390,7 +390,7 @@ impl MatrixFreeOperator for DenseHessianAction<'_> {
 /// so there is no lifetime parameter to thread through
 /// `steihaug_toint_tcg`/`curvature_disagreement_ratio`; the `Dense` variant's `Vec<Vec<f64>>` move
 /// costs nothing extra over today's borrow, and is dwarfed by the ODE solves that built it.
-enum RtrHessianAction {
+pub(crate) enum RtrHessianAction {
     Dense(Vec<Vec<f64>>),
     MatrixFree(mantra_information::PopulationLaplaceHessianVectorOperator),
     MixtureMatrixFree(mantra_information::PopulationMixtureLaplaceHessianVectorOperator),
@@ -445,7 +445,7 @@ impl MatrixFreeOperator for RtrHessianAction {
 /// (`full_gradient`'s own adjoint sweep, per class, plus the matrix-free operator's own per-class
 /// sweep), matching `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`'s already-
 /// accepted cost shape for `Bfgs`/`Lbfgs`.
-fn full_gradient_and_hessian_action(
+pub(crate) fn full_gradient_and_hessian_action(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

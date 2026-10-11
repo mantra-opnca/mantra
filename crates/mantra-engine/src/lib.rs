@@ -5139,6 +5139,65 @@ pub fn conditional_nll_joint_gradient_hessian(
     joint.compose(eta, &sensitivities)
 }
 
+/// [`conditional_nll_joint_gradient_hessian`] without the eta prior: the observation term's
+/// value, joint gradient and joint Hessian alone (issue #280). [`add_eta_prior_to_joint`] applied
+/// to this is that function's result bit for bit; a caller that needs the prior in another basis
+/// of the random effects (one in which `Omega` is the identity, so that no `Omega^-1` is formed
+/// when `Omega` is nearly singular) adds it there instead.
+pub fn observation_nll_joint_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let joint = SecondOrderJoint::new(model)?;
+    let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
+        joint.structural_model(),
+        subject,
+        eta,
+        generic_ode_solver,
+    )?;
+    joint.compose_observation_term(eta, &sensitivities)
+}
+
+/// Adds the eta prior `0.5 eta' Omega^-1 eta + 0.5 ln det Omega + q/2 ln 2 pi` to an observation
+/// term over `[fixed_log; residual_log; eta]`: its value, `Omega^-1 eta` on the eta gradient and
+/// `Omega^-1` on the eta-eta Hessian block. The one place the joint second-order derivative gets
+/// its prior, so a caller composing the two parts itself reproduces
+/// [`conditional_nll_joint_gradient_hessian`] exactly.
+pub fn add_eta_prior_to_joint(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    (observation_nll, mut gradient, mut hessian): (f64, Vec<f64>, Vec<Vec<f64>>),
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll + prior_nll;
+
+    for (k, o) in omega_inv_eta.into_iter().enumerate() {
+        gradient[p + r + k] += o;
+    }
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&omega_lower, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            hessian[p + r + b][p + r + a] += value;
+        }
+    }
+    Ok((total_nll, gradient, hessian))
+}
+
 /// A plan a joint second-order conditional derivative is taken on: checked, and with the plan
 /// its kernel pass runs on. The derivative is [`Self::compose`] of that pass, so a caller that
 /// takes the pass some other way (several random effects of one subject in one lane pass,
@@ -5177,6 +5236,19 @@ impl<'a> SecondOrderJoint<'a> {
     /// `(nll, gradient, Hessian)` from the kernel pass of [`Self::structural_model`] at `eta`.
     #[allow(clippy::needless_range_loop, clippy::type_complexity)]
     pub(crate) fn compose(
+        &self,
+        eta: &[f64],
+        sensitivities: &[PredictionJointSecondOrderSensitivity],
+    ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+        add_eta_prior_to_joint(
+            self.model,
+            eta,
+            self.compose_observation_term(eta, sensitivities)?,
+        )
+    }
+
+    /// [`Self::compose`] before the eta prior is added.
+    pub(crate) fn compose_observation_term(
         &self,
         eta: &[f64],
         sensitivities: &[PredictionJointSecondOrderSensitivity],
@@ -5351,30 +5423,7 @@ impl<'a> SecondOrderJoint<'a> {
                 hessian[i][j] += chain_hessian[i][j];
             }
         }
-        let omega_lower = cholesky(&model.omega)?;
-        let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
-        let quad = eta
-            .iter()
-            .zip(&omega_inv_eta)
-            .map(|(a, b)| a * b)
-            .sum::<f64>();
-        let logdet = logdet_from_cholesky(&omega_lower);
-        let prior_nll =
-            0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
-        let total_nll = observation_nll_val + prior_nll;
-
-        for (k, o) in omega_inv_eta.into_iter().enumerate() {
-            gradient[p + r + k] += o;
-        }
-        for a in 0..q {
-            let mut basis = vec![0.0; q];
-            basis[a] = 1.0;
-            let column = solve_cholesky(&omega_lower, &basis)?;
-            for (b, value) in column.into_iter().enumerate() {
-                hessian[p + r + b][p + r + a] += value;
-            }
-        }
-        Ok((total_nll, gradient, hessian))
+        Ok((observation_nll_val, gradient, hessian))
     }
 }
 

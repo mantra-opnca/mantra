@@ -69,23 +69,34 @@ and the full 3x3 Omega. Nothing is held.
 ### How these fits end
 
 The second table below reads each fit's ending off its result. It is there because recovering the
-clearances and converging are different claims, and on this data only the control makes the second.
+clearances and converging are different claims.
 
 The 10 subjects were generated with within-class etas of at most 0.1 and a perturbation that is the
 same five values at the same five times for every subject, so two of the three variances have
 almost nothing to explain. Every fit drives Omega toward a singular matrix, and every result says
-so (`Omega is near-singular`).
+so (`Omega is near-singular`). Two things had to be right for a fit to end properly there, and
+neither was when this evidence was first checked in.
 
-- **The control converges there**, by the objective plateau, at a point whose fixed and residual
-  gradient components are below `1e-3`. Its Omega metric block has a log-Cholesky
-  coordinate with negligible expected information from the moment that variance collapses; the
-  block stays the expected information and the result reports the coordinate (issue #272, below).
-- **The three mixture fits do not converge.** They separate the classes and then stop short:
-  `Rtr` with its trust region collapsed, the others at their 60-iteration budget. Near a singular
-  Omega the analytic gradient in the Omega coordinates is wrong, by an error that grows as
-  `1 / lambda_min^2` (issue #280), so a fit that arrives there with other coordinates still moving
-  is given steps the objective does not follow. That is a defect of the derivative, not of the
-  mixture: it is measured on the single-class control's own model in #280.
+- **The derivatives (issue #280).** The Laplace closure reached its Omega-coordinate gradient and
+  Hessian through `Omega^-1` and `Omega^-1 (dOmega) Omega^-1`, whose entries grow as the inverse
+  and inverse square of Omega's smallest eigenvalue, and the analytic gradient in those coordinates
+  was wrong by an error growing the same way (`validation/omega_conditioning/`). A fit that reached
+  a nearly singular Omega with other coordinates still moving was given steps the objective did
+  not follow: the two-class `Rtr` fit ended with its trust region collapsed at objective `-53.41`,
+  seven units above where it ends now. The closure now works in the basis of the random effects
+  where Omega is the identity, and the two `Rtr` mixture fits converge by the gradient tolerance.
+- **The metric of a coordinate the data do not inform (issues #272, #280).** The log of a
+  Cholesky pivot that is going to zero has negligible expected information and negligible
+  empirical scores. Its Omega metric block stays the expected information (issue #272, below),
+  and that one coordinate's own entry is the information the random effects themselves would
+  carry if they were observed, `(N/2) tr(S S)` in the basis where Omega is the identity: the
+  covariance manifold's own metric, an upper bound on what the data can hold. Left to the metric
+  ridge instead, the coordinate's vanishing gradient dominated the gradient norm and the step,
+  and the control, once its derivatives were right, followed the variance down until the chart
+  could no longer represent Omega (issue #278) and ended unconverged.
+
+`Lbfgs` is gradient-only under the identity metric and is at its 60-iteration budget, still
+descending; it had not reached the singular region.
 
 ### The control's history (issue #272)
 
@@ -107,9 +118,13 @@ at historical commits (`validation/scripts/issue272_bisect.sh`, recorded in
   conditional-mode search). Still not converged.
 - **The fix** is one rule for both blocks (`expected_block_or_empirical_repair`,
   `crates/mantra-fit/src/metric_blocks.rs`): the empirical block replaces the expected one only
-  where it informs a coordinate the expected one does not. With it the control is, bit for bit,
-  the fit it was before `c9347b6d`. A block that keeps an uninformed coordinate is counted and
+  where it informs a coordinate the expected one does not. With it, and nothing else changed, the
+  control was bit for bit the fit it had been before `c9347b6d` (`CL = 4.0149`, converged by the
+  objective plateau in 36 iterations). A block that keeps an uninformed coordinate is counted and
   reported in the fit result's boundary diagnostics, as a replacement already was.
+- **Issue #280 then changed how that fit ends**, not where: with correct derivatives and the
+  uninformed coordinate's own metric entry it converges by the gradient tolerance, at the same
+  clearance. The last row of the table is the working tree.
 
 The control's old check — its `CL` more than 1 from either class — could not have caught any of
 this: the start value, 5.0, passes it, and so do both stalled fits. The checks declared in
@@ -124,7 +139,7 @@ subtler numerical discrepancy a finite/no-panic assertion would miss.
 | Fit | Lower class-typical CL | Higher class-typical CL | Separation |
 |---|---|---|---|
 | Truth | 2.00 | 8.00 | 6.00 |
-| Rtr (from exact shared midpoint) | 2.007 | 8.051 | 6.044 |
+| Rtr (from exact shared midpoint) | 2.023 | 7.980 | 5.956 |
 | Lbfgs (from a slightly perturbed start) | 2.026 | 8.001 | 5.975 |
 | Naive single-class control | 4.015 (shared) | — | none: one clearance, at the classes' geometric mean (4.00) |
 
@@ -134,14 +149,14 @@ subtler numerical discrepancy a finite/no-panic assertion would miss.
 
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
-| Rtr, two-class | no | trust region collapsed | 60 of 60 | 36 | -53.410 | 3.6e+00 | 2.3e-13 |
+| Rtr, two-class | yes | gradient tolerance | 17 of 60 | 3 | -60.888 | 9.1e-06 | 5.9e-12 |
 | Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.721 | 7.9e+00 | 1.8e-04 |
-| Rtr, fitted weights | no | iteration budget | 60 of 60 | 37 | -73.286 | 3.3e+00 | 5.6e-13 |
-| Rtr, naive single-class control | yes | objective plateau | 36 of 60 | 13 | -44.538 | 5.7e-04 | 8.1e-11 |
+| Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
+| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 5.4e-06 | 1.3e-08 |
 
 Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is within `0.1` of the classes' geometric mean `4.00` (its start, `5.0`, is not); its `ETA_CL` variance is within `10%` of `(ln 2)^2 = 0.480`; the two-class `Rtr` fit's objective is more than `1` below the control's; and the control's result reports its nearly singular Omega.
 
-Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `-44.538` against the two-class fit's `-53.410`).
+Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `-44.538` against the two-class fit's `-60.888`).
 
 | Commit | Date | Commits after the first | Control CL | Converged | Iterations | Objective |
 |---|---|---:|---:|---|---:|---:|
@@ -157,7 +172,7 @@ Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `
 | `8efc5e5f` | 2026-10-09 | 331 | 4.8726 | no | 60 | -44.1581 |
 | `3ac4ed67` | 2026-10-10 | 332 | 4.4660 | no | 60 | -44.4210 |
 | `a6e91b6c` | 2026-10-10 | 337 | 4.4660 | no | 60 | -44.4210 |
-| working tree | | | 4.0149 | yes | 36 | -44.5380 |
+| working tree | | | 4.0149 | yes | 23 | -44.5380 |
 <!-- evidence:end -->
 
 ## Study I reproduction: N-cohort vs. continuous-Omega, dense vs. sparse vs. mixed
@@ -232,11 +247,11 @@ Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `fu
 | 1-cohort (naive pooled) | sparse | +7.1% | -5.1% | -100.0% | -100.0% | +151.4% | 10/10 |
 | 2x2-cohort | sparse | +20.2% | -11.9% | +50.3% | -22.8% | +33.4% | 10/10 |
 | 3x3-cohort | sparse | +27.1% | -9.9% | +34.1% | +16.4% | -23.7% | 10/10 |
-| Continuous-Omega (Rtr) | sparse | +45.0% | -21.0% | +122.0% | -1.3% | -99.6% | 2/10 |
+| Continuous-Omega (Rtr) | sparse | +45.0% | -20.8% | +122.0% | -1.3% | -99.6% | 3/10 |
 
 On the mixed design, the qualitative finding the paper reports — continuous-Omega estimation struggling under sparser data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 5/10 replicates, against every cohort configuration converging on all replicates on the same data.
 
-On the sparse design, the qualitative finding the paper reports — continuous-Omega estimation struggling under sparser data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 2/10 replicates, against every cohort configuration converging on all replicates on the same data.
+On the sparse design, the qualitative finding the paper reports — continuous-Omega estimation struggling under sparser data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 3/10 replicates, against every cohort configuration converging on all replicates on the same data.
 
 ![Study I recovery](assets/population-mixture-study1.png)
 <!-- study1-evidence:end -->

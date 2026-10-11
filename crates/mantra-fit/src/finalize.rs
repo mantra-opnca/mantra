@@ -384,14 +384,15 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
 fn uninformed_block_diagnostic(
     block: &str,
     usual_cause: &str,
+    what_scales_it: &str,
     assemblies: BlockMetricAssemblies,
 ) -> String {
     format!(
         "the {block} expected-information metric block had a coordinate with negligible \
          information in {} of {} metric assemblies and was kept, because the empirical \
          outer-product-of-scores information had none there either: the data do not inform that \
-         coordinate ({usual_cause} is the usual cause, and the boundary diagnostics name it), so \
-         only the metric ridge scales it",
+         coordinate ({usual_cause} is the usual cause, and the boundary diagnostics name it); \
+         {what_scales_it}",
         assemblies.expected_uninformed,
         assemblies.total()
     )
@@ -562,6 +563,7 @@ pub(crate) fn finalize_result(
         boundary_diagnostics.push(uninformed_block_diagnostic(
             "residual-error",
             "a residual scale going to zero",
+            "only the metric ridge scales it",
             residual,
         ));
     }
@@ -581,6 +583,9 @@ pub(crate) fn finalize_result(
         boundary_diagnostics.push(uninformed_block_diagnostic(
             "Omega",
             "a variance going to zero",
+            "its metric entry is the information the random effects themselves would carry if \
+             observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound \
+             (issue #280)",
             omega,
         ));
     }

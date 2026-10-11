@@ -6,7 +6,7 @@
 | Fit | Lower class-typical CL | Higher class-typical CL | Separation |
 |---|---|---|---|
 | Truth | 2.00 | 8.00 | 6.00 |
-| Rtr (from exact shared midpoint) | 2.007 | 8.051 | 6.044 |
+| Rtr (from exact shared midpoint) | 2.023 | 7.980 | 5.956 |
 | Lbfgs (from a slightly perturbed start) | 2.026 | 8.001 | 5.975 |
 | Naive single-class control | 4.015 (shared) | — | none: one clearance, at the classes' geometric mean (4.00) |
 
@@ -16,14 +16,14 @@
 
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
-| Rtr, two-class | no | trust region collapsed | 60 of 60 | 36 | -53.410 | 3.6e+00 | 2.3e-13 |
+| Rtr, two-class | yes | gradient tolerance | 17 of 60 | 3 | -60.888 | 9.1e-06 | 5.9e-12 |
 | Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.721 | 7.9e+00 | 1.8e-04 |
-| Rtr, fitted weights | no | iteration budget | 60 of 60 | 37 | -73.286 | 3.3e+00 | 5.6e-13 |
-| Rtr, naive single-class control | yes | objective plateau | 36 of 60 | 13 | -44.538 | 5.7e-04 | 8.1e-11 |
+| Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
+| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 5.4e-06 | 1.3e-08 |
 
 Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is within `0.1` of the classes' geometric mean `4.00` (its start, `5.0`, is not); its `ETA_CL` variance is within `10%` of `(ln 2)^2 = 0.480`; the two-class `Rtr` fit's objective is more than `1` below the control's; and the control's result reports its nearly singular Omega.
 
-Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `-44.538` against the two-class fit's `-53.410`).
+Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `-44.538` against the two-class fit's `-60.888`).
 
 | Commit | Date | Commits after the first | Control CL | Converged | Iterations | Objective |
 |---|---|---:|---:|---|---:|---:|
@@ -39,7 +39,7 @@ Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `
 | `8efc5e5f` | 2026-10-09 | 331 | 4.8726 | no | 60 | -44.1581 |
 | `3ac4ed67` | 2026-10-10 | 332 | 4.4660 | no | 60 | -44.4210 |
 | `a6e91b6c` | 2026-10-10 | 337 | 4.4660 | no | 60 | -44.4210 |
-| working tree | | | 4.0149 | yes | 36 | -44.5380 |
+| working tree | | | 4.0149 | yes | 23 | -44.5380 |
 <!-- evidence:end -->
 
 <!-- study1-evidence:start -->

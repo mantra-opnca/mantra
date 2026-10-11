@@ -26,6 +26,13 @@
 //!   the eta-prior's dependence on Omega's natural-scale entries,
 //! - `mantra_manifolds::SpdPoint`'s log-Cholesky chart Jacobian and its second-derivative
 //!   extension to chain the Omega block through to log-Cholesky coordinates exactly.
+//!
+//! The elimination of `eta` — the implicit-function-theorem solve here, and every trace and solve
+//! of the Laplace closures built on it — is done in the basis of the random effects where `Omega`
+//! is the identity at the current point (issue #280, `whitened_eta`): the same formulas, given the
+//! joint derivatives with their eta slots contracted with `Omega`'s Cholesky factor and the
+//! whitened chart derivatives, so that no `Omega^-1` is formed. In the eta basis they lost the
+//! Omega-coordinate gradient as `1 / lambda_min^2` when `Omega` went singular.
 
 use std::sync::Arc;
 
@@ -228,6 +235,74 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     /// that needs the mode's own blocks (the adaptive Gauss-Hermite grid's centre node, issue #252)
     /// does not evaluate them a second time.
     pub mode_blocks: SubjectJointBlocks,
+    /// The mode in the eta basis where `Omega` is the identity (issue #280): what `gradient`,
+    /// `hessian` and `eta_theta_sensitivity` were computed from, and what the Laplace closure
+    /// built on this one contracts over the eta index. `h_lower`, `joint_hessian` and
+    /// `mode_blocks` above stay in the eta basis for the consumers that read them there.
+    pub whitened: WhitenedMode,
+    /// Damping the eta-basis factor `h_lower` needed. `eta_hessian_damping` is the whitened
+    /// factor's, which is the one this closure's own results depend on.
+    pub eta_basis_hessian_damping: f64,
+}
+
+/// A conditional mode in the whitened eta basis `eta = L z` (issue #280, `whitened_eta`).
+#[derive(Debug, Clone)]
+pub struct WhitenedMode {
+    /// `L^-1 eta_hat`.
+    pub z: Vec<f64>,
+    /// `L^-1 d(eta_hat)/d(theta)`, `q x theta_dim`.
+    pub sensitivity: Vec<Vec<f64>>,
+    /// Cholesky factor of the whitened conditional Hessian `I + L^T A L`.
+    pub h_lower: Vec<Vec<f64>>,
+}
+
+/// The observation term's joint second-order derivative over `[fixed; residual; eta]` in the
+/// whitened basis, with the prior added there: `L^T g + z` on the eta gradient, the theta-eta
+/// block times `L`, and `L^T A L + I` on the eta-eta block. What
+/// `mantra_engine::add_eta_prior_to_joint` returns, in the basis where `Omega` is the identity.
+#[allow(clippy::needless_range_loop)]
+fn whitened_joint_with_prior(
+    theta_count: usize,
+    lower: &[Vec<f64>],
+    z: &[f64],
+    (value, mut gradient, mut hessian): (f64, Vec<f64>, Vec<Vec<f64>>),
+) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    let q = z.len();
+    let eta = theta_count..theta_count + q;
+    let eta_gradient = crate::whitened_eta::whiten_covector(lower, &gradient[eta.clone()]);
+    for (k, value) in eta_gradient.into_iter().enumerate() {
+        gradient[theta_count + k] = value + z[k];
+    }
+    for row in 0..theta_count {
+        let contracted = crate::whitened_eta::whiten_covector(lower, &hessian[row][eta.clone()]);
+        for (k, value) in contracted.into_iter().enumerate() {
+            hessian[row][theta_count + k] = value;
+            hessian[theta_count + k][row] = value;
+        }
+    }
+    // L^T A L: columns first (A L), then rows.
+    let mut right = vec![vec![0.0; q]; q];
+    for (i, row) in right.iter_mut().enumerate() {
+        *row = crate::whitened_eta::whiten_covector(lower, &hessian[theta_count + i][eta.clone()]);
+    }
+    for k in 0..q {
+        let column: Vec<f64> = (0..q).map(|i| right[i][k]).collect();
+        let contracted = crate::whitened_eta::whiten_covector(lower, &column);
+        for (l, value) in contracted.into_iter().enumerate() {
+            hessian[theta_count + l][theta_count + k] = value;
+        }
+    }
+    for k in 0..q {
+        for l in (k + 1)..q {
+            let average = 0.5
+                * (hessian[theta_count + k][theta_count + l]
+                    + hessian[theta_count + l][theta_count + k]);
+            hessian[theta_count + k][theta_count + l] = average;
+            hessian[theta_count + l][theta_count + k] = average;
+        }
+        hessian[theta_count + k][theta_count + k] += 1.0;
+    }
+    (value, gradient, hessian)
 }
 
 /// Subject-independent Omega chart and matrix-inverse derivatives, hoisted out of the
@@ -249,6 +324,38 @@ pub struct OmegaPrecomputedDerivatives {
     pub omega_second: Vec<Vec<Vec<f64>>>,
     pub omega_rows: usize,
     pub m: usize,
+    /// The same derivatives in the eta basis where this `omega` is the identity (issue #280);
+    /// `None` only on the whitened set itself.
+    pub whitening: Option<Arc<OmegaWhitening>>,
+}
+
+/// The eta basis `eta = L z` in which `Omega = L L^T` is the identity at the current point, with
+/// the chart derivatives of `Omega~(theta) = L^-1 Omega(theta) L^-T` there (issue #280, see
+/// `whitened_eta`). `derivatives.omega` and `derivatives.omega_inverse` are the identity, and its
+/// `d1_omega_inv[c]` is `-L^-1 (dOmega/dtheta_c) L^-T`: of order one whatever `Omega`'s smallest
+/// eigenvalue is, where the eta basis's `-Omega^-1 (dOmega/dtheta_c) Omega^-1` grows as its
+/// inverse square.
+#[derive(Debug, Clone)]
+pub struct OmegaWhitening {
+    /// The Cholesky factor `L` of `Omega`.
+    pub lower: Vec<Vec<f64>>,
+    pub derivatives: OmegaPrecomputedDerivatives,
+}
+
+/// The symmetric `q x q` matrix whose lower triangle, row-major, is `value(row)`.
+#[allow(clippy::needless_range_loop)]
+fn symmetric_from_lower_rows(q: usize, value: impl Fn(usize) -> f64) -> Vec<Vec<f64>> {
+    let mut matrix = vec![vec![0.0; q]; q];
+    let mut row = 0;
+    for i in 0..q {
+        for j in 0..=i {
+            let entry = value(row);
+            matrix[i][j] = entry;
+            matrix[j][i] = entry;
+            row += 1;
+        }
+    }
+    matrix
 }
 
 fn matrix_multiply(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
@@ -367,6 +474,80 @@ impl OmegaPrecomputedDerivatives {
             }
         }
 
+        let natural =
+            Self::from_chart_derivatives(omega, omega_jacobian, omega_second, omega_rows, m)?;
+
+        // The same chart derivatives in the basis where `omega` is the identity (issue #280).
+        let lower = cholesky(omega)?;
+        let mut whitened_jacobian = vec![vec![0.0; m]; omega_rows];
+        let mut whitened_second = vec![vec![vec![0.0; m]; m]; omega_rows];
+        let write_lower_rows = |matrix: &[Vec<f64>], mut put: Box<dyn FnMut(usize, f64) + '_>| {
+            let mut row = 0;
+            for i in 0..q {
+                for j in 0..=i {
+                    put(row, matrix[i][j]);
+                    row += 1;
+                }
+            }
+        };
+        for c in 0..m {
+            let j_c = symmetric_from_lower_rows(q, |row| natural.omega_jacobian[row][c]);
+            let s_c = crate::whitened_eta::whiten_covariance_derivative(&lower, &j_c)?;
+            write_lower_rows(
+                &s_c,
+                Box::new(|row, value| whitened_jacobian[row][c] = value),
+            );
+            for e in 0..=c {
+                if (0..omega_rows).all(|row| natural.omega_second[row][c][e] == 0.0) {
+                    continue;
+                }
+                let k_ce = symmetric_from_lower_rows(q, |row| natural.omega_second[row][c][e]);
+                let whitened = crate::whitened_eta::whiten_covariance_derivative(&lower, &k_ce)?;
+                write_lower_rows(
+                    &whitened,
+                    Box::new(|row, value| {
+                        whitened_second[row][c][e] = value;
+                        whitened_second[row][e][c] = value;
+                    }),
+                );
+            }
+        }
+        let identity: Vec<Vec<f64>> = (0..q)
+            .map(|i| (0..q).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
+            .collect();
+        let derivatives = Self::from_chart_derivatives(
+            &identity,
+            whitened_jacobian,
+            whitened_second,
+            omega_rows,
+            m,
+        )?;
+        Ok(Self {
+            whitening: Some(Arc::new(OmegaWhitening { lower, derivatives })),
+            ..natural
+        })
+    }
+
+    /// The eta basis in which this `omega` is the identity, and the chart derivatives there.
+    pub fn whitening(&self) -> Result<&OmegaWhitening> {
+        self.whitening.as_deref().ok_or_else(|| {
+            MantraError::Validation(
+                "these Omega derivatives are already in the whitened eta basis".into(),
+            )
+        })
+    }
+
+    /// `Omega^-1` and its first and second chart derivatives from `omega` and the chart's
+    /// Jacobian and second derivative of it.
+    #[allow(clippy::needless_range_loop)]
+    fn from_chart_derivatives(
+        omega: &[Vec<f64>],
+        omega_jacobian: Vec<Vec<f64>>,
+        omega_second: Vec<Vec<Vec<f64>>>,
+        omega_rows: usize,
+        m: usize,
+    ) -> Result<Self> {
+        let q = omega.len();
         let lower = cholesky(omega)?;
         let mut omega_inverse = vec![vec![0.0; q]; q];
         for a in 0..q {
@@ -473,6 +654,7 @@ impl OmegaPrecomputedDerivatives {
             omega_second,
             omega_rows,
             m,
+            whitening: None,
         })
     }
 }
@@ -698,8 +880,11 @@ pub(crate) fn joint_blocks_from(
     let omega_rows = precomputed.omega_rows;
     let m = precomputed.m;
 
-    let (omega_gradient, omega_eta_cross) = eta_prior_omega_natural_derivatives(eta, &model.omega)?;
-    let omega_hessian = eta_prior_omega_natural_hessian(eta, &model.omega)?;
+    // The prior's own `Omega` is the derivative set's: the model's in the eta basis (the same
+    // matrix), the identity in the whitened one (issue #280).
+    let (omega_gradient, omega_eta_cross) =
+        eta_prior_omega_natural_derivatives(eta, &precomputed.omega)?;
+    let omega_hessian = eta_prior_omega_natural_hessian(eta, &precomputed.omega)?;
 
     let theta_dim = free_len + m;
     let mut gradient = vec![0.0; theta_dim];
@@ -1155,22 +1340,39 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         }
     };
     let q = eta_hat.len();
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
 
-    let mode_blocks = subject_joint_blocks_at(
+    // One second-order pass of the observation term at the mode. The prior is added to it in the
+    // eta basis, for the blocks other consumers read there, and in the basis where `Omega` is the
+    // identity, which is where this closure eliminates eta (issue #280): the eta-basis blocks
+    // hold `Omega^-1` and its derivatives, and solving against them loses the result as `Omega`
+    // goes singular.
+    let observation = mantra_engine::observation_nll_joint_gradient_hessian(
         model,
         subject,
         &eta_hat,
-        precomputed,
         policy.generic_ode_solver,
     )?;
+    let mode_blocks = joint_blocks_from(
+        model,
+        &eta_hat,
+        precomputed,
+        mantra_engine::add_eta_prior_to_joint(model, &eta_hat, observation.clone())?,
+    )?;
+    let whitening = precomputed.whitening()?;
+    let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
     let SubjectJointBlocks {
         theta_gradient: gradient,
         theta_hessian: hessian,
         cross,
-        eta_hessian: eta_eta,
-        joint_hessian,
+        eta_hessian: whitened_eta_eta,
         ..
-    } = mode_blocks.clone();
+    } = joint_blocks_from(
+        model,
+        &z,
+        &whitening.derivatives,
+        whitened_joint_with_prior(theta_count, &whitening.lower, &z, observation),
+    )?;
     let theta_dim = gradient.len();
     // One-shot damping (issue #143): this Cholesky runs once per closure evaluation at an
     // already-fixed `eta_hat`, not across iterations of a search, so there is no persistent
@@ -1179,13 +1381,19 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     // mathematically guaranteed PD at a genuine conditional-mode minimum) loses that property to
     // floating-point error.
     let mut eta_hessian_damping = 0.0_f64;
-    let eta_eta_lower =
-        mantra_model::cholesky_with_damping_floor(&eta_eta, &mut eta_hessian_damping)?;
+    let whitened_lower =
+        mantra_model::cholesky_with_damping_floor(&whitened_eta_eta, &mut eta_hessian_damping)?;
+    let mut whitened_sensitivity = vec![vec![0.0; theta_dim]; q];
     let mut eta_theta_sensitivity = vec![vec![0.0; theta_dim]; q];
     for c in 0..theta_dim {
-        let solved = solve_cholesky(&eta_eta_lower, &cross[c])?;
-        for (k, value) in solved.into_iter().enumerate() {
-            eta_theta_sensitivity[k][c] = -value;
+        let solved: Vec<f64> = solve_cholesky(&whitened_lower, &cross[c])?
+            .into_iter()
+            .map(|value| -value)
+            .collect();
+        let in_eta_basis = crate::whitened_eta::unwhiten_vector(&whitening.lower, &solved);
+        for k in 0..q {
+            whitened_sensitivity[k][c] = solved[k];
+            eta_theta_sensitivity[k][c] = in_eta_basis[k];
         }
     }
 
@@ -1194,7 +1402,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         for e in 0..theta_dim {
             let mut value = hessian[c][e];
             for k in 0..q {
-                value += cross[c][k] * eta_theta_sensitivity[k][e];
+                value += cross[c][k] * whitened_sensitivity[k][e];
             }
             total_hessian[c][e] = value;
         }
@@ -1210,16 +1418,29 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         }
     }
 
+    // The eta-basis factor of `H_i`, for the consumers that still work there.
+    let mut eta_basis_hessian_damping = 0.0_f64;
+    let eta_eta_lower = mantra_model::cholesky_with_damping_floor(
+        &mode_blocks.eta_hessian,
+        &mut eta_basis_hessian_damping,
+    )?;
+
     Ok(SubjectImplicitFunctionTheoremClosure {
         eta_hat,
         eta_theta_sensitivity,
         gradient,
         hessian: total_hessian,
-        joint_hessian,
+        joint_hessian: mode_blocks.joint_hessian.clone(),
         h_lower: eta_eta_lower,
         converged,
         eta_hessian_damping,
         mode_blocks,
+        whitened: WhitenedMode {
+            z,
+            sensitivity: whitened_sensitivity,
+            h_lower: whitened_lower,
+        },
+        eta_basis_hessian_damping,
     })
 }
 
@@ -1477,20 +1698,20 @@ fn adjoint_gradient_without_omega_reads(
             )
         },
     )?;
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, &eta_hat)?;
+    // Issue #280: from here on the eta index is in the basis where `Omega` is the identity. The
+    // jet may be shared with the Hessian-vector operator built at this point, so it is whitened
+    // in a copy; the prior adds `z` to the eta gradient and the identity to the eta-eta block.
+    let whitening = precomputed.whitening()?;
+    let higher = crate::whitened_eta::whiten_jet(&higher, p_full + r_full, &whitening.lower);
+    let precomputed = &whitening.derivatives;
+    let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
     let mut joint_gradient = higher.d1.clone();
-    for (k, o) in omega_inv_eta.iter().enumerate() {
-        joint_gradient[p_full + r_full + k] += o;
+    for (k, value) in z.iter().enumerate() {
+        joint_gradient[p_full + r_full + k] += value;
     }
     let mut joint_hessian = higher.d2.clone();
-    for a in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        let column = solve_cholesky(&omega_lower, &basis)?;
-        for (b, value) in column.into_iter().enumerate() {
-            joint_hessian[p_full + r_full + b][p_full + r_full + a] += value;
-        }
+    for k in 0..q {
+        joint_hessian[p_full + r_full + k][p_full + r_full + k] += 1.0;
     }
     let h: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
@@ -1510,7 +1731,7 @@ fn adjoint_gradient_without_omega_reads(
     }
 
     let (omega_gradient, omega_eta_cross) =
-        eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
+        eta_prior_omega_natural_derivatives(&z, &precomputed.omega)?;
     let mut q_theta_gradient = vec![0.0; theta_dim];
     let mut q_eta_theta = vec![vec![0.0; q]; theta_dim];
     for (out_c, &full_c) in free_positions.iter().enumerate() {
@@ -1560,7 +1781,8 @@ fn adjoint_gradient_without_omega_reads(
     for a in 0..q {
         phi_eta[a] = 0.5 * trace_derivative(Some(eta_pos(a)), None);
     }
-    let adjoint = solve_cholesky(&h_lower, &phi_eta)?;
+    let whitened_adjoint = solve_cholesky(&h_lower, &phi_eta)?;
+    let adjoint = &whitened_adjoint;
     let mut residual_sq = 0.0;
     let mut rhs_sq = 0.0;
     for i in 0..q {
@@ -1584,7 +1806,8 @@ fn adjoint_gradient_without_omega_reads(
         gradient,
         stop_gradient,
         ebe_sensitivity_correction,
-        adjoint,
+        // `H^-1 phi` in the eta basis, as this field has always been.
+        adjoint: crate::whitened_eta::unwhiten_vector(&whitening.lower, &whitened_adjoint),
         adjoint_solve_relative_residual,
         converged,
         eta_hessian_damping,
@@ -1655,6 +1878,7 @@ pub(crate) struct LaplaceAtMode<'a> {
     /// the model reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219).
     bound: Option<ExecutableModelPlan>,
     base: SubjectImplicitFunctionTheoremClosure,
+    /// The inverse of the whitened conditional Hessian (issue #280).
     h_inverse: Vec<Vec<f64>>,
 }
 
@@ -1730,7 +1954,7 @@ pub(crate) fn laplace_at_mode<'a>(
     for a in 0..q {
         let mut basis = vec![0.0; q];
         basis[a] = 1.0;
-        let column = solve_cholesky(&base.h_lower, &basis)?;
+        let column = solve_cholesky(&base.whitened.h_lower, &basis)?;
         for (row, value) in column.into_iter().enumerate() {
             h_inverse[row][a] = value;
         }
@@ -1776,9 +2000,17 @@ fn laplace_closure_without_omega_reads(
     let model = held.plan();
     let base = &held.base;
     let h_inverse = &held.h_inverse;
-    let eta_hat = base.eta_hat.clone();
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_ids().len();
+    // Issue #280: everything contracted over the eta index below is in the basis where `Omega`
+    // is the identity — the jet, the derivatives of `Omega^-1`, the mode, its sensitivity and the
+    // conditional Hessian's factor and inverse. The theta-indexed results are the same numbers in
+    // either basis; the mode and its sensitivity are returned in the eta basis.
+    let whitening = precomputed.whitening()?;
+    let higher = &crate::whitened_eta::whiten_jet(higher, p_full + r_full, &whitening.lower);
+    let precomputed = &whitening.derivatives;
+    let eta_hat = &base.whitened.z;
+    let sensitivity = &base.whitened.sensitivity;
     // Issue #199: `free_positions[c]` maps an *output* theta position `c < free_len` (this
     // closure's own, already-reduced fixed/residual block — matching `base`'s own theta_dim
     // exactly, since `base` was itself assembled by `subject_joint_blocks_at`) back to its raw
@@ -1793,7 +2025,7 @@ fn laplace_closure_without_omega_reads(
     let m = precomputed.m;
     let theta_dim = free_len + m;
     let eta_pos = |k: usize| p_full + r_full + k;
-    let h_lower = &base.h_lower;
+    let h_lower = &base.whitened.h_lower;
     let exact_logdet_hessian = policy.logdet_hessian == LogDetHessianModel::Exact;
     let is_omega = |c: usize| c >= free_len;
 
@@ -1810,10 +2042,7 @@ fn laplace_closure_without_omega_reads(
                     precomputed.d1_omega_inv[co][k][l]
                 };
                 let chain: f64 = (0..q)
-                    .map(|mm| {
-                        higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]]
-                            * base.eta_theta_sensitivity[mm][c]
-                    })
+                    .map(|mm| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * sensitivity[mm][c])
                     .sum();
                 let val = direct + chain;
                 matrix[k][l] = val;
@@ -1843,14 +2072,7 @@ fn laplace_closure_without_omega_reads(
 
     let mut total_hessian = base.hessian.clone();
     if exact_logdet_hessian {
-        let second = mode_second_order(
-            model,
-            higher,
-            precomputed,
-            &eta_hat,
-            &base.eta_theta_sensitivity,
-            h_lower,
-        )?;
+        let second = mode_second_order(model, higher, precomputed, eta_hat, sensitivity, h_lower)?;
 
         // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
         // rather than solving 2 * theta_dim^2 times inside the nested loop.
@@ -1904,7 +2126,7 @@ fn laplace_closure_without_omega_reads(
     }
 
     Ok(SubjectLaplaceImplicitFunctionTheoremClosure {
-        eta_hat,
+        eta_hat: base.eta_hat.clone(),
         gradient,
         hessian: total_hessian,
         converged: base.converged,

@@ -305,8 +305,10 @@ fn empirical_block_replaces_the_expected_one_only_where_it_repairs_it() {
 
 /// Issue #272, on a model: an Omega whose `ETA_V` variance has collapsed has an expected-
 /// information entry of rounding size for that log-Cholesky coordinate, and the empirical scores
-/// carry nothing there either, so the Omega metric block is the expected information and the
-/// fit result says a coordinate was left to the ridge.
+/// carry nothing there either, so the Omega metric block is the expected information. Issue
+/// #280: that one coordinate's own entry is then the information the random effects would carry
+/// if observed — for the log of the last Cholesky pivot, `(N/2) tr(S S)` with `S = 2 e e^T`, so
+/// `2 N` — and no other entry of the block moves.
 #[test]
 fn omega_metric_keeps_expected_information_at_a_collapsed_variance() {
     let model = iv_model(
@@ -339,7 +341,16 @@ fn omega_metric_keeps_expected_information_at_a_collapsed_variance() {
     let values =
         omega_expected_information_metric(&model, &population, &policy, approximation, 1e-4, None)
             .unwrap();
-    assert_eq!(values, expected);
+    let subjects = population.subjects.len() as f64;
+    assert!(
+        (values[collapsed][collapsed] - 2.0 * subjects).abs() < 1e-9 * subjects,
+        "the collapsed coordinate's entry should be 2 N = {}, got {}",
+        2.0 * subjects,
+        values[collapsed][collapsed]
+    );
+    let mut rest = values.clone();
+    rest[collapsed][collapsed] = expected[collapsed][collapsed];
+    assert_eq!(rest, expected);
     assert_eq!(
         OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
         BlockMetricAssemblies {

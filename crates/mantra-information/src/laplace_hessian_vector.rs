@@ -130,6 +130,12 @@ pub struct SubjectLaplaceHessianVectorOperator {
     /// Omega log-Cholesky coordinate count, `q(q+1)/2`.
     m: usize,
     eta_hat: Vec<f64>,
+    /// Issue #280: every eta-indexed quantity below is in the basis `eta = L z` where `Omega` is
+    /// the identity (`whitened_eta`): `z` is the mode there, and `lower_and_direction` is `L`
+    /// with one more unit pivot for the jet's direction column, which each `apply` contracts the
+    /// jet's eta slots with.
+    z: Vec<f64>,
+    lower_and_direction: Vec<Vec<f64>>,
     h_lower: Vec<Vec<f64>>,
     h_inverse: Vec<Vec<f64>>,
     lambda: Vec<f64>,
@@ -257,9 +263,21 @@ impl SubjectLaplaceHessianVectorOperator {
             )
         })?;
 
+        // Issue #280: from here on the eta index is in the basis where `Omega` is the identity.
+        // The jet may be the adjoint gradient's own, so it is whitened in a copy.
+        let whitening = precomputed.whitening()?;
+        let higher = crate::whitened_eta::whiten_jet(&higher, p + r, &whitening.lower);
+        let precomputed = &whitening.derivatives;
+        let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
+        let mut lower_and_direction = vec![vec![0.0; q + 1]; q + 1];
+        for (i, row) in whitening.lower.iter().enumerate() {
+            lower_and_direction[i][..q].copy_from_slice(row);
+        }
+        lower_and_direction[q][q] = 1.0;
+
         // The eta-prior's Hessian contribution to the eta-eta block is exactly `Omega^-1`
         // (constant in eta) — the same fact `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`
-        // uses to assemble its own `h`.
+        // uses to assemble its own `h`; here, the identity.
         let omega_inverse = &precomputed.omega_inverse;
         let h: Vec<Vec<f64>> = (0..q)
             .map(|k| {
@@ -323,8 +341,8 @@ impl SubjectLaplaceHessianVectorOperator {
             .map(|c| (0..q).map(|k| higher.d2[c][eta_pos(k)]).collect())
             .collect();
         let (omega_gradient, omega_eta_cross) =
-            eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
-        let omega_hessian = eta_prior_omega_natural_hessian(&eta_hat, &model.omega)?;
+            eta_prior_omega_natural_derivatives(&z, &precomputed.omega)?;
+        let omega_hessian = eta_prior_omega_natural_hessian(&z, &precomputed.omega)?;
         let omega_jacobian = &precomputed.omega_jacobian;
         let omega_second = &precomputed.omega_second;
         let omega_rows = precomputed.omega_rows;
@@ -382,6 +400,8 @@ impl SubjectLaplaceHessianVectorOperator {
             q,
             m,
             eta_hat,
+            z,
+            lower_and_direction,
             h_lower,
             h_inverse,
             lambda,
@@ -485,13 +505,19 @@ impl SubjectLaplaceHessianVectorOperator {
         let u_raw = solve_cholesky(&self.h_lower, &cross)?;
         let u: Vec<f64> = u_raw.iter().map(|value| -value).collect();
 
-        let jet = conditional_nll_joint_hessian_vector_jet(
-            &self.model,
-            &self.subject,
-            &self.eta_hat,
-            &w[..n_data],
-            self.generic_ode_solver,
-        )?;
+        // The engine's jet is over `[theta; eta; direction]`; its eta slots go to the whitened
+        // basis the rest of this operator is in (issue #280).
+        let jet = crate::whitened_eta::whiten_jet(
+            &conditional_nll_joint_hessian_vector_jet(
+                &self.model,
+                &self.subject,
+                &self.eta_hat,
+                &w[..n_data],
+                self.generic_ode_solver,
+            )?,
+            n_data,
+            &self.lower_and_direction,
+        );
 
         // D_w[H][k][l] = jet.d3[[k,l,t]] + sum_m u_m * jet.d3[[k,l,eta_m]] + sum_e w_ω,e dΩ⁻¹_e[k][l]
         let dv_h: Vec<Vec<f64>> = (0..q)
@@ -604,7 +630,7 @@ impl SubjectLaplaceHessianVectorOperator {
                     let mut d2_eta = 0.0;
                     for l in 0..q {
                         dv_h_theta_j[k][l] += we * d2[k][l];
-                        d2_eta += d2[k][l] * self.eta_hat[l];
+                        d2_eta += d2[k][l] * self.z[l];
                     }
                     w_j[k] += we * d2_eta;
                 }

@@ -22,13 +22,15 @@ fn root() -> PathBuf {
 }
 
 /// A plateau is the only way these configs can stop: the gradient tolerance is unreachable and
-/// the multiplier makes the gradient bound vacuous.
+/// the multiplier makes the gradient bound vacuous. The tolerance is far below rounding because a
+/// fit of this fixture does reach `5e-14`: since issue #280 it passes `1e-12`, which it never did
+/// in 60 iterations before.
 fn plateau_config(objective_tolerance: f64, stopping: StoppingPolicy) -> FitConfig {
     FitConfig {
         max_iterations: 60,
-        gradient_tolerance: 1e-12,
+        gradient_tolerance: 1e-30,
         objective_tolerance,
-        plateau_gradient_multiplier: 1e15,
+        plateau_gradient_multiplier: 1e33,
         stopping,
         ..FitConfig::default()
     }
