@@ -363,9 +363,10 @@ impl ArrowSchur {
         self.q + self.block_indices.iter().map(Vec::len).sum::<usize>()
     }
 
-    /// Factors `matrix + damping·I` blockwise, falling back exactly as
-    /// `mantra_model::cholesky_with_damping_floor` does for the whole matrix: no damping first, then
-    /// the whole matrix's Gershgorin floor with ×10 backoff. Uniform damping keeps the arrow shape,
+    /// Factors `matrix + damping·I` blockwise on the schedule the dense
+    /// `mantra_model::cholesky_with_damping_floor` runs (`mantra_model::factor_with_damping_floor`,
+    /// the one definition of it): no damping first, then the whole matrix's Gershgorin floor with
+    /// ×10 backoff. Uniform damping keeps the arrow shape,
     /// and `matrix + λI` is positive definite exactly when every damped `D_g` and the resulting
     /// Schur complement are, so the step and `logdet` equal the dense damped Cholesky's. Damping
     /// each block by its own floor instead would leave a 1×1 indefinite block at `1e-8` and blow the
@@ -378,32 +379,12 @@ impl ArrowSchur {
                 self.dimension()
             )));
         }
-        if let Some(factors) = self.factor_damped(matrix, 0.0)? {
-            return Ok(factors);
-        }
-        let lower_bound = matrix
-            .iter()
-            .enumerate()
-            .map(|(i, row)| {
-                row[i]
-                    - row
-                        .iter()
-                        .enumerate()
-                        .filter(|(j, _)| *j != i)
-                        .map(|(_, value)| value.abs())
-                        .sum::<f64>()
-            })
-            .fold(f64::INFINITY, f64::min);
-        let mut damping = (-lower_bound).max(0.0) + 1e-8;
-        for _ in 0..16 {
-            if let Some(factors) = self.factor_damped(matrix, damping)? {
-                return Ok(factors);
-            }
-            damping = (damping * 10.0).max(1e-8);
-        }
-        Err(MantraError::Numerical(
-            "arrow matrix is not positive definite after damping".into(),
-        ))
+        mantra_model::factor_with_damping_floor(matrix, &mut 0.0, 1.0, |damping| {
+            self.factor_damped(matrix, damping)
+        })?
+        .ok_or_else(|| {
+            MantraError::Numerical("arrow matrix is not positive definite after damping".into())
+        })
     }
 
     /// `None` when `matrix + damping·I` is not positive definite.

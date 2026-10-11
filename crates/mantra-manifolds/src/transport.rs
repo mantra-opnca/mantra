@@ -49,9 +49,11 @@ pub fn isometric_vector_transport(
     let mut transported = vec![0.0; d];
     for i in (0..d).rev() {
         let diag = lower_y[i][i];
-        if diag.abs() < 1e-15 {
+        // A Cholesky factor's diagonal is positive; how small it may be relative to the metric is
+        // `mantra_model::cholesky`'s test, made where the factor was (issue #278).
+        if !(diag.is_finite() && diag > 0.0) {
             return Err(MantraError::Validation(format!(
-                "metric Cholesky diagonal at {i} is near singular: {diag}"
+                "metric Cholesky diagonal at {i} is not positive: {diag}"
             )));
         }
         let off_diag: f64 = (i + 1..d).map(|j| lower_y[j][i] * transported[j]).sum();

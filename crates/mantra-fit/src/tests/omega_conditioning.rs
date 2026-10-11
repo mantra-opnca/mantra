@@ -20,8 +20,10 @@ const BACKENDS: [LaplaceGradientBackend; 2] = [
 ];
 
 /// The second Cholesky pivot of Omega, from an ordinary one down to a smallest eigenvalue of
-/// about `1e-12`. One decade further `mantra_model::cholesky`'s absolute pivot threshold refuses
-/// the matrix (issue #278).
+/// about `1e-12`. The fixture is built from Omega as a matrix, and further down the factor
+/// recovered from `L L^T` has lost that pivot to rounding (`eps` over its share of its diagonal
+/// entry, `validation/positive_definiteness`, issue #278): the points of a finite difference in
+/// the log-pivot are then no longer the points asked for.
 fn pivots() -> impl Iterator<Item = f64> {
     (1..=6).map(|exponent| 10f64.powi(-exponent))
 }
@@ -35,6 +37,42 @@ fn collapsing_model(pivot: f64) -> mantra_model::ExecutableModelPlan {
         [l[0][0] * l[1][0], l[1][0] * l[1][0] + l[1][1] * l[1][1]],
     ];
     iv_model(3.6, 22.0, omega, 0.15)
+}
+
+/// Issue #278: a chart point with a small variance is a positive definite matrix, and applying
+/// it gives a model that evaluates. A log-Cholesky coordinate of `-20` is a variance of `4e-18`,
+/// which `mantra_model::cholesky`'s absolute `1e-14` refused as "Omega log-Cholesky retraction
+/// failed" whatever the conditioning (here Omega is diagonal, as in the one-eta MBMA fit that met
+/// it). As that variance goes to zero the objective stops moving.
+#[test]
+fn a_small_variance_is_a_point_of_the_omega_chart() {
+    let people = truth_population();
+    let policy = RuntimePolicy::default();
+    let model = iv_model(3.6, 22.0, [[0.09, 0.0], [0.0, 0.04]], 0.15);
+    let base = read_coordinates(&model).unwrap();
+    let objective_at = |log_pivot: f64| {
+        let mut moved = base.clone();
+        // Row-major lower triangle: (0,0), (1,0), (1,1).
+        moved.block_mut(ParameterBlockKind::Omega)[2] = log_pivot;
+        let applied = apply_coordinates(&model, &moved)
+            .unwrap_or_else(|error| panic!("log pivot {log_pivot}: {error}"));
+        assert!(
+            (read_coordinates(&applied).unwrap().omega()[2] - log_pivot).abs() < 1e-12,
+            "the chart reads back the coordinate it was given"
+        );
+        evaluate_population(&applied, &people, &policy)
+            .unwrap_or_else(|error| panic!("log pivot {log_pivot}: {error}"))
+            .objective
+            .unwrap()
+    };
+    let reference = objective_at(-12.0);
+    for log_pivot in [-17.0, -20.0, -40.0, -200.0] {
+        let objective = objective_at(log_pivot);
+        assert!(
+            (objective - reference).abs() < 1e-6 * reference.abs().max(1.0),
+            "log pivot {log_pivot}: objective {objective} against {reference} at -12"
+        );
+    }
 }
 
 fn policy_for(backend: LaplaceGradientBackend) -> RuntimePolicy {

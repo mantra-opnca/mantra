@@ -159,6 +159,11 @@ impl std::str::FromStr for FixedEffectMetric {
 /// ordinary ill-conditioning, so `Auto` leaves every ordinary model on the default metric.
 pub const AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR: f64 = 1e-10;
 
+// The same quantity `mantra_model::cholesky` tests (a pivot as a fraction of its diagonal entry),
+// held to a stricter floor here because this is a rank decision and that is not (issue #278).
+const _: () =
+    assert!(AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR > mantra_model::CHOLESKY_RELATIVE_PIVOT_FLOOR);
+
 /// Whether a fixed-effect metric block is numerically rank-deficient in the sense
 /// `FixedEffectMetric::Auto` switches on: a non-finite or non-positive diagonal, a diagonal
 /// entry below `AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR` relative to the largest (a coordinate the

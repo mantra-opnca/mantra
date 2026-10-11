@@ -9580,6 +9580,69 @@ mod tests {
         )
     }
 
+    /// Issue #278: a tight prior is a small variance, not an indefinite matrix. As the prior on
+    /// the first eta tightens its mode goes to zero and its Laplace factor to one, so a subject's
+    /// Laplace term stops moving. `mantra_model::cholesky` used to refuse any variance at or below
+    /// an absolute `1e-14`, so a standard deviation of `1e-7` did not compile.
+    #[test]
+    fn a_tight_prior_is_a_small_variance_at_any_scale() {
+        let base = load_model_package(include_bytes!(
+            "../../../validation/explore/fixtures/simple.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/explore/fixtures/simple.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = RuntimePolicy::default();
+        let at = |standard_deviation: f64| {
+            let mut omega = base.omega.clone();
+            for cell in omega[0].iter_mut() {
+                *cell = 0.0;
+            }
+            for row in omega.iter_mut() {
+                row[0] = 0.0;
+            }
+            omega[0][0] = standard_deviation * standard_deviation;
+            let model = base.with_omega(&omega).unwrap_or_else(|error| {
+                panic!("a standard deviation of {standard_deviation:e}: {error}")
+            });
+            evaluate_population(&model, &population, &policy).unwrap_or_else(|error| {
+                panic!("a standard deviation of {standard_deviation:e}: {error}")
+            })
+        };
+        let reference = at(1e-5);
+        for standard_deviation in [1e-7, 1e-10, 1e-20, 1e-100] {
+            let evaluation = at(standard_deviation);
+            for (subject, at_reference) in evaluation.subjects.iter().zip(&reference.subjects) {
+                assert!(
+                    subject.converged,
+                    "{} at {standard_deviation:e}",
+                    subject.subject.0
+                );
+                assert!(
+                    subject.eta[0].abs() <= 1e3 * standard_deviation,
+                    "{} at {standard_deviation:e}: eta {:?}",
+                    subject.subject.0,
+                    subject.eta
+                );
+                assert!(
+                    (subject.laplace_nll - at_reference.laplace_nll).abs()
+                        < 1e-6 * at_reference.laplace_nll.abs().max(1.0),
+                    "{} at {standard_deviation:e}: {} against {} at 1e-5",
+                    subject.subject.0,
+                    subject.laplace_nll,
+                    at_reference.laplace_nll
+                );
+            }
+        }
+    }
+
     /// Issue #280: the search whitens a tight prior and leaves a loose one at the latent vector's
     /// own scale. In the whitened coordinates alone a unit step along a loose direction is a prior
     /// standard deviation long, the curvature there grows as its square, and the damping a
@@ -9701,7 +9764,9 @@ mod tests {
 
         let p = base.fixed_parameter_ids.len();
         let step = 1e-4;
-        // (A pivot of `1e-7` is under `mantra_model::cholesky`'s absolute threshold, issue #278.)
+        // (The plan takes Omega as a matrix here, and below a pivot of `1e-6` the factor recovered
+        // from `L L^T` has lost that pivot to rounding: `validation/positive_definiteness`, issue
+        // #278.)
         for pivot in [1e-3, 1e-5, 1e-6] {
             let model = with_last_pivot(pivot);
             let coordinates = model.fixed_coordinates();

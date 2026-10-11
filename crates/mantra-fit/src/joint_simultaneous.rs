@@ -78,8 +78,8 @@ use mantra_information::{
 };
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{
-    cholesky, cholesky_with_damping_floor, ExecutableModelPlan, MixtureWeights, RuntimePolicy,
-    ScientificModel,
+    cholesky, cholesky_with_damping_floor, cholesky_with_damping_floor_in_units, diagonal_unit,
+    ExecutableModelPlan, MixtureWeights, RuntimePolicy, ScientificModel,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -1565,7 +1565,13 @@ impl BlockJacobiMetric {
             }
         }
         let mut block_damping = 0.0_f64;
-        let theta_lower = cholesky_with_damping_floor(&theta_block, &mut block_damping)?;
+        // The theta block is in chart units (the eta blocks are whitened, so their unit is one):
+        // its damping margin is a fraction of its own largest entry (issue #278).
+        let theta_lower = cholesky_with_damping_floor_in_units(
+            &theta_block,
+            &mut block_damping,
+            diagonal_unit(&theta_block),
+        )?;
         damping = damping.max(block_damping);
         Ok(Self {
             theta_lower,

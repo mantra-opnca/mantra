@@ -1467,11 +1467,13 @@ fn subject_linearization_at_conditional_mode(
 /// `0.5 * tr(V^-1 dV/da * V^-1 dV/db)`, the same construction used for variance-component
 /// information in linear/linearized mixed models. `covariance` (`V = J*Omega*J^T + R`) is a PSD
 /// term plus a strictly-PD diagonal, so it is mathematically guaranteed positive definite; the
-/// Cholesky factorization uses `mantra_model::cholesky_with_damping_floor` (one-shot, no
+/// Cholesky factorization uses `mantra_model::cholesky_with_damping_floor_in_units` (one-shot, no
 /// persistent state across calls) rather than a bare `cholesky` to survive floating-point loss
 /// of that property at extreme scaling, mirroring #143's `eta_hessian_damping` fix for the joint
 /// `eta`-`eta` Hessian block (issue #155). The returned `f64` is the damping actually applied
-/// (`0.0` when the undamped factorization already succeeded).
+/// (`0.0` when the undamped factorization already succeeded). The covariance is in the units of
+/// the data, so the damping schedule's unit is its largest variance (issue #278): an absolute
+/// margin of `1e-8` replaced a covariance of order `1e-18` outright.
 #[allow(clippy::needless_range_loop)]
 fn variance_component_information_contribution(
     covariance: &[Vec<f64>],
@@ -1480,7 +1482,11 @@ fn variance_component_information_contribution(
     let m = covariance.len();
     let dimension = derivatives.len();
     let mut damping = 0.0_f64;
-    let lower = mantra_model::cholesky_with_damping_floor(covariance, &mut damping)?;
+    let lower = mantra_model::cholesky_with_damping_floor_in_units(
+        covariance,
+        &mut damping,
+        mantra_model::diagonal_unit(covariance),
+    )?;
     let mut scored_derivatives = Vec::with_capacity(dimension);
     for derivative in derivatives {
         let mut scored = vec![vec![0.0; m]; m];
@@ -3517,6 +3523,55 @@ mod tests {
             variance_component_information_contribution(&covariance, &derivatives).unwrap();
         assert!(damping > 0.0, "fallback should have engaged damping");
         assert!(information[0][0].is_finite());
+    }
+
+    /// Issue #278: `V = J Omega J^T + R` is in the units of the data. The information of a
+    /// variance component, `tr(V^-1 dV V^-1 dV) / 2`, has no units, so the same data in units of
+    /// `2^-40` (a variance of order `1e-24`) must give it bit for bit and need no damping; and
+    /// where damping is needed it is the same fraction of `V`. The absolute pivot test refused
+    /// the small-unit `V` and the absolute margin then added `1e-8` to it.
+    #[test]
+    fn variance_component_information_does_not_depend_on_the_units_of_the_data() {
+        let unit = 2f64.powi(-80);
+        let in_units = |matrix: &[Vec<f64>]| -> Vec<Vec<f64>> {
+            matrix
+                .iter()
+                .map(|row| row.iter().map(|value| value * unit).collect())
+                .collect()
+        };
+        let covariance = vec![vec![2.0, 0.6], vec![0.6, 1.5]];
+        let derivatives = vec![
+            vec![vec![1.0, 0.2], vec![0.2, 0.0]],
+            vec![vec![0.0, 0.3], vec![0.3, 1.0]],
+        ];
+        let (information, damping) =
+            variance_component_information_contribution(&covariance, &derivatives).unwrap();
+        assert_eq!(damping, 0.0);
+        let small_derivatives: Vec<Vec<Vec<f64>>> =
+            derivatives.iter().map(|d| in_units(d)).collect();
+        let (small_information, small_damping) =
+            variance_component_information_contribution(&in_units(&covariance), &small_derivatives)
+                .unwrap();
+        assert_eq!(small_damping, 0.0);
+        for (row, small_row) in information.iter().zip(&small_information) {
+            for (value, small) in row.iter().zip(small_row) {
+                assert_eq!(value.to_bits(), small.to_bits());
+            }
+        }
+
+        let indefinite = vec![vec![1.0, 2.0], vec![2.0, 1.0]];
+        let (damped, damping) =
+            variance_component_information_contribution(&indefinite, &derivatives).unwrap();
+        let (small_damped, small_damping) =
+            variance_component_information_contribution(&in_units(&indefinite), &small_derivatives)
+                .unwrap();
+        assert!(damping > 0.0);
+        assert_eq!(small_damping, unit * damping);
+        for (row, small_row) in damped.iter().zip(&small_damped) {
+            for (value, small) in row.iter().zip(small_row) {
+                assert_eq!(value.to_bits(), small.to_bits());
+            }
+        }
     }
 
     fn iv_model(sigma_add: f64) -> ExecutableModelPlan {

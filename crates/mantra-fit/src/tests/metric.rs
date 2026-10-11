@@ -29,6 +29,9 @@ fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
         })
         .collect();
     assert!(fixed_effect_metric_is_degenerate(&collinear));
+    // The raw matrix's vanishing pivot is rounding noise of `+2.3e-10` at this scale, which an
+    // absolute pivot test accepted; relative to its diagonal entry it is `1.9e-16` (issue #278).
+    assert!(mantra_model::cholesky(&collinear).is_err());
 
     // Correlation 0.999999 between two coordinates on wildly different scales: condition
     // number ~1e13 in raw units, but full numerical rank (correlation pivot ~2e-6).

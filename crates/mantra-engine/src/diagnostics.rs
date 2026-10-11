@@ -413,7 +413,12 @@ struct CovarianceWhitening {
 }
 
 impl CovarianceWhitening {
+    /// A demand for digits on top of `mantra_model::cholesky`'s own test, which is the same
+    /// quantity (a pivot as a fraction of its diagonal entry, here one) against
+    /// `CHOLESKY_RELATIVE_PIVOT_FLOOR` (issue #278).
     const MIN_PIVOT: f64 = 1e-10;
+    const _STRICTER_THAN_THE_FACTORIZATION: () =
+        assert!(Self::MIN_PIVOT > mantra_model::CHOLESKY_RELATIVE_PIVOT_FLOOR);
 
     fn new(covariance: &[Vec<f64>], name: &str) -> Result<Self> {
         let n = covariance.len();

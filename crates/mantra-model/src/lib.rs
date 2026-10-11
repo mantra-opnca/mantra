@@ -22262,6 +22262,37 @@ pub fn resolve_likelihood(
     Ok(residual)
 }
 
+/// The smallest pivot [`cholesky`] accepts, as a fraction of the diagonal entry it is the pivot of.
+pub const CHOLESKY_RELATIVE_PIVOT_FLOOR: f64 = 1e-14;
+
+/// The lower Cholesky factor of a symmetric matrix, or an error if the matrix is not numerically
+/// positive definite.
+///
+/// The test is on each pivot as a fraction of its own diagonal entry (issue #278): pivot `i` of
+/// `A` over `A_ii` is the pivot of the correlation matrix of `A`, the fraction of coordinate `i`'s
+/// variance not explained by the coordinates before it. A matrix is refused when that fraction is
+/// at or below [`CHOLESKY_RELATIVE_PIVOT_FLOOR`], or when a diagonal entry is not positive. The
+/// verdict therefore does not depend on the units of the matrix or of any one coordinate: scaling
+/// row and column `i` by a power of two scales row `i` of the factor by it exactly and leaves the
+/// tested fraction unchanged. (It used to be `pivot <= 1e-14`, which refused `1e-20 * I` and
+/// accepted a singular matrix of scale `1e6` on its rounding noise.) Below a diagonal entry of
+/// about `1e-294` the threshold itself underflows and the test is `pivot > 0`.
+///
+/// What an `Ok` does and does not say:
+///
+/// - It is **not a rank test**. A pivot that is zero in exact arithmetic is rounding noise of
+///   either sign, and the noise of a matrix built from data (a sample covariance, an outer
+///   product of scores) is far above the rounding of this routine: about one in ten rank-deficient
+///   sample covariances is accepted at any threshold near rounding
+///   (`validation/positive_definiteness/README.md`). A caller that needs a rank decision makes it
+///   from the construction of the matrix or with a floor of its own.
+/// - The smallest pivot of the factor is good to about `eps / f` of itself, where `f` is its
+///   fraction of the diagonal entry: one correct digit at the floor, ten at `f = 1e-6`. A caller
+///   that needs digits asks for them (`CovarianceWhitening` in `mantra-engine` requires
+///   `f > 1e-10`), and a caller that holds the factor already (a point of the log-Cholesky chart)
+///   should use it rather than factor `L L^T` again.
+///
+/// The factor of a matrix that is accepted is the same, bit for bit, as under the old test.
 pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     let n = matrix.len();
     if n == 0 || matrix.iter().any(|row| row.len() != n) {
@@ -22269,16 +22300,20 @@ pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
             "matrix must be non-empty and square".into(),
         ));
     }
+    let not_positive_definite =
+        || MantraError::Numerical("matrix is not numerically positive definite".into());
     let mut lower = vec![vec![0.0; n]; n];
     for i in 0..n {
+        let diagonal = matrix[i][i];
+        if !(diagonal.is_finite() && diagonal > 0.0) {
+            return Err(not_positive_definite());
+        }
         for j in 0..=i {
             let correction: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
             if i == j {
-                let pivot = matrix[i][i] - correction;
-                if !pivot.is_finite() || pivot <= 1e-14 {
-                    return Err(MantraError::Numerical(
-                        "matrix is not numerically positive definite".into(),
-                    ));
+                let pivot = diagonal - correction;
+                if !pivot.is_finite() || pivot <= CHOLESKY_RELATIVE_PIVOT_FLOOR * diagonal {
+                    return Err(not_positive_definite());
                 }
                 lower[i][j] = pivot.sqrt();
             } else {
@@ -22289,60 +22324,148 @@ pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     Ok(lower)
 }
 
-/// Cholesky factorization with a Gershgorin-floor damping fallback (issue #143, generalizing
-/// #150/#154's `damped_newton_direction` pattern in `mantra-engine` to any curvature matrix that
-/// is mathematically guaranteed positive definite but can lose that property to floating-point
-/// error, not just an eta-hat Newton step). Tries `cholesky(matrix + *damping * I)` with the
-/// caller-supplied `damping` first — computing a Gershgorin bound unconditionally on every call
-/// is "notoriously pessimistic for dense, non-diagonally-dominant curvature" (#154) — and only on
-/// failure raises `damping` to the smallest Gershgorin-derived floor that could restore positive-
-/// definiteness, retrying with geometric x10 backoff up to 16 attempts. `damping` is caller-owned:
-/// pass `&mut 0.0` for a one-shot call with no persistent state, or a persistent field for an
-/// iterative search. Leaves `*damping` at whatever value succeeded.
+/// The smallest pivot of a Cholesky factor as a fraction of the diagonal entry it is the pivot of:
+/// `min_i L_ii^2 / A_ii`, the quantity [`cholesky`] tests against
+/// [`CHOLESKY_RELATIVE_PIVOT_FLOOR`]. One for a diagonal matrix; the smallest pivot of the factor
+/// is good to about `eps` over this.
+pub fn min_relative_pivot(lower: &[Vec<f64>], matrix: &[Vec<f64>]) -> f64 {
+    lower
+        .iter()
+        .zip(matrix)
+        .enumerate()
+        .map(|(i, (lower_row, row))| lower_row[i] * lower_row[i] / row[i])
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// What a damped factorization adds above the shift that makes a matrix diagonally dominant, in
+/// units of the matrix (see [`damping_floor`]).
+pub const DAMPING_FLOOR_MARGIN: f64 = 1e-8;
+
+/// The smallest damping `d` for which `matrix + d I` is certain to factor: the shift that makes
+/// every Gershgorin disc non-negative, plus a margin.
+///
+/// The margin is [`DAMPING_FLOOR_MARGIN`] in the matrix's own unit. `unit` is the size of one in
+/// the matrix's units: `1.0` for a matrix whose prior part is the identity (every whitened
+/// Hessian `I + L^T A L`, issue #280), and the largest diagonal entry for a matrix in raw units
+/// (a data covariance, a block in chart units), where an absolute `1e-8` is either nothing or
+/// everything (issue #278). The margin is never less than ten times what
+/// [`cholesky`] demands of the damped matrix's pivots, so the damped matrix factors at the first
+/// attempt whatever its scale; that second bound only binds above a scale of `1e5` units.
+pub fn damping_floor(matrix: &[Vec<f64>], unit: f64) -> f64 {
+    let lower_bound = matrix
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            row[i]
+                - row
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != i)
+                    .map(|(_, value)| value.abs())
+                    .sum::<f64>()
+        })
+        .fold(f64::INFINITY, f64::min);
+    let shift = (-lower_bound).max(0.0);
+    shift
+        + (DAMPING_FLOOR_MARGIN * unit)
+            .max(10.0 * CHOLESKY_RELATIVE_PIVOT_FLOOR * (largest_diagonal(matrix) + shift))
+}
+
+/// The one damping schedule of a factorization that falls back to `matrix + d I` (issue #143,
+/// generalizing #150/#154's `damped_newton_direction` pattern to any curvature matrix that is
+/// mathematically positive definite but can lose that to floating-point error). `attempt(d)`
+/// factors `matrix + d I` in whatever structure the caller has (dense, arrow) and returns `None`
+/// where it is not positive definite.
+///
+/// The caller's `damping` is tried first: computing a Gershgorin bound on every call is
+/// "notoriously pessimistic for dense, non-diagonally-dominant curvature" (#154). Only on failure
+/// is `damping` raised to [`damping_floor`], then by tens up to 16 attempts. `damping` is
+/// caller-owned: `&mut 0.0` for a one-shot call, a persistent field for an iterative search; it
+/// is left at the value that succeeded. `None` means no attempt factored.
+pub fn factor_with_damping_floor<T>(
+    matrix: &[Vec<f64>],
+    damping: &mut f64,
+    unit: f64,
+    mut attempt: impl FnMut(f64) -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    if let Some(factors) = attempt(*damping)? {
+        return Ok(Some(factors));
+    }
+    let floor = damping_floor(matrix, unit);
+    if *damping < floor {
+        *damping = floor;
+    }
+    for _ in 0..16 {
+        if let Some(factors) = attempt(*damping)? {
+            return Ok(Some(factors));
+        }
+        *damping = (*damping * 10.0).max(DAMPING_FLOOR_MARGIN * unit);
+    }
+    Ok(None)
+}
+
+/// Cholesky factorization of `matrix + damping I` on the schedule of
+/// [`factor_with_damping_floor`], for a matrix whose unit is one: a whitened Hessian
+/// `I + L^T A L` or its search-coordinate rescaling. A matrix in raw units goes through
+/// [`cholesky_with_damping_floor_in_units`].
 pub fn cholesky_with_damping_floor(
     matrix: &[Vec<f64>],
     damping: &mut f64,
 ) -> Result<Vec<Vec<f64>>> {
-    let mut lower = {
+    cholesky_with_damping_floor_in_units(matrix, damping, 1.0)
+}
+
+/// [`cholesky_with_damping_floor`] for a matrix whose unit is `unit` (see [`damping_floor`]).
+pub fn cholesky_with_damping_floor_in_units(
+    matrix: &[Vec<f64>],
+    damping: &mut f64,
+    unit: f64,
+) -> Result<Vec<Vec<f64>>> {
+    factor_with_damping_floor(matrix, damping, unit, |damping| {
         let mut regularized = matrix.to_vec();
         for (i, row) in regularized.iter_mut().enumerate() {
-            row[i] += *damping;
+            row[i] += damping;
         }
-        cholesky(&regularized).ok()
-    };
-    if lower.is_none() {
-        let lower_bound = matrix
-            .iter()
-            .enumerate()
-            .map(|(i, row)| {
-                row[i]
-                    - row
-                        .iter()
-                        .enumerate()
-                        .filter(|(j, _)| *j != i)
-                        .map(|(_, value)| value.abs())
-                        .sum::<f64>()
-            })
-            .fold(f64::INFINITY, f64::min);
-        let floor = (-lower_bound).max(0.0) + 1e-8;
-        if *damping < floor {
-            *damping = floor;
-        }
-        for _ in 0..16 {
-            let mut regularized = matrix.to_vec();
-            for (i, row) in regularized.iter_mut().enumerate() {
-                row[i] += *damping;
-            }
-            if let Ok(candidate) = cholesky(&regularized) {
-                lower = Some(candidate);
-                break;
-            }
-            *damping = (*damping * 10.0).max(1e-8);
-        }
+        Ok(cholesky(&regularized).ok())
+    })?
+    .ok_or_else(|| MantraError::Numerical("matrix is not positive definite after damping".into()))
+}
+
+fn largest_diagonal(matrix: &[Vec<f64>]) -> f64 {
+    matrix
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i])
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
+/// The unit of a matrix in raw units, for [`damping_floor`]: its largest diagonal entry in
+/// magnitude. A matrix whose diagonal is entirely zero has no scale of its own and takes one.
+pub fn diagonal_unit(matrix: &[Vec<f64>]) -> f64 {
+    let largest = matrix
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i].abs())
+        .fold(0.0, f64::max);
+    if largest > 0.0 && largest.is_finite() {
+        largest
+    } else {
+        1.0
     }
-    lower.ok_or_else(|| {
-        MantraError::Numerical("matrix is not positive definite after damping".into())
-    })
+}
+
+/// The tolerance within which two cells of a covariance are the same number, as a fraction of the
+/// geometric mean of the two variances involved.
+const COVARIANCE_CELL_TOLERANCE: f64 = 1e-12;
+
+/// Whether two covariance cells agree at the scale of their variances (issue #278): the
+/// difference is at most [`COVARIANCE_CELL_TOLERANCE`] of `sqrt(variance_i * variance_j)`, which is
+/// a tolerance on the correlation and does not depend on the units of either effect. (It used to
+/// be an absolute `1e-12`, which a covariance in small units always met and one in large units
+/// missed on rounding.) Where a variance is zero the cells must be equal, and a value that is not
+/// a number agrees with nothing.
+pub(crate) fn covariance_cells_agree(a: f64, b: f64, variance_i: f64, variance_j: f64) -> bool {
+    (a - b).abs() <= COVARIANCE_CELL_TOLERANCE * variance_i.abs().sqrt() * variance_j.abs().sqrt()
 }
 
 /// `allow_zero_variance` is `true` only for the subject-level (Omega) block: the deterministic
@@ -22363,7 +22486,9 @@ fn validate_covariance(
     }
     for (i, row) in matrix.iter().enumerate() {
         for (j, value) in row.iter().enumerate() {
-            if !value.is_finite() || (*value - matrix[j][i]).abs() > 1e-12 {
+            if !value.is_finite()
+                || !covariance_cells_agree(*value, matrix[j][i], matrix[i][i], matrix[j][j])
+            {
                 return Err(MantraError::Validation(
                     "covariance must be finite and symmetric".into(),
                 ));
@@ -22730,7 +22855,12 @@ fn resolve_covariance_replication(
                 for (oj, &rj) in replica_indices.iter().enumerate() {
                     let si = source_indices[oi];
                     let sj = source_indices[oj];
-                    if (block.covariance[ri][rj] - block.covariance[si][sj]).abs() > 1e-12 {
+                    if !covariance_cells_agree(
+                        block.covariance[ri][rj],
+                        block.covariance[si][sj],
+                        block.covariance[si][si],
+                        block.covariance[sj][sj],
+                    ) {
                         return Err(MantraError::Validation(format!(
                             "same replica effect {} does not match source's declared covariance value",
                             replica[oi].0
@@ -22741,8 +22871,16 @@ fn resolve_covariance_replication(
                     if replica_indices.contains(&x) {
                         continue;
                     }
-                    if block.covariance[ri][x].abs() > 1e-12
-                        || block.covariance[x][ri].abs() > 1e-12
+                    let uncorrelated = |cell: f64| {
+                        covariance_cells_agree(
+                            cell,
+                            0.0,
+                            block.covariance[ri][ri],
+                            block.covariance[x][x],
+                        )
+                    };
+                    if !uncorrelated(block.covariance[ri][x])
+                        || !uncorrelated(block.covariance[x][ri])
                     {
                         return Err(MantraError::Validation(format!(
                             "same replica effect {} must have exactly zero covariance with every effect outside its own replica sub-block",
@@ -24118,6 +24256,299 @@ mod tests {
             row[i] += damping;
         }
         assert_eq!(lower, cholesky(&regularized).unwrap());
+    }
+
+    fn scaled(matrix: &[Vec<f64>], scales: &[f64]) -> Vec<Vec<f64>> {
+        matrix
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row.iter()
+                    .enumerate()
+                    .map(|(j, value)| scales[i] * value * scales[j])
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn well_conditioned() -> Vec<Vec<f64>> {
+        vec![
+            vec![4.0, 1.2, 0.7],
+            vec![1.2, 3.0, -0.4],
+            vec![0.7, -0.4, 2.5],
+        ]
+    }
+
+    /// Exactly collinear (third coordinate is -2x the first) at scale `1e5`: rank two by
+    /// construction. Its last pivot is rounding noise, `+2.3e-10` at this scale, which an absolute
+    /// `1e-14` accepted (issue #278).
+    fn collinear_at_large_scale() -> Vec<Vec<f64>> {
+        let a = [1.0, 0.3, -2.0];
+        let b = [0.2, 1.0, -0.4];
+        (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| 3.0e5 * a[i] * a[j] + 1.0e5 * b[i] * b[j])
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Issue #278: a well-conditioned matrix factors whatever its units, and the factor is the one
+    /// an independent routine gives. `1e-20 * A` has pivots of order `1e-20`, which the absolute
+    /// `pivot <= 1e-14` refused.
+    #[test]
+    fn cholesky_factors_a_well_conditioned_matrix_at_any_scale() {
+        for scale in [1e-300, 1e-20, 1.0, 1e20, 1e150] {
+            let matrix: Vec<Vec<f64>> = well_conditioned()
+                .iter()
+                .map(|row| row.iter().map(|value| value * scale).collect())
+                .collect();
+            let lower =
+                cholesky(&matrix).unwrap_or_else(|error| panic!("scale {scale:e}: {error}"));
+            let independent = nalgebra::DMatrix::from_fn(3, 3, |i, j| matrix[i][j])
+                .cholesky()
+                .expect("independent factor")
+                .l();
+            for i in 0..3 {
+                for j in 0..3 {
+                    assert!(
+                        (lower[i][j] - independent[(i, j)]).abs() <= 1e-13 * scale.sqrt(),
+                        "scale {scale:e}, entry ({i}, {j}): {} vs {}",
+                        lower[i][j],
+                        independent[(i, j)]
+                    );
+                }
+            }
+            let unit_scale = well_conditioned();
+            let at_unit_scale = min_relative_pivot(&cholesky(&unit_scale).unwrap(), &unit_scale);
+            assert!(
+                (min_relative_pivot(&lower, &matrix) / at_unit_scale - 1.0).abs() < 1e-12,
+                "scale {scale:e}: the tested fraction is a property of the correlations"
+            );
+        }
+    }
+
+    /// The units of each coordinate are a power-of-two congruence `D A D`, which is exact in
+    /// floating point: the factor must be `D L`, bit for bit, and the verdict the same. Under the
+    /// absolute test the second coordinate's pivot of `2^-60` times order one was refused.
+    #[test]
+    fn cholesky_of_a_power_of_two_congruence_is_the_scaled_factor_bit_for_bit() {
+        let matrix = well_conditioned();
+        let lower = cholesky(&matrix).unwrap();
+        for scales in [
+            [2f64.powi(10), 2f64.powi(-30), 2f64.powi(4)],
+            [2f64.powi(-60); 3],
+            [2f64.powi(200), 2f64.powi(-200), 1.0],
+        ] {
+            let scaled_lower = cholesky(&scaled(&matrix, &scales))
+                .unwrap_or_else(|error| panic!("scales {scales:?}: {error}"));
+            for i in 0..3 {
+                for j in 0..3 {
+                    assert_eq!(
+                        scaled_lower[i][j].to_bits(),
+                        (scales[i] * lower[i][j]).to_bits(),
+                        "scales {scales:?}, entry ({i}, {j})"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A rank-deficient matrix at large scale is refused: its vanishing pivot is rounding noise of
+    /// order `eps * scale`, far above an absolute `1e-14` (which accepted this matrix at x1 and x4
+    /// and refused it at x2), and `1.9e-16` of its diagonal entry. The control is an independent
+    /// singular-value decomposition.
+    #[test]
+    fn cholesky_refuses_a_rank_deficient_matrix_at_large_scale() {
+        let matrix = collinear_at_large_scale();
+        let singular_values = nalgebra::DMatrix::from_fn(3, 3, |i, j| matrix[i][j])
+            .svd(false, false)
+            .singular_values;
+        assert!(
+            singular_values[2] <= 1e-10 * singular_values[0],
+            "control: the matrix is numerically rank two ({singular_values:?})"
+        );
+        for multiple in [1.0, 2.0, 4.0] {
+            let multiplied: Vec<Vec<f64>> = matrix
+                .iter()
+                .map(|row| row.iter().map(|value| value * multiple).collect())
+                .collect();
+            let error = cholesky(&multiplied)
+                .expect_err("a rank-deficient matrix must not factor at any multiple");
+            assert!(error.to_string().contains("positive definite"), "{error}");
+        }
+    }
+
+    /// The verdict is the fraction of a coordinate's variance the earlier ones leave unexplained,
+    /// so it cannot change with the units of the coordinates. `1 - r^2` is exactly `2^-33`
+    /// (accepted) and exactly `2^-49` (refused) below; the absolute test refused the first in
+    /// small units and accepted the second in large ones.
+    #[test]
+    fn cholesky_verdict_does_not_depend_on_the_units_of_the_coordinates() {
+        let correlated = |r: f64| vec![vec![1.0, r], vec![r, 1.0]];
+        let accepted = correlated(1.0 - 2f64.powi(-34));
+        let refused = correlated(1.0 - 2f64.powi(-50));
+        let units = [
+            [1.0, 1.0],
+            [2f64.powi(-40), 2f64.powi(-40)],
+            [2f64.powi(35), 2f64.powi(35)],
+            [2f64.powi(-40), 2f64.powi(35)],
+        ];
+        for scales in units {
+            let lower = cholesky(&scaled(&accepted, &scales))
+                .unwrap_or_else(|error| panic!("units {scales:?}: {error}"));
+            let fraction = min_relative_pivot(&lower, &scaled(&accepted, &scales));
+            assert!(
+                (fraction / 2f64.powi(-33) - 1.0).abs() < 1e-15,
+                "units {scales:?}"
+            );
+            assert_eq!(
+                fraction.to_bits(),
+                min_relative_pivot(&cholesky(&accepted).unwrap(), &accepted).to_bits(),
+                "units {scales:?}: the same fraction, bit for bit"
+            );
+            assert!(
+                cholesky(&scaled(&refused, &scales)).is_err(),
+                "units {scales:?}: a fraction of 2^-49 is below the floor"
+            );
+        }
+    }
+
+    #[test]
+    fn cholesky_refuses_a_diagonal_entry_that_is_not_positive_and_finite() {
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, -0.0] {
+            for matrix in [
+                vec![vec![bad, 0.0], vec![0.0, 1.0]],
+                vec![vec![1.0, 0.0], vec![0.0, bad]],
+            ] {
+                let error = cholesky(&matrix).expect_err("not positive definite");
+                assert_eq!(
+                    error.to_string(),
+                    MantraError::Numerical("matrix is not numerically positive definite".into())
+                        .to_string(),
+                    "the text is matched by substring downstream"
+                );
+            }
+        }
+        // An exactly singular matrix has a pivot of exactly zero: `<=`, not `<`.
+        assert!(cholesky(&[vec![1.0, 1.0], vec![1.0, 1.0]]).is_err());
+    }
+
+    /// The damping that makes an indefinite matrix factor is in the matrix's own unit: for
+    /// `[[1, 2], [2, 1]]` it is the Gershgorin shift `1` plus `1e-8`, and for the same matrix in
+    /// units of `2^-70` it is that times `2^-70`, with the scaled factor. The absolute margin
+    /// added `1e-8` to a matrix of order `1e-21`.
+    #[test]
+    fn damping_floor_scales_with_the_matrix_in_its_own_unit() {
+        let matrix = vec![vec![1.0, 2.0], vec![2.0, 1.0]];
+        assert_eq!(damping_floor(&matrix, 1.0), 1.0 + 1e-8);
+        let mut damping = 0.0;
+        let lower = cholesky_with_damping_floor(&matrix, &mut damping).unwrap();
+        assert_eq!(damping, 1.0 + 1e-8);
+
+        let unit = 2f64.powi(-70);
+        let small = scaled(&matrix, &[2f64.powi(-35); 2]);
+        assert_eq!(diagonal_unit(&small), unit);
+        assert_eq!(damping_floor(&small, unit), unit * (1.0 + 1e-8));
+        let mut small_damping = 0.0;
+        let small_lower =
+            cholesky_with_damping_floor_in_units(&small, &mut small_damping, unit).unwrap();
+        assert_eq!(small_damping, unit * damping);
+        for i in 0..2 {
+            for j in 0..2 {
+                assert_eq!(
+                    small_lower[i][j].to_bits(),
+                    (2f64.powi(-35) * lower[i][j]).to_bits()
+                );
+            }
+        }
+        // A matrix with no scale of its own takes a unit of one.
+        assert_eq!(diagonal_unit(&[vec![0.0, 1.0], vec![1.0, 0.0]]), 1.0);
+    }
+
+    /// The margin above the Gershgorin shift is never less than what `cholesky` demands of the
+    /// damped matrix's pivots, so the first damped attempt factors and the damping returned is the
+    /// floor itself. With a margin of `1e-8` alone, `1e12 + 1e-8` is `1e12` and the schedule
+    /// escalates by tens until the damping is visible.
+    #[test]
+    fn a_damped_matrix_clears_the_pivot_test_on_the_first_attempt() {
+        let matrix = vec![vec![1e12, 1e12], vec![1e12, 1e12]];
+        assert!(cholesky(&matrix).is_err(), "control: singular as given");
+        let floor = damping_floor(&matrix, 1.0);
+        assert_eq!(floor, 10.0 * CHOLESKY_RELATIVE_PIVOT_FLOOR * 1e12);
+        let mut attempts = 0;
+        let mut damping = 0.0;
+        factor_with_damping_floor(&matrix, &mut damping, 1.0, |damping| {
+            attempts += 1;
+            let mut regularized = matrix.clone();
+            for (i, row) in regularized.iter_mut().enumerate() {
+                row[i] += damping;
+            }
+            Ok(cholesky(&regularized).ok())
+        })
+        .unwrap()
+        .expect("factors once damped");
+        assert_eq!(damping, floor);
+        assert_eq!(attempts, 2, "the undamped attempt, then the floor");
+    }
+
+    /// A declared covariance is judged as a matrix, not in units where its entries are of order
+    /// one (issue #278): a tiny well-conditioned Omega compiles, and one that is singular at a
+    /// large scale does not.
+    #[test]
+    fn a_model_compiles_at_any_variance_scale_and_not_with_a_singular_omega() {
+        let plan = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        for scale in [1e-24, 1e-16, 1.0, 1e16] {
+            let omega: Vec<Vec<f64>> = well_conditioned()
+                .iter()
+                .map(|row| row.iter().map(|value| value * scale).collect())
+                .collect();
+            let updated = plan
+                .with_omega(&omega)
+                .unwrap_or_else(|error| panic!("scale {scale:e}: {error}"));
+            assert_eq!(updated.omega, omega);
+        }
+        let error = plan
+            .with_omega(&collinear_at_large_scale())
+            .expect_err("a rank-two Omega");
+        assert!(error.to_string().contains("positive definite"), "{error}");
+    }
+
+    /// Symmetry is a statement about the correlation: an asymmetry of `1e-9` of the standard
+    /// deviations is refused whatever the units, and one of `1e-15` of them is rounding whatever
+    /// the units. The absolute `1e-12` accepted the first in small units and refused the second
+    /// in large ones.
+    #[test]
+    fn covariance_symmetry_is_judged_at_the_scale_of_its_variances() {
+        let plan = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let with_asymmetry = |scale: f64, relative: f64| {
+            let mut omega: Vec<Vec<f64>> = well_conditioned()
+                .iter()
+                .map(|row| row.iter().map(|value| value * scale).collect())
+                .collect();
+            omega[0][1] += relative * scale;
+            plan.with_omega(&omega)
+        };
+        for scale in [1e-8, 1.0, 1e8] {
+            assert!(
+                with_asymmetry(scale, 1e-15).is_ok(),
+                "scale {scale:e}: rounding-level asymmetry"
+            );
+            let error = with_asymmetry(scale, 1e-9).expect_err("asymmetric");
+            assert!(error.to_string().contains("symmetric"), "{error}");
+        }
+        assert!(covariance_cells_agree(0.0, 0.0, 0.0, 1.0));
+        assert!(!covariance_cells_agree(1e-300, 0.0, 0.0, 1.0));
+        assert!(!covariance_cells_agree(f64::NAN, 0.0, 1.0, 1.0));
     }
 
     /// Local central-difference gradient/Hessian oracle, mirroring

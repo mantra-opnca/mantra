@@ -122,8 +122,6 @@ pub struct HeldParameters {
     pub rho: Vec<CompiledHeldGroup>,
 }
 
-const COVARIANCE_ZERO_TOLERANCE: f64 = 1e-12;
-
 /// Resolves a [`HeldParameterRequest`] against a [`ScientificModel`], validating every target and
 /// rejecting unsupported combinations by name rather than silently ignoring them: unknown ids,
 /// duplicate/conflicting selections (an id named twice, or by both a `Parameter` and a
@@ -257,8 +255,16 @@ fn resolve_held_group(
             if indices.contains(&other_position) {
                 continue;
             }
-            if block.covariance[i][other_position].abs() > COVARIANCE_ZERO_TOLERANCE
-                || block.covariance[other_position][i].abs() > COVARIANCE_ZERO_TOLERANCE
+            let uncorrelated = |cell: f64| {
+                crate::covariance_cells_agree(
+                    cell,
+                    0.0,
+                    block.covariance[i][i],
+                    block.covariance[other_position][other_position],
+                )
+            };
+            if !uncorrelated(block.covariance[i][other_position])
+                || !uncorrelated(block.covariance[other_position][i])
             {
                 return Err(MantraError::Validation(format!(
                     "held random-effect group effect {} must have exactly zero covariance with effect {}, which is outside the held group",
@@ -270,7 +276,7 @@ fn resolve_held_group(
 
     let diagonal_zero: Vec<bool> = indices
         .iter()
-        .map(|&i| block.covariance[i][i].abs() <= COVARIANCE_ZERO_TOLERANCE)
+        .map(|&i| block.covariance[i][i] == 0.0)
         .collect();
     let zero = if diagonal_zero.iter().all(|&z| z) {
         true
