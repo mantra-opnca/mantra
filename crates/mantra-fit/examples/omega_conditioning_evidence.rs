@@ -27,6 +27,10 @@
 //! near `1e-13`: how many subject evaluations ended without a converged mode, and what the line
 //! searches of the mode searches cost.
 //!
+//! **A loose prior.** The fixture of `validation/explore`, the first eta's prior standard deviation
+//! taken from `1` to `1e12`: the mode searches' iterations and the objective. This end of the
+//! scale worked before the issue and is a control that it still does.
+//!
 //! Writes the report to the path given as the first argument, or to
 //! `validation/omega_conditioning/reports/conditioning.json`. It reads only the public surface
 //! that existed before the fix, so `validation/scripts/omega_conditioning_baseline.sh` can build
@@ -393,6 +397,38 @@ fn mixture_fit(optimizer: OptimizerKind) -> Value {
     })
 }
 
+/// The explore fixture with the first eta's prior standard deviation set to `standard_deviation`:
+/// one evaluation of the population objective.
+fn loose_prior_row(
+    base: &ExecutableModelPlan,
+    people: &SegmentedPopulation,
+    standard_deviation: f64,
+) -> Value {
+    let mut omega = base.omega.clone();
+    omega[0][0] = standard_deviation * standard_deviation;
+    let model = base.with_omega(&omega).unwrap();
+    match evaluate_population(&model, people, &RuntimePolicy::default()) {
+        Ok(evaluation) => json!({
+            "standard_deviation": standard_deviation,
+            "subjects": evaluation.subjects.len(),
+            "converged_subjects": evaluation.subjects.iter().filter(|s| s.converged).count(),
+            "mode_iterations": evaluation.subjects.iter().map(|s| s.iterations).sum::<usize>(),
+            "most_mode_iterations": evaluation.subjects.iter().map(|s| s.iterations).max(),
+            "objective": evaluation.objective,
+            "failure": Value::Null,
+        }),
+        Err(error) => json!({
+            "standard_deviation": standard_deviation,
+            "subjects": people.subjects.len(),
+            "converged_subjects": Value::Null,
+            "mode_iterations": Value::Null,
+            "most_mode_iterations": Value::Null,
+            "objective": Value::Null,
+            "failure": error.to_string(),
+        }),
+    }
+}
+
 /// The parent-metabolite fit by the default optimizer, with the engine's counters of what its
 /// conditional-mode searches did.
 fn resolution_fit() -> Value {
@@ -482,6 +518,26 @@ fn main() {
         .map(|exponent| occasion_row(&occasion_model, &occasion_people, 10f64.powi(-exponent)))
         .collect();
 
+    let loose_model = load_model_package(
+        &fs::read(root().join("validation/explore/fixtures/simple.model.json")).unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let loose_people = mantra_data::compile_event_document(
+        &mantra_data::load_event_document(
+            &fs::read(root().join("validation/explore/fixtures/simple.events.json")).unwrap(),
+        )
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let loose_rows: Vec<Value> = [0, 2, 4, 6, 8, 10, 12]
+        .into_iter()
+        .map(|exponent| loose_prior_row(&loose_model, &loose_people, 10f64.powi(exponent)))
+        .collect();
+
     let report = json!({
         "issue": 280,
         "fixture": "validation/basic/fixtures/simple_initial.model.json with Omega = L L^T, last pivot varied",
@@ -504,6 +560,10 @@ fn main() {
             "rtr": mixture_fit(OptimizerKind::Rtr),
         },
         "resolution_fit": resolution_fit(),
+        "loose_prior": {
+            "fixture": "validation/explore/fixtures/simple.model.json with the first eta's prior standard deviation varied",
+            "rows": loose_rows,
+        },
     });
     fs::create_dir_all(out.parent().unwrap()).unwrap();
     fs::write(&out, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();

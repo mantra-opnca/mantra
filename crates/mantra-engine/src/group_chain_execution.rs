@@ -491,7 +491,8 @@ pub fn group_chain_joint_mode_search(
     let n = hub_dim + m * q;
     // In the basis where the priors are the identity (issue #280); every tier instance's block
     // lies inside the arrow's dense hub and each member's `Omega` is a leaf.
-    let whitening = PriorWhitening::new(group_chain_prior_blocks(model, unit, m)?, n)?;
+    // (In the search's own coordinates, `PriorWhitening::for_search`: a diagonal rescaling.)
+    let whitening = PriorWhitening::new(group_chain_prior_blocks(model, unit, m)?, n)?.for_search();
     let start = match seed {
         Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
         _ => whitening.cold_start(),
@@ -524,7 +525,7 @@ pub fn group_chain_joint_mode_search(
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
         conditional_nll: outcome.carrier.conditional_nll,
         mode: whitening.latent_from(&start, &outcome.point),
-        whitened_mode: outcome.point,
+        whitened_mode: whitening.whitened(&outcome.point),
         whitened_hessian_log_determinant: logdet + whitening.prior_log_determinant(),
         posterior_variance,
         iterations: outcome.iterations,

@@ -400,7 +400,9 @@ pub fn group_occasion_joint_mode_search(
     let n = group_r + widths.iter().sum::<usize>();
     // In the basis where the priors are the identity (issue #280); each member's own blocks lie
     // inside that member's leaf, so the whitened Hessian keeps the arrow shape.
-    let whitening = PriorWhitening::new(group_occasion_prior_blocks(model, schedules)?, n)?;
+    // (In the search's own coordinates, `PriorWhitening::for_search`: a diagonal rescaling.)
+    let whitening =
+        PriorWhitening::new(group_occasion_prior_blocks(model, schedules)?, n)?.for_search();
     let start = match seed {
         Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
         _ => whitening.cold_start(),
@@ -432,7 +434,7 @@ pub fn group_occasion_joint_mode_search(
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
         conditional_nll: outcome.carrier.conditional_nll,
         mode: whitening.latent_from(&start, &outcome.point),
-        whitened_mode: outcome.point,
+        whitened_mode: whitening.whitened(&outcome.point),
         whitened_hessian_log_determinant: logdet + whitening.prior_log_determinant(),
         posterior_variance,
         iterations: outcome.iterations,

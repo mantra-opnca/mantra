@@ -3,6 +3,74 @@
   "gradient_step": 0.0001,
   "hessian_step": 0.001,
   "issue": 280,
+  "loose_prior": {
+    "fixture": "validation/explore/fixtures/simple.model.json with the first eta's prior standard deviation varied",
+    "rows": [
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": -16.256921597906796,
+        "standard_deviation": 1.0,
+        "subjects": 8
+      },
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": 20.520100672675095,
+        "standard_deviation": 100.0,
+        "subjects": 8
+      },
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": 57.361455722711405,
+        "standard_deviation": 10000.0,
+        "subjects": 8
+      },
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": 94.20281720997237,
+        "standard_deviation": 1000000.0,
+        "subjects": 8
+      },
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": 131.04417869787704,
+        "standard_deviation": 100000000.0,
+        "subjects": 8
+      },
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": 167.88554018578174,
+        "standard_deviation": 10000000000.0,
+        "subjects": 8
+      },
+      {
+        "converged_subjects": 8,
+        "failure": null,
+        "mode_iterations": 46,
+        "most_mode_iterations": 7,
+        "objective": 204.72690167368648,
+        "standard_deviation": 1000000000000.0,
+        "subjects": 8
+      }
+    ]
+  },
   "mixture_fit": {
     "fixture": "validation/population_mixture/fixtures/two_class_recovery.model.json, fixed weights, balanced truth population",
     "iterations": 60,

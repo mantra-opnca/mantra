@@ -3511,8 +3511,10 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         + model.kappa_dimension() * schedule.group_count()
         + model.period_dimension() * m;
     let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
+    // The search's own coordinates; what is reported in the whitened basis is rescaled from them.
+    let search = whitening.for_search();
     let start = match seed {
-        Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
+        Some(seed) if seed.len() == n => search.warm_start(seed)?,
         Some(seed) => {
             return Err(MantraError::Validation(format!(
                 "occasion-aware mode seed has dimension {} but subject {} has latent width {n}",
@@ -3520,18 +3522,18 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
                 subject.subject.0
             )))
         }
-        None => whitening.cold_start(),
+        None => search.cold_start(),
     };
     let outcome = newton_mode_search(
-        |z| {
-            Ok(whitening.conditional_carrier(
-                z,
+        |u| {
+            Ok(search.conditional_carrier(
+                u,
                 occasion_aware_observation_gradient_hessian_and_period(
                     model,
                     subject,
                     schedule,
                     period_schedule,
-                    &whitening.latent_from(&start, z),
+                    &search.latent_from(&start, u),
                     generic_ode_solver,
                 )?,
             ))
@@ -3542,16 +3544,16 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         &DenseDampedCholesky,
         MODE_SEARCH_MERIT,
         None,
-        &|gradient| whitening.latent_gradient_norm(gradient),
+        &|gradient| search.latent_gradient_norm(gradient),
     )?;
     // One factorization serves both the log-determinant and the posterior variance.
     let mut hessian_damping = 0.0;
-    let whitened_hessian_lower =
+    let search_lower =
         mantra_model::cholesky_with_damping_floor(&outcome.carrier.hessian, &mut hessian_damping)?;
-    // `ln|H|` of the latent-basis Hessian `L^-T W L^-1`, from the whitened factor.
-    let whitened_hessian_log_determinant = crate::logdet_from_cholesky(&whitened_hessian_lower);
-    let logdet = whitened_hessian_log_determinant - whitening.prior_log_determinant();
-    let posterior_variance = whitening.latent_inverse_diagonal(&whitened_hessian_lower)?;
+    // `ln|H|` of the latent-basis Hessian, from the factor in the search's coordinates.
+    let search_log_determinant = crate::logdet_from_cholesky(&search_lower);
+    let logdet = search.latent_log_determinant(search_log_determinant);
+    let posterior_variance = search.latent_inverse_diagonal(&search_lower)?;
     let SubjectModeCarrier {
         conditional_nll,
         gradient,
@@ -3562,20 +3564,20 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         result: OccasionAwareLaplaceResult {
             laplace_nll: laplace_nll_from(conditional_nll, logdet, n),
             hessian_log_determinant: logdet,
-            mode: whitening.latent_from(&start, &outcome.point),
+            mode: search.latent_from(&start, &outcome.point),
             posterior_variance,
             conditional_nll,
             iterations: outcome.iterations,
             converged: outcome.converged,
             gradient_norm: outcome.gradient_norm,
         },
-        whitening,
-        whitened_mode: outcome.point,
-        whitened_gradient: gradient,
-        whitened_hessian: hessian,
-        whitened_hessian_lower,
+        whitened_mode: search.whitened(&outcome.point),
+        whitened_gradient: search.whitened_covector(&gradient),
+        whitened_hessian: search.whitened_matrix(&hessian),
+        whitened_hessian_lower: search.whitened_lower(&search_lower),
         hessian_damping,
-        whitened_hessian_log_determinant,
+        whitened_hessian_log_determinant: search.whitened_log_determinant(search_log_determinant),
+        whitening,
         termination: outcome.termination,
     })
 }

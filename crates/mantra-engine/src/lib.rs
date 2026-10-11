@@ -7782,6 +7782,15 @@ impl EtaSearchBasis {
         })
     }
 
+    /// This basis in a search's own coordinates
+    /// ([`prior_whitening::PriorWhitening::for_search`]): to be taken before the search is given
+    /// its start.
+    fn for_search(mut self) -> Self {
+        debug_assert!(self.start.is_none());
+        self.whitening = self.whitening.for_search();
+        self
+    }
+
     /// This basis for a search that starts at the eta `seed`.
     fn started_at(mut self, seed: &[f64]) -> Result<Self> {
         let searched: Vec<f64> = self
@@ -7833,7 +7842,7 @@ impl EtaSearchBasis {
 
     /// The conditional objective at `w`, from the observation NLL at `eta(w)`.
     fn objective(&self, w: &[f64], observation_nll: f64) -> f64 {
-        observation_nll + 0.5 * w.iter().map(|v| v * v).sum::<f64>() + self.prior_constant
+        observation_nll + self.whitening.prior_quadratic(w) + self.prior_constant
     }
 
     /// Its gradient in `w`, from the observation term's gradient in eta.
@@ -7841,9 +7850,7 @@ impl EtaSearchBasis {
         let mut gradient = self
             .whitening
             .covector(&self.projection.project_gradient(observation_gradient));
-        for (g, value) in gradient.iter_mut().zip(w) {
-            *g += value;
-        }
+        self.whitening.add_prior_gradient(w, &mut gradient);
         gradient
     }
 
@@ -7864,9 +7871,7 @@ impl EtaSearchBasis {
         let mut curvature = self
             .whitening
             .curvature(&self.projection.project_curvature(observation_curvature));
-        for (i, row) in curvature.iter_mut().enumerate() {
-            row[i] += 1.0;
-        }
+        self.whitening.add_prior_hessian(&mut curvature);
         curvature
     }
 }
@@ -8079,8 +8084,9 @@ fn evaluate_subject_detailed_inner(
     // the full-dimension search is warm-startable.
     let (search_basis, identified_dimensions, clamped_etas) = if shrinks {
         let dimensions = identified.len();
-        let basis =
-            EtaSearchBasis::new(model, identified, unidentifiable).map_err(basis_failure)?;
+        let basis = EtaSearchBasis::new(model, identified, unidentifiable)
+            .map_err(basis_failure)?
+            .for_search();
         let clamped_etas = basis.projection.clamped_names.clone();
         (basis, Some(dimensions), clamped_etas)
     } else {
@@ -8094,13 +8100,14 @@ fn evaluate_subject_detailed_inner(
                 if seed.len() == q {
                     laplace_basis
                         .clone()
+                        .for_search()
                         .started_at(seed)
                         .map_err(basis_failure)?
                 } else {
-                    laplace_basis.clone()
+                    laplace_basis.clone().for_search()
                 }
             }
-            None => laplace_basis.clone(),
+            None => laplace_basis.clone().for_search(),
         };
         (
             basis,
@@ -8308,7 +8315,7 @@ fn evaluate_subject_detailed_inner(
             }
         }
     } else {
-        w
+        search_basis.whitening.whitened(&w)
     };
     // The conditional objective's gradient with respect to the free etas, at the reported mode.
     let gradient_norm =
@@ -9502,6 +9509,71 @@ mod tests {
             model.with_omega(&omega).unwrap(),
             mantra_data::compile_events(&document.records).unwrap(),
         )
+    }
+
+    /// Issue #280: the search whitens a tight prior and leaves a loose one at the latent vector's
+    /// own scale. In the whitened coordinates alone a unit step along a loose direction is a prior
+    /// standard deviation long, the curvature there grows as its square, and the damping a
+    /// non-convex start falls back to grows with it: on this fixture one subject's search took 10
+    /// iterations at a standard deviation of `1e3` and 17 at `1e10` where it takes 6, and from
+    /// about `2e11` the damping passed its ceiling and the evaluation failed. As the prior on the
+    /// first eta vanishes the mode and the conditional Hessian stop moving, so a subject's Laplace
+    /// term grows by the logarithm of the standard deviation and nothing else.
+    #[test]
+    fn a_loose_prior_is_searched_at_the_latent_vector_s_own_scale() {
+        let base = load_model_package(include_bytes!(
+            "../../../validation/explore/fixtures/simple.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/explore/fixtures/simple.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        for optimizer in [
+            EtaOptimizerMode::DampedNewton,
+            EtaOptimizerMode::TrustRegion,
+            EtaOptimizerMode::FisherScoring,
+        ] {
+            let policy = RuntimePolicy {
+                eta_optimizer: optimizer,
+                ..RuntimePolicy::default()
+            };
+            let at = |standard_deviation: f64| {
+                let mut omega = base.omega.clone();
+                omega[0][0] = standard_deviation * standard_deviation;
+                evaluate_population(&base.with_omega(&omega).unwrap(), &population, &policy)
+                    .unwrap_or_else(|error| {
+                        panic!("{optimizer:?} at a standard deviation of {standard_deviation:e}: {error}")
+                    })
+            };
+            let reference = at(1e3);
+            for standard_deviation in [1e6, 1e9, 1e12, 1e15] {
+                let evaluation = at(standard_deviation);
+                for (subject, at_reference) in evaluation.subjects.iter().zip(&reference.subjects) {
+                    assert!(
+                        subject.converged && subject.iterations <= at_reference.iterations + 1,
+                        "{optimizer:?}, {} at {standard_deviation:e}: converged {} in {} iterations \
+                         against {} at 1e3",
+                        subject.subject.0,
+                        subject.converged,
+                        subject.iterations,
+                        at_reference.iterations
+                    );
+                    let expected = at_reference.laplace_nll + (standard_deviation / 1e3).ln();
+                    assert!(
+                        (subject.laplace_nll - expected).abs() < 1e-5,
+                        "{optimizer:?}, {} at {standard_deviation:e}: Laplace term {} against {expected}",
+                        subject.subject.0,
+                        subject.laplace_nll
+                    );
+                }
+            }
+        }
     }
 
     /// Issue #273: an analytical kernel's objective is deterministic to rounding, not exact. With

@@ -52,6 +52,10 @@ per-class closures, `latent_elimination.rs` for the occasion and group ones), th
 closure, the conditional-Hessian audit, and the joint-simultaneous optimizer's log-determinant and
 trust-region step. It is a change of basis, not of meaning: a search stops on, and reports, the
 gradient with respect to the latent vector itself, so `eta_tolerance` means what it meant. A
+search's own coordinates are the whitened ones rescaled, `x = L C u` with `C_jj = min(1, 1/|L e_j|)`
+(`PriorWhitening::for_search`): identical where every prior standard deviation is at most one, and
+the latent vector's own scale along a loose direction, where whitening alone inflates the curvature
+by the variance and a damped search gives up. A
 Newton step of a mode search that the objective can neither confirm nor refuse (predicted decrease
 and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
 is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still

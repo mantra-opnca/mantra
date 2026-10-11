@@ -447,11 +447,14 @@ fn kappa_mode_at_fixed_eta(
             .collect(),
         m,
     )?;
-    let start = whitening.warm_start(&kappa_start)?;
+    // The search's own coordinates (`PriorWhitening::for_search`); the sensitivity below is taken
+    // in the whitened basis proper.
+    let search = whitening.for_search();
+    let start = search.warm_start(&kappa_start)?;
     let outcome = newton_mode_search(
         |w| {
-            let kappa = whitening.latent_from(&start, w);
-            Ok(whitening.conditional_carrier(w, kappa_block(observation_at(&kappa)?)))
+            let kappa = search.latent_from(&start, w);
+            Ok(search.conditional_carrier(w, kappa_block(observation_at(&kappa)?)))
         },
         start.coordinates().to_vec(),
         tolerance,
@@ -459,9 +462,9 @@ fn kappa_mode_at_fixed_eta(
         &DenseDampedCholesky,
         LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         None,
-        &|gradient| whitening.latent_gradient_norm(gradient),
+        &|gradient| search.latent_gradient_norm(gradient),
     )?;
-    let kappa_hat = whitening.latent_from(&start, &outcome.point);
+    let kappa_hat = search.latent_from(&start, &outcome.point);
     let full = observation_at(&kappa_hat)?;
     // `dκ̂/dη = −H_κκ⁻¹ H_κη`, with `H_κκ⁻¹ = L W⁻¹ Lᵀ` from the whitened kappa block; the prior
     // has no kappa-eta block.
@@ -582,8 +585,10 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
             }
         }
     };
-    // The outer search runs in the basis where eta's prior is the identity (issue #280).
-    let whitening = PriorWhitening::new(LatentPrior::new(model, 0, 0)?.whitening_blocks(0), q)?;
+    // The outer search runs in the basis where eta's prior is the identity (issue #280), in the
+    // search's own coordinates (`PriorWhitening::for_search`).
+    let whitening =
+        PriorWhitening::new(LatentPrior::new(model, 0, 0)?.whitening_blocks(0), q)?.for_search();
     let outcome = newton_mode_search(
         |z| {
             Ok(whitening
@@ -597,8 +602,8 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
         None,
         &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?
-        - whitening.prior_log_determinant();
+    let logdet = whitening
+        .latent_log_determinant(DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?);
     // Re-evaluate at the accepted mode: the last evaluation may have been a rejected trial.
     inner_converged.set(true);
     let eta_mode = whitening.latent(&outcome.point);

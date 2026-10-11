@@ -139,11 +139,13 @@ fn every_optimizer_is_bitwise_identical_across_thread_counts() {
 ///
 /// The forcing fit: every subject of the eight-subject `basic` fixture is present twice, a mode
 /// search may take two iterations, and the trust region starts at a radius of 120. The first trial
-/// is then rejected on a `LaplaceLogDeterminant` failure of `simple-02` and of its copy, which
+/// is then rejected on a `LaplaceLogDeterminant` failure of a subject and of its copy, which
 /// fail together, so two workers race to report: the copy was seen first in one of two
-/// single runs while this was set up. (The fixture alone with a radius of 1000 used to fail in
-/// `simple-01` and `simple-02`; since the mode search runs in the basis where the eta prior is the
-/// identity, issue #280, no radius makes a subject of it fail at all.)
+/// single runs while this was set up. Which subject fails first in canonical order is the
+/// search's business and has changed with it (`simple-02`, then `simple-01`); that it is the same
+/// one at every thread count is what is held. (The fixture alone with a radius of 1000 used to
+/// fail in `simple-01` and `simple-02`; since the mode search runs in the basis where the eta
+/// prior is the identity, issue #280, no radius makes a subject of it fail at all.)
 #[test]
 fn a_rejected_trial_names_the_same_subject_at_every_thread_count() {
     let (plan, population) = simple_with_twins();
@@ -171,11 +173,16 @@ fn a_rejected_trial_names_the_same_subject_at_every_thread_count() {
     let named: Vec<&String> = reference_details
         .iter()
         .flatten()
-        .filter(|d| d.contains("subject simple-02 failed during"))
+        .filter(|d| d.contains("subject simple-0") && d.contains(" failed during "))
         .collect();
     assert!(
         !named.is_empty(),
         "the forcing fit no longer rejects a trial on a subject failure: {reference_details:?}"
+    );
+    // A subject and its copy fail together, and the subject sorts first.
+    assert!(
+        named.iter().all(|d| !d.contains("-twin failed during ")),
+        "a copy was named before its original: {reference_details:?}"
     );
     for threads in [1, 2, 4, 8] {
         for run in 0..30 {

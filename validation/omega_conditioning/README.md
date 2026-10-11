@@ -25,7 +25,8 @@ Declared in the script before the run, at every row of the working tree:
 - every conditional-mode search of the occasion-aware plan converged, and its closure's gradient within `2e-06` of the largest component of a central difference of its objective;
 - the `JointSimultaneous` fit within `0.5` nats of the objective the default optimizer converges to from the same start;
 - no subject evaluation of the parent-metabolite fit without a converged mode, and no line search of its mode searches exhausted;
-- and the commit before the issue's first change must miss each of these kinds of bound.
+- and the commit before the issue's first change must miss each of these kinds of bound;
+- as a control at the other end of the scale, where that commit was right: with a loose prior, every evaluation it completes converges to its objective within `1e-06` relative, no search taking more than 2 iterations beyond its longest.
 
 Result: **passed**.
 
@@ -115,6 +116,22 @@ A Newton step whose predicted decrease is within `1e-12 * max(1, |objective|)` a
 | Line searches exhausted | 360 | 0 |
 | Objective evaluations in line searches | 8360 | 844 |
 | Converged | yes | yes |
+
+## A loose prior
+
+`validation/explore/fixtures/simple.model.json with the first eta's prior standard deviation varied`, 8 subjects. Whitening is the right scale where the prior is tight and, by the mirror image of the same argument, the wrong one where it is loose: a unit of `z_j` is a prior standard deviation of the latent vector, so `L^T A L` grows as its square, the damping a non-convex start falls back to grows with it, and past a standard deviation near `1e11` that damping reaches the ceiling at which a search gives up. A search therefore runs in `u` with `x = L C u`, `C` diagonal and `C_jj = min(1, 1 / |L e_j|)` (`PriorWhitening::for_search`): whitened wherever a column of `L` is at most one latent unit long, and at the latent vector's own scale along the columns that are longer. With every prior standard deviation at most one, which is every other row of this study, `C` is the identity and the search is the whitened one to the bit. What is read at the mode (a closure's elimination, the audit, the quadrature grid) stays in the whitened basis proper, a diagonal rescaling of the search's own quantities.
+
+| Prior standard deviation of the first eta | Objective before | Objective now | Mode-search iterations before | now | Longest search before | now |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1e+00 | -16.256922 | -16.256922 | 46 | 48 | 7 | 8 |
+| 1e+02 | 20.520101 | 20.520101 | 46 | 48 | 7 | 8 |
+| 1e+04 | 57.361456 | 57.361456 | 46 | 48 | 7 | 8 |
+| 1e+06 | 94.202817 | 94.202817 | 46 | 48 | 7 | 8 |
+| 1e+08 | 131.044179 | 131.044179 | 46 | 48 | 7 | 8 |
+| 1e+10 | 167.885540 | 167.885540 | 46 | 48 | 7 | 8 |
+| 1e+12 | 204.726902 | 204.726902 | 46 | 48 | 7 | 8 |
+
+The objective grows by the logarithm of the standard deviation for each subject and by nothing else: the prior on that eta has stopped mattering, and the mode and its curvature with it. `crates/mantra-engine/src/lib.rs`, `a_loose_prior_is_searched_at_the_latent_vector_s_own_scale`, holds this for the three eta optimizers and fails in the whitened coordinates alone (13 iterations at `1e6` against 10 at `1e3` for one subject, and an evaluation that fails from about `2e11`).
 
 ## What the differences can and cannot resolve
 

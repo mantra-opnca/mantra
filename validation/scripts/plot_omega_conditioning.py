@@ -36,6 +36,10 @@ fits = current["mixture_fit"]
 fits_before = baseline["mixture_fit"]
 resolution = current["resolution_fit"]
 resolution_before = baseline["resolution_fit"]
+loose = current["loose_prior"]["rows"]
+loose_before = baseline["loose_prior"]["rows"]
+if [r["standard_deviation"] for r in loose] != [r["standard_deviation"] for r in loose_before]:
+    sys.exit("the loose-prior rows of the working tree and the baseline are not at the same points")
 
 # Declared before the run. A central difference of the objective at step 1e-4 is good to about
 # 1e-7 of the gradient's largest component on these fixtures, and one of the gradient at step 1e-3
@@ -45,6 +49,11 @@ resolution_before = baseline["resolution_fit"]
 GRADIENT_BOUND = 2e-6
 HESSIAN_BOUND = 1e-4
 FIT_GAP_BOUND = 0.5
+# The loose-prior sweep is a control, not a repair: the working tree must do there what the
+# baseline did. Modes at the default tolerance of 1e-5 agree to about 1e-7 in the objective, and a
+# search may take a different path of much the same length.
+LOOSE_OBJECTIVE_BOUND = 1e-6
+LOOSE_EXTRA_ITERATIONS = 2
 
 
 def exceeds(error, scale, bound):
@@ -92,6 +101,17 @@ def gate(single, with_occasions, with_fits, at_resolution):
 
 
 problems = [message for _, message in gate(rows, occasion, fits, resolution)]
+for now, was in zip(loose, loose_before):
+    at = f"prior standard deviation {now['standard_deviation']:.0e}"
+    if was["failure"] is not None:
+        continue
+    if now["failure"] is not None or now["converged_subjects"] != now["subjects"]:
+        problems.append(f"loose prior, {at}: an evaluation the baseline completes does not converge")
+    elif (abs(now["objective"] - was["objective"]) > LOOSE_OBJECTIVE_BOUND * max(1.0, abs(was["objective"]))
+          or now["most_mode_iterations"] > was["most_mode_iterations"] + LOOSE_EXTRA_ITERATIONS):
+        problems.append(f"loose prior, {at}: objective {now['objective']} in at most "
+                        f"{now['most_mode_iterations']} iterations a search, against "
+                        f"{was['objective']} in {was['most_mode_iterations']}")
 # The study measures nothing if the earlier code would have passed it too: each kind of bound
 # must be one the baseline misses.
 missed_by_baseline = {
@@ -266,7 +286,10 @@ a(f"- the `JointSimultaneous` fit within `{FIT_GAP_BOUND:g}` nats of the objecti
   f"converges to from the same start;")
 a("- no subject evaluation of the parent-metabolite fit without a converged mode, and no line search "
   "of its mode searches exhausted;")
-a("- and the commit before the issue's first change must miss each of these kinds of bound.\n")
+a("- and the commit before the issue's first change must miss each of these kinds of bound;")
+a(f"- as a control at the other end of the scale, where that commit was right: with a loose prior, every "
+  f"evaluation it completes converges to its objective within `{LOOSE_OBJECTIVE_BOUND:g}` relative, no "
+  f"search taking more than {LOOSE_EXTRA_ITERATIONS} iterations beyond its longest.\n")
 a(f"Result: **{'passed' if not problems else 'FAILED'}**" + ("." if not problems else ": " + "; ".join(problems)) + "\n")
 a(f"\"Before\" is the same example built and run at `{baseline['commit'][:8]}` "
   f"(`validation/scripts/omega_conditioning_baseline.sh`, recorded in "
@@ -391,6 +414,34 @@ for label, key, form in [
 a(f"| Converged | {'yes' if resolution_before['converged'] else 'no'} | "
   f"{'yes' if resolution['converged'] else 'no'} |")
 a("")
+a("## A loose prior\n")
+a(f"`{current['loose_prior']['fixture']}`, {loose[0]['subjects']} subjects. Whitening is the right scale "
+  f"where the prior is tight and, by the mirror image of the same argument, the wrong one where it is "
+  f"loose: a unit of `z_j` is a prior standard deviation of the latent vector, so `L^T A L` grows as its "
+  f"square, the damping a non-convex start falls back to grows with it, and past a standard deviation "
+  f"near `1e11` that damping reaches the ceiling at which a search gives up. A search therefore runs in "
+  f"`u` with `x = L C u`, `C` diagonal and `C_jj = min(1, 1 / |L e_j|)` "
+  f"(`PriorWhitening::for_search`): whitened wherever a column of `L` is at most one latent unit long, "
+  f"and at the latent vector's own scale along the columns that are longer. With every prior standard "
+  f"deviation at most one, which is every other row of this study, `C` is the identity and the search "
+  f"is the whitened one to the bit. What is read at the mode (a closure's elimination, the audit, the "
+  f"quadrature grid) stays in the whitened basis proper, a diagonal rescaling of the search's own "
+  f"quantities.\n")
+a("| Prior standard deviation of the first eta | Objective before | Objective now | "
+  "Mode-search iterations before | now | Longest search before | now |")
+a("|---:|---:|---:|---:|---:|---:|---:|")
+for now, was in zip(loose, loose_before):
+    def cell(row, key, form):
+        return "failed" if row["failure"] is not None else format(row[key], form)
+    a(f"| {now['standard_deviation']:.0e} | {cell(was, 'objective', '.6f')} | {cell(now, 'objective', '.6f')} | "
+      f"{cell(was, 'mode_iterations', 'd')} | {cell(now, 'mode_iterations', 'd')} | "
+      f"{cell(was, 'most_mode_iterations', 'd')} | {cell(now, 'most_mode_iterations', 'd')} |")
+a("")
+a("The objective grows by the logarithm of the standard deviation for each subject and by nothing "
+  "else: the prior on that eta has stopped mattering, and the mode and its curvature with it. "
+  "`crates/mantra-engine/src/lib.rs`, `a_loose_prior_is_searched_at_the_latent_vector_s_own_scale`, holds "
+  "this for the three eta optimizers and fails in the whitened coordinates alone (13 iterations at `1e6` "
+  "against 10 at `1e3` for one subject, and an evaluation that fails from about `2e11`).\n")
 a("## What the differences can and cannot resolve\n")
 a("The \"now\" errors are the finite differences' own. The Hessian is differenced at a step of `1e-3` "
   "because the gradient carries the conditional modes' residual at the default tolerance, about `1e-5`, "

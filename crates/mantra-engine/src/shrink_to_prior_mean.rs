@@ -633,11 +633,12 @@ where
     let periods_in_group = periods_nested_in_group(schedule, period_schedule, kappa_groups);
     let projection = KappaShrinkProjection::new(model, schedule, period_schedule, shrunk)?;
     let reduced_latent_dimension = projection.searched_dimension();
-    let searched_whitening = projection.searched_whitening()?;
+    // The searched coordinates are the search's own (`PriorWhitening::for_search`).
+    let searched_whitening = projection.searched_whitening()?.for_search();
     let full_whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
     // The prior's value at a lifted point `T L_A w` is `0.5 w'w` plus the full prior's constant.
     let prior_nll = |w: &[f64]| {
-        0.5 * w.iter().map(|value| value * value).sum::<f64>()
+        searched_whitening.prior_quadratic(w)
             + 0.5 * full_whitening.prior_log_determinant()
             + 0.5 * full_whitening.dimension() as f64 * (2.0 * std::f64::consts::PI).ln()
     };

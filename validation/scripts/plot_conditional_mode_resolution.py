@@ -27,7 +27,6 @@ LABEL = {"damped_newton": "DampedNewton", "trust_region": "TrustRegion", "fisher
 RESOLUTION_BOUND = 1e-11
 # Where the gradient's own rounding error, eps * lambda_max(H) * |eta_hat|, is under a tenth of
 # the default tolerance, every mode must converge by the gradient criterion.
-CLEAN_MARGIN = 0.1
 
 problems = []
 for row in sweep:
@@ -42,10 +41,12 @@ for row in singular:
     if row["status"] == "unconverged":
         problems.append(f"singular Omega, gap {row['correlation_gap']:.0e}, {row['eta_optimizer']}, "
                         f"{row['subject']}: unconverged")
-    clean = row["gradient_rounding_estimate"] < CLEAN_MARGIN * DEFAULT_TOLERANCE
-    if clean and row["status"] != "converged_by_gradient":
+    # Issue #280: the search resolves the eta gradient through the whitened basis at every gap of
+    # this sweep, so every mode must converge by the gradient criterion, not only those whose
+    # eta-basis rounding estimate is under the tolerance.
+    if row["status"] != "converged_by_gradient":
         problems.append(f"gap {row['correlation_gap']:.0e}, {row['eta_optimizer']}, {row['subject']}: "
-                        f"{row['status']} although the gradient resolves the tolerance")
+                        f"{row['status']}")
 
 
 def fmt(value):
@@ -110,9 +111,10 @@ a("![requested tolerance against delivered gradient norm, and the default tolera
   "(assets/conditional-mode-resolution.png)\n")
 a("## Gate\n")
 a(f"Declared in the script before the run: no unconverged mode anywhere; a mode that stops at the "
-  f"resolution has a gradient norm of at most `{RESOLUTION_BOUND:.0e}` in the tolerance sweep; and where "
-  f"the gradient's rounding estimate is under {CLEAN_MARGIN:g} of the default tolerance, every mode converges "
-  "by the gradient criterion.\n")
+  f"resolution has a gradient norm of at most `{RESOLUTION_BOUND:.0e}` in the tolerance sweep; and at the "
+  "default tolerance every mode of the singular-Omega sweep converges by the gradient criterion (since "
+  "issue #280; before it, only where the eta-basis rounding estimate was under a tenth of the "
+  "tolerance).\n")
 a(f"Result: **{'passed' if not problems else 'FAILED'}**"
   + ("." if not problems else ": " + "; ".join(problems[:6])) + "\n")
 a("## 1. Does the search reach the tolerance it is asked for?\n")
@@ -135,11 +137,21 @@ a("**Before the rule** (measured once on the previous build by setting the floor
   "holds this sweep on every commit and fails with the floor removed.\n")
 a("## 2. The default tolerance as Omega goes singular\n")
 a("The correlation of the first two etas is set to `1 - gap`. The conditional curvature grows as Omega's "
-  "smallest eigenvalue shrinks, and the rounding error of the mode gradient grows with it; it is estimated "
-  "as `eps x lambda_max(H) x |eta_hat|` from the exact conditional Hessian at the reported mode. Once that "
-  f"estimate passes the default `eta_tolerance = {DEFAULT_TOLERANCE:.0e}`, the tolerance cannot be met except "
-  "by luck. Cells are the two subjects' statuses: `g` converged by gradient, `r` stopped at resolution, `u` "
-  "unconverged; then the worse gradient norm and the mean iteration count.\n")
+  "smallest eigenvalue shrinks, and so does the rounding error of a mode gradient formed in the eta "
+  "coordinates, `g + Omega^-1 eta`: it is estimated as `eps x lambda_max(H) x |eta_hat|` from the exact "
+  "conditional Hessian at the reported mode. A search that forms its gradient that way cannot meet the "
+  f"default `eta_tolerance = {DEFAULT_TOLERANCE:.0e}` once the estimate passes it, except by luck, and that "
+  "is where the rule above was needed: before issue #280 (measured once at the commit before its second "
+  "stage, not regenerated) the eleven modes at gaps `1e-12` and `1e-13` whose search did not converge by "
+  "luck stopped at the resolution, with gradient norms up to `1.7e-3` and `TrustRegion` taking up to 40 "
+  "iterations.\n")
+a("The search now runs in the basis where Omega is the identity (issue #280, "
+  "`validation/omega_conditioning/README.md`). Its gradient there is `L^T g + z`, of order one, and the "
+  "norm it stops on, still that of the gradient with respect to eta, is that vector mapped back through "
+  "`L^-T`: its rounding error grows as the inverse square root of the smallest eigenvalue, not as its "
+  "inverse. The estimate in the table is therefore no longer what the search resolves. Cells are the two "
+  "subjects' statuses: `g` converged by gradient, `r` stopped at resolution, `u` unconverged; then the "
+  "worse gradient norm and the mean iteration count.\n")
 a("| correlation gap | smallest eigenvalue of Omega | gradient rounding estimate | "
   + " | ".join(LABEL[o] for o in OPTIMIZERS) + " |\n|---:|---:|---:|" + "---|" * len(OPTIMIZERS))
 CODE = {"converged_by_gradient": "g", "stopped_at_resolution": "r", "unconverged": "u"}
@@ -161,13 +173,27 @@ def laplace_spread(gap):
 
 resolution_gaps = sorted({r["correlation_gap"] for r in singular if r["status"] == "stopped_at_resolution"})
 other_gaps = [g for g in gaps if g not in resolution_gaps]
-a(f"\nAcross the three optimizers a subject's Laplace term at the same Omega agrees to "
-  f"`{max(laplace_spread(g) for g in resolution_gaps):.1e}` at worst in the rows with a resolution stop and to "
-  f"`{max(laplace_spread(g) for g in other_gaps):.1e}` at worst in the rows without one: a resolution stop adds "
-  "nothing to the spread the default tolerance already allows between optimizers. "
-  "A fit reports such subjects in its boundary diagnostics with the warning an unconverged mode used to "
-  "carry there: `eta_tolerance` is below what the gradient resolves, which takes a near-singular "
-  "conditional curvature, and Omega, residual and their uncertainty may reflect a degenerate region.\n")
+by_gradient = sum(r["status"] == "converged_by_gradient" for r in singular)
+if resolution_gaps:
+    spread = (
+        f"Across the three optimizers a subject's Laplace term at the same Omega agrees to "
+        f"`{max(laplace_spread(g) for g in resolution_gaps):.1e}` at worst in the rows with a resolution stop "
+        f"and to `{max(laplace_spread(g) for g in other_gaps):.1e}` at worst in the rows without one: a "
+        "resolution stop adds nothing to the spread the default tolerance already allows between optimizers. "
+    )
+else:
+    spread = (
+        f"Across the three optimizers a subject's Laplace term at the same Omega agrees to "
+        f"`{max(laplace_spread(g) for g in gaps):.1e}` at worst, the spread the default tolerance allows "
+        "between optimizers. "
+    )
+a(f"\n{by_gradient} of the {len(singular)} modes converge by the gradient criterion, in "
+  f"{min(r['iterations'] for r in singular)} to {max(r['iterations'] for r in singular)} iterations at "
+  f"every gap. " + spread +
+  "A fit reports a subject whose mode does stop at the resolution in its boundary diagnostics with the "
+  "warning an unconverged mode used to carry there: `eta_tolerance` is below what the gradient resolves, "
+  "which takes a near-singular conditional curvature, and Omega, residual and their uncertainty may "
+  "reflect a degenerate region.\n")
 a("## 3. What it changed in existing fits\n")
 a("Measured once with the byte-for-byte gate `just execution-invariance` against the commit before the rule "
   "(not regenerated): 336 of 349 fit cases are bit-identical. The 13 that differ are ten "

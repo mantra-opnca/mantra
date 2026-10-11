@@ -642,8 +642,9 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     // The search runs in the basis where the prior is the identity (issue #280). Its factor is
     // block diagonal over the eta, occasion and period blocks, so the whitened Hessian keeps the
     // arrow shape and the whitened Jacobian its block structure. The trust region still bounds
-    // the step in latent coordinates, each by its own prior standard deviation.
-    let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
+    // the step in latent coordinates, each by its own prior standard deviation. The coordinates
+    // are the search's own (`PriorWhitening::for_search`), a diagonal rescaling that keeps both.
+    let whitening = occasion_prior_whitening(model, schedule, period_schedule)?.for_search();
     let lift = |step: &[f64]| whitening.latent(step);
     let trust_region = TrustRegion {
         caps: TrustRegion::from_prior(model, k, m).caps,
