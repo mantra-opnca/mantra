@@ -247,8 +247,17 @@ VOLATILE = [
 #     that closure: simulation, point evaluation, diagnostics, expected-information reports,
 #     design, surface exploration, fits of zero iterations, the joint-simultaneous optimizer, and
 #     the occasion and group fitters, whose closures are still in the eta basis.
+#
+# And again at the second stage of issue #280, when 274 of the 349 cases differed from ad40f772:
+# every conditional-mode search and the Laplace value read at its mode run in the basis where the
+# prior is the identity, which moves the last digits of every mode and so of every objective, fit
+# and report computed at one, a fit of zero iterations included. The 75 that did not move never
+# search for a mode, or stop before they would: simulation, data binding and inspection, the
+# eta-zero information and identifiability reports, design, the derived outputs of a typical
+# subject, the fits whose configuration is rejected, and those that fail in their first
+# evaluation.
 # Move it again, the same way, when declared differences have accumulated.
-BASELINE = "ad40f7723b64f571aeddcd9602deb80bc070861f"
+BASELINE = "3c961b0fefa40c710eb07cf58b1a8a7b629fa268"
 
 
 def migrate_wire(value):

@@ -57,21 +57,28 @@ is the identity, which moves the last digits of every gradient and Hessian it re
 fit, uncertainty, geometry and importance-sampling result that reads them. The 177 that did not
 move never reach that closure: simulation, point evaluation, diagnostics, expected-information
 reports, design, surface exploration, the joint-simultaneous optimizer, and the occasion and group
-fitters. Moving it means committing first, running
+fitters. It moved from `ad40f772` to `3c961b0f` at that issue's second stage, when 274 of the 349
+differed: every conditional-mode search and the Laplace value read at its mode run in the basis
+where the prior is the identity, which moves the last digits of every mode and so of every
+objective, fit and report computed at one. The 75 that did not move never search for a mode, or
+stop before they would: simulation, data binding and inspection, the eta-zero information and
+identifiability reports, design, the derived outputs of a typical subject, the fits whose
+configuration is rejected, and those that fail in their first evaluation. Moving it means
+committing first, running
 `just execution-invariance <that commit> --control`, and refreshing the control patch if it no
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `ad40f7723b` against a dirty working tree on `ad40f7723b`: **349 of 349 cases identical**.
+Baseline `3c961b0fef` against `3c961b0fef`: **349 of 349 cases identical**.
 
-Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `ad40f7723b`): **158 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
+Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `3c961b0fef`): **160 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
 | Case group | Cases | Differ under the control |
 |---|---:|---:|
 | `agq` | 6 | 0 |
 | `backend` | 16 | 16 |
 | `base` | 27 | 25 |
-| `canonicalize` | 8 | 7 |
+| `canonicalize` | 8 | 5 |
 | `classify` | 1 | 0 |
 | `decode` | 1 | 0 |
 | `design` | 6 | 0 |
@@ -79,15 +86,15 @@ Reassociation control (`validation/execution/reassociation_control.patch`, the p
 | `explore` | 6 | 6 |
 | `failures` | 29 | 0 |
 | `fixed-metric` | 16 | 8 |
-| `generic-ode` | 8 | 3 |
+| `generic-ode` | 8 | 8 |
 | `group` | 1 | 0 |
 | `group-chain` | 1 | 0 |
 | `group-occasion` | 1 | 0 |
-| `held` | 8 | 7 |
+| `held` | 8 | 8 |
 | `identifiability` | 4 | 0 |
 | `iov-lumped` | 8 | 0 |
 | `metrics` | 2 | 0 |
-| `mixture` | 25 | 23 |
+| `mixture` | 25 | 21 |
 | `occasion` | 5 | 0 |
 | `outputs` | 2 | 0 |
 | `predictor` | 16 | 14 |
