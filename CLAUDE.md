@@ -59,8 +59,9 @@ by the variance and a damped search gives up. A
 Newton step of a mode search that the objective can neither confirm nor refuse (predicted decrease
 and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
 is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still
-in the eta basis, by their own definition: the joint-simultaneous optimizer's blocks and its
-Levenberg-Marquardt control, and `mantra-geometry`'s Laplace-adequacy probe. A metric block is replaced by the empirical scores only where they inform a
+in the eta basis: the joint-simultaneous optimizer's blocks and its Levenberg-Marquardt control,
+and a factor of `H` a caller supplies itself
+(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`). A metric block is replaced by the empirical scores only where they inform a
 coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
 takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
 and `validation/population_mixture/README.md` are the evidence.

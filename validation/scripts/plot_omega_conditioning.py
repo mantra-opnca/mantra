@@ -452,10 +452,16 @@ a("One decade below the last row `mantra_model::cholesky` refuses the matrix: it
   "`eps |Omega| / lambda_min`, a relative `1e-7` at the last row. Nothing above depends on that pivot "
   "to more than its square.\n")
 a("## Still in the eta basis\n")
-a("By their own definition, and named here so that they are not assumed accurate near a singular "
-  "covariance: the blocks `JointSimultaneous` assembles and its Levenberg-Marquardt control; "
-  "`mantra-geometry`'s Laplace-adequacy probe, which contracts third- and fourth-order eta tensors with "
-  "`H^-1`; and the engine's directional mode sensitivity that takes a caller's factor of `H`.\n")
+a("Named here so that they are not assumed accurate near a singular covariance: the blocks "
+  "`JointSimultaneous` assembles and its Levenberg-Marquardt control (whitening that control made four "
+  "of its tests diverge, so only its trust-region step is whitened); and the engine's directional mode "
+  "sensitivity in the variant that takes a caller's own factor of `H`. `mantra-geometry`'s "
+  "Laplace-adequacy probe and the directional mode sensitivity without a caller's factor read the "
+  "posterior `H^-1 = L W^-1 L^T` from the whitened factor like everything else "
+  "(`mantra_engine::eta_posterior_covariance`). That was for one factor and not a repair: a solve "
+  "through a factor of `H` was not measurably worse where it was checked against a finite difference "
+  "of the mode (`the_eta_posterior_holds_as_omega_goes_singular_off_the_axes` in "
+  "`crates/mantra-engine/src/lib.rs` holds the formula and records the comparison).\n")
 a("## Also gated in the crates\n")
 a("- `crates/mantra-fit/src/tests/omega_conditioning.rs`: the gradient, the Hessian action and the "
   "adaptive Gauss-Hermite gradient (both grid factors) on the in-crate two-effect fixture, through the "

@@ -3185,10 +3185,11 @@ pub fn conditional_mode_eta_theta_directional_sensitivity_with_precomputed_chole
     solve_cholesky(eta_eta_cholesky_lower, &rhs)
 }
 
-/// Convenience entry point for `conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`:
-/// computes `Hηη`'s Cholesky factor itself via the already-existing `conditional_nll_gradient_hessian`
-/// (no reuse across calls — for reuse across many directions at the same `eta_hat`, compute the
-/// factor once and call the `_with_precomputed_cholesky` variant directly).
+/// `Dη̂[v] = -Hηη⁻¹ Qηθ_fixed v` without a caller's factor: `Hηη⁻¹` is applied as `L W⁻¹ Lᵀ` in
+/// the basis where the eta prior is the identity (issue #280), from the factor every other
+/// consumer of the Laplace posterior reads. (For many directions at one `eta_hat` the
+/// `_with_precomputed_cholesky` variant reuses a factor of `Hηη` the caller holds, in the eta
+/// basis.)
 pub fn conditional_mode_eta_theta_directional_sensitivity(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -3207,17 +3208,15 @@ pub fn conditional_mode_eta_theta_directional_sensitivity(
         "conditional_mode_eta_theta_directional_sensitivity",
     )?;
     reject_iov_lumped(model, "conditional_mode_eta_theta_directional_sensitivity")?;
-    let (_, _, hessian) =
-        conditional_nll_gradient_hessian(model, subject, eta, generic_ode_solver)?;
-    let lower = cholesky(&hessian)?;
-    conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky(
+    let cross = conditional_nll_eta_theta_fixed_cross_directional(
         model,
         subject,
         eta,
         theta_fixed_direction,
-        &lower,
         generic_ode_solver,
-    )
+    )?;
+    let rhs: Vec<f64> = cross.iter().map(|c| -c).collect();
+    EtaPosterior::at(model, subject, eta, generic_ode_solver)?.solve(&rhs)
 }
 
 /// A prediction and its exact eta-gradient/eta-Hessian, from second-order forward-mode AD
@@ -7886,21 +7885,91 @@ pub(crate) fn eta_posterior_variances(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
-    let q = model.eta_dimension();
-    let held_zero = model.held_zero_omega_indices();
-    let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
-    let basis = EtaSearchBasis::new(model, free.clone(), held_zero.iter().copied().collect())?;
-    let observation =
-        observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
-    let lower = cholesky(&basis.curvature(&observation.hessian))?;
-    let mut variances = vec![0.0; q];
-    for (k, variance) in free
-        .into_iter()
-        .zip(basis.whitening.latent_inverse_diagonal(&lower)?)
-    {
+    let posterior = EtaPosterior::at(model, subject, eta, generic_ode_solver)?;
+    let mut variances = vec![0.0; model.eta_dimension()];
+    for (&k, variance) in posterior.free.iter().zip(
+        posterior
+            .basis
+            .whitening
+            .latent_inverse_diagonal(&posterior.lower)?,
+    ) {
         variances[k] = variance;
     }
     Ok(variances)
+}
+
+/// The Laplace posterior of eta at a point, held in the basis where the prior is the identity
+/// (issue #280): the Cholesky factor of `W = I + L^T A L` over the free etas, from which
+/// `H^-1 = L W^-1 L^T` is applied without forming `H = A + Omega^-1` or factoring it.
+struct EtaPosterior {
+    basis: EtaSearchBasis,
+    free: Vec<usize>,
+    lower: Vec<Vec<f64>>,
+}
+
+impl EtaPosterior {
+    /// An error where `W` is not positive definite, as factoring `H` was.
+    fn at(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Self> {
+        let q = model.eta_dimension();
+        let held_zero = model.held_zero_omega_indices();
+        let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
+        let basis = EtaSearchBasis::new(model, free.clone(), held_zero.iter().copied().collect())?;
+        let observation =
+            observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
+        let lower = cholesky(&basis.curvature(&observation.hessian))?;
+        Ok(Self { basis, free, lower })
+    }
+
+    /// `H^-1 v` over the whole eta index: a held-zero eta's entry of `v` is not read, and its
+    /// entry of the result is zero.
+    fn solve(&self, covector: &[f64]) -> Result<Vec<f64>> {
+        let free: Vec<f64> = self.free.iter().map(|&k| covector[k]).collect();
+        let solved = self
+            .basis
+            .whitening
+            .latent_solve(&self.lower, &self.basis.whitening.covector(&free))?;
+        let mut out = vec![0.0; covector.len()];
+        for (&k, value) in self.free.iter().zip(solved) {
+            out[k] = value;
+        }
+        Ok(out)
+    }
+}
+
+/// The Laplace posterior covariance of eta at `eta`: the inverse of the conditional Hessian
+/// `H = A + Omega^-1` there, taken as `L W^-1 L^T` in the basis where the prior is the identity
+/// (issue #280), symmetrized. A held-zero eta's row and column are zero. An error where the
+/// conditional Hessian is not positive definite.
+pub fn eta_posterior_covariance(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<Vec<f64>>> {
+    reject_occasion_level_random_effects(model, "eta_posterior_covariance")?;
+    reject_group_level_random_effects(model, "eta_posterior_covariance")?;
+    let q = model.eta_dimension();
+    let posterior = EtaPosterior::at(model, subject, eta, generic_ode_solver)?;
+    // Column `j` of `H^-1` is the solve of the `j`-th unit vector.
+    let columns: Vec<Vec<f64>> = (0..q)
+        .map(|column| {
+            let mut unit = vec![0.0; q];
+            unit[column] = 1.0;
+            posterior.solve(&unit)
+        })
+        .collect::<Result<_>>()?;
+    Ok((0..q)
+        .map(|i| {
+            (0..q)
+                .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
+                .collect()
+        })
+        .collect())
 }
 
 /// Thin telemetry wrapper over [`evaluate_subject_detailed_inner`].
@@ -9571,6 +9640,126 @@ mod tests {
                         subject.subject.0,
                         subject.laplace_nll
                     );
+                }
+            }
+        }
+    }
+
+    /// Issue #280: the Laplace posterior of eta is applied as `L W^-1 L^T`, never by factoring
+    /// `H = A + Omega^-1`. Where Omega is well conditioned the covariance is `H`'s inverse. As
+    /// Omega goes singular along a direction off the axes, the mode's sensitivity to a fixed
+    /// coordinate, `-H^-1 Q_eta_theta`, agrees with a central difference of the mode itself.
+    ///
+    /// This holds the formula, not a repair: measured on this fixture, a solve through a factor
+    /// of `H` agrees with the same differences to `6e-8` of the largest entry at every pivot here
+    /// (`4e-8` through `W`), because what `H`'s ill-conditioning loses lies along the direction
+    /// in which the solution is small. The posterior moved to `W` so that one factor serves
+    /// every consumer, as the closures did.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn the_eta_posterior_holds_as_omega_goes_singular_off_the_axes() {
+        let (base, population) = oral_fixture_with_perturbed_omega(1.0, 0.0, 0.0);
+        let q = base.omega.len();
+        let solver = GenericOdeSolverPolicy::default();
+        let policy = RuntimePolicy {
+            eta_tolerance: 1e-11,
+            ..RuntimePolicy::default()
+        };
+        let with_last_pivot = |pivot: f64| {
+            let mut lower = cholesky(&base.omega).unwrap();
+            for j in 0..q - 1 {
+                lower[q - 1][j] = 0.03 / (1.0 + j as f64);
+            }
+            lower[q - 1][q - 1] = pivot;
+            let mut omega = vec![vec![0.0; q]; q];
+            for i in 0..q {
+                for j in 0..q {
+                    omega[i][j] = (0..q).map(|k| lower[i][k] * lower[j][k]).sum();
+                }
+            }
+            base.with_omega(&omega).unwrap()
+        };
+
+        // Well conditioned: the covariance is the inverse of the conditional Hessian.
+        let model = with_last_pivot(0.2);
+        for subject in &population.subjects {
+            let eta = evaluate_subject(&model, subject, &policy).unwrap().eta;
+            let covariance = eta_posterior_covariance(&model, subject, &eta, solver).unwrap();
+            let (_, _, hessian) =
+                conditional_nll_gradient_hessian(&model, subject, &eta, solver).unwrap();
+            for i in 0..q {
+                for j in 0..q {
+                    let product: f64 = (0..q).map(|k| hessian[i][k] * covariance[k][j]).sum();
+                    let identity = if i == j { 1.0 } else { 0.0 };
+                    assert!(
+                        (product - identity).abs() < 1e-9,
+                        "H Sigma [{i}][{j}] = {product}"
+                    );
+                }
+            }
+        }
+
+        let p = base.fixed_parameter_ids.len();
+        let step = 1e-4;
+        // (A pivot of `1e-7` is under `mantra_model::cholesky`'s absolute threshold, issue #278.)
+        for pivot in [1e-3, 1e-5, 1e-6] {
+            let model = with_last_pivot(pivot);
+            let coordinates = model.fixed_coordinates();
+            for subject in &population.subjects {
+                let at_mode = evaluate_subject(&model, subject, &policy).unwrap();
+                assert!(at_mode.converged, "pivot {pivot:e}");
+                for c in 0..p {
+                    let mode_at = |sign: f64| {
+                        let mut moved = coordinates.clone();
+                        moved[c] += sign * step;
+                        let evaluation = evaluate_subject_seeded(
+                            &model.with_fixed_coordinates(&moved).unwrap(),
+                            subject,
+                            &policy,
+                            Some(&at_mode.eta),
+                        )
+                        .unwrap();
+                        assert!(evaluation.converged, "pivot {pivot:e}, coordinate {c}");
+                        evaluation.eta
+                    };
+                    let (plus, minus) = (mode_at(1.0), mode_at(-1.0));
+                    // `d eta_hat / d theta = -H^-1 Q_eta_theta`, the cross term from a difference
+                    // of the observation term's eta gradient at the mode held fixed (the prior
+                    // does not depend on a fixed coordinate).
+                    let gradient_at = |sign: f64| {
+                        let mut moved = coordinates.clone();
+                        moved[c] += sign * step;
+                        observation_nll_gradient_hessian_internal(
+                            &model.with_fixed_coordinates(&moved).unwrap(),
+                            subject,
+                            &at_mode.eta,
+                            solver,
+                        )
+                        .unwrap()
+                        .gradient
+                    };
+                    let minus_cross: Vec<f64> = gradient_at(1.0)
+                        .iter()
+                        .zip(&gradient_at(-1.0))
+                        .map(|(up, down)| -(up - down) / (2.0 * step))
+                        .collect();
+                    let sensitivity = EtaPosterior::at(&model, subject, &at_mode.eta, solver)
+                        .unwrap()
+                        .solve(&minus_cross)
+                        .unwrap();
+                    let scale = sensitivity
+                        .iter()
+                        .fold(0.0_f64, |largest, value| largest.max(value.abs()));
+                    for k in 0..q {
+                        let difference = (plus[k] - minus[k]) / (2.0 * step);
+                        assert!(
+                            (sensitivity[k] - difference).abs() <= 1e-5 * scale,
+                            "pivot {pivot:e}, {}, d eta[{k}] / d theta[{c}]: {} against a \
+                             difference of {difference} (largest entry {scale:e})",
+                            subject.subject.0,
+                            sensitivity[k]
+                        );
+                    }
                 }
             }
         }

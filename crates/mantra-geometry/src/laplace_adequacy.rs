@@ -28,9 +28,8 @@
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
-    conditional_nll_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
-    evaluate_population_with_approximation, evaluate_subject_detailed, solve_cholesky,
-    SubjectFailure,
+    conditional_nll_joint_higher_order_derivatives, eta_posterior_covariance,
+    evaluate_population_with_approximation, evaluate_subject_detailed, SubjectFailure,
 };
 use mantra_model::{ExecutableModelPlan, GradingPolicy, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -270,42 +269,24 @@ fn subject_adequacy(
     };
     let eta = evaluation.eta.clone();
     let q = eta.len();
-    let (_, _, hessian) =
-        conditional_nll_gradient_hessian(model, subject, &eta, policy.generic_ode_solver)
-            .map_err(|error| fail(format!("conditional Hessian: {error}")))?;
-    let lower = mantra_model::cholesky(&hessian).map_err(|error| {
-        fail(format!(
-            "the conditional Hessian is not positive definite: {error}"
-        ))
-    })?;
-    let smallest_prior_whitened_eigenvalue = mantra_model::cholesky(&model.omega)
-        .and_then(|covariance_lower| {
-            mantra_engine::prior_whitened_curvature::prior_whitened_curvature(
-                &hessian,
-                &[mantra_engine::prior_whitened_curvature::PriorBlock {
-                    offset: 0,
-                    covariance_lower,
-                }],
-            )
-        })
+    // The posterior covariance `H^-1` and the prior-whitened curvature, both from the basis
+    // where the eta prior is the identity (issue #280): the factor the Laplace value itself is
+    // read from, with `H = A + Omega^-1` never formed.
+    let sigma = eta_posterior_covariance(model, subject, &eta, policy.generic_ode_solver).map_err(
+        |error| {
+            fail(format!(
+                "the conditional Hessian is not positive definite: {error}"
+            ))
+        },
+    )?;
+    let smallest_prior_whitened_eigenvalue =
+        mantra_engine::prior_whitened_curvature::subject_mode_curvature(
+            model, subject, &eta, policy,
+        )
         .map_err(|error| fail(format!("prior-whitened curvature: {error}")))?
+        .ok_or_else(|| fail("no random effect is free: there is no Laplace term to probe".into()))?
+        .curvature
         .smallest();
-    let mut sigma = vec![vec![0.0; q]; q];
-    for a in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        let column = solve_cholesky(&lower, &basis).map_err(|error| fail(error.to_string()))?;
-        for (row, value) in column.into_iter().enumerate() {
-            sigma[row][a] = value;
-        }
-    }
-    for i in 0..q {
-        for j in 0..i {
-            let mean = 0.5 * (sigma[i][j] + sigma[j][i]);
-            sigma[i][j] = mean;
-            sigma[j][i] = mean;
-        }
-    }
     let higher = conditional_nll_joint_higher_order_derivatives(
         model,
         subject,
@@ -607,7 +588,7 @@ mod tests {
                 for a in 0..q {
                     let mut basis = vec![0.0; q];
                     basis[a] = 1.0;
-                    columns.push(solve_cholesky(&lower_h, &basis).unwrap());
+                    columns.push(mantra_engine::solve_cholesky(&lower_h, &basis).unwrap());
                 }
                 (0..q)
                     .map(|i| (0..q).map(|j| columns[j][i]).collect())
