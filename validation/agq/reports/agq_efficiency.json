@@ -1783,7 +1783,7 @@
     },
     {
       "fixture": "two random effects, dense Omega (skewed, weakly identified)",
-      "log_log_slope_worst_error_vs_nodes_n_ge_3": -1.3361768801290146,
+      "log_log_slope_worst_error_vs_nodes_n_ge_3": -1.336176880130242,
       "q": 2,
       "smallest_n": {
         "0.0001": null,

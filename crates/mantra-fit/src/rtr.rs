@@ -2376,8 +2376,12 @@ pub(crate) mod tests {
                 .unwrap()
                 .value
         };
-        let cl_slow = fitted_value("CL_SLOW");
-        let cl_fast = fitted_value("CL_FAST");
+        // The start is exactly symmetric in the two classes (the same clearance, equal fixed
+        // weights), so which class takes which role is decided by rounding at a saddle: the fit
+        // is held up to the classes' labels. (It gave `CL_SLOW` the slow role until the
+        // conditional modes moved in their last digits, issue #280, and the fast one since.)
+        let (first, second) = (fitted_value("CL_SLOW"), fitted_value("CL_FAST"));
+        let (cl_slow, cl_fast) = (first.min(second), first.max(second));
 
         let initial_slow_error = (midpoint - MIXTURE_TRUTH_CL_SLOW).abs();
         let initial_fast_error = (midpoint - MIXTURE_TRUTH_CL_FAST).abs();

@@ -27,8 +27,8 @@ n = 1 reduces exactly to LaplaceContinuous: the request resolves to the existing
 | quantity | maximum gap |
 |---|---|
 | value (`n = 1` request vs the existing Laplace path) | 0.0e+00 (bitwise) |
-| gradient, one-node grid closure vs existing exact closure (relative) | 1.2e-11 |
-| observed Hessian, one-node grid closure vs existing exact closure (relative) | 2.6e-12 |
+| gradient, one-node grid closure vs existing exact closure (relative) | 6.4e-15 |
+| observed Hessian, one-node grid closure vs existing exact closure (relative) | 2.7e-15 |
 
 **The default is unchanged.** `just consolidation-invariance 2b0a4330 --expect cli/help/root --expect cli/help/fit` (`reports/default_invariance.json`) runs
 every fit path (all eight optimizers under both gradient backends, the occasion, group, group+occasion and group-chain fitters, every uncertainty report) and a set of
@@ -79,9 +79,9 @@ integrates at `rtol = 1e-12` because finite differences amplify solver error by 
 
 | fixture | n | value gap (relative, worst subject) | gradient gap at h = 1e-2 / 3e-3 / 1e-3 | best gradient gap |
 |---|---|---|---|---|
-| one effect, one endpoint | 2 | 7.0e-11 | 9.7e-05 / 8.7e-06 / 1.1e-06 | 1.1e-06 |
+| one effect, one endpoint | 2 | 7.1e-11 | 9.7e-05 / 8.7e-06 / 1.1e-06 | 1.1e-06 |
 | one effect, one endpoint | 3 | 1.0e-10 | 9.6e-05 / 8.5e-06 / 1.1e-06 | 1.1e-06 |
-| one effect, one endpoint | 5 | 3.0e-12 | 9.5e-05 / 8.6e-06 / 9.7e-07 | 9.7e-07 |
+| one effect, one endpoint | 5 | 2.9e-12 | 9.5e-05 / 8.6e-06 / 9.7e-07 | 9.7e-07 |
 | one effect, one endpoint | 7 | 6.3e-13 | 9.5e-05 / 8.6e-06 / 9.5e-07 | 9.5e-07 |
 | two effects, dense Omega, two endpoints | 2 | 4.8e-10 | 6.8e-04 / 6.1e-05 / 6.9e-06 | 6.9e-06 |
 | two effects, dense Omega, two endpoints | 3 | 6.4e-10 | 6.7e-04 / 6.0e-05 / 7.0e-06 | 7.0e-06 |

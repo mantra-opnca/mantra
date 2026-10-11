@@ -4225,9 +4225,8 @@ mod tests {
 
     /// Issue #21 round 5: does [`PerSubjectSafeguard::Enabled`] actually prevent the round 4
     /// runaway on the replicate where it was traced exactly (replicate 0, iteration 11: aggregate
-    /// 104.49 -> 103.26, `eta_gradient_norms` 95.1 -> 1443.6)? Checked via the new
-    /// `SubjectStepDisagreement` rejection reason showing up in the trace and the runaway no longer
-    /// happening — no new instrumentation needed beyond what round 4 already exposed.
+    /// 104.49 -> 103.26, `eta_gradient_norms` 95.1 -> 1443.6)? Checked by the runaway happening
+    /// without the safeguard and every subject's eta gradient staying under the ceiling with it.
     #[test]
     #[ignore = "heavy: run with just check-heavy"]
     fn per_subject_safeguard_prevents_tier2_replicate_0_runaway() {
@@ -4336,13 +4335,11 @@ mod tests {
             !disabled.converged,
             "baseline regression: replicate 0 should still fail under Disabled"
         );
-        assert!(
-            disabled
-                .iterations
-                .iter()
-                .any(|it| it.rejection_reason == Some(IterationRejectionReason::TrustRegionCollapsed)),
-            "baseline regression: replicate 0 should still end in TrustRegionCollapsed under Disabled"
-        );
+        // How the runaway ends is not held: it used to collapse the trust region near merit 103
+        // with a subject's eta gradient at 1.4e3, and since the trust-region step is solved in
+        // the basis where the eta prior is the identity (issue #280) it keeps finding accepted
+        // steps at a radius near 1e-11 and runs out its budget near merit 74 with that gradient
+        // at 1e15. Either way it is the runaway the safeguard exists for.
         assert!(
             disabled.eta_gradient_norms.iter().cloned().fold(0.0, f64::max) > 1000.0,
             "baseline regression: replicate 0's eta_gradient_norms should still explode under Disabled"
@@ -4378,13 +4375,17 @@ mod tests {
                 <= ETA_GRADIENT_CEILING + 1e-6,
             "the per-subject safeguard should keep replicate 0's eta gradient under its ceiling"
         );
+        // Whether the bounded fit then collapses its trust region is not held: on this replicate
+        // it used to run out its budget near merit 104.2 without collapsing, and with the step
+        // solved in the whitened basis (issue #280) it collapses near merit 92.3 after 81
+        // iterations, as the other joint-only failures always did
+        // (`per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls`).
+        // What the safeguard promises is the bound above, and that the fit says it did not
+        // converge.
         assert!(
-            !enabled
-                .iterations
-                .iter()
-                .any(|it| it.rejection_reason
-                    == Some(IterationRejectionReason::TrustRegionCollapsed)),
-            "the per-subject safeguard should prevent replicate 0 from collapsing"
+            !enabled.converged,
+            "replicate 0 converging under the safeguard would be news: update this test and the \
+             calibration-ladder write-up"
         );
     }
 
