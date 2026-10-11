@@ -56,7 +56,10 @@ gradient with respect to the latent vector itself, so `eta_tolerance` means what
 search's own coordinates are the whitened ones rescaled, `x = L C u` with `C_jj = min(1, 1/|L e_j|)`
 (`PriorWhitening::for_search`): identical where every prior standard deviation is at most one, and
 the latent vector's own scale along a loose direction, where whitening alone inflates the curvature
-by the variance and a damped search gives up. A
+by the variance and a damped search gives up. A seed `2^26` or more of those coordinates' units from
+the prior mean is no start (`prior_whitening::WARM_START_REACH`, issue #278): from there
+`x_0 + L (z - z_0)` holds the mode only as the rounding of the cancelled seed, right in latent units
+and garbage in the prior's, and the search begins at the prior mean. A
 Newton step of a mode search that the objective can neither confirm nor refuse (predicted decrease
 and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
 is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still
@@ -64,7 +67,15 @@ in the eta basis: a factor of `H` a caller supplies itself
 (`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`). A metric block is replaced by the empirical scores only where they inform a
 coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
 takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
-and `validation/population_mixture/README.md` are the evidence.
+and `validation/population_mixture/README.md` are the evidence. Whether a matrix is positive definite
+does not depend on its units (issue #278): `mantra_model::cholesky` tests each pivot against its own
+diagonal entry (`CHOLESKY_RELATIVE_PIVOT_FLOOR`, `1e-14`; the factor of an accepted matrix is unchanged),
+and an `Ok` is "numerically positive definite", never a rank decision (about one rank-deficient sample
+covariance in ten passes at any threshold near rounding) nor a promise of digits (the smallest pivot is
+good to `eps` over its share of its diagonal entry). The damping a factorization falls back to is one
+schedule (`mantra_model::factor_with_damping_floor`, dense and arrow) with its margin in the matrix's
+own unit (one for a whitened Hessian, `diagonal_unit` for a matrix in raw units), and covariance cells
+agree within `1e-12 * sqrt(v_i v_j)`. `validation/positive_definiteness/README.md` is the evidence.
 
 ## The grammar boundary
 

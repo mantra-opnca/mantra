@@ -34,6 +34,16 @@ component's current state vector (see below). Duplicate identifiers, unresolved
 references, expression cycles, invalid domains, and covariance mismatches are
 errors.
 
+A random-effect block's `covariance` must be symmetric and positive definite, and both are judged
+as properties of the matrix, not of the units its effects are written in (issue #278,
+`validation/positive_definiteness/README.md`). Two cells are the same number when they differ by
+at most `1e-12 * sqrt(v_i v_j)`, a tolerance on the correlation; that is the test of symmetry, of a
+`same` replica repeating its source, and of a held or replicated group being uncorrelated with the
+rest. The matrix is positive definite when every Cholesky pivot exceeds `1e-14` of its own diagonal
+entry, the share of an effect's variance that the effects before it do not explain. A variance may
+be as small or as large as a float holds; a subject-level variance of exactly zero is the declared
+deterministic case below, and its row and column must be exactly zero.
+
 Each parameter declares a domain, which also fixes the unconstrained chart its estimation
 coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounded": {"lower": L,
 "upper": U}}` (scaled logit `ln((p-L)/(U-p))`), `greater_than` `{"greater_than": {"lower": L}}`

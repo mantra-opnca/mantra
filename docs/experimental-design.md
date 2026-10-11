@@ -44,8 +44,9 @@ hash-verified run bundle. The R bindings do not expose it yet (a later generatio
   time coordinates); the baseline, each start's start/final schedule, the comparator's best and the selected
   schedule carry the fingerprint of the event scenario they materialize into.
 * **Singularity.** A schedule whose information is not positive definite, or is numerically rank
-  deficient (reciprocal condition below a floor, default 1e-12 — Cholesky alone passes rank-1 matrices on
-  roundoff), is *not evaluable*: counted and reported, never `-inf`. A ridge is an explicit opt-in named
+  deficient (reciprocal condition below a floor, default 1e-12 — a Cholesky factorization is not a rank
+  test: at any pivot threshold near rounding it accepts about one rank-deficient matrix in ten,
+  `validation/positive_definiteness/README.md`), is *not evaluable*: counted and reported, never `-inf`. A ridge is an explicit opt-in named
   policy, echoed on every value it touches. If no start is evaluable the run is an error naming why.
 * **Evidence of a global optimum** is agreement across starts (the baseline, equal spacing and keyed
   random starts, every one reported with its trace and status), a separate exhaustive grid comparator on
