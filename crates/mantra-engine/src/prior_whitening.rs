@@ -145,6 +145,11 @@ impl PriorWhitening {
         search
     }
 
+    /// `C`'s diagonal: all ones unless the object was made [`Self::for_search`].
+    pub fn scale(&self) -> &[f64] {
+        &self.scale
+    }
+
     /// `z = C u`: a search's coordinates as whitened ones.
     pub fn whitened(&self, coordinates: &[f64]) -> Vec<f64> {
         coordinates

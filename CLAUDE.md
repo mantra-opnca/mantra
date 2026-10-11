@@ -49,8 +49,9 @@ occasion-aware treatments, group, group-occasion, group-chain;
 `crates/mantra-engine/src/prior_whitening.rs`), the closures' elimination of the latent vector
 (`mantra-information`'s `whitened_eta.rs` for the single-level dense, adjoint, matrix-free and
 per-class closures, `latent_elimination.rs` for the occasion and group ones), the AGQ grid and its
-closure, the conditional-Hessian audit, and the joint-simultaneous optimizer's log-determinant and
-trust-region step. It is a change of basis, not of meaning: a search stops on, and reports, the
+closure, the conditional-Hessian audit, and the joint-simultaneous optimizer, whose joint blocks
+are assembled and whose step is solved there under either control (its Levenberg-Marquardt
+damping is `lambda L^T L`, which is `lambda I` on eta). It is a change of basis, not of meaning: a search stops on, and reports, the
 gradient with respect to the latent vector itself, so `eta_tolerance` means what it meant. A
 search's own coordinates are the whitened ones rescaled, `x = L C u` with `C_jj = min(1, 1/|L e_j|)`
 (`PriorWhitening::for_search`): identical where every prior standard deviation is at most one, and
@@ -59,9 +60,9 @@ by the variance and a damped search gives up. A
 Newton step of a mode search that the objective can neither confirm nor refuse (predicted decrease
 and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
 is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still
-in the eta basis: the joint-simultaneous optimizer's blocks and its Levenberg-Marquardt control,
-and a factor of `H` a caller supplies itself
-(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`). A metric block is replaced by the empirical scores only where they inform a
+in the eta basis: a factor of `H` a caller supplies itself
+(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`), and the public
+`subject_joint_blocks_at`, which nothing in the production paths reads any more. A metric block is replaced by the empirical scores only where they inform a
 coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
 takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
 and `validation/population_mixture/README.md` are the evidence.

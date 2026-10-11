@@ -268,7 +268,9 @@ a("- The occasion and group closures (`crates/mantra-information/src/latent_elim
   "covariance is factored again from a matrix, and its `ln|Omega|` is then good to "
   "`eps |Omega| / lambda_min` only.")
 a("- The conditional-Hessian audit, the diagnostics' posterior variances and leverages, and the "
-  "`JointSimultaneous` optimizer's log-determinant term and trust-region step.\n")
+  "`JointSimultaneous` optimizer: its joint blocks over `(theta, eta_1..N)` are assembled with each "
+  "subject's random effects in that basis (`mantra_information::subject_whitened_joint_blocks_at`) and "
+  "its step is solved there under either control.\n")
 a("A search still stops on, and reports, the norm of the gradient with respect to the random effects "
   "themselves (the whitened gradient mapped back with `L^-T`, whose rounding error grows as the inverse "
   "of `L`'s smallest pivot and not its square), and a step-length bound is still a length in them: "
@@ -375,10 +377,15 @@ for key, label in (("joint_simultaneous", "`JointSimultaneous`"), ("rtr", "`Rtr`
       f"{'yes' if now['converged'] else 'no'} |")
 a("")
 a(f"`JointSimultaneous` ended {fit_gap(fits_before):.2f} nats above the default optimizer's objective and "
-  f"ends {fit_gap(fits):.2f} above it now, still short of its gradient tolerance at its budget. The step "
-  f"is solved in the whitened basis under its trust-region control only: its blocks are still assembled "
-  f"in the eta basis, where the secant model of the log-determinant's curvature lives, and its "
-  f"Levenberg-Marquardt control, which has no Gershgorin fallback, is unchanged.\n")
+  f"ends {fit_gap(fits):.2f} above it now"
+  + ("" if fits["joint_simultaneous"]["converged"] else ", still short of its gradient tolerance at its budget")
+  + ". Its blocks are assembled and its step solved in the whitened basis. Two things stay where they "
+  "were, because they are lengths in eta and not linear algebra: its Levenberg-Marquardt damping is "
+  "`lambda L^T L` on a subject's block, which is `lambda I` on its eta (`lambda I` on `z` left that "
+  "control creeping on four of its own tests), and its secant model of the log-determinant's curvature "
+  "is held over `(theta, eta_i)`, the coordinates that do not move with `theta`, and contracted with "
+  "`L` when it is added. The secant update's skip test, which compares `r . s` with `|r| |s|`, measures "
+  "those two lengths in the whitened basis, where a tight prior direction does not inflate them.\n")
 a("## A step the objective cannot judge\n")
 a(f"`{resolution['fixture']}`, {resolution['subjects']} subjects, default `Rtr`. The optimizer's "
   f"path passes through Omega variances near `1e-13`, where a conditional mode is one Newton step "
@@ -452,10 +459,9 @@ a("One decade below the last row `mantra_model::cholesky` refuses the matrix: it
   "`eps |Omega| / lambda_min`, a relative `1e-7` at the last row. Nothing above depends on that pivot "
   "to more than its square.\n")
 a("## Still in the eta basis\n")
-a("Named here so that they are not assumed accurate near a singular covariance: the blocks "
-  "`JointSimultaneous` assembles and its Levenberg-Marquardt control (whitening that control made four "
-  "of its tests diverge, so only its trust-region step is whitened); and the engine's directional mode "
-  "sensitivity in the variant that takes a caller's own factor of `H`. `mantra-geometry`'s "
+a("Named here so that they are not assumed accurate near a singular covariance: the engine's "
+  "directional mode sensitivity in the variant that takes a caller's own factor of `H`, and the public "
+  "`subject_joint_blocks_at`, which no production path reads any more. `mantra-geometry`'s "
   "Laplace-adequacy probe and the directional mode sensitivity without a caller's factor read the "
   "posterior `H^-1 = L W^-1 L^T` from the whitened factor like everything else "
   "(`mantra_engine::eta_posterior_covariance`). That was for one factor and not a repair: a solve "
@@ -480,6 +486,13 @@ a("- `crates/mantra-information/src/whitened_eta.rs`: a jet contracted with `L` 
 a("- `crates/mantra-information/src/agq_closure.rs`, "
   "`node_map_differentials_match_finite_differences_for_both_factors`: both grid factors' first and second "
   "differentials in the eta basis and in another.")
+a("- `crates/mantra-information/src/lib.rs`, "
+  "`whitened_joint_blocks_at_a_carried_eta_are_the_eta_basis_blocks_and_hold_near_a_singular_omega`: the "
+  "joint blocks the simultaneous step is built from, against the eta-basis ones where Omega is well "
+  "conditioned and against a difference of the conditional objective as its last pivot goes to `1e-6`.")
+a("- `crates/mantra-fit/src/joint_simultaneous.rs`: the merit's gradient and the model's blocks against "
+  "finite differences in the basis they are held in, the secant update's skip test, and the step cap as "
+  "a length in eta.")
 a("- `crates/mantra-fit/tests/population_mixture_recovery.rs` (heavy): the fits that could not converge.")
 a("")
 (OUT / "README.md").write_text("\n".join(lines))

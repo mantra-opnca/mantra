@@ -37,11 +37,12 @@ pub use population_conditional_nll_closure::{
     subject_laplace_implicit_function_theorem_closure,
     subject_laplace_implicit_function_theorem_closure_with_precomputed,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
-    LaplaceClosureSubjectLevel, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
-    PopulationGradientKind, PopulationGradientVector, PopulationLaplaceAdjointGradient,
-    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks,
-    SubjectJointGradientBlocks, SubjectLaplaceAdjointGradient,
-    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet, SubjectSensitivityMap,
+    subject_whitened_joint_blocks_at, LaplaceClosureSubjectLevel, OmegaPrecomputedDerivatives,
+    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
+    PopulationLaplaceAdjointGradient, SubjectGradientContribution,
+    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectJointGradientBlocks,
+    SubjectLaplaceAdjointGradient, SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet,
+    SubjectSensitivityMap,
 };
 
 mod occasion_population_closure;
@@ -6376,6 +6377,148 @@ mod tests {
     #[test]
     fn matrix_free_hessian_vector_products_fold_sigma_reads() {
         assert_matrix_free_matches_dense(&iv_model_sigma_reads());
+    }
+
+    /// Issue #280: the joint blocks at a carried `eta` in the basis where `Omega` is the identity
+    /// are the eta-basis blocks under that change of basis where `Omega` is well conditioned,
+    /// with and without a free `omega` cell read; and as `Omega` goes singular off the axes their
+    /// Omega rows still agree with a central difference of the conditional objective at that
+    /// `eta`, taken from the objective written through the factor (the observation term plus
+    /// `0.5 |L^-1 eta|^2 + ln|L|`), where the eta-basis rows do not: at a last pivot of `1e-6`
+    /// those are off by `0.11` and `0.53` on a largest entry of `2.8e5`, twenty times this bound.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn whitened_joint_blocks_at_a_carried_eta_are_the_eta_basis_blocks_and_hold_near_a_singular_omega(
+    ) {
+        let population = richly_observed_population();
+        let subject = &population.subjects[0];
+        let solver = RuntimePolicy::default().generic_ode_solver;
+        let close = |got: f64, want: f64, tolerance: f64, what: &str| {
+            assert!(
+                (got - want).abs() <= tolerance * want.abs().max(1.0),
+                "{what}: {got} against {want}"
+            );
+        };
+
+        for model in [iv_model(0.4), iv_model_omega_reads()] {
+            let eta = vec![0.13, -0.07];
+            let q = eta.len();
+            let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+            let lower = &precomputed.whitening().unwrap().lower;
+            let plain =
+                subject_joint_blocks_at(&model, subject, &eta, &precomputed, solver).unwrap();
+            let whitened =
+                subject_whitened_joint_blocks_at(&model, subject, &eta, &precomputed, solver)
+                    .unwrap();
+            close(
+                whitened.conditional_nll,
+                plain.conditional_nll,
+                1e-12,
+                "value",
+            );
+            let times_lower = |row: &[f64]| -> Vec<f64> {
+                (0..q)
+                    .map(|k| (k..q).map(|i| row[i] * lower[i][k]).sum())
+                    .collect()
+            };
+            for (got, want) in whitened
+                .eta_gradient
+                .iter()
+                .zip(times_lower(&plain.eta_gradient))
+            {
+                close(*got, want, 1e-10, "eta gradient");
+            }
+            for c in 0..plain.theta_gradient.len() {
+                close(
+                    whitened.theta_gradient[c],
+                    plain.theta_gradient[c],
+                    1e-10,
+                    "theta gradient",
+                );
+                for (got, want) in whitened.cross[c].iter().zip(times_lower(&plain.cross[c])) {
+                    close(*got, want, 1e-10, "cross block");
+                }
+                for e in 0..plain.theta_gradient.len() {
+                    close(
+                        whitened.theta_hessian[c][e],
+                        plain.theta_hessian[c][e],
+                        1e-9,
+                        "theta Hessian",
+                    );
+                }
+            }
+            let right: Vec<Vec<f64>> = plain
+                .eta_hessian
+                .iter()
+                .map(|row| times_lower(row))
+                .collect();
+            for k in 0..q {
+                let column: Vec<f64> = (0..q).map(|i| right[i][k]).collect();
+                for (l, want) in times_lower(&column).into_iter().enumerate() {
+                    close(whitened.eta_hessian[l][k], want, 1e-10, "eta Hessian");
+                }
+            }
+        }
+
+        // A carried eta of ordinary size in the whitened coordinates, at an `Omega` whose factor
+        // has a tilted last row and a small last pivot.
+        let base = iv_model(0.4);
+        let p = base.fixed_parameter_ids.len() + base.residual_parameter_ids().len();
+        let z = [0.4, -0.7];
+        for pivot in [1e-2, 1e-4, 1e-6] {
+            let lower = [[0.3, 0.0], [0.2, pivot]];
+            let omega: Vec<Vec<f64>> = (0..2)
+                .map(|i| {
+                    (0..2)
+                        .map(|j| (0..2).map(|k| lower[i][k] * lower[j][k]).sum())
+                        .collect()
+                })
+                .collect();
+            let model = base.with_omega(&omega).unwrap();
+            let eta: Vec<f64> = (0..2)
+                .map(|i| (0..2).map(|k| lower[i][k] * z[k]).sum())
+                .collect();
+            let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+            let whitened =
+                subject_whitened_joint_blocks_at(&model, subject, &eta, &precomputed, solver)
+                    .unwrap();
+            // The conditional objective at this eta through the factor the Omega coordinates
+            // are (row-major log-Cholesky: `ln L00, L10, ln L11`), not one recovered from the
+            // perturbed matrix, whose last pivot is good to `eps |Omega| / pivot^2` only and
+            // would put that noise into the difference.
+            let theta0 = theta_coordinates(&model);
+            let objective = |theta: &[f64]| -> f64 {
+                let moved = apply_theta(&model, theta);
+                let (l00, l10, l11) = (theta[p].exp(), theta[p + 1], theta[p + 2].exp());
+                let w0 = eta[0] / l00;
+                let w1 = (eta[1] - l10 * w0) / l11;
+                mantra_engine::observation_nll_joint_gradient(&moved, subject, &eta, solver)
+                    .unwrap()
+                    .0
+                    + 0.5 * (w0 * w0 + w1 * w1)
+                    + theta[p]
+                    + theta[p + 2]
+            };
+            // The objective's third derivative along these coordinates grows as the inverse
+            // square of the pivot, so the step shrinks with it.
+            let step = 1e-3 * pivot;
+            let scale = whitened.theta_gradient[p..]
+                .iter()
+                .fold(0.0_f64, |largest, value| largest.max(value.abs()));
+            for c in p..theta0.len() {
+                let (mut plus, mut minus) = (theta0.clone(), theta0.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let difference = (objective(&plus) - objective(&minus)) / (2.0 * step);
+                assert!(
+                    (whitened.theta_gradient[c] - difference).abs() <= 1e-7 * scale,
+                    "pivot {pivot:e}, Omega coordinate {}: {} against a difference of {difference} \
+                     (largest {scale:e})",
+                    c - p,
+                    whitened.theta_gradient[c]
+                );
+            }
+        }
     }
 
     /// The simultaneous optimizer's building blocks read an `omega` cell like the closures do

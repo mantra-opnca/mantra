@@ -850,6 +850,67 @@ pub fn subject_joint_blocks_at(
     })
 }
 
+/// [`subject_joint_blocks_at`] at the same `eta`, with the random-effect index in the basis where
+/// `Omega = L L^T` is the identity at the current point (issue #280): `eta_gradient`, `cross` and
+/// `eta_hessian` are with respect to `z = L^-1 eta`, the eta block is `I + L^T A L` for the
+/// observation term's own `A`, and the Omega rows chain the prior through the whitened chart
+/// derivatives (`OmegaWhitening`), so no `Omega^-1` or derivative of it is formed.
+///
+/// It is the same function of `(theta, eta)` differentiated in other eta coordinates, with `L`
+/// held where it is: `conditional_nll`, `theta_gradient` and `theta_hessian` are the eta-basis
+/// numbers, `eta_gradient` is `L^T` times the eta-basis one, a `cross` row is its eta-basis row
+/// times `L`, and `eta_hessian` is `L^T (A + Omega^-1) L`. What differs is how they are computed
+/// near a singular `Omega`, where the eta-basis Omega rows are differences of terms that grow as
+/// the inverse square of its smallest eigenvalue. `joint_hessian` is the raw joint Hessian in the
+/// same whitened layout.
+pub fn subject_whitened_joint_blocks_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointBlocks> {
+    let whitening = precomputed.whitening()?;
+    let z = crate::whitened_eta::whiten_vector(&whitening.lower, eta)?;
+    // The prior's normalizing constant, which the whitened blocks leave out:
+    // `0.5 ln|Omega| + 0.5 q ln 2 pi`.
+    let prior_constant = whitening
+        .lower
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i].ln())
+        .sum::<f64>()
+        + 0.5 * eta.len() as f64 * (2.0 * std::f64::consts::PI).ln();
+    let blocks_of = |plan: &ExecutableModelPlan| -> Result<SubjectJointBlocks> {
+        let mut blocks = whitened_joint_blocks_from(
+            plan,
+            &z,
+            whitening,
+            mantra_engine::observation_nll_joint_gradient_hessian(
+                plan,
+                subject,
+                eta,
+                generic_ode_solver,
+            )?,
+        )?;
+        blocks.conditional_nll += prior_constant;
+        Ok(blocks)
+    };
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return blocks_of(model);
+    };
+    let inner = blocks_of(&fold.plan)?;
+    Ok(SubjectJointBlocks {
+        conditional_nll: inner.conditional_nll,
+        theta_hessian: fold.fold_hessian(&inner.theta_gradient, &inner.theta_hessian)?,
+        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
+        cross: fold.fold_leading_axis(&inner.cross)?,
+        eta_gradient: inner.eta_gradient,
+        eta_hessian: inner.eta_hessian,
+        joint_hessian: inner.joint_hessian,
+    })
+}
+
 /// The first-order part of [`SubjectJointBlocks`]: the conditional objective and its `theta` and
 /// `eta` gradients, without the second-order blocks.
 pub struct SubjectJointGradientBlocks {

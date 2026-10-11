@@ -75,12 +75,12 @@
     "fixture": "validation/population_mixture/fixtures/two_class_recovery.model.json, fixed weights, balanced truth population",
     "iterations": 60,
     "joint_simultaneous": {
-      "cl_fast": 7.909320957074735,
-      "cl_slow": 2.025633263718373,
+      "cl_fast": 7.913181859032922,
+      "cl_slow": 2.025527045355315,
       "converged": false,
-      "final_gradient_norm": 45.62232278157518,
+      "final_gradient_norm": 26.148768474190614,
       "iterations": 60,
-      "objective": -60.69302319793387
+      "objective": -60.69885651883028
     },
     "rtr": {
       "cl_fast": 7.979659678345326,
