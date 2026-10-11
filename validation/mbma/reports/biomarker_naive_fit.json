@@ -6,7 +6,7 @@
     "parameters": [
       {
         "id": "R0",
-        "value": 99.40140703723426,
+        "value": 99.40112747433129,
         "unit": {
           "symbol": "ng/mL"
         },
@@ -15,7 +15,7 @@
       },
       {
         "id": "KOUT",
-        "value": 0.3356393691685294,
+        "value": 0.33563936479482415,
         "unit": {
           "symbol": "1/d"
         },
@@ -24,7 +24,7 @@
       },
       {
         "id": "IC50",
-        "value": 63.22079081176153,
+        "value": 63.22079192449932,
         "unit": {
           "symbol": "mg"
         },
@@ -33,7 +33,7 @@
       },
       {
         "id": "SIGMA_ADD",
-        "value": 19.88104301044786,
+        "value": 19.88104302922441,
         "unit": {
           "symbol": "ng/mL"
         },
@@ -49,7 +49,7 @@
         ],
         "covariance": [
           [
-            0.02010286065531542
+            0.020102862685551476
           ]
         ]
       }
@@ -169,7 +169,10 @@
             ]
           }
         ],
-        "dosing": {"mode": "direct", "dose_compartment": "Drug"},
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Drug"
+        },
         "initial_state": {
           "Biomarker": {
             "source": "individual",
@@ -201,169 +204,270 @@
       }
     ]
   },
-  "objective": 280.68418672454385,
+  "objective": 280.6841832416748,
   "converged": true,
   "iterations": [
     {
       "iteration": 0,
-      "objective": 1453.5409215712505,
-      "gradient_norm": 184.83818556168723,
-      "step": 1.0,
+      "objective": 1453.541291698756,
+      "gradient_norm": 184.838192196945,
+      "step": 0.9999999999999999,
       "trust_region_radius": 1.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 2,
+        "trial": 1,
+        "gradient": 2,
+        "metric": 2
+      }
     },
     {
       "iteration": 1,
-      "objective": 1139.2839915718625,
-      "gradient_norm": 133.23368205518796,
-      "step": 2.0,
+      "objective": 1139.2842692273275,
+      "gradient_norm": 133.23368700031122,
+      "step": 1.9999999999999998,
       "trust_region_radius": 2.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 2,
-      "objective": 753.5994447310784,
-      "gradient_norm": 68.50640464429611,
+      "objective": 753.5995916259442,
+      "gradient_norm": 68.50640737143989,
       "step": 4.0,
       "trust_region_radius": 4.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 3,
-      "objective": 515.4633421174033,
-      "gradient_norm": 26.048284091636198,
-      "step": 5.577366406115927,
+      "objective": 515.4634051887718,
+      "gradient_norm": 26.048285343218044,
+      "step": 5.577366411588899,
       "trust_region_radius": 8.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 4,
-      "objective": 411.67893493330376,
-      "gradient_norm": 8.996950619083425,
-      "step": 7.999999999999999,
+      "objective": 411.67896758774594,
+      "gradient_norm": 8.99695143194877,
+      "step": 8.0,
       "trust_region_radius": 8.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 5,
-      "objective": 329.4151138614733,
-      "gradient_norm": 5.137498154842027,
-      "step": 16.000000000000004,
+      "objective": 329.41511295845316,
+      "gradient_norm": 5.137498106753583,
+      "step": 16.0,
       "trust_region_radius": 16.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 6,
-      "objective": 329.4151138614733,
-      "gradient_norm": 5.137498154842027,
+      "objective": 329.41511295845316,
+      "gradient_norm": 5.137498106753583,
       "step": 0.0,
       "trust_region_radius": 32.0,
       "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 0,
+        "metric": 0
+      }
     },
     {
       "iteration": 7,
-      "objective": 296.0536914506416,
-      "gradient_norm": 2.5231139697006557,
+      "objective": 296.0536879745766,
+      "gradient_norm": 2.523114297326791,
       "step": 8.0,
       "trust_region_radius": 8.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 8,
-      "objective": 292.200276757814,
-      "gradient_norm": 1.235241995750552,
-      "step": 4.453213271223004,
+      "objective": 292.20026764085026,
+      "gradient_norm": 1.2352484321862751,
+      "step": 4.453222728825688,
       "trust_region_radius": 16.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 9,
-      "objective": 289.6188346598947,
-      "gradient_norm": 0.7005715674126907,
+      "objective": 289.6188515718838,
+      "gradient_norm": 0.7006004959089358,
       "step": 15.999999999999998,
       "trust_region_radius": 16.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 10,
-      "objective": 285.18171863055585,
-      "gradient_norm": 1.110725781550392,
-      "step": 32.0,
+      "objective": 285.18164460902614,
+      "gradient_norm": 1.1106844568057193,
+      "step": 31.999999999999993,
       "trust_region_radius": 32.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 11,
-      "objective": 285.18171863055585,
-      "gradient_norm": 1.110725781550392,
+      "objective": 285.18164460902614,
+      "gradient_norm": 1.1106844568057193,
       "step": 0.0,
       "trust_region_radius": 64.0,
       "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 0,
+        "metric": 0
+      }
     },
     {
       "iteration": 12,
-      "objective": 282.20795758763103,
-      "gradient_norm": 0.47508782130881594,
-      "step": 15.999999999999998,
+      "objective": 282.2079780231779,
+      "gradient_norm": 0.4751374270861914,
+      "step": 16.0,
       "trust_region_radius": 16.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 13,
-      "objective": 281.09695690935877,
-      "gradient_norm": 0.77390135382139,
-      "step": 28.58956103159952,
+      "objective": 281.09697384106755,
+      "gradient_norm": 0.7739006231654717,
+      "step": 28.58976719591401,
       "trust_region_radius": 32.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 14,
-      "objective": 280.8404684580931,
-      "gradient_norm": 0.08172018984978331,
-      "step": 0.6248084270815892,
+      "objective": 280.84048563768016,
+      "gradient_norm": 0.08171789453978529,
+      "step": 0.6248075099605728,
       "trust_region_radius": 32.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 15,
-      "objective": 280.6854475062907,
-      "gradient_norm": 0.050101203029512355,
-      "step": 6.558355922555787,
+      "objective": 280.68544303075413,
+      "gradient_norm": 0.05009204467227699,
+      "step": 6.557764600121551,
       "trust_region_radius": 32.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 16,
-      "objective": 280.6842058723686,
-      "gradient_norm": 0.0007238400137963736,
-      "step": 0.04931684099450801,
+      "objective": 280.6842018526323,
+      "gradient_norm": 0.0007237963329065134,
+      "step": 0.04930796384872784,
       "trust_region_radius": 32.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 17,
-      "objective": 280.68418672454385,
-      "gradient_norm": 6.071686009600711e-6,
-      "step": 0.07194993231948986,
+      "objective": 280.6841832416748,
+      "gradient_norm": 6.072629676961793e-6,
+      "step": 0.07196023463302366,
       "trust_region_radius": 32.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     }
   ],
   "uncertainty": {
     "schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
-    "status": "warning",
-    "diagnostics": [
-      {
-        "code": "parameter_uncertainty_unqualified",
-        "status": "warning",
-        "message": "parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
-        "context": {}
-      }
-    ],
-    "source_model_hash": "45d0f74b4a1f72a27e6054cbaa73a71a6c2cb2b929469dcc1c1712e82ecd426f",
-    "fitted_model_hash": "47a324c0e972983e499f21a2bce8d9d8238b335c8c645e0598657dba00eef96e",
+    "status": "ok",
+    "diagnostics": [],
+    "source_model_hash": "5028fd9a64485660f93c5d460c29262f524aab95097efd482e33c0f1f3d6e34d",
+    "fitted_model_hash": "8c9fefd5ac8053f808ae21f0eea1c6fd468a462397226c450c192c170a4599bc",
     "request": {
       "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
       "provider": "geometry",
@@ -382,7 +486,7 @@
       "eta_tolerance": 0.00001,
       "eta_max_iterations": 200,
       "eta_optimizer": "damped_newton",
-      "laplace_gradient_backend": "full_implicit_closure",
+      "laplace_gradient_backend": "auto",
       "eta_predictor": "off",
       "capture_subject_failures": false,
       "retry_captured_subjects": true,
@@ -391,29 +495,34 @@
       "generic_ode_solver": {
         "value_only": "bdf",
         "first_order": "bdf",
-        "second_order": "bdf",
-        "higher_order": "bdf"
+        "second_order": "auto",
+        "higher_order": "bdf",
+        "tolerances": {
+          "rtol": 1e-8,
+          "atol": 1e-10,
+          "deriv_atol_factor": 100.0
+        }
       },
       "occasion_latent_treatment": "production"
     },
     "fitted_point": {
       "coordinates": [
-        4.599166268866511,
-        -1.0917180014703871,
-        4.146633215595056,
-        2.9897666651664503,
-        -1.9534465764419158
+        4.599163456398313,
+        -1.0917180145013532,
+        4.146633233195876,
+        2.9897666661108953,
+        -1.9534465259457203
       ],
       "natural_values": [
-        99.40140703723426,
-        0.3356393691685294,
-        63.22079081176153,
-        19.88104301044786,
-        0.02010286065531542
+        99.40112747433129,
+        0.33563936479482415,
+        63.22079192449932,
+        19.88104302922441,
+        0.020102862685551476
       ],
       "natural_jacobian": [
         [
-          99.40140703723426,
+          99.40112747433129,
           0.0,
           0.0,
           0.0,
@@ -421,7 +530,7 @@
         ],
         [
           0.0,
-          0.3356393691685294,
+          0.33563936479482415,
           0.0,
           0.0,
           0.0
@@ -429,7 +538,7 @@
         [
           0.0,
           0.0,
-          63.22079081176153,
+          63.22079192449932,
           0.0,
           0.0
         ],
@@ -437,7 +546,7 @@
           0.0,
           0.0,
           0.0,
-          19.88104301044786,
+          19.88104302922441,
           0.0
         ],
         [
@@ -445,10 +554,10 @@
           0.0,
           0.0,
           0.0,
-          0.04020572131063084
+          0.04020572537110295
         ]
       ],
-      "log_abs_natural_jacobian_determinant": 7.430102175833744
+      "log_abs_natural_jacobian_determinant": 7.430099469872236
     },
     "parameters": [
       {
@@ -522,42 +631,42 @@
       ],
       "values": [
         [
-          985.9434717574424,
-          -17.93255806739204,
-          70.87800025195484,
-          0.15222266000947976,
-          0.3747649557595665
+          985.9433726929012,
+          -17.93255860405322,
+          70.87799217483564,
+          0.15223700272949636,
+          0.38029478406085815
         ],
         [
-          -17.93255806739204,
-          1033.352972339856,
-          -350.0891011269486,
-          0.28053085554618207,
-          -0.2920357796602543
+          -17.93255860405322,
+          1033.3530252491555,
+          -350.08915552481665,
+          0.28054563059438387,
+          -0.2921361947224459
         ],
         [
-          70.87800025195484,
-          -350.0891011269486,
-          986.5709764618142,
-          -1.20550087733894,
-          1.2535857478540966
+          70.87799217483564,
+          -350.08915552481665,
+          986.5709305816766,
+          -1.205505430927233,
+          1.2539828502340957
         ],
         [
-          0.15222266000947976,
-          0.28053085554618207,
-          -1.20550087733894,
-          160.05825602362407,
-          0.322528698975823
+          0.15223700272949636,
+          0.28054563059438387,
+          -1.205505430927233,
+          160.05826213259928,
+          0.3225255592638661
         ],
         [
-          0.3747649557595665,
-          -0.2920357796602543,
-          1.2535857478540966,
-          0.322528698975823,
-          39.29696347618887
+          0.38029478406085815,
+          -0.2921361947224459,
+          1.2539828502340957,
+          0.3225255592638661,
+          39.29696774621667
         ]
       ],
-      "log_determinant": 29.34169283843736
+      "log_determinant": 29.3416927406316
     },
     "provenance": {
       "provider": "geometry",
@@ -600,24 +709,24 @@
           }
         },
         "coordinate": {
-          "estimate": 4.599166268866511,
-          "variance": 0.0010195845046908048,
-          "standard_deviation": 0.03193093335138835,
+          "estimate": 4.599163456398313,
+          "variance": 0.001019584689957181,
+          "standard_deviation": 0.03193093625243677,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 99.40140703723426,
-          "variance": 10.074147155945647,
-          "standard_deviation": 3.173979703140152,
+          "estimate": 99.40112747433129,
+          "variance": 10.074092320208049,
+          "standard_deviation": 3.1739710648032142,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 3.1930933351388346,
+        "relative_standard_error_percent": 3.193093625243678,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -634,24 +743,24 @@
           }
         },
         "coordinate": {
-          "estimate": -1.0917180014703871,
-          "variance": 0.0011000271770767148,
-          "standard_deviation": 0.03316665761087051,
+          "estimate": -1.0917180145013532,
+          "variance": 0.0011000271667682402,
+          "standard_deviation": 0.03316665745546633,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 0.3356393691685294,
-          "variance": 0.00012392222635002122,
-          "standard_deviation": 0.011132036037941183,
+          "estimate": 0.33563936479482415,
+          "variance": 0.0001239222219590799,
+          "standard_deviation": 0.011132035840720237,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 3.316665761087051,
+        "relative_standard_error_percent": 3.3166657455466324,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -668,24 +777,24 @@
           }
         },
         "coordinate": {
-          "estimate": 4.146633215595056,
-          "variance": 0.0011578585061084647,
-          "standard_deviation": 0.034027319995974775,
+          "estimate": 4.146633233195876,
+          "variance": 0.0011578586078736727,
+          "standard_deviation": 0.034027321491320366,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 63.22079081176153,
-          "variance": 4.627808064158526,
-          "standard_deviation": 2.1512340793503917,
+          "estimate": 63.22079192449932,
+          "variance": 4.627808633807123,
+          "standard_deviation": 2.1512342117508085,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 3.4027319995974774,
+        "relative_standard_error_percent": 3.4027321491320364,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -702,24 +811,24 @@
           }
         },
         "coordinate": {
-          "estimate": 2.9897666651664503,
-          "variance": 0.006247890216112296,
-          "standard_deviation": 0.07904359693303624,
+          "estimate": 2.9897666661108953,
+          "variance": 0.0062478899756200565,
+          "standard_deviation": 0.07904359541177297,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 19.88104301044786,
-          "variance": 2.4695152904269433,
-          "standard_deviation": 1.5714691503261982,
+          "estimate": 19.88104302922441,
+          "variance": 2.4695152000356155,
+          "standard_deviation": 1.5714691215660637,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 7.904359693303624,
+        "relative_standard_error_percent": 7.904359541177297,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -736,24 +845,24 @@
           }
         },
         "coordinate": {
-          "estimate": -1.9534465764419158,
-          "variance": 0.025448784833525827,
-          "standard_deviation": 0.1595267527204319,
+          "estimate": -1.9534465259457203,
+          "variance": 0.025448784799654144,
+          "standard_deviation": 0.15952675261426888,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 0.02010286065531542,
-          "variance": 0.0000411379613478143,
-          "standard_deviation": 0.006413888161467605,
+          "estimate": 0.020102862685551476,
+          "variance": 0.00004113796960230366,
+          "standard_deviation": 0.006413888804953175,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 31.90535054408638,
+        "relative_standard_error_percent": 31.90535052285378,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       }
     ],
@@ -768,75 +877,75 @@
       "method": "inverse selected metric in the declared coordinate chart",
       "covariance": [
         [
-          0.0010195845046908048,
-          -8.094943366623751e-6,
-          -0.0000761148298663148,
-          -1.513955638185898e-6,
-          -7.343157569993228e-6
+          0.001019584689957181,
+          -8.094922261711462e-6,
+          -0.00007611464671438995,
+          -1.5137597228015109e-6,
+          -7.4858923811187845e-6
         ],
         [
-          -8.09494336662375e-6,
-          0.0011000271770767148,
-          0.00039093773538872675,
-          1.0326235610305977e-6,
-          -4.227452047745606e-6
+          -8.09492226171146e-6,
+          0.0011000271667682402,
+          0.0003909378105819919,
+          1.0325343102457158e-6,
+          -4.22745394637361e-6
         ],
         [
-          -0.00007611482986631482,
-          0.0003909377353887268,
-          0.0011578585061084647,
-          8.175018350329611e-6,
-          -0.000033372009084521504
+          -0.00007611464671438996,
+          0.0003909378105819919,
+          0.0011578586078736727,
+          8.17502149915468e-6,
+          -0.00003337199988627905
         ],
         [
-          -1.5139556381858982e-6,
-          1.032623561030598e-6,
-          8.175018350329611e-6,
-          0.006247890216112296,
-          -0.00005151805304043622
+          -1.5137597228015115e-6,
+          1.0325343102457156e-6,
+          8.175021499154682e-6,
+          0.0062478899756200565,
+          -0.000051517415869571407
         ],
         [
-          -7.343157569993229e-6,
-          -4.2274520477456075e-6,
-          -0.000033372009084521504,
-          -0.00005151805304043622,
-          0.025448784833525827
+          -7.485892381118785e-6,
+          -4.227453946373613e-6,
+          -0.00003337199988627905,
+          -0.00005151741586957139,
+          0.025448784799654144
         ]
       ],
       "correlation": [
         [
           1.0,
-          -0.00764364474330331,
-          -0.07005351356934139,
-          -0.0005998391967324728,
-          -0.0014415765505371519
+          -0.007643624156366191,
+          -0.07005333555936721,
+          -0.0005997615308189142,
+          -0.0014695974913158509
         ],
         [
-          -0.0076436447433033084,
+          -0.007643624156366189,
           1.0,
-          0.346400204846586,
-          0.00039388879597447156,
-          -0.0007989938890460228
+          0.34640025787383344,
+          0.0003938547611601193,
+          -0.0007989942521646159
         ],
         [
-          -0.07005351356934142,
-          0.34640020484658607,
+          -0.07005333555936723,
+          0.34640025787383344,
           1.0,
-          0.003039445048865708,
-          -0.0061478191438577405
+          0.0030394461445155613,
+          -0.006147817183272655
         ],
         [
-          -0.0005998391967324729,
-          0.0003938887959744717,
-          0.003039445048865708,
+          -0.0005997615308189144,
+          0.00039385476116011927,
+          0.0030394461445155617,
           1.0,
-          -0.004085631771275933
+          -0.0040855813218818255
         ],
         [
-          -0.001441576550537152,
-          -0.0007989938890460231,
-          -0.0061478191438577405,
-          -0.004085631771275933,
+          -0.001469597491315851,
+          -0.0007989942521646164,
+          -0.006147817183272655,
+          -0.004085581321881824,
           1.0
         ]
       ]
@@ -852,75 +961,75 @@
       "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
       "covariance": [
         [
-          10.074147155945647,
-          -0.00027007180238623524,
-          -0.47832352054220223,
-          -0.0029918846560110343,
-          -0.00002934696792121725
+          10.074092320208049,
+          -0.000270070335177923,
+          -0.47832103272664467,
+          -0.0029914890766591716,
+          -0.000029917327225763204
         ],
         [
-          -0.0002700718023862352,
-          0.00012392222635002122,
-          0.008295458844598208,
-          6.8905532138577735e-6,
-          -5.704787137139025e-8
+          -0.00027007033517792293,
+          0.0001239222219590799,
+          0.008295460478062197,
+          6.889957572524199e-6,
+          -5.7047902010673764e-8
         ],
         [
-          -0.47832352054220245,
-          0.008295458844598208,
-          4.627808064158526,
-          0.010275141825432148,
-          -0.0000848262240217513
+          -0.4783210327266448,
+          0.008295460478062197,
+          4.627808633807123,
+          0.010275145973730764,
+          -0.00008482621070112582
         ],
         [
-          -0.0029918846560110348,
-          6.890553213857777e-6,
-          0.010275141825432148,
-          2.4695152904269433,
-          -0.00004118001161114498
+          -0.002991489076659173,
+          6.889957572524197e-6,
+          0.010275145973730764,
+          2.4695152000356155,
+          -0.000041179506497998924
         ],
         [
-          -0.000029346967921217253,
-          -5.7047871371390275e-8,
-          -0.0000848262240217513,
-          -0.00004118001161114497,
-          0.0000411379613478143
+          -0.000029917327225763208,
+          -5.7047902010673804e-8,
+          -0.00008482621070112581,
+          -0.00004117950649799892,
+          0.00004113796960230366
         ]
       ],
       "correlation": [
         [
           1.0,
-          -0.007643644743303309,
-          -0.07005351356934139,
-          -0.0005998391967324728,
-          -0.0014415765505371519
+          -0.0076436241563661925,
+          -0.07005333555936721,
+          -0.0005997615308189141,
+          -0.0014695974913158506
         ],
         [
-          -0.007643644743303308,
+          -0.007643624156366191,
           1.0,
-          0.34640020484658607,
-          0.0003938887959744715,
-          -0.0007989938890460228
+          0.3464002578738335,
+          0.00039385476116011943,
+          -0.0007989942521646158
         ],
         [
-          -0.07005351356934142,
-          0.34640020484658607,
+          -0.07005333555936723,
+          0.3464002578738335,
           1.0,
-          0.003039445048865708,
-          -0.0061478191438577405
+          0.0030394461445155613,
+          -0.006147817183272656
         ],
         [
-          -0.0005998391967324729,
-          0.0003938887959744717,
-          0.003039445048865708,
+          -0.0005997615308189144,
+          0.0003938547611601193,
+          0.0030394461445155613,
           1.0,
-          -0.004085631771275933
+          -0.004085581321881825
         ],
         [
-          -0.0014415765505371519,
-          -0.0007989938890460231,
-          -0.0061478191438577405,
-          -0.004085631771275932,
+          -0.0014695974913158509,
+          -0.0007989942521646165,
+          -0.006147817183272655,
+          -0.004085581321881825,
           1.0
         ]
       ]
@@ -928,7 +1037,7 @@
     "draw_coordinate_matrix_summary": null,
     "draw_natural_matrix_summary": null,
     "qualification": {
-      "qualified": false,
+      "qualified": true,
       "fit": {
         "converged": true,
         "total_subjects": 20,
@@ -936,42 +1045,38 @@
         "failed_subjects": 0,
         "all_subjects_evaluated": true,
         "no_subject_failures": true,
-        "no_boundary_diagnostics": false,
+        "no_boundary_diagnostics": true,
         "failures": [],
-        "boundary_diagnostics": [
-          "5 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (T01-D100, T01-D300, T02-D10, T02-D100, T02-D300); step directions computed from those evaluations may be inexact even where the final point above converged"
-        ]
+        "boundary_diagnostics": []
       },
       "draws": null,
       "d_ofv": null
     }
   },
-  "boundary_diagnostics": [
-    "5 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (T01-D100, T01-D300, T02-D10, T02-D100, T02-D300); step directions computed from those evaluations may be inexact even where the final point above converged"
-  ],
+  "boundary_diagnostics": [],
   "diagnostics": {
-    "schema_version": "mantra.diagnostics-report/v1alpha1",
+    "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "mbma-biomarker-meta-analysis",
     "model_hash": "mbma-biomarker-meta-analysis",
     "eta_shrinkage": [
       {
         "name": "ETA_R0",
-        "sd_shrinkage_fraction": -0.021084452626558114,
-        "sd_shrinkage_percent": -2.1084452626558114,
-        "var_shrinkage_fraction": -0.042613459395677955,
-        "var_shrinkage_percent": -4.2613459395677955,
-        "empirical_mean": 0.00026483050512745855,
-        "empirical_sd": 0.14477400696115195,
-        "population_sd": 0.1417845571820691,
-        "mean_individual_shrinkage_percent": 99.10237767412617,
-        "sample_skewness": 0.2627683579518431,
-        "sample_excess_kurtosis": -0.6795230731957109,
+        "sd_shrinkage_fraction": -0.021084453189896157,
+        "sd_shrinkage_percent": -2.1084453189896157,
+        "var_shrinkage_fraction": -0.042613460546109705,
+        "var_shrinkage_percent": -4.2613460546109705,
+        "empirical_mean": 0.0002676353628368988,
+        "empirical_sd": 0.14477401435156131,
+        "population_sd": 0.14178456434164996,
+        "mean_individual_shrinkage_percent": 99.10237767917462,
+        "sample_skewness": 0.2627682386723607,
+        "sample_excess_kurtosis": -0.6795230553523317,
         "shash_epsilon": 0.0,
         "shash_delta": 1.0,
         "shash_deviance": 0.0,
         "shash_p_value": 1.0,
-        "shash_score_statistic": 0.507954248352987,
-        "shash_score_p_value": 0.7757095468381977,
+        "shash_score_statistic": 0.5079537856227959,
+        "shash_score_p_value": 0.7757097263103319,
         "shash_score_rejects_gaussian": false,
         "shash_decision_test": "rao_score",
         "shash_optimization_status": "score_screened_gaussian",
@@ -991,27 +1096,27 @@
       {
         "subject": "T01-D0",
         "eta": [
-          -0.26886297612510207
+          -0.2688601934813132
         ],
         "eta_standard_errors": [
-          0.014531936456420612
+          0.014531937119765831
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 75.96732341333242
+            "value": 75.96732114765194
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          98.94951678373391
+          98.94951679392105
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1019,27 +1124,27 @@
       {
         "subject": "T01-D10",
         "eta": [
-          -0.07154288481963778
+          -0.07154008174701836
         ],
         "eta_standard_errors": [
-          0.016021674211449868
+          0.016021675096821168
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 92.53837136289609
+            "value": 92.53837049344459
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          98.72309693163015
+          98.72309691946217
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1047,27 +1152,27 @@
       {
         "subject": "T01-D100",
         "eta": [
-          -0.05780816724915962
+          -0.057805372158948716
         ],
         "eta_standard_errors": [
-          0.01725514403216822
+          0.01725514513984336
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 93.81812818930518
+            "value": 93.81812655893499
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          98.51891727910801
+          98.51891723853312
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1075,27 +1180,27 @@
       {
         "subject": "T01-D30",
         "eta": [
-          0.05807962140004748
+          0.0580824537331233
         ],
         "eta_standard_errors": [
-          0.008411577397069828
+          0.00841157753062943
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 105.3455490582503
+            "value": 105.34555115092681
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.64803698578
+          99.6480370101486
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1103,27 +1208,27 @@
       {
         "subject": "T01-D300",
         "eta": [
-          -0.03522441759136598
+          -0.03522162893244642
         ],
         "eta_standard_errors": [
-          0.014141142931221158
+          0.014141143584829728
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 95.96099926582116
+            "value": 95.96099698105905
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.00525638201471
+          99.00525639052145
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1131,27 +1236,27 @@
       {
         "subject": "T02-D0",
         "eta": [
-          0.226780805511399
+          0.22678359950917434
         ],
         "eta_standard_errors": [
-          0.01153627954293494
+          0.01153627987543862
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 124.70451692678715
+            "value": 124.70451462344208
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.33797608223708
+          99.33797611093418
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1159,27 +1264,27 @@
       {
         "subject": "T02-D10",
         "eta": [
-          -0.01264353513116299
+          -0.012640706146110207
         ],
         "eta_standard_errors": [
-          0.008543212887952104
+          0.008543213029362203
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 98.15253357991345
+            "value": 98.15253520108465
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.63693482385268
+          99.63693484850035
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1187,27 +1292,27 @@
       {
         "subject": "T02-D100",
         "eta": [
-          0.06572789248284668
+          0.06573071328005198
         ],
         "eta_standard_errors": [
-          0.011086884857532281
+          0.011086885151173021
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 106.15434939429348
+            "value": 106.15435027845386
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.38854963006631
+          99.38854965942912
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1215,27 +1320,27 @@
       {
         "subject": "T02-D30",
         "eta": [
-          0.3031394771197714
+          0.30314230337895876
         ],
         "eta_standard_errors": [
-          0.010746910410310673
+          0.010746910680070294
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 134.59977505339108
+            "value": 134.5997769096552
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.4254743872151
+          99.42547441639533
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1243,27 +1348,27 @@
       {
         "subject": "T02-D300",
         "eta": [
-          0.0787717694477406
+          0.0787745606065924
         ],
         "eta_standard_errors": [
-          0.014629962224655398
+          0.014629962878902097
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 107.54808375575638
+            "value": 107.54808146397708
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          98.93529682981585
+          98.93529684211649
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1271,27 +1376,27 @@
       {
         "subject": "T03-D0",
         "eta": [
-          -0.1556752791955264
+          -0.15567247946525511
         ],
         "eta_standard_errors": [
-          0.009515828087357391
+          0.009515828279382407
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 85.0714072976993
+            "value": 85.07140621406597
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.54956169800542
+          99.54956172531698
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1299,27 +1404,27 @@
       {
         "subject": "T03-D10",
         "eta": [
-          0.1795424672260432
+          0.17954528783836093
         ],
         "eta_standard_errors": [
-          0.011501765467123415
+          0.011501765801827227
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 118.95065414871837
+            "value": 118.95065511746678
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.34193142394521
+          99.34193145210526
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1327,27 +1432,27 @@
       {
         "subject": "T03-D100",
         "eta": [
-          -0.002934017369998126
+          -0.0029312063649130516
         ],
         "eta_standard_errors": [
-          0.013739706753413565
+          0.013739707315135866
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 99.11018901067044
+            "value": 99.11018886566106
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.0609319494045
+          99.06093196745914
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1355,27 +1460,27 @@
       {
         "subject": "T03-D30",
         "eta": [
-          -0.010441971546539372
+          -0.01043914520085199
         ],
         "eta_standard_errors": [
-          0.010628257120587525
+          0.010628257384994753
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 98.36886066512214
+            "value": 98.368862030235
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.43809067098393
+          99.43809069977439
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1383,27 +1488,27 @@
       {
         "subject": "T03-D300",
         "eta": [
-          0.16201428837040732
+          0.16201706541147795
         ],
         "eta_standard_errors": [
-          0.017444472373256477
+          0.017444473504960874
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 116.88383253401177
+            "value": 116.88382839315344
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          98.48623724951878
+          98.48623720598759
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1411,27 +1516,27 @@
       {
         "subject": "T04-D0",
         "eta": [
-          -0.13098196483839436
+          -0.13097918442559753
         ],
         "eta_standard_errors": [
-          0.015102046902292917
+          0.015102047642241488
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 87.1982536729563
+            "value": 87.19825087778138
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          98.86547579198013
+          98.86547579538284
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1439,27 +1544,27 @@
       {
         "subject": "T04-D10",
         "eta": [
-          0.062282316203316666
+          0.06228514328425705
         ],
         "eta_standard_errors": [
-          0.009361234242801124
+          0.009361234425291368
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 105.78921589495219
+            "value": 105.78921744082281
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.56407842619443
+          99.56407845322326
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1467,27 +1572,27 @@
       {
         "subject": "T04-D100",
         "eta": [
-          -0.13404228160786044
+          -0.13403950085486338
         ],
         "eta_standard_errors": [
-          0.02018918392573589
+          0.020189185656906906
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 86.93180730806324
+            "value": 86.93180455100357
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          97.97241221249068
+          97.97241206954067
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1495,27 +1600,27 @@
       {
         "subject": "T04-D30",
         "eta": [
-          -0.07275538150023231
+          -0.07275256359571274
         ],
         "eta_standard_errors": [
-          0.013089575212780914
+          0.013089575702627155
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 92.42623688986697
+            "value": 92.42623739232575
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.147698518192
+          99.14769854047726
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1523,27 +1628,27 @@
       {
         "subject": "T04-D300",
         "eta": [
-          -0.17812915068404384
+          -0.1781263574122281
         ],
         "eta_standard_errors": [
-          0.0138043164279514
+          0.01380431699461793
         ],
         "individual_parameters": [
           {
             "name": "R0_i",
-            "value": 83.18251073200699
+            "value": 83.18250913520376
           },
           {
             "name": "KOUT_i",
-            "value": 0.3356393691685294
+            "value": 0.33563936479482415
           },
           {
             "name": "IC50_i",
-            "value": 63.22079081176153
+            "value": 63.22079192449932
           }
         ],
         "individual_shrinkage_percent": [
-          99.05207942635457
+          99.05207944426314
         ],
         "information_distance": 0.0,
         "mean_leverage": null
@@ -1556,8 +1661,8 @@
         "source_row": 0,
         "record_state": "aggregate",
         "observation": 76.51866341238753,
-        "pred": 99.40140703723426,
-        "ipred": 75.96732341333242,
+        "pred": 99.40112747433129,
+        "ipred": 75.96732114765194,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1574,8 +1679,8 @@
         "source_row": 1,
         "record_state": "aggregate",
         "observation": 76.89754019293258,
-        "pred": 99.40140703723426,
-        "ipred": 75.96732341333242,
+        "pred": 99.40112747433129,
+        "ipred": 75.96732114765194,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1592,8 +1697,8 @@
         "source_row": 2,
         "record_state": "aggregate",
         "observation": 74.38848842662074,
-        "pred": 99.40140703723426,
-        "ipred": 75.96732341333242,
+        "pred": 99.40112747433129,
+        "ipred": 75.96732114765194,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1610,8 +1715,8 @@
         "source_row": 3,
         "record_state": "aggregate",
         "observation": 75.82489323448684,
-        "pred": 99.40140703723426,
-        "ipred": 75.96732341333242,
+        "pred": 99.40112747433129,
+        "ipred": 75.96732114765194,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1628,8 +1733,8 @@
         "source_row": 4,
         "record_state": "aggregate",
         "observation": 75.11974361205223,
-        "pred": 99.40140703723426,
-        "ipred": 75.96732341333242,
+        "pred": 99.40112747433129,
+        "ipred": 75.96732114765194,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1646,8 +1751,8 @@
         "source_row": 6,
         "record_state": "aggregate",
         "observation": 91.18012536514954,
-        "pred": 99.40140703723426,
-        "ipred": 92.53837136289609,
+        "pred": 99.40112747433129,
+        "ipred": 92.53837049344459,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1664,8 +1769,8 @@
         "source_row": 7,
         "record_state": "aggregate",
         "observation": 85.88556859055585,
-        "pred": 92.51814899450646,
-        "ipred": 86.13035600737801,
+        "pred": 92.51788894735807,
+        "ipred": 86.13035534414405,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1682,8 +1787,8 @@
         "source_row": 8,
         "record_state": "aggregate",
         "observation": 84.39549830578993,
-        "pred": 92.74441549514296,
-        "ipred": 86.34099727891042,
+        "pred": 92.74415477033776,
+        "ipred": 86.34099657525674,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1700,8 +1805,8 @@
         "source_row": 9,
         "record_state": "aggregate",
         "observation": 91.25883516711902,
-        "pred": 96.30934731207039,
-        "ipred": 89.65979549185968,
+        "pred": 96.30907648153615,
+        "ipred": 89.65979468302567,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1718,8 +1823,8 @@
         "source_row": 10,
         "record_state": "aggregate",
         "observation": 93.60488396837836,
-        "pred": 98.98071927741518,
-        "ipred": 92.14672944432643,
+        "pred": 98.98044090097581,
+        "ipred": 92.14672858162147,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1736,8 +1841,8 @@
         "source_row": 18,
         "record_state": "aggregate",
         "observation": 93.67884934330735,
-        "pred": 99.40140703723426,
-        "ipred": 93.81812818930518,
+        "pred": 99.40112747433129,
+        "ipred": 93.81812655893499,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1754,8 +1859,8 @@
         "source_row": 19,
         "record_state": "aggregate",
         "observation": 61.52382546887499,
-        "pred": 64.78401402126428,
-        "ipred": 61.145157065196784,
+        "pred": 64.78383234660663,
+        "ipred": 61.14515650102261,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1772,8 +1877,8 @@
         "source_row": 20,
         "record_state": "aggregate",
         "observation": 57.994668259803404,
-        "pred": 60.079864803746666,
-        "ipred": 56.70523339123598,
+        "pred": 60.07969629511995,
+        "ipred": 56.70523284360368,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1790,8 +1895,8 @@
         "source_row": 21,
         "record_state": "aggregate",
         "observation": 72.15310076295044,
-        "pred": 76.17049726184176,
-        "ipred": 71.89207174290492,
+        "pred": 76.17028325921976,
+        "ipred": 71.89207070515033,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1808,8 +1913,8 @@
         "source_row": 22,
         "record_state": "aggregate",
         "observation": 88.6638552052814,
-        "pred": 95.4368937263044,
-        "ipred": 90.07629800004283,
+        "pred": 95.43662534605649,
+        "ipred": 90.07629646546943,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1826,8 +1931,8 @@
         "source_row": 12,
         "record_state": "aggregate",
         "observation": 106.52781266301479,
-        "pred": 99.40140703723426,
-        "ipred": 105.3455490582503,
+        "pred": 99.40112747433129,
+        "ipred": 105.34555115092681,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1844,8 +1949,8 @@
         "source_row": 13,
         "record_state": "aggregate",
         "observation": 87.19679814691914,
-        "pred": 82.4830695582303,
-        "ipred": 87.41550154266632,
+        "pred": 82.48283791671531,
+        "ipred": 87.41550363861937,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1862,8 +1967,8 @@
         "source_row": 14,
         "record_state": "aggregate",
         "observation": 86.98172506886682,
-        "pred": 82.14209454739823,
-        "ipred": 87.05413404632742,
+        "pred": 82.14186379344436,
+        "ipred": 87.05413605941045,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1880,8 +1985,8 @@
         "source_row": 15,
         "record_state": "aggregate",
         "observation": 95.09834386642011,
-        "pred": 90.79345440313173,
-        "ipred": 96.22284131395881,
+        "pred": 90.79319914536708,
+        "ipred": 96.22284332670955,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1898,8 +2003,8 @@
         "source_row": 16,
         "record_state": "aggregate",
         "observation": 104.20599382301728,
-        "pred": 98.15748360340152,
-        "ipred": 104.02723986161928,
+        "pred": 98.15720754888898,
+        "ipred": 104.02724193859999,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1916,8 +2021,8 @@
         "source_row": 24,
         "record_state": "aggregate",
         "observation": 93.08528295660363,
-        "pred": 99.40140703723426,
-        "ipred": 95.96099926582116,
+        "pred": 99.40112747433129,
+        "ipred": 95.96099698105905,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1934,8 +2039,8 @@
         "source_row": 25,
         "record_state": "aggregate",
         "observation": 53.032410355986656,
-        "pred": 49.928022774782534,
-        "ipred": 48.19994777429918,
+        "pred": 49.92788291016083,
+        "ipred": 48.19994716359865,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1952,8 +2057,8 @@
         "source_row": 26,
         "record_state": "aggregate",
         "observation": 46.57222896256171,
-        "pred": 36.8094804989718,
-        "ipred": 35.53545432638068,
+        "pred": 36.80937746867399,
+        "ipred": 35.53545395822301,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1970,8 +2075,8 @@
         "source_row": 27,
         "record_state": "aggregate",
         "observation": 52.76769949028189,
-        "pred": 53.047578773813896,
-        "ipred": 51.21153233732548,
+        "pred": 53.04742991298967,
+        "ipred": 51.21153144006467,
         "res": null,
         "ires": null,
         "wres": null,
@@ -1988,8 +2093,8 @@
         "source_row": 28,
         "record_state": "aggregate",
         "observation": 80.50854182102252,
-        "pred": 88.68130523343261,
-        "ipred": 85.61193422981135,
+        "pred": 88.68105591024272,
+        "ipred": 85.61193227816132,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2006,8 +2111,8 @@
         "source_row": 29,
         "record_state": "aggregate",
         "observation": 123.37760622437747,
-        "pred": 99.40140703723426,
-        "ipred": 124.70451692678715,
+        "pred": 99.40112747433129,
+        "ipred": 124.70451462344208,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2024,8 +2129,8 @@
         "source_row": 30,
         "record_state": "aggregate",
         "observation": 125.48531403315252,
-        "pred": 99.40140703723426,
-        "ipred": 124.70451692678715,
+        "pred": 99.40112747433129,
+        "ipred": 124.70451462344208,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2042,8 +2147,8 @@
         "source_row": 31,
         "record_state": "aggregate",
         "observation": 126.19667569719346,
-        "pred": 99.40140703723426,
-        "ipred": 124.70451692678715,
+        "pred": 99.40112747433129,
+        "ipred": 124.70451462344208,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2060,8 +2165,8 @@
         "source_row": 32,
         "record_state": "aggregate",
         "observation": 121.95791456228932,
-        "pred": 99.40140703723426,
-        "ipred": 124.70451692678715,
+        "pred": 99.40112747433129,
+        "ipred": 124.70451462344208,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2078,8 +2183,8 @@
         "source_row": 33,
         "record_state": "aggregate",
         "observation": 127.44601205626711,
-        "pred": 99.40140703723426,
-        "ipred": 124.70451692678715,
+        "pred": 99.40112747433129,
+        "ipred": 124.70451462344208,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2096,8 +2201,8 @@
         "source_row": 35,
         "record_state": "aggregate",
         "observation": 97.46440122248677,
-        "pred": 99.40140703723426,
-        "ipred": 98.15253357991345,
+        "pred": 99.40112747433129,
+        "ipred": 98.15253520108465,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2114,8 +2219,8 @@
         "source_row": 36,
         "record_state": "aggregate",
         "observation": 90.49986356728479,
-        "pred": 92.51814899450646,
-        "ipred": 91.35575368105724,
+        "pred": 92.51788894735807,
+        "ipred": 91.35575534483297,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2132,8 +2237,8 @@
         "source_row": 37,
         "record_state": "aggregate",
         "observation": 92.20128686190657,
-        "pred": 92.74441549514296,
-        "ipred": 91.57917424697102,
+        "pred": 92.74415477033776,
+        "ipred": 91.57917587366593,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2150,8 +2255,8 @@
         "source_row": 38,
         "record_state": "aggregate",
         "observation": 94.98571446387197,
-        "pred": 96.30934731207039,
-        "ipred": 95.09931888990825,
+        "pred": 96.30907648153615,
+        "ipred": 95.09932049625795,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2168,8 +2273,8 @@
         "source_row": 39,
         "record_state": "aggregate",
         "observation": 98.73463538396447,
-        "pred": 98.98071927741518,
-        "ipred": 97.73713134101068,
+        "pred": 98.98044090097581,
+        "ipred": 97.73713295857365,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2186,8 +2291,8 @@
         "source_row": 47,
         "record_state": "aggregate",
         "observation": 108.72568170355301,
-        "pred": 99.40140703723426,
-        "ipred": 106.15434939429348,
+        "pred": 99.40112747433129,
+        "ipred": 106.15435027845386,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2204,8 +2309,8 @@
         "source_row": 48,
         "record_state": "aggregate",
         "observation": 65.549895968441,
-        "pred": 64.78401402126428,
-        "ipred": 69.1851829935743,
+        "pred": 64.78383234660663,
+        "ipred": 69.18518413375847,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2222,8 +2327,8 @@
         "source_row": 49,
         "record_state": "aggregate",
         "observation": 64.40550080582602,
-        "pred": 60.079864803746666,
-        "ipred": 64.1614501813486,
+        "pred": 60.07969629511995,
+        "ipred": 64.16145121110615,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2240,8 +2345,8 @@
         "source_row": 50,
         "record_state": "aggregate",
         "observation": 79.68629415539745,
-        "pred": 76.17049726184176,
-        "ipred": 81.34521813311646,
+        "pred": 76.17028325921976,
+        "ipred": 81.34521905004848,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2258,8 +2363,8 @@
         "source_row": 51,
         "record_state": "aggregate",
         "observation": 103.02788331670834,
-        "pred": 95.4368937263044,
-        "ipred": 101.92050293969396,
+        "pred": 95.43662534605649,
+        "ipred": 101.92050382340835,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2276,8 +2381,8 @@
         "source_row": 41,
         "record_state": "aggregate",
         "observation": 136.86913028624895,
-        "pred": 99.40140703723426,
-        "ipred": 134.59977505339108,
+        "pred": 99.40112747433129,
+        "ipred": 134.5997769096552,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2294,8 +2399,8 @@
         "source_row": 42,
         "record_state": "aggregate",
         "observation": 109.01291285330743,
-        "pred": 82.4830695582303,
-        "ipred": 111.69059299998784,
+        "pred": 82.48283791671531,
+        "ipred": 111.69059499958732,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2312,8 +2417,8 @@
         "source_row": 43,
         "record_state": "aggregate",
         "observation": 108.5834609536068,
-        "pred": 82.14209454739823,
-        "ipred": 111.22887453812397,
+        "pred": 82.14186379344436,
+        "ipred": 111.22887643464452,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2330,8 +2435,8 @@
         "source_row": 44,
         "record_state": "aggregate",
         "observation": 125.62511884697763,
-        "pred": 90.79345440313173,
-        "ipred": 122.94371154659284,
+        "pred": 90.79319914536708,
+        "ipred": 122.94371337153363,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2348,8 +2453,8 @@
         "source_row": 45,
         "record_state": "aggregate",
         "observation": 133.59740985445768,
-        "pred": 98.15748360340152,
-        "ipred": 132.91537430779044,
+        "pred": 98.15720754888898,
+        "ipred": 132.91537615423084,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2366,8 +2471,8 @@
         "source_row": 53,
         "record_state": "aggregate",
         "observation": 107.6602340119565,
-        "pred": 99.40140703723426,
-        "ipred": 107.54808375575638,
+        "pred": 99.40112747433129,
+        "ipred": 107.54808146397708,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2384,8 +2489,8 @@
         "source_row": 54,
         "record_state": "aggregate",
         "observation": 51.185843884638075,
-        "pred": 49.928022774782534,
-        "ipred": 54.019987910408815,
+        "pred": 49.92788291016083,
+        "ipred": 54.01998736101737,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2402,8 +2507,8 @@
         "source_row": 55,
         "record_state": "aggregate",
         "observation": 36.175114774607295,
-        "pred": 36.8094804989718,
-        "ipred": 39.82628408852491,
+        "pred": 36.80937746867399,
+        "ipred": 39.82628377547782,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2420,8 +2525,8 @@
         "source_row": 56,
         "record_state": "aggregate",
         "observation": 56.995445741381644,
-        "pred": 53.047578773813896,
-        "ipred": 57.395214839373445,
+        "pred": 53.04742991298967,
+        "ipred": 57.395213977255914,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2438,8 +2543,8 @@
         "source_row": 57,
         "record_state": "aggregate",
         "observation": 99.42618612011928,
-        "pred": 88.68130523343261,
-        "ipred": 95.94939134826261,
+        "pred": 88.68105591024272,
+        "ipred": 95.94938939192686,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2456,8 +2561,8 @@
         "source_row": 58,
         "record_state": "aggregate",
         "observation": 85.46705684556149,
-        "pred": 99.40140703723426,
-        "ipred": 85.0714072976993,
+        "pred": 99.40112747433129,
+        "ipred": 85.07140621406597,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2474,8 +2579,8 @@
         "source_row": 59,
         "record_state": "aggregate",
         "observation": 85.51403549806237,
-        "pred": 99.40140703723426,
-        "ipred": 85.0714072976993,
+        "pred": 99.40112747433129,
+        "ipred": 85.07140621406597,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2492,8 +2597,8 @@
         "source_row": 60,
         "record_state": "aggregate",
         "observation": 84.28578885546976,
-        "pred": 99.40140703723426,
-        "ipred": 85.0714072976993,
+        "pred": 99.40112747433129,
+        "ipred": 85.07140621406597,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2510,8 +2615,8 @@
         "source_row": 61,
         "record_state": "aggregate",
         "observation": 85.08357303777399,
-        "pred": 99.40140703723426,
-        "ipred": 85.0714072976993,
+        "pred": 99.40112747433129,
+        "ipred": 85.07140621406597,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2528,8 +2633,8 @@
         "source_row": 62,
         "record_state": "aggregate",
         "observation": 84.70675213241493,
-        "pred": 99.40140703723426,
-        "ipred": 85.0714072976993,
+        "pred": 99.40112747433129,
+        "ipred": 85.07140621406597,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2546,8 +2651,8 @@
         "source_row": 64,
         "record_state": "aggregate",
         "observation": 120.831530512661,
-        "pred": 99.40140703723426,
-        "ipred": 118.95065414871837,
+        "pred": 99.40112747433129,
+        "ipred": 118.95065511746678,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2564,8 +2669,8 @@
         "source_row": 65,
         "record_state": "aggregate",
         "observation": 111.13656440417422,
-        "pred": 92.51814899450646,
-        "ipred": 110.71366437419604,
+        "pred": 92.51788894735807,
+        "ipred": 110.71366546354363,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2582,8 +2687,8 @@
         "source_row": 66,
         "record_state": "aggregate",
         "observation": 112.61501961288113,
-        "pred": 92.74441549514296,
-        "ipred": 110.98442684948101,
+        "pred": 92.74415477033776,
+        "ipred": 110.98442789162365,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2600,8 +2705,8 @@
         "source_row": 67,
         "record_state": "aggregate",
         "observation": 114.86064266383694,
-        "pred": 96.30934731207039,
-        "ipred": 115.25047574950219,
+        "pred": 96.30907648153615,
+        "ipred": 115.25047673126957,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2618,8 +2723,8 @@
         "source_row": 68,
         "record_state": "aggregate",
         "observation": 115.6768344444322,
-        "pred": 98.98071927741518,
-        "ipred": 118.44722987497494,
+        "pred": 98.98044090097581,
+        "ipred": 118.44723084356565,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2636,8 +2741,8 @@
         "source_row": 76,
         "record_state": "aggregate",
         "observation": 99.36497651231397,
-        "pred": 99.40140703723426,
-        "ipred": 99.11018901067044,
+        "pred": 99.40112747433129,
+        "ipred": 99.11018886566106,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2654,8 +2759,8 @@
         "source_row": 77,
         "record_state": "aggregate",
         "observation": 63.86855197764659,
-        "pred": 64.78401402126428,
-        "ipred": 64.59421212636313,
+        "pred": 64.78383234660663,
+        "ipred": 64.5942125583742,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2672,8 +2777,8 @@
         "source_row": 78,
         "record_state": "aggregate",
         "observation": 59.84957823189339,
-        "pred": 60.079864803746666,
-        "ipred": 59.90384275995549,
+        "pred": 60.07969629511995,
+        "ipred": 59.903843134795245,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2690,8 +2795,8 @@
         "source_row": 79,
         "record_state": "aggregate",
         "observation": 75.72522782109439,
-        "pred": 76.17049726184176,
-        "ipred": 75.9473350842417,
+        "pred": 76.17028325921976,
+        "ipred": 75.94733519664261,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2708,8 +2813,8 @@
         "source_row": 80,
         "record_state": "aggregate",
         "observation": 95.58647515815709,
-        "pred": 95.4368937263044,
-        "ipred": 95.15729093840788,
+        "pred": 95.43662534605649,
+        "ipred": 95.15729083168935,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2726,8 +2831,8 @@
         "source_row": 70,
         "record_state": "aggregate",
         "observation": 100.77490295166128,
-        "pred": 99.40140703723426,
-        "ipred": 98.36886066512214,
+        "pred": 99.40112747433129,
+        "ipred": 98.368862030235,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2744,8 +2849,8 @@
         "source_row": 71,
         "record_state": "aggregate",
         "observation": 81.19095569367875,
-        "pred": 82.4830695582303,
-        "ipred": 81.62626108061978,
+        "pred": 82.48283791671531,
+        "ipred": 81.62626254903378,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2762,8 +2867,8 @@
         "source_row": 72,
         "record_state": "aggregate",
         "observation": 81.46361211926059,
-        "pred": 82.14209454739823,
-        "ipred": 81.28882576388838,
+        "pred": 82.14186379344436,
+        "ipred": 81.28882715694243,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2780,8 +2885,8 @@
         "source_row": 73,
         "record_state": "aggregate",
         "observation": 88.49693364743563,
-        "pred": 90.79345440313173,
-        "ipred": 89.8503197801403,
+        "pred": 90.79319914536708,
+        "ipred": 89.85032112162398,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2798,8 +2903,8 @@
         "source_row": 74,
         "record_state": "aggregate",
         "observation": 96.14813795642213,
-        "pred": 98.15748360340152,
-        "ipred": 97.13785873999649,
+        "pred": 98.15720754888898,
+        "ipred": 97.13786009782356,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2816,8 +2921,8 @@
         "source_row": 82,
         "record_state": "aggregate",
         "observation": 115.89875646543837,
-        "pred": 99.40140703723426,
-        "ipred": 116.88383253401177,
+        "pred": 99.40112747433129,
+        "ipred": 116.88382839315344,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2834,8 +2939,8 @@
         "source_row": 83,
         "record_state": "aggregate",
         "observation": 55.00363012021604,
-        "pred": 49.928022774782534,
-        "ipred": 58.709211728418374,
+        "pred": 49.92788291016083,
+        "ipred": 58.70921030249348,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2852,8 +2957,8 @@
         "source_row": 84,
         "record_state": "aggregate",
         "observation": 49.67954263198701,
-        "pred": 36.8094804989718,
-        "ipred": 43.28341851733483,
+        "pred": 36.80937746867399,
+        "ipred": 43.28341756604713,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2870,8 +2975,8 @@
         "source_row": 85,
         "record_state": "aggregate",
         "observation": 62.44070521062957,
-        "pred": 53.047578773813896,
-        "ipred": 62.37742640327264,
+        "pred": 53.04742991298967,
+        "ipred": 62.377424585686875,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2888,8 +2993,8 @@
         "source_row": 86,
         "record_state": "aggregate",
         "observation": 105.57989134669756,
-        "pred": 88.68130523343261,
-        "ipred": 104.2783115885231,
+        "pred": 88.68105591024272,
+        "ipred": 104.27830799984822,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2906,8 +3011,8 @@
         "source_row": 87,
         "record_state": "aggregate",
         "observation": 86.05240656772735,
-        "pred": 99.40140703723426,
-        "ipred": 87.1982536729563,
+        "pred": 99.40112747433129,
+        "ipred": 87.19825087778138,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2924,8 +3029,8 @@
         "source_row": 88,
         "record_state": "aggregate",
         "observation": 86.16316311776798,
-        "pred": 99.40140703723426,
-        "ipred": 87.1982536729563,
+        "pred": 99.40112747433129,
+        "ipred": 87.19825087778138,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2942,8 +3047,8 @@
         "source_row": 89,
         "record_state": "aggregate",
         "observation": 87.10372205145589,
-        "pred": 99.40140703723426,
-        "ipred": 87.1982536729563,
+        "pred": 99.40112747433129,
+        "ipred": 87.19825087778138,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2960,8 +3065,8 @@
         "source_row": 90,
         "record_state": "aggregate",
         "observation": 87.50602105606656,
-        "pred": 99.40140703723426,
-        "ipred": 87.1982536729563,
+        "pred": 99.40112747433129,
+        "ipred": 87.19825087778138,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2978,8 +3083,8 @@
         "source_row": 91,
         "record_state": "aggregate",
         "observation": 88.50964157360478,
-        "pred": 99.40140703723426,
-        "ipred": 87.1982536729563,
+        "pred": 99.40112747433129,
+        "ipred": 87.19825087778138,
         "res": null,
         "ires": null,
         "wres": null,
@@ -2996,8 +3101,8 @@
         "source_row": 93,
         "record_state": "aggregate",
         "observation": 108.09714402989758,
-        "pred": 99.40140703723426,
-        "ipred": 105.78921589495219,
+        "pred": 99.40112747433129,
+        "ipred": 105.78921744082281,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3014,8 +3119,8 @@
         "source_row": 94,
         "record_state": "aggregate",
         "observation": 96.97359915199033,
-        "pred": 92.51814899450646,
-        "ipred": 98.46361776583225,
+        "pred": 92.51788894735807,
+        "ipred": 98.46361937157448,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3032,8 +3137,8 @@
         "source_row": 95,
         "record_state": "aggregate",
         "observation": 98.26334666690934,
-        "pred": 92.74441549514296,
-        "ipred": 98.70442139967243,
+        "pred": 92.74415477033776,
+        "ipred": 98.70442296498875,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3050,8 +3155,8 @@
         "source_row": 96,
         "record_state": "aggregate",
         "observation": 102.92495127408827,
-        "pred": 96.30934731207039,
-        "ipred": 102.49844818702613,
+        "pred": 96.30907648153615,
+        "ipred": 102.49844972318877,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3068,8 +3173,8 @@
         "source_row": 97,
         "record_state": "aggregate",
         "observation": 104.54996798458603,
-        "pred": 98.98071927741518,
-        "ipred": 105.3414936043315,
+        "pred": 98.98044090097581,
+        "ipred": 105.34149514716569,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3086,8 +3191,8 @@
         "source_row": 105,
         "record_state": "aggregate",
         "observation": 87.17496068691324,
-        "pred": 99.40140703723426,
-        "ipred": 86.93180730806324,
+        "pred": 99.40112747433129,
+        "ipred": 86.93180455100357,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3104,8 +3209,8 @@
         "source_row": 106,
         "record_state": "aggregate",
         "observation": 55.69443666671819,
-        "pred": 64.78401402126428,
-        "ipred": 56.65705675143731,
+        "pred": 64.78383234660663,
+        "ipred": 56.65705541637175,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3122,8 +3227,8 @@
         "source_row": 107,
         "record_state": "aggregate",
         "observation": 45.98127106545566,
-        "pred": 60.079864803746666,
-        "ipred": 52.5430268026467,
+        "pred": 60.07969629511995,
+        "ipred": 52.543025541891936,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3140,8 +3245,8 @@
         "source_row": 108,
         "record_state": "aggregate",
         "observation": 68.04454735280697,
-        "pred": 76.17049726184176,
-        "ipred": 66.61513982931591,
+        "pred": 76.17028325921976,
+        "ipred": 66.61513791265882,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3158,8 +3263,8 @@
         "source_row": 109,
         "record_state": "aggregate",
         "observation": 86.02381399366224,
-        "pred": 95.4368937263044,
-        "ipred": 83.46463025581457,
+        "pred": 95.43662534605649,
+        "ipred": 83.46462763723001,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3176,8 +3281,8 @@
         "source_row": 99,
         "record_state": "aggregate",
         "observation": 94.78116881033806,
-        "pred": 99.40140703723426,
-        "ipred": 92.42623688986697,
+        "pred": 99.40112747433129,
+        "ipred": 92.42623739232575,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3194,8 +3299,8 @@
         "source_row": 100,
         "record_state": "aggregate",
         "observation": 78.13641684891215,
-        "pred": 82.4830695582303,
-        "ipred": 76.69508512590829,
+        "pred": 82.48283791671531,
+        "ipred": 76.69508585821649,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3212,8 +3317,8 @@
         "source_row": 101,
         "record_state": "aggregate",
         "observation": 74.05265349803517,
-        "pred": 82.14209454739823,
-        "ipred": 76.37803483798179,
+        "pred": 82.14186379344436,
+        "ipred": 76.37803550215975,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3230,8 +3335,8 @@
         "source_row": 102,
         "record_state": "aggregate",
         "observation": 85.5598906344665,
-        "pred": 90.79345440313173,
-        "ipred": 84.42231499364907,
+        "pred": 90.79319914536708,
+        "ipred": 84.4223155414689,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3248,8 +3353,8 @@
         "source_row": 103,
         "record_state": "aggregate",
         "observation": 88.32251277655163,
-        "pred": 98.15748360340152,
-        "ipred": 91.26960180420332,
+        "pred": 98.15720754888898,
+        "ipred": 91.2696023095798,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3266,8 +3371,8 @@
         "source_row": 111,
         "record_state": "aggregate",
         "observation": 82.97584010791473,
-        "pred": 99.40140703723426,
-        "ipred": 83.18251073200699,
+        "pred": 99.40112747433129,
+        "ipred": 83.18250913520376,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3284,8 +3389,8 @@
         "source_row": 112,
         "record_state": "aggregate",
         "observation": 40.89895142716911,
-        "pred": 49.928022774782534,
-        "ipred": 41.78148106614862,
+        "pred": 49.92788291016083,
+        "ipred": 41.781480729508594,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3302,8 +3407,8 @@
         "source_row": 113,
         "record_state": "aggregate",
         "observation": 30.941016051519032,
-        "pred": 36.8094804989718,
-        "ipred": 30.803434027145176,
+        "pred": 36.80937746867399,
+        "ipred": 30.803433850106604,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3320,8 +3425,8 @@
         "source_row": 114,
         "record_state": "aggregate",
         "observation": 43.62523894963755,
-        "pred": 53.047578773813896,
-        "ipred": 44.39203292020657,
+        "pred": 53.04742991298967,
+        "ipred": 44.39203234720391,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3338,8 +3443,8 @@
         "source_row": 115,
         "record_state": "aggregate",
         "observation": 74.9483816801455,
-        "pred": 88.68130523343261,
-        "ipred": 74.21156183808807,
+        "pred": 88.68105591024272,
+        "ipred": 74.21156051696603,
         "res": null,
         "ires": null,
         "wres": null,
@@ -3356,21 +3461,22 @@
       "npde_replicates": null,
       "npde_seed": null,
       "shrinkage_definition": "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)",
-      "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
+      "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})",
+      "residual_definitions": "wres/iwres = (y - E[Y]) / sqrt(Var[Y]) with Var[Y] the exact variance of the endpoint's law (enumerated for discrete laws, integrated for continuous ones), not the inverse Fisher weight; dev_res = sign(y - IPRED) sqrt(2 [ell(y | y) - ell(y | IPRED)]) with ell(y | y) the log-likelihood of the member of the family whose mean is y (the point mass at y on the edge of a discrete support) and every residual parameter held at its fitted value; geodesic_residual = sign(y - IPRED) sqrt(2 KL(p_y || p_IPRED)) with p_y that same mean-matched member; for a Gaussian error kind both equal (y - IPRED) / sd (a log-normal one on the log scale); discrete endpoints: pit = [F(y-), F(y)] given the EBEs, rpit = u ~ U(F(y-), F(y)) (keyed by subject and source row), rpit_normal = Phi^{-1}(u); npde on a discrete endpoint uses randomized ranks (u ~ U over the ties) on the raw simulated values, with no cross-record Gaussian decorrelation"
     },
     "variability": [
       {
         "parameter_id": "R0",
         "eta_id": "ETA_R0",
         "domain": "positive",
-        "typical_value": 99.40140703723426,
-        "omega": 0.1417845571820691,
-        "intrinsic_riemannian_dispersion": 0.1417845571820691,
-        "conventional_integration_cv_percent": 14.250011930645986,
-        "conventional_delta_cv_percent": 14.178455718206909,
-        "natural_mean": 100.40557154501509,
-        "natural_variance": 204.71331036451375,
-        "natural_standard_deviation": 14.307805924197943,
+        "typical_value": 99.40112747433129,
+        "omega": 0.14178456434164996,
+        "intrinsic_riemannian_dispersion": 0.14178456434164996,
+        "conventional_integration_cv_percent": 14.250012657474153,
+        "conventional_delta_cv_percent": 14.178456434164996,
+        "natural_mean": 100.40528925985859,
+        "natural_variance": 204.71218016688545,
+        "natural_standard_deviation": 14.307766428303387,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -3384,7 +3490,7 @@
   "population_evaluation": {
     "objective_name": "LaplaceContinuous",
     "status": "converged",
-    "objective": 280.68418672454385,
+    "objective": 280.6841832416748,
     "total_subjects": 20,
     "evaluated_subjects": 20,
     "failed_subjects": 0,
@@ -3392,20 +3498,20 @@
       {
         "subject": "T01-D0",
         "eta": [
-          -0.26886297612510207
+          -0.2688601934813132
         ],
-        "conditional_nll": 10.266025636331296,
-        "laplace_nll": 13.578493640425163,
-        "hessian_log_determinant": 8.462813074597081,
+        "conditional_nll": 10.26598789452391,
+        "laplace_nll": 13.578455852970372,
+        "hessian_log_determinant": 8.462812983302268,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 2.0685675394815917e-11,
+        "gradient_norm": 2.0424689745875044e-11,
         "predictions": [
           {
             "subject": "T01-D0",
             "time": 0.0,
             "source_row": 0,
-            "prediction": 75.96732341333242,
+            "prediction": 75.96732114765194,
             "record_state": "aggregate",
             "observation": 76.51866341238753,
             "lloq": null,
@@ -3418,7 +3524,7 @@
             "subject": "T01-D0",
             "time": 3.0,
             "source_row": 1,
-            "prediction": 75.96732341333242,
+            "prediction": 75.96732114765194,
             "record_state": "aggregate",
             "observation": 76.89754019293258,
             "lloq": null,
@@ -3431,7 +3537,7 @@
             "subject": "T01-D0",
             "time": 7.0,
             "source_row": 2,
-            "prediction": 75.96732341333242,
+            "prediction": 75.96732114765194,
             "record_state": "aggregate",
             "observation": 74.38848842662074,
             "lloq": null,
@@ -3444,7 +3550,7 @@
             "subject": "T01-D0",
             "time": 14.0,
             "source_row": 3,
-            "prediction": 75.96732341333242,
+            "prediction": 75.96732114765194,
             "record_state": "aggregate",
             "observation": 75.82489323448684,
             "lloq": null,
@@ -3457,7 +3563,7 @@
             "subject": "T01-D0",
             "time": 28.0,
             "source_row": 4,
-            "prediction": 75.96732341333242,
+            "prediction": 75.96732114765194,
             "record_state": "aggregate",
             "observation": 75.11974361205223,
             "lloq": null,
@@ -3471,20 +3577,20 @@
       {
         "subject": "T01-D10",
         "eta": [
-          -0.07154288481963778
+          -0.07154008174701836
         ],
-        "conditional_nll": 10.040982758842864,
-        "laplace_nll": 13.255857060859512,
-        "hessian_log_determinant": 8.26762567044264,
+        "conditional_nll": 10.040972275775301,
+        "laplace_nll": 13.255846522531103,
+        "hessian_log_determinant": 8.267625559920948,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 6.143219266618871e-11,
+        "gradient_norm": 1.668882888183694e-11,
         "predictions": [
           {
             "subject": "T01-D10",
             "time": 0.0,
             "source_row": 6,
-            "prediction": 92.53837136289609,
+            "prediction": 92.53837049344459,
             "record_state": "aggregate",
             "observation": 91.18012536514954,
             "lloq": null,
@@ -3497,7 +3603,7 @@
             "subject": "T01-D10",
             "time": 3.0,
             "source_row": 7,
-            "prediction": 86.1303588904658,
+            "prediction": 86.13035527503024,
             "record_state": "aggregate",
             "observation": 85.88556859055585,
             "lloq": null,
@@ -3510,7 +3616,7 @@
             "subject": "T01-D10",
             "time": 7.0,
             "source_row": 8,
-            "prediction": 86.3410030288387,
+            "prediction": 86.34099662087198,
             "record_state": "aggregate",
             "observation": 84.39549830578993,
             "lloq": null,
@@ -3523,7 +3629,7 @@
             "subject": "T01-D10",
             "time": 14.0,
             "source_row": 9,
-            "prediction": 89.65979941094925,
+            "prediction": 89.65979463996854,
             "record_state": "aggregate",
             "observation": 91.25883516711902,
             "lloq": null,
@@ -3536,7 +3642,7 @@
             "subject": "T01-D10",
             "time": 28.0,
             "source_row": 10,
-            "prediction": 92.14672940519186,
+            "prediction": 92.14672858680827,
             "record_state": "aggregate",
             "observation": 93.60488396837836,
             "lloq": null,
@@ -3550,20 +3656,20 @@
       {
         "subject": "T01-D100",
         "eta": [
-          -0.05780816724915962
+          -0.057805372158948716
         ],
-        "conditional_nll": 9.296834758773903,
-        "laplace_nll": 12.437541200764826,
-        "hessian_log_determinant": 8.119289950391192,
+        "conditional_nll": 9.296827748089363,
+        "laplace_nll": 12.437534125886382,
+        "hessian_log_determinant": 8.11928982200338,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 2.4276580745663523e-11,
+        "gradient_norm": 1.4413328636417802e-11,
         "predictions": [
           {
             "subject": "T01-D100",
             "time": 0.0,
             "source_row": 18,
-            "prediction": 93.81812818930518,
+            "prediction": 93.81812655893499,
             "record_state": "aggregate",
             "observation": 93.67884934330735,
             "lloq": null,
@@ -3576,7 +3682,7 @@
             "subject": "T01-D100",
             "time": 3.0,
             "source_row": 19,
-            "prediction": 61.145160999178486,
+            "prediction": 61.14515630332738,
             "record_state": "aggregate",
             "observation": 61.52382546887499,
             "lloq": null,
@@ -3589,7 +3695,7 @@
             "subject": "T01-D100",
             "time": 7.0,
             "source_row": 20,
-            "prediction": 56.70523830129879,
+            "prediction": 56.70523259115127,
             "record_state": "aggregate",
             "observation": 57.994668259803404,
             "lloq": null,
@@ -3602,7 +3708,7 @@
             "subject": "T01-D100",
             "time": 14.0,
             "source_row": 21,
-            "prediction": 71.89207549796706,
+            "prediction": 71.89207042516249,
             "record_state": "aggregate",
             "observation": 72.15310076295044,
             "lloq": null,
@@ -3615,7 +3721,7 @@
             "subject": "T01-D100",
             "time": 28.0,
             "source_row": 22,
-            "prediction": 90.07629775327318,
+            "prediction": 90.076296601083,
             "record_state": "aggregate",
             "observation": 88.6638552052814,
             "lloq": null,
@@ -3629,20 +3735,20 @@
       {
         "subject": "T01-D30",
         "eta": [
-          0.05807962140004748
+          0.0580824537331233
         ],
-        "conditional_nll": 7.04122691808382,
-        "laplace_nll": 10.900434645386726,
-        "hessian_log_determinant": 9.556292521015157,
+        "conditional_nll": 7.041232835912325,
+        "laplace_nll": 10.900440547337164,
+        "hessian_log_determinant": 9.556292489259022,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 1.8458568007417853e-11,
+        "gradient_norm": 6.369638858009041e-11,
         "predictions": [
           {
             "subject": "T01-D30",
             "time": 0.0,
             "source_row": 12,
-            "prediction": 105.3455490582503,
+            "prediction": 105.34555115092681,
             "record_state": "aggregate",
             "observation": 106.52781266301479,
             "lloq": null,
@@ -3655,7 +3761,7 @@
             "subject": "T01-D30",
             "time": 3.0,
             "source_row": 13,
-            "prediction": 87.41550542409888,
+            "prediction": 87.41550349149281,
             "record_state": "aggregate",
             "observation": 87.19679814691914,
             "lloq": null,
@@ -3668,7 +3774,7 @@
             "subject": "T01-D30",
             "time": 7.0,
             "source_row": 14,
-            "prediction": 87.05414033548274,
+            "prediction": 87.05413575711728,
             "record_state": "aggregate",
             "observation": 86.98172506886682,
             "lloq": null,
@@ -3681,7 +3787,7 @@
             "subject": "T01-D30",
             "time": 14.0,
             "source_row": 15,
-            "prediction": 96.22284667280137,
+            "prediction": 96.22284312897597,
             "record_state": "aggregate",
             "observation": 95.09834386642011,
             "lloq": null,
@@ -3694,7 +3800,7 @@
             "subject": "T01-D30",
             "time": 28.0,
             "source_row": 16,
-            "prediction": 104.02723971765474,
+            "prediction": 104.02724195297625,
             "record_state": "aggregate",
             "observation": 104.20599382301728,
             "lloq": null,
@@ -3708,20 +3814,20 @@
       {
         "subject": "T01-D300",
         "eta": [
-          -0.03522441759136598
+          -0.03522162893244642
         ],
-        "conditional_nll": 27.19285131921681,
-        "laplace_nll": 30.532579578144496,
-        "hessian_log_determinant": 8.51733358426472,
+        "conditional_nll": 27.192862054494828,
+        "laplace_nll": 30.532590267202167,
+        "hessian_log_determinant": 8.517333491824026,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 1.4264811554198786e-11,
+        "gradient_norm": 2.0067429943062765e-11,
         "predictions": [
           {
             "subject": "T01-D300",
             "time": 0.0,
             "source_row": 24,
-            "prediction": 95.96099926582116,
+            "prediction": 95.96099698105905,
             "record_state": "aggregate",
             "observation": 93.08528295660363,
             "lloq": null,
@@ -3734,7 +3840,7 @@
             "subject": "T01-D300",
             "time": 3.0,
             "source_row": 25,
-            "prediction": 48.199950377661246,
+            "prediction": 48.1999467323254,
             "record_state": "aggregate",
             "observation": 53.032410355986656,
             "lloq": null,
@@ -3747,7 +3853,7 @@
             "subject": "T01-D300",
             "time": 7.0,
             "source_row": 26,
-            "prediction": 35.53545799892618,
+            "prediction": 35.5354534171309,
             "record_state": "aggregate",
             "observation": 46.57222896256171,
             "lloq": null,
@@ -3760,7 +3866,7 @@
             "subject": "T01-D300",
             "time": 14.0,
             "source_row": 27,
-            "prediction": 51.21153533765457,
+            "prediction": 51.21153117316591,
             "record_state": "aggregate",
             "observation": 52.76769949028189,
             "lloq": null,
@@ -3773,7 +3879,7 @@
             "subject": "T01-D300",
             "time": 28.0,
             "source_row": 28,
-            "prediction": 85.61193249571241,
+            "prediction": 85.61193320774139,
             "record_state": "aggregate",
             "observation": 80.50854182102252,
             "lloq": null,
@@ -3787,20 +3893,20 @@
       {
         "subject": "T02-D0",
         "eta": [
-          0.226780805511399
+          0.22678359950917434
         ],
-        "conditional_nll": 11.639102301145284,
-        "laplace_nll": 15.182422234449847,
-        "hessian_log_determinant": 8.924516933018474,
+        "conditional_nll": 11.639133953100304,
+        "laplace_nll": 15.182453857582432,
+        "hessian_log_determinant": 8.924516875373602,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 3.3574920621504134e-11,
+        "gradient_norm": 3.476519611015796e-11,
         "predictions": [
           {
             "subject": "T02-D0",
             "time": 0.0,
             "source_row": 29,
-            "prediction": 124.70451692678715,
+            "prediction": 124.70451462344208,
             "record_state": "aggregate",
             "observation": 123.37760622437747,
             "lloq": null,
@@ -3813,7 +3919,7 @@
             "subject": "T02-D0",
             "time": 3.0,
             "source_row": 30,
-            "prediction": 124.70451692678715,
+            "prediction": 124.70451462344208,
             "record_state": "aggregate",
             "observation": 125.48531403315252,
             "lloq": null,
@@ -3826,7 +3932,7 @@
             "subject": "T02-D0",
             "time": 7.0,
             "source_row": 31,
-            "prediction": 124.70451692678715,
+            "prediction": 124.70451462344208,
             "record_state": "aggregate",
             "observation": 126.19667569719346,
             "lloq": null,
@@ -3839,7 +3945,7 @@
             "subject": "T02-D0",
             "time": 14.0,
             "source_row": 32,
-            "prediction": 124.70451692678715,
+            "prediction": 124.70451462344208,
             "record_state": "aggregate",
             "observation": 121.95791456228932,
             "lloq": null,
@@ -3852,7 +3958,7 @@
             "subject": "T02-D0",
             "time": 28.0,
             "source_row": 33,
-            "prediction": 124.70451692678715,
+            "prediction": 124.70451462344208,
             "record_state": "aggregate",
             "observation": 127.44601205626711,
             "lloq": null,
@@ -3866,20 +3972,20 @@
       {
         "subject": "T02-D10",
         "eta": [
-          -0.01264353513116299
+          -0.012640706146110207
         ],
-        "conditional_nll": 6.939100057529565,
-        "laplace_nll": 10.782779649870358,
-        "hessian_log_determinant": 9.52523625109093,
+        "conditional_nll": 6.9390985316847615,
+        "laplace_nll": 10.782778107473222,
+        "hessian_log_determinant": 9.525236217986265,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 3.820430638512562e-10,
+        "gradient_norm": 6.600732116759669e-11,
         "predictions": [
           {
             "subject": "T02-D10",
             "time": 0.0,
             "source_row": 35,
-            "prediction": 98.15253357991345,
+            "prediction": 98.15253520108465,
             "record_state": "aggregate",
             "observation": 97.46440122248677,
             "lloq": null,
@@ -3892,7 +3998,7 @@
             "subject": "T02-D10",
             "time": 3.0,
             "source_row": 36,
-            "prediction": 91.35575673893075,
+            "prediction": 91.35575527095085,
             "record_state": "aggregate",
             "observation": 90.49986356728479,
             "lloq": null,
@@ -3905,7 +4011,7 @@
             "subject": "T02-D10",
             "time": 7.0,
             "source_row": 37,
-            "prediction": 91.57918033672541,
+            "prediction": 91.57917591268512,
             "record_state": "aggregate",
             "observation": 92.20128686190657,
             "lloq": null,
@@ -3918,7 +4024,7 @@
             "subject": "T02-D10",
             "time": 14.0,
             "source_row": 38,
-            "prediction": 95.09932304663344,
+            "prediction": 95.09932044999994,
             "record_state": "aggregate",
             "observation": 94.98571446387197,
             "lloq": null,
@@ -3931,7 +4037,7 @@
             "subject": "T02-D10",
             "time": 28.0,
             "source_row": 39,
-            "prediction": 97.73713130041855,
+            "prediction": 97.7371329649922,
             "record_state": "aggregate",
             "observation": 98.73463538396447,
             "lloq": null,
@@ -3945,20 +4051,20 @@
       {
         "subject": "T02-D100",
         "eta": [
-          0.06572789248284668
+          0.06573071328005198
         ],
-        "conditional_nll": 10.076879755146155,
-        "laplace_nll": 13.659933635545656,
-        "hessian_log_determinant": 9.003984827208345,
+        "conditional_nll": 10.076884348438822,
+        "laplace_nll": 13.65993820235291,
+        "hessian_log_determinant": 9.003984774237518,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 3.4512392943497616e-11,
+        "gradient_norm": 3.674353450315571e-11,
         "predictions": [
           {
             "subject": "T02-D100",
             "time": 0.0,
             "source_row": 47,
-            "prediction": 106.15434939429348,
+            "prediction": 106.15435027845386,
             "record_state": "aggregate",
             "observation": 108.72568170355301,
             "lloq": null,
@@ -3971,7 +4077,7 @@
             "subject": "T02-D100",
             "time": 3.0,
             "source_row": 48,
-            "prediction": 69.1851874444578,
+            "prediction": 69.18518390969118,
             "record_state": "aggregate",
             "observation": 65.549895968441,
             "lloq": null,
@@ -3984,7 +4090,7 @@
             "subject": "T02-D100",
             "time": 7.0,
             "source_row": 49,
-            "prediction": 64.16145573663248,
+            "prediction": 64.16145092629489,
             "record_state": "aggregate",
             "observation": 64.40550080582602,
             "lloq": null,
@@ -3997,7 +4103,7 @@
             "subject": "T02-D100",
             "time": 14.0,
             "source_row": 50,
-            "prediction": 81.34522238262747,
+            "prediction": 81.34521873420718,
             "record_state": "aggregate",
             "observation": 79.68629415539745,
             "lloq": null,
@@ -4010,7 +4116,7 @@
             "subject": "T02-D100",
             "time": 28.0,
             "source_row": 51,
-            "prediction": 101.92050266176072,
+            "prediction": 101.92050397810488,
             "record_state": "aggregate",
             "observation": 103.02788331670834,
             "lloq": null,
@@ -4024,20 +4130,20 @@
       {
         "subject": "T02-D30",
         "eta": [
-          0.3031394771197714
+          0.30314230337895876
         ],
-        "conditional_nll": 12.81340504376266,
-        "laplace_nll": 16.427603479966837,
-        "hessian_log_determinant": 9.066273938817703,
+        "conditional_nll": 12.813445531693832,
+        "laplace_nll": 16.427643942796877,
+        "hessian_log_determinant": 9.06627388861544,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 3.488054289846332e-11,
+        "gradient_norm": 3.650196814881579e-11,
         "predictions": [
           {
             "subject": "T02-D30",
             "time": 0.0,
             "source_row": 41,
-            "prediction": 134.59977505339108,
+            "prediction": 134.5997769096552,
             "record_state": "aggregate",
             "observation": 136.86913028624895,
             "lloq": null,
@@ -4050,7 +4156,7 @@
             "subject": "T02-D30",
             "time": 3.0,
             "source_row": 42,
-            "prediction": 111.69059795539897,
+            "prediction": 111.6905948053276,
             "record_state": "aggregate",
             "observation": 109.01291285330743,
             "lloq": null,
@@ -4063,7 +4169,7 @@
             "subject": "T02-D30",
             "time": 7.0,
             "source_row": 43,
-            "prediction": 111.228882580812,
+            "prediction": 111.22887605615648,
             "record_state": "aggregate",
             "observation": 108.5834609536068,
             "lloq": null,
@@ -4076,7 +4182,7 @@
             "subject": "T02-D30",
             "time": 14.0,
             "source_row": 44,
-            "prediction": 122.94371839079326,
+            "prediction": 122.94371311036427,
             "record_state": "aggregate",
             "observation": 125.62511884697763,
             "lloq": null,
@@ -4089,7 +4195,7 @@
             "subject": "T02-D30",
             "time": 28.0,
             "source_row": 45,
-            "prediction": 132.91537412440476,
+            "prediction": 132.91537617317593,
             "record_state": "aggregate",
             "observation": 133.59740985445768,
             "lloq": null,
@@ -4103,20 +4209,20 @@
       {
         "subject": "T02-D300",
         "eta": [
-          0.0787717694477406
+          0.0787745606065924
         ],
-        "conditional_nll": 10.988344905145489,
-        "laplace_nll": 14.294090017941048,
-        "hessian_log_determinant": 8.449367292000463,
+        "conditional_nll": 10.988350251362371,
+        "laplace_nll": 14.294095319438288,
+        "hessian_log_determinant": 8.449367202561177,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 4.4138914745417424e-11,
+        "gradient_norm": 2.1386256952129243e-11,
         "predictions": [
           {
             "subject": "T02-D300",
             "time": 0.0,
             "source_row": 53,
-            "prediction": 107.54808375575638,
+            "prediction": 107.54808146397708,
             "record_state": "aggregate",
             "observation": 107.6602340119565,
             "lloq": null,
@@ -4129,7 +4235,7 @@
             "subject": "T02-D300",
             "time": 3.0,
             "source_row": 54,
-            "prediction": 54.01999082847941,
+            "prediction": 54.01998687859609,
             "record_state": "aggregate",
             "observation": 51.185843884638075,
             "lloq": null,
@@ -4142,7 +4248,7 @@
             "subject": "T02-D300",
             "time": 7.0,
             "source_row": 55,
-            "prediction": 39.82628820457662,
+            "prediction": 39.82628316827226,
             "record_state": "aggregate",
             "observation": 36.175114774607295,
             "lloq": null,
@@ -4155,7 +4261,7 @@
             "subject": "T02-D300",
             "time": 14.0,
             "source_row": 56,
-            "prediction": 57.39521820205207,
+            "prediction": 57.39521368072805,
             "record_state": "aggregate",
             "observation": 56.995445741381644,
             "lloq": null,
@@ -4168,7 +4274,7 @@
             "subject": "T02-D300",
             "time": 28.0,
             "source_row": 57,
-            "prediction": 95.94938940750448,
+            "prediction": 95.94939044541586,
             "record_state": "aggregate",
             "observation": 99.42618612011928,
             "lloq": null,
@@ -4182,20 +4288,20 @@
       {
         "subject": "T03-D0",
         "eta": [
-          -0.1556752791955264
+          -0.15567247946525511
         ],
-        "conditional_nll": 7.310460183681213,
-        "laplace_nll": 11.046320402822452,
-        "hessian_log_determinant": 9.309597504691823,
+        "conditional_nll": 7.31043839833079,
+        "laplace_nll": 11.046298597292491,
+        "hessian_log_determinant": 9.309597464332747,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 4.986056012512563e-11,
+        "gradient_norm": 4.990283229200339e-11,
         "predictions": [
           {
             "subject": "T03-D0",
             "time": 0.0,
             "source_row": 58,
-            "prediction": 85.0714072976993,
+            "prediction": 85.07140621406597,
             "record_state": "aggregate",
             "observation": 85.46705684556149,
             "lloq": null,
@@ -4208,7 +4314,7 @@
             "subject": "T03-D0",
             "time": 3.0,
             "source_row": 59,
-            "prediction": 85.0714072976993,
+            "prediction": 85.07140621406597,
             "record_state": "aggregate",
             "observation": 85.51403549806237,
             "lloq": null,
@@ -4221,7 +4327,7 @@
             "subject": "T03-D0",
             "time": 7.0,
             "source_row": 60,
-            "prediction": 85.0714072976993,
+            "prediction": 85.07140621406597,
             "record_state": "aggregate",
             "observation": 84.28578885546976,
             "lloq": null,
@@ -4234,7 +4340,7 @@
             "subject": "T03-D0",
             "time": 14.0,
             "source_row": 61,
-            "prediction": 85.0714072976993,
+            "prediction": 85.07140621406597,
             "record_state": "aggregate",
             "observation": 85.08357303777399,
             "lloq": null,
@@ -4247,7 +4353,7 @@
             "subject": "T03-D0",
             "time": 28.0,
             "source_row": 62,
-            "prediction": 85.0714072976993,
+            "prediction": 85.07140621406597,
             "record_state": "aggregate",
             "observation": 84.70675213241493,
             "lloq": null,
@@ -4261,20 +4367,20 @@
       {
         "subject": "T03-D10",
         "eta": [
-          0.1795424672260432
+          0.17954528783836093
         ],
-        "conditional_nll": 10.602600005027798,
-        "laplace_nll": 14.148916208338578,
-        "hessian_log_determinant": 8.930509473030906,
+        "conditional_nll": 10.602626401261439,
+        "laplace_nll": 14.148942575472008,
+        "hessian_log_determinant": 8.930509414830484,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 7.979039651218045e-11,
+        "gradient_norm": 3.399155734812282e-11,
         "predictions": [
           {
             "subject": "T03-D10",
             "time": 0.0,
             "source_row": 64,
-            "prediction": 118.95065414871837,
+            "prediction": 118.95065511746678,
             "record_state": "aggregate",
             "observation": 120.831530512661,
             "lloq": null,
@@ -4287,7 +4393,7 @@
             "subject": "T03-D10",
             "time": 3.0,
             "source_row": 65,
-            "prediction": 110.7136680837142,
+            "prediction": 110.71366537613544,
             "record_state": "aggregate",
             "observation": 111.13656440417422,
             "lloq": null,
@@ -4300,7 +4406,7 @@
             "subject": "T03-D10",
             "time": 7.0,
             "source_row": 66,
-            "prediction": 110.9844342283837,
+            "prediction": 110.9844279363603,
             "record_state": "aggregate",
             "observation": 112.61501961288113,
             "lloq": null,
@@ -4313,7 +4419,7 @@
             "subject": "T03-D10",
             "time": 14.0,
             "source_row": 67,
-            "prediction": 115.25048078641099,
+            "prediction": 115.2504766730124,
             "record_state": "aggregate",
             "observation": 114.86064266383694,
             "lloq": null,
@@ -4326,7 +4432,7 @@
             "subject": "T03-D10",
             "time": 28.0,
             "source_row": 68,
-            "prediction": 118.44722982457041,
+            "prediction": 118.44723085013459,
             "record_state": "aggregate",
             "observation": 115.6768344444322,
             "lloq": null,
@@ -4340,20 +4446,20 @@
       {
         "subject": "T03-D100",
         "eta": [
-          -0.002934017369998126
+          -0.0029312063649130516
         ],
-        "conditional_nll": 8.179058053482395,
-        "laplace_nll": 11.547584855239732,
-        "hessian_log_determinant": 8.574930669924019,
+        "conditional_nll": 8.179057027837189,
+        "laplace_nll": 11.54758378871139,
+        "hessian_log_determinant": 8.574930588157748,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 2.4719337687884035e-11,
+        "gradient_norm": 2.348192827351637e-11,
         "predictions": [
           {
             "subject": "T03-D100",
             "time": 0.0,
             "source_row": 76,
-            "prediction": 99.11018901067044,
+            "prediction": 99.11018886566106,
             "record_state": "aggregate",
             "observation": 99.36497651231397,
             "lloq": null,
@@ -4366,7 +4472,7 @@
             "subject": "T03-D100",
             "time": 3.0,
             "source_row": 77,
-            "prediction": 64.59421628497323,
+            "prediction": 64.59421235225386,
             "record_state": "aggregate",
             "observation": 63.86855197764659,
             "lloq": null,
@@ -4379,7 +4485,7 @@
             "subject": "T03-D100",
             "time": 7.0,
             "source_row": 78,
-            "prediction": 59.90384794921529,
+            "prediction": 59.90384287087166,
             "record_state": "aggregate",
             "observation": 59.84957823189339,
             "lloq": null,
@@ -4392,7 +4498,7 @@
             "subject": "T03-D100",
             "time": 14.0,
             "source_row": 79,
-            "prediction": 75.94733905360862,
+            "prediction": 75.94733490344318,
             "record_state": "aggregate",
             "observation": 75.72522782109439,
             "lloq": null,
@@ -4405,7 +4511,7 @@
             "subject": "T03-D100",
             "time": 28.0,
             "source_row": 80,
-            "prediction": 95.15729068578348,
+            "prediction": 95.15729098300311,
             "record_state": "aggregate",
             "observation": 95.58647515815709,
             "lloq": null,
@@ -4419,20 +4525,20 @@
       {
         "subject": "T03-D30",
         "eta": [
-          -0.010441971546539372
+          -0.01043914520085199
         ],
-        "conditional_nll": 8.335424188267954,
-        "laplace_nll": 11.960724713686679,
-        "hessian_log_determinant": 9.088478117246794,
+        "conditional_nll": 8.335421214601421,
+        "laplace_nll": 11.960721715142386,
+        "hessian_log_determinant": 9.088478067491273,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 5.659661628243384e-11,
+        "gradient_norm": 3.919081309211883e-11,
         "predictions": [
           {
             "subject": "T03-D30",
             "time": 0.0,
             "source_row": 70,
-            "prediction": 98.36886066512214,
+            "prediction": 98.368862030235,
             "record_state": "aggregate",
             "observation": 100.77490295166128,
             "lloq": null,
@@ -4445,7 +4551,7 @@
             "subject": "T03-D30",
             "time": 3.0,
             "source_row": 71,
-            "prediction": 81.62626470607795,
+            "prediction": 81.62626241330128,
             "record_state": "aggregate",
             "observation": 81.19095569367875,
             "lloq": null,
@@ -4458,7 +4564,7 @@
             "subject": "T03-D30",
             "time": 7.0,
             "source_row": 72,
-            "prediction": 81.28883163588269,
+            "prediction": 81.28882687387367,
             "record_state": "aggregate",
             "observation": 81.46361211926059,
             "lloq": null,
@@ -4471,7 +4577,7 @@
             "subject": "T03-D30",
             "time": 14.0,
             "source_row": 73,
-            "prediction": 89.85032478142948,
+            "prediction": 89.85032093573969,
             "record_state": "aggregate",
             "observation": 88.49693364743563,
             "lloq": null,
@@ -4484,7 +4590,7 @@
             "subject": "T03-D30",
             "time": 28.0,
             "source_row": 74,
-            "prediction": 97.13785860573694,
+            "prediction": 97.1378601114138,
             "record_state": "aggregate",
             "observation": 96.14813795642213,
             "lloq": null,
@@ -4498,20 +4604,20 @@
       {
         "subject": "T03-D300",
         "eta": [
-          0.16201428837040732
+          0.16201706541147795
         ],
-        "conditional_nll": 12.82281917384626,
-        "laplace_nll": 15.952613090598215,
-        "hessian_log_determinant": 8.097464899913255,
+        "conditional_nll": 12.82284314260282,
+        "laplace_nll": 15.952636994480107,
+        "hessian_log_determinant": 8.097464770163917,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 2.5794477664931037e-11,
+        "gradient_norm": 1.4793100700777157e-11,
         "predictions": [
           {
             "subject": "T03-D300",
             "time": 0.0,
             "source_row": 82,
-            "prediction": 116.88383253401177,
+            "prediction": 116.88382839315344,
             "record_state": "aggregate",
             "observation": 115.89875646543837,
             "lloq": null,
@@ -4524,7 +4630,7 @@
             "subject": "T03-D300",
             "time": 3.0,
             "source_row": 83,
-            "prediction": 58.70921490165472,
+            "prediction": 58.709209780474545,
             "record_state": "aggregate",
             "observation": 55.00363012021604,
             "lloq": null,
@@ -4537,7 +4643,7 @@
             "subject": "T03-D300",
             "time": 7.0,
             "source_row": 84,
-            "prediction": 43.28342298985372,
+            "prediction": 43.28341690474717,
             "record_state": "aggregate",
             "observation": 49.67954263198701,
             "lloq": null,
@@ -4550,7 +4656,7 @@
             "subject": "T03-D300",
             "time": 14.0,
             "source_row": 85,
-            "prediction": 62.37743006013937,
+            "prediction": 62.37742426770204,
             "record_state": "aggregate",
             "observation": 62.44070521062957,
             "lloq": null,
@@ -4563,7 +4669,7 @@
             "subject": "T03-D300",
             "time": 28.0,
             "source_row": 86,
-            "prediction": 104.27830949247983,
+            "prediction": 104.27830914834253,
             "record_state": "aggregate",
             "observation": 105.57989134669756,
             "lloq": null,
@@ -4577,20 +4683,20 @@
       {
         "subject": "T04-D0",
         "eta": [
-          -0.13098196483839436
+          -0.13097918442559753
         ],
-        "conditional_nll": 9.65860213344699,
-        "laplace_nll": 12.932588588147281,
-        "hessian_log_determinant": 8.385849975809927,
+        "conditional_nll": 9.658583820429566,
+        "laplace_nll": 12.932570226133285,
+        "hessian_log_determinant": 8.38584987781678,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 1.8029133741492842e-11,
+        "gradient_norm": 1.8777966753405515e-11,
         "predictions": [
           {
             "subject": "T04-D0",
             "time": 0.0,
             "source_row": 87,
-            "prediction": 87.1982536729563,
+            "prediction": 87.19825087778138,
             "record_state": "aggregate",
             "observation": 86.05240656772735,
             "lloq": null,
@@ -4603,7 +4709,7 @@
             "subject": "T04-D0",
             "time": 3.0,
             "source_row": 88,
-            "prediction": 87.1982536729563,
+            "prediction": 87.19825087778138,
             "record_state": "aggregate",
             "observation": 86.16316311776798,
             "lloq": null,
@@ -4616,7 +4722,7 @@
             "subject": "T04-D0",
             "time": 7.0,
             "source_row": 89,
-            "prediction": 87.1982536729563,
+            "prediction": 87.19825087778138,
             "record_state": "aggregate",
             "observation": 87.10372205145589,
             "lloq": null,
@@ -4629,7 +4735,7 @@
             "subject": "T04-D0",
             "time": 14.0,
             "source_row": 90,
-            "prediction": 87.1982536729563,
+            "prediction": 87.19825087778138,
             "record_state": "aggregate",
             "observation": 87.50602105606656,
             "lloq": null,
@@ -4642,7 +4748,7 @@
             "subject": "T04-D0",
             "time": 28.0,
             "source_row": 91,
-            "prediction": 87.1982536729563,
+            "prediction": 87.19825087778138,
             "record_state": "aggregate",
             "observation": 88.50964157360478,
             "lloq": null,
@@ -4656,20 +4762,20 @@
       {
         "subject": "T04-D10",
         "eta": [
-          0.062282316203316666
+          0.06228514328425705
         ],
-        "conditional_nll": 8.399751092783807,
-        "laplace_nll": 12.151990693217877,
-        "hessian_log_determinant": 9.342356267277482,
+        "conditional_nll": 8.399758621940716,
+        "laplace_nll": 12.151998202880534,
+        "hessian_log_determinant": 9.342356228288981,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 8.162936993016956e-11,
+        "gradient_norm": 5.072032102435631e-11,
         "predictions": [
           {
             "subject": "T04-D10",
             "time": 0.0,
             "source_row": 93,
-            "prediction": 105.78921589495219,
+            "prediction": 105.78921744082281,
             "record_state": "aggregate",
             "observation": 108.09714402989758,
             "lloq": null,
@@ -4682,7 +4788,7 @@
             "subject": "T04-D10",
             "time": 3.0,
             "source_row": 94,
-            "prediction": 98.46362106415258,
+            "prediction": 98.46361929390433,
             "record_state": "aggregate",
             "observation": 96.97359915199033,
             "lloq": null,
@@ -4695,7 +4801,7 @@
             "subject": "T04-D10",
             "time": 7.0,
             "source_row": 95,
-            "prediction": 98.70442796297019,
+            "prediction": 98.70442300631244,
             "record_state": "aggregate",
             "observation": 98.26334666690934,
             "lloq": null,
@@ -4708,7 +4814,7 @@
             "subject": "T04-D10",
             "time": 14.0,
             "source_row": 96,
-            "prediction": 102.49845266653388,
+            "prediction": 102.49844967211776,
             "record_state": "aggregate",
             "observation": 102.92495127408827,
             "lloq": null,
@@ -4721,7 +4827,7 @@
             "subject": "T04-D10",
             "time": 28.0,
             "source_row": 97,
-            "prediction": 105.34149356088737,
+            "prediction": 105.34149515439036,
             "record_state": "aggregate",
             "observation": 104.54996798458603,
             "lloq": null,
@@ -4735,20 +4841,20 @@
       {
         "subject": "T04-D100",
         "eta": [
-          -0.13404228160786044
+          -0.13403950085486338
         ],
-        "conditional_nll": 12.392112734894594,
-        "laplace_nll": 15.375782468890021,
-        "hessian_log_determinant": 7.8052165344002,
+        "conditional_nll": 12.392091306214928,
+        "laplace_nll": 15.37576095446291,
+        "hessian_log_determinant": 7.80521636290531,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 1.801137017309884e-11,
+        "gradient_norm": 1.0018152147244491e-11,
         "predictions": [
           {
             "subject": "T04-D100",
             "time": 0.0,
             "source_row": 105,
-            "prediction": 86.93180730806324,
+            "prediction": 86.93180455100357,
             "record_state": "aggregate",
             "observation": 87.17496068691324,
             "lloq": null,
@@ -4761,7 +4867,7 @@
             "subject": "T04-D100",
             "time": 3.0,
             "source_row": 106,
-            "prediction": 56.65706038263901,
+            "prediction": 56.65705521914805,
             "record_state": "aggregate",
             "observation": 55.69443666671819,
             "lloq": null,
@@ -4774,7 +4880,7 @@
             "subject": "T04-D100",
             "time": 7.0,
             "source_row": 107,
-            "prediction": 52.543031336392765,
+            "prediction": 52.54302529134342,
             "record_state": "aggregate",
             "observation": 45.98127106545566,
             "lloq": null,
@@ -4787,7 +4893,7 @@
             "subject": "T04-D100",
             "time": 14.0,
             "source_row": 108,
-            "prediction": 66.61514330750309,
+            "prediction": 66.61513765191762,
             "record_state": "aggregate",
             "observation": 68.04454735280697,
             "lloq": null,
@@ -4800,7 +4906,7 @@
             "subject": "T04-D100",
             "time": 28.0,
             "source_row": 109,
-            "prediction": 83.46463002879639,
+            "prediction": 83.46462776454607,
             "record_state": "aggregate",
             "observation": 86.02381399366224,
             "lloq": null,
@@ -4814,20 +4920,20 @@
       {
         "subject": "T04-D30",
         "eta": [
-          -0.07275538150023231
+          -0.07275256359571274
         ],
-        "conditional_nll": 10.106357756933773,
-        "laplace_nll": 13.523358374593224,
-        "hessian_log_determinant": 8.671878301728247,
+        "conditional_nll": 10.106347235777045,
+        "laplace_nll": 13.523347816013874,
+        "hessian_log_determinant": 8.671878226883003,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 8.23048296183515e-11,
+        "gradient_norm": 2.5674940656245085e-11,
         "predictions": [
           {
             "subject": "T04-D30",
             "time": 0.0,
             "source_row": 99,
-            "prediction": 92.42623688986697,
+            "prediction": 92.42623739232575,
             "record_state": "aggregate",
             "observation": 94.78116881033806,
             "lloq": null,
@@ -4840,7 +4946,7 @@
             "subject": "T04-D30",
             "time": 3.0,
             "source_row": 100,
-            "prediction": 76.69508853868133,
+            "prediction": 76.69508573752942,
             "record_state": "aggregate",
             "observation": 78.13641684891215,
             "lloq": null,
@@ -4853,7 +4959,7 @@
             "subject": "T04-D30",
             "time": 7.0,
             "source_row": 101,
-            "prediction": 76.37804035220353,
+            "prediction": 76.37803523303089,
             "record_state": "aggregate",
             "observation": 74.05265349803517,
             "lloq": null,
@@ -4866,7 +4972,7 @@
             "subject": "T04-D30",
             "time": 14.0,
             "source_row": 102,
-            "prediction": 84.42231969275467,
+            "prediction": 84.4223153680676,
             "record_state": "aggregate",
             "observation": 85.5598906344665,
             "lloq": null,
@@ -4879,7 +4985,7 @@
             "subject": "T04-D30",
             "time": 28.0,
             "source_row": 103,
-            "prediction": 91.26960167845306,
+            "prediction": 91.26960232274311,
             "record_state": "aggregate",
             "observation": 88.32251277655163,
             "lloq": null,
@@ -4893,20 +4999,20 @@
       {
         "subject": "T04-D300",
         "eta": [
-          -0.17812915068404384
+          -0.1781263574122281
         ],
-        "conditional_nll": 7.628736767768242,
-        "laplace_nll": 10.992572185655304,
-        "hessian_log_determinant": 8.565547902183468,
+        "conditional_nll": 7.628710248677759,
+        "laplace_nll": 10.99254562551487,
+        "hessian_log_determinant": 8.565547820083566,
         "iterations": 1,
         "converged": true,
-        "gradient_norm": 5.1391779720688646e-11,
+        "gradient_norm": 2.057190036051331e-11,
         "predictions": [
           {
             "subject": "T04-D300",
             "time": 0.0,
             "source_row": 111,
-            "prediction": 83.18251073200699,
+            "prediction": 83.18250913520376,
             "record_state": "aggregate",
             "observation": 82.97584010791473,
             "lloq": null,
@@ -4919,7 +5025,7 @@
             "subject": "T04-D300",
             "time": 3.0,
             "source_row": 112,
-            "prediction": 41.781483313602635,
+            "prediction": 41.78148034580742,
             "record_state": "aggregate",
             "observation": 40.89895142716911,
             "lloq": null,
@@ -4932,7 +5038,7 @@
             "subject": "T04-D300",
             "time": 7.0,
             "source_row": 113,
-            "prediction": 30.80343721914607,
+            "prediction": 30.80343339057046,
             "record_state": "aggregate",
             "observation": 30.941016051519032,
             "lloq": null,
@@ -4945,7 +5051,7 @@
             "subject": "T04-D300",
             "time": 14.0,
             "source_row": 114,
-            "prediction": 44.392035518862805,
+            "prediction": 44.3920321113021,
             "record_state": "aggregate",
             "observation": 43.62523894963755,
             "lloq": null,
@@ -4958,7 +5064,7 @@
             "subject": "T04-D300",
             "time": 28.0,
             "source_row": 115,
-            "prediction": 74.21156040635037,
+            "prediction": 74.21156136585964,
             "record_state": "aggregate",
             "observation": 74.9483816801455,
             "lloq": null,
@@ -4970,5 +5076,6 @@
         ]
       }
     ]
-  }
+  },
+  "laplace_gradient_backend": "full_implicit_closure"
 }

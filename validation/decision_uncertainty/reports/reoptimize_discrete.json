@@ -140,7 +140,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 2.729928195987939,
+          "value": 2.729928195992458,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -152,121 +152,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 2.65637159832452,
+              "value": 2.656371598362919,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 2.801693423700535,
+              "value": 2.8016934237121602,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 2.7616917664329512,
+              "value": 2.761691766471335,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 2.6811799160146106,
+              "value": 2.6811799160253815,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 2.7331328337852527,
+              "value": 2.733132833767041,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 2.762178822895828,
+              "value": 2.762178822888488,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 2.69175397267175,
+              "value": 2.6917539726662922,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 2.729946292242547,
+              "value": 2.7299462922639166,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 2.711648525697177,
+              "value": 2.711648525689684,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 2.7166973353117223,
+              "value": 2.716697335334704,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 2.7471930238249374,
+              "value": 2.7471930238274105,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 2.7422609064150656,
+              "value": 2.7422609064221675,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 2.7759801554662693,
+              "value": 2.775980155452226,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 2.656140731078126,
+              "value": 2.6561407310695624,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 2.7157829980078754,
+              "value": 2.7157829980417993,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 2.7525078288694287,
+              "value": 2.752507828838511,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 2.7854577282678066,
+              "value": 2.7854577282689,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 2.7089369406641075,
+              "value": 2.7089369406515,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 2.7255835305655713,
+              "value": 2.725583530576859,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 2.742425589522709,
+              "value": 2.7424255895182954,
               "in_aggregate": true
             }
           ],
@@ -274,7 +274,7 @@
         }
       ],
       "feasible": true,
-      "cost": 2.729928195987939,
+      "cost": 2.729928195992458,
       "relative_violation": 0.0
     },
     {
@@ -302,7 +302,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 2.0367810154279935,
+          "value": 2.036781015432512,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -314,121 +314,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 1.9632244177645748,
+              "value": 1.9632244178029734,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 2.1085462431405895,
+              "value": 2.108546243152215,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 2.068544585873006,
+              "value": 2.06854458591139,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 1.9880327354546652,
+              "value": 1.9880327354654364,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 2.0399856532253073,
+              "value": 2.039985653207096,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 2.0690316423358825,
+              "value": 2.0690316423285426,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 1.9986067921118047,
+              "value": 1.9986067921063468,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 2.0367991116826016,
+              "value": 2.036799111703971,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 2.018501345137232,
+              "value": 2.0185013451297387,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 2.023550154751777,
+              "value": 2.023550154774759,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 2.054045843264992,
+              "value": 2.0540458432674655,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 2.04911372585512,
+              "value": 2.049113725862222,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 2.082832974906324,
+              "value": 2.0828329748922805,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 1.9629935505181808,
+              "value": 1.962993550509617,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 2.0226358174479304,
+              "value": 2.0226358174818544,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 2.0593606483094833,
+              "value": 2.059360648278566,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 2.092310547707861,
+              "value": 2.0923105477089545,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 2.015789760104162,
+              "value": 2.015789760091555,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 2.032436350005626,
+              "value": 2.032436350016914,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 2.049278408962764,
+              "value": 2.04927840895835,
               "in_aggregate": true
             }
           ],
@@ -436,7 +436,7 @@
         }
       ],
       "feasible": true,
-      "cost": 2.0367810154279935,
+      "cost": 2.036781015432512,
       "relative_violation": 0.0
     },
     {
@@ -464,7 +464,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 1.6313159073198296,
+          "value": 1.6313159073243475,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -476,121 +476,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 1.55775930965641,
+              "value": 1.5577593096948086,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 1.7030811350324253,
+              "value": 1.7030811350440507,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 1.6630794777648417,
+              "value": 1.6630794778032252,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 1.5825676273465006,
+              "value": 1.582567627357272,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 1.6345205451171427,
+              "value": 1.6345205450989313,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 1.6635665342277186,
+              "value": 1.6635665342203778,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 1.5931416840036403,
+              "value": 1.5931416839981827,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 1.6313340035744368,
+              "value": 1.631334003595807,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 1.6130362370290676,
+              "value": 1.6130362370215745,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 1.6180850466436127,
+              "value": 1.6180850466665941,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 1.6485807351568273,
+              "value": 1.6485807351593007,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 1.643648617746956,
+              "value": 1.6436486177540577,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 1.6773678667981595,
+              "value": 1.6773678667841159,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 1.5575284424100162,
+              "value": 1.5575284424014522,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 1.6171707093397654,
+              "value": 1.61717070937369,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 1.6538955402013191,
+              "value": 1.6538955401704014,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 1.6868454395996972,
+              "value": 1.6868454396007901,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 1.6103246519959977,
+              "value": 1.6103246519833907,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 1.6269712418974618,
+              "value": 1.6269712419087492,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 1.6438133008545994,
+              "value": 1.643813300850186,
               "in_aggregate": true
             }
           ],
@@ -598,7 +598,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.6313159073198296,
+      "cost": 1.6313159073243475,
       "relative_violation": 0.0
     },
     {
@@ -626,7 +626,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 1.3436338348680485,
+          "value": 1.3436338348725667,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -638,121 +638,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 1.2700772372046294,
+              "value": 1.270077237243028,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 1.415399062580644,
+              "value": 1.4153990625922697,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 1.3753974053130604,
+              "value": 1.3753974053514444,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 1.2948855548947198,
+              "value": 1.294885554905491,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 1.346838472665362,
+              "value": 1.3468384726471507,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 1.3758844617759374,
+              "value": 1.3758844617685975,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 1.3054596115518593,
+              "value": 1.3054596115464017,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 1.3436519311226562,
+              "value": 1.3436519311440258,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 1.3253541645772866,
+              "value": 1.3253541645697935,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 1.3304029741918317,
+              "value": 1.3304029742148133,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 1.3608986627050466,
+              "value": 1.3608986627075201,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 1.355966545295175,
+              "value": 1.3559665453022767,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 1.3896857943463785,
+              "value": 1.3896857943323353,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 1.2698463699582354,
+              "value": 1.2698463699496716,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 1.329488636887985,
+              "value": 1.329488636921909,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 1.3662134677495381,
+              "value": 1.3662134677186206,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 1.399163367147916,
+              "value": 1.3991633671490091,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 1.322642579544217,
+              "value": 1.3226425795316092,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 1.3392891694456805,
+              "value": 1.3392891694569684,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 1.3561312284028184,
+              "value": 1.3561312283984046,
               "in_aggregate": true
             }
           ],
@@ -760,7 +760,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.3436338348680485,
+      "cost": 1.3436338348725667,
       "relative_violation": 0.0
     },
     {
@@ -788,7 +788,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 1.1204902835538388,
+          "value": 1.120490283558357,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -800,121 +800,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 1.046933685890419,
+              "value": 1.0469336859288185,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 1.1922555112664346,
+              "value": 1.19225551127806,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 1.1522538539988503,
+              "value": 1.1522538540372342,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 1.0717420035805103,
+              "value": 1.0717420035912817,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 1.123694921351152,
+              "value": 1.123694921332941,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 1.1527409104617279,
+              "value": 1.1527409104543875,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 1.0823160602376496,
+              "value": 1.082316060232192,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 1.1205083798084463,
+              "value": 1.1205083798298159,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 1.102210613263077,
+              "value": 1.1022106132555836,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 1.1072594228776218,
+              "value": 1.1072594229006034,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 1.1377551113908368,
+              "value": 1.1377551113933104,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 1.1328229939809649,
+              "value": 1.132822993988067,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 1.1665422430321692,
+              "value": 1.166542243018125,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 1.0467028186440257,
+              "value": 1.0467028186354619,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 1.106345085573775,
+              "value": 1.106345085607699,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 1.1430699164353282,
+              "value": 1.1430699164044111,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 1.1760198158337065,
+              "value": 1.1760198158347992,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 1.0994990282300068,
+              "value": 1.0994990282173995,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 1.1161456181314708,
+              "value": 1.1161456181427587,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 1.1329876770886085,
+              "value": 1.1329876770841953,
               "in_aggregate": true
             }
           ],
@@ -922,7 +922,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.1204902835538388,
+      "cost": 1.120490283558357,
       "relative_violation": 0.0
     },
     {
@@ -950,7 +950,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.9381687267598845,
+          "value": 0.9381687267644023,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -962,121 +962,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.8646121290964648,
+              "value": 0.8646121291348632,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 1.00993395447248,
+              "value": 1.0099339544841053,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.9699322972048963,
+              "value": 0.96993229724328,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.8894204467865553,
+              "value": 0.8894204467973267,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.9413733645571974,
+              "value": 0.9413733645389861,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.9704193536677732,
+              "value": 0.9704193536604326,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.899994503443695,
+              "value": 0.8999945034382374,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.9381868230144915,
+              "value": 0.9381868230358617,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.9198890564691222,
+              "value": 0.9198890564616292,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.9249378660836675,
+              "value": 0.9249378661066487,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.9554335545968822,
+              "value": 0.9554335545993554,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.9505014371870107,
+              "value": 0.9505014371941124,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.9842206862382141,
+              "value": 0.9842206862241705,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.8643812618500709,
+              "value": 0.864381261841507,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.9240235287798201,
+              "value": 0.9240235288137446,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.9607483596413738,
+              "value": 0.960748359610456,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.993698259039752,
+              "value": 0.9936982590408447,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.9171774714360523,
+              "value": 0.9171774714234453,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.9338240613375164,
+              "value": 0.9338240613488039,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.9506661202946541,
+              "value": 0.9506661202902407,
               "in_aggregate": true
             }
           ],
@@ -1084,7 +1084,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.9381687267598845,
+      "cost": 0.9381687267644023,
       "relative_violation": 0.0
     },
     {
@@ -1112,7 +1112,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.7840180469326262,
+          "value": 0.7840180469371442,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -1124,121 +1124,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.7104614492692068,
+              "value": 0.7104614493076052,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.8557832746452222,
+              "value": 0.8557832746568472,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.8157816173776375,
+              "value": 0.8157816174160217,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.7352697669592976,
+              "value": 0.7352697669700684,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.7872226847299391,
+              "value": 0.7872226847117282,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.8162686738405149,
+              "value": 0.8162686738331741,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.7458438236164368,
+              "value": 0.7458438236109791,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.7840361431872336,
+              "value": 0.7840361432086032,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.765738376641864,
+              "value": 0.7657383766343706,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.7707871862564091,
+              "value": 0.7707871862793906,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.8012828747696239,
+              "value": 0.8012828747720973,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.7963507573597522,
+              "value": 0.7963507573668541,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.8300700064109561,
+              "value": 0.8300700063969123,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.710230582022813,
+              "value": 0.7102305820142486,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.7698728489525617,
+              "value": 0.769872848986486,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.8065976798141155,
+              "value": 0.8065976797831979,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.8395475792124936,
+              "value": 0.8395475792135862,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.7630267916087943,
+              "value": 0.7630267915961866,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.7796733815102581,
+              "value": 0.7796733815215457,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.7965154404673955,
+              "value": 0.7965154404629823,
               "in_aggregate": true
             }
           ],
@@ -1246,7 +1246,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.7840180469326262,
+      "cost": 0.7840180469371442,
       "relative_violation": 0.0
     },
     {
@@ -1274,7 +1274,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.6504866543081035,
+          "value": 0.6504866543126215,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -1286,121 +1286,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.5769300566446841,
+              "value": 0.5769300566830827,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.7222518820206988,
+              "value": 0.7222518820323245,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.6822502247531151,
+              "value": 0.6822502247914991,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.6017383743347745,
+              "value": 0.6017383743455457,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.6536912921054167,
+              "value": 0.6536912920872053,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.6827372812159921,
+              "value": 0.6827372812086522,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.612312430991914,
+              "value": 0.6123124309864563,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.650504750562711,
+              "value": 0.6505047505840805,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.6322069840173412,
+              "value": 0.6322069840098482,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.6372557936318864,
+              "value": 0.6372557936548682,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.6677514821451013,
+              "value": 0.6677514821475747,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.6628193647352296,
+              "value": 0.6628193647423314,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.6965386137864332,
+              "value": 0.6965386137723899,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.5766991893982901,
+              "value": 0.5766991893897263,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.6363414563280396,
+              "value": 0.6363414563619636,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.6730662871895928,
+              "value": 0.6730662871586753,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.7060161865879707,
+              "value": 0.7060161865890638,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.6294953989842715,
+              "value": 0.6294953989716641,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.6461419888857354,
+              "value": 0.6461419888970231,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.6629840478428731,
+              "value": 0.6629840478384593,
               "in_aggregate": true
             }
           ],
@@ -1408,7 +1408,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.6504866543081035,
+      "cost": 0.6504866543126215,
       "relative_violation": 0.0
     },
     {
@@ -1436,7 +1436,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.5327036186517201,
+          "value": 0.5327036186562382,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -1448,121 +1448,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.4591470209883005,
+              "value": 0.45914702102669885,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.6044688463643155,
+              "value": 0.604468846375941,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.5644671890967314,
+              "value": 0.5644671891351155,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.48395533867839086,
+              "value": 0.48395533868916235,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.5359082564490333,
+              "value": 0.535908256430822,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.5649542455596088,
+              "value": 0.5649542455522684,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.49452939533553064,
+              "value": 0.4945293953300729,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.5327217149063275,
+              "value": 0.5327217149276973,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.5144239483609577,
+              "value": 0.5144239483534652,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.5194727579755034,
+              "value": 0.5194727579984845,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.549968446488718,
+              "value": 0.549968446491191,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.545036329078846,
+              "value": 0.5450363290859479,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.5787555781300503,
+              "value": 0.5787555781160059,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.4589161537419066,
+              "value": 0.45891615373334266,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.5185584206716563,
+              "value": 0.5185584207055803,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.5552832515332095,
+              "value": 0.5552832515022916,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.5882331509315876,
+              "value": 0.5882331509326804,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.5117123633278879,
+              "value": 0.5117123633152809,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.5283589532293521,
+              "value": 0.5283589532406395,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.5452010121864893,
+              "value": 0.5452010121820762,
               "in_aggregate": true
             }
           ],
@@ -1570,7 +1570,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.5327036186517201,
+      "cost": 0.5327036186562382,
       "relative_violation": 0.0
     },
     {
@@ -1598,7 +1598,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.4273431029938937,
+          "value": 0.42734310299841183,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -1610,121 +1610,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.35378650533047373,
+              "value": 0.3537865053688731,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.4991083307064892,
+              "value": 0.4991083307181146,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.4591066734389051,
+              "value": 0.45910667347728906,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.378594823020565,
+              "value": 0.3785948230313363,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.4305477407912066,
+              "value": 0.43054774077299574,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.4595937299017826,
+              "value": 0.4595937298944422,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.38916887967770436,
+              "value": 0.3891688796722466,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.4273611992485011,
+              "value": 0.4273611992698705,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.4090634327031316,
+              "value": 0.40906343269563833,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.41411224231767657,
+              "value": 0.4141122423406581,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.4446079308308916,
+              "value": 0.44460793083336503,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.43967581342101963,
+              "value": 0.4396758134281217,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.473395062472224,
+              "value": 0.47339506245817964,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.3535556380840803,
+              "value": 0.35355563807551665,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.4131979050138298,
+              "value": 0.41319790504775367,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.44992273587538295,
+              "value": 0.44992273584446585,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.48287263527376123,
+              "value": 0.48287263527485397,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.4063518476700614,
+              "value": 0.4063518476574543,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.4229984375715256,
+              "value": 0.4229984375828134,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.4398404965286632,
+              "value": 0.43984049652425,
               "in_aggregate": true
             }
           ],
@@ -1732,7 +1732,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.4273431029938937,
+      "cost": 0.42734310299841183,
       "relative_violation": 0.0
     },
     {
@@ -1760,7 +1760,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.332032923189569,
+          "value": 0.332032923194087,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -1772,121 +1772,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.258476325526149,
+              "value": 0.25847632556454786,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.4037981509021647,
+              "value": 0.4037981509137895,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.36379649363458066,
+              "value": 0.36379649367296446,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.2832846432162398,
+              "value": 0.2832846432270111,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.3352375609868819,
+              "value": 0.33523756096867074,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.3642835500974578,
+              "value": 0.36428355009011737,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.29385869987337965,
+              "value": 0.29385869986792196,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.3320510194441764,
+              "value": 0.3320510194655457,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.31375325289880673,
+              "value": 0.3137532528913135,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.3188020625133519,
+              "value": 0.31880206253633353,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.34929775102656674,
+              "value": 0.3492977510290399,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.3443656336166953,
+              "value": 0.3443656336237967,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.37808488266789914,
+              "value": 0.37808488265385504,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.25824545827975565,
+              "value": 0.2582454582711917,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.31788772520950476,
+              "value": 0.3178877252434291,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.3546125560710582,
+              "value": 0.35461255604014064,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.3875624554694358,
+              "value": 0.38756245547052903,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.31104166786573656,
+              "value": 0.31104166785312953,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.32768825776720106,
+              "value": 0.3276882577784885,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.34453031672433804,
+              "value": 0.3445303167199252,
               "in_aggregate": true
             }
           ],
@@ -1894,7 +1894,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.332032923189569,
+      "cost": 0.332032923194087,
       "relative_violation": 0.0
     },
     {
@@ -1922,7 +1922,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.24502154619993918,
+          "value": 0.2450215462044572,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -1934,121 +1934,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.17146494853651945,
+              "value": 0.1714649485749179,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.3167867739125346,
+              "value": 0.31678677392416,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.276785116644951,
+              "value": 0.27678511668333466,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.19627326622660998,
+              "value": 0.1962732662373814,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.2482261839972521,
+              "value": 0.24822618397904075,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.277272173107828,
+              "value": 0.2772721731004873,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.20684732288374974,
+              "value": 0.20684732287829205,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.24503964245454624,
+              "value": 0.2450396424759164,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.22674187590917697,
+              "value": 0.22674187590168393,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.23179068552372217,
+              "value": 0.23179068554670348,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.26228637403693683,
+              "value": 0.26228637403941013,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.2573542566270654,
+              "value": 0.2573542566341671,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.29107350567826884,
+              "value": 0.2910735056642252,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.17123408129012563,
+              "value": 0.17123408128156165,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.23087634821987482,
+              "value": 0.23087634825379935,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.26760117908142855,
+              "value": 0.2676011790505107,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.30055107847980667,
+              "value": 0.30055107848089946,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.22403029087610707,
+              "value": 0.2240302908635,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.2406768807775711,
+              "value": 0.24067688078885857,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.25751893973470885,
+              "value": 0.2575189397302954,
               "in_aggregate": true
             }
           ],
@@ -2056,7 +2056,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.24502154619993918,
+      "cost": 0.2450215462044572,
       "relative_violation": 0.0
     },
     {
@@ -2084,7 +2084,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.16497883852640277,
+          "value": 0.16497883853092082,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -2096,121 +2096,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.09142224086298315,
+              "value": 0.09142224090138168,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.23674406623899852,
+              "value": 0.23674406625062347,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.1967424089714145,
+              "value": 0.19674240900979795,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.11623055855307354,
+              "value": 0.1162305585638448,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.16818347632371566,
+              "value": 0.1681834763055044,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.19722946543429118,
+              "value": 0.1972294654269513,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.12680461521021283,
+              "value": 0.12680461520475553,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.16499693478101027,
+              "value": 0.16499693480238023,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.14669916823564091,
+              "value": 0.14669916822814752,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.15174797785018565,
+              "value": 0.15174797787316696,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.18224366636340092,
+              "value": 0.18224366636587355,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.17731154895352902,
+              "value": 0.17731154896063073,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.2110307980047326,
+              "value": 0.21103079799068872,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.0911913736165895,
+              "value": 0.09119137360802496,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.15083364054633838,
+              "value": 0.15083364058026266,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.18755847140789153,
+              "value": 0.1875584713769745,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.22050837080627017,
+              "value": 0.22050837080736307,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.14398758320257035,
+              "value": 0.14398758318996324,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.16063417310403455,
+              "value": 0.16063417311532224,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.17747623206117255,
+              "value": 0.17747623205675914,
               "in_aggregate": true
             }
           ],
@@ -2218,7 +2218,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.16497883852640277,
+      "cost": 0.16497883853092082,
       "relative_violation": 0.0
     },
     {
@@ -2246,7 +2246,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.09087086637268095,
+          "value": 0.09087086637719895,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -2258,121 +2258,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.017314268709261487,
+              "value": 0.017314268747659976,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.1626360940852769,
+              "value": 0.1626360940969019,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.12263443681769222,
+              "value": 0.12263443685607643,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.04212258639935223,
+              "value": 0.04212258641012313,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.09407550416999376,
+              "value": 0.09407550415178283,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.12312149328056965,
+              "value": 0.12312149327322879,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.05269664305649146,
+              "value": 0.05269664305103378,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.09088896262728828,
+              "value": 0.09088896264865784,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.07259119608191864,
+              "value": 0.07259119607442531,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.0776400056964638,
+              "value": 0.07764000571944522,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.10813569420967861,
+              "value": 0.1081356942121519,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.10320357679980692,
+              "value": 0.10320357680690885,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.13692282585101073,
+              "value": 0.13692282583696702,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.017083401462867635,
+              "value": 0.0170834014543033,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.0767256683926164,
+              "value": 0.07672566842654066,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.11345049925417015,
+              "value": 0.1134504992232525,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.14640039865254825,
+              "value": 0.146400398653641,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.06987961104884896,
+              "value": 0.06987961103624131,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.08652620095031278,
+              "value": 0.08652620096160045,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.10336825990745027,
+              "value": 0.10336825990303693,
               "in_aggregate": true
             }
           ],
@@ -2380,7 +2380,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.09087086637268095,
+      "cost": 0.09087086637719895,
       "relative_violation": 0.0
     },
     {
@@ -2408,7 +2408,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.03655345351771285,
+          "value": 0.03655345351871608,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -2420,121 +2420,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.051678602777690506,
+              "value": 0.051678602739291854,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.09364322259832483,
+              "value": 0.09364322260995038,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.05364156533074087,
+              "value": 0.05364156536912471,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.02687028508759971,
+              "value": 0.026870285076828357,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.025082632683042748,
+              "value": 0.025082632664831402,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.05412862179361814,
+              "value": 0.05412862178627748,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.016296228430459983,
+              "value": 0.016296228435917437,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.021896091140337085,
+              "value": 0.02189609116170663,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.003598324594967175,
+              "value": 0.0035983245874742333,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.008647134209512033,
+              "value": 0.008647134232493789,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.03914282272272726,
+              "value": 0.03914282272520029,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.03421070531285539,
+              "value": 0.03421070531995719,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.06792995436405956,
+              "value": 0.0679299543500155,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.05190947002408391,
+              "value": 0.05190947003264795,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.0077327969056653935,
+              "value": 0.007732796939589561,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.04445762776721844,
+              "value": 0.04445762773630114,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.07740752716559665,
+              "value": 0.0774075271666896,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.0008867395618973612,
+              "value": 0.0008867395492900404,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.01753332946336144,
+              "value": 0.017533329474648633,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.034375388420498816,
+              "value": 0.03437538841608531,
               "in_aggregate": true
             }
           ],
@@ -2542,7 +2542,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.03655345351771285,
+      "cost": 0.03655345351871608,
       "relative_violation": 0.0
     },
     {
@@ -2570,7 +2570,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.04719704032336842,
+          "value": 0.047197040318717826,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -2582,121 +2582,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.11621712391526116,
+              "value": 0.11621712387686256,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.029104701460753453,
+              "value": 0.02910470147237913,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.010896955806830214,
+              "value": 0.010896955768446254,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.0914088062251708,
+              "value": 0.09140880621439966,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.03945588845452868,
+              "value": 0.03945588847273995,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.010409899343953194,
+              "value": 0.010409899351293122,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.08083474956803124,
+              "value": 0.08083474957348902,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.042642429997234395,
+              "value": 0.04264242997586475,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.06094019654260411,
+              "value": 0.06094019655009714,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.05589138692805889,
+              "value": 0.05589138690507716,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.02539569841484404,
+              "value": 0.025395698412370576,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.03032781582471564,
+              "value": 0.030327815817613953,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.003391433226487962,
+              "value": 0.003391433212444611,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.11644799116165516,
+              "value": 0.11644799117021895,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.05680572423190569,
+              "value": 0.05680572419798172,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.02008089337035253,
+              "value": 0.020080893401269947,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.012869006028025463,
+              "value": 0.012869006029118576,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.06365178157567372,
+              "value": 0.06365178158828129,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.04700519167420996,
+              "value": 0.047005191662922226,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.03016313271707214,
+              "value": 0.030163132721486,
               "in_aggregate": true
             }
           ],
@@ -2704,7 +2704,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.04719704032336842,
+      "cost": 0.047197040318717826,
       "relative_violation": 0.0
     },
     {
@@ -2732,7 +2732,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.10328514806827649,
+          "value": 0.1032851480637585,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -2744,121 +2744,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.1768417457316963,
+              "value": 0.17684174569329736,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.03151992035568082,
+              "value": 0.031519920344056,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.07152157762326508,
+              "value": 0.07152157758488123,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.15203342804160558,
+              "value": 0.15203342803083464,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.10008051027096354,
+              "value": 0.10008051028917456,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.07103452116038808,
+              "value": 0.07103452116772829,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.1414593713844658,
+              "value": 0.14145937138992365,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.10326705181366962,
+              "value": 0.10326705179229978,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.12156481835903875,
+              "value": 0.12156481836653224,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.1165160087444934,
+              "value": 0.1165160087215122,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.0860203202312788,
+              "value": 0.08602032022880536,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.09095243764115056,
+              "value": 0.09095243763404877,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.05723318858994694,
+              "value": 0.057233188603990515,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.1770726129780897,
+              "value": 0.17707261298665383,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.11743034604834056,
+              "value": 0.11743034601441676,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.0807055151867873,
+              "value": 0.08070551521770492,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.04775561578840898,
+              "value": 0.04775561578731644,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.12427640339210869,
+              "value": 0.12427640340471606,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.1076298134906447,
+              "value": 0.1076298134793572,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.0907877545335071,
+              "value": 0.09078775453792047,
               "in_aggregate": true
             }
           ],
@@ -2866,7 +2866,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.10328514806827649,
+      "cost": 0.1032851480637585,
       "relative_violation": 0.0
     },
     {
@@ -2894,7 +2894,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.16044356190822515,
+          "value": 0.1604435619037071,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -2906,121 +2906,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.23400015957164483,
+              "value": 0.2340001595332465,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.08867833419562983,
+              "value": 0.08867833418400425,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.1286799914632139,
+              "value": 0.12867999142482975,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.20919184188155449,
+              "value": 0.209191841870783,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.157238924110912,
+              "value": 0.15723892412912333,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.12819293500033652,
+              "value": 0.12819293500767698,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.19861778522441467,
+              "value": 0.19861778522987242,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.16042546565361782,
+              "value": 0.160425465632248,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.17872323219898756,
+              "value": 0.17872323220648018,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.17367442258444193,
+              "value": 0.1736744225614608,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.14317873407122733,
+              "value": 0.1431787340687543,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.14811085148109923,
+              "value": 0.14811085147399736,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.11439160242989502,
+              "value": 0.11439160244393948,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.23423102681803876,
+              "value": 0.23423102682660266,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.174588759888289,
+              "value": 0.17458875985436498,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.13786392902673583,
+              "value": 0.13786392905765366,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.10491402962835773,
+              "value": 0.10491402962726491,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.18143481723205743,
+              "value": 0.18143481724466443,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.16478822733059323,
+              "value": 0.16478822731930573,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.147946168373456,
+              "value": 0.14794616837786911,
               "in_aggregate": true
             }
           ],
@@ -3028,7 +3028,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.16044356190822515,
+      "cost": 0.1604435619037071,
       "relative_violation": 0.0
     },
     {
@@ -3056,7 +3056,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.21451078317850086,
+          "value": 0.2145107831739828,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -3068,121 +3068,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.2880673808419205,
+              "value": 0.2880673808035222,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.1427455554659052,
+              "value": 0.14274555545428047,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.18274721273348932,
+              "value": 0.18274721269510547,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.26325906315182984,
+              "value": 0.2632590631410587,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.21130614538118797,
+              "value": 0.2113061453993989,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.1822601562706125,
+              "value": 0.18226015627795283,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.2526850064946905,
+              "value": 0.2526850065001482,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.21449268692389356,
+              "value": 0.21449268690252393,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.23279045346926316,
+              "value": 0.23279045347675636,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.22774164385471796,
+              "value": 0.22774164383173692,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.19724595534150283,
+              "value": 0.19724595533903,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.20217807275137506,
+              "value": 0.2021780727442731,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.16845882370017126,
+              "value": 0.1684588237142148,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.2882982480883144,
+              "value": 0.2882982480968781,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.22865598115856517,
+              "value": 0.22865598112464094,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.1919311502970119,
+              "value": 0.19193115032792896,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.15898125089863363,
+              "value": 0.15898125089754112,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.23550203850233345,
+              "value": 0.23550203851494034,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.21885544860086892,
+              "value": 0.21885544858958125,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.20201338964373167,
+              "value": 0.20201338964814494,
               "in_aggregate": true
             }
           ],
@@ -3190,7 +3190,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.21451078317850086,
+      "cost": 0.2145107831739828,
       "relative_violation": 0.0
     },
     {
@@ -3218,7 +3218,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.26580407756605146,
+          "value": 0.26580407756153335,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -3230,121 +3230,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.3393606752294716,
+              "value": 0.3393606751910722,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.1940388498534561,
+              "value": 0.19403884984183067,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.23404050712104024,
+              "value": 0.23404050708265628,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.3145523575393803,
+              "value": 0.314552357528609,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.2625994397687387,
+              "value": 0.2625994397869496,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.23355345065816274,
+              "value": 0.2335534506655031,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.303978300882241,
+              "value": 0.30397830088769867,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.26578598131144426,
+              "value": 0.2657859812900748,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.2840837478568137,
+              "value": 0.28408374786430696,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.2790349382422687,
+              "value": 0.27903493821928727,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.24853924972905367,
+              "value": 0.24853924972658029,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.25347136713892565,
+              "value": 0.2534713671318236,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.2197521180877213,
+              "value": 0.21975211810176565,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.339591542475865,
+              "value": 0.3395915424844287,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.27994927554611554,
+              "value": 0.2799492755121916,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.24322444468456236,
+              "value": 0.24322444471547944,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.21027454528618408,
+              "value": 0.21027454528509135,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.2867953328898839,
+              "value": 0.286795332902491,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.27014874298841973,
+              "value": 0.2701487429771319,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.2533066840312821,
+              "value": 0.25330668403569534,
               "in_aggregate": true
             }
           ],
@@ -3352,7 +3352,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.26580407756605146,
+      "cost": 0.26580407756153335,
       "relative_violation": 0.0
     },
     {
@@ -3380,7 +3380,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.3145942417354835,
+          "value": 0.31459424173096545,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -3392,121 +3392,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.38815083939890305,
+              "value": 0.38815083936050476,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.2428290140228879,
+              "value": 0.2428290140112624,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.28283067129047207,
+              "value": 0.28283067125208805,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.3633425217088124,
+              "value": 0.36334252169804143,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.3113896039381709,
+              "value": 0.31138960395638154,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.2823436148275948,
+              "value": 0.28234361483493536,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.35276846505167303,
+              "value": 0.352768465057131,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.31457614548087637,
+              "value": 0.31457614545950663,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.3328739120262454,
+              "value": 0.33287391203373917,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.32782510241170065,
+              "value": 0.3278251023887194,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.29732941389848544,
+              "value": 0.2973294138960126,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.30226153130835737,
+              "value": 0.30226153130125594,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.26854228225715354,
+              "value": 0.2685422822711974,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.3883817066452972,
+              "value": 0.38838170665386057,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.32873943971554787,
+              "value": 0.32873943968162334,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.2920146088539945,
+              "value": 0.29201460888491204,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.2590647094556162,
+              "value": 0.2590647094545232,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.33558549705931584,
+              "value": 0.3355854970719231,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.3189389071578516,
+              "value": 0.31893890714656403,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.30209684820071436,
+              "value": 0.30209684820512755,
               "in_aggregate": true
             }
           ],
@@ -3514,7 +3514,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.3145942417354835,
+      "cost": 0.31459424173096545,
       "relative_violation": 0.0
     },
     {
@@ -3542,7 +3542,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.36111425737037617,
+          "value": 0.36111425736585817,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -3554,121 +3554,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.43467085503379627,
+              "value": 0.4346708549953974,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.2893490296577806,
+              "value": 0.2893490296461558,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.3293506869253646,
+              "value": 0.3293506868869808,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.40986253734370554,
+              "value": 0.40986253733293426,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.3579096195730634,
+              "value": 0.35790961959127454,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.3288636304624875,
+              "value": 0.32886363046982797,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.39928848068656564,
+              "value": 0.3992884806920234,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.3610961611157689,
+              "value": 0.3610961610943996,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.37939392766113855,
+              "value": 0.3793939276686318,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.3743451180465934,
+              "value": 0.37434511802361176,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.34384942953337855,
+              "value": 0.34384942953090536,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.34878154694325,
+              "value": 0.3487815469361486,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.31506229789204615,
+              "value": 0.31506229790609025,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.43490172228018964,
+              "value": 0.43490172228875357,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.3752594553504406,
+              "value": 0.37525945531651617,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.3385346244888871,
+              "value": 0.3385346245198047,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.3055847250905095,
+              "value": 0.3055847250894163,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.3821055126942088,
+              "value": 0.38210551270681575,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.3654589227927443,
+              "value": 0.3654589227814568,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.3486168638356073,
+              "value": 0.3486168638400201,
               "in_aggregate": true
             }
           ],
@@ -3676,7 +3676,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.36111425737037617,
+      "cost": 0.36111425736585817,
       "relative_violation": 0.0
     },
     {
@@ -3704,7 +3704,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.40556601994121005,
+          "value": 0.40556601993669206,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -3716,121 +3716,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.47912261760463004,
+              "value": 0.4791226175662311,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.3338007922286146,
+              "value": 0.3338007922169895,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.3738024494961987,
+              "value": 0.37380244945781477,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.45431429991453903,
+              "value": 0.4543142999037684,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.4023613821438973,
+              "value": 0.4023613821621085,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.37331539303332123,
+              "value": 0.37331539304066186,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.4437402432573994,
+              "value": 0.4437402432628575,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.4055479236866026,
+              "value": 0.4055479236652333,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.42384569023197227,
+              "value": 0.42384569023946567,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.41879688061742726,
+              "value": 0.4187968805944459,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.3883011921042123,
+              "value": 0.3883011921017393,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.39323330951408436,
+              "value": 0.3932333095069826,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.3595140604628802,
+              "value": 0.3595140604769241,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.47935348485102386,
+              "value": 0.47935348485958756,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.41971121792127425,
+              "value": 0.41971121788735044,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.3829863870597212,
+              "value": 0.3829863870906386,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.35003648766134293,
+              "value": 0.3500364876602505,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.42655727526504267,
+              "value": 0.4265572752776496,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.40991068536357833,
+              "value": 0.40991068535229086,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.39306862640644086,
+              "value": 0.39306862641085444,
               "in_aggregate": true
             }
           ],
@@ -3838,7 +3838,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.40556601994121005,
+      "cost": 0.40556601993669206,
       "relative_violation": 0.0
     },
     {
@@ -3866,7 +3866,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.448125634360006,
+          "value": 0.44812563435548786,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -3878,121 +3878,121 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.5216822320234259,
+              "value": 0.5216822319850274,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.37636040664741066,
+              "value": 0.37636040663578535,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.4163620639149943,
+              "value": 0.4163620638766106,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.49687391433333533,
+              "value": 0.4968739143225639,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.4449209965626932,
+              "value": 0.44492099658090456,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.41587500745211736,
+              "value": 0.415875007459458,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.48629985767619555,
+              "value": 0.48629985768165324,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 0.44810753810539905,
+              "value": 0.4481075380840289,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.46640530465076835,
+              "value": 0.46640530465826135,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.4613564950362231,
+              "value": 0.46135649501324183,
               "in_aggregate": true
             },
             {
               "world": "draw_10",
               "weight": 0.05,
-              "value": 0.4308608065230085,
+              "value": 0.43086080652053516,
               "in_aggregate": true
             },
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.4357929239328799,
+              "value": 0.4357929239257782,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.4020736748816765,
+              "value": 0.4020736748957201,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.5219130992698197,
+              "value": 0.5219130992783837,
               "in_aggregate": true
             },
             {
               "world": "draw_14",
               "weight": 0.05,
-              "value": 0.4622708323400705,
+              "value": 0.46227083230614596,
               "in_aggregate": true
             },
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.4255460014785168,
+              "value": 0.4255460015094346,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.3925961020801387,
+              "value": 0.39259610207904583,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.46911688968383825,
+              "value": 0.4691168896964453,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.4524702997823742,
+              "value": 0.45247029977108677,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.43562824082523643,
+              "value": 0.43562824082964996,
               "in_aggregate": true
             }
           ],
@@ -4000,7 +4000,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.448125634360006,
+      "cost": 0.44812563435548786,
       "relative_violation": 0.0
     }
   ],
@@ -4020,9 +4020,9 @@
             70.0
           ]
         },
-        "cost": 0.017314268709261487,
-        "main_selection_cost": 0.051678602777690506,
-        "regret": 0.03436433406842902,
+        "cost": 0.017314268747659976,
+        "main_selection_cost": 0.051678602739291854,
+        "regret": 0.03436433399163188,
         "main_selection_feasible": true
       },
       {
@@ -4034,9 +4034,9 @@
             80.0
           ]
         },
-        "cost": 0.029104701460753453,
-        "main_selection_cost": 0.09364322259832483,
-        "regret": 0.06453852113757139,
+        "cost": 0.02910470147237913,
+        "main_selection_cost": 0.09364322260995038,
+        "regret": 0.06453852113757125,
         "main_selection_feasible": true
       },
       {
@@ -4048,9 +4048,9 @@
             80.0
           ]
         },
-        "cost": 0.010896955806830214,
-        "main_selection_cost": 0.05364156533074087,
-        "regret": 0.042744609523910654,
+        "cost": 0.010896955768446254,
+        "main_selection_cost": 0.05364156536912471,
+        "regret": 0.042744609600678454,
         "main_selection_feasible": true
       },
       {
@@ -4062,8 +4062,8 @@
             75.0
           ]
         },
-        "cost": 0.02687028508759971,
-        "main_selection_cost": 0.02687028508759971,
+        "cost": 0.026870285076828357,
+        "main_selection_cost": 0.026870285076828357,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4076,8 +4076,8 @@
             75.0
           ]
         },
-        "cost": 0.025082632683042748,
-        "main_selection_cost": 0.025082632683042748,
+        "cost": 0.025082632664831402,
+        "main_selection_cost": 0.025082632664831402,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4090,9 +4090,9 @@
             80.0
           ]
         },
-        "cost": 0.010409899343953194,
-        "main_selection_cost": 0.05412862179361814,
-        "regret": 0.043718722449664946,
+        "cost": 0.010409899351293122,
+        "main_selection_cost": 0.05412862178627748,
+        "regret": 0.04371872243498436,
         "main_selection_feasible": true
       },
       {
@@ -4104,8 +4104,8 @@
             75.0
           ]
         },
-        "cost": 0.016296228430459983,
-        "main_selection_cost": 0.016296228430459983,
+        "cost": 0.016296228435917437,
+        "main_selection_cost": 0.016296228435917437,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4118,8 +4118,8 @@
             75.0
           ]
         },
-        "cost": 0.021896091140337085,
-        "main_selection_cost": 0.021896091140337085,
+        "cost": 0.02189609116170663,
+        "main_selection_cost": 0.02189609116170663,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4132,8 +4132,8 @@
             75.0
           ]
         },
-        "cost": 0.003598324594967175,
-        "main_selection_cost": 0.003598324594967175,
+        "cost": 0.0035983245874742333,
+        "main_selection_cost": 0.0035983245874742333,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4146,8 +4146,8 @@
             75.0
           ]
         },
-        "cost": 0.008647134209512033,
-        "main_selection_cost": 0.008647134209512033,
+        "cost": 0.008647134232493789,
+        "main_selection_cost": 0.008647134232493789,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4160,9 +4160,9 @@
             80.0
           ]
         },
-        "cost": 0.02539569841484404,
-        "main_selection_cost": 0.03914282272272726,
-        "regret": 0.013747124307883222,
+        "cost": 0.025395698412370576,
+        "main_selection_cost": 0.03914282272520029,
+        "regret": 0.013747124312829713,
         "main_selection_feasible": true
       },
       {
@@ -4174,9 +4174,9 @@
             80.0
           ]
         },
-        "cost": 0.03032781582471564,
-        "main_selection_cost": 0.03421070531285539,
-        "regret": 0.003882889488139748,
+        "cost": 0.030327815817613953,
+        "main_selection_cost": 0.03421070531995719,
+        "regret": 0.0038828895023432335,
         "main_selection_feasible": true
       },
       {
@@ -4188,9 +4188,9 @@
             80.0
           ]
         },
-        "cost": 0.003391433226487962,
-        "main_selection_cost": 0.06792995436405956,
-        "regret": 0.0645385211375716,
+        "cost": 0.003391433212444611,
+        "main_selection_cost": 0.0679299543500155,
+        "regret": 0.06453852113757089,
         "main_selection_feasible": true
       },
       {
@@ -4202,9 +4202,9 @@
             70.0
           ]
         },
-        "cost": 0.017083401462867635,
-        "main_selection_cost": 0.05190947002408391,
-        "regret": 0.03482606856121627,
+        "cost": 0.0170834014543033,
+        "main_selection_cost": 0.05190947003264795,
+        "regret": 0.03482606857834465,
         "main_selection_feasible": true
       },
       {
@@ -4216,8 +4216,8 @@
             75.0
           ]
         },
-        "cost": 0.0077327969056653935,
-        "main_selection_cost": 0.0077327969056653935,
+        "cost": 0.007732796939589561,
+        "main_selection_cost": 0.007732796939589561,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4230,9 +4230,9 @@
             80.0
           ]
         },
-        "cost": 0.02008089337035253,
-        "main_selection_cost": 0.04445762776721844,
-        "regret": 0.024376734396865912,
+        "cost": 0.020080893401269947,
+        "main_selection_cost": 0.04445762773630114,
+        "regret": 0.02437673433503119,
         "main_selection_feasible": true
       },
       {
@@ -4244,9 +4244,9 @@
             80.0
           ]
         },
-        "cost": 0.012869006028025463,
-        "main_selection_cost": 0.07740752716559665,
-        "regret": 0.06453852113757119,
+        "cost": 0.012869006029118576,
+        "main_selection_cost": 0.0774075271666896,
+        "regret": 0.06453852113757103,
         "main_selection_feasible": true
       },
       {
@@ -4258,8 +4258,8 @@
             75.0
           ]
         },
-        "cost": 0.0008867395618973612,
-        "main_selection_cost": 0.0008867395618973612,
+        "cost": 0.0008867395492900404,
+        "main_selection_cost": 0.0008867395492900404,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4272,8 +4272,8 @@
             75.0
           ]
         },
-        "cost": 0.01753332946336144,
-        "main_selection_cost": 0.01753332946336144,
+        "cost": 0.017533329474648633,
+        "main_selection_cost": 0.017533329474648633,
         "regret": 0.0,
         "main_selection_feasible": true
       },
@@ -4286,9 +4286,9 @@
             80.0
           ]
         },
-        "cost": 0.03016313271707214,
-        "main_selection_cost": 0.034375388420498816,
-        "regret": 0.004212255703426676,
+        "cost": 0.030163132721486,
+        "main_selection_cost": 0.03437538841608531,
+        "regret": 0.00421225569459931,
         "main_selection_feasible": true
       }
     ],
@@ -4354,9 +4354,9 @@
       }
     ],
     "regret": {
-      "mean": 0.01977441509561253,
-      "maximum": 0.0645385211375716,
-      "worst_world": "draw_12"
+      "mean": 0.019774415093157794,
+      "maximum": 0.06453852113757125,
+      "worst_world": "draw_1"
     },
     "main_selection_infeasible_fraction": 0.0,
     "note": "Each world re-ran the request's strategy over the same keyed variability draws. A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a world minus that world's own optimum; costs are per world, not aggregated. The empirical spread of the selected coordinates is the uncertainty of the optimizer; `robustness.decision_covariance` adds a delta covariance where one is valid."
