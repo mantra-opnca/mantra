@@ -20,25 +20,25 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
   (max profile - slice = -3.55e+00).
 * **Independent mechanism**: four profile points re-fit with CL held at the grid value through the #199
   held-parameter path (`mantra fit --held-request`, different code path and optimizer).
-  Max |difference| = 1.76e-08.
+  Max |difference| = 1.41e-08.
 
 | grid k | CL | profile NLL (explore) | held-fit objective | difference |
 |---|---|---|---|---|
-| 0 | 3.11144 | -25.958074 | -25.958074 | +1.76e-08 |
-| 3 | 3.61497 | -30.548544 | -30.548544 | -6.31e-09 |
-| 9 | 4.87970 | -27.801780 | -27.801780 | -1.11e-08 |
-| 12 | 5.66941 | -24.013276 | -24.013276 | -1.42e-08 |
+| 0 | 3.11144 | -25.958074 | -25.958074 | -4.27e-11 |
+| 3 | 3.61497 | -30.548544 | -30.548544 | -7.55e-10 |
+| 9 | 4.87970 | -27.801780 | -27.801780 | -1.10e-08 |
+| 12 | 5.66941 | -24.013276 | -24.013276 | -1.41e-08 |
 
 * **Chart equality** (reparameterization ablation, objective arm): four held-slice points computed in the
   log chart are re-evaluated with CL written natural-scale into the model and no chart
-  (`mantra evaluate-population`). Max |difference| = 3.55e-14.
+  (`mantra evaluate-population`). Max |difference| = 2.49e-14.
 
 | grid k | CL | explore NLL (log chart) | natural-scale NLL | difference |
 |---|---|---|---|---|
-| 0 | 3.11144 | -22.086695779 | -22.086695779 | +0.00e+00 |
-| 4 | 3.80032 | -26.642564505 | -26.642564505 | +7.11e-15 |
-| 8 | 4.64172 | -25.450967631 | -25.450967631 | -3.55e-14 |
-| 12 | 5.66941 | -18.511650109 | -18.511650109 | +1.07e-14 |
+| 0 | 3.11144 | -22.086695782 | -22.086695782 | +1.42e-14 |
+| 4 | 3.80032 | -26.642564552 | -26.642564552 | +1.42e-14 |
+| 8 | 4.64172 | -25.450967694 | -25.450967694 | +2.49e-14 |
+| 12 | 5.66941 | -18.511650120 | -18.511650120 | +1.07e-14 |
 
 * **Materialized point**: nuisance coordinates held at the stated optimum of profile point 3
   (`nuisance_treatment.kind = materialized_point`, all 10 non-scanned chart coordinates named). The slice value at

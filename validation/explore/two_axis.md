@@ -10,12 +10,12 @@ chart coordinates re-optimized per cell. Requested/attempted/successful/failed =
 * The 95% Wilks threshold for df = 2 is 2.995732 = `scipy.stats.chi2.ppf(0.95, 2) / 2`; the set holds
   7 of 49 cells, recomputed from the point table.
 * Three cells re-fit with CL **and** V held through the #199 held-parameter path (different code path and
-  optimizer): max |difference| = 4.42e-08.
+  optimizer): max |difference| = 1.20e-08.
 
 | cell | CL | V | profile NLL (explore) | held-fit objective | difference |
 |---|---|---|---|---|---|
-| 0 | 3.1114 | 14.0755 | -25.693451 | -25.693451 | +1.22e-08 |
-| 24 | 4.2000 | 19.0000 | -32.308676 | -32.308676 | +4.42e-08 |
+| 0 | 3.1114 | 14.0755 | -25.693451 | -25.693451 | +1.07e-08 |
+| 24 | 4.2000 | 19.0000 | -32.308676 | -32.308676 | +1.20e-08 |
 | 40 | 5.1299 | 23.2067 | -25.897417 | -25.897417 | +7.04e-09 |
 
 ![two-axis profile](assets/two_axis_profile.png)

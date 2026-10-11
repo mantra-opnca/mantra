@@ -15,15 +15,15 @@ are defined for the negative log likelihood and are explicit errors here (checke
   (max absolute error 2.0e-06).
 * **Observed-Hessian functionals vs a finite-difference Hessian** of the population objective (11 chart
   coordinates, objective values from `mantra evaluate-population` driven from Python, its own chart-to-model map; no
-  shared code with the engine's implicit-function-theorem Hessian): max |log det difference| = 6.4e-06 over the 1 of 5 checked points where it is defined (the others are indefinite in both computations, so the log-determinant is a typed failure there and the minimum eigenvalue is negative), max
-  relative min-eigenvalue difference = 2.9e-04.
+  shared code with the engine's implicit-function-theorem Hessian): max |log det difference| = 6.3e-06 over the 1 of 5 checked points where it is defined (the others are indefinite in both computations, so the log-determinant is a typed failure there and the minimum eigenvalue is negative), max
+  relative min-eigenvalue difference = 3.0e-04.
 
 | grid k | log CL | log det (explore) | log det (finite difference) | min eig (explore) | min eig (finite difference) |
 |---|---|---|---|---|---|
 | 0 | 0.993 | undefined (not PD) | undefined (not PD) | -249.5375 | -249.5086 |
 | 2 | 1.193 | undefined (not PD) | undefined (not PD) | -64.0690 | -64.0551 |
 | 4 | 1.393 | 46.25464 | 46.25463 | 10.3722 | 10.3721 |
-| 6 | 1.593 | undefined (not PD) | undefined (not PD) | -64.6021 | -64.6209 |
+| 6 | 1.593 | undefined (not PD) | undefined (not PD) | -64.6021 | -64.6217 |
 | 8 | 1.793 | undefined (not PD) | undefined (not PD) | -249.7798 | -249.7973 |
 
 * **Expected block product** (the optimizer's metric): finite on all 9 points and different from the observed one
@@ -43,15 +43,15 @@ are defined for the negative log likelihood and are explicit errors here (checke
 | -27.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
 | -22.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
 | -17.16 | evaluation_failed | n/a | numerical failure: matrix is not numerically positive definite |
-| -12.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.390409948914621e1); log-determinant undefined |
-| -7.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.923916787894869e1); log-determinant undefined |
+| -12.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3904100659879944e1); log-determinant undefined |
+| -7.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.92391684797656e1); log-determinant undefined |
 | -2.16 | evaluated | 46.255 |  |
-| 2.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -2.1059324712815067e-1); log-determinant undefined |
-| 7.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -1.4675797103287994e-3); log-determinant undefined |
-| 12.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -9.890660184031107e-6); log-determinant undefined |
-| 17.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -6.664285151996735e-8); log-determinant undefined |
-| 22.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -4.4904766313062094e-10); log-determinant undefined |
-| 27.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -3.0145922867294353e-12); log-determinant undefined |
+| 2.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -2.105932516356688e-1); log-determinant undefined |
+| 7.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -1.4675797384391708e-3); log-determinant undefined |
+| 12.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -9.890660388746553e-6); log-determinant undefined |
+| 17.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -6.664282546203217e-8); log-determinant undefined |
+| 22.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -4.4904889415262006e-10); log-determinant undefined |
+| 27.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -2.9982147276568766e-12); log-determinant undefined |
 
 The log-determinant is not invariant to reparameterization: it is only comparable between points of the chart the
 report states. `metric_min_eigenvalue` can be negative, which is a value, not a failure. #66 decision criteria are

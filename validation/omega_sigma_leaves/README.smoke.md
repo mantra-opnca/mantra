@@ -117,9 +117,9 @@ of the next-lower order. Measured at the start plans, away from any optimum.
 
 | quantity | model | coordinates | max relative error |
 |---|---|---|---|
-| Laplace gradient | `omega_variance_form` | 7 | 4.22e-08 |
+| Laplace gradient | `omega_variance_form` | 7 | 4.21e-08 |
 | Laplace hessian | `omega_variance_form` | 7 | 6.67e-07 |
-| Laplace gradient | `omega_sd_form` | 7 | 4.22e-08 |
+| Laplace gradient | `omega_sd_form` | 7 | 4.21e-08 |
 | Laplace hessian | `omega_sd_form` | 7 | 6.67e-07 |
 | Laplace gradient | `sigma_variance_form` | 6 | 1.33e-08 |
 | Laplace hessian | `sigma_variance_form` | 6 | 2.55e-07 |
@@ -177,7 +177,7 @@ at the fitted residual, and the maximized Laplace objective is unchanged. A grad
 |---|---|---|---|
 | `omega` (variance vs naive) | 8 | 7.0e-06 | 1.9e-06 |
 | `sigma` (variance vs naive) | 8 | 7.8e-06 | 6.1e-06 |
-| `omega` (variance form vs SD/correlation form) | 8 | 1.3e-14 | - |
+| `omega` (variance form vs SD/correlation form) | 8 | 8.4e-15 | - |
 | `sigma` (scale form vs `V exp(-sigma/2)`) | 8 | 2.1e-06 | - |
 
 ![Equivalence](assets/equivalence-smoke.png)

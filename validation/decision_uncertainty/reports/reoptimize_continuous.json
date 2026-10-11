@@ -102,10 +102,10 @@
       "index": 0,
       "assignment": {
         "dose": [
-          76.65893048333807
+          76.65893048333788
         ]
       },
-      "fingerprint": "a67cd51ea5acc68fb5fff08fc07d696cdefda2dbd8a515d8bd935ce6a3c7c246",
+      "fingerprint": "8d4e942067bdaf189ad3953b52ed4ac9528561a81fac44eb1346159ef3614dab",
       "status": "evaluated",
       "bindings": [
         {
@@ -123,7 +123,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.0014693839315206264,
+          "value": 0.0014693839315206368,
           "denominators": {
             "requested": 40,
             "evaluated": 40,
@@ -135,61 +135,61 @@
             {
               "world": "draw_0",
               "weight": 0.05,
-              "value": 0.005410573060192873,
+              "value": 0.005410573060192934,
               "in_aggregate": true
             },
             {
               "world": "draw_1",
               "weight": 0.05,
-              "value": 0.005150247908275223,
+              "value": 0.0051502479082751376,
               "in_aggregate": true
             },
             {
               "world": "draw_2",
               "weight": 0.05,
-              "value": 0.0010089244072534172,
+              "value": 0.0010089244072533953,
               "in_aggregate": true
             },
             {
               "world": "draw_3",
               "weight": 0.05,
-              "value": 0.0023763948006063325,
+              "value": 0.002376394800606394,
               "in_aggregate": true
             },
             {
               "world": "draw_4",
               "weight": 0.05,
-              "value": 0.000010269703395637576,
+              "value": 0.00001026970339564043,
               "in_aggregate": true
             },
             {
               "world": "draw_5",
               "weight": 0.05,
-              "value": 0.0010401029357876095,
+              "value": 0.0010401029357875358,
               "in_aggregate": true
             },
             {
               "world": "draw_6",
               "weight": 0.05,
-              "value": 0.0014572713259886662,
+              "value": 0.0014572713259887642,
               "in_aggregate": true
             },
             {
               "world": "draw_7",
               "weight": 0.05,
-              "value": 3.274743385868122e-10,
+              "value": 3.2747433862699465e-10,
               "in_aggregate": true
             },
             {
               "world": "draw_8",
               "weight": 0.05,
-              "value": 0.0003341463460320729,
+              "value": 0.00033414634603209687,
               "in_aggregate": true
             },
             {
               "world": "draw_9",
               "weight": 0.05,
-              "value": 0.00017505567430084207,
+              "value": 0.00017505567430088268,
               "in_aggregate": true
             },
             {
@@ -201,19 +201,19 @@
             {
               "world": "draw_11",
               "weight": 0.05,
-              "value": 0.00015209574641651054,
+              "value": 0.00015209574641651604,
               "in_aggregate": true
             },
             {
               "world": "draw_12",
               "weight": 0.05,
-              "value": 0.002120782971559014,
+              "value": 0.0021207829715591524,
               "in_aggregate": true
             },
             {
               "world": "draw_13",
               "weight": 0.05,
-              "value": 0.005444589978192884,
+              "value": 0.005444589978192853,
               "in_aggregate": true
             },
             {
@@ -225,31 +225,31 @@
             {
               "world": "draw_15",
               "weight": 0.05,
-              "value": 0.0005098398209477737,
+              "value": 0.0005098398209477839,
               "in_aggregate": true
             },
             {
               "world": "draw_16",
               "weight": 0.05,
-              "value": 0.0030835289549378583,
+              "value": 0.0030835289549378843,
               "in_aggregate": true
             },
             {
               "world": "draw_17",
               "weight": 0.05,
-              "value": 0.00044063280017727876,
+              "value": 0.00044063280017726054,
               "in_aggregate": true
             },
             {
               "world": "draw_18",
               "weight": 0.05,
-              "value": 0.000018876117654458916,
+              "value": 0.000018876117654451228,
               "in_aggregate": true
             },
             {
               "world": "draw_19",
               "weight": 0.05,
-              "value": 0.0001561848450992375,
+              "value": 0.00015618484509922345,
               "in_aggregate": true
             }
           ],
@@ -257,7 +257,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.0014693839315206264,
+      "cost": 0.0014693839315206368,
       "relative_violation": 0.0
     }
   ],
@@ -287,15 +287,15 @@
         },
         "final_point": {
           "dose": [
-            76.65893048333807
+            76.65893048333788
           ]
         },
         "candidate": 0,
-        "cost": 0.0014693839315206264,
-        "recheck_cost": 0.0014693839315206264,
+        "cost": 0.0014693839315206368,
+        "recheck_cost": 0.0014693839315206368,
         "converged": true,
         "reason": "gradient_tolerance",
-        "gradient_norm": 1.2716737149135952e-13,
+        "gradient_norm": 1.2717212402464603e-13,
         "evaluations": 8,
         "hessian_model_used": "gauss_newton",
         "active_bounds": [],
@@ -304,107 +304,107 @@
         "iterations": [
           {
             "iteration": 0,
-            "value": 0.1840915116079723,
-            "gradient_norm": 0.032711283754388455,
+            "value": 0.18409151160797024,
+            "gradient_norm": 0.032711283754388185,
             "radius": 1.0,
-            "step_norm": 0.9999999999999999,
-            "rho": 0.9803563670926866,
+            "step_norm": 1.0,
+            "rho": 0.9803563670926781,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              51.95051290767714
+              51.950512907677115
             ]
           },
           {
             "iteration": 1,
-            "value": 0.15284836435072138,
-            "gradient_norm": 0.028663805070486135,
+            "value": 0.15284836435071986,
+            "gradient_norm": 0.028663805070485923,
             "radius": 2.0,
             "step_norm": 2.0,
-            "rho": 0.9609071998651069,
+            "rho": 0.9609071998651108,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              55.921061760888406
+              55.921061760888385
             ]
           },
           {
             "iteration": 2,
-            "value": 0.100962329404453,
-            "gradient_norm": 0.021587961207916635,
+            "value": 0.10096232940445168,
+            "gradient_norm": 0.021587961207916447,
             "radius": 4.0,
-            "step_norm": 3.9999999999999996,
-            "rho": 0.9198193733909905,
+            "step_norm": 3.999999999999999,
+            "rho": 0.9198193733909916,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              64.11659962074414
+              64.11659962074411
             ]
           },
           {
             "iteration": 3,
-            "value": 0.033389784887390486,
-            "gradient_norm": 0.0106648458054239,
+            "value": 0.033389784887389765,
+            "gradient_norm": 0.010664845805423762,
             "radius": 8.0,
-            "step_norm": 7.260946129336017,
-            "rho": 0.7879913285169258,
+            "step_norm": 7.260946129335938,
+            "rho": 0.7879913285169287,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              79.59284414717708
+              79.59284414717678
             ]
           },
           {
             "iteration": 4,
-            "value": 0.0028799935105299156,
-            "gradient_norm": 0.0018060105540612299,
+            "value": 0.00287999351052982,
+            "gradient_norm": 0.0018060105540611637,
             "radius": 16.0,
-            "step_norm": 1.507147963431495,
-            "rho": 1.0352309790660088,
+            "step_norm": 1.5071479634314375,
+            "rho": 1.035230979066005,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              76.75891639897266
+              76.75891639897249
             ]
           },
           {
             "iteration": 5,
-            "value": 0.0014710829026748087,
-            "gradient_norm": 0.00006499127558924,
+            "value": 0.0014710829026748243,
+            "gradient_norm": 0.00006499127558925122,
             "radius": 16.0,
-            "step_norm": 0.0522168092789917,
-            "rho": 1.001267065267382,
+            "step_norm": 0.052216809279000694,
+            "rho": 1.0012670652717648,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              76.65905535145295
+              76.65905535145276
             ]
           },
           {
             "iteration": 6,
-            "value": 0.0014693839341738746,
-            "gradient_norm": 8.132359242774543e-8,
+            "value": 0.0014693839341738822,
+            "gradient_norm": 8.132359242739513e-8,
             "radius": 16.0,
-            "step_norm": 0.00006525157542460784,
-            "rho": 1.000000760673599,
+            "step_norm": 0.00006525157542432672,
+            "rho": 0.9999996982381864,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              76.65893048333807
+              76.65893048333788
             ]
           }
         ]
@@ -421,12 +421,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            71.22255637722724
+            71.22255637722702
           ]
         },
-        "cost": 3.664941590572168e-15,
-        "main_selection_cost": 0.005410573060192873,
-        "regret": 0.005410573060189209,
+        "cost": 3.66494156368756e-15,
+        "main_selection_cost": 0.005410573060192934,
+        "regret": 0.0054105730601892695,
         "main_selection_feasible": true
       },
       {
@@ -435,12 +435,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            82.36259912562488
+            82.36259912562463
           ]
         },
-        "cost": 1.0739836548482206e-14,
-        "main_selection_cost": 0.005150247908275223,
-        "regret": 0.005150247908264484,
+        "cost": 1.0739836502459834e-14,
+        "main_selection_cost": 0.0051502479082751376,
+        "regret": 0.005150247908264398,
         "main_selection_feasible": true
       },
       {
@@ -449,12 +449,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            79.13297607603857
+            79.13297607603832
           ]
         },
-        "cost": 3.130491970155914e-23,
-        "main_selection_cost": 0.0010089244072534172,
-        "regret": 0.0010089244072534172,
+        "cost": 3.130243503622675e-23,
+        "main_selection_cost": 0.0010089244072533953,
+        "regret": 0.0010089244072533953,
         "main_selection_feasible": true
       },
       {
@@ -463,12 +463,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            73.01156318863367
+            73.01156318863342
           ]
         },
-        "cost": 1.894055033435567e-27,
-        "main_selection_cost": 0.0023763948006063325,
-        "regret": 0.0023763948006063325,
+        "cost": 1.855598064306045e-27,
+        "main_selection_cost": 0.002376394800606394,
+        "regret": 0.002376394800606394,
         "main_selection_feasible": true
       },
       {
@@ -477,12 +477,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            76.90498864257032
+            76.90498864257016
           ]
         },
-        "cost": 9.717460836798239e-24,
-        "main_selection_cost": 0.000010269703395637576,
-        "regret": 0.000010269703395637576,
+        "cost": 9.710540307988187e-24,
+        "main_selection_cost": 0.00001026970339564043,
+        "regret": 0.00001026970339564043,
         "main_selection_feasible": true
       },
       {
@@ -491,12 +491,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            79.1715276910847
+            79.17152769108446
           ]
         },
-        "cost": 2.81392650651438e-23,
-        "main_selection_cost": 0.0010401029357876095,
-        "regret": 0.0010401029357876095,
+        "cost": 2.81416208503258e-23,
+        "main_selection_cost": 0.0010401029357875358,
+        "regret": 0.0010401029357875358,
         "main_selection_feasible": true
       },
       {
@@ -505,12 +505,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            73.7876877554221
+            73.78768775542181
           ]
         },
         "cost": 1.2723537540308264e-26,
-        "main_selection_cost": 0.0014572713259886662,
-        "regret": 0.0014572713259886662,
+        "main_selection_cost": 0.0014572713259887642,
+        "regret": 0.0014572713259887642,
         "main_selection_feasible": true
       },
       {
@@ -519,12 +519,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            76.66031773540779
+            76.66031773540772
           ]
         },
-        "cost": 6.08567238369314e-24,
-        "main_selection_cost": 3.274743385868122e-10,
-        "regret": 3.274743385868061e-10,
+        "cost": 6.088959419173764e-24,
+        "main_selection_cost": 3.2747433862699465e-10,
+        "regret": 3.2747433862698855e-10,
         "main_selection_feasible": true
       },
       {
@@ -533,12 +533,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            75.27036047532451
+            75.27036047532422
           ]
         },
-        "cost": 3.639650881849101e-25,
-        "main_selection_cost": 0.0003341463460320729,
-        "regret": 0.0003341463460320729,
+        "cost": 3.6262673635539716e-25,
+        "main_selection_cost": 0.00033414634603209687,
+        "regret": 0.00033414634603209687,
         "main_selection_feasible": true
       },
       {
@@ -547,12 +547,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            75.65134715030486
+            75.65134715030455
           ]
         },
-        "cost": 8.11103627303893e-25,
-        "main_selection_cost": 0.00017505567430084207,
-        "regret": 0.00017505567430084207,
+        "cost": 8.107037241287531e-25,
+        "main_selection_cost": 0.00017505567430088268,
+        "regret": 0.00017505567430088268,
         "main_selection_feasible": true
       },
       {
@@ -561,10 +561,10 @@
         "status": "selected",
         "selected": {
           "dose": [
-            77.99392478367831
+            77.9939247836781
           ]
         },
-        "cost": 7.108607257040411e-23,
+        "cost": 7.108981684938689e-23,
         "main_selection_cost": 0.0002980742801532209,
         "regret": 0.0002980742801532209,
         "main_selection_feasible": true
@@ -575,12 +575,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            77.61019666314377
+            77.61019666314357
           ]
         },
-        "cost": 3.5838716168357886e-23,
-        "main_selection_cost": 0.00015209574641651054,
-        "regret": 0.00015209574641651054,
+        "cost": 3.58307409325176e-23,
+        "main_selection_cost": 0.00015209574641651604,
+        "regret": 0.00015209574641651604,
         "main_selection_feasible": true
       },
       {
@@ -589,12 +589,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            80.27177525151494
+            80.27177525151482
           ]
         },
         "cost": 9.750226618251517e-25,
-        "main_selection_cost": 0.002120782971559014,
-        "regret": 0.002120782971559014,
+        "main_selection_cost": 0.0021207829715591524,
+        "regret": 0.0021207829715591524,
         "main_selection_feasible": true
       },
       {
@@ -603,12 +603,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            71.20611526592438
+            71.20611526592425
           ]
         },
-        "cost": 3.574107960689079e-15,
-        "main_selection_cost": 0.005444589978192884,
-        "regret": 0.00544458997818931,
+        "cost": 3.574107934139721e-15,
+        "main_selection_cost": 0.005444589978192853,
+        "regret": 0.005444589978189278,
         "main_selection_feasible": true
       },
       {
@@ -617,10 +617,10 @@
         "status": "selected",
         "selected": {
           "dose": [
-            75.58220791462215
+            75.58220791462195
           ]
         },
-        "cost": 7.022378641551409e-25,
+        "cost": 7.018657683269099e-25,
         "main_selection_cost": 0.00020008662596727618,
         "regret": 0.00020008662596727618,
         "main_selection_feasible": true
@@ -631,12 +631,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            78.40955079610535
+            78.40955079610524
           ]
         },
-        "cost": 1.4652525429862951e-22,
-        "main_selection_cost": 0.0005098398209477737,
-        "regret": 0.0005098398209477737,
+        "cost": 1.4651987875390238e-22,
+        "main_selection_cost": 0.0005098398209477839,
+        "regret": 0.0005098398209477839,
         "main_selection_feasible": true
       },
       {
@@ -645,12 +645,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            81.03617344327445
+            81.0361734432743
           ]
         },
-        "cost": 5.933264456818007e-26,
-        "main_selection_cost": 0.0030835289549378583,
-        "regret": 0.0030835289549378583,
+        "cost": 5.944086642361505e-26,
+        "main_selection_cost": 0.0030835289549378843,
+        "regret": 0.0030835289549378843,
         "main_selection_feasible": true
       },
       {
@@ -659,12 +659,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            75.06653496241077
+            75.06653496241064
           ]
         },
-        "cost": 2.3517205762075305e-25,
-        "main_selection_cost": 0.00044063280017727876,
-        "regret": 0.00044063280017727876,
+        "cost": 2.347415367817291e-25,
+        "main_selection_cost": 0.00044063280017726054,
+        "regret": 0.00044063280017726054,
         "main_selection_feasible": true
       },
       {
@@ -673,12 +673,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            76.32659554351957
+            76.32659554351939
           ]
         },
-        "cost": 3.173613503412156e-24,
-        "main_selection_cost": 0.000018876117654458916,
-        "regret": 0.000018876117654458916,
+        "cost": 3.1728224238356405e-24,
+        "main_selection_cost": 0.000018876117654451228,
+        "regret": 0.000018876117654451228,
         "main_selection_feasible": true
       },
       {
@@ -687,12 +687,12 @@
         "status": "selected",
         "selected": {
           "dose": [
-            77.62297880399295
+            77.62297880399274
           ]
         },
-        "cost": 3.6681054693893323e-23,
-        "main_selection_cost": 0.0001561848450992375,
-        "regret": 0.0001561848450992375,
+        "cost": 3.667029699772892e-23,
+        "main_selection_cost": 0.00015618484509922345,
+        "regret": 0.00015618484509922345,
         "main_selection_feasible": true
       }
     ],
@@ -702,7 +702,7 @@
       {
         "assignment": {
           "dose": [
-            71.20611526592438
+            71.20611526592425
           ]
         },
         "count": 1,
@@ -711,7 +711,7 @@
       {
         "assignment": {
           "dose": [
-            71.22255637722724
+            71.22255637722702
           ]
         },
         "count": 1,
@@ -720,7 +720,7 @@
       {
         "assignment": {
           "dose": [
-            73.01156318863367
+            73.01156318863342
           ]
         },
         "count": 1,
@@ -729,7 +729,7 @@
       {
         "assignment": {
           "dose": [
-            73.7876877554221
+            73.78768775542181
           ]
         },
         "count": 1,
@@ -738,7 +738,7 @@
       {
         "assignment": {
           "dose": [
-            75.06653496241077
+            75.06653496241064
           ]
         },
         "count": 1,
@@ -747,7 +747,7 @@
       {
         "assignment": {
           "dose": [
-            75.27036047532451
+            75.27036047532422
           ]
         },
         "count": 1,
@@ -756,7 +756,7 @@
       {
         "assignment": {
           "dose": [
-            75.58220791462215
+            75.58220791462195
           ]
         },
         "count": 1,
@@ -765,7 +765,7 @@
       {
         "assignment": {
           "dose": [
-            75.65134715030486
+            75.65134715030455
           ]
         },
         "count": 1,
@@ -774,7 +774,7 @@
       {
         "assignment": {
           "dose": [
-            76.32659554351957
+            76.32659554351939
           ]
         },
         "count": 1,
@@ -783,7 +783,7 @@
       {
         "assignment": {
           "dose": [
-            76.66031773540779
+            76.66031773540772
           ]
         },
         "count": 1,
@@ -792,7 +792,7 @@
       {
         "assignment": {
           "dose": [
-            76.90498864257032
+            76.90498864257016
           ]
         },
         "count": 1,
@@ -801,7 +801,7 @@
       {
         "assignment": {
           "dose": [
-            77.61019666314377
+            77.61019666314357
           ]
         },
         "count": 1,
@@ -810,7 +810,7 @@
       {
         "assignment": {
           "dose": [
-            77.62297880399295
+            77.62297880399274
           ]
         },
         "count": 1,
@@ -819,7 +819,7 @@
       {
         "assignment": {
           "dose": [
-            77.99392478367831
+            77.9939247836781
           ]
         },
         "count": 1,
@@ -828,7 +828,7 @@
       {
         "assignment": {
           "dose": [
-            78.40955079610535
+            78.40955079610524
           ]
         },
         "count": 1,
@@ -837,7 +837,7 @@
       {
         "assignment": {
           "dose": [
-            79.13297607603857
+            79.13297607603832
           ]
         },
         "count": 1,
@@ -846,7 +846,7 @@
       {
         "assignment": {
           "dose": [
-            79.1715276910847
+            79.17152769108446
           ]
         },
         "count": 1,
@@ -855,7 +855,7 @@
       {
         "assignment": {
           "dose": [
-            80.27177525151494
+            80.27177525151482
           ]
         },
         "count": 1,
@@ -864,7 +864,7 @@
       {
         "assignment": {
           "dose": [
-            81.03617344327445
+            81.0361734432743
           ]
         },
         "count": 1,
@@ -873,7 +873,7 @@
       {
         "assignment": {
           "dose": [
-            82.36259912562488
+            82.36259912562463
           ]
         },
         "count": 1,
@@ -884,35 +884,35 @@
       {
         "decision": "dose",
         "component": "value",
-        "mean": 76.71509888229126,
-        "standard_deviation": 2.927805873217717,
+        "mean": 76.71509888229104,
+        "standard_deviation": 2.927805873217723,
         "quantiles": [
           [
             0.05,
-            71.2217343216621
+            71.22173432166188
           ],
           [
             0.25,
-            75.21940409709607
+            75.21940409709583
           ],
           [
             0.5,
-            76.78265318898906
+            76.78265318898895
           ],
           [
             0.75,
-            78.59040711608866
+            78.5904071160885
           ],
           [
             0.95,
-            81.10249472739197
+            81.10249472739181
           ]
         ]
       }
     ],
     "regret": {
-      "mean": 0.0014693839315197271,
-      "maximum": 0.00544458997818931,
+      "mean": 0.0014693839315197378,
+      "maximum": 0.005444589978189278,
       "worst_world": "draw_13"
     },
     "main_selection_infeasible_fraction": 0.0,
@@ -936,11 +936,11 @@
       ],
       "covariance": [
         [
-          9.635452601915098
+          9.635452601915132
         ]
       ],
       "standard_deviation": [
-        3.1041025437177647
+        3.10410254371777
       ],
       "jacobian": [
         [
@@ -963,19 +963,19 @@
       ],
       "parameter_covariance": [
         [
-          0.002408538228677059,
-          -0.00009173821886494351,
-          0.000051416457332358124
+          0.002408538228677065,
+          -0.00009173821886493984,
+          0.00005141645733235507
         ],
         [
-          -0.00009173821886494351,
-          0.0005059420881806175,
-          0.000042907861003858285
+          -0.00009173821886493984,
+          0.0005059420881806193,
+          0.000042907861003856456
         ],
         [
-          0.000051416457332358124,
-          0.000042907861003858285,
-          0.00013841348813613445
+          0.0000514164573323551,
+          0.000042907861003856456,
+          0.00013841348813613375
         ]
       ],
       "parameter_step": 0.001,
@@ -987,7 +987,7 @@
       "uncertainty_source": {
         "accepted_unqualified": "false",
         "draw_construction": "Affine",
-        "fitted_model_hash": "5e188fd0f927f18e7699ffd51183a1ac094a7bd3aa5d70b4a04e6260e2f3401e",
+        "fitted_model_hash": "758eb9d4dbd2952d580e02974e434b849b36bce4f52acce64c33eff739c57473",
         "metric_operator": "FullObservedLaplaceHessian",
         "provider": "Geometry",
         "qualified": "true",

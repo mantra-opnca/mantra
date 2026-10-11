@@ -69,24 +69,24 @@ Activity eigenvalues: 1629.4, 461.9, 213.7. Eigenvectors are in `report.json`; t
 ![sensitivity](assets/nll_sensitivity.png)
 
 Independent checks run by the script: the indices re-estimated in numpy from the point table agree with the
-report to 1.1e-16; the DGSM bound is at least the total index for every axis; the bundle verifies.
+report to 2.2e-16; the DGSM bound is at least the total index for every axis; the bundle verifies.
 
 ### Adjoint gradient vs finite differences
 
 The activity matrix uses the exact implicit-adjoint chart gradient. Eight points of a one-axis (`log_CL`)
 design are compared with central differences (h = 0.0001) of the objective from held slices through the same
-points, a different mechanism for the same derivative. Max relative error 5.5e-06.
+points, a different mechanism for the same derivative. Max relative error 5.4e-06.
 
 | log_CL | adjoint | central difference | relative error |
 |---|---|---|---|
-| +1.5772 | 26.380657 | 26.380656 | 6.4e-09 |
-| +1.2813 | -16.134832 | -16.134827 | 2.9e-07 |
-| +1.5331 | 20.047692 | 20.047692 | 1.6e-08 |
-| +1.3855 | -1.164531 | -1.164531 | 3.7e-07 |
-| +1.6797 | 41.112820 | 41.112820 | 5.2e-11 |
-| +1.1962 | -28.370036 | -28.370039 | 1.0e-07 |
-| +1.4569 | 9.087212 | 9.087212 | 3.0e-08 |
-| +1.3585 | -5.047179 | -5.047206 | 5.5e-06 |
+| +1.5772 | 26.380656 | 26.380656 | 6.3e-09 |
+| +1.2813 | -16.134832 | -16.134813 | 1.2e-06 |
+| +1.5331 | 20.047692 | 20.047692 | 7.4e-09 |
+| +1.3855 | -1.164531 | -1.164531 | 1.2e-07 |
+| +1.6797 | 41.112821 | 41.112820 | 6.2e-09 |
+| +1.1962 | -28.370037 | -28.370039 | 9.9e-08 |
+| +1.4569 | 9.087212 | 9.087212 | 1.6e-09 |
+| +1.3585 | -5.047179 | -5.047206 | 5.4e-06 |
 
 ## Policies and limits
 

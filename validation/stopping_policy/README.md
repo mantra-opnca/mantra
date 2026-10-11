@@ -54,7 +54,7 @@ for anything but the shared trust-region controller (which `fit-occasion`, `fit-
 | rtr | historical (1e-5) | yes | 8 | -32.9843 | 4.00 | 0 |
 | rtr | 1e-1 | yes | 6 | -32.9843 | 4.00 | 0 |
 | rtr | none | yes | 6 | -32.9843 | 4.00 | 0 |
-| rtr | 0 (never) | no | 60 | -32.9843 | 100.00 | 51 |
+| rtr | 0 (never) | no | 60 | -32.9843 | 100.00 | 52 |
 
 **Trust-region acceptance ratio and radius bounds**
 

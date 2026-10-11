@@ -114,7 +114,7 @@ and compared with a closed form that shares no code with the engine:
 `mantra fit MODEL EVENTS --bundle DIR --output-trace-request REQUEST` evaluates the request on
 the fitted model, with the fit's own conditional modes as the `conditional_modes` context, and
 writes the request and the report into the hash-verified bundle. On
-`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `ec3c8c8909e12c22...`.
+`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `1d06a338876aec0c...`.
 
 | subject | `CL` in the trace | trace `eta_cl` | fit's conditional mode | `DV` at t = 2 |
 | --- | --- | --- | --- | --- |

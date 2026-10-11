@@ -1,13 +1,13 @@
 {
   "exact_control": {
     "description": "Model linear in eta, kappa_occasion, and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group+occasion population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 2.0463630789890885e-12,
+    "max_abs_difference": 9.094947017729282e-13,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 1.9895196601282805e-13,
-        "joint_laplace_nll": 121.42552717657006,
+        "difference": 2.842170943040401e-14,
+        "joint_laplace_nll": 121.42552717656989,
         "omega": 0.2,
         "pi": 0.15,
         "reference_nll": 121.42552717656986,
@@ -15,8 +15,8 @@
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": -1.1368683772161603e-13,
-        "joint_laplace_nll": 97.23346144318525,
+        "difference": 5.684341886080802e-14,
+        "joint_laplace_nll": 97.23346144318542,
         "omega": 0.1,
         "pi": 0.05,
         "reference_nll": 97.23346144318536,
@@ -24,8 +24,8 @@
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": -2.0463630789890885e-12,
-        "joint_laplace_nll": 131.77866566866766,
+        "difference": -9.094947017729282e-13,
+        "joint_laplace_nll": 131.7786656686688,
         "omega": 0.3,
         "pi": 0.2,
         "reference_nll": 131.7786656686697,
@@ -35,13 +35,13 @@
   },
   "exact_control_period": {
     "description": "Model linear in eta, kappa_occasion, kappa_period, and kappa_group (generic_ode ramp, additive error, Period nested inside Occasion): Laplace is exact, so the production group+occasion population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 2.5579538487363607e-12,
+    "max_abs_difference": 2.1032064978498966e-12,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": -1.9042545318370685e-12,
-        "joint_laplace_nll": 154.63979721410814,
+        "difference": -8.242295734817162e-13,
+        "joint_laplace_nll": 154.63979721410922,
         "omega": 0.2,
         "pi": 0.15,
         "reference_nll": 154.63979721411005,
@@ -50,8 +50,8 @@
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 2.5579538487363607e-12,
-        "joint_laplace_nll": 168.6530416955202,
+        "difference": 2.1032064978498966e-12,
+        "joint_laplace_nll": 168.65304169551973,
         "omega": 0.1,
         "pi": 0.05,
         "reference_nll": 168.65304169551763,
@@ -60,8 +60,8 @@
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 3.979039320256561e-13,
-        "joint_laplace_nll": 156.5236924991864,
+        "difference": -1.3073986337985843e-12,
+        "joint_laplace_nll": 156.5236924991847,
         "omega": 0.3,
         "pi": 0.2,
         "reference_nll": 156.523692499186,
@@ -74,28 +74,28 @@
     "converged": 2,
     "description": "N independently-seeded group+occasion cohorts: fit_trust_region_group_occasion_experimental against the naive occasion-only control (no group block at all) on the *same* data.",
     "fit_group_occasion": {
-      "cl_median": 5.330914768456365,
-      "cl_relative_error": 0.06618295369127303,
-      "group_variance_median": 0.03355144618494585,
-      "group_variance_relative_error": -0.6272061535006017,
-      "occasion_variance_median": 0.045970790652614654,
-      "occasion_variance_relative_error": 0.5323596884204885,
-      "residual_sd_median": 0.2918601330980465,
-      "residual_sd_relative_error": -0.02713288967317836,
-      "subject_variance_median": 0.03718389075132489,
-      "subject_variance_relative_error": -0.0704027312168778
+      "cl_median": 5.330914768501604,
+      "cl_relative_error": 0.06618295370032072,
+      "group_variance_median": 0.033551446196708,
+      "group_variance_relative_error": -0.627206153369911,
+      "occasion_variance_median": 0.045970790654535465,
+      "occasion_variance_relative_error": 0.5323596884845155,
+      "residual_sd_median": 0.29186013308673053,
+      "residual_sd_relative_error": -0.027132889710898188,
+      "subject_variance_median": 0.03718389075609772,
+      "subject_variance_relative_error": -0.07040273109755693
     },
     "fits": 2,
     "n_groups": 8,
     "naive_control": {
-      "cl_median": 5.331337951678371,
-      "cl_relative_error": 0.06626759033567424,
-      "occasion_variance_median": 0.04601500112248162,
-      "occasion_variance_relative_error": 0.5338333707493874,
-      "residual_sd_median": 0.29154857220028296,
-      "residual_sd_relative_error": -0.028171425999056754,
-      "subject_variance_median": 0.07097551483288189,
-      "subject_variance_relative_error": 0.7743878708220473
+      "cl_median": 5.331337951678734,
+      "cl_relative_error": 0.06626759033574672,
+      "occasion_variance_median": 0.04601500112257341,
+      "occasion_variance_relative_error": 0.5338333707524471,
+      "residual_sd_median": 0.29154857220023345,
+      "residual_sd_relative_error": -0.02817142599922181,
+      "subject_variance_median": 0.07097551483296295,
+      "subject_variance_relative_error": 0.7743878708240738
     },
     "subjects_per_group": 4,
     "truth": {
@@ -110,28 +110,28 @@
     "converged": 2,
     "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion_experimental against two naive controls (no group block; no period block) on the *same* data.",
     "fit_group_occasion_period": {
-      "cl_median": 4.943625514698996,
-      "cl_relative_error": -0.01127489706020075,
-      "group_variance_median": 0.08284964371144714,
-      "group_variance_relative_error": -0.07944840320614288,
-      "occasion_variance_median": 0.027260955648292763,
-      "occasion_variance_relative_error": -0.09130147839024119,
-      "period_variance_median": 0.020298371465574807,
-      "period_variance_relative_error": 0.014918573278740327,
-      "residual_sd_median": 0.3012166731058027,
-      "residual_sd_relative_error": 0.004055577019342338,
-      "subject_variance_median": 0.04064418923973185,
-      "subject_variance_relative_error": 0.01610473099329622
+      "cl_median": 4.943625511923496,
+      "cl_relative_error": -0.011274897615300716,
+      "group_variance_median": 0.08284966092995896,
+      "group_variance_relative_error": -0.07944821188934482,
+      "occasion_variance_median": 0.027260958371260004,
+      "occasion_variance_relative_error": -0.09130138762466651,
+      "period_variance_median": 0.020298370790152613,
+      "period_variance_relative_error": 0.014918539507630633,
+      "residual_sd_median": 0.3012166737170764,
+      "residual_sd_relative_error": 0.004055579056921332,
+      "subject_variance_median": 0.04064418445579043,
+      "subject_variance_relative_error": 0.016104611394760805
     },
     "fits": 2,
     "n_groups": 12,
     "naive_group_occasion_control": {
-      "occasion_variance_median": 0.03952957307879962,
-      "occasion_variance_relative_error": 0.3176524359599873
+      "occasion_variance_median": 0.03952957307822674,
+      "occasion_variance_relative_error": 0.3176524359408915
     },
     "naive_occasion_period_control": {
-      "subject_variance_median": 0.12326527501658148,
-      "subject_variance_relative_error": 2.081631875414537
+      "subject_variance_median": 0.12326527502180434,
+      "subject_variance_relative_error": 2.081631875545108
     },
     "subjects_per_group": 6,
     "truth": {

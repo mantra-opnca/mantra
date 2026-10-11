@@ -1,7 +1,7 @@
 {
   "objective_name": "LaplaceContinuous",
   "status": "converged",
-  "objective": -5.134982479215786,
+  "objective": -5.134982479215785,
   "total_subjects": 3,
   "evaluated_subjects": 3,
   "failed_subjects": 0,
@@ -9,16 +9,16 @@
     {
       "subject": "subject-rich",
       "eta": [
-        0.01083793925426235,
-        0.00827468731999379,
-        0.000750269795014074
+        0.010837939254262352,
+        0.008274687319993795,
+        0.0007502697950140739
       ],
       "conditional_nll": -6.618627455310275,
       "laplace_nll": -2.427252821017871,
       "hessian_log_determinant": 13.896380467812843,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 5.0148777496276486e-6,
+      "gradient_norm": 5.014877749680379e-6,
       "predictions": [
         {
           "subject": "subject-rich",
@@ -95,16 +95,16 @@
     {
       "subject": "subject-trough",
       "eta": [
-        0.0005627071324766554,
-        -0.000829645867807076,
-        0.0000904829733926872
+        0.0005627071324766552,
+        -0.0008296458678070764,
+        0.00009048297339268714
       ],
       "conditional_nll": -5.094490048658468,
       "laplace_nll": -2.707729658197914,
       "hessian_log_determinant": 10.287151980149144,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 2.6035162447389652e-9,
+      "gradient_norm": 2.6035162468157916e-9,
       "predictions": [
         {
           "subject": "subject-trough",
@@ -136,8 +136,8 @@
         0.0
       ],
       "conditional_nll": -1.025566106849087,
-      "laplace_nll": -4.440892098500626e-16,
-      "hessian_log_determinant": 7.564763412926209,
+      "laplace_nll": 0.0,
+      "hessian_log_determinant": 7.56476341292621,
       "iterations": 1,
       "converged": true,
       "gradient_norm": 0.0,

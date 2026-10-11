@@ -23,7 +23,7 @@ Anchor: the converged `mantra fit` of the simple population fixture (objective -
   code paths agreeing on the curvature.
 * **`q` re-derived from the point table.** Recomputing every `q` from the raw NDJSON rows in numpy matches the
   report to 0.0e+00, including which entries are absent.
-* **Geodesic integrator.** Worst `|g(w, w) - 1|` along every integrated ray: 9.1e-09
+* **Geodesic integrator.** Worst `|g(w, w) - 1|` along every integrated ray: 9.4e-09
   (arc-length parameterization is preserved; the analytic `g = e^(2x)` geodesic is exact in the tests).
 
 ## Is the optimizer's metric calibrated to the surface?
@@ -47,7 +47,7 @@ Expected-block-product metric, chart ray (requested/attempted/successful/failed 
 | eigen_0 | 8 | 0.034 | 0.034 | 0.034 | -0.0001 | -0.000 |
 | eigen_0 | 32 | 0.034 | 0.034 | 0.034 | -0.0011 | -0.002 |
 | eigen_0 | 64 | 0.034 | 0.034 | 0.034 | -0.0046 | -0.004 |
-| eigen_0 | 128 | 0.033 | 0.034 | 0.034 | -0.0368 | -0.017 |
+| eigen_0 | 128 | 0.035 | 0.034 | 0.035 | 0.0381 | 0.017 |
 | eigen_1 | 0.5 | 0.029 | 0.029 | 0.029 | 0.0000 | 0.000 |
 | eigen_1 | 2 | 0.029 | 0.029 | 0.029 | 0.0000 | 0.000 |
 | eigen_1 | 8 | 0.029 | 0.029 | 0.029 | 0.0000 | 0.000 |
@@ -112,7 +112,7 @@ the varying observed-Hessian metric (RK4, Christoffel symbols from central diffe
 Natural-scale rays leave the positive domain, which is a boundary found by the curve; first failing radii
 (plus, minus) per direction: eigen_0: None, 48.0; eigen_1: None, 24.0; eigen_2: None, 16.0 (denominators
 49/49/41/8). The geodesic arm needs a metric evaluation per finite-difference stencil per
-RK4 stage (3.4 s here for 6 rays x 6 radii) and holds the nuisance coordinates at the
+RK4 stage (3.5 s here for 6 rays x 6 radii) and holds the nuisance coordinates at the
 anchor; it is a research arm, not the default.
 
 Stiffest direction (`eigen_2`), observed-Hessian metric:
@@ -172,5 +172,5 @@ is the stage 1 one (single start, finite-difference gradients).
   the chart offsets in `vector`.
 * Single anchor and one fixture: this is an audit of how this metric describes this surface, not a calibration of
   any estimator's coverage.
-* Wall time of the script's own explore steps: observed_chart 0.1 s, expected_chart 0.1 s, observed_chart_large 0.1 s, observed_natural_large 0.1 s, observed_geodesic_large 1.8 s, expected_geodesic 3.4 s, omega 0.1 s, profile_vs_held 0.8 s
-  (total 6.9 s including the fit).
+* Wall time of the script's own explore steps: observed_chart 0.1 s, expected_chart 0.1 s, observed_chart_large 0.1 s, observed_natural_large 0.1 s, observed_geodesic_large 1.9 s, expected_geodesic 3.5 s, omega 0.1 s, profile_vs_held 0.8 s
+  (total 7.1 s including the fit).

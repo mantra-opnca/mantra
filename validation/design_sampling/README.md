@@ -154,8 +154,8 @@ supremum rather than an interior optimum (pass; pass).
 Every report records `engine_version` 0.1.0, `os` macos, `arch` aarch64, `rustc`
 rustc 1.98.0 (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
 stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
-search 0.66 s, comparator 1.45 s, simulation-estimation
-2.90 s.
+search 0.69 s, comparator 1.46 s, simulation-estimation
+2.85 s.
 
 ## Simulation-estimation
 
@@ -176,9 +176,9 @@ Statistics on the log scale over converged replicates; coverage is of the design
 
 | schedule | parameter | converged | bias ± MC error | empirical SD | FIM-predicted SE | SD / SE | coverage ± MC error |
 |---|---|---|---|---|---|---|---|
-| baseline (2.00, 6.00, 12.00) | CL | 380/400 | -0.0052 ± 0.0028 | 0.0541 | 0.0315 | 1.72 | 0.690 ± 0.023 |
-| baseline (2.00, 6.00, 12.00) | V | 380/400 | -0.0072 ± 0.0029 | 0.0561 | 0.0592 | 0.95 | 0.915 ± 0.014 |
-| baseline (2.00, 6.00, 12.00) | Ka | 380/400 | 0.2929 ± 0.1252 | 2.4411 | 0.2173 | 11.23 | 0.865 ± 0.017 |
+| baseline (2.00, 6.00, 12.00) | CL | 380/400 | -0.0054 ± 0.0028 | 0.0552 | 0.0315 | 1.75 | 0.695 ± 0.023 |
+| baseline (2.00, 6.00, 12.00) | V | 380/400 | -0.0075 ± 0.0029 | 0.0558 | 0.0592 | 0.94 | 0.915 ± 0.014 |
+| baseline (2.00, 6.00, 12.00) | Ka | 380/400 | 0.3302 ± 0.1307 | 2.5471 | 0.2173 | 11.72 | 0.863 ± 0.017 |
 | selected (0.69, 2.76, 8.49) | CL | 394/400 | -0.0021 ± 0.0025 | 0.0499 | 0.0284 | 1.76 | 0.718 ± 0.023 |
 | selected (0.69, 2.76, 8.49) | V | 394/400 | -0.0007 ± 0.0016 | 0.0311 | 0.0315 | 0.99 | 0.940 ± 0.012 |
 | selected (0.69, 2.76, 8.49) | Ka | 394/400 | -0.0019 ± 0.0028 | 0.0559 | 0.0568 | 0.98 | 0.935 ± 0.012 |
@@ -195,9 +195,9 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 
 | schedule | parameter | mean fit SE | SD / mean fit SE | mean interval width (log) | coverage / all requested | coverage / covariance succeeded | relative bias (mean / median) |
 |---|---|---|---|---|---|---|---|
-| baseline | CL | 0.0525 | 1.03 | 0.206 | 0.900 | 0.947 | -0.0038 / -0.0046 |
-| baseline | V | 0.0550 | 1.02 | 0.216 | 0.877 | 0.924 | -0.0057 / -0.0030 |
-| baseline | Ka | 13.2542 | 0.18 | 51.955 | 0.902 | 0.950 | 2244276029767.4126 / -0.0085 |
+| baseline | CL | 0.0524 | 1.05 | 0.206 | 0.895 | 0.942 | -0.0039 / -0.0038 |
+| baseline | V | 0.0549 | 1.02 | 0.215 | 0.880 | 0.926 | -0.0060 / -0.0025 |
+| baseline | Ka | 15.8305 | 0.16 | 62.055 | 0.902 | 0.950 | 2244275641153.9268 / -0.0085 |
 | selected | CL | 0.0487 | 1.02 | 0.191 | 0.922 | 0.937 | -0.0008 / -0.0045 |
 | selected | V | 0.0310 | 1.00 | 0.122 | 0.935 | 0.949 | -0.0003 / 0.0001 |
 | selected | Ka | 0.0556 | 1.00 | 0.218 | 0.935 | 0.949 | -0.0003 / -0.0021 |
@@ -207,9 +207,9 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 
 | schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
 |---|---|---|---|---|
-| baseline | 380 | 0 | 1.1 | 7043 |
+| baseline | 380 | 0 | 1.1 | 7010 |
 | selected | 394 | 0 | 0.9 | 4132 |
-| reference | 395 | 0 | 0.9 | 4085 |
+| reference | 395 | 0 | 0.9 | 4084 |
 
 Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
 
@@ -222,9 +222,9 @@ the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generato
 
 | schedule | parameter | converged | bias | SD (independent data) | SD (mantra-simulated) | ratio |
 |---|---|---|---|---|---|---|
-| baseline | CL | 187/200 | -0.0042 | 0.0543 | 0.0531 | 1.02 |
-| baseline | Ka | 187/200 | +0.3777 | 2.5041 | 3.2133 | 0.78 |
-| baseline | V | 187/200 | -0.0106 | 0.0558 | 0.0540 | 1.03 |
+| baseline | CL | 187/200 | -0.0029 | 0.0530 | 0.0555 | 0.95 |
+| baseline | Ka | 187/200 | +0.1972 | 1.8098 | 3.3695 | 0.54 |
+| baseline | V | 187/200 | -0.0109 | 0.0559 | 0.0538 | 1.04 |
 | optimum | CL | 196/200 | +0.0051 | 0.0477 | 0.0486 | 0.98 |
 | optimum | Ka | 196/200 | -0.0076 | 0.0569 | 0.0545 | 1.04 |
 | optimum | V | 196/200 | -0.0052 | 0.0303 | 0.0300 | 1.01 |
@@ -238,8 +238,8 @@ the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generato
   baseline (2, 6, 12) has no sample before absorption is over, so the likelihood is flat as Ka → ∞. Its bulk is fine: the
   robust SD of log Ka is 0.224 against the FIM-predicted 0.217. But
   11 of 400 replicates ran away (|log error| > 1, largest Ka = 1.02e+15 /h), and
-  6 of those were reported **converged** — a convergence flag at a flat boundary is not evidence of
-  identification. Those replicates alone make the baseline's empirical SD 2.44
+  7 of those were reported **converged** — a convergence flag at a flat boundary is not evidence of
+  identification. Those replicates alone make the baseline's empirical SD 2.55
   (bulk SD without them 0.244). The selected schedule has 0 runaway replicates and SD ≈ the predicted SE with no bias.
   (An earlier draft of this note described the baseline as showing Ka/k flip-flop; the estimates contain no mass near k = 0.2 /h,
   so that description was wrong and is removed.)

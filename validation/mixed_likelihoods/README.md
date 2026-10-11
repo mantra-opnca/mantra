@@ -172,8 +172,8 @@ Each row simulates 9 independent datasets (60 subjects, 360 observations each) f
 | zero_inflated_poisson (structural zeros) | `LOGIT_ZERO` | -0.7 | 0.6 | -0.741 (-5.8%) | -0.786 to -0.674 | 9/9 |
 | hurdle_poisson (zero part and positive part) | `LOGIT_ZERO` | 0.8 | -0.5 | 0.769 (-3.9%) | 0.718 to 0.834 | 9/9 |
 | cub (shifted binomial + uniform ratings) | `LOGIT_UNIFORM` | -0.9 | 0.5 | -0.873 (+3.0%) | -1.07 to -0.676 | 9/9 |
-| zero_inflated_beta (proportions with exact zeros) | `KAPPA` | 40 | 15 | 41.7 (+4.3%) | 40 to 43 | 8/9 |
-| zero_inflated_beta (proportions with exact zeros) | `LOGIT_ZERO` | -0.5 | 0.7 | -0.487 (+2.6%) | -0.559 to -0.44 | 8/9 |
+| zero_inflated_beta (proportions with exact zeros) | `KAPPA` | 40 | 15 | 41.7 (+4.3%) | 40 to 43 | 9/9 |
+| zero_inflated_beta (proportions with exact zeros) | `LOGIT_ZERO` | -0.5 | 0.7 | -0.487 (+2.6%) | -0.559 to -0.44 | 9/9 |
 | inflation falling with the prediction (a + b * pred) | `A` | 0.5 | -0.5 | 0.529 (+5.9%) | 0.412 to 0.754 | 8/9 |
 | inflation falling with the prediction (a + b * pred) | `B` | -0.3 | 0.1 | -0.328 (-9.3%) | -0.337 to -0.282 | 8/9 |
 

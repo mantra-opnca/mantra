@@ -33,7 +33,7 @@
         "name": "KAPPA_CL",
         "population_variance": 0.04,
         "estimated_count": 5,
-        "mean_individual_shrinkage_percent": 24.036576767732132,
+        "mean_individual_shrinkage_percent": 24.0365767677321,
         "pinned_count": 0,
         "pinned_mean_shrinkage_percent": null,
         "marginalized_count": 0
@@ -44,10 +44,10 @@
         "population_variance": 0.04,
         "population_sd": 0.2,
         "estimated_count": 5,
-        "empirical_mean": 0.0376559617468142,
-        "empirical_sd": 0.10532502456358361,
-        "sd_shrinkage_percent": 47.337487718208195,
-        "var_shrinkage_percent": 72.26659800170128,
+        "empirical_mean": 0.037655961746814196,
+        "empirical_sd": 0.1053250245635837,
+        "sd_shrinkage_percent": 47.33748771820816,
+        "var_shrinkage_percent": 72.26659800170123,
         "pinned_count": 0,
         "marginalized_count": 0
       },
@@ -60,8 +60,8 @@
           {
             "index": 0,
             "estimated_count": 3,
-            "empirical_mean": 0.012795983638001473,
-            "empirical_sd": 0.11788169021728348,
+            "empirical_mean": 0.012795983638001348,
+            "empirical_sd": 0.11788169021728351,
             "sd_shrinkage_percent": null,
             "var_shrinkage_percent": null,
             "pinned_count": 0,
@@ -71,8 +71,8 @@
           {
             "index": 1,
             "estimated_count": 2,
-            "empirical_mean": 0.0749459289100333,
-            "empirical_sd": 0.10929830091785933,
+            "empirical_mean": 0.07494592891003346,
+            "empirical_sd": 0.1092983009178594,
             "sd_shrinkage_percent": null,
             "var_shrinkage_percent": null,
             "pinned_count": 0,
@@ -91,10 +91,10 @@
             "provenance": "estimated",
             "informativeness": "directly_observed",
             "estimated_count": 5,
-            "empirical_mean": 0.0376559617468142,
-            "empirical_sd": 0.10532502456358361,
-            "sd_shrinkage_percent": 47.337487718208195,
-            "var_shrinkage_percent": 72.26659800170128
+            "empirical_mean": 0.037655961746814196,
+            "empirical_sd": 0.1053250245635837,
+            "sd_shrinkage_percent": 47.33748771820816,
+            "var_shrinkage_percent": 72.26659800170123
           }
         ]
       }

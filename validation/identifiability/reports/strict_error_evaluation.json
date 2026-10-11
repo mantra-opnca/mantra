@@ -9,16 +9,16 @@
     {
       "subject": "subject-rich",
       "eta": [
-        0.01083793925426235,
-        0.00827468731999379,
-        0.000750269795014074
+        0.010837939254262352,
+        0.008274687319993795,
+        0.0007502697950140739
       ],
       "conditional_nll": -6.618627455310275,
       "laplace_nll": -2.427252821017871,
       "hessian_log_determinant": 13.896380467812843,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 5.0148777496276486e-6,
+      "gradient_norm": 5.014877749680379e-6,
       "predictions": [
         {
           "subject": "subject-rich",

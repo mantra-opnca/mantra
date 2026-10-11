@@ -878,8 +878,8 @@
               "value": 1.0987535513473614
             }
           ],
-          "population_objective": 2.4611954461676078,
-          "objective_change": 0.07621741801622539,
+          "population_objective": 2.461195446167609,
+          "objective_change": 0.07621741801622317,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1002,8 +1002,8 @@
               "value": 1.3105759687731435
             }
           ],
-          "population_objective": 2.40037783709233,
-          "objective_change": 0.015399808940947501,
+          "population_objective": 2.400377837092331,
+          "objective_change": 0.015399808940945281,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1107,9 +1107,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.15040606101458506,
-        "symmetric_mean_objective_change": 0.045808613478586446,
+        "symmetric_mean_objective_change": 0.045808613478584226,
         "antisymmetric_objective_change": -0.030408804537638945,
-        "ratio": 0.30456627325772684,
+        "ratio": 0.3045662732577121,
         "metric_is_objective_curvature": false
       }
     },
@@ -1144,8 +1144,8 @@
               "value": 1.0218437996865954
             }
           ],
-          "population_objective": 2.5910365212947943,
-          "objective_change": 0.20605849314341196,
+          "population_objective": 2.5910365212947974,
+          "objective_change": 0.20605849314341151,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1268,8 +1268,8 @@
               "value": 1.4092173387377358
             }
           ],
-          "population_objective": 2.4832028736038794,
-          "objective_change": 0.09822484545249699,
+          "population_objective": 2.483202873603879,
+          "objective_change": 0.09822484545249299,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1373,9 +1373,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.49999999999999994,
-        "symmetric_mean_objective_change": 0.15214166929795447,
-        "antisymmetric_objective_change": -0.053916823845457484,
-        "ratio": 0.304283338595909,
+        "symmetric_mean_objective_change": 0.15214166929795225,
+        "antisymmetric_objective_change": -0.05391682384545926,
+        "ratio": 0.30428333859590456,
         "metric_is_objective_curvature": false
       }
     },
@@ -1410,8 +1410,8 @@
               "value": 1.1964965761313386
             }
           ],
-          "population_objective": 2.552356948342142,
-          "objective_change": 0.16737892019075984,
+          "population_objective": 2.552356948342143,
+          "objective_change": 0.16737892019075717,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1534,8 +1534,8 @@
               "value": 1.203513682133539
             }
           ],
-          "population_objective": 2.4250694669369133,
-          "objective_change": 0.0400914387855309,
+          "population_objective": 2.4250694669369137,
+          "objective_change": 0.04009143878552779,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1639,9 +1639,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 2.2700467845396024,
-        "symmetric_mean_objective_change": 0.10373517948814537,
-        "antisymmetric_objective_change": -0.06364374070261447,
-        "ratio": 0.04569737513545754,
+        "symmetric_mean_objective_change": 0.10373517948814248,
+        "antisymmetric_objective_change": -0.06364374070261469,
+        "ratio": 0.04569737513545627,
         "metric_is_objective_curvature": false
       }
     },
@@ -1676,8 +1676,8 @@
               "value": 1.1983545030256746
             }
           ],
-          "population_objective": 2.4377210738190365,
-          "objective_change": 0.05274304566765409,
+          "population_objective": 2.4377210738190347,
+          "objective_change": 0.05274304566764876,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1800,8 +1800,8 @@
               "value": 1.2016477564562111
             }
           ],
-          "population_objective": 2.3779329214713294,
-          "objective_change": -0.007045106680052982,
+          "population_objective": 2.3779329214713303,
+          "objective_change": -0.007045106680055646,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1905,9 +1905,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.5,
-        "symmetric_mean_objective_change": 0.022848969493800553,
-        "antisymmetric_objective_change": -0.029894076173853534,
-        "ratio": 0.045697938987601106,
+        "symmetric_mean_objective_change": 0.022848969493796556,
+        "antisymmetric_objective_change": -0.029894076173852202,
+        "ratio": 0.04569793898759311,
         "metric_is_objective_curvature": false
       }
     }
@@ -2229,7 +2229,7 @@
                 }
               ],
               "population_objective": 2.454509327297687,
-              "objective_change": 0.06953129914630463,
+              "objective_change": 0.06953129914630107,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2459,8 +2459,8 @@
                   "value": 1.299611852790117
                 }
               ],
-              "population_objective": 2.3959601408627806,
-              "objective_change": 0.010982112711398262,
+              "population_objective": 2.3959601408627815,
+              "objective_change": 0.010982112711395597,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2697,8 +2697,8 @@
                   "value": 1.1988454384178
                 }
               ],
-              "population_objective": 2.405904679429227,
-              "objective_change": 0.020926651277844766,
+              "population_objective": 2.4059046794292303,
+              "objective_change": 0.02092665127784432,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2928,8 +2928,8 @@
                   "value": 1.200510783138015
                 }
               ],
-              "population_objective": 2.3758839530420492,
-              "objective_change": -0.009094075109333133,
+              "population_objective": 2.3758839530420524,
+              "objective_change": -0.009094075109333577,
               "predictions": [
                 {
                   "subject": "subject-1",

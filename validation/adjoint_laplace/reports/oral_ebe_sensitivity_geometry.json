@@ -768,8 +768,8 @@
               "value": 1.0987535513473614
             }
           ],
-          "population_objective": 2.4611954461676078,
-          "objective_change": 0.07621741801622539,
+          "population_objective": 2.461195446167609,
+          "objective_change": 0.07621741801622317,
           "predictions": [
             {
               "subject": "subject-1",
@@ -892,8 +892,8 @@
               "value": 1.3105759687731435
             }
           ],
-          "population_objective": 2.40037783709233,
-          "objective_change": 0.015399808940947501,
+          "population_objective": 2.400377837092331,
+          "objective_change": 0.015399808940945281,
           "predictions": [
             {
               "subject": "subject-1",
@@ -997,9 +997,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.15040606101458506,
-        "symmetric_mean_objective_change": 0.045808613478586446,
+        "symmetric_mean_objective_change": 0.045808613478584226,
         "antisymmetric_objective_change": -0.030408804537638945,
-        "ratio": 0.30456627325772684,
+        "ratio": 0.3045662732577121,
         "metric_is_objective_curvature": false
       }
     },
@@ -1034,8 +1034,8 @@
               "value": 1.0218437996865954
             }
           ],
-          "population_objective": 2.5910365212947943,
-          "objective_change": 0.20605849314341196,
+          "population_objective": 2.5910365212947974,
+          "objective_change": 0.20605849314341151,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1158,8 +1158,8 @@
               "value": 1.4092173387377358
             }
           ],
-          "population_objective": 2.4832028736038794,
-          "objective_change": 0.09822484545249699,
+          "population_objective": 2.483202873603879,
+          "objective_change": 0.09822484545249299,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1263,9 +1263,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.49999999999999994,
-        "symmetric_mean_objective_change": 0.15214166929795447,
-        "antisymmetric_objective_change": -0.053916823845457484,
-        "ratio": 0.304283338595909,
+        "symmetric_mean_objective_change": 0.15214166929795225,
+        "antisymmetric_objective_change": -0.05391682384545926,
+        "ratio": 0.30428333859590456,
         "metric_is_objective_curvature": false
       }
     }
@@ -1279,27 +1279,27 @@
     "chart": "log-positive",
     "metric_information_kind": "individual_expected_fim_at_eta_zero",
     "full_gradient_covector": [
-      -0.5188144890611182,
-      -1.2953364505201377,
-      0.29375901668704696
+      -0.5188144890610458,
+      -1.2953364505201206,
+      0.2937590166870587
     ],
     "stop_gradient_covector": [
-      6.173916020777504,
-      3.9079120975140373,
-      -2.1089550461937367
+      6.17391602077757,
+      3.907912097514045,
+      -2.108955046193725
     ],
     "correction_covector": [
-      -6.692730509838622,
-      -5.203248548034175,
-      2.4027140628807837
+      -6.692730509838616,
+      -5.203248548034166,
+      2.402714062880784
     ],
-    "full_dual_metric_norm": 0.08019624155082158,
-    "stop_dual_metric_norm": 0.35296964977166473,
-    "correction_dual_metric_norm": 0.3931509200749901,
-    "correction_to_full_ratio": 4.9023609145803215,
-    "full_stop_dual_metric_cosine": -0.4159531004696275,
+    "full_dual_metric_norm": 0.08019624155081852,
+    "stop_dual_metric_norm": 0.352969649771667,
+    "correction_dual_metric_norm": 0.3931509200749897,
+    "correction_to_full_ratio": 4.9023609145805045,
+    "full_stop_dual_metric_cosine": -0.41595310046961614,
     "resolved_metric_rank": 3,
-    "max_adjoint_solve_relative_residual": 1.7711151279696743e-16,
+    "max_adjoint_solve_relative_residual": 1.7711151279696729e-16,
     "interpretation": "diagnostic only: STOP holds conditional modes fixed and is not an exact LaplaceContinuous gradient; norms use the pseudoinverse on the declared metric's resolved positive eigenspace"
   }
 }

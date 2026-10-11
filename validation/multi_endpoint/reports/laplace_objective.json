@@ -9,14 +9,14 @@
     {
       "subject": "subject-01",
       "eta": [
-        -0.1429038051448438
+        -0.14290380514484383
       ],
       "conditional_nll": 10.336177753199156,
       "laplace_nll": 11.39518733534437,
       "hessian_log_determinant": 3.9558962306997723,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 5.586165361393114e-7,
+      "gradient_norm": 5.586165358062445e-7,
       "predictions": [
         {
           "subject": "subject-01",
@@ -211,14 +211,14 @@
     {
       "subject": "subject-02",
       "eta": [
-        0.10388206968767456
+        0.10388206968767455
       ],
       "conditional_nll": 4.362801746398055,
       "laplace_nll": 5.494885681544261,
       "hessian_log_determinant": 4.102044936701759,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 2.9870067486115204e-7,
+      "gradient_norm": 2.9870067475012974e-7,
       "predictions": [
         {
           "subject": "subject-02",
@@ -420,7 +420,7 @@
       "hessian_log_determinant": 3.9792668973777925,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 3.5586294799827556e-8,
+      "gradient_norm": 3.5586294744316405e-8,
       "predictions": [
         {
           "subject": "subject-03",
@@ -622,7 +622,7 @@
       "hessian_log_determinant": 4.049506455344209,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 2.7115421019630048e-11,
+      "gradient_norm": 2.7115393264054433e-11,
       "predictions": [
         {
           "subject": "subject-04",
@@ -821,7 +821,7 @@
       ],
       "conditional_nll": 7.251508242454053,
       "laplace_nll": 8.296688195009207,
-      "hessian_log_determinant": 3.9282369715196537,
+      "hessian_log_determinant": 3.9282369715196532,
       "iterations": 3,
       "converged": true,
       "gradient_norm": 3.882015470191291e-7,
@@ -1026,7 +1026,7 @@
       "hessian_log_determinant": 4.055149977749631,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 2.4907631512860462e-11,
+      "gradient_norm": 2.490771477958731e-11,
       "predictions": [
         {
           "subject": "subject-06",
@@ -1228,7 +1228,7 @@
       "hessian_log_determinant": 4.01207527710442,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 9.186761024571055e-6,
+      "gradient_norm": 9.1867610245433e-6,
       "predictions": [
         {
           "subject": "subject-07",
@@ -1423,14 +1423,14 @@
     {
       "subject": "subject-08",
       "eta": [
-        -0.021266951909572337
+        -0.02126695190957234
       ],
       "conditional_nll": 10.367987942416372,
       "laplace_nll": 11.457583903741446,
       "hessian_log_determinant": 4.017068989059494,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 4.9873003661327076e-6,
+      "gradient_norm": 4.987300366091074e-6,
       "predictions": [
         {
           "subject": "subject-08",
@@ -1625,14 +1625,14 @@
     {
       "subject": "subject-09",
       "eta": [
-        -0.035876065899736624
+        -0.03587606589973663
       ],
       "conditional_nll": 10.187671651525333,
-      "laplace_nll": 11.272130586346922,
-      "hessian_log_determinant": 4.006794936052521,
+      "laplace_nll": 11.27213058634692,
+      "hessian_log_determinant": 4.00679493605252,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 2.101718798996899e-11,
+      "gradient_norm": 2.1016938189788448e-11,
       "predictions": [
         {
           "subject": "subject-09",
@@ -1827,14 +1827,14 @@
     {
       "subject": "subject-10",
       "eta": [
-        0.007495738232185571
+        0.007495738232185573
       ],
       "conditional_nll": 8.642121178489127,
       "laplace_nll": 9.738435989771906,
       "hessian_log_determinant": 4.030506688974905,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 8.452320879315245e-8,
+      "gradient_norm": 8.45232088486636e-8,
       "predictions": [
         {
           "subject": "subject-10",
@@ -2029,14 +2029,14 @@
     {
       "subject": "subject-11",
       "eta": [
-        0.13742154802780404
+        0.13742154802780407
       ],
       "conditional_nll": 6.341546218672337,
       "laplace_nll": 7.487284102576311,
       "hessian_log_determinant": 4.1293528342172925,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 3.683553008393403e-6,
+      "gradient_norm": 3.68355300872647e-6,
       "predictions": [
         {
           "subject": "subject-11",
@@ -2231,14 +2231,14 @@
     {
       "subject": "subject-12",
       "eta": [
-        0.20129563844867543
+        0.20129563844867548
       ],
       "conditional_nll": 9.042265727640352,
       "laplace_nll": 10.217214418594624,
       "hessian_log_determinant": 4.187774448317887,
       "iterations": 5,
       "converged": true,
-      "gradient_norm": 2.460671666426606e-10,
+      "gradient_norm": 2.460698311779197e-10,
       "predictions": [
         {
           "subject": "subject-12",

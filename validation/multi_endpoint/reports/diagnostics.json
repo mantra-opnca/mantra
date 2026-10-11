@@ -5,15 +5,15 @@
   "eta_shrinkage": [
     {
       "name": "ETA_CL_RENAL",
-      "sd_shrinkage_fraction": 0.5184000055688783,
-      "sd_shrinkage_percent": 51.84000055688783,
-      "var_shrinkage_fraction": 0.7680614453639436,
+      "sd_shrinkage_fraction": 0.5184000055688782,
+      "sd_shrinkage_percent": 51.84000055688782,
+      "var_shrinkage_fraction": 0.7680614453639435,
       "var_shrinkage_percent": 76.80614453639436,
-      "empirical_mean": 0.015425049475743422,
-      "empirical_sd": 0.09631999888622433,
+      "empirical_mean": 0.015425049475743427,
+      "empirical_sd": 0.09631999888622436,
       "population_sd": 0.2,
       "mean_individual_shrinkage_percent": 55.801337537417204,
-      "sample_skewness": 0.3069556324568411,
+      "sample_skewness": 0.30695563245684104,
       "sample_excess_kurtosis": -0.7972441303157192,
       "shash_epsilon": 0.0,
       "shash_delta": 1.0,
@@ -54,7 +54,7 @@
     {
       "subject": "subject-01",
       "eta": [
-        -0.1429038051448438
+        -0.14290380514484383
       ],
       "eta_standard_errors": [
         0.13835283031014564
@@ -152,13 +152,13 @@
       "individual_shrinkage_percent": [
         52.14623586293011
       ],
-      "information_distance": 0.699491638791524,
+      "information_distance": 0.6994916387915241,
       "mean_leverage": 0.02718742823537797
     },
     {
       "subject": "subject-02",
       "eta": [
-        0.10388206968767456
+        0.10388206968767455
       ],
       "eta_standard_errors": [
         0.1286033434927104
@@ -257,7 +257,7 @@
         58.65295010623986
       ],
       "information_distance": 0.6402339268263089,
-      "mean_leverage": 0.033503961516324926
+      "mean_leverage": 0.03350396151632491
     },
     {
       "subject": "subject-03",
@@ -265,7 +265,7 @@
         -0.09673332135028216
       ],
       "eta_standard_errors": [
-        0.1367455405172543
+        0.13674554051725427
       ],
       "individual_parameters": [
         {
@@ -358,7 +358,7 @@
         }
       ],
       "individual_shrinkage_percent": [
-        53.2516428716099
+        53.25164287160993
       ],
       "information_distance": 0.49350154287280307,
       "mean_leverage": 0.030003747832204074
@@ -369,7 +369,7 @@
         0.03474285986798126
       ],
       "eta_standard_errors": [
-        0.1320264196350991
+        0.13202641963509912
       ],
       "individual_parameters": [
         {
@@ -566,10 +566,10 @@
         }
       ],
       "individual_shrinkage_percent": [
-        50.80416136475664
+        50.80416136475663
       ],
       "information_distance": 0.06125057314555038,
-      "mean_leverage": 0.02969432325002225
+      "mean_leverage": 0.029694323250022258
     },
     {
       "subject": "subject-06",
@@ -673,7 +673,7 @@
         56.66779889470996
       ],
       "information_distance": 0.1969523461405118,
-      "mean_leverage": 0.03176086526270041
+      "mean_leverage": 0.0317608652627004
     },
     {
       "subject": "subject-07",
@@ -681,7 +681,7 @@
         -0.024918682919021377
       ],
       "eta_standard_errors": [
-        0.13452063945012294
+        0.13452063945012296
       ],
       "individual_parameters": [
         {
@@ -774,15 +774,15 @@
         }
       ],
       "individual_shrinkage_percent": [
-        54.76049390482507
+        54.76049390482506
       ],
       "information_distance": 0.13574323307954708,
-      "mean_leverage": 0.03192647338636005
+      "mean_leverage": 0.03192647338636004
     },
     {
       "subject": "subject-08",
       "eta": [
-        -0.021266951909572337
+        -0.02126695190957234
       ],
       "eta_standard_errors": [
         0.13418517975895672
@@ -880,13 +880,13 @@
       "individual_shrinkage_percent": [
         54.98584383264118
       ],
-      "information_distance": 0.1166733755367856,
-      "mean_leverage": 0.030347799506991607
+      "information_distance": 0.11667337553678563,
+      "mean_leverage": 0.0303477995069916
     },
     {
       "subject": "subject-09",
       "eta": [
-        -0.035876065899736624
+        -0.03587606589973663
       ],
       "eta_standard_errors": [
         0.13487626612849363
@@ -982,15 +982,15 @@
         }
       ],
       "individual_shrinkage_percent": [
-        54.52098208808942
+        54.5209820880894
       ],
-      "information_distance": 0.19415272399449343,
-      "mean_leverage": 0.02997144444879681
+      "information_distance": 0.19415272399449346,
+      "mean_leverage": 0.029971444448796816
     },
     {
       "subject": "subject-10",
       "eta": [
-        0.007495738232185571
+        0.007495738232185573
       ],
       "eta_standard_errors": [
         0.13328663165481075
@@ -1086,15 +1086,15 @@
         }
       ],
       "individual_shrinkage_percent": [
-        55.586684555287015
+        55.58668455528699
       ],
-      "information_distance": 0.04224103050100276,
-      "mean_leverage": 0.03108478356134136
+      "information_distance": 0.042241030501002766,
+      "mean_leverage": 0.031084783561341353
     },
     {
       "subject": "subject-11",
       "eta": [
-        0.13742154802780404
+        0.13742154802780407
       ],
       "eta_standard_errors": [
         0.12685933343716066
@@ -1192,16 +1192,16 @@
       "individual_shrinkage_percent": [
         59.766773799698235
       ],
-      "information_distance": 0.8736052716917795,
+      "information_distance": 0.8736052716917797,
       "mean_leverage": 0.03432293473680402
     },
     {
       "subject": "subject-12",
       "eta": [
-        0.20129563844867543
+        0.20129563844867548
       ],
       "eta_standard_errors": [
-        0.1232072694732299
+        0.12320726947322988
       ],
       "individual_parameters": [
         {
@@ -1294,9 +1294,9 @@
         }
       ],
       "individual_shrinkage_percent": [
-        62.049921872377276
+        62.04992187237729
       ],
-      "information_distance": 1.3571663291016054,
+      "information_distance": 1.3571663291016056,
       "mean_leverage": 0.03584288263521517
     }
   ],
@@ -1314,7 +1314,7 @@
       "ires": -0.3568080170125967,
       "wres": -0.5857788799818451,
       "iwres": -0.7136160340251934,
-      "cwres": -0.5865038948814257,
+      "cwres": -0.5865038948814256,
       "pde": null,
       "npde": null,
       "geometric_leverage": 0.014170537749487162,
@@ -1337,7 +1337,7 @@
       "cwres": 1.5350997155603987,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.00044399552573198906,
+      "geometric_leverage": 0.0004439955257319889,
       "geodesic_residual": 1.511837700067688,
       "dev_res": 1.511837700067688
     },
@@ -1357,7 +1357,7 @@
       "cwres": 1.8400052194856666,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.03424787694304591,
+      "geometric_leverage": 0.0342478769430459,
       "geodesic_residual": 1.7004425333977906,
       "dev_res": 1.7004425333977906
     },
@@ -1374,10 +1374,10 @@
       "ires": -0.16271715724880131,
       "wres": -0.4328782464980149,
       "iwres": -0.5423905241626711,
-      "cwres": -0.4924031041136526,
+      "cwres": -0.4924031041136525,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.01041833383586484,
+      "geometric_leverage": 0.010418333835864838,
       "geodesic_residual": -0.5423905241626711,
       "dev_res": -0.5423905241626711
     },
@@ -1397,7 +1397,7 @@
       "cwres": 0.5538590729221728,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.014102144434315652,
+      "geometric_leverage": 0.01410214443431565,
       "geodesic_residual": 0.49725192939246554,
       "dev_res": 0.49725192939246554
     },
@@ -1414,10 +1414,10 @@
       "ires": -0.07119987443087172,
       "wres": -0.07968804303391686,
       "iwres": -0.14239974886174345,
-      "cwres": -0.11742100102040334,
+      "cwres": -0.11742100102040333,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003439515595879917,
+      "geometric_leverage": 0.0034395155958799172,
       "geodesic_residual": -0.14239974886174345,
       "dev_res": -0.14239974886174345
     },
@@ -1434,7 +1434,7 @@
       "ires": 0.07670725961635583,
       "wres": 0.48384347364315516,
       "iwres": 0.2556908653878528,
-      "cwres": 0.3349302728191335,
+      "cwres": 0.33493027281913346,
       "pde": null,
       "npde": null,
       "geometric_leverage": 0.045318035899264024,
@@ -1477,7 +1477,7 @@
       "cwres": -1.1050616811802811,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003675493508062058,
+      "geometric_leverage": 0.0036754935080620574,
       "geodesic_residual": -1.1280271509579762,
       "dev_res": -1.1280271509579762
     },
@@ -1557,7 +1557,7 @@
       "cwres": -0.2719975603585628,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004302705872679871,
+      "geometric_leverage": 0.00430270587267987,
       "geodesic_residual": -0.32798727565071495,
       "dev_res": -0.32798727565071495
     },
@@ -1597,7 +1597,7 @@
       "cwres": 1.0607901083538591,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003599835926990379,
+      "geometric_leverage": 0.0035998359269903786,
       "geodesic_residual": 1.0290709769486321,
       "dev_res": 1.0290709769486321
     },
@@ -1657,7 +1657,7 @@
       "cwres": -2.084341634633988,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.001969666970606535,
+      "geometric_leverage": 0.0019696669706065354,
       "geodesic_residual": -2.0822878898591823,
       "dev_res": -2.0822878898591823
     },
@@ -1674,10 +1674,10 @@
       "ires": -0.2994217608856644,
       "wres": -0.7037594999818424,
       "iwres": -0.5988435217713288,
-      "cwres": -0.6937292628369605,
+      "cwres": -0.6937292628369603,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.017924354996660914,
+      "geometric_leverage": 0.017924354996660907,
       "geodesic_residual": -0.5988435217713288,
       "dev_res": -0.5988435217713288
     },
@@ -1697,7 +1697,7 @@
       "cwres": 1.2992037869662474,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005612684535508336,
+      "geometric_leverage": 0.0005612684535508335,
       "geodesic_residual": 1.3141916139416991,
       "dev_res": 1.3141916139416991
     },
@@ -1717,7 +1717,7 @@
       "cwres": -1.1730322594193432,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.043013340088042716,
+      "geometric_leverage": 0.0430133400880427,
       "geodesic_residual": -1.0933741094259801,
       "dev_res": -1.0933741094259801
     },
@@ -1734,10 +1734,10 @@
       "ires": -0.03945372743568143,
       "wres": -0.22123847983134937,
       "iwres": -0.13151242478560476,
-      "cwres": -0.14233238972439508,
+      "cwres": -0.14233238972439505,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.013090023422598145,
+      "geometric_leverage": 0.013090023422598141,
       "geodesic_residual": -0.13151242478560476,
       "dev_res": -0.13151242478560476
     },
@@ -1777,7 +1777,7 @@
       "cwres": 0.2977322706580102,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004216693565375334,
+      "geometric_leverage": 0.004216693565375333,
       "geodesic_residual": 0.2830319990789114,
       "dev_res": 0.2830319990789114
     },
@@ -1794,10 +1794,10 @@
       "ires": -0.03315905699277266,
       "wres": -0.29709049302351076,
       "iwres": -0.11053018997590888,
-      "cwres": -0.05815367067401982,
+      "cwres": -0.05815367067401976,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.056489205432258674,
+      "geometric_leverage": 0.05648920543225865,
       "geodesic_residual": -0.11053018997590888,
       "dev_res": -0.11053018997590888
     },
@@ -1817,7 +1817,7 @@
       "cwres": -0.1493777503231689,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.00289200972381878,
+      "geometric_leverage": 0.0028920097238187797,
       "geodesic_residual": -0.16231560822074975,
       "dev_res": -0.16231560822074975
     },
@@ -1837,7 +1837,7 @@
       "cwres": -0.759199680891043,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0045310926958649226,
+      "geometric_leverage": 0.004531092695864923,
       "geodesic_residual": -0.7789903805910381,
       "dev_res": -0.7789903805910381
     },
@@ -1857,7 +1857,7 @@
       "cwres": 1.1210630594045172,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07068444860050606,
+      "geometric_leverage": 0.07068444860050607,
       "geodesic_residual": 1.0996740256364865,
       "dev_res": 1.0996740256364865
     },
@@ -1894,10 +1894,10 @@
       "ires": -0.05073528314039066,
       "wres": -0.3952250072783296,
       "iwres": -0.1691176104679689,
-      "cwres": -0.16080906285600877,
+      "cwres": -0.16080906285600882,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08284398396240115,
+      "geometric_leverage": 0.08284398396240111,
       "geodesic_residual": -0.1691176104679689,
       "dev_res": -0.1691176104679689
     },
@@ -1914,7 +1914,7 @@
       "ires": -0.16847854625773273,
       "wres": -0.39400135409191606,
       "iwres": -0.33695709251546546,
-      "cwres": -0.3312359092616386,
+      "cwres": -0.33123590926163865,
       "pde": null,
       "npde": null,
       "geometric_leverage": 0.005257828565579776,
@@ -1937,7 +1937,7 @@
       "cwres": -0.5264232117065316,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.10094899841328465,
+      "geometric_leverage": 0.10094899841328464,
       "geodesic_residual": -0.5924081088110474,
       "dev_res": -0.5924081088110474
     },
@@ -1957,7 +1957,7 @@
       "cwres": 0.3267051965264136,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004368488212069337,
+      "geometric_leverage": 0.004368488212069336,
       "geodesic_residual": 0.30690518203811923,
       "dev_res": 0.30690518203811923
     },
@@ -1977,7 +1977,7 @@
       "cwres": 0.9283755591811609,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09608280867525228,
+      "geometric_leverage": 0.09608280867525226,
       "geodesic_residual": 0.8920250139283326,
       "dev_res": 0.8920250139283326
     },
@@ -1997,7 +1997,7 @@
       "cwres": -0.08792818430877548,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07467314674530133,
+      "geometric_leverage": 0.0746731467453013,
       "geodesic_residual": -0.07969129968740478,
       "dev_res": -0.07969129968740478
     },
@@ -2014,10 +2014,10 @@
       "ires": -0.1837693336728783,
       "wres": -0.405790186559019,
       "iwres": -0.3675386673457566,
-      "cwres": -0.36797163731143107,
+      "cwres": -0.3679716373114311,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002351884623046118,
+      "geometric_leverage": 0.0023518846230461176,
       "geodesic_residual": -0.3675386673457566,
       "dev_res": -0.3675386673457566
     },
@@ -2037,7 +2037,7 @@
       "cwres": 2.55768766437792,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.014894811381141154,
+      "geometric_leverage": 0.014894811381141158,
       "geodesic_residual": 2.5119431116508792,
       "dev_res": 2.5119431116508792
     },
@@ -2117,7 +2117,7 @@
       "cwres": -0.47133826414433283,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.014768165571675887,
+      "geometric_leverage": 0.014768165571675892,
       "geodesic_residual": -0.4303796472524226,
       "dev_res": -0.4303796472524226
     },
@@ -2137,7 +2137,7 @@
       "cwres": 0.6794892093047492,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003596245641253654,
+      "geometric_leverage": 0.0035962456412536544,
       "geodesic_residual": 0.6988034319533671,
       "dev_res": 0.6988034319533671
     },
@@ -2197,7 +2197,7 @@
       "cwres": 0.02359180379597226,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0038465712191635575,
+      "geometric_leverage": 0.0038465712191635584,
       "geodesic_residual": 0.03502994365126888,
       "dev_res": 0.03502994365126888
     },
@@ -2237,7 +2237,7 @@
       "cwres": -1.2621971103445202,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004847251755881578,
+      "geometric_leverage": 0.004847251755881579,
       "geodesic_residual": -1.2770786303454464,
       "dev_res": -1.2770786303454464
     },
@@ -2277,7 +2277,7 @@
       "cwres": 1.3014278482324415,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004496274055355259,
+      "geometric_leverage": 0.00449627405535526,
       "geodesic_residual": 1.2696863600724395,
       "dev_res": 1.2696863600724395
     },
@@ -2297,7 +2297,7 @@
       "cwres": 0.10687212163785614,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08587766868843245,
+      "geometric_leverage": 0.08587766868843247,
       "geodesic_residual": -0.009225191269948141,
       "dev_res": -0.009225191269948141
     },
@@ -2317,7 +2317,7 @@
       "cwres": 1.4279748840026307,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0037573628698895547,
+      "geometric_leverage": 0.003757362869889555,
       "geodesic_residual": 1.4080060043537896,
       "dev_res": 1.4080060043537896
     },
@@ -2337,7 +2337,7 @@
       "cwres": 1.0678378232640917,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08237859560578464,
+      "geometric_leverage": 0.08237859560578466,
       "geodesic_residual": 1.0394457527075693,
       "dev_res": 1.0394457527075693
     },
@@ -2357,7 +2357,7 @@
       "cwres": 0.20559131179602408,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06451574947165345,
+      "geometric_leverage": 0.06451574947165344,
       "geodesic_residual": 0.23000336753471315,
       "dev_res": 0.23000336753471315
     },
@@ -2416,7 +2416,7 @@
       "cwres": 0.15538957114316065,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005282341162392081,
+      "geometric_leverage": 0.0005282341162392082,
       "geodesic_residual": 0.1534303722542596,
       "dev_res": 0.1534303722542596
     },
@@ -2456,7 +2456,7 @@
       "cwres": 0.5455409366578778,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.012342546205085802,
+      "geometric_leverage": 0.0123425462050858,
       "geodesic_residual": 0.4833064003732683,
       "dev_res": 0.4833064003732683
     },
@@ -2496,7 +2496,7 @@
       "cwres": 0.2187792933407644,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004005811810578683,
+      "geometric_leverage": 0.004005811810578681,
       "geodesic_residual": 0.1582919185199767,
       "dev_res": 0.1582919185199767
     },
@@ -2556,7 +2556,7 @@
       "cwres": -1.4064831960971376,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0042971712886016155,
+      "geometric_leverage": 0.004297171288601615,
       "geodesic_residual": -1.463139473123034,
       "dev_res": -1.463139473123034
     },
@@ -2596,7 +2596,7 @@
       "cwres": 1.0059380864502492,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.005403422243569519,
+      "geometric_leverage": 0.005403422243569518,
       "geodesic_residual": 0.9049628966604413,
       "dev_res": 0.9049628966604413
     },
@@ -2616,7 +2616,7 @@
       "cwres": 0.8185107129273245,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07847237516951046,
+      "geometric_leverage": 0.07847237516951047,
       "geodesic_residual": 0.4975239926183643,
       "dev_res": 0.4975239926183643
     },
@@ -2656,7 +2656,7 @@
       "cwres": 2.356486301097229,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09581068093962176,
+      "geometric_leverage": 0.09581068093962175,
       "geodesic_residual": 2.175671150180083,
       "dev_res": 2.175671150180083
     },
@@ -2696,7 +2696,7 @@
       "cwres": -0.0471796287733787,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09145366230095073,
+      "geometric_leverage": 0.09145366230095071,
       "geodesic_residual": -0.09930978487507384,
       "dev_res": -0.09930978487507384
     },
@@ -2736,7 +2736,7 @@
       "cwres": -0.11298080358954395,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0022522692164559767,
+      "geometric_leverage": 0.002252269216455977,
       "geodesic_residual": -0.11285350027564789,
       "dev_res": -0.11285350027564789
     },
@@ -2776,7 +2776,7 @@
       "cwres": -0.0628555540830045,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005572564304186227,
+      "geometric_leverage": 0.0005572564304186226,
       "geodesic_residual": -0.05802443204959633,
       "dev_res": -0.05802443204959633
     },
@@ -2796,7 +2796,7 @@
       "cwres": 0.9164413183930868,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.04284511011698169,
+      "geometric_leverage": 0.04284511011698168,
       "geodesic_residual": 0.9959673641767353,
       "dev_res": 0.9959673641767353
     },
@@ -2816,7 +2816,7 @@
       "cwres": 1.960770504198064,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.013036201234019794,
+      "geometric_leverage": 0.013036201234019796,
       "geodesic_residual": 2.047327949528099,
       "dev_res": 2.047327949528099
     },
@@ -2896,7 +2896,7 @@
       "cwres": -0.6638886204593488,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0029103800555016204,
+      "geometric_leverage": 0.002910380055501621,
       "geodesic_residual": -0.6642266624332835,
       "dev_res": -0.6642266624332835
     },
@@ -2916,7 +2916,7 @@
       "cwres": 1.2585013967786451,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004555551303646082,
+      "geometric_leverage": 0.004555551303646081,
       "geodesic_residual": 1.26061704876218,
       "dev_res": 1.26061704876218
     },
@@ -3055,7 +3055,7 @@
       "cwres": -0.17859218893460405,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09717838818639292,
+      "geometric_leverage": 0.09717838818639295,
       "geodesic_residual": -0.22178065936562538,
       "dev_res": -0.22178065936562538
     },
@@ -3075,7 +3075,7 @@
       "cwres": 0.3751959923033132,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07587419903821424,
+      "geometric_leverage": 0.07587419903821423,
       "geodesic_residual": 0.3436208707939681,
       "dev_res": 0.3436208707939681
     },
@@ -3115,7 +3115,7 @@
       "cwres": -0.5631896996466996,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.01685633071973389,
+      "geometric_leverage": 0.016856330719733886,
       "geodesic_residual": -0.5403462275982065,
       "dev_res": -0.5403462275982065
     },
@@ -3135,7 +3135,7 @@
       "cwres": -0.4577172365375205,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005279242961174692,
+      "geometric_leverage": 0.0005279242961174691,
       "geodesic_residual": -0.45585113516885956,
       "dev_res": -0.45585113516885956
     },
@@ -3155,7 +3155,7 @@
       "cwres": -0.5006854900954428,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.040539098899856886,
+      "geometric_leverage": 0.04053909889985687,
       "geodesic_residual": -0.5089843777572298,
       "dev_res": -0.5089843777572298
     },
@@ -3175,7 +3175,7 @@
       "cwres": 0.8582662891819198,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.012335515065776462,
+      "geometric_leverage": 0.012335515065776459,
       "geodesic_residual": 0.8527431473299115,
       "dev_res": 0.8527431473299115
     },
@@ -3195,7 +3195,7 @@
       "cwres": 0.3705762387956886,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.016522592885327682,
+      "geometric_leverage": 0.01652259288532768,
       "geodesic_residual": 0.38263976812255507,
       "dev_res": 0.38263976812255507
     },
@@ -3235,7 +3235,7 @@
       "cwres": -0.08029634561833894,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.05336325974801571,
+      "geometric_leverage": 0.0533632597480157,
       "geodesic_residual": -0.006805167195054196,
       "dev_res": -0.006805167195054196
     },
@@ -3255,7 +3255,7 @@
       "cwres": 0.4635224988854528,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002742885672181531,
+      "geometric_leverage": 0.0027428856721815305,
       "geodesic_residual": 0.48042404072904965,
       "dev_res": 0.48042404072904965
     },
@@ -3275,7 +3275,7 @@
       "cwres": -2.039498071036035,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004294948784946182,
+      "geometric_leverage": 0.004294948784946181,
       "geodesic_residual": -2.0245641339633043,
       "dev_res": -2.0245641339633043
     },
@@ -3295,7 +3295,7 @@
       "cwres": 1.1429622538385833,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06685379418801708,
+      "geometric_leverage": 0.06685379418801707,
       "geodesic_residual": 1.2361380893396876,
       "dev_res": 1.2361380893396876
     },
@@ -3315,7 +3315,7 @@
       "cwres": -0.20670405481697712,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.005400688719178953,
+      "geometric_leverage": 0.0054006887191789515,
       "geodesic_residual": -0.16382388927784142,
       "dev_res": -0.16382388927784142
     },
@@ -3335,7 +3335,7 @@
       "cwres": -0.2500902455230475,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07843093217626941,
+      "geometric_leverage": 0.07843093217626938,
       "geodesic_residual": -0.10457242612722221,
       "dev_res": -0.10457242612722221
     },
@@ -3355,7 +3355,7 @@
       "cwres": -1.2488854265275848,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004997319546818898,
+      "geometric_leverage": 0.004997319546818897,
       "geodesic_residual": -1.2199068096879024,
       "dev_res": -1.2199068096879024
     },
@@ -3375,7 +3375,7 @@
       "cwres": -0.2638548056519352,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09576179216062368,
+      "geometric_leverage": 0.09576179216062367,
       "geodesic_residual": -0.17227175330156425,
       "dev_res": -0.17227175330156425
     },
@@ -3395,7 +3395,7 @@
       "cwres": 1.1401356435276215,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004160919840710732,
+      "geometric_leverage": 0.004160919840710731,
       "geodesic_residual": 1.1588107902694347,
       "dev_res": 1.1588107902694347
     },
@@ -3415,7 +3415,7 @@
       "cwres": 0.29960066306658456,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09140936909390344,
+      "geometric_leverage": 0.09140936909390342,
       "geodesic_residual": 0.41643336897146577,
       "dev_res": 0.41643336897146577
     },
@@ -3435,7 +3435,7 @@
       "cwres": -1.2821466761354845,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07124309852482993,
+      "geometric_leverage": 0.07124309852482992,
       "geodesic_residual": -1.2139992306314173,
       "dev_res": -1.2139992306314173
     },
@@ -3455,7 +3455,7 @@
       "cwres": -1.6976911233538456,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0022513028130558203,
+      "geometric_leverage": 0.0022513028130558194,
       "geodesic_residual": -1.6957790381757734,
       "dev_res": -1.6957790381757734
     },
@@ -3475,7 +3475,7 @@
       "cwres": -0.6014892071600559,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.016018300301646433,
+      "geometric_leverage": 0.016018300301646426,
       "geodesic_residual": -0.635254039019145,
       "dev_res": -0.635254039019145
     },
@@ -3495,7 +3495,7 @@
       "cwres": 0.3087289225847946,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005017527963841396,
+      "geometric_leverage": 0.0005017527963841395,
       "geodesic_residual": 0.30109961654306794,
       "dev_res": 0.30109961654306794
     },
@@ -3515,7 +3515,7 @@
       "cwres": -0.4924933064025239,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.03859064022018491,
+      "geometric_leverage": 0.038590640220184894,
       "geodesic_residual": -0.5776329275880272,
       "dev_res": -0.5776329275880272
     },
@@ -3535,7 +3535,7 @@
       "cwres": 0.5041041215371609,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.011741480373285445,
+      "geometric_leverage": 0.011741480373285438,
       "geodesic_residual": 0.45245417955503225,
       "dev_res": 0.45245417955503225
     },
@@ -3555,7 +3555,7 @@
       "cwres": 1.3673193299191975,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.01578543617402756,
+      "geometric_leverage": 0.015785436174027553,
       "geodesic_residual": 1.3344545688351772,
       "dev_res": 1.3344545688351772
     },
@@ -3575,7 +3575,7 @@
       "cwres": -0.7379287378920368,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0038339307236189032,
+      "geometric_leverage": 0.0038339307236189024,
       "geodesic_residual": -0.7468166319411074,
       "dev_res": -0.7468166319411074
     },
@@ -3595,7 +3595,7 @@
       "cwres": -0.4169447178258521,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.05089206061979024,
+      "geometric_leverage": 0.05089206061979022,
       "geodesic_residual": -0.4778986857775299,
       "dev_res": -0.4778986857775299
     },
@@ -3615,7 +3615,7 @@
       "cwres": -0.009777352578958828,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002624166792988694,
+      "geometric_leverage": 0.002624166792988693,
       "geodesic_residual": -0.027782358368352078,
       "dev_res": -0.027782358368352078
     },
@@ -3635,7 +3635,7 @@
       "cwres": 2.0207739911898095,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.00410714312437141,
+      "geometric_leverage": 0.004107143124371409,
       "geodesic_residual": 2.005158374576709,
       "dev_res": 2.005158374576709
     },
@@ -3655,7 +3655,7 @@
       "cwres": 0.1610314843412599,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06381920998993756,
+      "geometric_leverage": 0.06381920998993754,
       "geodesic_residual": 0.13505493146874178,
       "dev_res": 0.13505493146874178
     },
@@ -3675,7 +3675,7 @@
       "cwres": -0.6576107163650458,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.005169703423420446,
+      "geometric_leverage": 0.005169703423420443,
       "geodesic_residual": -0.6653004711593589,
       "dev_res": -0.6653004711593589
     },
@@ -3715,7 +3715,7 @@
       "cwres": -0.9905353647324939,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004789086559864426,
+      "geometric_leverage": 0.004789086559864424,
       "geodesic_residual": -0.9790252151476713,
       "dev_res": -0.9790252151476713
     },
@@ -3735,7 +3735,7 @@
       "cwres": 0.2694481913162169,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09163068948857302,
+      "geometric_leverage": 0.09163068948857298,
       "geodesic_residual": 0.3219254291411152,
       "dev_res": 0.3219254291411152
     },
@@ -3774,7 +3774,7 @@
       "cwres": -0.887928587851222,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08766703900620479,
+      "geometric_leverage": 0.08766703900620476,
       "geodesic_residual": -0.8669362056417462,
       "dev_res": -0.8669362056417462
     },
@@ -3794,7 +3794,7 @@
       "cwres": 0.36531843393625024,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06848072531295989,
+      "geometric_leverage": 0.06848072531295984,
       "geodesic_residual": 0.3591612327113018,
       "dev_res": 0.3591612327113018
     },
@@ -3814,7 +3814,7 @@
       "cwres": -0.5409531909881132,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002169712094547426,
+      "geometric_leverage": 0.0021697120945474257,
       "geodesic_residual": -0.5403659581022029,
       "dev_res": -0.5403659581022029
     },
@@ -3874,7 +3874,7 @@
       "cwres": -1.6936220385303289,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.03856725108742227,
+      "geometric_leverage": 0.038567251087422254,
       "geodesic_residual": -1.6830468610758444,
       "dev_res": -1.6830468610758444
     },
@@ -3894,7 +3894,7 @@
       "cwres": 0.17555653937278803,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.011734432521666983,
+      "geometric_leverage": 0.011734432521666982,
       "geodesic_residual": 0.14730004268121397,
       "dev_res": 0.14730004268121397
     },
@@ -3914,7 +3914,7 @@
       "cwres": -1.2405977717567882,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.015772435303196535,
+      "geometric_leverage": 0.015772435303196528,
       "geodesic_residual": -1.2897045237831222,
       "dev_res": -1.2897045237831222
     },
@@ -3954,7 +3954,7 @@
       "cwres": -0.4481766391923127,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.05085557259564249,
+      "geometric_leverage": 0.050855572595642475,
       "geodesic_residual": -0.5907474979617078,
       "dev_res": -0.5907474979617078
     },
@@ -3974,7 +3974,7 @@
       "cwres": 0.4020935413385834,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0026217848227849954,
+      "geometric_leverage": 0.0026217848227849945,
       "geodesic_residual": 0.36613650392266095,
       "dev_res": 0.36613650392266095
     },
@@ -3994,7 +3994,7 @@
       "cwres": 1.0363385527718745,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004103530167384548,
+      "geometric_leverage": 0.004103530167384547,
       "geodesic_residual": 0.9960417125770231,
       "dev_res": 0.9960417125770231
     },
@@ -4014,7 +4014,7 @@
       "cwres": -0.07040023399219214,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06376975810124777,
+      "geometric_leverage": 0.06376975810124776,
       "geodesic_residual": -0.21886755927762164,
       "dev_res": -0.21886755927762164
     },
@@ -4034,7 +4034,7 @@
       "cwres": -0.8763269127586163,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0051648445239558215,
+      "geometric_leverage": 0.005164844523955821,
       "geodesic_residual": -0.9229839596280538,
       "dev_res": -0.9229839596280538
     },
@@ -4074,7 +4074,7 @@
       "cwres": 1.374612111420105,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004784254195942999,
+      "geometric_leverage": 0.004784254195942998,
       "geodesic_residual": 1.3732616654872327,
       "dev_res": 1.3732616654872327
     },
@@ -4094,7 +4094,7 @@
       "cwres": -1.5429192822447193,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09154669323223961,
+      "geometric_leverage": 0.09154669323223957,
       "geodesic_residual": -1.6214160653098257,
       "dev_res": -1.6214160653098257
     },
@@ -4114,7 +4114,7 @@
       "cwres": 1.055003658878849,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003989870952607605,
+      "geometric_leverage": 0.003989870952607603,
       "geodesic_residual": 1.0230193789381596,
       "dev_res": 1.0230193789381596
     },
@@ -4134,7 +4134,7 @@
       "cwres": 1.7378735291119505,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08757456623122124,
+      "geometric_leverage": 0.08757456623122123,
       "geodesic_residual": 1.687909083585346,
       "dev_res": 1.687909083585346
     },
@@ -4154,7 +4154,7 @@
       "cwres": -0.30209663103509543,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06839919358738986,
+      "geometric_leverage": 0.06839919358738984,
       "geodesic_residual": -0.28302470387146766,
       "dev_res": -0.28302470387146766
     },
@@ -4174,7 +4174,7 @@
       "cwres": -0.7002372654434078,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0021667855978342743,
+      "geometric_leverage": 0.0021667855978342735,
       "geodesic_residual": -0.6994781907627563,
       "dev_res": -0.6994781907627563
     },
@@ -4214,7 +4214,7 @@
       "cwres": -0.7008108827283648,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0004945389621747338,
+      "geometric_leverage": 0.0004945389621747341,
       "geodesic_residual": -0.7209869217958609,
       "dev_res": -0.7209869217958609
     },
@@ -4234,7 +4234,7 @@
       "cwres": 0.2060776137726963,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.03804664346878366,
+      "geometric_leverage": 0.03804664346878367,
       "geodesic_residual": 0.03398566226155708,
       "dev_res": 0.03398566226155708
     },
@@ -4274,7 +4274,7 @@
       "cwres": 0.004572372743241039,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.015573009913618709,
+      "geometric_leverage": 0.01557300991361871,
       "geodesic_residual": -0.12201413980188036,
       "dev_res": -0.12201413980188036
     },
@@ -4294,7 +4294,7 @@
       "cwres": 0.5197755809748835,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0037838903907244045,
+      "geometric_leverage": 0.0037838903907244053,
       "geodesic_residual": 0.4592214709655398,
       "dev_res": 0.4592214709655398
     },
@@ -4314,7 +4314,7 @@
       "cwres": 1.7929893606769178,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.050191247207219014,
+      "geometric_leverage": 0.050191247207219035,
       "geodesic_residual": 1.6596540566348021,
       "dev_res": 1.6596540566348021
     },
@@ -4394,7 +4394,7 @@
       "cwres": 0.22155451465286471,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.005101903553574261,
+      "geometric_leverage": 0.005101903553574262,
       "geodesic_residual": 0.22182371564738368,
       "dev_res": 0.22182371564738368
     },
@@ -4414,7 +4414,7 @@
       "cwres": -0.8749367968036804,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07392020975149174,
+      "geometric_leverage": 0.07392020975149177,
       "geodesic_residual": -0.9176558515950362,
       "dev_res": -0.9176558515950362
     },
@@ -4434,7 +4434,7 @@
       "cwres": -0.6699234845792522,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004727253331293366,
+      "geometric_leverage": 0.004727253331293367,
       "geodesic_residual": -0.6941197529203116,
       "dev_res": -0.6941197529203116
     },
@@ -4454,7 +4454,7 @@
       "cwres": 0.5150740076074886,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09042271512865212,
+      "geometric_leverage": 0.09042271512865215,
       "geodesic_residual": 0.43018675600945266,
       "dev_res": 0.43018675600945266
     },
@@ -4474,7 +4474,7 @@
       "cwres": -2.367149326845639,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003943937843242878,
+      "geometric_leverage": 0.003943937843242877,
       "geodesic_residual": -2.384473459529305,
       "dev_res": -2.384473459529305
     },
@@ -4514,7 +4514,7 @@
       "cwres": 0.9936008719895237,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06763316719145582,
+      "geometric_leverage": 0.06763316719145585,
       "geodesic_residual": 0.9532157635312307,
       "dev_res": 0.9532157635312307
     },
@@ -4574,7 +4574,7 @@
       "cwres": -0.7601808822024942,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005152178662760383,
+      "geometric_leverage": 0.0005152178662760382,
       "geodesic_residual": -0.7579078865408769,
       "dev_res": -0.7579078865408769
     },
@@ -4594,7 +4594,7 @@
       "cwres": -2.25914437653172,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.039592167421602015,
+      "geometric_leverage": 0.03959216742160201,
       "geodesic_residual": -2.3387107832840854,
       "dev_res": -2.3387107832840854
     },
@@ -4614,7 +4614,7 @@
       "cwres": -0.9631064185598556,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.012046836871172877,
+      "geometric_leverage": 0.012046836871172872,
       "geodesic_residual": -1.069260844280334,
       "dev_res": -1.069260844280334
     },
@@ -4654,7 +4654,7 @@
       "cwres": 0.5065597106072731,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.003920863260566076,
+      "geometric_leverage": 0.003920863260566077,
       "geodesic_residual": 0.4401250381669044,
       "dev_res": 0.4401250381669044
     },
@@ -4674,7 +4674,7 @@
       "cwres": -1.4701418919872646,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.05216072586106387,
+      "geometric_leverage": 0.052160725861063864,
       "geodesic_residual": -1.7763516293364154,
       "dev_res": -1.7763516293364154
     },
@@ -4694,7 +4694,7 @@
       "cwres": 1.4283005363081656,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002684966463472443,
+      "geometric_leverage": 0.0026849664634724427,
       "geodesic_residual": 1.34680627712177,
       "dev_res": 1.34680627712177
     },
@@ -4734,7 +4734,7 @@
       "cwres": 0.6636117984221959,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06537602565243378,
+      "geometric_leverage": 0.06537602565243376,
       "geodesic_residual": 0.2826828491175467,
       "dev_res": 0.2826828491175467
     },
@@ -4754,7 +4754,7 @@
       "cwres": -0.17038281611931735,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0052879459786012075,
+      "geometric_leverage": 0.005287945978601206,
       "geodesic_residual": -0.2697202324197754,
       "dev_res": -0.2697202324197754
     },
@@ -4774,7 +4774,7 @@
       "cwres": 1.0197149921361366,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07672451042116059,
+      "geometric_leverage": 0.07672451042116057,
       "geodesic_residual": 0.6964553871208305,
       "dev_res": 0.6964553871208305
     },
@@ -4794,7 +4794,7 @@
       "cwres": 0.6383526584764952,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004895572201070597,
+      "geometric_leverage": 0.004895572201070596,
       "geodesic_residual": 0.5726206250562047,
       "dev_res": 0.5726206250562047
     },
@@ -4814,7 +4814,7 @@
       "cwres": 1.3857040154231128,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.09374610011126291,
+      "geometric_leverage": 0.0937461001112629,
       "geodesic_residual": 1.1924128388366266,
       "dev_res": 1.1924128388366266
     },
@@ -4834,7 +4834,7 @@
       "cwres": 1.178872175108247,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004079369002509633,
+      "geometric_leverage": 0.0040793690025096325,
       "geodesic_residual": 1.1581551039852318,
       "dev_res": 1.1581551039852318
     },
@@ -4894,7 +4894,7 @@
       "cwres": 0.09158120819729561,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002211174916704773,
+      "geometric_leverage": 0.0022111749167047726,
       "geodesic_residual": 0.09147990165675512,
       "dev_res": 0.09147990165675512
     },
@@ -4914,7 +4914,7 @@
       "cwres": 0.2546648880743722,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.018436810212304113,
+      "geometric_leverage": 0.018436810212304106,
       "geodesic_residual": 0.4116491455221194,
       "dev_res": 0.4116491455221194
     },
@@ -4934,7 +4934,7 @@
       "cwres": -1.6945210101056156,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0005772603305277022,
+      "geometric_leverage": 0.0005772603305277021,
       "geodesic_residual": -1.6669144150681379,
       "dev_res": -1.6669144150681379
     },
@@ -4954,7 +4954,7 @@
       "cwres": -0.7082460853235016,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.04419408109990617,
+      "geometric_leverage": 0.04419408109990618,
       "geodesic_residual": -0.5153546899143606,
       "dev_res": -0.5153546899143606
     },
@@ -4974,7 +4974,7 @@
       "cwres": 0.7453338609451469,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.013450208116101859,
+      "geometric_leverage": 0.013450208116101854,
       "geodesic_residual": 0.8430264156015532,
       "dev_res": 0.8430264156015532
     },
@@ -5011,10 +5011,10 @@
       "ires": 0.01591794106755362,
       "wres": -0.03678238303391623,
       "iwres": 0.03183588213510724,
-      "cwres": -0.004111719803252256,
+      "cwres": -0.00411171980325227,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004316190503861413,
+      "geometric_leverage": 0.004316190503861411,
       "geodesic_residual": 0.03183588213510724,
       "dev_res": 0.03183588213510724
     },
@@ -5034,7 +5034,7 @@
       "cwres": -1.9557317540777148,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.05797204113523921,
+      "geometric_leverage": 0.057972041135239204,
       "geodesic_residual": -1.9385486450316947,
       "dev_res": -1.9385486450316947
     },
@@ -5054,7 +5054,7 @@
       "cwres": 0.44990579735859687,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002961957936606207,
+      "geometric_leverage": 0.0029619579366062065,
       "geodesic_residual": 0.4305759217724585,
       "dev_res": 0.4305759217724585
     },
@@ -5071,10 +5071,10 @@
       "ires": -0.008472897243213318,
       "wres": -0.08804685383693212,
       "iwres": -0.016945794486426635,
-      "cwres": 0.005687581689571171,
+      "cwres": 0.005687581689571157,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004642044784368297,
+      "geometric_leverage": 0.0046420447843682966,
       "geodesic_residual": -0.016945794486426635,
       "dev_res": -0.016945794486426635
     },
@@ -5091,10 +5091,10 @@
       "ires": 0.21087195283758575,
       "wres": 0.42222896089792056,
       "iwres": 0.7029065094586192,
-      "cwres": 0.7444268655543149,
+      "cwres": 0.7444268655543148,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07249563270054121,
+      "geometric_leverage": 0.07249563270054123,
       "geodesic_residual": 0.7029065094586192,
       "dev_res": 0.7029065094586192
     },
@@ -5111,7 +5111,7 @@
       "ires": 0.039998919212185235,
       "wres": 0.00029395964545742004,
       "iwres": 0.07999783842437047,
-      "cwres": 0.07865903010971485,
+      "cwres": 0.07865903010971484,
       "pde": null,
       "npde": null,
       "geometric_leverage": 0.005826075649421549,
@@ -5131,10 +5131,10 @@
       "ires": 0.17209120890936802,
       "wres": 0.26970419272166407,
       "iwres": 0.5736373630312268,
-      "cwres": 0.5321189862809959,
+      "cwres": 0.5321189862809957,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08492482615150367,
+      "geometric_leverage": 0.08492482615150368,
       "geodesic_residual": 0.5736373630312268,
       "dev_res": 0.5736373630312268
     },
@@ -5154,7 +5154,7 @@
       "cwres": 0.4129017099785089,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.005379213645623162,
+      "geometric_leverage": 0.005379213645623161,
       "geodesic_residual": 0.43317823554820656,
       "dev_res": 0.43317823554820656
     },
@@ -5174,7 +5174,7 @@
       "cwres": -1.353181797742859,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.10338067353267219,
+      "geometric_leverage": 0.10338067353267218,
       "geodesic_residual": -1.3519654318286576,
       "dev_res": -1.3519654318286576
     },
@@ -5194,7 +5194,7 @@
       "cwres": -0.5994750795427546,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004464522276982162,
+      "geometric_leverage": 0.0044645222769821614,
       "geodesic_residual": -0.6192097305163733,
       "dev_res": -0.6192097305163733
     },
@@ -5211,7 +5211,7 @@
       "ires": 0.26283266978173536,
       "wres": 0.5484064072397743,
       "iwres": 0.8761088992724513,
-      "cwres": 0.9228007325744717,
+      "cwres": 0.9228007325744715,
       "pde": null,
       "npde": null,
       "geometric_leverage": 0.09825377771579323,
@@ -5231,7 +5231,7 @@
       "ires": -0.03380878066596704,
       "wres": -0.40178787703009833,
       "iwres": -0.11269593555322348,
-      "cwres": -0.1116044344976724,
+      "cwres": -0.11160443449767252,
       "pde": null,
       "npde": null,
       "geometric_leverage": 0.07625092061681163,
@@ -5254,7 +5254,7 @@
       "cwres": 0.40197413203401544,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.002397557056843991,
+      "geometric_leverage": 0.0023975570568439907,
       "geodesic_residual": 0.40149198719706014,
       "dev_res": 0.40149198719706014
     },
@@ -5271,10 +5271,10 @@
       "ires": 0.32770600260947447,
       "wres": 0.44186852001814714,
       "iwres": 0.6554120052189489,
-      "cwres": 0.408981014822446,
+      "cwres": 0.40898101482244587,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.01940892334301745,
+      "geometric_leverage": 0.019408923343017453,
       "geodesic_residual": 0.6554120052189489,
       "dev_res": 0.6554120052189489
     },
@@ -5294,7 +5294,7 @@
       "cwres": -0.2701853105741227,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0006075824218362976,
+      "geometric_leverage": 0.0006075824218362977,
       "geodesic_residual": -0.22490207268850132,
       "dev_res": -0.22490207268850132
     },
@@ -5311,10 +5311,10 @@
       "ires": -0.18666441529106237,
       "wres": -0.7041199795711321,
       "iwres": -0.37332883058212474,
-      "cwres": -0.7237243983340832,
+      "cwres": -0.7237243983340833,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.04642132018225126,
+      "geometric_leverage": 0.04642132018225127,
       "geodesic_residual": -0.37332883058212474,
       "dev_res": -0.37332883058212474
     },
@@ -5331,10 +5331,10 @@
       "ires": -0.015597896722047366,
       "wres": -0.23447637983135058,
       "iwres": -0.05199298907349122,
-      "cwres": -0.21902505534599453,
+      "cwres": -0.21902505534599462,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.014129872192479746,
+      "geometric_leverage": 0.01412987219247975,
       "geodesic_residual": -0.05199298907349122,
       "dev_res": -0.05199298907349122
     },
@@ -5351,10 +5351,10 @@
       "ires": -0.005347031330629193,
       "wres": -0.22138302146234068,
       "iwres": -0.010694062661258386,
-      "cwres": -0.19461147420583214,
+      "cwres": -0.19461147420583216,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.01870416768021736,
+      "geometric_leverage": 0.018704167680217362,
       "geodesic_residual": -0.010694062661258386,
       "dev_res": -0.010694062661258386
     },
@@ -5374,7 +5374,7 @@
       "cwres": -2.1317207841989134,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.004499800308442082,
+      "geometric_leverage": 0.004499800308442083,
       "geodesic_residual": -2.054034096689624,
       "dev_res": -2.054034096689624
     },
@@ -5391,10 +5391,10 @@
       "ires": -0.17229067108878127,
       "wres": -0.953375393023516,
       "iwres": -0.5743022369626043,
-      "cwres": -0.7717040556386029,
+      "cwres": -0.7717040556386028,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.06075176251459734,
+      "geometric_leverage": 0.06075176251459736,
       "geodesic_residual": -0.5743022369626043,
       "dev_res": -0.5743022369626043
     },
@@ -5414,7 +5414,7 @@
       "cwres": -1.200016211386519,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0030915430895963386,
+      "geometric_leverage": 0.003091543089596339,
       "geodesic_residual": -1.1695503013466535,
       "dev_res": -1.1695503013466535
     },
@@ -5434,7 +5434,7 @@
       "cwres": -1.8533796810085814,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.00484795649553411,
+      "geometric_leverage": 0.004847956495534112,
       "geodesic_residual": -1.8282607101422048,
       "dev_res": -1.8282607101422048
     },
@@ -5451,10 +5451,10 @@
       "ires": 0.23158078120312098,
       "wres": 0.3479063608979279,
       "iwres": 0.7719359373437367,
-      "cwres": 0.6604224401606502,
+      "cwres": 0.6604224401606501,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07587927729184968,
+      "geometric_leverage": 0.0758792772918497,
       "geodesic_residual": 0.7719359373437367,
       "dev_res": 0.7719359373437367
     },
@@ -5491,10 +5491,10 @@
       "ires": 0.07885115627690809,
       "wres": -0.19621260727833584,
       "iwres": 0.26283718758969365,
-      "cwres": 0.04741840509797347,
+      "cwres": 0.04741840509797338,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.08880108067316782,
+      "geometric_leverage": 0.08880108067316786,
       "geodesic_residual": 0.26283718758969365,
       "dev_res": 0.26283718758969365
     },
@@ -5514,7 +5514,7 @@
       "cwres": -0.0005791700800937286,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.00560250267093386,
+      "geometric_leverage": 0.005602502670933862,
       "geodesic_residual": 0.05431035400830275,
       "dev_res": 0.05431035400830275
     },
@@ -5571,10 +5571,10 @@
       "ires": 0.10808725288055676,
       "wres": -0.1340526594268887,
       "iwres": 0.3602908429351892,
-      "cwres": 0.4076634984128957,
+      "cwres": 0.40766349841289545,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.1022343101392755,
+      "geometric_leverage": 0.10223431013927553,
       "geodesic_residual": 0.3602908429351892,
       "dev_res": 0.3602908429351892
     },
@@ -5591,10 +5591,10 @@
       "ires": 0.11165248510918602,
       "wres": -0.06361331036342992,
       "iwres": 0.3721749503639534,
-      "cwres": 0.3773808170736367,
+      "cwres": 0.37738081707363663,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.07911322252149508,
+      "geometric_leverage": 0.07911322252149511,
       "geodesic_residual": 0.3721749503639534,
       "dev_res": 0.3721749503639534
     },
@@ -5614,7 +5614,7 @@
       "cwres": -0.7180101341683327,
       "pde": null,
       "npde": null,
-      "geometric_leverage": 0.0024792433019417766,
+      "geometric_leverage": 0.002479243301941777,
       "geodesic_residual": -0.7171195209046326,
       "dev_res": -0.7171195209046326
     }

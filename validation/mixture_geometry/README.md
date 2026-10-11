@@ -100,7 +100,7 @@ Per-class engine predictions match the closed-form oral formula to 8.9e-16 on ev
 | SLOW | 5.000 | 0.507 |
 | FAST | 5.000 | 0.493 |
 
-Largest absolute error of the class shares' sum against the information matrix: 7.1e-15.
+Largest absolute error of the class shares' sum against the information matrix: 1.4e-14.
 
 **Q5 — curvature** on this kind: `curvature` section reported = False; diagnostic `curvature_unsupported_for_information_kind` present.
 <!-- evidence:end -->

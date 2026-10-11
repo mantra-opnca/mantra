@@ -10,7 +10,7 @@ values, other coordinates held at the anchor (requested/attempted/successful/fai
 512/512/512/0). Per-cell min and mean over evaluated points of the held-at-anchor surface; a minimum over a cell is a projection, not a profile.
 
 Independent check: every cell's counts, minimum and mean recomputed from the NDJSON point table in numpy agree with the
-report (worst difference 5.3e-15), and each projection's cells hold all 512 points.
+report (worst difference 1.1e-14), and each projection's cells hold all 512 points.
 
 ![projections](assets/projections.png)
 

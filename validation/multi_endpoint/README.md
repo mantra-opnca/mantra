@@ -220,15 +220,15 @@ Individual parameters (the null directions let a volume and its clearances drift
 | Start exponent | Optimizer | Converged | Iterations | Rejected steps | Objective | `k_dist_p` / truth | Omega |
 |---|---|---|---|---|---|---|---|
 | +0.25 | `rtr` | True | 16 | 1 | 104.6662 | 0.939 | 0.0018 |
-| +0.25 | `joint-simultaneous` | True | 136 | 7 | 104.6664 | 0.0692 | 1.42e-06 |
+| +0.25 | `joint-simultaneous` | True | 134 | 11 | 104.6664 | 0.0596 | 1.21e-06 |
 | +0.50 | `rtr` | False | 61 | 58 | 7441.5854 | 0.71 | 1.11e+06 |
-| +0.50 | `joint-simultaneous` | True | 149 | 14 | 104.6665 | 0.0911 | 2.06e-06 |
+| +0.50 | `joint-simultaneous` | True | 140 | 5 | 104.6663 | 0.0512 | 6.61e-07 |
 | +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.00542 | 8.93e-14 |
-| +0.75 (shipped) | `joint-simultaneous` | True | 153 | 14 | 104.6664 | 0.0911 | 1.65e-06 |
-| +1.00 | `rtr` | False | 100 | 80 | 6498.4182 | 0.497 | 2.85e+19 |
-| +1.00 | `joint-simultaneous` | True | 153 | 14 | 104.6665 | 0.104 | 1.97e-06 |
+| +0.75 (shipped) | `joint-simultaneous` | True | 150 | 10 | 104.6665 | 0.0989 | 1.8e-06 |
+| +1.00 | `rtr` | True | 60 | 14 | 104.6662 | 0.939 | 2.28e+09 |
+| +1.00 | `joint-simultaneous` | True | 180 | 16 | 104.6664 | 0.103 | 1.46e-06 |
 | -1.00 | `rtr` | True | 46 | 17 | 104.6662 | 0.936 | 1.18e-11 |
-| -1.00 | `joint-simultaneous` | True | 141 | 14 | 104.6664 | 0.0345 | 1.16e-06 |
+| -1.00 | `joint-simultaneous` | True | 140 | 14 | 104.6664 | 0.0382 | 1.41e-06 |
 
 All eight optimizers are exercised on a smaller identifiable two-endpoint model by `cargo test -p mantra-fit --test multi_endpoint` (each improves the objective and moves both endpoints' error scales toward their truth; RTR recovers every parameter within 25%).
 <!-- stage2:end -->

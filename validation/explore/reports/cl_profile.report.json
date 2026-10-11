@@ -35,7 +35,7 @@
       0.0,
       0.07499999999999998
     ],
-    "value": -26.765215320985796,
+    "value": -26.765215378752117,
     "failure": null
   },
   "coordinate_labels": [
@@ -116,12 +116,12 @@
       "calibration": "wilks_chi_square",
       "degrees_of_freedom": 1,
       "threshold": 1.9207293370970129,
-      "reference_minimum": -32.96657178658267,
+      "reference_minimum": -32.96657180936688,
       "reference_minimum_source": "grid_minimum",
       "points_in_set": 4,
       "points_evaluated": 13,
-      "lower_crossing": 1.3009053617179798,
-      "upper_crossing": 1.4861023359755852,
+      "lower_crossing": 1.3009053621546665,
+      "upper_crossing": 1.486102336656253,
       "range_ended_before_lower_crossing": false,
       "range_ended_before_upper_crossing": false
     }
@@ -130,6 +130,6 @@
     "filename": "points.ndjson",
     "point_schema": "mantra.surface-exploration-point/v1alpha1",
     "rows": 13,
-    "sha256": "c999c706334659e23088cc5db1f6d913b81dcb44a7df73bb06346056146f4816"
+    "sha256": "d9879e167d6e82c59c4b4d1be40e9196dd5916967d26dfa868dee713414b5063"
   }
 }

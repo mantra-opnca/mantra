@@ -8,15 +8,15 @@ profile slope in `log_CL_A` would mean a wrong implementation of the profile (it
 should re-optimize); a held slice that is not steep would mean the held treatment is not holding.
 
 **The ridge is exact.** `mantra evaluate-population` at five (CL_A, CL_B) pairs with CL_A + CL_B = 4.2 equals the
-unconfounded simple model's objective (-26.765215321) to 0.0e+00.
+unconfounded simple model's objective (-26.765215379) to 0.0e+00.
 
 | CL_A | CL_B | objective | minus unconfounded |
 |---|---|---|---|
-| 0.40 | 3.80 | -26.765215321 | +0.00e+00 |
-| 1.00 | 3.20 | -26.765215321 | +0.00e+00 |
-| 1.90 | 2.30 | -26.765215321 | +0.00e+00 |
-| 3.00 | 1.20 | -26.765215321 | +0.00e+00 |
-| 3.90 | 0.30 | -26.765215321 | +0.00e+00 |
+| 0.40 | 3.80 | -26.765215379 | +0.00e+00 |
+| 1.00 | 3.20 | -26.765215379 | +0.00e+00 |
+| 1.90 | 2.30 | -26.765215379 | +0.00e+00 |
+| 3.00 | 1.20 | -26.765215379 | +0.00e+00 |
+| 3.90 | 0.30 | -26.765215379 | +0.00e+00 |
 
 **Held slice vs profile over log CL_A** (13 points, +-0.6 chart units, requested/attempted/successful/failed
 13/13/13/0,

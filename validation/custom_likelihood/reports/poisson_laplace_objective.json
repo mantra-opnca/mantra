@@ -1,7 +1,7 @@
 {
   "objective_name": "LaplaceContinuous",
   "status": "converged",
-  "objective": 7.225115530052689,
+  "objective": 7.22511553005269,
   "total_subjects": 1,
   "evaluated_subjects": 1,
   "failed_subjects": 0,
@@ -10,15 +10,15 @@
       "subject": "subject-1",
       "eta": [
         0.07129167001836784,
-        0.03218647226088079,
-        -0.0013525406879495605
+        0.0321864722608808,
+        -0.0013525406879495612
       ],
       "conditional_nll": 6.180830426993149,
-      "laplace_nll": 7.225115530052689,
-      "hessian_log_determinant": 7.602201405347118,
+      "laplace_nll": 7.22511553005269,
+      "hessian_log_determinant": 7.6022014053471185,
       "iterations": 3,
       "converged": true,
-      "gradient_norm": 7.709694237496621e-7,
+      "gradient_norm": 7.709694237129994e-7,
       "predictions": [
         {
           "subject": "subject-1",
