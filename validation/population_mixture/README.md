@@ -140,7 +140,7 @@ subtler numerical discrepancy a finite/no-panic assertion would miss.
 |---|---|---|---|
 | Truth | 2.00 | 8.00 | 6.00 |
 | Rtr (from exact shared midpoint) | 2.023 | 7.980 | 5.956 |
-| Lbfgs (from a slightly perturbed start) | 2.026 | 8.001 | 5.975 |
+| Lbfgs (from a slightly perturbed start) | 2.018 | 7.951 | 5.933 |
 | Naive single-class control | 4.015 (shared) | — | none: one clearance, at the classes' geometric mean (4.00) |
 
 `MixtureWeights::Fit` recovers `w_slow = 0.300` from a misspecified 0.5 starting guess, against a true split of 0.3/0.7.
@@ -149,8 +149,8 @@ subtler numerical discrepancy a finite/no-panic assertion would miss.
 
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
-| Rtr, two-class | yes | gradient tolerance | 17 of 60 | 3 | -60.888 | 9.1e-06 | 5.9e-12 |
-| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.721 | 7.9e+00 | 1.8e-04 |
+| Rtr, two-class | yes | gradient tolerance | 15 of 60 | 2 | -60.888 | 2.9e-07 | 1.2e-13 |
+| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.671 | 1.3e+01 | 1.9e-04 |
 | Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
 | Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 5.4e-06 | 1.3e-08 |
 
@@ -247,7 +247,7 @@ Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `fu
 | 1-cohort (naive pooled) | sparse | +7.1% | -5.1% | -100.0% | -100.0% | +151.4% | 10/10 |
 | 2x2-cohort | sparse | +20.2% | -11.9% | +50.3% | -22.8% | +33.4% | 10/10 |
 | 3x3-cohort | sparse | +27.1% | -9.9% | +34.1% | +16.4% | -23.7% | 10/10 |
-| Continuous-Omega (Rtr) | sparse | +45.0% | -20.8% | +122.0% | -1.3% | -99.6% | 3/10 |
+| Continuous-Omega (Rtr) | sparse | +45.0% | -20.8% | +122.0% | -1.3% | -99.5% | 3/10 |
 
 On the mixed design, the qualitative finding the paper reports — continuous-Omega estimation struggling under sparser data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 5/10 replicates, against every cohort configuration converging on all replicates on the same data.
 
