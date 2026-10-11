@@ -29,17 +29,17 @@
   {
    "gate": "tensorially transformed regularizer preserves the direction",
    "passed": true,
-   "detail": "worst 2.5e-15 over 60 rows"
+   "detail": "worst 2.3e-15 over 60 rows"
   },
   {
    "gate": "default RTR endpoints agree on the natural scale",
    "passed": true,
-   "detail": "units 4.7e-15; log_authored 4.4e-15; raw_vs_log 9.8e-07; logit_bounded 1.3e-14; omega_swap_q2 1.7e-07"
+   "detail": "units 2.1e-14; log_authored 2.2e-14; raw_vs_log 9.8e-07; logit_bounded 2.0e-14; omega_swap_q2 1.7e-07"
   },
   {
    "gate": "unit-paired RTR objective agrees after the density constant",
    "passed": true,
-   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 9.2e-14"
+   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 7.1e-14"
   },
   {
    "gate": "bitwise invariance across thread counts (1 vs 4)",

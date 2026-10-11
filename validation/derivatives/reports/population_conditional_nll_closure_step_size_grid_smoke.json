@@ -8,7 +8,7 @@
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "gate": {
     "best_step_gradient_max_abs_error": 2.459157322221017e-10,
-    "best_step_hessian_max_abs_error": 3.3895470752387524e-7,
+    "best_step_hessian_max_abs_error": 3.389547066356968e-7,
     "gradient_bound": 1e-8,
     "hessian_bound": 0.00001,
     "passed": true
@@ -23,23 +23,23 @@
   "rows": [
     {
       "default_eta_tolerance_gradient_max_abs_error": 5.96094523663826e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.000014001665240348515,
+      "default_eta_tolerance_hessian_max_abs_error": 0.000014001665238794203,
       "gradient_max_abs_error": 2.2990498267372317e-6,
-      "hessian_max_abs_error": 0.000015625569420363306,
+      "hessian_max_abs_error": 0.000015625569418808993,
       "step": 0.001
     },
     {
       "default_eta_tolerance_gradient_max_abs_error": 7.925013418619287e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 1.9085253921691248e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 1.908525392613214e-6,
       "gradient_max_abs_error": 2.2987509007421636e-8,
-      "hessian_max_abs_error": 3.3895470752387524e-7,
+      "hessian_max_abs_error": 3.389547066356968e-7,
       "step": 0.0001
     },
     {
       "default_eta_tolerance_gradient_max_abs_error": 7.947755011894486e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.000024318955806845732,
+      "default_eta_tolerance_hessian_max_abs_error": 0.00002431895580329302,
       "gradient_max_abs_error": 2.459157322221017e-10,
-      "hessian_max_abs_error": 0.000024518452228117216,
+      "hessian_max_abs_error": 0.000024518452224564502,
       "step": 0.00001
     }
   ],

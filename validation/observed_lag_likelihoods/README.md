@@ -161,9 +161,9 @@ Each row simulates 9 independent datasets (60 subjects, 720 observations each, s
 | ordinal_markov (three states, state shifts) | `G2` | 0.6 | 0.1 | 0.615 (+2.5%) | 0.48 to 0.766 | 8/9 |
 | ordinal_markov (three states, state shifts) | `G3` | 0.4 | 0.9 | 0.445 (+11.1%) | 0.268 to 0.552 | 8/9 |
 | poisson_ar (counts with a log1p(lag) term) | `RHO` | 0.5 | 0.1 | 0.509 (+1.8%) | 0.473 to 0.515 | 9/9 |
-| gaussian_ar_dt (lag and time-gap terms) | `SIGMA` | 0.4 | 0.9 | 0.395 (-1.2%) | 0.383 to 0.406 | 8/9 |
-| gaussian_ar_dt (lag and time-gap terms) | `RHO` | 0.5 | 0.1 | 0.49 (-1.9%) | 0.484 to 0.529 | 8/9 |
-| gaussian_ar_dt (lag and time-gap terms) | `TAU` | -0.6 | 0.3 | -0.623 (-3.8%) | -0.681 to -0.558 | 8/9 |
+| gaussian_ar_dt (lag and time-gap terms) | `SIGMA` | 0.4 | 0.9 | 0.403 (+0.7%) | 0.392 to 0.411 | 9/9 |
+| gaussian_ar_dt (lag and time-gap terms) | `RHO` | 0.5 | 0.1 | 0.516 (+3.1%) | 0.509 to 0.554 | 9/9 |
+| gaussian_ar_dt (lag and time-gap terms) | `TAU` | -0.6 | 0.3 | -0.571 (+4.8%) | -0.645 to -0.539 | 9/9 |
 
 ### Figures
 

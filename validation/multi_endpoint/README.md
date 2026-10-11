@@ -213,7 +213,7 @@ Identifiable quantities (rate constants; the fit's individual clearances and vol
 | k_met (K_MET) | 0.3 | 0.254 | 0.293 | 0.98 |  |
 | k_el_m (CL_MET/V_MET) | 0.2 | 0.259 | 0.193 | 0.96 |  |
 
-Individual parameters (the null directions let a volume and its clearances drift together, and the weakly informed rates run to a bound): `KA` 1.01x, `CL_RENAL` 2.35x, `V_PARENT` 1.01x, `Q_TISSUE` 0.00547x, `V_TISSUE` 4.01e+04x, `CL_HEPATIC` 1.05x, `K_BILIARY` 1.06x, `K_GALLBLADDER` 0.761x, `K_EHC` 1.41x, `K_MET` 0.976x, `CL_MET` 0.989x, `V_MET` 1.03x. `OMEGA` 3.28e-14 vs truth 0.04.
+Individual parameters (the null directions let a volume and its clearances drift together, and the weakly informed rates run to a bound): `KA` 1.01x, `CL_RENAL` 2.35x, `V_PARENT` 1.01x, `Q_TISSUE` 0.00547x, `V_TISSUE` 4.01e+04x, `CL_HEPATIC` 1.05x, `K_BILIARY` 1.06x, `K_GALLBLADDER` 0.761x, `K_EHC` 1.41x, `K_MET` 0.976x, `CL_MET` 0.989x, `V_MET` 1.03x. `OMEGA` 8.93e-14 vs truth 0.04.
 
 **Start sensitivity.** The fit above is default `rtr` from the shipped start (offset exponent 0.75), and `rtr` does not converge from every start of this model. The model has a null direction and a nearly empty pathway (`CL_RENAL` beside `CL_HEPATIC`, `V_TISSUE` against `Q_TISSUE`), and an `rtr` trial step can carry the nonidentified `CL_RENAL` and the variance of its random effect to an extreme, where the conditional Hessian log-determinant is no longer positive definite and the trust region collapses (issues #249, #61). Each row refits from the generating-to-start offsets raised to the power in the first column (`1` the full offsets, `-1` their mirror image; the shipped start is marked); every outcome is kept. `joint-simultaneous` converges everywhere, but this model's flat ridge lets it stop at a different point of equal objective, so it is not used for the recovery table above.
 
@@ -223,9 +223,9 @@ Individual parameters (the null directions let a volume and its clearances drift
 | +0.25 | `joint-simultaneous` | True | 136 | 7 | 104.6664 | 0.0692 | 1.42e-06 |
 | +0.50 | `rtr` | False | 61 | 58 | 7441.5854 | 0.71 | 1.11e+06 |
 | +0.50 | `joint-simultaneous` | True | 149 | 14 | 104.6665 | 0.0911 | 2.06e-06 |
-| +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.00542 | 3.28e-14 |
+| +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.00542 | 8.93e-14 |
 | +0.75 (shipped) | `joint-simultaneous` | True | 153 | 14 | 104.6664 | 0.0911 | 1.65e-06 |
-| +1.00 | `rtr` | False | 100 | 80 | 6498.4146 | 0.497 | 2.85e+19 |
+| +1.00 | `rtr` | False | 100 | 80 | 6498.4182 | 0.497 | 2.85e+19 |
 | +1.00 | `joint-simultaneous` | True | 153 | 14 | 104.6665 | 0.104 | 1.97e-06 |
 | -1.00 | `rtr` | True | 46 | 17 | 104.6662 | 0.936 | 1.18e-11 |
 | -1.00 | `joint-simultaneous` | True | 141 | 14 | 104.6664 | 0.0345 | 1.16e-06 |

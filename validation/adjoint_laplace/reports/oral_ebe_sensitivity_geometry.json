@@ -1279,27 +1279,27 @@
     "chart": "log-positive",
     "metric_information_kind": "individual_expected_fim_at_eta_zero",
     "full_gradient_covector": [
-      -0.5188144890611168,
-      -1.2953364505201386,
-      0.2937590166870452
+      -0.5188144890611182,
+      -1.2953364505201377,
+      0.29375901668704696
     ],
     "stop_gradient_covector": [
-      6.173916020777506,
-      3.9079120975140365,
-      -2.1089550461937376
+      6.173916020777504,
+      3.9079120975140373,
+      -2.1089550461937367
     ],
     "correction_covector": [
-      -6.692730509838623,
+      -6.692730509838622,
       -5.203248548034175,
-      2.402714062880783
+      2.4027140628807837
     ],
-    "full_dual_metric_norm": 0.08019624155082183,
-    "stop_dual_metric_norm": 0.3529696497716649,
+    "full_dual_metric_norm": 0.08019624155082158,
+    "stop_dual_metric_norm": 0.35296964977166473,
     "correction_dual_metric_norm": 0.3931509200749901,
-    "correction_to_full_ratio": 4.902360914580306,
-    "full_stop_dual_metric_cosine": -0.41595310046962386,
+    "correction_to_full_ratio": 4.9023609145803215,
+    "full_stop_dual_metric_cosine": -0.4159531004696275,
     "resolved_metric_rank": 3,
-    "max_adjoint_solve_relative_residual": 1.808075997556732e-16,
+    "max_adjoint_solve_relative_residual": 1.7711151279696743e-16,
     "interpretation": "diagnostic only: STOP holds conditional modes fixed and is not an exact LaplaceContinuous gradient; norms use the pseudoinverse on the declared metric's resolved positive eigenspace"
   }
 }

@@ -21,9 +21,9 @@ It is a validation study, **not** a claim that damped or finite-step trajectorie
 | matched scientific start points | ✓ | max 0.0e+00 |
 | false-invariance controls detect on nonconstant-Jacobian pairs | ✓ | omit-Jacobian min 9.6e-02, Euclidean min 7.1e-01 |
 | non-commuting policy is labelled and its loss is measured | ✓ | omega_swap_q2/natural_gradient: 1.3e-01 |
-| tensorially transformed regularizer preserves the direction | ✓ | worst 2.5e-15 over 60 rows |
-| default RTR endpoints agree on the natural scale | ✓ | units 4.7e-15; log_authored 4.4e-15; raw_vs_log 9.8e-07; logit_bounded 1.3e-14; omega_swap_q2 1.7e-07 |
-| unit-paired RTR objective agrees after the density constant | ✓ | n·ln(1000) removed = 442.096338; residual 9.2e-14 |
+| tensorially transformed regularizer preserves the direction | ✓ | worst 2.3e-15 over 60 rows |
+| default RTR endpoints agree on the natural scale | ✓ | units 2.1e-14; log_authored 2.2e-14; raw_vs_log 9.8e-07; logit_bounded 2.0e-14; omega_swap_q2 1.7e-07 |
+| unit-paired RTR objective agrees after the density constant | ✓ | n·ln(1000) removed = 442.096338; residual 7.1e-14 |
 | bitwise invariance across thread counts (1 vs 4) | ✓ | 10 models, fixed point + default-RTR fit |
 | production fixed-step sweep: first-order agreement, O(α²) remainder (declared-commuting) | ✓ | 5 non-coincident pair×metric sweeps, slopes 2.00, 2.00, 2.00, 2.01, 2.01 (target 2.0±0.15, fitted on k≥4) |
 | production sweep: non-commuting policy loses first-order agreement (labelled, measured) | ✓ | omega_swap_q2/natural_gradient: slope 1.02 |
@@ -107,18 +107,18 @@ Mapped-direction error `‖J d_B − d_A‖ / max(1, ‖d_A‖)` at ridge 0 (und
 
 | pair | metric | declared to commute | gradient pullback | metric pullback | mapped direction | cos | omit-Jacobian control | Euclidean control |
 |---|---|---|---|---|---|---|---|---|
-| `units` | natural_gradient | yes | 1.5e-13 | 6.1e-16 | 2.1e-15 | 1.0000000000 | 2.1e-15 | 1.5e-13 |
+| `units` | natural_gradient | yes | 1.5e-13 | 6.1e-16 | 2.0e-15 | 1.0000000000 | 2.0e-15 | 1.5e-13 |
 | `units` | fisher | yes | 1.5e-13 | 2.2e-15 | 6.0e-13 | 1.0000000000 | 6.0e-13 | 1.5e-13 |
 | `units` | rtr_metric | yes | 1.5e-13 | 2.2e-15 | 6.0e-13 | 1.0000000000 | 6.0e-13 | 1.5e-13 |
-| `log_authored` | natural_gradient | yes | 2.0e-14 | 4.3e-18 | 1.4e-15 | 1.0000000000 | 1.4e-15 | 2.0e-14 |
-| `log_authored` | fisher | yes | 2.0e-14 | 0.0e+00 | 1.5e-15 | 1.0000000000 | 1.5e-15 | 2.0e-14 |
-| `log_authored` | rtr_metric | yes | 2.0e-14 | 0.0e+00 | 1.5e-15 | 1.0000000000 | 1.5e-15 | 2.0e-14 |
-| `raw_vs_log` | natural_gradient | yes | 7.9e-15 | 6.4e-16 | 1.4e-15 | 1.0000000000 | 9.6e-02 | 7.1e-01 |
-| `raw_vs_log` | fisher | yes | 7.9e-15 | 6.3e-16 | 1.5e-15 | 1.0000000000 | 1.3e-01 | 7.1e-01 |
-| `raw_vs_log` | rtr_metric | yes | 7.9e-15 | 6.3e-16 | 1.5e-15 | 1.0000000000 | 1.3e-01 | 7.1e-01 |
-| `logit_bounded` | natural_gradient | yes | 1.6e-16 | 0.0e+00 | 5.2e-18 | 1.0000000000 | 5.2e-18 | 1.6e-16 |
-| `logit_bounded` | fisher | yes | 1.6e-16 | 0.0e+00 | 7.2e-18 | 1.0000000000 | 7.2e-18 | 1.6e-16 |
-| `logit_bounded` | rtr_metric | yes | 1.6e-16 | 0.0e+00 | 7.2e-18 | 1.0000000000 | 7.2e-18 | 1.6e-16 |
+| `log_authored` | natural_gradient | yes | 1.9e-14 | 4.3e-18 | 1.2e-15 | 1.0000000000 | 1.2e-15 | 1.9e-14 |
+| `log_authored` | fisher | yes | 1.9e-14 | 0.0e+00 | 1.4e-15 | 1.0000000000 | 1.4e-15 | 1.9e-14 |
+| `log_authored` | rtr_metric | yes | 1.9e-14 | 0.0e+00 | 1.4e-15 | 1.0000000000 | 1.4e-15 | 1.9e-14 |
+| `raw_vs_log` | natural_gradient | yes | 7.7e-15 | 6.4e-16 | 1.2e-15 | 1.0000000000 | 9.6e-02 | 7.1e-01 |
+| `raw_vs_log` | fisher | yes | 7.7e-15 | 6.3e-16 | 1.4e-15 | 1.0000000000 | 1.3e-01 | 7.1e-01 |
+| `raw_vs_log` | rtr_metric | yes | 7.7e-15 | 6.3e-16 | 1.4e-15 | 1.0000000000 | 1.3e-01 | 7.1e-01 |
+| `logit_bounded` | natural_gradient | yes | 0.0e+00 | 0.0e+00 | 0.0e+00 | 1.0000000000 | 0.0e+00 | 0.0e+00 |
+| `logit_bounded` | fisher | yes | 0.0e+00 | 0.0e+00 | 0.0e+00 | 1.0000000000 | 0.0e+00 | 0.0e+00 |
+| `logit_bounded` | rtr_metric | yes | 0.0e+00 | 0.0e+00 | 0.0e+00 | 1.0000000000 | 0.0e+00 | 0.0e+00 |
 | `omega_swap_q2` | natural_gradient | **no** | 1.9e-14 | 8.3e-03 | 1.3e-01 | 0.9843611259 | 2.4e-01 | 1.2e+00 |
 | `omega_swap_q2` | fisher | yes | 1.9e-14 | 3.2e-16 | 1.4e-13 | 1.0000000000 | 6.8e-01 | 1.2e+00 |
 | `omega_swap_q2` | rtr_metric | yes | 1.9e-14 | 3.2e-16 | 1.4e-13 | 1.0000000000 | 6.8e-01 | 1.2e+00 |
@@ -131,11 +131,11 @@ Mapped-direction error of the *production* coordinate ridge policy, and of a reg
 
 | pair | metric | ridge 0e+00 | ridge 1e-12 | ridge 1e-08 | ridge 1e-06 | ridge 1e-04 | ridge 1e-02 | tensorial (all) |
 |---|---|---|---|---|---|---|---|---|
-| `raw_vs_log` | natural_gradient | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.6e-15 |
-| `raw_vs_log` | fisher | 1.5e-15 | 1.5e-15 | 1.6e-15 | 1.5e-15 | 1.5e-15 | 1.5e-15 | 1.5e-15 |
-| `raw_vs_log` | rtr_metric | 1.5e-15 | 1.5e-15 | 1.6e-15 | 1.5e-15 | 1.5e-15 | 1.5e-15 | — |
-| `omega_swap_q2` | natural_gradient | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.9e-16 |
-| `omega_swap_q2` | fisher | 1.4e-13 | 2.1e-13 | 1.6e-09 | 1.6e-07 | 1.6e-05 | 1.6e-03 | 5.3e-16 |
+| `raw_vs_log` | natural_gradient | 1.2e-15 | 1.2e-15 | 1.2e-15 | 1.2e-15 | 1.2e-15 | 1.2e-15 | 1.5e-15 |
+| `raw_vs_log` | fisher | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 |
+| `raw_vs_log` | rtr_metric | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | 1.4e-15 | — |
+| `omega_swap_q2` | natural_gradient | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.3e-01 | 1.3e-01 | 6.0e-17 |
+| `omega_swap_q2` | fisher | 1.4e-13 | 2.1e-13 | 1.6e-09 | 1.6e-07 | 1.6e-05 | 1.6e-03 | 1.5e-16 |
 | `omega_swap_q2` | rtr_metric | 1.4e-13 | 2.1e-13 | 1.6e-09 | 1.6e-07 | 1.6e-05 | 1.6e-03 | — |
 
 The production policy `ridge·max(|G_ii|, 1)` is *proportional to the metric diagonal*, so it is covariant under a coordinatewise (diagonal-`J`) rescaling whenever the `max(·, 1)` floor is inactive — which is why `units`, `raw_vs_log` and `logit_bounded` show no ridge loss above. It is **not** covariant under a chart change that mixes coordinates: on `omega_swap_q2` (log-Cholesky of a reordered Omega) the loss grows with the ridge, roughly linearly in it (~1.6e-7 at 1e-6, ~1.6e-3 at 1e-2 for `fisher`/RTR). The plain `λI` regularizer of the analytical oracle is not the production policy and is not covariant even under a diagonal rescaling. A regularizer transformed as a tensor is exact everywhere (last column).
@@ -146,31 +146,31 @@ Mode: `smoke`. Every fit that errored or hit the iteration cap is reported; none
 
 | pair | optimizer | conv A/B | iters A/B | stop reason | endpoint Δ (natural) | objective Δ | max trajectory Δ | max step rel Δ | wall ms A/B |
 |---|---|---|---|---|---|---|---|---|---|
-| `units` | rtr | True/True | 7/7 | converged / converged | 4.7e-15 | 9.2e-14 | 4.5e-13 | 1.6e-09 | 25/25 |
-| `units` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 3.0e-14 | 3.6e-14 | 1.1e-13 | 0.0e+00 | 57/62 |
-| `units` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.6e-14 | 3.6e-14 | 9.4e-13 | 0.0e+00 | 73/73 |
-| `units` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.1e-14 | 0.0e+00 | 2.1e-13 | 0.0e+00 | 92/92 |
-| `units` | bfgs | True/True | 25/25 | converged / converged | 3.2e-14 | 5.0e-14 | 4.7e-11 | 0.0e+00 | 70/72 |
-| `log_authored` | rtr | True/True | 7/7 | converged / converged | 4.4e-15 | 0.0e+00 | 7.8e-14 | 4.7e-10 | 25/31 |
-| `log_authored` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 5.9e-15 | 7.1e-15 | 5.7e-14 | 0.0e+00 | 56/83 |
-| `log_authored` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 7.4e-15 | 3.6e-14 | 4.3e-14 | 0.0e+00 | 74/107 |
-| `log_authored` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.6e-13 | 1.6e-13 | 5.2e-13 | 0.0e+00 | 93/117 |
-| `log_authored` | bfgs | True/True | 25/25 | converged / converged | 4.0e-14 | 2.1e-14 | 1.2e-11 | 0.0e+00 | 70/91 |
-| `raw_vs_log` | rtr | True/True | 7/7 | converged / converged | 9.8e-07 | 1.7e-09 | 9.2e-02 | 1.3e+01 | 24/24 |
-| `raw_vs_log` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 5.4e-05 | 1.3e-05 | 4.5e-04 | 0.0e+00 | 58/59 |
-| `raw_vs_log` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 8.0e-05 | 7.0e-07 | 6.7e-04 | 0.0e+00 | 73/73 |
-| `raw_vs_log` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.4e-01 | 1.3e-01 | 2.1e+00 | 3.0e+00 | 94/90 |
-| `raw_vs_log` | bfgs | True/True | 25/20 | converged / converged | 1.5e-05 | 6.0e-10 | 1.8e+00 | 1.5e+01 | 72/52 |
-| `logit_bounded` | rtr | True/True | 7/7 | converged / converged | 1.3e-14 | 0.0e+00 | 2.1e-14 | 3.7e-10 | 25/30 |
-| `logit_bounded` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.2e-14 | 2.1e-14 | 4.3e-14 | 0.0e+00 | 58/74 |
-| `logit_bounded` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.1e-14 | 1.4e-14 | 6.4e-14 | 0.0e+00 | 72/89 |
-| `logit_bounded` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 9.1e-13 | 8.5e-13 | 3.0e-12 | 0.0e+00 | 94/114 |
-| `logit_bounded` | bfgs | True/True | 24/24 | converged / converged | 3.7e-14 | 2.1e-14 | 2.5e-12 | 0.0e+00 | 67/87 |
-| `omega_swap_q2` | rtr | True/True | 7/7 | converged / converged | 1.7e-07 | 6.0e-09 | 3.3e-02 | 5.4e+00 | 21/21 |
-| `omega_swap_q2` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 7.7e-04 | 3.5e-04 | 9.3e-01 | 0.0e+00 | 47/45 |
-| `omega_swap_q2` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.0e-04 | 1.0e-05 | 3.8e-01 | 0.0e+00 | 57/59 |
-| `omega_swap_q2` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.9e-01 | 6.7e-01 | 1.5e+01 | 1.0e+00 | 72/68 |
-| `omega_swap_q2` | bfgs | True/True | 20/22 | converged / converged | 1.5e-06 | 5.5e-12 | 7.8e+00 | 1.0e+00 | 42/47 |
+| `units` | rtr | True/True | 7/7 | converged / converged | 2.1e-14 | 7.1e-14 | 4.5e-13 | 4.9e-10 | 27/27 |
+| `units` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.3e-14 | 1.4e-14 | 1.3e-13 | 0.0e+00 | 61/61 |
+| `units` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.4e-14 | 4.3e-14 | 1.1e-12 | 0.0e+00 | 75/75 |
+| `units` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.5e-13 | 2.1e-14 | 5.0e-13 | 0.0e+00 | 93/93 |
+| `units` | bfgs | True/True | 25/25 | converged / converged | 4.3e-14 | 2.8e-14 | 3.4e-11 | 0.0e+00 | 71/71 |
+| `log_authored` | rtr | True/True | 7/7 | converged / converged | 2.2e-14 | 7.1e-15 | 6.4e-14 | 1.7e-10 | 26/32 |
+| `log_authored` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 9.7e-15 | 7.1e-15 | 5.7e-14 | 0.0e+00 | 62/80 |
+| `log_authored` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 9.6e-15 | 7.1e-15 | 3.6e-14 | 0.0e+00 | 77/95 |
+| `log_authored` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 3.9e-14 | 5.0e-14 | 1.5e-13 | 0.0e+00 | 95/123 |
+| `log_authored` | bfgs | True/True | 25/25 | converged / converged | 1.9e-13 | 7.1e-15 | 1.6e-11 | 0.0e+00 | 72/91 |
+| `raw_vs_log` | rtr | True/True | 7/7 | converged / converged | 9.8e-07 | 1.7e-09 | 9.2e-02 | 1.3e+01 | 25/26 |
+| `raw_vs_log` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 5.4e-05 | 1.3e-05 | 4.5e-04 | 0.0e+00 | 61/61 |
+| `raw_vs_log` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 8.0e-05 | 7.0e-07 | 6.7e-04 | 0.0e+00 | 74/75 |
+| `raw_vs_log` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.4e-01 | 1.3e-01 | 2.1e+00 | 3.0e+00 | 93/93 |
+| `raw_vs_log` | bfgs | True/True | 25/20 | converged / converged | 1.5e-05 | 6.0e-10 | 1.8e+00 | 1.5e+01 | 74/54 |
+| `logit_bounded` | rtr | True/True | 7/7 | converged / converged | 2.0e-14 | 7.1e-15 | 1.4e-14 | 7.8e-11 | 27/33 |
+| `logit_bounded` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.9e-15 | 0.0e+00 | 2.8e-14 | 0.0e+00 | 61/77 |
+| `logit_bounded` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.3e-15 | 2.1e-14 | 4.3e-14 | 0.0e+00 | 87/91 |
+| `logit_bounded` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 5.1e-14 | 2.8e-14 | 1.6e-13 | 0.0e+00 | 94/117 |
+| `logit_bounded` | bfgs | True/True | 24/24 | converged / converged | 3.1e-14 | 7.1e-15 | 5.8e-13 | 0.0e+00 | 68/86 |
+| `omega_swap_q2` | rtr | True/True | 7/7 | converged / converged | 1.7e-07 | 6.0e-09 | 3.3e-02 | 5.4e+00 | 20/20 |
+| `omega_swap_q2` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 7.7e-04 | 3.5e-04 | 9.3e-01 | 0.0e+00 | 50/47 |
+| `omega_swap_q2` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.0e-04 | 1.0e-05 | 3.8e-01 | 0.0e+00 | 58/58 |
+| `omega_swap_q2` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.9e-01 | 6.7e-01 | 1.5e+01 | 1.0e+00 | 73/68 |
+| `omega_swap_q2` | bfgs | True/True | 20/22 | converged / converged | 1.5e-06 | 5.5e-12 | 7.8e+00 | 1.0e+00 | 42/48 |
 
 A common endpoint is necessary, not sufficient: on `raw_vs_log` and `omega_swap_q2` the default RTR reaches the same optimum on the natural scale but along a different trajectory (objective path and step sizes differ), while `NaturalGradient`/`Fisher` reach the 30-iteration cap on both authorings — a pre-existing property of those two optimizers on this problem, not something this study changes — and the Euclidean control's endpoint depends on the chart.
 
@@ -234,12 +234,12 @@ The production direction of each metric construction is extracted once per autho
 
 | pair | metric | declared to commute | α=2⁻0 | α=2⁻2 | α=2⁻4 | α=2⁻6 | α=2⁻8 | fitted slope |
 |---|---|---|---|---|---|---|---|---|
-| `units` | natural_gradient | yes | 3.4e-14 | 6.3e-15 | 2.2e-15 | 7.6e-16 | 3.7e-16 | chart-coincident |
+| `units` | natural_gradient | yes | 3.2e-14 | 7.2e-15 | 2.6e-15 | 1.2e-15 | 3.7e-16 | chart-coincident |
 | `units` | fisher | yes | 6.0e-13 | 1.5e-13 | 3.7e-14 | 9.4e-15 | 2.4e-15 | chart-coincident |
 | `units` | rtr_metric | yes | 6.0e-13 | 1.5e-13 | 3.7e-14 | 9.4e-15 | 2.4e-15 | chart-coincident |
-| `log_authored` | natural_gradient | yes | 5.3e-14 | 1.1e-14 | 8.2e-15 | 2.1e-15 | 5.4e-16 | chart-coincident |
-| `log_authored` | fisher | yes | 7.3e-15 | 7.2e-15 | 2.2e-15 | 5.6e-16 | 2.1e-16 | chart-coincident |
-| `log_authored` | rtr_metric | yes | 7.3e-15 | 7.2e-15 | 2.2e-15 | 5.6e-16 | 2.1e-16 | chart-coincident |
+| `log_authored` | natural_gradient | yes | 5.7e-14 | 1.1e-14 | 8.0e-15 | 2.1e-15 | 5.4e-16 | chart-coincident |
+| `log_authored` | fisher | yes | 6.9e-15 | 6.8e-15 | 2.1e-15 | 5.1e-16 | 2.1e-16 | chart-coincident |
+| `log_authored` | rtr_metric | yes | 6.9e-15 | 6.8e-15 | 2.1e-15 | 5.1e-16 | 2.1e-16 | chart-coincident |
 | `raw_vs_log` | natural_gradient | yes | 5.6e-05 | 3.5e-06 | 2.2e-07 | 1.4e-08 | 8.5e-10 | 2.00 |
 | `raw_vs_log` | fisher | yes | 5.6e-05 | 3.5e-06 | 2.2e-07 | 1.4e-08 | 8.5e-10 | 2.00 |
 | `raw_vs_log` | rtr_metric | yes | 5.6e-05 | 3.5e-06 | 2.2e-07 | 1.4e-08 | 8.5e-10 | 2.00 |

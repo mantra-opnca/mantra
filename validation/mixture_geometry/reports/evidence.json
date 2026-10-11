@@ -136,7 +136,7 @@
             "finite_difference": 8.946252093133822
           },
           {
-            "analytic": 0.9264658189996463,
+            "analytic": 0.9264658189996465,
             "coordinate": "omega_log_cholesky_1_0",
             "finite_difference": 0.9264665087638235
           },
@@ -146,23 +146,23 @@
             "finite_difference": 8.298065996590331
           },
           {
-            "analytic": 0.8216241602617111,
+            "analytic": 0.8216241602617108,
             "coordinate": "omega_log_cholesky_2_0",
             "finite_difference": 0.8216241850522721
           },
           {
-            "analytic": -3.866597836318291,
+            "analytic": -3.8665978363182907,
             "coordinate": "omega_log_cholesky_2_1",
             "finite_difference": -3.866596307307013
           },
           {
-            "analytic": 6.519938856661056,
+            "analytic": 6.519938856661057,
             "coordinate": "omega_log_cholesky_2_2",
             "finite_difference": 6.5199423473627505
           }
         ],
         "label": "no override",
-        "omega_block_max_abs": 9.10742075268366
+        "omega_block_max_abs": 9.107420752683641
       },
       {
         "class_nll_change_under_base_omega_probe": {
@@ -184,33 +184,33 @@
             "finite_difference": 4.3249722785976275
           },
           {
-            "analytic": 1.3479206197978157,
+            "analytic": 1.3479206197978155,
             "coordinate": "omega_log_cholesky_1_0",
             "finite_difference": 1.3479205503941216
           },
           {
-            "analytic": 4.192548467666878,
+            "analytic": 4.192548467666879,
             "coordinate": "omega_log_cholesky_1_1",
             "finite_difference": 4.192548366663829
           },
           {
-            "analytic": 0.4542805956578302,
+            "analytic": 0.4542805956578298,
             "coordinate": "omega_log_cholesky_2_0",
             "finite_difference": 0.45427983165424735
           },
           {
-            "analytic": -1.5713186550416725,
+            "analytic": -1.5713186550416722,
             "coordinate": "omega_log_cholesky_2_1",
             "finite_difference": -1.5713181581222813
           },
           {
-            "analytic": 3.3767040717408134,
+            "analytic": 3.3767040717408143,
             "coordinate": "omega_log_cholesky_2_2",
             "finite_difference": 3.3767075655344314
           }
         ],
         "label": "FAST overrides Omega",
-        "omega_block_max_abs": 5.185746407948662
+        "omega_block_max_abs": 5.18574640794865
       },
       {
         "class_nll_change_under_base_omega_probe": {
@@ -290,73 +290,73 @@
       ],
       "dimension": 13,
       "eigenvalues": [
-        100.14729802484351,
-        54.92527845561505,
-        51.02595987092036,
-        35.728542025336324,
-        13.129525600541536,
-        9.99650160126077,
-        6.143571396210641,
-        2.939347540887657,
-        2.6501097453454743,
+        100.14729802484348,
+        54.92527845561509,
+        51.025959870920374,
+        35.7285420253363,
+        13.129525600541538,
+        9.996501601260762,
+        6.143571396210632,
+        2.9393475408876544,
+        2.6501097453454707,
         2.499489980130296,
-        1.6180461096149616,
-        0.6083228498645622,
-        -1.6817780275995617
+        1.6180461096149603,
+        0.60832284986456,
+        -1.6817780275995664
       ],
       "status": "Failed",
       "weakest_direction_loadings": [
         {
           "parameter": "log_CL_SLOW",
-          "squared_loading": 8.992974682536858e-7
+          "squared_loading": 8.992974682537098e-7
         },
         {
           "parameter": "log_CL_FAST",
-          "squared_loading": 0.00006193452418869993
+          "squared_loading": 0.00006193452418870168
         },
         {
           "parameter": "log_V",
-          "squared_loading": 0.0010607733589950482
+          "squared_loading": 0.0010607733589950514
         },
         {
           "parameter": "log_Ka",
-          "squared_loading": 0.006690877421263613
+          "squared_loading": 0.006690877421263575
         },
         {
           "parameter": "log_SIGMA_ADD",
-          "squared_loading": 0.00006374135151869502
+          "squared_loading": 0.0000637413515186963
         },
         {
           "parameter": "log_SIGMA_PROP",
-          "squared_loading": 0.007923611875551384
+          "squared_loading": 0.007923611875551346
         },
         {
           "parameter": "omega_log_cholesky_0_0",
-          "squared_loading": 2.4558766169268463e-6
+          "squared_loading": 2.455876616927702e-6
         },
         {
           "parameter": "omega_log_cholesky_1_0",
-          "squared_loading": 0.007144468752920299
+          "squared_loading": 0.007144468752920361
         },
         {
           "parameter": "omega_log_cholesky_1_1",
-          "squared_loading": 0.16521448306220052
+          "squared_loading": 0.16521448306220074
         },
         {
           "parameter": "omega_log_cholesky_2_0",
-          "squared_loading": 0.00003964953335882886
+          "squared_loading": 0.00003964953335883317
         },
         {
           "parameter": "omega_log_cholesky_2_1",
-          "squared_loading": 0.42082718702227595
+          "squared_loading": 0.42082718702227584
         },
         {
           "parameter": "omega_log_cholesky_2_2",
-          "squared_loading": 0.3909699174980716
+          "squared_loading": 0.3909699174980713
         },
         {
           "parameter": "mixture_weight_log_ratio_SLOW_vs_FAST",
-          "squared_loading": 4.2556986989551204e-10
+          "squared_loading": 4.255698698955154e-10
         }
       ],
       "weight_information": 2.4994914844438725,
@@ -372,18 +372,18 @@
       ],
       "dimension": 12,
       "eigenvalues": [
-        100.14729800173203,
-        54.925278166554854,
-        51.02595960800897,
-        35.72854201781338,
-        13.129525597879457,
-        9.996501568996454,
-        6.143571389206331,
-        2.9393475376769187,
-        2.6501081121546997,
-        1.6180463553605733,
-        0.6083233589642237,
-        -1.6817780258201402
+        100.147298001732,
+        54.9252781665549,
+        51.02595960800898,
+        35.72854201781336,
+        13.129525597879459,
+        9.996501568996447,
+        6.143571389206322,
+        2.939347537676916,
+        2.650108112154696,
+        1.618046355360572,
+        0.6083233589642215,
+        -1.681778025820145
       ],
       "status": "Failed"
     }
@@ -394,60 +394,60 @@
         "class": "SLOW",
         "expected_subjects": 4.999930463092489,
         "trace": 140.58120057525244,
-        "trace_fraction": 0.5070909843787634,
+        "trace_fraction": 0.5070909843787635,
         "weak_direction_projections": [
           {
             "direction_index": 11,
-            "eigenvalue": -1.6817780258201402,
-            "projected_information": -0.2795840528048644
+            "eigenvalue": -1.681778025820145,
+            "projected_information": -0.2795840528048681
           }
         ]
       },
       {
         "class": "FAST",
         "expected_subjects": 5.000069536907512,
-        "trace": 136.64952311327525,
-        "trace_fraction": 0.4929090156212368,
+        "trace": 136.64952311327517,
+        "trace_fraction": 0.4929090156212366,
         "weak_direction_projections": [
           {
             "direction_index": 11,
-            "eigenvalue": -1.6817780258201402,
-            "projected_information": -1.4021939730152762
+            "eigenvalue": -1.681778025820145,
+            "projected_information": -1.4021939730152764
           }
         ]
       }
     ],
     "diagonal": [
       [
-        50.64127489625903,
-        -0.00015090192273821144,
-        49.63563776582463,
-        19.885644802926475,
+        50.64127489625904,
+        -0.00015090192273821166,
+        49.635637765824676,
+        19.885644802926453,
         0.7206086462683086,
-        4.7518807199489235,
+        4.751880719948919,
         0.9823505923714658,
-        5.189457836005707,
-        1.3287929326365215,
-        2.5186549606459305,
-        2.6497032087723205,
-        2.2773451155158604
+        5.189457836005694,
+        1.3287929326365202,
+        2.5186549606459248,
+        2.649703208772315,
+        2.2773451155158595
       ],
       [
-        -0.00018008672821164765,
-        54.143808680962906,
-        45.23394540874552,
-        18.760690979299884,
-        2.522966100146495,
-        3.8006569392708296,
-        0.7207554774204314,
-        3.9179629166779537,
-        1.5055403764766213,
-        1.6243784982315763,
-        2.0860370851772974,
-        2.3329607375939236
+        -0.00018008672821164795,
+        54.143808680962934,
+        45.23394540874543,
+        18.7606909792999,
+        2.5229661001464967,
+        3.800656939270828,
+        0.7207554774204312,
+        3.9179629166779457,
+        1.5055403764766206,
+        1.624378498231574,
+        2.0860370851773014,
+        2.3329607375939228
       ]
     ],
-    "max_abs_sum_error": 1.4210854715202004e-14,
+    "max_abs_sum_error": 7.105427357601002e-15,
     "parameters": [
       "log_CL_SLOW",
       "log_CL_FAST",

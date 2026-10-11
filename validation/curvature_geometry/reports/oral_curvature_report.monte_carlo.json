@@ -101,33 +101,33 @@
     "factorization_status": "spd_cholesky",
     "values": [
       [
-        24.893520336596943,
-        -1.2051625070204548,
-        3.151019721774607
+        24.89352033659694,
+        -1.205162507020454,
+        3.151019721774608
       ],
       [
-        -1.2051625070204548,
+        -1.205162507020454,
         14.178171199587805,
-        -1.8369304962734139
+        -1.8369304962734136
       ],
       [
-        3.151019721774607,
-        -1.8369304962734139,
-        7.5293089168771505
+        3.151019721774608,
+        -1.8369304962734136,
+        7.529308916877154
       ]
     ]
   },
   "spectrum": {
     "symmetry_error": 0.0,
     "eigenvalues": [
-      25.64754310377229,
+      25.647543103772286,
       14.323125857854343,
-      6.630331491435257
+      6.6303314914352605
     ],
     "directions": [
       {
         "index": 0,
-        "eigenvalue": 25.64754310377229,
+        "eigenvalue": 25.647543103772286,
         "loadings": [
           {
             "parameter": "log_CL",
@@ -136,13 +136,13 @@
           },
           {
             "parameter": "log_V",
-            "loading": -0.1316516956868475,
-            "squared_loading": 0.0173321689772223
+            "loading": -0.13165169568684745,
+            "squared_loading": 0.017332168977222288
           },
           {
             "parameter": "log_Ka",
-            "loading": 0.18279179968283796,
-            "squared_loading": 0.03341284203129076
+            "loading": 0.18279179968283793,
+            "squared_loading": 0.033412842031290746
           }
         ]
       },
@@ -152,8 +152,8 @@
         "loadings": [
           {
             "parameter": "log_CL",
-            "loading": 0.16561710219119827,
-            "squared_loading": 0.02742902453820981
+            "loading": 0.1656171021911982,
+            "squared_loading": 0.027429024538209792
           },
           {
             "parameter": "log_V",
@@ -162,14 +162,14 @@
           },
           {
             "parameter": "log_Ka",
-            "loading": -0.18509569514097998,
-            "squared_loading": 0.0342604163597226
+            "loading": -0.18509569514098004,
+            "squared_loading": 0.03426041635972262
           }
         ]
       },
       {
         "index": 2,
-        "eigenvalue": 6.630331491435257,
+        "eigenvalue": 6.6303314914352605,
         "loadings": [
           {
             "parameter": "log_CL",
@@ -178,8 +178,8 @@
           },
           {
             "parameter": "log_V",
-            "loading": 0.21061166140722146,
-            "squared_loading": 0.044357271920710095
+            "loading": 0.2106116614072215,
+            "squared_loading": 0.044357271920710116
           },
           {
             "parameter": "log_Ka",
@@ -190,22 +190,22 @@
       }
     ],
     "numerical_rank": 3,
-    "entropy_effective_rank": 2.634531517923378,
-    "resolved_condition_number": 3.8682143022415323,
-    "full_condition_number": 3.8682143022415323,
+    "entropy_effective_rank": 2.6345315179233784,
+    "resolved_condition_number": 3.8682143022415296,
+    "full_condition_number": 3.8682143022415296,
     "relative_eigenvalue_tolerance": 1e-10,
-    "absolute_eigenvalue_tolerance": 2.564754310377229e-9
+    "absolute_eigenvalue_tolerance": 2.5647543103772285e-9
   },
   "subject_contributions": [],
   "record_contributions": [],
   "weak_direction_probes": [
     {
       "direction_index": 2,
-      "eigenvalue": 6.630331491435257,
+      "eigenvalue": 6.6303314914352605,
       "scaling": "fixed_chart_radius",
       "requested_distance": 0.1,
       "chart_radius": 0.1,
-      "achieved_information_distance": 0.25749430074149715,
+      "achieved_information_distance": 0.2574943007414972,
       "capped": false,
       "branches": [
         {
@@ -213,7 +213,7 @@
           "status": "ok",
           "chart_delta": [
             0.015269573167021816,
-            -0.02106116614072215,
+            -0.021061166140722152,
             -0.09655706818296558
           ],
           "parameter_values": [
@@ -337,7 +337,7 @@
           "status": "ok",
           "chart_delta": [
             -0.015269573167021816,
-            0.02106116614072215,
+            0.021061166140722152,
             0.09655706818296558
           ],
           "parameter_values": [
@@ -458,29 +458,29 @@
         }
       ],
       "quadratic_check": {
-        "predicted_objective_change": 0.03315165745717629,
+        "predicted_objective_change": 0.03315165745717631,
         "symmetric_mean_objective_change": 0.043785197590696656,
         "antisymmetric_objective_change": 0.009154145598700536,
-        "ratio": 1.3207544041276444,
+        "ratio": 1.3207544041276438,
         "metric_is_objective_curvature": false
       }
     },
     {
       "direction_index": 2,
-      "eigenvalue": 6.630331491435257,
+      "eigenvalue": 6.6303314914352605,
       "scaling": "unit_information_distance",
       "requested_distance": 1.0,
-      "chart_radius": 0.3883581101097522,
-      "achieved_information_distance": 0.9999999999999999,
+      "chart_radius": 0.38835811010975213,
+      "achieved_information_distance": 1.0,
       "capped": false,
       "branches": [
         {
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            0.059300625773271755,
-            -0.08179274679118355,
-            -0.37498720517274997
+            0.05930062577327175,
+            -0.08179274679118356,
+            -0.3749872051727499
           ],
           "parameter_values": [
             {
@@ -493,11 +493,11 @@
             },
             {
               "parameter": "Ka",
-              "value": 0.824757687113787
+              "value": 0.8247576871137872
             }
           ],
-          "population_objective": 2.999426385563109,
-          "objective_change": 0.6144483574117268,
+          "population_objective": 2.9994263855631056,
+          "objective_change": 0.6144483574117232,
           "predictions": [
             {
               "subject": "subject-1",
@@ -528,16 +528,16 @@
               "source_row": 4,
               "time": 4.0,
               "baseline_prediction": 2.646595302409209,
-              "perturbed_prediction": 2.7185924262529877,
-              "prediction_change": 0.07199712384377888
+              "perturbed_prediction": 2.7185924262529872,
+              "prediction_change": 0.07199712384377843
             },
             {
               "subject": "subject-1",
               "source_row": 5,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.1824512232658209,
-              "prediction_change": -0.02852151228316613
+              "perturbed_prediction": 1.1824512232658206,
+              "prediction_change": -0.02852151228316635
             },
             {
               "subject": "subject-1",
@@ -576,16 +576,16 @@
               "source_row": 11,
               "time": 4.0,
               "baseline_prediction": 2.646595302409209,
-              "perturbed_prediction": 2.7185924262529877,
-              "prediction_change": 0.07199712384377888
+              "perturbed_prediction": 2.7185924262529872,
+              "prediction_change": 0.07199712384377843
             },
             {
               "subject": "subject-2",
               "source_row": 12,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.1824512232658209,
-              "prediction_change": -0.02852151228316613
+              "perturbed_prediction": 1.1824512232658206,
+              "prediction_change": -0.02852151228316635
             },
             {
               "subject": "subject-2",
@@ -602,9 +602,9 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            -0.059300625773271755,
-            0.08179274679118355,
-            0.37498720517274997
+            -0.05930062577327175,
+            0.08179274679118356,
+            0.3749872051727499
           ],
           "parameter_values": [
             {
@@ -724,10 +724,10 @@
         }
       ],
       "quadratic_check": {
-        "predicted_objective_change": 0.49999999999999983,
-        "symmetric_mean_objective_change": 0.6583259532783732,
-        "antisymmetric_objective_change": 0.04387759586664641,
-        "ratio": 1.3166519065567468,
+        "predicted_objective_change": 0.5,
+        "symmetric_mean_objective_change": 0.6583259532783714,
+        "antisymmetric_objective_change": 0.04387759586664819,
+        "ratio": 1.3166519065567428,
         "metric_is_objective_curvature": false
       }
     },
@@ -744,9 +744,9 @@
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            -0.016561710219119827,
+            -0.016561710219119823,
             -0.09686643170376763,
-            0.018509569514098
+            0.018509569514098004
           ],
           "parameter_values": [
             {
@@ -868,9 +868,9 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            0.016561710219119827,
+            0.016561710219119823,
             0.09686643170376763,
-            -0.018509569514098
+            -0.018509569514098004
           ],
           "parameter_values": [
             {
@@ -1010,9 +1010,9 @@
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            -0.04376090324500562,
+            -0.0437609032450056,
             -0.25594956616157966,
-            0.04890771966762473
+            0.04890771966762474
           ],
           "parameter_values": [
             {
@@ -1134,9 +1134,9 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            0.04376090324500562,
+            0.0437609032450056,
             0.25594956616157966,
-            -0.04890771966762473
+            -0.04890771966762474
           ],
           "parameter_values": [
             {

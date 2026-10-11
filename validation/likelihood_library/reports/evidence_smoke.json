@@ -17448,18 +17448,18 @@
     {
       "converged": 2,
       "estimates": [
-        27.11362217393674,
-        24.966428499903202
+        27.113622173936502,
+        24.966428499903124
       ],
       "family": "gamma_mean",
       "fits": 2,
-      "max_final_gradient_norm": 2.6396885185844383e-6,
-      "median": 27.11362217393674,
+      "max_final_gradient_norm": 2.6396885173096927e-6,
+      "median": 27.113622173936502,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "SHAPE",
-      "q25": 24.966428499903202,
-      "q75": 27.11362217393674,
+      "q25": 24.966428499903124,
+      "q75": 27.113622173936502,
       "scenario": "gamma_mean (constant-CV concentrations)",
       "start": 12.0,
       "subjects": 60,
@@ -17468,18 +17468,18 @@
     {
       "converged": 0,
       "estimates": [
-        12.241362712262134,
-        6.329736273512264
+        12.241362599199197,
+        6.3297362863578
       ],
       "family": "student_t",
       "fits": 2,
-      "max_final_gradient_norm": 0.0001286798622012185,
-      "median": 12.241362712262134,
+      "max_final_gradient_norm": 0.00013554456201627082,
+      "median": 12.241362599199197,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "NU",
-      "q25": 6.329736273512264,
-      "q75": 12.241362712262134,
+      "q25": 6.3297362863578,
+      "q75": 12.241362599199197,
       "scenario": "student_t (heavy-tailed residuals)",
       "start": 12.0,
       "subjects": 60,
@@ -17488,18 +17488,18 @@
     {
       "converged": 0,
       "estimates": [
-        0.29700971275343635,
-        0.24928960155249877
+        0.29700971250513525,
+        0.2492896015955713
       ],
       "family": "student_t",
       "fits": 2,
-      "max_final_gradient_norm": 0.0001286798622012185,
-      "median": 0.29700971275343635,
+      "max_final_gradient_norm": 0.00013554456201627082,
+      "median": 0.29700971250513525,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "SCALE",
-      "q25": 0.24928960155249877,
-      "q75": 0.29700971275343635,
+      "q25": 0.2492896015955713,
+      "q75": 0.29700971250513525,
       "scenario": "student_t (heavy-tailed residuals)",
       "start": 0.6,
       "subjects": 60,
@@ -17508,18 +17508,18 @@
     {
       "converged": 2,
       "estimates": [
-        5.87807538134868,
-        7.266032910591903
+        5.878075381348619,
+        7.2660329105918
       ],
       "family": "neg_binomial_2",
       "fits": 2,
-      "max_final_gradient_norm": 3.646475379132807e-6,
-      "median": 7.266032910591903,
+      "max_final_gradient_norm": 3.6464753458847284e-6,
+      "median": 7.2660329105918,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "PHI",
-      "q25": 5.87807538134868,
-      "q75": 7.266032910591903,
+      "q25": 5.878075381348619,
+      "q75": 7.2660329105918,
       "scenario": "neg_binomial_2 (overdispersed counts)",
       "start": 2.5,
       "subjects": 60,
@@ -17528,18 +17528,18 @@
     {
       "converged": 2,
       "estimates": [
-        46.194183500787794,
-        40.12272009547821
+        46.1941835007881,
+        40.12272009552397
       ],
       "family": "beta_proportion",
       "fits": 2,
-      "max_final_gradient_norm": 0.00007106330563711935,
-      "median": 46.194183500787794,
+      "max_final_gradient_norm": 0.00007106330487116795,
+      "median": 46.1941835007881,
       "observations": 360,
       "optimizer": "Lbfgs",
       "parameter": "KAPPA",
-      "q25": 40.12272009547821,
-      "q75": 46.194183500787794,
+      "q25": 40.12272009552397,
+      "q75": 46.1941835007881,
       "scenario": "beta_proportion (bounded responses)",
       "start": 15.0,
       "subjects": 60,
@@ -17553,7 +17553,7 @@
       ],
       "family": "skew_normal",
       "fits": 2,
-      "max_final_gradient_norm": 0.0006412022938126631,
+      "max_final_gradient_norm": 0.0006412022940193477,
       "median": 0.3132297614884692,
       "observations": 360,
       "optimizer": "Lbfgs",

@@ -177,7 +177,7 @@ at the fitted residual, and the maximized Laplace objective is unchanged. A grad
 |---|---|---|---|
 | `omega` (variance vs naive) | 8 | 7.0e-06 | 1.9e-06 |
 | `sigma` (variance vs naive) | 8 | 7.8e-06 | 6.1e-06 |
-| `omega` (variance form vs SD/correlation form) | 8 | 8.5e-15 | - |
+| `omega` (variance form vs SD/correlation form) | 8 | 1.3e-14 | - |
 | `sigma` (scale form vs `V exp(-sigma/2)`) | 8 | 2.1e-06 | - |
 
 ![Equivalence](assets/equivalence-smoke.png)

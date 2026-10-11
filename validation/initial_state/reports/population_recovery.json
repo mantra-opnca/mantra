@@ -2,57 +2,57 @@
   "subjects": 24,
   "converged": true,
   "iterations": 18,
-  "objective": -41.572559686460245,
+  "objective": -41.57255968646025,
   "parameters": [
     {
       "parameter": "CL",
       "truth": 4.0,
-      "estimate": 4.050640257108333,
-      "se": 0.19792719733321323,
-      "z": 0.2558529489157557,
-      "relative_error": 0.012660064277083327,
-      "control_estimate": 4.919411880101241,
-      "control_z": 4.645202339491515
+      "estimate": 4.050640257108346,
+      "se": 0.19792719733321362,
+      "z": 0.25585294891581806,
+      "relative_error": 0.012660064277086436,
+      "control_estimate": 3.2971108828124227,
+      "control_z": -3.5512507965454194
     },
     {
       "parameter": "V",
       "truth": 20.0,
-      "estimate": 21.2247231139361,
-      "se": 1.0823652097992769,
-      "z": 1.131524833621753,
-      "relative_error": 0.06123615569680503,
-      "control_estimate": 16.907156727864553,
-      "control_z": -2.8574858505559417
+      "estimate": 21.224723113936168,
+      "se": 1.0823652097992795,
+      "z": 1.1315248336218127,
+      "relative_error": 0.0612361556968084,
+      "control_estimate": 25.705602103607355,
+      "control_z": 5.271420452127648
     },
     {
       "parameter": "A0",
       "truth": 60.0,
-      "estimate": 58.25273678839087,
-      "se": 3.4971319099826648,
-      "z": -0.49962748234389354,
-      "relative_error": -0.02912105352681884,
-      "control_estimate": 48.99028401181403,
-      "control_z": -3.148212956096512
+      "estimate": 58.25273678839061,
+      "se": 3.497131909982658,
+      "z": -0.49962748234396964,
+      "relative_error": -0.02912105352682322,
+      "control_estimate": 38.2506309756841,
+      "control_z": -6.21920178710781
     },
     {
       "parameter": "SIGMA_ADD",
       "truth": 0.05,
-      "estimate": 0.051212621978359955,
-      "se": 0.015161801124283227,
-      "z": 0.07997875505818437,
-      "relative_error": 0.024252439567199052,
-      "control_estimate": 0.028396835265944703,
-      "control_z": -1.424841584253176
+      "estimate": 0.051212621978360046,
+      "se": 0.015161801124283218,
+      "z": 0.07997875505819037,
+      "relative_error": 0.024252439567200856,
+      "control_estimate": 0.10140068359348617,
+      "control_z": 3.3901436361121084
     },
     {
       "parameter": "SIGMA_PROP",
       "truth": 0.06,
-      "estimate": 0.05689958147184178,
-      "se": 0.005959727438248696,
-      "z": -0.5202282420266684,
-      "relative_error": -0.051673642135970324,
-      "control_estimate": 0.373203294338203,
-      "control_z": 52.55329167037206
+      "estimate": 0.05689958147184176,
+      "se": 0.0059597274382486975,
+      "z": -0.5202282420266717,
+      "relative_error": -0.05167364213597067,
+      "control_estimate": 0.2429016163672786,
+      "control_z": 30.689594157182693
     }
   ],
   "omega_diagonal": [
@@ -65,21 +65,21 @@
     {
       "eta": "ETA_V",
       "truth": 0.04,
-      "estimate": 0.0565812616101456,
-      "ratio": 1.41453154025364
+      "estimate": 0.05658126161014552,
+      "ratio": 1.414531540253638
     },
     {
       "eta": "ETA_A0",
       "truth": 0.06,
-      "estimate": 0.08122031426120264,
-      "ratio": 1.3536719043533774
+      "estimate": 0.08122031426120269,
+      "ratio": 1.3536719043533783
     }
   ],
   "control": {
     "description": "same model, same cohort, reset records removed",
     "converged": false,
-    "iterations": 45,
-    "objective": 267.6694107078792,
-    "delta_objective": 309.24197039433943
+    "iterations": 100,
+    "objective": 203.32478071399382,
+    "delta_objective": 244.89734040045408
   }
 }

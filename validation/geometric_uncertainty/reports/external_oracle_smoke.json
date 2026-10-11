@@ -2,29 +2,29 @@
   "schema_version": "mantra.geometric-uncertainty-external-oracle/v1alpha3",
   "oracle": "independent NumPy/SciPy reconstruction; imports no MANTRA implementation",
   "checks": {
-    "christoffel_max_abs_error": 2.842170943040401e-14,
+    "christoffel_max_abs_error": 5.684341886080802e-14,
     "analytic_geodesic_abs_error": 2.261757447996615e-11,
-    "whitening_mahalanobis_max_abs_error": 4.973799150320701e-14,
+    "whitening_mahalanobis_max_abs_error": 5.3290705182007514e-14,
     "connection_draw_max_abs_error": 4.440892098500626e-16,
     "coordinate_to_natural_max_abs_error": 2.220446049250313e-16,
-    "natural_jacobian_log_abs_error": 4.192148850279409e-10,
-    "sir_normalized_weight_max_abs_error": 4.163336342344337e-17,
-    "box_cox_proposal_max_abs_error": 1.5916157281026244e-12,
+    "natural_jacobian_log_abs_error": 4.192166613847803e-10,
+    "sir_normalized_weight_max_abs_error": 6.938893903907228e-18,
+    "box_cox_proposal_max_abs_error": 1.8189894035458565e-12,
     "adapted_covariance_max_abs_error": 4.547473508864641e-13,
-    "supported_report_whitening_max_abs_error": 4.973799150320701e-14,
-    "supported_report_analytic_covariance_max_abs_error": 2.7755575615628914e-17,
-    "supported_report_draw_covariance_max_abs_error": 2.7755575615628914e-17
+    "supported_report_whitening_max_abs_error": 5.3290705182007514e-14,
+    "supported_report_analytic_covariance_max_abs_error": 8.326672684688674e-17,
+    "supported_report_draw_covariance_max_abs_error": 5.204170427930421e-18
   },
   "comparative_findings": [
     {
       "fixture": "positive_only_well_characterized_oral",
       "full_observed_geometry_sir_iteration_2": {
-        "block_covariance_ess": 92.2019632866684,
-        "full_observed_geometry_ess": 53.95367461258458,
-        "relative_ess_gain_percent": -41.48316078169042,
+        "block_covariance_ess": 92.20196328666788,
+        "full_observed_geometry_ess": 53.95367461258582,
+        "relative_ess_gain_percent": -41.48316078168873,
         "full_observed_ess_exceeds_block": false,
-        "block_covariance_maximum_weight": 0.0455530273387562,
-        "full_observed_geometry_maximum_weight": 0.0966091667934718,
+        "block_covariance_maximum_weight": 0.045553027338753105,
+        "full_observed_geometry_maximum_weight": 0.09660916679346919,
         "d_ofv_result_adequate": true,
         "block_covariance_percent_quantile_ordinates_at_or_below_chi_square": 99.0,
         "full_observed_geometry_percent_quantile_ordinates_at_or_below_chi_square": 100.0
@@ -39,12 +39,12 @@
     {
       "fixture": "mixed_real_bounded_well_characterized_oral",
       "full_observed_geometry_sir_iteration_2": {
-        "block_covariance_ess": 59.69844189249583,
-        "full_observed_geometry_ess": 114.85572284346975,
-        "relative_ess_gain_percent": 92.39316672669686,
+        "block_covariance_ess": 59.69844189248298,
+        "full_observed_geometry_ess": 114.85572284347639,
+        "relative_ess_gain_percent": 92.39316672674937,
         "full_observed_ess_exceeds_block": true,
-        "block_covariance_maximum_weight": 0.0869175191703425,
-        "full_observed_geometry_maximum_weight": 0.031090931175502292,
+        "block_covariance_maximum_weight": 0.08691751917036768,
+        "full_observed_geometry_maximum_weight": 0.031090931175497157,
         "d_ofv_result_adequate": true,
         "block_covariance_percent_quantile_ordinates_at_or_below_chi_square": 97.0,
         "full_observed_geometry_percent_quantile_ordinates_at_or_below_chi_square": 99.0
@@ -65,35 +65,35 @@
         {
           "method": "current_dense_fixed_diagonal_variance_blocks",
           "count": 32,
-          "mean_d_ofv": 8.909483797881993,
+          "mean_d_ofv": 8.90948379788209,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.13006695555923575,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.13006695555923575,
+          "ks_vs_chi_square": 0.13006695555923886,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.13006695555923886,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.21875,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 21.875,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.22375,
-          "wasserstein_to_reference_sir": 1.725589172024107,
+          "wasserstein_to_reference_sir": 1.725589172024094,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 2.182018367970217,
+              "empirical": 2.182018367970103,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 8.141369009132053,
+              "empirical": 8.141369009132116,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 17.86375019423953,
+              "empirical": 17.863750194239557,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 19.14564008308694,
+              "empirical": 19.145640083087194,
               "chi_square": 17.534546139484647
             }
           ]
@@ -101,35 +101,35 @@
         {
           "method": "full_observed_hessian_affine_retraction",
           "count": 32,
-          "mean_d_ofv": 8.897779972314417,
+          "mean_d_ofv": 8.897779972314524,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.13806909273368517,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.13806909273368517,
+          "ks_vs_chi_square": 0.13806909273370194,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.13806909273370194,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.15625,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 15.625,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.1925,
-          "wasserstein_to_reference_sir": 1.7146889267176224,
+          "wasserstein_to_reference_sir": 1.7146889267176153,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 2.166739957608645,
+              "empirical": 2.166739957608628,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 8.255671795155965,
+              "empirical": 8.255671795156143,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 17.336417944123067,
+              "empirical": 17.33641794412324,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 18.900138436690682,
+              "empirical": 18.90013843669061,
               "chi_square": 17.534546139484647
             }
           ]
@@ -137,35 +137,35 @@
         {
           "method": "expected_block_product_affine_retraction",
           "count": 32,
-          "mean_d_ofv": 6.58878584059694,
+          "mean_d_ofv": 6.588785840596984,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.18941319998712547,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.0007702572540958895,
+          "ks_vs_chi_square": 0.18941319998711037,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.0007702572540965464,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.15000000000000002,
-          "wasserstein_to_reference_sir": 0.8267381253536377,
+          "wasserstein_to_reference_sir": 0.8267381253537011,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 0.9071056178526217,
+              "empirical": 0.9071056178528119,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 5.949710570543129,
+              "empirical": 5.949710570543122,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 12.362990336472116,
+              "empirical": 12.362990336471995,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 14.134903878239363,
+              "empirical": 14.134903878239289,
               "chi_square": 17.534546139484647
             }
           ]
@@ -173,35 +173,35 @@
         {
           "method": "expected_block_product_connection_corrected",
           "count": 32,
-          "mean_d_ofv": 6.614142777611061,
+          "mean_d_ofv": 6.614142777604755,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.17933160439926898,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.0008665647559623063,
+          "ks_vs_chi_square": 0.17933160440083395,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.0008665647559608518,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.135,
-          "wasserstein_to_reference_sir": 0.799911267691487,
+          "wasserstein_to_reference_sir": 0.7999112676947135,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 0.9104786877576355,
+              "empirical": 0.9104786877574131,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 6.0536121236588905,
+              "empirical": 6.053612123590693,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 12.33106245760776,
+              "empirical": 12.331062457592283,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 14.210698463015802,
+              "empirical": 14.210698463007235,
               "chi_square": 17.534546139484647
             }
           ]
@@ -215,20 +215,20 @@
               "iteration": 1,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 8.284028175430027,
-              "empirical_df_ratio": 1.0355035219287534,
-              "conventional_effective_sample_size": 107.28075003929915,
-              "conventional_effective_sample_size_fraction": 0.4291230001571966,
-              "conventional_maximum_normalized_weight": 0.031336832162589506,
-              "natural_effective_sample_size": 107.28075003929915,
-              "declared_effective_sample_size": 148.75480577292976,
+              "mean_resampled_d_ofv": 8.284028175430167,
+              "empirical_df_ratio": 1.035503521928771,
+              "conventional_effective_sample_size": 107.28075003929935,
+              "conventional_effective_sample_size_fraction": 0.4291230001571974,
+              "conventional_maximum_normalized_weight": 0.03133683216258889,
+              "natural_effective_sample_size": 107.28075003929935,
+              "declared_effective_sample_size": 148.75480577293177,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.033498419868650375,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.03349841986865135,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.08079109815713531,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.08079109815715985,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.26,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 26.0,
                 "one_sided_99pct_dkw_allowance": 0.21459660262893474,
@@ -239,20 +239,20 @@
               "iteration": 2,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 7.191825909941149,
-              "empirical_df_ratio": 0.8989782387426436,
-              "conventional_effective_sample_size": 92.2019632866684,
-              "conventional_effective_sample_size_fraction": 0.3688078531466736,
-              "conventional_maximum_normalized_weight": 0.0455530273387562,
-              "natural_effective_sample_size": 83.74269563147621,
-              "declared_effective_sample_size": 112.18614526759511,
+              "mean_resampled_d_ofv": 7.191825909941269,
+              "empirical_df_ratio": 0.8989782387426586,
+              "conventional_effective_sample_size": 92.20196328666788,
+              "conventional_effective_sample_size_fraction": 0.3688078531466715,
+              "conventional_maximum_normalized_weight": 0.045553027338753105,
+              "natural_effective_sample_size": 83.74269563147473,
+              "declared_effective_sample_size": 112.1861452675949,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.009260777715869393,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.009260777715869025,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.012454424536465475,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.012454424536460632,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.99,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 99.0,
                 "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -261,14 +261,14 @@
             }
           ],
           "initial_to_final_ks": 0.15999999999999992,
-          "initial_to_final_wasserstein": 1.09220226548888,
+          "initial_to_final_wasserstein": 1.092202265488897,
           "final_proposal_d_ofv_cdf_coverage": {
-            "maximum_empirical_cdf_excess_over_chi_square": 0.009260777715869393,
+            "maximum_empirical_cdf_excess_over_chi_square": 0.009260777715869025,
             "one_sided_99pct_dkw_allowance": 0.09597051824376163,
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.012454424536465475,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.012454424536460632,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.99,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 99.0,
             "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -283,20 +283,20 @@
               "iteration": 1,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 8.247957961155747,
-              "empirical_df_ratio": 1.0309947451444683,
-              "conventional_effective_sample_size": 98.49541893378498,
-              "conventional_effective_sample_size_fraction": 0.3939816757351399,
-              "conventional_maximum_normalized_weight": 0.03698884010705166,
-              "natural_effective_sample_size": 98.49541893378498,
-              "declared_effective_sample_size": 146.30590169062822,
+              "mean_resampled_d_ofv": 8.247957961155878,
+              "empirical_df_ratio": 1.0309947451444847,
+              "conventional_effective_sample_size": 98.49541893378375,
+              "conventional_effective_sample_size_fraction": 0.39398167573513504,
+              "conventional_maximum_normalized_weight": 0.03698884010705239,
+              "natural_effective_sample_size": 98.49541893378375,
+              "declared_effective_sample_size": 146.30590169063092,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.03418598574714185,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.03418598574713487,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.09285446199606912,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.09285446199607811,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.44,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 44.0,
                 "one_sided_99pct_dkw_allowance": 0.21459660262893474,
@@ -307,20 +307,20 @@
               "iteration": 2,
               "candidate_attempts": 250,
               "candidate_failures": 1,
-              "mean_resampled_d_ofv": 7.052642776480534,
-              "empirical_df_ratio": 0.8815803470600667,
-              "conventional_effective_sample_size": 53.95367461258458,
-              "conventional_effective_sample_size_fraction": 0.21581469845033832,
-              "conventional_maximum_normalized_weight": 0.0966091667934718,
-              "natural_effective_sample_size": 45.17996590550499,
-              "declared_effective_sample_size": 79.47745782737435,
+              "mean_resampled_d_ofv": 7.05264277648066,
+              "empirical_df_ratio": 0.8815803470600825,
+              "conventional_effective_sample_size": 53.95367461258582,
+              "conventional_effective_sample_size_fraction": 0.2158146984503433,
+              "conventional_maximum_normalized_weight": 0.09660916679346919,
+              "natural_effective_sample_size": 45.17996590550617,
+              "declared_effective_sample_size": 79.47745782737638,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.009570689067009249,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.009570689067007828,
                 "one_sided_99pct_dkw_allowance": 0.09616303702951119,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.007335898998987289,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.007335898998987549,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -329,14 +329,14 @@
             }
           ],
           "initial_to_final_ks": 0.20000000000000007,
-          "initial_to_final_wasserstein": 1.2492527056126481,
+          "initial_to_final_wasserstein": 1.2492527056126606,
           "final_proposal_d_ofv_cdf_coverage": {
-            "maximum_empirical_cdf_excess_over_chi_square": 0.009570689067009249,
+            "maximum_empirical_cdf_excess_over_chi_square": 0.009570689067007828,
             "one_sided_99pct_dkw_allowance": 0.09616303702951119,
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.007335898998987289,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.007335898998987549,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -351,20 +351,20 @@
               "iteration": 1,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 5.235044292573978,
-              "empirical_df_ratio": 0.6543805365717472,
-              "conventional_effective_sample_size": 10.660142312045284,
-              "conventional_effective_sample_size_fraction": 0.04264056924818114,
-              "conventional_maximum_normalized_weight": 0.24412689404675988,
-              "natural_effective_sample_size": 10.660142312045284,
-              "declared_effective_sample_size": 12.334448826257262,
+              "mean_resampled_d_ofv": 5.235044292574043,
+              "empirical_df_ratio": 0.6543805365717553,
+              "conventional_effective_sample_size": 10.660142312045567,
+              "conventional_effective_sample_size_fraction": 0.04264056924818227,
+              "conventional_maximum_normalized_weight": 0.24412689404675103,
+              "natural_effective_sample_size": 10.660142312045567,
+              "declared_effective_sample_size": 12.334448826257784,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.2213673821039111,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.2213673821038824,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0023470769146987872,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.002347076914700435,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.21459660262893474,
@@ -375,20 +375,20 @@
               "iteration": 2,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 5.65767281875325,
-              "empirical_df_ratio": 0.7072091023441562,
-              "conventional_effective_sample_size": 14.609969081319662,
-              "conventional_effective_sample_size_fraction": 0.058439876325278646,
-              "conventional_maximum_normalized_weight": 0.19874912165221242,
-              "natural_effective_sample_size": 15.190904007892557,
-              "declared_effective_sample_size": 14.307495515511542,
+              "mean_resampled_d_ofv": 5.657672818753307,
+              "empirical_df_ratio": 0.7072091023441633,
+              "conventional_effective_sample_size": 14.609969081320079,
+              "conventional_effective_sample_size_fraction": 0.05843987632528032,
+              "conventional_maximum_normalized_weight": 0.19874912165221217,
+              "natural_effective_sample_size": 15.19090400789312,
+              "declared_effective_sample_size": 14.307495515511928,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.28370778067390423,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.28370778067389785,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0010097476127463767,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.0010097476127462238,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -397,14 +397,14 @@
             }
           ],
           "initial_to_final_ks": 0.15,
-          "initial_to_final_wasserstein": 0.5918349666842135,
+          "initial_to_final_wasserstein": 0.5918349666842195,
           "final_proposal_d_ofv_cdf_coverage": {
-            "maximum_empirical_cdf_excess_over_chi_square": 0.28370778067390423,
+            "maximum_empirical_cdf_excess_over_chi_square": 0.28370778067389785,
             "one_sided_99pct_dkw_allowance": 0.09597051824376163,
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0010097476127463767,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.0010097476127462238,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -418,19 +418,19 @@
           "first": "current_block_covariance",
           "second": "full_observed_hessian",
           "ks": 0.10999999999999999,
-          "wasserstein": 0.52754990623234
+          "wasserstein": 0.5275499062323333
         },
         {
           "first": "current_block_covariance",
           "second": "expected_block_product",
           "ks": 0.24,
-          "wasserstein": 1.5934906493313779
+          "wasserstein": 1.5934906493314238
         },
         {
           "first": "full_observed_hessian",
           "second": "expected_block_product",
           "ks": 0.23,
-          "wasserstein": 1.394969957727284
+          "wasserstein": 1.3949699577273527
         }
       ]
     },
@@ -441,35 +441,35 @@
         {
           "method": "current_dense_fixed_diagonal_variance_blocks",
           "count": 32,
-          "mean_d_ofv": 8.39195408110431,
+          "mean_d_ofv": 8.391954081104263,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.08785515587055853,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.08785515587055853,
+          "ks_vs_chi_square": 0.08785515587056697,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.08785515587056697,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.375,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 37.5,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.20999999999999996,
-          "wasserstein_to_reference_sir": 1.692027975623064,
+          "wasserstein_to_reference_sir": 1.6920279756229766,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 2.695792084042324,
+              "empirical": 2.6957920840422482,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 7.36836856362671,
+              "empirical": 7.368368563626753,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 16.29266970759301,
+              "empirical": 16.29266970759261,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 18.388522411165866,
+              "empirical": 18.388522411165845,
               "chi_square": 17.534546139484647
             }
           ]
@@ -477,35 +477,35 @@
         {
           "method": "full_observed_hessian_affine_retraction",
           "count": 32,
-          "mean_d_ofv": 8.31802231553359,
+          "mean_d_ofv": 8.318022315533572,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.08396563312429833,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.08396563312429833,
+          "ks_vs_chi_square": 0.08396563312432392,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.08396563312432392,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.40625,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 40.625,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.23124999999999996,
-          "wasserstein_to_reference_sir": 1.6193154099409182,
+          "wasserstein_to_reference_sir": 1.6193154099408604,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 2.749874669527822,
+              "empirical": 2.7498746695277756,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 7.559945665188998,
+              "empirical": 7.559945665189055,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 15.703456803917613,
+              "empirical": 15.703456803917383,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 16.984981243836753,
+              "empirical": 16.984981243836614,
               "chi_square": 17.534546139484647
             }
           ]
@@ -513,35 +513,35 @@
         {
           "method": "expected_block_product_affine_retraction",
           "count": 32,
-          "mean_d_ofv": 6.507207526425914,
+          "mean_d_ofv": 6.507207526425962,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.23391227312098795,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.007665659345539997,
+          "ks_vs_chi_square": 0.2339122731209904,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.007665659345539751,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.1275,
-          "wasserstein_to_reference_sir": 0.5227893155661281,
+          "wasserstein_to_reference_sir": 0.5227893155661322,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 1.6972027557490743,
+              "empirical": 1.6972027557490215,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 5.862598857554346,
+              "empirical": 5.862598857554456,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 12.709820520859466,
+              "empirical": 12.709820520859257,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 15.413362611185777,
+              "empirical": 15.413362611185605,
               "chi_square": 17.534546139484647
             }
           ]
@@ -549,35 +549,35 @@
         {
           "method": "expected_block_product_connection_corrected",
           "count": 32,
-          "mean_d_ofv": 6.552583539295036,
+          "mean_d_ofv": 6.552583539291582,
           "chi_square_mean": 8,
-          "ks_vs_chi_square": 0.22526493063663966,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.018766641177176524,
+          "ks_vs_chi_square": 0.22526493063131137,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.018766641175777643,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.2682457532861684,
           "d_ofv_quantile_curve_at_or_below_chi_square_with_99pct_sampling_allowance": true,
           "ks_to_reference_sir": 0.10125,
-          "wasserstein_to_reference_sir": 0.5189835752036942,
+          "wasserstein_to_reference_sir": 0.5189835751981403,
           "quantiles": [
             {
               "probability": 0.025,
-              "empirical": 1.709666865176358,
+              "empirical": 1.7096668651778741,
               "chi_square": 2.1797307472526497
             },
             {
               "probability": 0.5,
-              "empirical": 5.868155909894483,
+              "empirical": 5.868155909915455,
               "chi_square": 7.344121497701794
             },
             {
               "probability": 0.95,
-              "empirical": 13.005422992815733,
+              "empirical": 13.005422992728535,
               "chi_square": 15.507313055865453
             },
             {
               "probability": 0.975,
-              "empirical": 16.158144848414203,
+              "empirical": 16.1581448482819,
               "chi_square": 17.534546139484647
             }
           ]
@@ -591,20 +591,20 @@
               "iteration": 1,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 7.991364014846404,
-              "empirical_df_ratio": 0.9989205018558005,
-              "conventional_effective_sample_size": 137.05248452793396,
-              "conventional_effective_sample_size_fraction": 0.5482099381117358,
-              "conventional_maximum_normalized_weight": 0.03278356393937781,
-              "natural_effective_sample_size": 137.05248452793396,
-              "declared_effective_sample_size": 178.651096115684,
+              "mean_resampled_d_ofv": 7.991364014846459,
+              "empirical_df_ratio": 0.9989205018558074,
+              "conventional_effective_sample_size": 137.05248452792924,
+              "conventional_effective_sample_size_fraction": 0.5482099381117169,
+              "conventional_maximum_normalized_weight": 0.03278356393938396,
+              "natural_effective_sample_size": 137.05248452792924,
+              "declared_effective_sample_size": 178.6510961156844,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.029248727836277494,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.02924872783627816,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.06226401355694089,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.06226401355697009,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.56,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 56.00000000000001,
                 "one_sided_99pct_dkw_allowance": 0.21459660262893474,
@@ -615,20 +615,20 @@
               "iteration": 2,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 6.733043578858583,
-              "empirical_df_ratio": 0.8416304473573228,
-              "conventional_effective_sample_size": 59.69844189249583,
-              "conventional_effective_sample_size_fraction": 0.23879376756998333,
-              "conventional_maximum_normalized_weight": 0.0869175191703425,
-              "natural_effective_sample_size": 51.70544606322883,
-              "declared_effective_sample_size": 72.55400661617605,
+              "mean_resampled_d_ofv": 6.733043578858612,
+              "empirical_df_ratio": 0.8416304473573265,
+              "conventional_effective_sample_size": 59.69844189248298,
+              "conventional_effective_sample_size_fraction": 0.23879376756993193,
+              "conventional_maximum_normalized_weight": 0.08691751917036768,
+              "natural_effective_sample_size": 51.7054460632206,
+              "declared_effective_sample_size": 72.55400661616781,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.024679629392788144,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.024679629392807045,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.022954675027876074,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.022954675027863334,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.97,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 97.0,
                 "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -637,14 +637,14 @@
             }
           ],
           "initial_to_final_ks": 0.23999999999999994,
-          "initial_to_final_wasserstein": 1.3155467384507236,
+          "initial_to_final_wasserstein": 1.3155467384507469,
           "final_proposal_d_ofv_cdf_coverage": {
-            "maximum_empirical_cdf_excess_over_chi_square": 0.024679629392788144,
+            "maximum_empirical_cdf_excess_over_chi_square": 0.024679629392807045,
             "one_sided_99pct_dkw_allowance": 0.09597051824376163,
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.022954675027876074,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.022954675027863334,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.97,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 97.0,
             "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -659,20 +659,20 @@
               "iteration": 1,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 7.418041395747607,
-              "empirical_df_ratio": 0.9272551744684508,
-              "conventional_effective_sample_size": 107.28419704378996,
-              "conventional_effective_sample_size_fraction": 0.4291367881751598,
-              "conventional_maximum_normalized_weight": 0.05475598546706056,
-              "natural_effective_sample_size": 107.28419704378996,
-              "declared_effective_sample_size": 157.6495644637914,
+              "mean_resampled_d_ofv": 7.418041395747696,
+              "empirical_df_ratio": 0.927255174468462,
+              "conventional_effective_sample_size": 107.28419704379189,
+              "conventional_effective_sample_size_fraction": 0.4291367881751676,
+              "conventional_maximum_normalized_weight": 0.05475598546705704,
+              "natural_effective_sample_size": 107.28419704379189,
+              "declared_effective_sample_size": 157.64956446379594,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.021588633034272026,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.021588633034298116,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.03572862947708394,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.03572862947706881,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.98,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 98.0,
                 "one_sided_99pct_dkw_allowance": 0.21459660262893474,
@@ -683,20 +683,20 @@
               "iteration": 2,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 6.6003666855333405,
-              "empirical_df_ratio": 0.8250458356916676,
-              "conventional_effective_sample_size": 114.85572284346975,
-              "conventional_effective_sample_size_fraction": 0.459422891373879,
-              "conventional_maximum_normalized_weight": 0.031090931175502292,
-              "natural_effective_sample_size": 102.66212247762013,
-              "declared_effective_sample_size": 122.28498899340515,
+              "mean_resampled_d_ofv": 6.600366685533363,
+              "empirical_df_ratio": 0.8250458356916703,
+              "conventional_effective_sample_size": 114.85572284347639,
+              "conventional_effective_sample_size_fraction": 0.4594228913739055,
+              "conventional_maximum_normalized_weight": 0.031090931175497157,
+              "natural_effective_sample_size": 102.66212247761925,
+              "declared_effective_sample_size": 122.28498899340553,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.04918143314320331,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.04918143314321946,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.014618177826868311,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.014618177826864488,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.99,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 99.0,
                 "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -705,14 +705,14 @@
             }
           ],
           "initial_to_final_ks": 0.16999999999999998,
-          "initial_to_final_wasserstein": 1.0093688188177765,
+          "initial_to_final_wasserstein": 1.0093688188178347,
           "final_proposal_d_ofv_cdf_coverage": {
-            "maximum_empirical_cdf_excess_over_chi_square": 0.04918143314320331,
+            "maximum_empirical_cdf_excess_over_chi_square": 0.04918143314321946,
             "one_sided_99pct_dkw_allowance": 0.09597051824376163,
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.014618177826868311,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.014618177826864488,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.99,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 99.0,
             "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -727,20 +727,20 @@
               "iteration": 1,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 5.910015925778473,
-              "empirical_df_ratio": 0.7387519907223091,
-              "conventional_effective_sample_size": 4.204616968438111,
-              "conventional_effective_sample_size_fraction": 0.016818467873752442,
-              "conventional_maximum_normalized_weight": 0.4747962776413079,
-              "natural_effective_sample_size": 4.204616968438111,
-              "declared_effective_sample_size": 6.08587392229249,
+              "mean_resampled_d_ofv": 5.910015925778527,
+              "empirical_df_ratio": 0.7387519907223159,
+              "conventional_effective_sample_size": 4.204616968438228,
+              "conventional_effective_sample_size_fraction": 0.01681846787375291,
+              "conventional_maximum_normalized_weight": 0.4747962776413003,
+              "natural_effective_sample_size": 4.204616968438228,
+              "declared_effective_sample_size": 6.085873922292684,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.22591770150424545,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.22591770150427243,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.018372069856112616,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.018372069856112283,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.21459660262893474,
@@ -751,20 +751,20 @@
               "iteration": 2,
               "candidate_attempts": 250,
               "candidate_failures": 0,
-              "mean_resampled_d_ofv": 4.882559270899566,
-              "empirical_df_ratio": 0.6103199088624458,
-              "conventional_effective_sample_size": 8.321694075089002,
-              "conventional_effective_sample_size_fraction": 0.03328677630035601,
-              "conventional_maximum_normalized_weight": 0.32109659028498877,
-              "natural_effective_sample_size": 18.574962483559947,
-              "declared_effective_sample_size": 15.957965219298549,
+              "mean_resampled_d_ofv": 4.88255927089961,
+              "empirical_df_ratio": 0.6103199088624512,
+              "conventional_effective_sample_size": 8.321694075087594,
+              "conventional_effective_sample_size_fraction": 0.033286776300350374,
+              "conventional_maximum_normalized_weight": 0.3210965902850233,
+              "natural_effective_sample_size": 18.574962483558675,
+              "declared_effective_sample_size": 15.957965219296751,
               "proposal_d_ofv_cdf_coverage": {
-                "maximum_empirical_cdf_excess_over_chi_square": 0.30639539517031333,
+                "maximum_empirical_cdf_excess_over_chi_square": 0.30639539517032055,
                 "one_sided_99pct_dkw_allowance": 0.09597051824376163,
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0001116480033926605,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.00011164800339266692,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -773,14 +773,14 @@
             }
           ],
           "initial_to_final_ks": 0.14,
-          "initial_to_final_wasserstein": 1.115044446570136,
+          "initial_to_final_wasserstein": 1.1150444465701266,
           "final_proposal_d_ofv_cdf_coverage": {
-            "maximum_empirical_cdf_excess_over_chi_square": 0.30639539517031333,
+            "maximum_empirical_cdf_excess_over_chi_square": 0.30639539517032055,
             "one_sided_99pct_dkw_allowance": 0.09597051824376163,
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0001116480033926605,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.00011164800339266692,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.15174271293851463,
@@ -794,19 +794,19 @@
           "first": "current_block_covariance",
           "second": "full_observed_hessian",
           "ks": 0.07000000000000006,
-          "wasserstein": 0.33649891260839565
+          "wasserstein": 0.3364989126083584
         },
         {
           "first": "current_block_covariance",
           "second": "expected_block_product",
           "ks": 0.31000000000000005,
-          "wasserstein": 1.8504843079590156
+          "wasserstein": 1.8504843079590043
         },
         {
           "first": "full_observed_hessian",
           "second": "expected_block_product",
           "ks": 0.3,
-          "wasserstein": 1.7178074146337736
+          "wasserstein": 1.7178074146337527
         }
       ]
     }
