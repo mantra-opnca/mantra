@@ -69,20 +69,32 @@ committing first, running
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `3c961b0fef` against a dirty working tree on `e9ee27fc7b`: **336 of 349 cases identical**; 13 differ as declared.
+Baseline `3c961b0fef` against a dirty working tree on `2069068441`: **324 of 349 cases identical**; 25 differ as declared.
 
 Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
 
 | Cases | Differ | Why |
 |---|---:|---|
-| `backend/joint-simultaneous/*` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `base/joint-simultaneous/iterations-[16]` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `canonicalize/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
 | `held/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `iov-lumped/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `mixture/joint-simultaneous/fit-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `mixture/joint-simultaneous/fixed-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `stopping/joint-simultaneous/*` | 4 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `stopping/joint-simultaneous/already-converged` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
+| `backend/joint-simultaneous/*` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `base/joint-simultaneous/iterations-[16]` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `canonicalize/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `generic-ode/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `iov-lumped/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `mixture/joint-simultaneous/fit-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `mixture/joint-simultaneous/fixed-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `stopping/joint-simultaneous/loose-gradient` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `stopping/joint-simultaneous/plateau` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `stopping/joint-simultaneous/to-convergence` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
+| `uncertainty/group-chain/connection-aware` | 1 | issue #278: 2 of 16 uncertainty draws used to fail with 'matrix is not numerically positive definite' on a small-variance covariance; all 16 evaluate |
+| `uncertainty/group-occasion/connection-aware` | 1 | issue #278: 10 of 16 uncertainty draws used to fail in the Omega or Pi log-Cholesky retraction at a small variance; all 16 evaluate |
+| `failures/bfgs/*retry` | 2 | issue #278: a line-search trial at a small-variance Omega is evaluated where it was refused (33 trials against 30); same iterations and final objective |
+| `mixture/bfgs/fixed-weights` | 1 | issue #278: a line-search trial at a small-variance Omega is evaluated where it was refused (39 trials against 40); same iterations and final objective |
+| `mixture/rbfgs/*` | 3 | issue #278: steps toward a collapsing Omega eigenvalue are evaluated where they were refused; same iteration budget, objective lower by 5e-4 to 1e-3 relative, smallest eigenvalue near 1e-16 where it was near 1e-15 |
+| `recipe/fit/multi_endpoint.fit` | 1 | issue #278: a mode search seeded 2^26 or more prior standard deviations out starts at the prior mean; same 37 iterations, 9 rejections and convergence, objective within 1e-15 relative, estimates within 1e-8 |
+| `recipe/uncertainty/multi_endpoint.uncertainty` | 1 | issue #278: the uncertainty report of the multi-endpoint fit above, computed at its estimates; variances and covariances within 3e-7 relative (a weakly identified coordinate with a variance of 9e5) |
+| `iov-lumped/natural-gradient` | 1 | issue #278: the full natural-gradient step of iteration 2 lands on an Omega with a variance near 1e-19 and is taken, where it was refused and halved; neither fit converges in its four iterations and the path differs from there (objective -102.08 against -110.80) |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `3c961b0fef`): **160 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 

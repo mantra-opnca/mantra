@@ -27,16 +27,16 @@
       "max_iterations": 300,
       "status": "ok",
       "converged": true,
-      "objective": 104.66655650034998,
-      "iterations": 123,
-      "rejected_steps": 8,
+      "objective": 104.6663216439553,
+      "iterations": 148,
+      "rejected_steps": 10,
       "rate_over_truth": {
-        "k_dist_p": 0.08577500032328567,
-        "k_redist_p": 0.001103511897165991,
-        "k_el_p": 2.1323184271986295,
-        "k_hep": 1.0359787831186023
+        "k_dist_p": 0.05640735868326024,
+        "k_redist_p": 0.000690639269148501,
+        "k_el_p": 2.205607970205971,
+        "k_hep": 1.035982171380643
       },
-      "omega": 2.320293179728105e-06
+      "omega": 9.302012050972905e-07
     },
     {
       "start_exponent": 0.5,
@@ -63,16 +63,16 @@
       "max_iterations": 300,
       "status": "ok",
       "converged": true,
-      "objective": 104.66664010076552,
-      "iterations": 120,
-      "rejected_steps": 10,
+      "objective": 104.6665126866825,
+      "iterations": 135,
+      "rejected_steps": 11,
       "rate_over_truth": {
-        "k_dist_p": 0.09801691098213283,
-        "k_redist_p": 0.0011793940761541894,
-        "k_el_p": 2.1017449828640022,
-        "k_hep": 1.035978105518318
+        "k_dist_p": 0.07934603069682064,
+        "k_redist_p": 0.0010606814689833879,
+        "k_el_p": 2.1483715786361492,
+        "k_hep": 1.0359792356179864
       },
-      "omega": 2.8494653929028247e-06
+      "omega": 2.0444492510175403e-06
     },
     {
       "start_exponent": 0.75,
@@ -81,13 +81,13 @@
       "max_iterations": 100,
       "status": "ok",
       "converged": true,
-      "objective": 104.66615096051545,
+      "objective": 104.66615096051534,
       "iterations": 37,
       "rejected_steps": 9,
       "rate_over_truth": {
-        "k_dist_p": 0.005420777715945847,
-        "k_redist_p": 1.3642754515361477e-07,
-        "k_el_p": 2.332968934580142,
+        "k_dist_p": 0.005420777664277713,
+        "k_redist_p": 1.3642754261075116e-07,
+        "k_el_p": 2.3329689347093123,
         "k_hep": 1.0359849748592058
       },
       "omega": 8.929774193449465e-14
@@ -99,16 +99,16 @@
       "max_iterations": 300,
       "status": "ok",
       "converged": true,
-      "objective": 104.6663563092042,
-      "iterations": 182,
-      "rejected_steps": 20,
+      "objective": 104.66659287603727,
+      "iterations": 129,
+      "rejected_steps": 6,
       "rate_over_truth": {
-        "k_dist_p": 0.08664039733444179,
-        "k_redist_p": 0.0005525520185071458,
-        "k_el_p": 2.13004783875898,
-        "k_hep": 1.035981574916653
+        "k_dist_p": 0.11692825708696031,
+        "k_redist_p": 0.0009036968493493072,
+        "k_el_p": 2.054470689068626,
+        "k_hep": 1.0359778194051248
       },
-      "omega": 1.1788142651413582e-06
+      "omega": 2.6666993736058348e-06
     },
     {
       "start_exponent": 1.0,
@@ -135,16 +135,16 @@
       "max_iterations": 300,
       "status": "ok",
       "converged": true,
-      "objective": 104.66640987007365,
-      "iterations": 176,
-      "rejected_steps": 17,
+      "objective": 104.66646805004902,
+      "iterations": 164,
+      "rejected_steps": 12,
       "rate_over_truth": {
-        "k_dist_p": 0.09737769385585969,
-        "k_redist_p": 0.0006253548218988626,
-        "k_el_p": 2.10324591099507,
-        "k_hep": 1.035980442209541
+        "k_dist_p": 0.11588909625771315,
+        "k_redist_p": 0.0006533414686880632,
+        "k_el_p": 2.056996774939218,
+        "k_hep": 1.035979717192258
       },
-      "omega": 1.5128221221583307e-06
+      "omega": 1.9114752269314592e-06
     },
     {
       "start_exponent": -1.0,
@@ -171,16 +171,16 @@
       "max_iterations": 300,
       "status": "ok",
       "converged": true,
-      "objective": 104.66663128478861,
-      "iterations": 125,
-      "rejected_steps": 12,
+      "objective": 104.66644804964409,
+      "iterations": 133,
+      "rejected_steps": 14,
       "rate_over_truth": {
-        "k_dist_p": 0.048337405945142756,
-        "k_redist_p": 0.0022664438037958397,
-        "k_el_p": 2.225932155255823,
-        "k_hep": 1.0359784003066632
+        "k_dist_p": 0.0352806800084565,
+        "k_redist_p": 0.0018995589118609556,
+        "k_el_p": 2.2584874417973326,
+        "k_hep": 1.0359805476251644
       },
-      "omega": 2.5722350868065707e-06
+      "omega": 1.5596786833212056e-06
     }
   ]
 }

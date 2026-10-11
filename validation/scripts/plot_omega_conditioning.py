@@ -453,11 +453,15 @@ a("## What the differences can and cannot resolve\n")
 a("The \"now\" errors are the finite differences' own. The Hessian is differenced at a step of `1e-3` "
   "because the gradient carries the conditional modes' residual at the default tolerance, about `1e-5`, "
   "and a smaller step divides it.\n")
-a("One decade below the last row `mantra_model::cholesky` refuses the matrix: its pivot threshold is an "
-  "absolute `1e-14` (issue #278). The covariance is also where the representation itself runs out: a "
-  "plan holds Omega as a matrix, and the factor recovered from `L L^T` has lost its smallest pivot to "
-  "`eps |Omega| / lambda_min`, a relative `1e-7` at the last row. Nothing above depends on that pivot "
-  "to more than its square.\n")
+a("The rows stop at a pivot of `1e-6` because that is where the representation runs out, not the "
+  "factorization. `mantra_model::cholesky` tests a pivot against its own diagonal entry (issue #278; it "
+  "used to refuse any pivot at or below an absolute `1e-14`, which was one decade below the last row) "
+  "and accepts this Omega down to a pivot of `1e-8`. But a plan holds Omega as a matrix, and the factor "
+  "recovered from `L L^T` has lost its smallest pivot to `eps` over that pivot's share of its diagonal "
+  "entry. `validation/positive_definiteness/README.md` tabulates that loss for this factor: by a pivot "
+  "of `1e-8` it is larger than the step of `1e-4` in the log-pivot that the differences here take, so "
+  "their two points can no longer be told apart. Nothing above depends on that pivot to more than its "
+  "square.\n")
 a("## Still in the eta basis\n")
 a("One thing, named here so that it is not assumed accurate near a singular covariance: the engine's "
   "directional mode sensitivity in the variant that takes a caller's own factor of `H`. The eta-basis "

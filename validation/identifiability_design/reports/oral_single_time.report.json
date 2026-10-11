@@ -23,7 +23,7 @@
     "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
     "missing_treatment": "excluded with explicit zero contribution",
     "regularization": 0.0,
-    "factorization_status": "spd_cholesky",
+    "factorization_status": "not_positive_definite: numerical failure: matrix is not numerically positive definite",
     "endpoint_support": [
       {
         "endpoint": "DV",

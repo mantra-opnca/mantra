@@ -1,48 +1,84 @@
 {
  "issue": 17,
  "baseline": "3c961b0fefa40c710eb07cf58b1a8a7b629fa268",
- "head": "e9ee27fc7bad2b22e3634119919991c4597aae3c",
+ "head": "2069068441b86a0fc0c3c20a049d08ce352bf4e9",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 349,
- "identical": 336,
+ "identical": 324,
  "expected_differences": [
   "backend/joint-simultaneous/full-implicit-closure",
   "backend/joint-simultaneous/implicit-adjoint",
   "base/joint-simultaneous/iterations-1",
   "base/joint-simultaneous/iterations-6",
   "canonicalize/joint-simultaneous",
+  "failures/bfgs/no-retry",
+  "failures/bfgs/retry",
+  "generic-ode/joint-simultaneous",
   "held/joint-simultaneous",
   "iov-lumped/joint-simultaneous",
+  "iov-lumped/natural-gradient",
+  "mixture/bfgs/fixed-weights",
   "mixture/joint-simultaneous/fit-weights",
   "mixture/joint-simultaneous/fixed-weights",
+  "mixture/rbfgs/fit-weights",
+  "mixture/rbfgs/fit-weights-predictor",
+  "mixture/rbfgs/fixed-weights",
+  "recipe/fit/multi_endpoint.fit",
+  "recipe/uncertainty/multi_endpoint.uncertainty",
   "stopping/joint-simultaneous/already-converged",
   "stopping/joint-simultaneous/loose-gradient",
   "stopping/joint-simultaneous/plateau",
-  "stopping/joint-simultaneous/to-convergence"
+  "stopping/joint-simultaneous/to-convergence",
+  "uncertainty/group-chain/connection-aware",
+  "uncertainty/group-occasion/connection-aware"
  ],
  "expected_patterns": [
+  "held/joint-simultaneous",
+  "stopping/joint-simultaneous/already-converged",
   "backend/joint-simultaneous/*",
   "base/joint-simultaneous/iterations-[16]",
   "canonicalize/joint-simultaneous",
-  "held/joint-simultaneous",
+  "generic-ode/joint-simultaneous",
   "iov-lumped/joint-simultaneous",
   "mixture/joint-simultaneous/fit-weights",
   "mixture/joint-simultaneous/fixed-weights",
-  "stopping/joint-simultaneous/*"
+  "stopping/joint-simultaneous/loose-gradient",
+  "stopping/joint-simultaneous/plateau",
+  "stopping/joint-simultaneous/to-convergence",
+  "uncertainty/group-chain/connection-aware",
+  "uncertainty/group-occasion/connection-aware",
+  "failures/bfgs/*retry",
+  "mixture/bfgs/fixed-weights",
+  "mixture/rbfgs/*",
+  "recipe/fit/multi_endpoint.fit",
+  "recipe/uncertainty/multi_endpoint.uncertainty",
+  "iov-lumped/natural-gradient"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
  "declared_differences": {
-  "backend/joint-simultaneous/*": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
-  "base/joint-simultaneous/iterations-[16]": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
-  "canonicalize/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
   "held/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
-  "iov-lumped/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
-  "mixture/joint-simultaneous/fit-weights": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
-  "mixture/joint-simultaneous/fixed-weights": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
-  "stopping/joint-simultaneous/*": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative"
+  "stopping/joint-simultaneous/already-converged": "issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative",
+  "backend/joint-simultaneous/*": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "base/joint-simultaneous/iterations-[16]": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "canonicalize/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "generic-ode/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "iov-lumped/joint-simultaneous": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "mixture/joint-simultaneous/fit-weights": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "mixture/joint-simultaneous/fixed-weights": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "stopping/joint-simultaneous/loose-gradient": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "stopping/joint-simultaneous/plateau": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "stopping/joint-simultaneous/to-convergence": "issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative",
+  "uncertainty/group-chain/connection-aware": "issue #278: 2 of 16 uncertainty draws used to fail with 'matrix is not numerically positive definite' on a small-variance covariance; all 16 evaluate",
+  "uncertainty/group-occasion/connection-aware": "issue #278: 10 of 16 uncertainty draws used to fail in the Omega or Pi log-Cholesky retraction at a small variance; all 16 evaluate",
+  "failures/bfgs/*retry": "issue #278: a line-search trial at a small-variance Omega is evaluated where it was refused (33 trials against 30); same iterations and final objective",
+  "mixture/bfgs/fixed-weights": "issue #278: a line-search trial at a small-variance Omega is evaluated where it was refused (39 trials against 40); same iterations and final objective",
+  "mixture/rbfgs/*": "issue #278: steps toward a collapsing Omega eigenvalue are evaluated where they were refused; same iteration budget, objective lower by 5e-4 to 1e-3 relative, smallest eigenvalue near 1e-16 where it was near 1e-15",
+  "recipe/fit/multi_endpoint.fit": "issue #278: a mode search seeded 2^26 or more prior standard deviations out starts at the prior mean; same 37 iterations, 9 rejections and convergence, objective within 1e-15 relative, estimates within 1e-8",
+  "recipe/uncertainty/multi_endpoint.uncertainty": "issue #278: the uncertainty report of the multi-endpoint fit above, computed at its estimates; variances and covariances within 3e-7 relative (a weakly identified coordinate with a variance of 9e5)",
+  "iov-lumped/natural-gradient": "issue #278: the full natural-gradient step of iteration 2 lands on an Omega with a variance near 1e-19 and is taken, where it was refused and halved; neither fit converges in its four iterations and the path differs from there (objective -102.08 against -110.80)"
  },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
@@ -279,11 +315,11 @@
   },
   "backend/joint-simultaneous/full-implicit-closure": {
    "baseline": "dc079ce8cbd597ada05a4df52e525330862691121c5fce7d7f51c60589ec220f",
-   "new": "066e8f3857d75261a87504bc1b2ce13aa281a23b1e63da0d94c783751a5e95f5"
+   "new": "aa2536614f0050286394c8ff6e849343aefcc151d7a9e0ec79aac038270df9a4"
   },
   "backend/joint-simultaneous/implicit-adjoint": {
    "baseline": "bbaa9fe260544064f29d4d99753be1943eb1cb294d134e6edb043944f3474894",
-   "new": "a1af38e6a3a72f6e72d0bdbe845f0552a60d865c6e772235d70082cd221e350f"
+   "new": "62793e7c2b03ce530952e0ef6ecae09d096013be91e459c5c570c07e3fe1fb22"
   },
   "backend/lbfgs/full-implicit-closure": {
    "baseline": "67ebaa1ec3235f486537320a7dbf30b0ef203d04cae62eedd3dbd3cc3bbdb6d4",
@@ -359,11 +395,11 @@
   },
   "base/joint-simultaneous/iterations-1": {
    "baseline": "19b1b63eb78d6ea7c778521b6c0ee2a6edaafda1762de7541b4b26f43297e998",
-   "new": "001456996c5a774277af0ca5fdc24a601c010d5c0bbb28d094946ce3aac97682"
+   "new": "55a2875448a02183fccc5d46ebe71fe5897661d0ffc146d76d7479c1949e28b6"
   },
   "base/joint-simultaneous/iterations-6": {
    "baseline": "81065f6bbfb412be80c1d2c4474b480a29407f099b0e387ba72ad05489b0a2fa",
-   "new": "fa74bcd0b93fd0959fecd8ffb64281a983cc668c9b7e9e3f8ea3a0d1147a6e7f"
+   "new": "163879ec1a799ed710d27b2d0bc9504d0e4b5ebdcae9031580b4b3a4df0870c3"
   },
   "base/lbfgs/iterations-0": {
    "baseline": "6ac61108b40ab187d34be28f5d897481250c804926ab86ffd46e74ebe6915b40",
@@ -439,7 +475,7 @@
   },
   "canonicalize/joint-simultaneous": {
    "baseline": "d312570dc34a50ed7873d6daf5f41f22ae1bead26a0344dd8118160281841f0b",
-   "new": "d2d5bf51ae6fb7f09e6ab8530aa167d39410e6cb0e47753ca088d7d699f34963"
+   "new": "6e929735e40ca0116d3595e24e1019b3c1e0096b7da84260b9e53227e3a2ba8b"
   },
   "canonicalize/lbfgs": {
    "baseline": "d63c844a0255f052b2135846df8a749de4105ab4474115ebf9a852362a6ad4a3",
@@ -523,11 +559,11 @@
   },
   "failures/bfgs/no-retry": {
    "baseline": "9547954e01c9e6f1de7d9bf0fb0557517947d5661caa6df361ef5702d39adeb4",
-   "new": "9547954e01c9e6f1de7d9bf0fb0557517947d5661caa6df361ef5702d39adeb4"
+   "new": "cfeef90cd5f1791799bd8fb01515a46ce8ec3cd3df393926e64a2adb4d8d3980"
   },
   "failures/bfgs/retry": {
    "baseline": "b3295276bdb0e176189c4f44000b4aba299864454f205e23978dfdc8403aba5c",
-   "new": "b3295276bdb0e176189c4f44000b4aba299864454f205e23978dfdc8403aba5c"
+   "new": "8b7c08c23f6d33fd49259a9c2336ec6dd895df0335921249dace3fd03fd7ff53"
   },
   "failures/bfgs/uncaptured": {
    "baseline": "0976adae7791497261bebf086cb59e7a89732ed11034f0b6a3a53d6e5217a53f",
@@ -715,7 +751,7 @@
   },
   "generic-ode/joint-simultaneous": {
    "baseline": "ff809197ed88078d96b2e83f83b1f294982fb140a3f630b6067125317d4f7f41",
-   "new": "ff809197ed88078d96b2e83f83b1f294982fb140a3f630b6067125317d4f7f41"
+   "new": "71e7562fde2825be02785339eb7b3f518e8c7f17e0d00f13add0cc0491df86dc"
   },
   "generic-ode/lbfgs": {
    "baseline": "349fcb32411efcf2183b0890ea46fe54a3aafc0311c97a821c50240e2fbe700f",
@@ -807,7 +843,7 @@
   },
   "iov-lumped/joint-simultaneous": {
    "baseline": "aab5b3461df142914f6a3ecc98482d148a39c6ea81e7e6ee86f632487e86ab3b",
-   "new": "c8f6d7285323842088deac16cbcccff728bdfb73abcab6f9f3f8810b18bb86e1"
+   "new": "e71ef148e3e83c48b5b97c2ecec1066770ecb57f42679f1d24fd7f559454e455"
   },
   "iov-lumped/lbfgs": {
    "baseline": "3afcc5d3a9f7d7721085d241894131f2bcbcb4f97054b6549a845517168d8906",
@@ -815,7 +851,7 @@
   },
   "iov-lumped/natural-gradient": {
    "baseline": "2f2d728733d129f992c6a2d45e3bd19fcb0cb648385bff725e258e8fbf4dc825",
-   "new": "2f2d728733d129f992c6a2d45e3bd19fcb0cb648385bff725e258e8fbf4dc825"
+   "new": "e5cc9f47486f5f94640d36361921c84e9173e6fc6e5318a141628f3d44735506"
   },
   "iov-lumped/rbfgs": {
    "baseline": "631c68094494f299314fc4cc71acda349aff98abfdd2e7c8179b76289092f8b8",
@@ -843,7 +879,7 @@
   },
   "mixture/bfgs/fixed-weights": {
    "baseline": "b01f35eff1977a364c19384b77b87ebb716c1c2d3913245840be83f59c6e9944",
-   "new": "b01f35eff1977a364c19384b77b87ebb716c1c2d3913245840be83f59c6e9944"
+   "new": "6bb691cda144dc773a04acd7df67d0def094d0166334b4b9dc20bd090bef00f4"
   },
   "mixture/euclidean/fit-weights": {
    "baseline": "f93dca5aee12ccb65ad853d989c43b93d1a5f6bd07894d985597705d39cf5dc6",
@@ -875,7 +911,7 @@
   },
   "mixture/joint-simultaneous/fit-weights": {
    "baseline": "3af49f2578492330cad8fc854737dda58c291765a4749ac42de2d794ccbb0c43",
-   "new": "8a211417e89fbc33ff36a839fdb0199e06ce01f320eff9a53dd4eb80c8ad94d5"
+   "new": "67c73fad492734f73b8fdfde6607f0107fa7ee2b6af0c3400165419770c27048"
   },
   "mixture/joint-simultaneous/fit-weights-predictor": {
    "baseline": "c501119d1ba5e31881ad5646056bc4ae4d9a9998b500f6d635a326314c637f20",
@@ -883,7 +919,7 @@
   },
   "mixture/joint-simultaneous/fixed-weights": {
    "baseline": "ed16fb15516fdb7bda54207c6efe59392272e948908ce4605f90151f49632386",
-   "new": "c9349379ddf5e8dc8f4269320fc25430b6a568bca73bc896f131dfb3a3fcb9dd"
+   "new": "599797ebaaf837f2194af8ff6a2923a1c37221f8ceac433b2f39835afd1cdfc1"
   },
   "mixture/lbfgs/fit-weights": {
    "baseline": "a7f27f7076db7cd7536d0d5d498fe4d276e294fa9dafe5dd9f2fba4c51f0bd88",
@@ -911,15 +947,15 @@
   },
   "mixture/rbfgs/fit-weights": {
    "baseline": "8573a22709e5cff3976d11c85ab525f895bc6e3a135483afc37117f41ece9ef9",
-   "new": "8573a22709e5cff3976d11c85ab525f895bc6e3a135483afc37117f41ece9ef9"
+   "new": "2d46e554a6c7cc883d524f841c80e5f92a005ada3fbc3896b83eb6d58d3075f0"
   },
   "mixture/rbfgs/fit-weights-predictor": {
    "baseline": "884e14f207d34e9b88a5187458ef56fd232ad91174b9618e9a740c4192fd41d5",
-   "new": "884e14f207d34e9b88a5187458ef56fd232ad91174b9618e9a740c4192fd41d5"
+   "new": "de6c8012b444a964509134c058eaa0753cb5b2700a48104018a41cfb18678594"
   },
   "mixture/rbfgs/fixed-weights": {
    "baseline": "66a5a7d342e881905a95df1883e0e1606a04ad4be5c3112cc6f6242dde50f516",
-   "new": "66a5a7d342e881905a95df1883e0e1606a04ad4be5c3112cc6f6242dde50f516"
+   "new": "7efd9ea9886a225c955dc13af03de9771ee0de9aa7130eef7551af16a17377b1"
   },
   "mixture/rtr/fit-weights": {
    "baseline": "5e22a431ea90371a6913fc14367eadf708300d3cf42b97a36fc700766888bdfd",
@@ -1131,7 +1167,7 @@
   },
   "recipe/fit/multi_endpoint.fit": {
    "baseline": "881e2e500747a18a89c384037815e10441bb2df0e1945f89e85db4e194d9b4b4",
-   "new": "881e2e500747a18a89c384037815e10441bb2df0e1945f89e85db4e194d9b4b4"
+   "new": "9adabcdfe1bc6a536492aac7123002ef6c666a2144e725f8acd740dd61d52a56"
   },
   "recipe/fit/run-bundle.golden_bundle": {
    "baseline": "96e90b37fad12a47c48539a51cb5549b3ba90ae9c5035b3e9791596cb2292fcd",
@@ -1307,7 +1343,7 @@
   },
   "recipe/uncertainty/multi_endpoint.uncertainty": {
    "baseline": "ba10248262b69213ff932facb723984cd2232fad66430cad56a4abde1e52f14d",
-   "new": "ba10248262b69213ff932facb723984cd2232fad66430cad56a4abde1e52f14d"
+   "new": "cd8954b046a4814dfd553a05cb0078530fd3fc03b37009ab5687831ccf71ebb5"
   },
   "recipe/uncertainty/simulation.parameter_uncertainty_source": {
    "baseline": "b934e59c826a877966e9e05f0b02197de0e554a7bbea135270e758b78e4c7cd9",
@@ -1459,15 +1495,15 @@
   },
   "stopping/joint-simultaneous/loose-gradient": {
    "baseline": "6916515379bbe531980a53663e7417e27ef80feac3dd4f12dca175b3e92e73b3",
-   "new": "f09e579b265ac4d0ae9ac06c745fa667d8be41c66d1bd884031427972bb90810"
+   "new": "71e65bbcf20ddaea46c875ac7fa26bb784ad78b513d96f8348d61b24fb116083"
   },
   "stopping/joint-simultaneous/plateau": {
    "baseline": "670422eeb4427766f26e97c6cfa96c8a17d833c3aafa5f2c21f8d36ec3f8bf78",
-   "new": "d1969a0a4a680e96c541a5938aa973d4a88e0584a6bee0aea8b7529731ed3b39"
+   "new": "0b6dd14a8735d4b24a4386dcef225e3b6ad1e8262369da3a11886b42273e57b1"
   },
   "stopping/joint-simultaneous/to-convergence": {
    "baseline": "7c0ed1db770745f35f48be92efd0e06f651e39573889eb82499a43ad9b35daff",
-   "new": "78b99824c8498ac5feccaff114c6734e28dd8539ac1d122c2170601067385760"
+   "new": "f78c16e9e2c1db47fe49df762b193601a747935c0a3026766e21d9340573568e"
   },
   "stopping/lbfgs/already-converged": {
    "baseline": "0a9d7fe9ada7a99e3ba47b609b175545a79ab08e51aa2e5ab8e1b3bad95fea3d",
@@ -1599,7 +1635,7 @@
   },
   "uncertainty/group-chain/connection-aware": {
    "baseline": "9299a76c089f184865045b453c8069484b84290bfd15fc5361fc3e54b492c754",
-   "new": "9299a76c089f184865045b453c8069484b84290bfd15fc5361fc3e54b492c754"
+   "new": "132f4005aab7e12d1c59ee21ce5ae10172c5f4e6a1eacfebe141e95d69842863"
   },
   "uncertainty/group-occasion/affine": {
    "baseline": "b2fdbc9afa4f164b5582e1dbcd87ca529c513850e7c134379b9c598163d5be95",
@@ -1607,7 +1643,7 @@
   },
   "uncertainty/group-occasion/connection-aware": {
    "baseline": "81ef2d81e5f91f1c9226921b295d0f943a9d8a8c63e1745a61e605d4009693e2",
-   "new": "81ef2d81e5f91f1c9226921b295d0f943a9d8a8c63e1745a61e605d4009693e2"
+   "new": "c117432f41bf7069e4fde62e84f5a2c3db786a9874b7e78e11ef1756485eed94"
   },
   "uncertainty/group/affine": {
    "baseline": "8d13922351322b2ee8df0201b53091b41666c8102e6323758ead2986cba898ca",

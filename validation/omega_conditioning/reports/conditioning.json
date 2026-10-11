@@ -75,20 +75,20 @@
     "fixture": "validation/population_mixture/fixtures/two_class_recovery.model.json, fixed weights, balanced truth population",
     "iterations": 60,
     "joint_simultaneous": {
-      "cl_fast": 7.913181859032922,
-      "cl_slow": 2.025527045355315,
+      "cl_fast": 7.913479938789227,
+      "cl_slow": 2.0256047561623145,
       "converged": false,
-      "final_gradient_norm": 26.148768474190614,
+      "final_gradient_norm": 115.55926994076842,
       "iterations": 60,
-      "objective": -60.69885651883028
+      "objective": -60.69603450055354
     },
     "rtr": {
-      "cl_fast": 7.979659678345326,
-      "cl_slow": 2.0231923370097404,
+      "cl_fast": 7.979657495515744,
+      "cl_slow": 2.0231924516994457,
       "converged": true,
-      "final_gradient_norm": 6.5353909779524275e-6,
-      "iterations": 20,
-      "objective": -60.88753353918093
+      "final_gradient_norm": 0.0005757455381184821,
+      "iterations": 31,
+      "objective": -60.88753352451698
     },
     "start_offset": 2.5
   },
@@ -161,15 +161,15 @@
   },
   "quadrature_nodes": 3,
   "resolution_fit": {
-    "conditional_mode_iterations": 2793,
+    "conditional_mode_iterations": 2733,
     "converged": true,
     "fixture": "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
     "iterations": 37,
     "iterations_allowed": 60,
     "line_search_exhausted": 0,
-    "line_search_trials": 844,
-    "line_searches": 1665,
-    "objective": 104.66615096051545,
+    "line_search_trials": 784,
+    "line_searches": 1605,
+    "objective": 104.66615096051534,
     "subject_evaluations": 1128,
     "subject_evaluations_unconverged": 0,
     "subjects": 12

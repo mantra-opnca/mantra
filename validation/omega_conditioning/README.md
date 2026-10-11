@@ -94,8 +94,8 @@ The marginal likelihood of this plan barely depends on a variance that small, an
 
 | Fit | Objective before | Objective now | CL slow, CL fast before | CL slow, CL fast now | Iterations before | Iterations now | Converged before | Converged now |
 |---|---:|---:|---:|---:|---:|---:|---|---|
-| `JointSimultaneous` | -57.142 | -60.699 | 2.217, 7.693 | 2.026, 7.913 | 60 | 60 | no | no |
-| `Rtr` (default) | -60.888 | -60.888 | 2.023, 7.980 | 2.023, 7.980 | 41 | 20 | yes | yes |
+| `JointSimultaneous` | -57.142 | -60.696 | 2.217, 7.693 | 2.026, 7.913 | 60 | 60 | no | no |
+| `Rtr` (default) | -60.888 | -60.888 | 2.023, 7.980 | 2.023, 7.980 | 41 | 31 | yes | yes |
 
 `JointSimultaneous` ended 3.75 nats above the default optimizer's objective and ends 0.19 above it now, still short of its gradient tolerance at its budget. Its blocks are assembled and its step solved in the whitened basis. Two things stay where they were, because they are lengths in eta and not linear algebra: its Levenberg-Marquardt damping is `lambda L^T L` on a subject's block, which is `lambda I` on its eta (`lambda I` on `z` left that control creeping on four of its own tests), and its secant model of the log-determinant's curvature is held over `(theta, eta_i)`, the coordinates that do not move with `theta`, and contracted with `L` when it is added. The secant update's skip test, which compares `r . s` with `|r| |s|`, measures those two lengths in the whitened basis, where a tight prior direction does not inflate them.
 
@@ -111,10 +111,10 @@ A Newton step whose predicted decrease is within `1e-12 * max(1, |objective|)` a
 | Optimizer iterations | 37 | 37 |
 | Subject evaluations | 1137 | 1128 |
 | Subject evaluations without a converged mode | 31 | 0 |
-| Conditional-mode iterations | 3182 | 2793 |
-| Line searches | 2045 | 1665 |
+| Conditional-mode iterations | 3182 | 2733 |
+| Line searches | 2045 | 1605 |
 | Line searches exhausted | 360 | 0 |
-| Objective evaluations in line searches | 8360 | 844 |
+| Objective evaluations in line searches | 8360 | 784 |
 | Converged | yes | yes |
 
 ## A loose prior
@@ -137,7 +137,7 @@ The objective grows by the logarithm of the standard deviation for each subject 
 
 The "now" errors are the finite differences' own. The Hessian is differenced at a step of `1e-3` because the gradient carries the conditional modes' residual at the default tolerance, about `1e-5`, and a smaller step divides it.
 
-One decade below the last row `mantra_model::cholesky` refuses the matrix: its pivot threshold is an absolute `1e-14` (issue #278). The covariance is also where the representation itself runs out: a plan holds Omega as a matrix, and the factor recovered from `L L^T` has lost its smallest pivot to `eps |Omega| / lambda_min`, a relative `1e-7` at the last row. Nothing above depends on that pivot to more than its square.
+The rows stop at a pivot of `1e-6` because that is where the representation runs out, not the factorization. `mantra_model::cholesky` tests a pivot against its own diagonal entry (issue #278; it used to refuse any pivot at or below an absolute `1e-14`, which was one decade below the last row) and accepts this Omega down to a pivot of `1e-8`. But a plan holds Omega as a matrix, and the factor recovered from `L L^T` has lost its smallest pivot to `eps` over that pivot's share of its diagonal entry. `validation/positive_definiteness/README.md` tabulates that loss for this factor: by a pivot of `1e-8` it is larger than the step of `1e-4` in the log-pivot that the differences here take, so their two points can no longer be told apart. Nothing above depends on that pivot to more than its square.
 
 ## Still in the eta basis
 
