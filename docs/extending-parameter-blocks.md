@@ -30,7 +30,13 @@ To add a block:
 3. Give it a metric block in `metric_blocks.rs` if a Fisher-type optimizer preconditions it, and
    place it with `metric_assembly::place_blocks` in the same order as the chart. A block with no
    closed-form expected information says which estimator it uses instead, in the metric
-   description (`finalize.rs`).
+   description (`finalize.rs`). Say what one unit of each of its coordinates is
+   (`chart_units.rs`, a `ChartBlock`): one for a logged or logit coordinate, the scale it is
+   measured in for one that carries units (a strict-lower Cholesky entry is in its row effect's
+   standard deviation), and no unit at all for a raw real number, whose ridge is then relative to
+   its own entry and whose exactly-zero information is an error by name. The metric ridge and the
+   uninformed-coordinate rule are applied in those units, so a fit does not depend on how the
+   block's quantities were written (issue #278).
 4. Give it natural-scale descriptors and a Jacobian in the metric field that reports it
    (`geometric_uncertainty*.rs`), so uncertainty is reported on the scale the model declares.
 

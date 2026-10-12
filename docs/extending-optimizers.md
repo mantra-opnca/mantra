@@ -16,7 +16,7 @@ unless a crate is named.
 | Trust region | `trust_region.rs`, `rtr.rs` | `run_trust_region`, `TrustRegionProblem`, the secant estimate of curvature a closure leaves out; tCG, Cauchy point and radius update |
 | Chart | `coordinates.rs`, `chart.rs` | block layout and order; reading and applying coordinates |
 | Gradient | `derivatives.rs` | the joint gradient under either backend, mode sensitivities |
-| Metric | `metric_blocks.rs`, `metric_assembly.rs` | the per-block Fisher-type metrics; block placement and ridge-Cholesky |
+| Metric | `metric_blocks.rs`, `metric_assembly.rs`, `chart_units.rs` | the per-block Fisher-type metrics; block placement and ridge-Cholesky; the unit of each chart coordinate, which every rule that compares a metric entry with a constant is applied in (the ridge floor, the uninformed-coordinate rule; issue #278) |
 | Stopping policy | `stopping_policy.rs` | `StoppingPolicy`: the caller's declared plateau form, step gate, acceptance ratio, radius bounds and Armijo constants, their defaults, and the check that rejects a rule an optimizer family never reads |
 | Result | `result.rs`, `finalize.rs` | `FitResult`, `FitIteration`; the closing evaluation and diagnostics |
 | Conditional-Hessian audit | `conditional_hessian_audit.rs` | the audit of a fit's Laplace blocks at its final point (`audit_blocks`, one function for every fitter), its threshold, and the opt-in stop on a nearly singular block (`stop_detail`) |

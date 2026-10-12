@@ -94,7 +94,25 @@ covariance in ten passes at any threshold near rounding) nor a promise of digits
 good to `eps` over its share of its diagonal entry). The damping a factorization falls back to is one
 schedule (`mantra_model::factor_with_damping_floor`, dense and arrow) with its margin in the matrix's
 own unit (one for a whitened Hessian, `diagonal_unit` for a matrix in raw units), and covariance cells
-agree within `1e-12 * sqrt(v_i v_j)`. `validation/positive_definiteness/README.md` is the evidence.
+agree within `1e-12 * sqrt(v_i v_j)`.
+The same holds for what a fitter compares a metric entry with (issue #278, third stage): every chart
+coordinate has a unit (`mantra-fit`'s `chart_units.rs`: one for a logged or logit coordinate, the
+row effect's prior standard deviation for a strict-lower log-Cholesky coordinate, none for a
+`real`-domain fixed effect on the identity chart), the metric ridge's floor and the uninformed-
+coordinate rule are applied to `s_i^2 a_ii`, and a real-domain coordinate the metric carries exactly
+no information on is refused by name, never lifted by an absolute ridge. `Rtr`, `Rbfgs`,
+`NaturalGradient` and `Fisher` then give the same fit with a real coefficient written in units from
+`2^-30` to `2^30` and with the random effects in units down to `2^-30`; `Bfgs` and `Lbfgs` step in
+the chart's raw coordinates and depend on its units by construction. The random effects' own units
+are bounded above by the engine's convention, kept as issue #280 decided it: `eta_tolerance` and a
+mode search's steps are in the effects' units, so in units thousands of times larger than the
+effects the objective drifts, then modes stop converging and are counted, then the evaluation fails
+by name. A variance or a residual scale is reported as collapsed where a fit's metric finds its
+coordinate uninformed in chart units (the single-level fitters' Omega and residual blocks, the
+occasion fitter's Omega, Pi, Rho and residual blocks, whose uninformed covariance coordinates take
+the information their effects would carry if observed), never by a threshold on its number; the
+model-only boundary diagnostics are ratios.
+`validation/positive_definiteness/README.md` is the evidence.
 
 ## The grammar boundary
 
