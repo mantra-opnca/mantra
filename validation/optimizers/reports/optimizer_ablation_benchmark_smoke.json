@@ -131,7 +131,7 @@
         "V": 8.087739584818028
       },
       "status": "max_iterations",
-      "wall_clock_ms": 34.023833
+      "wall_clock_ms": 42.715250000000005
     },
     {
       "converged": false,
@@ -255,7 +255,7 @@
         "V": 8.260465073659429
       },
       "status": "max_iterations",
-      "wall_clock_ms": 22.408916
+      "wall_clock_ms": 22.925834
     },
     {
       "converged": false,
@@ -379,18 +379,18 @@
         "V": 18.822561473852346
       },
       "status": "max_iterations",
-      "wall_clock_ms": 30.570875
+      "wall_clock_ms": 32.153665999999994
     },
     {
       "converged": false,
       "final_gradient_norm": 12.220878109729176,
-      "final_objective": -32.303504406840766,
+      "final_objective": -32.53309686299007,
       "final_parameters": {
-        "CL": 3.8988716247845905,
-        "Ka": 1.0413190395904937,
-        "SIGMA_ADD": 0.022968791111094615,
-        "SIGMA_PROP": 0.05433644914018906,
-        "V": 17.395017204665415
+        "CL": 3.9858070987509104,
+        "Ka": 1.044202984910197,
+        "SIGMA_ADD": 0.023878225050848755,
+        "SIGMA_PROP": 0.053901064315105995,
+        "V": 17.921330948366062
       },
       "initial_objective": -26.765215378752135,
       "internal_name": "damped_lbfgs_product_manifold",
@@ -483,27 +483,27 @@
           "evaluations": {
             "gradient": 1,
             "metric": 0,
-            "objective": 1,
-            "trial": 1
+            "objective": 2,
+            "trial": 2
           },
           "gradient_norm": 12.220878109729176,
           "iteration": 7,
           "objective": -32.296286557051374,
-          "step": 1.0
+          "step": 0.5
         }
       ],
       "iterations_count": 8,
       "metric_description": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
       "optimizer": "lbfgs",
       "parameter_relative_error_pct": {
-        "CL": 2.528209380385238,
-        "Ka": 13.223413367458859,
-        "SIGMA_ADD": 23.437362963017947,
-        "SIGMA_PROP": 9.439251433018235,
-        "V": 13.024913976672929
+        "CL": 0.35482253122723906,
+        "Ka": 12.983084590816912,
+        "SIGMA_ADD": 20.405916497170814,
+        "SIGMA_PROP": 10.16489280815667,
+        "V": 10.393345258169688
       },
       "status": "max_iterations",
-      "wall_clock_ms": 15.141709
+      "wall_clock_ms": 15.900375000000002
     },
     {
       "converged": false,
@@ -627,7 +627,7 @@
         "V": 10.240150126925531
       },
       "status": "max_iterations",
-      "wall_clock_ms": 19.558334
+      "wall_clock_ms": 18.392041000000003
     },
     {
       "converged": true,
@@ -753,7 +753,7 @@
         "V": 10.34522321016441
       },
       "status": "converged",
-      "wall_clock_ms": 15.712792
+      "wall_clock_ms": 16.253
     },
     {
       "converged": false,
@@ -877,7 +877,7 @@
         "V": 6.558193429064599
       },
       "status": "max_iterations",
-      "wall_clock_ms": 19.872625000000003
+      "wall_clock_ms": 20.423625
     }
   ]
 }

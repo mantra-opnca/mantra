@@ -300,7 +300,39 @@ def migrate_wire(value):
 
 # Cases whose behaviour an issue changed on purpose since the baseline. pattern -> why. Passed to
 # the gate as expected differences, so a case listed here that stops differing fails the gate too.
-DECLARED_DIFFERENCES = {}
+DECLARED_DIFFERENCES = {
+    # Issue #278: the default Armijo sufficient-decrease constant of the line-search optimizers is
+    # `1e-2`, where it was `1e-4`. A step is refused unless it delivers one percent of the decrease
+    # its gradient predicts; at `1e-4` a natural-gradient step that multiplied a variance by
+    # `e^44` passed and stranded the fit. Eight cases have a trial that falls between the two
+    # constants and the other 341 are identical.
+    #
+    # From the `nonnegative`-Ka stress start BFGS and L-BFGS used to report convergence after four
+    # iterations at an objective of 143.32, on a first step that barely moved it; they now keep
+    # descending (10.21 and 2.46 after their six iterations).
+    "canonicalize/bfgs":
+        "issue #278: the long first step that ended this fit 'converged' at 143.32 after four "
+        "iterations is refused; six iterations reach 10.21",
+    "canonicalize/lbfgs":
+        "issue #278: the long first step that ended this fit 'converged' at 143.32 after four "
+        "iterations is refused; six iterations reach 2.46",
+    # On the standard fixture L-BFGS and the Euclidean descent take a shorter step at a few
+    # iterations. To convergence L-BFGS needs 29 iterations where it needed 33, at the same
+    # objective, and the plateau stops of both land nearer the optimum (-32.955 for -32.304,
+    # -32.264 for -30.793 against -32.984).
+    **{
+        pattern: "issue #278: a trial that delivered under one percent of its predicted decrease "
+                 "is refused; same optimum, the plateau stops nearer it"
+        for pattern in (
+            "stopping/lbfgs/loose-gradient",
+            "stopping/lbfgs/plateau",
+            "stopping/lbfgs/to-convergence",
+            "stopping/euclidean/loose-gradient",
+            "stopping/euclidean/plateau",
+            "stopping/euclidean/to-convergence",
+        )
+    },
+}
 
 
 def canonical_text(text):

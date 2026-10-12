@@ -195,7 +195,7 @@ Now:
 | Rbfgs | 21, 0 | 21, 0 | 21, 0 | 21, 0 | 21, 0 | 21, 0 | 21, 0 |
 | NaturalGradient | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 |
 | Fisher | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 |
-| Bfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 25, 0 | 30 (not converged), +3e-07 | 21, +4e+00 | 21, +4e+00 |
+| Bfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 23, 0 | 30 (not converged), +3e-07 | 21, +4e+00 | 21, +4e+00 |
 | Lbfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 20, 0 | 30 (not converged), +4e-01 | 18, +4e+00 | 18, +4e+00 |
 
 Before (`8f1e04c2`, `reports/unit_scaling_baseline.json`; history, not regenerated):

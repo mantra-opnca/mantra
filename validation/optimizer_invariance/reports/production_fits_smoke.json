@@ -14,8 +14,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 26.492124999999998,
-    "B": 26.549917
+    "A": 25.415208000000003,
+    "B": 24.762666999999997
    },
    "converged": {
     "A": true,
@@ -100,8 +100,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 59.294041,
-    "B": 60.472958
+    "A": 59.601667,
+    "B": 59.290208
    },
    "converged": {
     "A": false,
@@ -186,8 +186,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 75.25829200000001,
-    "B": 74.227375
+    "A": 74.796875,
+    "B": 72.761291
    },
    "converged": {
     "A": false,
@@ -272,8 +272,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 94.135583,
-    "B": 93.50325
+    "A": 95.83479200000001,
+    "B": 96.69283300000001
    },
    "converged": {
     "A": false,
@@ -283,13 +283,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 6.790553252220335e-13,
-   "final_objective_diff_after_constant": 7.034373084024992e-13,
+   "final_natural_rel_diff": 2.53780638158365e-13,
+   "final_objective_diff_after_constant": 1.0658141036401503e-13,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 442.09633785485676
    },
-   "max_objective_trajectory_diff": 2.2097879082139116e-12,
+   "max_objective_trajectory_diff": 1.5560885913146194e-12,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -297,12 +297,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.0705792183874205,
-    "B": 4.070579218523869
+    "A": 11.171432767382987,
+    "B": 11.171432767382441
    },
    "final_objective": {
-    "A": -32.72447951180154,
-    "B": 409.3718583430559
+    "A": -32.605903389536486,
+    "B": 409.49043446532016
    },
    "trace_summary": {
     "A": {
@@ -313,8 +313,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -327,8 +327,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -348,8 +348,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 67.15545900000001,
-    "B": 67.68983300000001
+    "A": 68.33500000000001,
+    "B": 66.815375
    },
    "converged": {
     "A": true,
@@ -424,8 +424,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 25.414790999999997,
-    "B": 32.186125000000004
+    "A": 24.453417,
+    "B": 30.346958
    },
    "converged": {
     "A": true,
@@ -510,8 +510,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 59.618583,
-    "B": 80.07758299999999
+    "A": 59.165041,
+    "B": 76.94358299999999
    },
    "converged": {
     "A": false,
@@ -596,8 +596,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 73.780333,
-    "B": 93.481625
+    "A": 72.06425,
+    "B": 92.573042
    },
    "converged": {
     "A": false,
@@ -682,8 +682,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 94.822333,
-    "B": 120.796334
+    "A": 97.860584,
+    "B": 122.032375
    },
    "converged": {
     "A": false,
@@ -693,8 +693,8 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 1.6406193512739366e-13,
-   "final_objective_diff_after_constant": 5.684341886080802e-14,
+   "final_natural_rel_diff": 6.996923248110207e-14,
+   "final_objective_diff_after_constant": 4.973799150320701e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
@@ -707,12 +707,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.0705792183874205,
-    "B": 4.07057921837119
+    "A": 11.171432767382987,
+    "B": 11.171432767385827
    },
    "final_objective": {
-    "A": -32.72447951180154,
-    "B": -32.7244795118016
+    "A": -32.605903389536486,
+    "B": -32.605903389536536
    },
    "trace_summary": {
     "A": {
@@ -723,8 +723,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -737,8 +737,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -758,8 +758,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 68.665417,
-    "B": 89.486791
+    "A": 69.08625,
+    "B": 88.919625
    },
    "converged": {
     "A": true,
@@ -834,8 +834,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 26.473791,
-    "B": 25.78325
+    "A": 24.871291,
+    "B": 25.888250000000003
    },
    "converged": {
     "A": true,
@@ -920,8 +920,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 60.279125,
-    "B": 60.544374999999995
+    "A": 58.701416,
+    "B": 59.79475
    },
    "converged": {
     "A": false,
@@ -1006,8 +1006,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 76.229542,
-    "B": 72.668459
+    "A": 72.872208,
+    "B": 72.529
    },
    "converged": {
     "A": false,
@@ -1092,8 +1092,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 93.95487499999999,
-    "B": 93.126208
+    "A": 95.933083,
+    "B": 91.667625
    },
    "converged": {
     "A": false,
@@ -1103,8 +1103,8 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 0.44365604500823813,
-   "final_objective_diff_after_constant": 0.130979108342693,
+   "final_natural_rel_diff": 0.4678974882562077,
+   "final_objective_diff_after_constant": 0.01660328506776665,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
@@ -1117,12 +1117,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.0705792183874205,
-    "B": 5.974356668546116
+    "A": 11.171432767382987,
+    "B": 5.850173355197966
    },
    "final_objective": {
-    "A": -32.72447951180154,
-    "B": -32.59350040345885
+    "A": -32.605903389536486,
+    "B": -32.58930010446872
    },
    "trace_summary": {
     "A": {
@@ -1133,8 +1133,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -1147,8 +1147,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 149,
-      "trial": 148,
+      "objective": 153,
+      "trial": 152,
       "gradient": 30,
       "metric": 30
      }
@@ -1168,8 +1168,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 68.336667,
-    "B": 53.627375
+    "A": 67.253833,
+    "B": 53.985792
    },
    "converged": {
     "A": true,
@@ -1179,13 +1179,13 @@
     "A": 25,
     "B": 20
    },
-   "final_natural_rel_diff": 1.5403904925123958e-05,
-   "final_objective_diff_after_constant": 5.976801276119659e-10,
+   "final_natural_rel_diff": 2.3856147428058176e-06,
+   "final_objective_diff_after_constant": 8.858336286721169e-11,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 1.7766617517157535,
+   "max_objective_trajectory_diff": 1.8634403210819919,
    "max_relative_step_diff": 15.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1194,11 +1194,11 @@
    },
    "coordinate_gradient_norm_at_stop": {
     "A": 0.0005176811777787555,
-    "B": 0.0005473337053209733
+    "B": 0.0005750356056082001
    },
    "final_objective": {
     "A": -32.98432452013694,
-    "B": -32.98432451953926
+    "B": -32.984324520048354
    },
    "trace_summary": {
     "A": {
@@ -1223,8 +1223,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 61,
-      "trial": 60,
+      "objective": 65,
+      "trial": 64,
       "gradient": 20,
       "metric": 0
      }
@@ -1244,8 +1244,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 26.338167,
-    "B": 31.354042
+    "A": 24.977791,
+    "B": 31.993292
    },
    "converged": {
     "A": true,
@@ -1330,8 +1330,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 59.588457999999996,
-    "B": 78.27874999999999
+    "A": 59.050708,
+    "B": 76.104625
    },
    "converged": {
     "A": false,
@@ -1416,8 +1416,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 72.04787499999999,
-    "B": 91.050584
+    "A": 87.507583,
+    "B": 90.37020799999999
    },
    "converged": {
     "A": false,
@@ -1502,8 +1502,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 93.359084,
-    "B": 114.48712499999999
+    "A": 96.063542,
+    "B": 116.36791600000001
    },
    "converged": {
     "A": false,
@@ -1513,13 +1513,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 7.144338576320835e-13,
-   "final_objective_diff_after_constant": 1.4210854715202004e-13,
+   "final_natural_rel_diff": 1.427808010637793e-13,
+   "final_objective_diff_after_constant": 7.105427357601002e-15,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 7.247535904753022e-13,
+   "max_objective_trajectory_diff": 6.394884621840902e-13,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1527,12 +1527,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.040473892971639,
-    "B": 4.040473892930545
+    "A": 11.118313242145522,
+    "B": 11.118313242145254
    },
    "final_objective": {
-    "A": -32.72564319770976,
-    "B": -32.7256431977099
+    "A": -32.607774337655286,
+    "B": -32.60777433765528
    },
    "trace_summary": {
     "A": {
@@ -1543,8 +1543,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -1557,8 +1557,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 141,
-      "trial": 140,
+      "objective": 148,
+      "trial": 147,
       "gradient": 30,
       "metric": 30
      }
@@ -1578,8 +1578,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 66.100167,
-    "B": 82.145042
+    "A": 66.722666,
+    "B": 81.294834
    },
    "converged": {
     "A": true,
@@ -1654,8 +1654,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 22.362,
-    "B": 21.618167
+    "A": 20.273583000000002,
+    "B": 21.150917000000003
    },
    "converged": {
     "A": true,
@@ -1740,8 +1740,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 48.780708,
-    "B": 48.456083
+    "A": 49.395042000000004,
+    "B": 47.699542
    },
    "converged": {
     "A": false,
@@ -1826,8 +1826,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 59.347292,
-    "B": 58.488375000000005
+    "A": 57.749209,
+    "B": 57.78
    },
    "converged": {
     "A": false,
@@ -1912,8 +1912,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 72.685583,
-    "B": 69.00833300000001
+    "A": 80.02079099999999,
+    "B": 71.721625
    },
    "converged": {
     "A": false,
@@ -1923,26 +1923,26 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 0.28671374744788036,
-   "final_objective_diff_after_constant": 0.6658538800298892,
+   "final_natural_rel_diff": 0.15325818228600716,
+   "final_objective_diff_after_constant": 0.20139593776005071,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 14.77443813857008,
-   "max_relative_step_diff": 1.0,
+   "max_objective_trajectory_diff": 1.3679644023165913,
+   "max_relative_step_diff": 7.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
     "A": 0,
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 16.348273100751694,
-    "B": 27.699175499507586
+    "A": 4.803174491832797,
+    "B": 6.985435178248192
    },
    "final_objective": {
-    "A": -13.83201164779463,
-    "B": -13.16615776776474
+    "A": -14.268101566073405,
+    "B": -14.066705628313354
    },
    "trace_summary": {
     "A": {
@@ -1953,8 +1953,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 130,
-      "trial": 129,
+      "objective": 150,
+      "trial": 149,
       "gradient": 30,
       "metric": 30
      }
@@ -1967,8 +1967,8 @@
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 118,
-      "trial": 117,
+      "objective": 129,
+      "trial": 128,
       "gradient": 30,
       "metric": 30
      }
@@ -1988,8 +1988,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 43.272709,
-    "B": 48.980000000000004
+    "A": 42.769416,
+    "B": 45.151625
    },
    "converged": {
     "A": true,
@@ -1997,16 +1997,16 @@
    },
    "iterations": {
     "A": 20,
-    "B": 22
+    "B": 20
    },
-   "final_natural_rel_diff": 1.5296539200584201e-06,
-   "final_objective_diff_after_constant": 5.350386800273554e-12,
+   "final_natural_rel_diff": 9.59156922774205e-07,
+   "final_objective_diff_after_constant": 5.0963677722393186e-12,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 7.827358990182737,
-   "max_relative_step_diff": 1.0,
+   "max_objective_trajectory_diff": 6.485056314117874,
+   "max_relative_step_diff": 3.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
     "A": 0,
@@ -2014,11 +2014,11 @@
    },
    "coordinate_gradient_norm_at_stop": {
     "A": 0.0001617890632048444,
-    "B": 0.00041524098595187574
+    "B": 0.00030786315569250345
    },
    "final_objective": {
     "A": -14.374392406065546,
-    "B": -14.374392406060196
+    "B": -14.37439240606045
    },
    "trace_summary": {
     "A": {
@@ -2036,16 +2036,16 @@
      }
     },
     "B": {
-     "accepted": 22,
+     "accepted": 20,
      "rejected": 0,
      "rejection_reasons": {},
      "radius_min": null,
      "radius_max": null,
      "curvature_fallbacks": 0,
      "evaluations": {
-      "objective": 72,
-      "trial": 71,
-      "gradient": 22,
+      "objective": 66,
+      "trial": 65,
+      "gradient": 20,
       "metric": 0
      }
     }
