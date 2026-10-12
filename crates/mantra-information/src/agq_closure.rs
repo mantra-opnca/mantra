@@ -50,9 +50,9 @@ use crate::population_conditional_nll_closure::{
     free_theta_prefix_positions, mode_second_order,
     subject_implicit_function_theorem_closure_with_precomputed_cached, theta_parameter_names,
     whitened_joint_blocks_at, whitened_joint_blocks_from, whitened_joint_gradient_blocks_at,
-    OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
-    PopulationGradientVector, SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure,
-    SubjectJointBlocks, SubjectSensitivityMap,
+    JetLayout, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
+    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectSensitivityMap,
 };
 use crate::{
     factorization_status, InformationKind, InformationMatrix, SubjectInformationContribution,
@@ -577,9 +577,9 @@ fn agq_closure_without_omega_reads(
         .collect();
     let second = if with_hessian {
         Some(mode_second_order(
-            model,
+            &JetLayout::fixed_basis(model),
+            Some(whitened_precomputed),
             higher,
-            whitened_precomputed,
             z_hat,
             sensitivity,
             h_lower,

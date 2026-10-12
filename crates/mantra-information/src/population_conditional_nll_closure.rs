@@ -54,6 +54,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::moving_basis::MovingBasis;
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::subject_axis::{AtJointPass, JointPass};
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
@@ -412,6 +413,10 @@ pub struct OmegaPrecomputedDerivatives {
     /// The same derivatives in the eta basis where this `omega` is the identity (issue #280);
     /// `None` only on the whitened set itself.
     pub whitening: Option<Arc<OmegaWhitening>>,
+    /// The basis `eta = B(c) w` that moves with this chart (issue #278, `moving_basis`), which
+    /// the single-level Laplace closures eliminate the random effects in; `None` only on the
+    /// whitened set itself.
+    pub basis: Option<Arc<MovingBasis>>,
 }
 
 /// The eta basis `eta = L z` in which `Omega = L L^T` is the identity at the current point, with
@@ -491,14 +496,20 @@ impl OmegaPrecomputedDerivatives {
             model.free_omega_matrix(),
             model.free_omega_lower()?.to_vec(),
         )?;
-        Self::new_with_free_chart(&model.omega, model.omega_lower()?, free_point, |free| {
-            model.expand_omega_derivative_like(free)
-        })
+        Self::new_with_free_chart(
+            &model.omega,
+            model.omega_lower()?,
+            free_point,
+            MovingBasis::for_omega(model)?,
+            |free| model.expand_omega_derivative_like(free),
+        )
     }
 
     pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
         let free_point = SpdPoint::new(omega.to_vec())?;
-        Self::new_with_free_chart(omega, &cholesky(omega)?, free_point, |free| free.to_vec())
+        let lower = cholesky(omega)?;
+        let basis = MovingBasis::of_factor(&lower);
+        Self::new_with_free_chart(omega, &lower, free_point, basis, |free| free.to_vec())
     }
 
     #[allow(clippy::needless_range_loop)]
@@ -506,6 +517,7 @@ impl OmegaPrecomputedDerivatives {
         omega: &[Vec<f64>],
         omega_lower: &[Vec<f64>],
         free_point: SpdPoint,
+        basis: MovingBasis,
         expand: impl Fn(&[Vec<f64>]) -> Vec<Vec<f64>>,
     ) -> Result<Self> {
         let q = omega.len();
@@ -623,7 +635,17 @@ impl OmegaPrecomputedDerivatives {
         )?;
         Ok(Self {
             whitening: Some(Arc::new(OmegaWhitening { lower, derivatives })),
+            basis: Some(Arc::new(basis)),
             ..natural
+        })
+    }
+
+    /// The basis that moves with this chart (issue #278, `moving_basis`).
+    pub fn moving_basis(&self) -> Result<&Arc<MovingBasis>> {
+        self.basis.as_ref().ok_or_else(|| {
+            MantraError::Validation(
+                "these Omega derivatives are already in the whitened eta basis".into(),
+            )
         })
     }
 
@@ -754,8 +776,92 @@ impl OmegaPrecomputedDerivatives {
             omega_rows,
             m,
             whitening: None,
+            basis: None,
         })
     }
+}
+
+/// Where a closure finds its coordinates in the joint derivative it is handed.
+///
+/// With the random effects held in the plan's factor (`eta = L z`, issue #280) the derivative is
+/// over `[fixed; residual; z]`, a closure's own coordinates are the free fixed and residual ones,
+/// and the Omega coordinates after them are differentiated through the prior
+/// ([`OmegaPrecomputedDerivatives`]). In the basis that moves with the chart (issue #278,
+/// `moving_basis`) the derivative is over `[fixed; residual; c; w]` and the Omega coordinates are
+/// read from it like the others.
+pub(crate) struct JetLayout {
+    /// The position of each of the closure's coordinates the derivative carries, in order.
+    pub positions: Vec<usize>,
+    /// The position of the first latent coordinate.
+    pub latent_offset: usize,
+}
+
+impl JetLayout {
+    /// `[fixed; residual; z]`: the Omega coordinates are not in the derivative.
+    pub(crate) fn fixed_basis(model: &ExecutableModelPlan) -> Self {
+        Self {
+            positions: free_theta_prefix_positions(model),
+            latent_offset: model.fixed_parameter_ids.len() + model.residual_parameter_ids().len(),
+        }
+    }
+
+    /// `[fixed; residual; c; w]` with `chart` Omega coordinates `c`.
+    pub(crate) fn moving_basis(model: &ExecutableModelPlan, chart: usize) -> Self {
+        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let mut positions = free_theta_prefix_positions(model);
+        positions.extend(theta_count..theta_count + chart);
+        Self {
+            positions,
+            latent_offset: theta_count + chart,
+        }
+    }
+}
+
+/// [`SubjectJointBlocks`] in the basis `eta = B(c) w` that moves with Omega's chart (issue #278,
+/// `moving_basis`), from the observation term's joint second-order derivative over `[fixed;
+/// residual; eta]` at `eta = B w`: `eta_gradient`, `cross` and `eta_hessian` are with respect to
+/// `w`, the prior is `0.5 w'w` and nothing else, and an Omega row is the observation term's own
+/// derivative through `B(c) w`. `conditional_nll` is the observation NLL plus `0.5 w'w`, and
+/// `joint_hessian` is over `[fixed; residual; c; w]`.
+///
+/// The split differs from [`whitened_joint_blocks_from`]'s by the prior's normalizing term
+/// `0.5 ln|Omega(c)|`, which these blocks leave out of the Omega rows as well as of the value:
+/// with it the conditional Hessian's log-determinant is `ln|A + Omega^-1|`, without it
+/// `ln|I + B^T A B|`, and the Laplace term is the same sum.
+pub(crate) fn moving_joint_blocks_from(
+    model: &ExecutableModelPlan,
+    basis: &MovingBasis,
+    w: &[f64],
+    observation: mantra_engine::lane_passes::JointGradientHessian,
+) -> Result<SubjectJointBlocks> {
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let layout = JetLayout::moving_basis(model, basis.coordinates());
+    let (value, mut gradient, mut joint_hessian) =
+        basis.compose_second_order(theta_count, w, observation)?;
+    let latent = w.len();
+    let at = |j: usize| layout.latent_offset + j;
+    for (j, value) in w.iter().enumerate() {
+        gradient[at(j)] += value;
+        joint_hessian[at(j)][at(j)] += 1.0;
+    }
+    let positions = &layout.positions;
+    Ok(SubjectJointBlocks {
+        conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
+        theta_gradient: positions.iter().map(|&c| gradient[c]).collect(),
+        eta_gradient: (0..latent).map(|j| gradient[at(j)]).collect(),
+        theta_hessian: positions
+            .iter()
+            .map(|&c| positions.iter().map(|&e| joint_hessian[c][e]).collect())
+            .collect(),
+        cross: positions
+            .iter()
+            .map(|&c| (0..latent).map(|j| joint_hessian[c][at(j)]).collect())
+            .collect(),
+        eta_hessian: (0..latent)
+            .map(|i| (0..latent).map(|j| joint_hessian[at(i)][at(j)]).collect())
+            .collect(),
+        joint_hessian,
+    })
 }
 
 /// Computes `SubjectImplicitFunctionTheoremClosure` for one subject using precomputed Omega derivatives.
@@ -1359,13 +1465,34 @@ fn half_logdet_jet_without_omega_reads(
 /// on an exact-coordinate re-solve, effectively no-ops the Newton search) the subject's
 /// conditional-mode search from `cache`'s last accepted `eta_hat` for this subject, instead of
 /// this closure re-solving the mode cold. `cache` is read-only here; callers own updating it.
-#[allow(clippy::needless_range_loop)]
 pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
+) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    conditional_closure_in(model, subject, policy, precomputed, cache, false)
+}
+
+/// [`subject_implicit_function_theorem_closure_with_precomputed_cached`], with the random effects
+/// eliminated in the plan's factor (`eta = L z`, issue #280: what that function returns, and what
+/// the adaptive Gauss-Hermite closure builds its grid on) or, with `moving`, in the basis that
+/// moves with Omega's chart (issue #278, `moving_basis`: what the Laplace closure builds on).
+///
+/// In the moving basis `whitened` holds the mode `w`, its sensitivity and the factor of
+/// `I + B^T A B` there, and `gradient` and `hessian` are those of the profiled `f + 0.5 w'w`: the
+/// conditional objective without the prior's normalizing term `0.5 ln|Omega|`, which the Laplace
+/// term does not have (`moving_joint_blocks_from`). `eta_hat` and `eta_theta_sensitivity` are the
+/// same in either.
+#[allow(clippy::needless_range_loop)]
+fn conditional_closure_in(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+    moving: bool,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
     // Issue #97, stage 3: the conditional-nll-only closure is not folded; the Laplace closures
     // that build on it hand it a plan whose omega reads are already fixed coordinates.
@@ -1391,12 +1518,24 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     let verified = cache
         .filter(|_| model.population_mixture.is_none())
         .and_then(|c| c.verified_mode(&subject.subject));
-    let (eta_hat, converged) = match verified {
-        Some(eta) => (eta.to_vec(), true),
+    // The mode with its coordinates in the basis where Omega is the identity, as the search
+    // left them (issue #278).
+    let (eta_hat, z_hat, converged) = match verified {
+        Some(eta) => (
+            eta.to_vec(),
+            cache
+                .and_then(|c| c.verified_mode_whitened(&subject.subject))
+                .map(<[f64]>::to_vec),
+            true,
+        ),
         None => {
             let seed = cache.and_then(|c| c.seed_for(&subject.subject));
             let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
-            (evaluation.eta, evaluation.converged)
+            (
+                evaluation.eta,
+                evaluation.eta_whitened,
+                evaluation.converged,
+            )
         }
     };
     let q = eta_hat.len();
@@ -1412,8 +1551,24 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         policy.generic_ode_solver,
     )?;
     let whitening = precomputed.whitening()?;
-    let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
-    let blocks = whitened_joint_blocks_from(model, &z, whitening, observation)?;
+    let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
+    let basis = if moving {
+        Some(precomputed.moving_basis()?)
+    } else {
+        None
+    };
+    let (z, blocks) = match basis {
+        Some(basis) => {
+            let w = basis.latent_mode(&z)?;
+            let blocks = moving_joint_blocks_from(model, basis, &w, observation)?;
+            (w, blocks)
+        }
+        None => {
+            let blocks = whitened_joint_blocks_from(model, &z, whitening, observation)?;
+            (z, blocks)
+        }
+    };
+    let latent = z.len();
     let (gradient, hessian, cross, whitened_eta_eta) = (
         blocks.theta_gradient.clone(),
         &blocks.theta_hessian,
@@ -1430,25 +1585,34 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     let mut eta_hessian_damping = 0.0_f64;
     let whitened_lower =
         mantra_model::cholesky_with_damping_floor(whitened_eta_eta, &mut eta_hessian_damping)?;
-    let mut whitened_sensitivity = vec![vec![0.0; theta_dim]; q];
+    let mut whitened_sensitivity = vec![vec![0.0; theta_dim]; latent];
     let mut eta_theta_sensitivity = vec![vec![0.0; theta_dim]; q];
     for c in 0..theta_dim {
         let solved: Vec<f64> = solve_cholesky(&whitened_lower, &cross[c])?
             .into_iter()
             .map(|value| -value)
             .collect();
-        let in_eta_basis = crate::whitened_eta::unwhiten_vector(&whitening.lower, &solved);
-        for k in 0..q {
-            whitened_sensitivity[k][c] = solved[k];
-            eta_theta_sensitivity[k][c] = in_eta_basis[k];
+        if basis.is_none() {
+            let in_eta_basis = crate::whitened_eta::unwhiten_vector(&whitening.lower, &solved);
+            for k in 0..q {
+                eta_theta_sensitivity[k][c] = in_eta_basis[k];
+            }
         }
+        for k in 0..latent {
+            whitened_sensitivity[k][c] = solved[k];
+        }
+    }
+    if let Some(basis) = basis {
+        // `eta_hat = B(c) w(theta)`: an Omega coordinate moves the mode through `B` as well.
+        eta_theta_sensitivity =
+            basis.eta_sensitivity(&z, &whitened_sensitivity, theta_dim - basis.coordinates());
     }
 
     let mut total_hessian = vec![vec![0.0; theta_dim]; theta_dim];
     for c in 0..theta_dim {
         for e in 0..theta_dim {
             let mut value = hessian[c][e];
-            for k in 0..q {
+            for k in 0..latent {
                 value += cross[c][k] * whitened_sensitivity[k][e];
             }
             total_hessian[c][e] = value;
@@ -1709,6 +1873,7 @@ fn adjoint_gradient_without_omega_reads(
         };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+    let z_hat = evaluation.eta_whitened;
     let eta_hat = evaluation.eta;
     let converged = evaluation.converged;
     let p_full = model.fixed_parameter_ids.len();
@@ -1718,7 +1883,6 @@ fn adjoint_gradient_without_omega_reads(
     let q = eta_hat.len();
     let m = precomputed.m;
     let theta_dim = free_len + m;
-    let eta_pos = |k: usize| p_full + r_full + k;
 
     let higher = shared_third_order_jet(
         jets,
@@ -1735,20 +1899,28 @@ fn adjoint_gradient_without_omega_reads(
             )
         },
     )?;
-    // Issue #280: from here on the eta index is in the basis where `Omega` is the identity. The
-    // jet may be shared with the Hessian-vector operator built at this point, so it is whitened
-    // in a copy; the prior adds `z` to the eta gradient and the identity to the eta-eta block.
+    // Issue #278: from here on the random effects are in the basis `eta = B(c) w` that moves with
+    // Omega's chart (`moving_basis`), and `higher` is the observation term's joint derivative over
+    // `[fixed; residual; c; w]`: an Omega coordinate is read from it like any other, and the
+    // prior adds `w` to the latent gradient and the identity to the latent block. The jet may be
+    // shared with the Hessian-vector operator built at this point; the composition is a copy.
     let whitening = precomputed.whitening()?;
-    let higher = crate::whitened_eta::whiten_jet(&higher, p_full + r_full, &whitening.lower);
-    let precomputed = &whitening.derivatives;
-    let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
+    let basis = precomputed.moving_basis()?;
+    let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
+    let w = basis.latent_mode(&z)?;
+    let higher = basis.compose(&higher, p_full + r_full, &w, GradingPolicy::Gradient, None)?;
+    let layout = JetLayout::moving_basis(model, basis.coordinates());
+    let positions = &layout.positions;
+    debug_assert_eq!(positions.len(), theta_dim);
+    let q = w.len();
+    let eta_pos = |k: usize| layout.latent_offset + k;
     let mut joint_gradient = higher.d1.clone();
-    for (k, value) in z.iter().enumerate() {
-        joint_gradient[p_full + r_full + k] += value;
+    for (k, value) in w.iter().enumerate() {
+        joint_gradient[eta_pos(k)] += value;
     }
     let mut joint_hessian = higher.d2.clone();
     for k in 0..q {
-        joint_hessian[p_full + r_full + k][p_full + r_full + k] += 1.0;
+        joint_hessian[eta_pos(k)][eta_pos(k)] += 1.0;
     }
     let h: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
@@ -1759,47 +1931,26 @@ fn adjoint_gradient_without_omega_reads(
     let h_lower = mantra_model::cholesky_with_damping_floor(&h, &mut eta_hessian_damping)?;
     let mut h_inverse = vec![vec![0.0; q]; q];
     for col in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[col] = 1.0;
-        let solved = solve_cholesky(&h_lower, &basis)?;
+        let mut unit = vec![0.0; q];
+        unit[col] = 1.0;
+        let solved = solve_cholesky(&h_lower, &unit)?;
         for row in 0..q {
             h_inverse[row][col] = solved[row];
         }
     }
 
-    let (omega_gradient, omega_eta_cross) =
-        eta_prior_omega_natural_derivatives(&z, &precomputed.omega)?;
-    let mut q_theta_gradient = vec![0.0; theta_dim];
-    let mut q_eta_theta = vec![vec![0.0; q]; theta_dim];
-    for (out_c, &full_c) in free_positions.iter().enumerate() {
-        q_theta_gradient[out_c] = joint_gradient[full_c];
-        for k in 0..q {
-            q_eta_theta[out_c][k] = joint_hessian[full_c][eta_pos(k)];
-        }
-    }
-    for c in 0..m {
-        for row in 0..precomputed.omega_rows {
-            q_theta_gradient[free_len + c] +=
-                omega_gradient[row] * precomputed.omega_jacobian[row][c];
-            for k in 0..q {
-                q_eta_theta[free_len + c][k] +=
-                    omega_eta_cross[row][k] * precomputed.omega_jacobian[row][c];
-            }
-        }
-    }
+    let q_theta_gradient: Vec<f64> = positions.iter().map(|&c| joint_gradient[c]).collect();
+    let q_eta_theta: Vec<Vec<f64>> = positions
+        .iter()
+        .map(|&c| (0..q).map(|k| joint_hessian[c][eta_pos(k)]).collect())
+        .collect();
 
-    let trace_derivative = |direction: Option<usize>, omega_coordinate: Option<usize>| {
+    // `tr(H^-1 dH/dx)` for the coordinate at `position` of the derivative.
+    let trace_derivative = |position: usize| {
         let mut trace = 0.0;
         for k in 0..q {
             for l in 0..q {
-                let dh = if let Some(c) = direction {
-                    higher.d3[[eta_pos(k), eta_pos(l), c]]
-                } else if let Some(c) = omega_coordinate {
-                    precomputed.d1_omega_inv[c][k][l]
-                } else {
-                    0.0
-                };
-                trace += h_inverse[k][l] * dh;
+                trace += h_inverse[k][l] * higher.d3[[eta_pos(k), eta_pos(l), position]];
             }
         }
         trace
@@ -1807,16 +1958,11 @@ fn adjoint_gradient_without_omega_reads(
 
     let mut stop_gradient = q_theta_gradient;
     for c in 0..theta_dim {
-        let trace = if c < free_len {
-            trace_derivative(Some(free_positions[c]), None)
-        } else {
-            trace_derivative(None, Some(c - free_len))
-        };
-        stop_gradient[c] += 0.5 * trace;
+        stop_gradient[c] += 0.5 * trace_derivative(positions[c]);
     }
     let mut phi_eta = vec![0.0; q];
     for a in 0..q {
-        phi_eta[a] = 0.5 * trace_derivative(Some(eta_pos(a)), None);
+        phi_eta[a] = 0.5 * trace_derivative(eta_pos(a));
     }
     let whitened_adjoint = solve_cholesky(&h_lower, &phi_eta)?;
     let adjoint = &whitened_adjoint;
@@ -1843,8 +1989,9 @@ fn adjoint_gradient_without_omega_reads(
         gradient,
         stop_gradient,
         ebe_sensitivity_correction,
-        // `H^-1 phi` in the eta basis, as this field has always been.
-        adjoint: crate::whitened_eta::unwhiten_vector(&whitening.lower, &whitened_adjoint),
+        // `B lambda` for the latent adjoint `lambda = W^-1 phi`: the vector the mode's own
+        // sensitivity is contracted with, in the eta basis.
+        adjoint: basis.eta(&whitened_adjoint),
         adjoint_solve_relative_residual,
         converged,
         eta_hessian_damping,
@@ -1914,8 +2061,9 @@ pub(crate) struct LaplaceAtMode<'a> {
     /// The plan with this subject's declared covariate and categorical covariate values bound, if
     /// the model reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219).
     bound: Option<ExecutableModelPlan>,
+    /// The conditional closure in the basis that moves with Omega's chart (issue #278).
     base: SubjectImplicitFunctionTheoremClosure,
-    /// The inverse of the whitened conditional Hessian (issue #280).
+    /// The inverse of the conditional Hessian there, `I + B^T A B`.
     h_inverse: Vec<Vec<f64>>,
 }
 
@@ -1979,14 +2127,15 @@ pub(crate) fn laplace_at_mode<'a>(
     // `individual_parameter_definitions`), so binding here is safe regardless of how deep this
     // closure's own call tree goes.
     let bound = mantra_engine::covariates::bind_subject_covariates(unfolded, subject)?;
-    let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
+    let base = conditional_closure_in(
         bound.as_ref().unwrap_or(unfolded),
         subject,
         policy,
         precomputed,
         cache,
+        true,
     )?;
-    let q = base.eta_hat.len();
+    let q = base.whitened.h_lower.len();
     let mut h_inverse = vec![vec![0.0; q]; q];
     for a in 0..q {
         let mut basis = vec![0.0; q];
@@ -2037,34 +2186,39 @@ fn laplace_closure_without_omega_reads(
     let model = held.plan();
     let base = &held.base;
     let h_inverse = &held.h_inverse;
-    let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
-    // Issue #280: everything contracted over the eta index below is in the basis where `Omega`
-    // is the identity — the jet, the derivatives of `Omega^-1`, the mode, its sensitivity and the
-    // conditional Hessian's factor and inverse. The theta-indexed results are the same numbers in
-    // either basis; the mode and its sensitivity are returned in the eta basis.
-    let whitening = precomputed.whitening()?;
-    let higher = &crate::whitened_eta::whiten_jet(higher, p_full + r_full, &whitening.lower);
-    let precomputed = &whitening.derivatives;
-    let eta_hat = &base.whitened.z;
-    let sensitivity = &base.whitened.sensitivity;
-    // Issue #199: `free_positions[c]` maps an *output* theta position `c < free_len` (this
-    // closure's own, already-reduced fixed/residual block — matching `base`'s own theta_dim
-    // exactly, since `base` was itself assembled by `joint_blocks_from`) back to its raw
-    // position in `higher`'s full-space `[fixed_full; residual_full; eta]` tensor, wherever a
-    // fixed/residual output index is used to index into `higher.d3`/`higher.d4` directly. Once
-    // `c >= free_len` (`is_omega`), no such mapping is needed: the Omega block's own output
-    // position `c - free_len` already matches `precomputed.d1_omega_inv`/`d2_omega_inv`'s own
-    // (already-reduced) indexing.
-    let free_positions = free_theta_prefix_positions(model);
-    let free_len = free_positions.len();
-    let q = eta_hat.len();
-    let m = precomputed.m;
-    let theta_dim = free_len + m;
-    let eta_pos = |k: usize| p_full + r_full + k;
-    let h_lower = &base.whitened.h_lower;
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
     let exact_logdet_hessian = policy.logdet_hessian == LogDetHessianModel::Exact;
-    let is_omega = |c: usize| c >= free_len;
+    // Issue #278: the random effects are eliminated in the basis `eta = B(c) w` that moves with
+    // Omega's chart (`moving_basis`). `higher` becomes the joint derivative of the observation
+    // term over `[fixed; residual; c; w]`, in which an Omega coordinate is read like a fixed or
+    // residual one and the prior, `0.5 w'w`, has no parameter. The mode, its sensitivity and the
+    // conditional Hessian's factor and inverse are `base`'s, in that basis; the theta-indexed
+    // results are the same numbers in any, and the mode and its sensitivity are returned in the
+    // eta basis.
+    let basis = precomputed.moving_basis()?;
+    let eta_hat = &base.whitened.z;
+    let higher = &basis.compose(
+        higher,
+        theta_count,
+        eta_hat,
+        if exact_logdet_hessian {
+            GradingPolicy::Hessian
+        } else {
+            GradingPolicy::Gradient
+        },
+        None,
+    )?;
+    let layout = JetLayout::moving_basis(model, basis.coordinates());
+    let sensitivity = &base.whitened.sensitivity;
+    // Issue #199: `free_positions[c]` maps an *output* theta position `c` (this closure's own,
+    // already-reduced coordinate — matching `base`'s own theta_dim exactly) back to its position
+    // in `higher`: the free fixed and residual coordinates at their full-space positions, then
+    // every Omega coordinate.
+    let free_positions = &layout.positions;
+    let q = eta_hat.len();
+    let theta_dim = free_positions.len();
+    let eta_pos = |k: usize| layout.latent_offset + k;
+    let h_lower = &base.whitened.h_lower;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
     let mut d_h_dtheta: Vec<Vec<Vec<f64>>> = Vec::with_capacity(theta_dim);
@@ -2072,12 +2226,7 @@ fn laplace_closure_without_omega_reads(
         let mut matrix = vec![vec![0.0; q]; q];
         for k in 0..q {
             for l in 0..=k {
-                let direct = if !is_omega(c) {
-                    higher.d3[[eta_pos(k), eta_pos(l), free_positions[c]]]
-                } else {
-                    let co = c - free_len;
-                    precomputed.d1_omega_inv[co][k][l]
-                };
+                let direct = higher.d3[[eta_pos(k), eta_pos(l), free_positions[c]]];
                 let chain: f64 = (0..q)
                     .map(|mm| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * sensitivity[mm][c])
                     .sum();
@@ -2109,7 +2258,7 @@ fn laplace_closure_without_omega_reads(
 
     let mut total_hessian = base.hessian.clone();
     if exact_logdet_hessian {
-        let second = mode_second_order(model, higher, precomputed, eta_hat, sensitivity, h_lower)?;
+        let second = mode_second_order(&layout, None, higher, eta_hat, sensitivity, h_lower)?;
 
         // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
         // rather than solving 2 * theta_dim^2 times inside the nested loop.
@@ -2186,21 +2335,76 @@ pub(crate) struct ModeSecondOrder {
 
 #[allow(clippy::needless_range_loop)]
 pub(crate) fn mode_second_order(
-    model: &ExecutableModelPlan,
+    layout: &JetLayout,
+    omega: Option<&OmegaPrecomputedDerivatives>,
     higher: &HigherOrderDual,
-    precomputed: &OmegaPrecomputedDerivatives,
     eta_hat: &[f64],
     sensitivity: &[Vec<f64>],
     h_lower: &[Vec<f64>],
 ) -> Result<ModeSecondOrder> {
-    let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
-    let free_positions = free_theta_prefix_positions(model);
+    // `layout.positions` are the coordinates `higher` carries. `omega`, when given, is the
+    // derivative set of the Omega coordinates after them, differentiated through the prior in
+    // the basis `higher`'s latent slots are in (the adaptive Gauss-Hermite closure, issue #280);
+    // without it every coordinate is `higher`'s own (the Laplace closure, issue #278).
+    let free_positions = &layout.positions;
     let free_len = free_positions.len();
     let q = eta_hat.len();
-    let theta_dim = free_len + precomputed.m;
-    let eta_pos = |k: usize| p_full + r_full + k;
+    let theta_dim = free_len + omega.map_or(0, |omega| omega.m);
+    let eta_pos = |k: usize| layout.latent_offset + k;
     let is_omega = |c: usize| c >= free_len;
+    let d1_omega_inv =
+        |co: usize, k: usize, l: usize| omega.map_or(0.0, |omega| omega.d1_omega_inv[co][k][l]);
+    let d2_omega_inv = |co_a: usize, co_b: usize, k: usize, l: usize| {
+        omega.map_or(0.0, |omega| omega.d2_omega_inv[co_a][co_b][k][l])
+    };
+    // The slots of `higher` the loops below read once for every pair of coordinates, read from
+    // the packed tensors once: its all-latent blocks, and its blocks with one of its own
+    // coordinates. The values and the order they are summed in are unchanged.
+    let latent3: Vec<f64> = (0..q * q * q)
+        .map(|at| higher.d3[[eta_pos(at / (q * q)), eta_pos(at / q % q), eta_pos(at % q)]])
+        .collect();
+    let latent3 = |k: usize, m: usize, n: usize| latent3[(k * q + m) * q + n];
+    let own3: Vec<f64> = (0..free_len * q * q)
+        .map(|at| {
+            higher.d3[[
+                eta_pos(at / q % q),
+                eta_pos(at % q),
+                free_positions[at / (q * q)],
+            ]]
+        })
+        .collect();
+    let own3 = |c: usize, k: usize, n: usize| own3[(c * q + k) * q + n];
+    let fourth = higher.max_order >= 4;
+    let latent4: Vec<f64> = if fourth {
+        (0..q * q * q * q)
+            .map(|at| {
+                higher.d4[[
+                    eta_pos(at / (q * q * q)),
+                    eta_pos(at / (q * q) % q),
+                    eta_pos(at / q % q),
+                    eta_pos(at % q),
+                ]]
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let latent4 = |k: usize, l: usize, m: usize, n: usize| latent4[((k * q + l) * q + m) * q + n];
+    let own4: Vec<f64> = if fourth {
+        (0..free_len * q * q * q)
+            .map(|at| {
+                higher.d4[[
+                    eta_pos(at / (q * q) % q),
+                    eta_pos(at / q % q),
+                    free_positions[at / (q * q * q)],
+                    eta_pos(at % q),
+                ]]
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let own4 = |c: usize, k: usize, l: usize, n: usize| own4[((c * q + k) * q + l) * q + n];
 
     // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
     // identity once more (see `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`'s
@@ -2218,7 +2422,7 @@ pub(crate) fn mode_second_order(
                     let co_b = b - free_len;
                     let mut value = 0.0;
                     for l in 0..q {
-                        value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
+                        value += d2_omega_inv(co_a, co_b, k, l) * eta_hat[l];
                     }
                     value
                 } else {
@@ -2228,10 +2432,10 @@ pub(crate) fn mode_second_order(
                 let t2: f64 = (0..q)
                     .map(|nn| {
                         let raw = if !is_omega(a) {
-                            higher.d3[[eta_pos(k), eta_pos(nn), free_positions[a]]]
+                            own3(a, k, nn)
                         } else {
                             let co_a = a - free_len;
-                            precomputed.d1_omega_inv[co_a][k][nn]
+                            d1_omega_inv(co_a, k, nn)
                         };
                         raw * sensitivity[nn][b]
                     })
@@ -2240,10 +2444,10 @@ pub(crate) fn mode_second_order(
                 let t3: f64 = (0..q)
                     .map(|mm| {
                         let raw = if !is_omega(b) {
-                            higher.d3[[eta_pos(k), eta_pos(mm), free_positions[b]]]
+                            own3(b, k, mm)
                         } else {
                             let co_b = b - free_len;
-                            precomputed.d1_omega_inv[co_b][k][mm]
+                            d1_omega_inv(co_b, k, mm)
                         };
                         raw * sensitivity[mm][a]
                     })
@@ -2251,11 +2455,7 @@ pub(crate) fn mode_second_order(
                 // T4: 3-eta term (always data-only: the eta-prior's 3rd eta-derivative is zero).
                 let t4: f64 = (0..q)
                     .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
-                    .map(|(mm, nn)| {
-                        higher.d3[[eta_pos(k), eta_pos(mm), eta_pos(nn)]]
-                            * sensitivity[mm][a]
-                            * sensitivity[nn][b]
-                    })
+                    .map(|(mm, nn)| latent3(k, mm, nn) * sensitivity[mm][a] * sensitivity[nn][b])
                     .sum();
                 rhs[k] = t1 + t2 + t3 + t4;
             }
@@ -2281,26 +2481,20 @@ pub(crate) fn mode_second_order(
                     } else if is_omega(a) && is_omega(b) {
                         let co_a = a - free_len;
                         let co_b = b - free_len;
-                        precomputed.d2_omega_inv[co_a][co_b][k][l]
+                        d2_omega_inv(co_a, co_b, k, l)
                     } else {
                         0.0
                     };
                     let term2: f64 = if !is_omega(a) {
                         (0..q)
-                            .map(|nn| {
-                                higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], eta_pos(nn)]]
-                                    * sensitivity[nn][b]
-                            })
+                            .map(|nn| own4(a, k, l, nn) * sensitivity[nn][b])
                             .sum()
                     } else {
                         0.0
                     };
                     let term3: f64 = if !is_omega(b) {
                         (0..q)
-                            .map(|mm| {
-                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), free_positions[b]]]
-                                    * sensitivity[mm][a]
-                            })
+                            .map(|mm| own4(b, k, l, mm) * sensitivity[mm][a])
                             .sum()
                     } else {
                         0.0
@@ -2308,15 +2502,11 @@ pub(crate) fn mode_second_order(
                     let term4: f64 = (0..q)
                         .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
                         .map(|(mm, nn)| {
-                            higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), eta_pos(nn)]]
-                                * sensitivity[mm][a]
-                                * sensitivity[nn][b]
+                            latent4(k, l, mm, nn) * sensitivity[mm][a] * sensitivity[nn][b]
                         })
                         .sum();
                     let term5: f64 = (0..q)
-                        .map(|mm| {
-                            higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * d2_eta_hat[a][b][mm]
-                        })
+                        .map(|mm| latent3(k, l, mm) * d2_eta_hat[a][b][mm])
                         .sum();
                     d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
                 }
@@ -3255,13 +3445,14 @@ mod tests {
                     &precomputed,
                 )
                 .unwrap();
-                let base = subject_implicit_function_theorem_closure_with_precomputed(
-                    &model,
-                    subject,
-                    &exact,
-                    &precomputed,
-                )
-                .unwrap();
+                // The conditional closure the Laplace one builds on, in the basis that moves with
+                // Omega's chart (issue #278): the profiled `f + 0.5 w'w`. The public conditional
+                // closure eliminates in the plan's factor, and the two profiles agree only to the
+                // mode's own tolerance (their second-order blocks differ by terms that carry the
+                // latent gradient, zero at an exact mode).
+                let base =
+                    conditional_closure_in(&model, subject, &exact, &precomputed, None, true)
+                        .unwrap();
                 // The two jets have different widths, so the adaptive stepper's shared error norm picks different
                 // steps and the gradients agree to the solver tolerance (rtol 1e-8), not bit for bit.
                 for (a, b) in full.gradient.iter().zip(&excluded.gradient) {
@@ -3293,12 +3484,18 @@ mod tests {
     }
 
     /// Issue #256: inside a verified-mode scope the closure and the Omega and residual metrics take the converged modes as
-    /// given. For a mode the trial evaluation converged, that must not change a single bit of what they return; and the
-    /// scope must really be consulted (a deliberately shifted mode changes the result), or the equality proves nothing.
+    /// given. For a mode the trial evaluation converged, that must not change what they return; and the scope must
+    /// really be consulted (a deliberately shifted mode changes the result), or the equality proves nothing.
     /// (The solves it saves are counted by `rtr_stage_solves_bench`; telemetry is process-wide, so a parallel test run
     /// cannot count them here.)
+    ///
+    /// The metrics are the same bit for bit. The closure is the same to rounding, and no longer to the bit
+    /// (issue #278): a verified mode comes with the coordinates its search left it in, in the basis where Omega is the
+    /// identity, while the search the scope saves starts again from the latent vector and whitens it, which is the
+    /// same point to an ulp of the latent vector and not of each whitened coordinate. That difference is the reason
+    /// the coordinates are carried (`SubjectEvaluation::eta_whitened`).
     #[test]
-    fn verified_modes_change_no_bit_of_the_closure_or_the_metrics_and_are_really_consulted() {
+    fn verified_modes_change_nothing_in_the_closure_or_the_metrics_and_are_really_consulted() {
         use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
         for (model, population) in [generic_ode_fixture(), generic_ode_correlated_etas_fixture()] {
             let policy = converged_policy();
@@ -3310,7 +3507,7 @@ mod tests {
                 "the fixture's modes must be converged for this comparison"
             );
             cache.record_from_population(&evaluation);
-            let run = |cache: &SubjectModeCache| -> Vec<Vec<u64>> {
+            let run = |cache: &SubjectModeCache| -> Vec<Vec<f64>> {
                 let (gradient, hessian, _, _) =
                     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
                         &model,
@@ -3335,25 +3532,38 @@ mod tests {
                     Some(cache),
                 )
                 .unwrap();
-                let bits = |m: &[Vec<f64>]| -> Vec<u64> {
-                    m.iter().flatten().map(|v| v.to_bits()).collect()
-                };
+                let flat = |m: &[Vec<f64>]| -> Vec<f64> { m.iter().flatten().copied().collect() };
                 vec![
-                    bits(std::slice::from_ref(&gradient.gradient.values)),
-                    bits(&hessian.information.values),
-                    bits(&omega.values),
-                    bits(&residual.values),
+                    flat(std::slice::from_ref(&gradient.gradient.values)),
+                    flat(&hessian.information.values),
+                    flat(&omega.values),
+                    flat(&residual.values),
                 ]
             };
             let without = run(&cache);
             cache.set_verified_modes(&evaluation);
             let with = run(&cache);
             cache.clear_verified_modes();
-            for (name, (a, b)) in ["gradient", "Hessian", "Omega metric", "residual metric"]
-                .iter()
-                .zip(without.iter().zip(&with))
+            for (index, (name, (a, b))) in
+                ["gradient", "Hessian", "Omega metric", "residual metric"]
+                    .iter()
+                    .zip(without.iter().zip(&with))
+                    .enumerate()
             {
-                assert_eq!(a, b, "{name} bits changed");
+                if index >= 2 {
+                    let bits = |values: &[f64]| -> Vec<u64> {
+                        values.iter().map(|v| v.to_bits()).collect()
+                    };
+                    assert_eq!(bits(a), bits(b), "{name} bits changed");
+                    continue;
+                }
+                let scale = a.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+                for (x, y) in a.iter().zip(b) {
+                    assert!(
+                        (x - y).abs() <= 1e-11 * scale,
+                        "{name} changed: {x} against {y} (scale {scale})"
+                    );
+                }
             }
             // Consulted: a mode shifted away from the converged one must change the result.
             let mut shifted = evaluation.clone();

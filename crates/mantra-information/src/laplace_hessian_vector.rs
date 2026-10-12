@@ -26,29 +26,28 @@
 //! `u = Dη̂[w] = -H^-1 * (Qηθ · w)` (issue #129 research question 2's own quantity, recovered
 //! here as a byproduct rather than a separate call).
 //!
-//! The per-subject objective splits as `Q = D(η, θ_f, θ_r) + P(η, Ω)`, with the eta prior
-//! `P = 0.5 ηᵀΩ⁻¹η + 0.5 log det Ω` the only place Omega enters. The data term never depends on
-//! Omega and the prior never depends on fixed/residual parameters, so every mixed
-//! fixed/residual–Omega *partial* derivative is exactly zero; the blocks couple only through `u`.
-//! Every data-term second-order-and-above quantity is exactly a slot of
-//! [`mantra_engine::conditional_nll_joint_hessian_vector_jet`]'s widened jet, whose trailing
-//! direction column `t` carries `(w_f, w_r)` — the residual part is seeded there exactly like the
-//! fixed part, so residual directions and rows need no new engine primitive — retained under
-//! `GradingPolicy::HessianVector` (at most one *theta*-typed index; `t` is eta-typed). Every Omega
-//! quantity is closed form (`OmegaPrecomputedDerivatives`' `d(Ω⁻¹)/dω` and `d²(Ω⁻¹)/dω dω`, and the
-//! eta prior's own log-Cholesky-chart Hessian `P_ωω`). Concretely:
-//! - `D_w[H][k][l] = jet.d3[[η_k,η_l,t]] + Σ_m u_m * jet.d3[[η_k,η_l,η_m]] + Σ_e w_ω,e * dΩ⁻¹_e[k][l]`
-//!   (shared across every row).
-//! - `D_w[φ_a]` (needed for `D_w[λ]`): `jet.d4[[η_k,η_l,η_a,t]] + Σ_m u_m * jet.d4[[η_k,η_l,η_a,η_m]]`
-//!   (the prior has no third eta derivative, so no Omega term).
-//! - Rows `c` in `[fixed; residual]`:
-//!   `D_w[Q_c] = jet.d2[c][t] + Σ_m u_m * jet.d2[c][η_m]`,
+//! The random effects are eliminated in the basis `η = B(ω) w` that moves with Omega's chart
+//! (issue #278, `moving_basis`): the per-subject objective is `Q = D(B(ω) w, θ_f, θ_r) + 0.5 w'w`,
+//! Omega enters through the point the data term is evaluated at, and the prior has no parameter.
+//! Every second-order-and-above quantity is then a slot of one joint derivative over
+//! `[θ_f; θ_r; ω; w; t]`: [`mantra_engine::conditional_nll_joint_hessian_vector_jet`]'s widened
+//! jet, whose trailing direction column `t` carries `(w_f, w_r)` — the residual part is seeded
+//! there exactly like the fixed part — retained under `GradingPolicy::HessianVector` (at most one
+//! *theta*-typed index; `t` is eta-typed), composed with the basis (`MovingBasis::compose`), which
+//! adds the Omega coordinates as rows and the Omega part `w_ω` of the direction to `t`. With `H`
+//! the latent block `I + Bᵀ A B` and `η` below the latent coordinates, for every row `c` in
+//! `[fixed; residual; Omega]` alike:
+//! - `D_w[H][k][l] = jet.d3[[η_k,η_l,t]] + Σ_m u_m * jet.d3[[η_k,η_l,η_m]]` (shared across rows).
+//! - `D_w[φ_a]` (needed for `D_w[λ]`): `jet.d4[[η_k,η_l,η_a,t]] + Σ_m u_m * jet.d4[[η_k,η_l,η_a,η_m]]`.
+//! - `D_w[Q_c] = jet.d2[c][t] + Σ_m u_m * jet.d2[c][η_m]`,
 //!   `D_w[Hθ_c][k][l] = jet.d4[[η_k,η_l,c,t]] + Σ_m u_m * jet.d4[[η_k,η_l,c,η_m]]`,
 //!   `D_w[Qηc][k] = jet.d3[[η_k,c,t]] + Σ_m u_m * jet.d3[[η_k,c,η_m]]`.
-//! - Rows `j` in Omega (`Hθ_j = dΩ⁻¹_j`, `Qηj = dΩ⁻¹_j η̂`):
-//!   `D_w[Q_j] = Σ_e w_ω,e * P_ωω[j][e] + u · Qηj`,
-//!   `D_w[Hθ_j] = Σ_e w_ω,e * d²Ω⁻¹_je`,
-//!   `D_w[Qηj] = dΩ⁻¹_j u + Σ_e w_ω,e * d²Ω⁻¹_je η̂`.
+//!
+//! Until issue #278 the Omega rows and the Omega part of the direction were closed forms of the
+//! prior at fixed `η` (`d(Ω⁻¹)/dω`, `d²(Ω⁻¹)/dω dω` and the prior's chart Hessian `P_ωω`). Those
+//! grow as the inverse square of a collapsing pivot of Omega's factor and cancel against the
+//! implicit correction through `u`, which lost the product from a pivot of `1e-8`
+//! (`validation/omega_conditioning`).
 //! - `D log det(H)[w] = tr(H^-1 * D_w[H])` (issue #129 research question 4, extended to every
 //!   joint direction by issue #153) is a free byproduct: it is exactly `trace(&y)` where
 //!   `y = H^-1 * D_w[H]` is already assembled above for the adjoint correction terms, exposed via
@@ -57,7 +56,7 @@
 //! **Cost.** One augmented jet solve per `apply()`/`apply_joint()` call, at the *same*
 //! ODE-augmentation width (`p + q + 1`, dense at second order)
 //! `conditional_nll_joint_third_order_derivatives`'s own base assembly already pays — the
-//! residual and Omega extensions add no ODE work at all, only `O((p + r) q³ + m² q²)` dense
+//! residual and Omega extensions add no ODE work at all, only `O((p + r + m) q³ + m² q²)` dense
 //! algebra per call. This primitive does **not** achieve the O(1)-in-`p` cost issue #129
 //! research question 2's `(q+1)`-wide trick achieves for a first-order cross term, because a
 //! Hessian-vector product's *output* is itself `p`-indexed (one entry per fixed effect), which a
@@ -73,8 +72,7 @@ use std::sync::Arc;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_hessian_vector_jet, conditional_nll_joint_third_order_derivatives,
-    eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject_seeded,
-    solve_cholesky, SubjectModeCache,
+    evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
 };
 use mantra_exec::reduce::Accumulator;
 use mantra_model::{
@@ -82,6 +80,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, ReductionOrder, Result, SubjectId};
 
+use crate::moving_basis::MovingBasis;
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{MatrixFreeOperator, OmegaPrecomputedDerivatives};
@@ -126,16 +125,16 @@ pub struct SubjectLaplaceHessianVectorOperator {
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     p: usize,
     r: usize,
-    q: usize,
-    /// Omega log-Cholesky coordinate count, `q(q+1)/2`.
+    /// Omega log-Cholesky coordinate count.
     m: usize,
     eta_hat: Vec<f64>,
-    /// Issue #280: every eta-indexed quantity below is in the basis `eta = L z` where `Omega` is
-    /// the identity (`whitened_eta`): `z` is the mode there, and `lower_and_direction` is `L`
-    /// with one more unit pivot for the jet's direction column, which each `apply` contracts the
-    /// jet's eta slots with.
-    z: Vec<f64>,
-    lower_and_direction: Vec<Vec<f64>>,
+    /// Issue #278: every latent-indexed quantity below is in the basis `eta = B(c) w` that moves
+    /// with Omega's chart (`moving_basis`): `w` is the mode there, `latent` its dimension, and
+    /// each `apply` composes the engine's jet with `basis`, the Omega part of its direction
+    /// going into the jet's own direction column.
+    w: Vec<f64>,
+    latent: usize,
+    basis: Arc<MovingBasis>,
     h_lower: Vec<Vec<f64>>,
     h_inverse: Vec<Vec<f64>>,
     lambda: Vec<f64>,
@@ -143,17 +142,8 @@ pub struct SubjectLaplaceHessianVectorOperator {
     q_eta_theta: Vec<Vec<f64>>,
     /// `X_c = H^-1 * Hθ_c` for every joint coordinate `c`, precomputed once (direction-independent).
     x_theta: Vec<Vec<Vec<f64>>>,
-    /// `X'_a = H^-1 * Hη_a` for `a` in `0..q`, precomputed once.
+    /// `X'_a = H^-1 * Hη_a` for each latent coordinate `a`, precomputed once.
     x_eta: Vec<Vec<Vec<f64>>>,
-    /// `d(Ω⁻¹)/dω_e`, `m` symmetric `q x q` matrices. Subject-independent (shared with every other
-    /// subject's operator via `Arc` — see [`OmegaPrecomputedDerivatives::d1_omega_inv`]).
-    d1_omega_inv: Arc<Vec<Vec<Vec<f64>>>>,
-    /// `d²(Ω⁻¹)/dω_j dω_e`, `m x m` symmetric `q x q` matrices. Subject-independent, `Arc`-shared
-    /// like [`Self::d1_omega_inv`].
-    d2_omega_inv: Arc<Vec<Vec<Vec<Vec<f64>>>>>,
-    /// `P_ωω[j][e] = ∂²P/∂ω_j∂ω_e` at `eta_hat`: the eta prior's own `m x m` Hessian in the
-    /// log-Cholesky chart (identical to the dense closure's Omega-Omega partial block).
-    omega_prior_hessian: Vec<Vec<f64>>,
     /// `evaluate_subject_seeded`'s own convergence flag for `eta_hat`'s conditional-mode search
     /// (issue #154). Every quantity this operator's `apply*` methods return is built from
     /// `eta_hat` under the envelope/implicit-function-theorem assumption; check
@@ -247,11 +237,11 @@ impl SubjectLaplaceHessianVectorOperator {
         let r = model.residual_parameter_ids().len();
         let seed = cache.and_then(|c| c.seed_for(&subject.subject));
         let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+        let z_hat = evaluation.eta_whitened;
         let eta_hat = evaluation.eta;
         let converged = evaluation.converged;
         let q = eta_hat.len();
         let m = precomputed.m;
-        let eta_pos = |k: usize| p + r + k;
 
         let higher = shared_third_order_jet(jets, &subject.subject, &eta_hat, p + r + q, || {
             conditional_nll_joint_third_order_derivatives(
@@ -263,119 +253,63 @@ impl SubjectLaplaceHessianVectorOperator {
             )
         })?;
 
-        // Issue #280: from here on the eta index is in the basis where `Omega` is the identity.
-        // The jet may be the adjoint gradient's own, so it is whitened in a copy.
+        // Issue #278: from here on the random effects are in the basis `eta = B(c) w` that moves
+        // with Omega's chart (`moving_basis`), and `higher` is the observation term's joint
+        // derivative over `[fixed; residual; c; w]`: an Omega coordinate is a row of it like a
+        // fixed or residual one. The jet may be the adjoint gradient's own; the composition is a
+        // copy.
         let whitening = precomputed.whitening()?;
-        let higher = crate::whitened_eta::whiten_jet(&higher, p + r, &whitening.lower);
-        let precomputed = &whitening.derivatives;
-        let z = crate::whitened_eta::whiten_vector(&whitening.lower, &eta_hat)?;
-        let mut lower_and_direction = vec![vec![0.0; q + 1]; q + 1];
-        for (i, row) in whitening.lower.iter().enumerate() {
-            lower_and_direction[i][..q].copy_from_slice(row);
-        }
-        lower_and_direction[q][q] = 1.0;
+        let basis = precomputed.moving_basis()?;
+        let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
+        let w = basis.latent_mode(&z)?;
+        let higher = basis.compose(&higher, p + r, &w, GradingPolicy::Gradient, None)?;
+        let latent = w.len();
+        let rows = p + r + m;
+        let eta_pos = |k: usize| rows + k;
 
-        // The eta-prior's Hessian contribution to the eta-eta block is exactly `Omega^-1`
-        // (constant in eta) — the same fact `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`
-        // uses to assemble its own `h`; here, the identity.
-        let omega_inverse = &precomputed.omega_inverse;
-        let h: Vec<Vec<f64>> = (0..q)
+        // The prior's Hessian contribution to the latent block is the identity.
+        let h: Vec<Vec<f64>> = (0..latent)
             .map(|k| {
-                (0..q)
-                    .map(|l| higher.d2[eta_pos(k)][eta_pos(l)] + omega_inverse[k][l])
+                (0..latent)
+                    .map(|l| higher.d2[eta_pos(k)][eta_pos(l)] + if k == l { 1.0 } else { 0.0 })
                     .collect()
             })
             .collect();
         let mut eta_hessian_damping = 0.0_f64;
         let h_lower = cholesky_with_damping_floor(&h, &mut eta_hessian_damping)?;
-        let mut h_inverse = vec![vec![0.0; q]; q];
-        for a in 0..q {
-            let mut basis = vec![0.0; q];
-            basis[a] = 1.0;
-            let column = solve_cholesky(&h_lower, &basis)?;
+        let mut h_inverse = vec![vec![0.0; latent]; latent];
+        for a in 0..latent {
+            let mut unit = vec![0.0; latent];
+            unit[a] = 1.0;
+            let column = solve_cholesky(&h_lower, &unit)?;
             for (row, value) in column.into_iter().enumerate() {
                 h_inverse[row][a] = value;
             }
         }
 
-        // phi_a = 0.5 * tr(H^-1 * Hη_a), Hη_a[k][l] = higher.d3[[eta_k, eta_l, eta_a]].
-        let h_eta: Vec<Vec<Vec<f64>>> = (0..q)
-            .map(|a| {
-                (0..q)
-                    .map(|k| {
-                        (0..q)
-                            .map(|l| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(a)]])
-                            .collect()
-                    })
-                    .collect()
-            })
+        // `H` differentiated with respect to the coordinate at `position` of `higher`.
+        let h_along = |position: usize| -> Vec<Vec<f64>> {
+            (0..latent)
+                .map(|k| {
+                    (0..latent)
+                        .map(|l| higher.d3[[eta_pos(k), eta_pos(l), position]])
+                        .collect()
+                })
+                .collect()
+        };
+        // phi_a = 0.5 * tr(H^-1 * Hη_a).
+        let x_eta: Vec<Vec<Vec<f64>>> = (0..latent)
+            .map(|a| matmul(&h_inverse, &h_along(eta_pos(a))))
             .collect();
-        let x_eta: Vec<Vec<Vec<f64>>> = h_eta.iter().map(|ha| matmul(&h_inverse, ha)).collect();
         let phi: Vec<f64> = x_eta.iter().map(|xa| 0.5 * trace(xa)).collect();
         let lambda = solve_cholesky(&h_lower, &phi)?;
 
-        // Data-term rows: Hθ_c[k][l] = higher.d3[[eta_k, eta_l, c]], Qηc[k] = higher.d2[c][eta_k]
-        // for c in 0..p+r. Omega rows: Hθ_j = dΩ⁻¹_j (constant in eta and in every data-term
-        // coordinate), Qηj = ∂(Ω⁻¹η)/∂ω_j chained through the log-Cholesky chart exactly as
-        // `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached` chains it.
-        let mut x_theta: Vec<Vec<Vec<f64>>> = (0..p + r)
-            .map(|c| {
-                let hc: Vec<Vec<f64>> = (0..q)
-                    .map(|k| {
-                        (0..q)
-                            .map(|l| higher.d3[[eta_pos(k), eta_pos(l), c]])
-                            .collect()
-                    })
-                    .collect();
-                matmul(&h_inverse, &hc)
-            })
-            .collect();
-        x_theta.extend(
-            precomputed
-                .d1_omega_inv
-                .iter()
-                .map(|d1| matmul(&h_inverse, d1)),
-        );
-
-        let mut q_eta_theta: Vec<Vec<f64>> = (0..p + r)
-            .map(|c| (0..q).map(|k| higher.d2[c][eta_pos(k)]).collect())
-            .collect();
-        let (omega_gradient, omega_eta_cross) =
-            eta_prior_omega_natural_derivatives(&z, &precomputed.omega)?;
-        let omega_hessian = eta_prior_omega_natural_hessian(&z, &precomputed.omega)?;
-        let omega_jacobian = &precomputed.omega_jacobian;
-        let omega_second = &precomputed.omega_second;
-        let omega_rows = precomputed.omega_rows;
-        for c in 0..m {
-            q_eta_theta.push(
-                (0..q)
-                    .map(|k| {
-                        (0..omega_rows)
-                            .map(|row| omega_eta_cross[row][k] * omega_jacobian[row][c])
-                            .sum()
-                    })
-                    .collect(),
-            );
-        }
-        // Same expression as the dense closure's Omega-Omega partial block
-        // (`subject_implicit_function_theorem_closure_with_precomputed_cached`).
-        let omega_prior_hessian: Vec<Vec<f64>> = (0..m)
-            .map(|c| {
-                (0..m)
-                    .map(|e| {
-                        let mut value = 0.0;
-                        for row_a in 0..omega_rows {
-                            for row_b in 0..omega_rows {
-                                value += omega_hessian[row_a][row_b]
-                                    * omega_jacobian[row_a][c]
-                                    * omega_jacobian[row_b][e];
-                            }
-                            value += omega_gradient[row_a] * omega_second[row_a][c][e];
-                        }
-                        value
-                    })
-                    .collect()
-            })
+        // Every joint coordinate `c`, fixed, residual and Omega alike:
+        // `Hθ_c = higher.d3[[w_k, w_l, c]]` and `Qηc[k] = higher.d2[c][w_k]`.
+        let x_theta: Vec<Vec<Vec<f64>>> =
+            (0..rows).map(|c| matmul(&h_inverse, &h_along(c))).collect();
+        let q_eta_theta: Vec<Vec<f64>> = (0..rows)
+            .map(|c| (0..latent).map(|k| higher.d2[c][eta_pos(k)]).collect())
             .collect();
 
         Ok(Self {
@@ -397,20 +331,17 @@ impl SubjectLaplaceHessianVectorOperator {
             generic_ode_solver: policy.generic_ode_solver,
             p,
             r,
-            q,
             m,
             eta_hat,
-            z,
-            lower_and_direction,
+            w,
+            latent,
+            basis: basis.clone(),
             h_lower,
             h_inverse,
             lambda,
             q_eta_theta,
             x_theta,
             x_eta,
-            d1_omega_inv: precomputed.d1_omega_inv.clone(),
-            d2_omega_inv: precomputed.d2_omega_inv.clone(),
-            omega_prior_hessian,
             converged,
             eta_hessian_damping,
         })
@@ -492,22 +423,23 @@ impl SubjectLaplaceHessianVectorOperator {
         w: &[f64],
         rows: usize,
     ) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
-        let q = self.q;
+        let q = self.latent;
         let n_data = self.p + self.r;
-        let eta_pos = |k: usize| n_data + k;
-        let t = n_data + q;
-        let w_omega = &w[n_data..];
+        let joint = n_data + self.m;
+        let eta_pos = |k: usize| joint + k;
+        let t = joint + q;
 
-        // u = Dη̂[w] = -H^-1 * (Qηθ . w)
+        // u = Dη̂[w] = -H^-1 * (Qηθ . w), the mode's own tangent in the latent coordinates.
         let cross: Vec<f64> = (0..q)
             .map(|k| (0..w.len()).map(|c| self.q_eta_theta[c][k] * w[c]).sum())
             .collect();
         let u_raw = solve_cholesky(&self.h_lower, &cross)?;
         let u: Vec<f64> = u_raw.iter().map(|value| -value).collect();
 
-        // The engine's jet is over `[theta; eta; direction]`; its eta slots go to the whitened
-        // basis the rest of this operator is in (issue #280).
-        let jet = crate::whitened_eta::whiten_jet(
+        // The engine's jet is over `[theta; eta; direction]`, its direction column carrying the
+        // fixed and residual part of `w`. Composed with the moving basis (issue #278) it is over
+        // `[theta; c; w; direction]`, and the direction column carries the Omega part as well.
+        let jet = self.basis.compose(
             &conditional_nll_joint_hessian_vector_jet(
                 &self.model,
                 &self.subject,
@@ -516,10 +448,12 @@ impl SubjectLaplaceHessianVectorOperator {
                 self.generic_ode_solver,
             )?,
             n_data,
-            &self.lower_and_direction,
-        );
+            &self.w,
+            GradingPolicy::HessianVector,
+            Some(&w[n_data..]),
+        )?;
 
-        // D_w[H][k][l] = jet.d3[[k,l,t]] + sum_m u_m * jet.d3[[k,l,eta_m]] + sum_e w_ω,e dΩ⁻¹_e[k][l]
+        // D_w[H][k][l] = jet.d3[[k,l,t]] + sum_m u_m * jet.d3[[k,l,w_m]]
         let dv_h: Vec<Vec<f64>> = (0..q)
             .map(|k| {
                 (0..q)
@@ -528,22 +462,26 @@ impl SubjectLaplaceHessianVectorOperator {
                         for m in 0..q {
                             value += u[m] * jet.d3[[eta_pos(k), eta_pos(l), eta_pos(m)]];
                         }
-                        for (e, &we) in w_omega.iter().enumerate() {
-                            if we != 0.0 {
-                                value += we * self.d1_omega_inv[e][k][l];
-                            }
-                        }
                         value
                     })
                     .collect()
             })
             .collect();
 
-        // D_w[phi_a] for a in 0..q, then D_w[lambda] = -(H^-1 D_w[H]) * lambda + H^-1 D_w[phi]
+        // D_w[phi_a] for each latent a, then D_w[lambda] = -(H^-1 D_w[H]) * lambda + H^-1 D_w[phi]
         let y = matmul(&self.h_inverse, &dv_h);
         // Issue #129 research question 4: D log det(H)[w] = tr(H^-1 * D_w[H]) = tr(y), a free
-        // byproduct of the same jet evaluation `y` above already pays for.
-        let log_determinant_directional_trace = trace(&y);
+        // byproduct of the same jet evaluation `y` above already pays for. `y` is of the latent
+        // block `I + B^T A B`, whose log-determinant is that of the eta block `A + Omega^-1` plus
+        // `ln|Omega|`: the reported trace is the eta block's, as it has always been.
+        let log_determinant_directional_trace = trace(&y)
+            - self
+                .basis
+                .log_determinant_gradient()
+                .iter()
+                .zip(&w[n_data..])
+                .map(|(gradient, tangent)| gradient * tangent)
+                .sum::<f64>();
         let mut dv_phi = vec![0.0; q];
         for a in 0..q {
             let dv_h_eta_a: Vec<Vec<f64>> = (0..q)
@@ -571,8 +509,8 @@ impl SubjectLaplaceHessianVectorOperator {
         let dv_lambda: Vec<f64> = (0..q).map(|k| -y_lambda[k] + h_inv_dv_phi[k]).collect();
 
         let mut output = vec![0.0; rows];
-        // Data-term (fixed + residual) rows.
-        for c in 0..rows.min(n_data) {
+        // Every row is a coordinate of the composed jet: fixed, residual and Omega alike.
+        for c in 0..rows {
             let dqc_dv = {
                 let mut value = jet.d2[c][t];
                 for m in 0..q {
@@ -610,37 +548,6 @@ impl SubjectLaplaceHessianVectorOperator {
                 .sum::<f64>()
                 - (0..q).map(|k| self.lambda[k] * w_c[k]).sum::<f64>();
             output[c] = dqc_dv + term_b + term_c;
-        }
-        // Omega rows (issue #153): every piece closed form; no jet slot is read.
-        for row in n_data..rows {
-            let j = row - n_data;
-            let q_eta_j = &self.q_eta_theta[row];
-            let mut dq_j: f64 = (0..q).map(|k| u[k] * q_eta_j[k]).sum();
-            let mut dv_h_theta_j = zero_matrix(q);
-            let mut w_j: Vec<f64> = (0..q)
-                .map(|k| (0..q).map(|l| self.d1_omega_inv[j][k][l] * u[l]).sum())
-                .collect();
-            for (e, &we) in w_omega.iter().enumerate() {
-                if we == 0.0 {
-                    continue;
-                }
-                dq_j += we * self.omega_prior_hessian[j][e];
-                let d2 = &self.d2_omega_inv[j][e];
-                for k in 0..q {
-                    let mut d2_eta = 0.0;
-                    for l in 0..q {
-                        dv_h_theta_j[k][l] += we * d2[k][l];
-                        d2_eta += d2[k][l] * self.z[l];
-                    }
-                    w_j[k] += we * d2_eta;
-                }
-            }
-            let term_b = 0.5
-                * (-trace_product(&y, &self.x_theta[row])
-                    + trace_product(&self.h_inverse, &dv_h_theta_j));
-            let term_c = -(0..q).map(|k| dv_lambda[k] * q_eta_j[k]).sum::<f64>()
-                - (0..q).map(|k| self.lambda[k] * w_j[k]).sum::<f64>();
-            output[row] = dq_j + term_b + term_c;
         }
         Ok(SubjectLaplaceHessianVectorProductWithLogdetTrace {
             hvp: output,

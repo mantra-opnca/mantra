@@ -47,8 +47,8 @@ observation term is not convex a damping the size of `Omega^-1`'s entries. That 
 conditional-mode search and the Laplace log-determinant read at its mode (single-level, the
 occasion-aware treatments, group, group-occasion, group-chain;
 `crates/mantra-engine/src/prior_whitening.rs`), the closures' elimination of the latent vector
-(`mantra-information`'s `whitened_eta.rs` for the single-level dense, adjoint, matrix-free and
-per-class closures, `latent_elimination.rs` for the occasion and group ones), the AGQ grid and its
+(`mantra-information`'s `whitened_eta.rs` for the conditional-objective closure and the AGQ one,
+`latent_elimination.rs` for the occasion and group ones), the AGQ grid and its
 closure, the conditional-Hessian audit, and the joint-simultaneous optimizer, whose joint blocks
 are assembled and whose step is solved there under either control (its Levenberg-Marquardt
 damping is `lambda L^T L`, which is `lambda I` on eta). It is a change of basis, not of meaning: a search stops on, and reports, the
@@ -64,7 +64,26 @@ Newton step of a mode search that the objective can neither confirm nor refuse (
 and observed change both within `1e-12 * max(1, |objective|)`, `mantra_engine::step_is_undecidable`)
 is taken as a noise step, never backtracked to nothing; a damped or radius-shortened step never is. Still
 in the eta basis: a factor of `H` a caller supplies itself
-(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`). A metric block is replaced by the empirical scores only where they inform a
+(`conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`). The single-level
+Laplace closures (dense, adjoint, matrix-free, per-class; issue #278) eliminate in the basis that
+moves with Omega's chart instead, `eta = B(c) w` with `B(c) B(c)^T = Omega(c)` at every `c`
+(`mantra-information`'s `moving_basis.rs`): the prior is `0.5 w'w` with no parameter, Omega enters
+through the point the observation term is evaluated at, and an Omega coordinate is one more
+coordinate of that term's joint derivative (`MovingBasis::compose`, the chain rule through
+`(c, w) -> B(c) w`; a `same` replica is rows of `B` in columns of its own). Held at `L`, the
+prior's second derivative in the strict-lower coordinate of a collapsing row is `z_j^2/pivot^2`
+and the implicit correction cancels all but an order-one remainder: the Hessian was lost from a
+pivot of `1e-8`. The closures that still hold the factor (AGQ, occasion, group, the
+conditional-objective closure, the joint-simultaneous blocks) have right gradients to a pivot of
+`1e-12` and second-order blocks to between `1e-5` and `1e-7`; `validation/omega_conditioning` is
+the table. A closure takes a mode in the coordinates its search left it in
+(`SubjectEvaluation::eta_whitened`), never as `L^-1 eta`, which returns a coordinate of order the
+pivot to `eps |eta| / pivot`. A covariance is carried by its factor (issue #278): the grammar may
+declare a block by `covariance_cholesky`, the plan holds one factor per prior block
+(`mantra-model`'s `prior_factors.rs`), a chart move hands its factor to the plan
+(`mantra_manifolds::CovarianceChart`), and a fitter refuses a trial at or below
+`FitConfig::covariance_pivot_floor` (default `1e-14` of the variance, `--covariance-pivot-floor`,
+`0` for none) by name; `validation/positive_definiteness/README.md` is the evidence. A metric block is replaced by the empirical scores only where they inform a
 coordinate the expected information does not (issue #272), and an Omega coordinate neither informs
 takes the random-effect information `(N/2) tr(S S)`, not the ridge; `validation/omega_conditioning/`
 and `validation/population_mixture/README.md` are the evidence. Whether a matrix is positive definite

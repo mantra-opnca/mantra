@@ -30,6 +30,22 @@ pub(crate) fn whiten_vector(lower: &[Vec<f64>], vector: &[f64]) -> Result<Vec<f6
 }
 
 /// `L z`: a vector of the whitened basis in the eta one.
+/// The mode `eta` in the basis where Omega is the identity: the coordinates the search left it
+/// in where its evaluation carried them (`SubjectEvaluation::eta_whitened`, issue #278), and
+/// `L^-1 eta` otherwise. A latent vector cannot hold them along a direction whose pivot is small
+/// (`L^-1 eta` returns such a coordinate to `eps |eta| / p`), so the second is the fallback for a
+/// mode that arrives as a latent vector alone.
+pub(crate) fn whitened_mode(
+    lower: &[Vec<f64>],
+    eta: &[f64],
+    from_search: Option<&[f64]>,
+) -> Result<Vec<f64>> {
+    match from_search {
+        Some(z) if z.len() == eta.len() => Ok(z.to_vec()),
+        _ => whiten_vector(lower, eta),
+    }
+}
+
 pub(crate) fn unwhiten_vector(lower: &[Vec<f64>], vector: &[f64]) -> Vec<f64> {
     (0..lower.len())
         .map(|i| (0..=i).map(|j| lower[i][j] * vector[j]).sum())

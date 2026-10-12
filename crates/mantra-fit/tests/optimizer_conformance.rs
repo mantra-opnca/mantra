@@ -146,12 +146,18 @@ fn every_optimizer_is_bitwise_identical_across_thread_counts() {
 /// one at every thread count is what is held. (The fixture alone with a radius of 1000 used to
 /// fail in `simple-01` and `simple-02`; since the mode search runs in the basis where the eta
 /// prior is the identity, issue #280, no radius makes a subject of it fail at all.)
+///
+/// The fit declares no covariance pivot floor (issue #278). At this radius the first trial's Omega
+/// has a smallest Cholesky pivot of `1.2e-15` of its variance, past the default floor, and with it
+/// the fit refuses the point by name before any subject is evaluated: what is under test here is
+/// the report of a point that was evaluated and failed.
 #[test]
 fn a_rejected_trial_names_the_same_subject_at_every_thread_count() {
     let (plan, population) = simple_with_twins();
     let config = FitConfig {
         max_iterations: 8,
         initial_step: 120.0,
+        covariance_pivot_floor: Some(0.0),
         ..FitConfig::default()
     };
     let at = |threads| {

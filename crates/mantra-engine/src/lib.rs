@@ -393,6 +393,19 @@ pub struct SubjectEvaluation {
     /// behind `laplace_nll`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quadrature: Option<agq::SubjectQuadrature>,
+    /// `eta` in the basis where Omega is the identity, `z` with `eta = L z`, as the search left
+    /// it (issue #278). Not part of the report: it is for the consumers that differentiate at the
+    /// mode, which work in that basis. They used to recover it as `L^-1 eta`, and a latent vector
+    /// cannot hold it: along a direction whose pivot `p` is small the mode is `z = O(p)`, its
+    /// latent image is rounding next to the other components of `eta`, and `L^-1 eta` returns it
+    /// to `eps |eta| / p`, which the prior's derivatives then divide by `p` again (the Omega
+    /// gradient of the Laplace closure was off by `1.6e-3` at a pivot of `1e-8` and by `4e5` at
+    /// `1e-12`, on a gradient of order 500). `None` where the search did not run over every eta
+    /// in that basis (held-zero effects, `ShrinkToPriorMean`, a mixture's marginal summary) and
+    /// after a round trip through the wire.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub eta_whitened: Option<Vec<f64>>,
 }
 
 /// A subject's evaluation under a `population_mixture` (issue #175): every declared class's own
@@ -8434,6 +8447,7 @@ fn evaluate_subject_detailed_inner(
 
     Ok(SubjectEvaluation {
         quadrature: None,
+        eta_whitened: (!shrinks && z.len() == eta.len()).then(|| z.clone()),
         subject: subject.subject.clone(),
         eta,
         conditional_nll,
@@ -8633,6 +8647,9 @@ pub(crate) fn combine_mixture_classes(
     // The MAP class's grid byproducts describe that class's marginal, not the mixture's: they stay
     // on the class evaluations and the subject-level field is left empty.
     outer.quadrature = None;
+    // The summary's `eta` is the MAP class's, whitened by that class's Omega, not the plan's: the
+    // class evaluations keep their own.
+    outer.eta_whitened = None;
     outer.mixture = Some(SubjectMixtureEvaluation {
         map_class: map.class.clone(),
         classes: mixture_classes,
@@ -8691,6 +8708,9 @@ pub struct SubjectModeCache {
     /// Issue #256: conditional modes the caller vouches are converged *for the model every call in the current scope
     /// uses* (see [`Self::set_verified_modes`]); empty outside such a scope.
     verified: std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    /// The verified modes in the basis where Omega is the identity
+    /// (`SubjectEvaluation::eta_whitened`), for the subjects whose evaluation carries one.
+    verified_whitened: std::collections::BTreeMap<SubjectId, Vec<f64>>,
     scoped_memo: ScopedMemo,
 }
 
@@ -8750,6 +8770,10 @@ impl SubjectModeCache {
             {
                 self.verified
                     .insert(subject_eval.subject.clone(), subject_eval.eta.clone());
+                if let Some(z) = &subject_eval.eta_whitened {
+                    self.verified_whitened
+                        .insert(subject_eval.subject.clone(), z.clone());
+                }
             }
         }
     }
@@ -8757,6 +8781,7 @@ impl SubjectModeCache {
     /// Ends the verified-mode scope and drops everything computed inside it.
     pub fn clear_verified_modes(&mut self) {
         self.verified.clear();
+        self.verified_whitened.clear();
         self.scoped_memo
             .0
             .lock()
@@ -8767,6 +8792,12 @@ impl SubjectModeCache {
     /// The subject's mode if a verified-mode scope is open and covers it.
     pub fn verified_mode(&self, subject: &SubjectId) -> Option<&[f64]> {
         self.verified.get(subject).map(Vec::as_slice)
+    }
+
+    /// That mode in the basis where Omega is the identity, where its evaluation carried one
+    /// (`SubjectEvaluation::eta_whitened`, issue #278).
+    pub fn verified_mode_whitened(&self, subject: &SubjectId) -> Option<&[f64]> {
+        self.verified_whitened.get(subject).map(Vec::as_slice)
     }
 
     /// `compute()`'s value for `subject`, computed once per verified-mode scope and shared afterwards; outside a scope (or for a

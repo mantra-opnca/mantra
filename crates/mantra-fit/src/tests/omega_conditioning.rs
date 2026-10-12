@@ -19,33 +19,36 @@ const BACKENDS: [LaplaceGradientBackend; 2] = [
     LaplaceGradientBackend::ImplicitAdjoint,
 ];
 
-/// The second Cholesky pivot of Omega for the Laplace closure's checks, from an ordinary one down
-/// to `1e-7`, a smallest eigenvalue of about `1e-14`.
+/// The second Cholesky pivot of Omega, from an ordinary one down to `1e-12`, a smallest
+/// eigenvalue of about `1e-24`.
 ///
-/// The fixture is built from Omega's factor (issue #278). As a matrix the factor recovered from
-/// `L L^T` has lost that pivot from `1e-7` on (`eps` over its share of its diagonal entry,
-/// `validation/positive_definiteness`), the points of a finite difference in the log-pivot were
-/// then not the points asked for, and the sweep stopped at `1e-6`.
-///
-/// It stops at `1e-7` now for a reason of the closure's own. Below it the analytic gradient in
-/// the off-diagonal coordinate of the collapsing row departs from a finite difference that is
-/// stable in its step (the same error at steps from `1e-4` down to a tenth of the pivot): by
-/// `8e-5` at `1e-7`, `1.6e-3` at `1e-8`, `1.7` at `1e-9` and `4e5` at `1e-12` on a gradient of
-/// order 500, roughly `1e-19 / pivot^2`. `1e-7` is the pivot at which this Omega meets a fit's
-/// default `covariance_pivot_floor`, so a fitter does not go there unless asked.
-/// `validation/omega_conditioning` tabulates the rows beyond.
+/// The sweep stopped at `1e-6` until issue #278, for three reasons that all went with it. The
+/// fixture was built from Omega as a matrix, and the factor recovered from `L L^T` has lost that
+/// pivot from `1e-7` on (`eps` over its share of its diagonal entry,
+/// `validation/positive_definiteness`): it is built from the factor now. Once it was, the
+/// closure's gradient turned out wrong below `1e-7` in the coordinates of the collapsing row (by
+/// `1.6e-3` at `1e-8`, `1.7` at `1e-9` and `4e5` at `1e-12`, against a finite difference that
+/// does not move with its step): the closures took each subject's mode as a latent vector and
+/// whitened it again, which returns the collapsing coordinate to `eps |eta| / pivot`, and the
+/// prior's derivatives divide by the pivot once more. They take the coordinates the search left
+/// the mode in (`SubjectEvaluation::eta_whitened`). And with the gradient right, the Hessian
+/// action was wrong from `1e-8` (by `1e-4` of its scale there, `6e-2` at `1e-9`, `8e4` at
+/// `1e-12`): with the factor held where it is, the prior's own curvature in the strict-lower
+/// coordinate of the collapsing row is of order `N / pivot^2` and the implicit-function
+/// correction takes all but an order-one remainder of it away. The single-level Laplace closures
+/// eliminate the random effects in the basis that moves with the chart instead
+/// (`mantra_information`'s `moving_basis`), where no term is of the order of an inverse pivot.
 fn pivots() -> impl Iterator<Item = f64> {
-    (1..=7).map(|exponent| 10f64.powi(-exponent))
+    (1..=12).map(|exponent| 10f64.powi(-exponent))
 }
 
-/// The same for the adaptive Gauss-Hermite gradient. With the default grid factor it holds
-/// three decades further, to `1e-10`. With the transposed factor the sweep stays at `1e-6`:
-/// below it that objective is itself too rough to difference (the error of a central difference
-/// grows a hundredfold when its step shrinks from `1e-4` to `1e-6`: `3e-3` and `1.5` at a pivot
-/// of `1e-7`), so the check cannot tell the gradient from the oracle there.
+/// The same for the adaptive Gauss-Hermite gradient. With the transposed grid factor the sweep
+/// stays at `1e-6`: below it that objective is itself too rough to difference (the error of a
+/// central difference grows a hundredfold when its step shrinks from `1e-4` to `1e-6`: `3e-3`
+/// and `1.5` at a pivot of `1e-7`), so the check cannot tell the gradient from the oracle there.
 fn quadrature_pivots(factor: mantra_model::GridFactor) -> impl Iterator<Item = f64> {
     let last = match factor {
-        mantra_model::GridFactor::LowerCholeskyOfInverse => 10,
+        mantra_model::GridFactor::LowerCholeskyOfInverse => 12,
         mantra_model::GridFactor::InverseTransposeCholesky => 6,
     };
     (1..=last).map(|exponent| 10f64.powi(-exponent))
