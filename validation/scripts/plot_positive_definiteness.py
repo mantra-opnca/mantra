@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Figure and README for validation/positive_definiteness (issue #278).
 
-Reads reports/positive_definiteness.json (the `positive_definiteness_evidence` example) and, where
-present, reports/stage1_account.json (the results the relative pivot test moved, recorded when it
-landed; history, not regenerated), enforces the gate below, and regenerates
-assets/positive-definiteness.{png,svg} and README.md. Exit status is non-zero when the gate fails.
+Reads reports/positive_definiteness.json (the `positive_definiteness_evidence` example),
+reports/unit_scaling.json (the `unit_scaling_evidence` example: fits and a diagnostic under exact
+changes of units) and, where present, reports/stage1_account.json and reports/stage2_account.json
+(what the first two stages moved, recorded when they landed) and reports/unit_scaling_baseline.json
+(the unit-scaling study at the commit before the third stage); those three are history, not
+regenerated. Enforces the gates below and regenerates assets/positive-definiteness.{png,svg},
+assets/unit-scaling.{png,svg} and README.md. Exit status is non-zero when a gate fails.
 """
 import json
 import sys
@@ -25,6 +28,10 @@ account_path = OUT / "reports" / "stage1_account.json"
 account = json.loads(account_path.read_text()) if account_path.exists() else None
 factor_account_path = OUT / "reports" / "stage2_account.json"
 factor_account = json.loads(factor_account_path.read_text()) if factor_account_path.exists() else None
+
+units = json.loads((OUT / "reports" / "unit_scaling.json").read_text())
+units_before_path = OUT / "reports" / "unit_scaling_baseline.json"
+units_before = json.loads(units_before_path.read_text()) if units_before_path.exists() else None
 
 FLOOR = report["relative_pivot_floor"]
 EPS = 2.220446049250313e-16
@@ -158,6 +165,177 @@ singular = damping["singular_at_1e12"]
 if singular["production"]["attempts"] != 2 or not singular["production"]["factored"]:
     problems.append("damping: the singular matrix at 1e12 did not factor at its first damped attempt")
 
+# A fit under an exact change of units (the third stage of the issue). Declared before the run.
+# The optimizers that step in a metric, and whose constants are therefore comparable across units:
+METRIC_OPTIMIZERS = ["rtr", "rbfgs", "natural-gradient", "fisher"]
+# The two the request names: the default and its quasi-Newton sibling give the same fit.
+GATED_OPTIMIZERS = ["rtr", "rbfgs"]
+OPTIMIZER_NAMES = {"rtr": "Rtr (default)", "rbfgs": "Rbfgs", "natural-gradient": "NaturalGradient",
+                   "fisher": "Fisher", "bfgs": "Bfgs", "lbfgs": "Lbfgs"}
+# A real-domain coefficient written in units from 2^-30 to 2^30 is the same model to the bit: the
+# same iterations and an objective within this of the one at unit scale.
+REAL_UNITS_OBJECTIVE = 1e-9
+# Random effects written in smaller units, down to 2^-30, likewise, to the rounding of the mode
+# searches (whose tolerance is in the effects' own units).
+ETA_UNITS_OBJECTIVE = 1e-6
+# In larger units the engine's conventions bound the range (see the README): to 2^10 the fit
+# converges and its objective is within this.
+ETA_UNITS_LARGE_EXPONENT = 10
+ETA_UNITS_LARGE_OBJECTIVE = 1e-4
+# The study must show the defect: before the change the default optimizer was off by at least
+# this, or unconverged, somewhere in each sweep.
+UNITS_CONTROL_OBJECTIVE = 1.0
+# An occasion-level variance the data inform is the same estimate in any units of its effect.
+COLLAPSE_OBJECTIVE = 1e-6
+OLD_COLLAPSE_LINE = "Pi has collapsed toward zero"
+
+
+def unit_rows(document, section, optimizer):
+    return sorted((row for row in document[section]["rows"] if row["optimizer"] == optimizer),
+                  key=lambda row: row["exponent_of_two"])
+
+
+def objective_shift(rows):
+    """Each row's objective minus the one at unit scale; None for a fit that failed."""
+    reference = next(row for row in rows if row["exponent_of_two"] == 0)
+    return [None if row.get("failure") else row["objective"] - reference["objective"] for row in rows]
+
+
+def same_fit(rows, bound, exponents):
+    """The rows at `exponents` that are not the fit at unit scale to within `bound`."""
+    reference = next(row for row in rows if row["exponent_of_two"] == 0)
+    off = []
+    for row in rows:
+        if row["exponent_of_two"] not in exponents:
+            continue
+        if row.get("failure"):
+            off.append(f"2^{row['exponent_of_two']} failed")
+        elif (row["converged"] != reference["converged"]
+              or abs(row["objective"] - reference["objective"]) > bound):
+            off.append(f"2^{row['exponent_of_two']} off by {row['objective'] - reference['objective']:.1e}")
+    return off
+
+
+unit_exponents = units["exponents_of_two"]
+for optimizer in GATED_OPTIMIZERS:
+    rows = unit_rows(units, "real_units", optimizer)
+    off = same_fit(rows, REAL_UNITS_OBJECTIVE, unit_exponents)
+    if len({row.get("iterations") for row in rows}) != 1:
+        off.append("the iteration count depends on the units")
+    if off:
+        problems.append(f"units of a real coefficient, {optimizer}: " + ", ".join(off))
+    rows = unit_rows(units, "eta_units", optimizer)
+    off = same_fit(rows, ETA_UNITS_OBJECTIVE, [e for e in unit_exponents if e <= 0])
+    if len({row.get("iterations") for row in rows if row["exponent_of_two"] <= 0}) != 1:
+        off.append("the iteration count depends on the units")
+    off += same_fit(rows, ETA_UNITS_LARGE_OBJECTIVE,
+                    [e for e in unit_exponents if 0 < e <= ETA_UNITS_LARGE_EXPONENT])
+    if off:
+        problems.append(f"units of the random effects, {optimizer}: " + ", ".join(off))
+if units_before is not None:
+    for section in ("real_units", "eta_units"):
+        if not same_fit(unit_rows(units_before, section, "rtr"), UNITS_CONTROL_OBJECTIVE,
+                        unit_exponents if section == "real_units" else [e for e in unit_exponents if e <= 0]):
+            problems.append(f"{section}: the default optimizer did not depend on the units before the "
+                            f"change either, so the study shows nothing")
+
+collapse = units["collapse_report"]
+collapse_cohorts = []
+for row in collapse["rows"]:
+    if row["cohort"] not in collapse_cohorts:
+        collapse_cohorts.append(row["cohort"])
+INFORMED, UNINFORMED = collapse_cohorts
+
+
+def collapse_rows(document, cohort):
+    return sorted((row for row in document["collapse_report"]["rows"] if row["cohort"] == cohort),
+                  key=lambda row: row["exponent_of_two"])
+
+
+for cohort, expected in ((INFORMED, False), (UNINFORMED, True)):
+    rows = collapse_rows(units, cohort)
+    reference = next(row for row in rows if row["exponent_of_two"] == 0)
+    for row in rows:
+        at = f"collapse report, {cohort}, 2^{row['exponent_of_two']}"
+        if row.get("failure"):
+            problems.append(f"{at}: the fit failed ({row['failure']})")
+            continue
+        if row["metric_reports_an_uninformed_pi_coordinate"] != expected:
+            problems.append(f"{at}: the metric " + ("does not report" if expected else "reports")
+                            + " an uninformed Pi coordinate")
+        if any("collapsed toward zero" in line for line in row["boundary_diagnostics"]):
+            problems.append(f"{at}: a diagnostic still reads a variance's own number")
+        if abs(row["objective"] - reference["objective"]) > COLLAPSE_OBJECTIVE:
+            problems.append(f"{at}: the objective is off by {row['objective'] - reference['objective']:.1e}")
+if not any(row["absolute_threshold_control_says_collapsed"] for row in collapse_rows(units, INFORMED)):
+    problems.append("collapse report: the absolute threshold never calls an informed variance collapsed, "
+                    "so the control shows nothing")
+
+# Figure: a fit under a change of units.
+fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.8))
+EXACT = 1e-17
+
+
+def plot_shift(ax, section, title, xlabel):
+    for optimizer, color in zip(GATED_OPTIMIZERS, (ds.TEAL, ds.ORANGE)):
+        for document, style, when in ((units_before, "--", "before"), (units, "-", "now")):
+            if document is None:
+                continue
+            rows = unit_rows(document, section, optimizer)
+            shifts = objective_shift(rows)
+            xs = [row["exponent_of_two"] for row, shift in zip(rows, shifts) if shift is not None]
+            ys = [max(abs(shift), EXACT) for shift in shifts if shift is not None]
+            ax.plot(xs, ys, linestyle=style, marker="o", color=color, alpha=0.55 if when == "before" else 1.0,
+                    label=f"{OPTIMIZER_NAMES[optimizer]}, {when}")
+            failed = [row["exponent_of_two"] for row, shift in zip(rows, shifts) if shift is None]
+            ax.scatter(failed, [30.0] * len(failed), marker="x", color=color, zorder=3,
+                       alpha=0.55 if when == "before" else 1.0)
+    ax.set_yscale("log")
+    ax.set_ylim(EXACT / 3, 300.0)
+    ax.axhline(EXACT, color=ds.TEXT_MUTED, linestyle=":", linewidth=1)
+    ax.text(unit_exponents[0], EXACT * 2.0, "the same to the bit", color=ds.TEXT_MUTED, fontsize=8)
+    ax.set_xticks(unit_exponents)
+    ax.set_xticklabels([f"2^{e}" for e in unit_exponents])
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("objective at the fit, difference from unit scale (nats)")
+    ax.set_title(title)
+    ax.grid(True, alpha=0.6)
+    ax.legend(fontsize=8, loc="center left")
+
+
+plot_shift(axes[0], "real_units", "A real coefficient in other units", "units of the coefficient")
+plot_shift(axes[1], "eta_units", "The random effects in other units (x: the fit fails)",
+           "units of the random effects")
+ax = axes[2]
+for cohort, color in ((INFORMED, ds.TEAL), (UNINFORMED, ds.PURPLE)):
+    rows = [row for row in collapse_rows(units, cohort) if not row.get("failure")]
+    ax.plot([row["exponent_of_two"] for row in rows], [max(row["pi_as_written"], 1e-210) for row in rows],
+            marker="o", color=color, label=cohort)
+    called = [row for row in rows if row["absolute_threshold_control_says_collapsed"]]
+    ax.scatter([row["exponent_of_two"] for row in called],
+               [max(row["pi_as_written"], 1e-210) for row in called],
+               s=150, facecolors="none", edgecolors=ds.PINK, linewidths=1.6, zorder=3,
+               label='"collapsed" by the number (before)' if cohort == INFORMED else None)
+    said = [row for row in rows if row["metric_reports_an_uninformed_pi_coordinate"]]
+    ax.scatter([row["exponent_of_two"] for row in said], [max(row["pi_as_written"], 1e-210) for row in said],
+               marker="s", s=28, color=ds.ORANGE, zorder=4,
+               label="uninformed by the metric (now)" if cohort == UNINFORMED else None)
+ax.axhline(collapse["absolute_threshold_control"], color=ds.PINK, linestyle="--", linewidth=1)
+ax.set_yscale("log")
+ax.set_xticks(collapse["exponents_of_two"])
+ax.set_xticklabels([f"2^{e}" for e in collapse["exponents_of_two"]])
+ax.set_xlabel("units of the occasion effect")
+ax.set_ylabel("fitted occasion-level variance, as written")
+ax.set_title("When is a variance collapsed?")
+ax.grid(True, alpha=0.6)
+ax.legend(fontsize=8, loc="center right")
+for ax in axes:
+    ax.set_axisbelow(True)
+fig.tight_layout()
+fig.savefig(OUT / "assets" / "unit-scaling.png", dpi=150)
+fig.savefig(OUT / "assets" / "unit-scaling.svg")
+plt.close(fig)
+
 # Figure.
 fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.8))
 colors = [ds.TEAL, ds.ORANGE, ds.PURPLE]
@@ -227,7 +405,8 @@ lines = []
 a = lines.append
 a("# Positive definiteness is a property of the matrix, not of its units (issue #278)\n")
 a("Generated by `just positive-definiteness` (part of `just validation`) from "
-  "`crates/mantra-engine/examples/positive_definiteness_evidence.rs` and "
+  "`crates/mantra-engine/examples/positive_definiteness_evidence.rs`, "
+  "`crates/mantra-fit/examples/unit_scaling_evidence.rs` and "
   "`validation/scripts/plot_positive_definiteness.py`. Do not edit by hand.\n")
 a("`mantra_model::cholesky` is under every fit: it factors Omega and Pi, conditional Hessians, "
   "information matrices and metrics. It decided positive definiteness with `pivot <= 1e-14`, an "
@@ -260,6 +439,16 @@ a(f"Declared before the run: production accepts the same number of rank-deficien
   f"pivot is within {RECOVERY_FACTOR:.0f} times `eps / fraction`; the damping of an indefinite matrix is "
   "the same fraction of it in every unit, and a singular matrix of scale `1e12` factors at its first "
   "damped attempt.\n")
+a(f"For a fit under a change of units, declared before the run: `Rtr` and `Rbfgs` give the same fit "
+  f"(the same convergence and iteration count, the objective within `{REAL_UNITS_OBJECTIVE:.0e}`) with a "
+  f"real-domain coefficient written in units from `2^{unit_exponents[0]}` to `2^{unit_exponents[-1]}`, "
+  f"and with the random effects written in units from `2^{unit_exponents[0]}` to one (within "
+  f"`{ETA_UNITS_OBJECTIVE:.0e}`); to `2^{ETA_UNITS_LARGE_EXPONENT}` the fit converges within "
+  f"`{ETA_UNITS_LARGE_OBJECTIVE:.0e}`; before the change the default optimizer was off by more than "
+  f"`{UNITS_CONTROL_OBJECTIVE:.0f}` nat or unconverged somewhere in each sweep (otherwise the study shows "
+  f"nothing); an occasion-level variance the data inform is never reported as uninformed and one they "
+  f"do not always is, in every unit, with the objective within `{COLLAPSE_OBJECTIVE:.0e}`, and no "
+  f"diagnostic reads a variance's own number.\n")
 a("**Result: " + ("passed." if not problems else "FAILED: " + "; ".join(problems)) + "**\n")
 a("## It is not a rank test\n")
 a(f"Sample covariances of `n` observations from `n` replicates: rank at most `n - 1` by construction, "
@@ -421,6 +610,144 @@ a("With the factor carried, the refusal that used to stop a fit following a vari
   "`FitConfig::covariance_pivot_floor` (default `1e-14` of the variance, `--covariance-pivot-floor`, "
   "`0` for none), by name, and counts the refusals in its boundary diagnostics. At the default the "
   "fits that used to meet the wall stop where they did.\n")
+a("## A fit does not depend on the units of its parameters\n")
+a("The pivot test was one absolute constant of several. The others sat in the fitters, each comparing "
+  "a number in the model's units with one:\n")
+a(md(["Where", "Before", "Now"], [
+    ["The metric ridge of every metric-based optimizer and of the reported uncertainty "
+     "(`add_relative_ridge`, the natural-gradient and Fisher directions)",
+     "`ridge * max(abs(a_ii), 1)`", "`ridge * max(abs(a_ii), 1 / s_i^2)`, `s_i` the coordinate's chart unit"],
+    ["The uninformed-coordinate rule of a metric block and the fixed-effect rank test",
+     "an entry at most `1e-10` of the block's largest, or of one",
+     "the same comparison on `s_i^2 a_ii`"],
+    ["The design optimizer's ridge (`rtr_core`, used by `mantra-design`)", "`ridge` added to the diagonal",
+     "`ridge` times the metric's largest diagonal entry"],
+    ["The damping of a joint estimating-equation step", "`1e-8 * max(scale, 1)`", "`1e-8 * scale`"],
+    ["The agreement ratio of a mode-search step", "formed where the predicted decrease exceeds `1e-14`",
+     "formed where it exceeds the objective's resolution at the step"],
+    ["\"Pi has collapsed toward zero\", \"residual-error scale has collapsed toward zero\"",
+     "the fitted number below `1e-6`",
+     "a coordinate the fit's metric finds uninformed, in chart units"],
+], text=True))
+a("")
+a("A chart unit is what one unit of a coordinate means. A logged quantity (a positive or bounded fixed "
+  "effect on its chart, a logged Cholesky diagonal, a log residual scale, a mixture logit) is in units "
+  "of one: its step is a ratio. A strict-lower coordinate of a log-Cholesky chart is in the units of "
+  "its row's effect, so its unit is that effect's prior standard deviation. A `real`-domain fixed "
+  "effect on the identity chart has no unit a fitter can know, so nothing absolute is compared with "
+  "it: its ridge is relative to its own entry, and a metric that carries exactly no information on it "
+  "is refused by name where the `1` used to lift it by `1e-6` "
+  "(`crates/mantra-fit/src/chart_units.rs`).\n")
+a("![The objective at the fit under a change of units, before and now, and when an occasion-level "
+  "variance is reported as collapsed](assets/unit-scaling.png)\n")
+a("Two exact symmetries of a model, each by a power of two, so the rescaled model is the same model to "
+  "the bit wherever its numbers enter the likelihood. Each is fitted from the same start by every "
+  f"population optimizer at default settings.\n")
+
+
+def fit_cell(row, reference):
+    if row.get("failure"):
+        return "fails"
+    shift = row["objective"] - reference["objective"]
+    return (f"{row['iterations']}" + ("" if row["converged"] else " (not converged)") + ", "
+            + ("0" if shift == 0.0 else f"{shift:+.0e}"))
+
+
+def unit_table(document, section):
+    header = ["Optimizer"] + [f"2^{e}" for e in unit_exponents]
+    rows = []
+    for optimizer in OPTIMIZER_NAMES:
+        fits = unit_rows(document, section, optimizer)
+        reference = next(row for row in fits if row["exponent_of_two"] == 0)
+        rows.append([OPTIMIZER_NAMES[optimizer]] + [fit_cell(row, reference) for row in fits])
+    return md(header, rows)
+
+
+before_commit = units_before["commit"][:8] if units_before is not None else None
+for section, title, what in (
+        ("real_units", "### A real-domain coefficient",
+         "Each cell: iterations, and the objective at the fit minus the one at unit scale (nats; `0` is "
+         "the same to the bit)."),
+        ("eta_units", "### The random effects",
+         "The same cells. Omega is declared by its factor, off the axes, so the strict-lower coordinates "
+         "carry the units.")):
+    a(title + "\n")
+    a(f"`{units[section]['model']}`, {units[section]['subjects']} subjects. {what}\n")
+    a("Now:\n")
+    a(unit_table(units, section))
+    a("")
+    if units_before is not None:
+        a(f"Before (`{before_commit}`, `reports/unit_scaling_baseline.json`; history, not regenerated):\n")
+        a(unit_table(units_before, section))
+        a("")
+    if section == "real_units":
+        a("The four optimizers that step in a metric give the same fit in every unit, iteration for "
+          "iteration. `Bfgs` and `Lbfgs` step in the chart's own coordinates with an identity start, so "
+          "their path depends on the units by construction; that is what a Euclidean quasi-Newton "
+          "method is, and it is shown here, not gated.\n")
+evaluations = units["eta_units"]["evaluation_at_the_start"]
+reference = next(row for row in evaluations if row["exponent_of_two"] == 0)
+a("The random effects' own units are not free in the same way, by decision (issue #280): a mode "
+  "search stops on the gradient with respect to the effects themselves, so `eta_tolerance` is in "
+  "their units, and its coordinates are the whitened ones rescaled only along a prior direction "
+  "looser than one. The fitters above no longer add anything to that. What remains is the "
+  "evaluation's, measured here on the same model at its start, with no fitter involved:\n")
+rows = []
+for row in evaluations:
+    if row.get("failure"):
+        rows.append([f"2^{row['exponent_of_two']}", "fails: " + row["failure"].split(" (hint")[0], "", ""])
+    else:
+        shift = row["objective"] - reference["objective"]
+        rows.append([f"2^{row['exponent_of_two']}", "0" if shift == 0.0 else f"{shift:+.1e}",
+                     row["modes_stopped_at_the_objective_s_resolution"], row["modes_not_converged"]])
+a(md(["Units of the random effects", "Objective minus the one at unit scale",
+      "Modes stopped at the objective's resolution", "Modes not converged"], rows))
+a("")
+a("In smaller units the objective is the same to the tolerance of the mode searches, down to where "
+  "`eta_tolerance` is below what the gradient resolves; there every search stops at the objective's "
+  "rounding, is reported as converged at its resolution, and the fit's diagnostics count it. In larger "
+  "units the same tolerance is looser in the effects' own terms and the objective drifts with it, then "
+  "modes stop converging and are counted, and then the evaluation fails by name. A model whose random "
+  "effects are of order one, which is every model in this repository, is in the middle of the table; "
+  "one that writes an effect in units thousands of times larger needs `eta_tolerance` set for it.\n")
+a("### When is a variance collapsed?\n")
+a(f"`{collapse['model']}`, {collapse['subjects']} subjects, two cohorts simulated from the same truth: "
+  f"one with occasion-to-occasion variability and one with none. A fit reported \"Pi has collapsed "
+  f"toward zero\" where the fitted variance's number was below "
+  f"`{collapse['absolute_threshold_control']:.0e}`. That is a statement about the units of the occasion "
+  "effect. What is collapsed is a variance the data do not inform, and the fit already has a rule for "
+  "that: a coordinate whose expected information is negligible beside the block's largest, in chart "
+  "units, which is what the single-level fitters report for Omega and the residual block. The occasion "
+  "fitter now applies it to Omega, Pi and Rho, gives such a coordinate the information its effects "
+  "would carry if observed (as the single-level Omega block has since issue #280), and reports it.\n")
+before_rows = {}
+if units_before is not None:
+    for row in units_before["collapse_report"]["rows"]:
+        before_rows[(row["cohort"], row["exponent_of_two"])] = row
+rows = []
+for cohort in collapse_cohorts:
+    for row in collapse_rows(units, cohort):
+        before = before_rows.get((cohort, row["exponent_of_two"]))
+        if before is None or before.get("failure"):
+            said_before = "n/a"
+        else:
+            said_before = ("collapsed" if any(OLD_COLLAPSE_LINE in line for line in before["boundary_diagnostics"])
+                           else "nothing")
+        rows.append([cohort, f"2^{row['exponent_of_two']}", sci(row["pi_as_written"], 2),
+                     sci(row["pi_in_original_units"], 2), f"{row['objective']:.6f}", row["iterations"],
+                     said_before,
+                     "uninformed" if row["metric_reports_an_uninformed_pi_coordinate"] else "nothing"])
+a(md(["Cohort", "Units of the occasion effect", "Fitted Pi as written", "In the original units", "Objective",
+      "Iterations", f"Reported before ({before_commit})", "Reported now"], rows))
+a("")
+a("The estimate, the objective and the path are the same in every unit, before and now; what the fit "
+  "said about it was not. At the smallest unit the mode searches do not reach `eta_tolerance` (the "
+  "convention above) and the fit says that instead. A variance that goes to zero is followed as far as "
+  "the trust region takes it, in either units, and is reported from its information. The model-only "
+  "diagnostics that remain are ratios (an eigenvalue ratio, a correlation, a `bounded` residual "
+  "parameter within `1e-6` of its declared width of an end). The Euclidean optimizers and the "
+  "identity-metric group fitters assemble no metric, so they have no rule in which a collapsed "
+  "variance can be stated without units, and no longer report one.\n")
 if factor_account is not None:
     a("## What carrying the factor moved\n")
     a(f"Recorded when the second stage landed (`reports/stage2_account.json`; history, not "
@@ -474,11 +801,26 @@ a("- `crates/mantra-model/src/lib.rs`: a covariance declared by its factor is ca
   "factor comes from the rows of the factor.")
 a("- `crates/mantra-fit/tests/population_mixture_rbfgs.rs`, "
   "`a_fit_that_follows_a_variance_to_zero_stops_at_its_declared_floor_and_says_so`.")
+a("- `crates/mantra-fit/tests/unit_scaling.rs`: `Rtr` and `Rbfgs` give the same fit, bit for bit, with "
+  "a real-domain coefficient in units of `2^-30` and `2^30`, and the same fit with the random effects "
+  "in units of `2^-10` and `2^-20`.")
+a("- `crates/mantra-fit/src/occasion_fit.rs`, "
+  "`a_collapsed_pi_is_what_the_data_do_not_inform_whatever_its_units` and "
+  "`an_uninformed_pi_coordinate_takes_its_effects_information`; `crates/mantra-fit/src/tests/`: the "
+  "model-only diagnostics flag the same things with a covariance and a residual scale in units from "
+  "`2^-60` to `2^60`, and the closed-form effect information of a factor is the Omega block's and is "
+  "unit-free in chart units. Each fails with the thresholds restored.")
+a("- `crates/mantra-fit/src/rtr_core.rs`, `the_search_does_not_depend_on_the_units_of_its_coordinates`; "
+  "`crates/mantra-engine/src/block_elimination.rs`, "
+  "`the_damped_estimating_equation_step_does_not_depend_on_the_jacobian_s_units`; "
+  "`crates/mantra-engine/src/lib.rs`, "
+  "`the_agreement_ratio_is_formed_where_the_objective_resolves_the_prediction`. Each fails with its "
+  "absolute constant restored.")
 a("- `adapters/pharmpy/tests/test_roundtrip.py`: a factor-declared block round-trips through the "
   "adapter as declared, is exported to PharmPy as the cells of its product with the rewrite named, and "
   "stops export where the cells cannot hold a pivot.")
 a("")
 (OUT / "README.md").write_text("\n".join(lines))
-print(f"wrote {OUT / 'README.md'} and assets/positive-definiteness.png")
+print(f"wrote {OUT / 'README.md'}, assets/positive-definiteness.png and assets/unit-scaling.png")
 if problems:
     sys.exit("positive definiteness gate FAILED: " + "; ".join(problems))

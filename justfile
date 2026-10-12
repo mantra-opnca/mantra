@@ -79,11 +79,16 @@ omega-conditioning:
 # Issue #278: what `mantra_model::cholesky` calls positive definite. Rank-deficient and full-rank sample
 # covariances in three units (the pivot tested against its own diagonal entry, beside the absolute `1e-14`
 # it replaced as a control), the verdict on a known pivot fraction by scale, the accuracy of a factor
-# recovered from `L L^T`, and the damping floor in the matrix's own unit; gate, figure and
-# validation/positive_definiteness/README.md. About 2 s; needs the release example (`just validation`
-# builds it).
+# recovered from `L L^T`, and the damping floor in the matrix's own unit; and fits under exact changes of
+# units (a real-domain coefficient and the random effects in units from 2^-30 to 2^30, every population
+# optimizer; when an occasion-level variance is reported as collapsed), beside the same study recorded at
+# the commit before the metric rules moved to chart units
+# (`validation/scripts/unit_scaling_baseline.sh`, history, not regenerated here); gates, figures and
+# validation/positive_definiteness/README.md. About 10 s; needs the release examples (`just validation`
+# builds them).
 positive-definiteness:
     ./target/release/examples/positive_definiteness_evidence
+    ./target/release/examples/unit_scaling_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_positive_definiteness.py .
 
 # Issue #252: the adaptive Gauss-Hermite objective's value ladder against a true-integral oracle, production against the independent
