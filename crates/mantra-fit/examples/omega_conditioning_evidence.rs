@@ -1,22 +1,26 @@
-//! Issue #280: the Laplace objective and its derivatives as a random-effect covariance goes
-//! singular along a direction that is not a coordinate axis.
+//! Issues #280 and #278: the Laplace objective and its derivatives as a random-effect covariance
+//! goes singular along a direction that is not a coordinate axis.
 //!
 //! **Derivatives of the single-level objective.** One fixture (`validation/basic`), its Omega
-//! replaced by `L L^T` with the last Cholesky pivot taken from `1e-1` down to `1e-6` (a smallest
-//! eigenvalue from about `1e-2` to `1e-12`). At each, for the dense closure and for the adjoint
-//! backend:
+//! declared by the factor `L` with the last Cholesky pivot taken from `1e-1` down to `1e-12` (a
+//! smallest eigenvalue from about `1e-2` to `1e-24`). At each, for the dense closure and for the
+//! adjoint backend:
 //!
 //! - the analytic gradient over `theta = [fixed_log; residual_log; omega_log_cholesky]` against a
 //!   central difference of the cold population objective (step `1e-4`);
 //! - the Hessian (the dense one, and the matrix-free operator applied to each axis) against a
 //!   central difference of the dense gradient (step `1e-3`);
-//! - the gradient of the three-node adaptive Gauss-Hermite objective against a central difference
-//!   of that objective.
+//! - the gradient and the observed Hessian of the three-node adaptive Gauss-Hermite objective
+//!   against central differences of that objective and of that gradient.
 //!
 //! **The value path of an occasion-aware plan.** `fixtures/one_compartment_oral_iov*`, the same
 //! sweep of Omega's last pivot with the last row of its factor off the axis, at a mode tolerance
 //! of `1e-9`: how many subjects' mode searches converge and in how many iterations, the objective,
 //! and the closure's gradient against a central difference of the objective.
+//!
+//! **A group-level plan.** `fixtures/one_compartment_iv_bolus_group_only` with a second
+//! subject-level effect on the volume, the same sweep of Omega's last pivot: the group closure's
+//! objective and its gradient against a central difference of it.
 //!
 //! **A fit whose random effects are variables of the step.** The two-class mixture of
 //! `validation/population_mixture` by `JointSimultaneous` and by the default `Rtr` from the same
@@ -33,12 +37,14 @@
 //!
 //! Writes the report to the path given as the first argument, or to
 //! `validation/omega_conditioning/reports/conditioning.json`. The second argument is the last
-//! decade of the pivot sweeps (`6` for `1e-6`, the default). A row that cannot be evaluated (a
-//! covariance the plan refuses, issue #278) is recorded with its failure, not a panic, so the
-//! baseline commit can be asked for rows it has no answer to. It reads only the public surface
-//! that existed before the fix, so `validation/scripts/omega_conditioning_baseline.sh` can build
-//! and run this same file at an earlier commit; `plot_omega_conditioning.py` sets the two beside
-//! each other.
+//! decade of the pivot sweeps (`12` for `1e-12`, the default). A row that cannot be evaluated is
+//! recorded with its failure, not a panic.
+//!
+//! A plan is given its covariance by the factor (issue #278), which the commits before that issue
+//! cannot do: `validation/scripts/omega_conditioning_baseline.sh` builds this example as it was
+//! at `033c5043`, which hands them the matrix `L L^T` and takes the same sweeps, and
+//! `plot_omega_conditioning.py` sets the two beside each other. Past a pivot of `1e-6` those
+//! commits refuse the matrix, and the row says so.
 
 #[path = "../tests/support/population_mixture.rs"]
 mod support;
@@ -55,7 +61,9 @@ use mantra_engine::occasion_population::{
 };
 use mantra_fit::OptimizerKind;
 use mantra_information::{
-    occasion_model_at_theta, occasion_theta_coordinates, population_agq_nll_gradient_cached,
+    group_model_at_theta, group_theta_coordinates, occasion_model_at_theta,
+    occasion_theta_coordinates, population_agq_nll_gradient_cached,
+    population_agq_nll_observed_hessian_cached, population_group_laplace_nll_closure,
     population_laplace_nll_implicit_adjoint_gradient,
     population_laplace_nll_implicit_function_theorem_closure,
     population_occasion_laplace_nll_closure, HessianVectorScope, OccasionClosureSettings,
@@ -84,17 +92,17 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The fixture with Omega `L L^T`, the last pivot of `L` being `pivot`.
+/// The step of the group closure's own log-determinant difference, the group fitters' default.
+const GROUP_LOGDET_STEP: f64 = 1e-4;
+
+/// The fixture with Omega declared by the factor `L`, whose last pivot is `pivot`.
 fn model_with_pivot(base: &ExecutableModelPlan, pivot: f64) -> ExecutableModelPlan {
-    let lower = [[0.23, 0.0, 0.0], [0.02, 0.17, 0.0], [0.03, 0.01, pivot]];
-    let omega: Vec<Vec<f64>> = (0..3)
-        .map(|i| {
-            (0..3)
-                .map(|j| (0..3).map(|k| lower[i][k] * lower[j][k]).sum())
-                .collect()
-        })
-        .collect();
-    base.with_omega(&omega).expect("Omega is positive definite")
+    base.with_omega_factor(&[
+        vec![0.23, 0.0, 0.0],
+        vec![0.02, 0.17, 0.0],
+        vec![0.03, 0.01, pivot],
+    ])
+    .expect("the factor is one")
 }
 
 /// `theta = [fixed_log; residual_log; omega_log_cholesky]` of a plan.
@@ -121,7 +129,7 @@ fn model_at(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         .unwrap()
         .with_free_residual_log_coordinates(&theta[p..p + r])
         .unwrap()
-        .with_omega(omega.matrix())
+        .with_free_omega_factor(omega.lower())
         .unwrap()
 }
 
@@ -221,12 +229,13 @@ fn row(base: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f64) -> 
         }
     }
 
-    // The adaptive Gauss-Hermite objective's gradient against a difference of that objective. A
-    // closure or an objective that cannot be evaluated is recorded as its message.
+    // The adaptive Gauss-Hermite objective's gradient against a difference of that objective,
+    // and its observed Hessian against a difference of that gradient. A closure or an objective
+    // that cannot be evaluated is recorded as its message.
     let approximation = MarginalApproximation::from_nodes(QUADRATURE_NODES).unwrap();
-    let quadrature = (|| -> Result<(f64, f64), String> {
-        let analytic = population_agq_nll_gradient_cached(
-            &model,
+    let quadrature_gradient = |at: &[f64]| -> Result<Vec<f64>, String> {
+        Ok(population_agq_nll_gradient_cached(
+            &model_at(&model, at),
             people,
             &dense_policy,
             QUADRATURE_NODES,
@@ -235,7 +244,37 @@ fn row(base: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f64) -> 
         .map_err(|error| error.to_string())?
         .gradient
         .gradient
+        .values)
+    };
+    let quadrature_hessian = (|| -> Result<(f64, f64), String> {
+        let analytic = population_agq_nll_observed_hessian_cached(
+            &model,
+            people,
+            &dense_policy,
+            QUADRATURE_NODES,
+            None,
+        )
+        .map_err(|error| error.to_string())?
+        .hessian
+        .ok_or_else(|| "no observed Hessian".to_string())?
+        .information
         .values;
+        let (mut error, mut scale) = (0.0_f64, 0.0_f64);
+        for j in 0..theta.len() {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[j] += HESSIAN_STEP;
+            minus[j] -= HESSIAN_STEP;
+            let (a, b) = (quadrature_gradient(&plus)?, quadrature_gradient(&minus)?);
+            for i in 0..theta.len() {
+                let finite = (a[i] - b[i]) / (2.0 * HESSIAN_STEP);
+                error = error.max((analytic[i][j] - finite).abs());
+                scale = scale.max(finite.abs());
+            }
+        }
+        Ok((error, scale))
+    })();
+    let quadrature = (|| -> Result<(f64, f64), String> {
+        let analytic = quadrature_gradient(&theta)?;
         let value = |at: &[f64]| -> Result<f64, String> {
             mantra_engine::agq::evaluate_population_with_approximation(
                 &model_at(&model, at),
@@ -270,6 +309,9 @@ fn row(base: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f64) -> 
         "quadrature_gradient_error": quadrature_error,
         "quadrature_gradient_scale": quadrature_scale,
         "quadrature_failure": quadrature_failure,
+        "quadrature_hessian_error": quadrature_hessian.as_ref().ok().map(|(error, _)| *error),
+        "quadrature_hessian_scale": quadrature_hessian.as_ref().ok().map(|(_, scale)| *scale),
+        "quadrature_hessian_failure": quadrature_hessian.as_ref().err(),
         "omega_smallest_eigenvalue": eigenvalues[0],
         "omega_condition_number": eigenvalues[eigenvalues.len() - 1] / eigenvalues[0],
         "gradient_scale": largest(finite_gradient.iter().copied()),
@@ -282,6 +324,29 @@ fn row(base: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f64) -> 
         "dense_hessian_error": dense_hessian_error,
         "operator_hessian_error": operator_hessian_error,
     })
+}
+
+/// The largest disagreement between a closure's conditional Hessian and a central difference of
+/// its conditional gradient, with the Hessian's largest entry; `None` where a point of the
+/// difference cannot be evaluated.
+fn conditional_hessian_error(
+    theta: &[f64],
+    conditional_at: impl Fn(&[f64]) -> Option<(Vec<f64>, Vec<Vec<f64>>)>,
+) -> Option<(f64, f64)> {
+    let (_, hessian) = conditional_at(theta)?;
+    let (mut error, mut scale) = (0.0_f64, 0.0_f64);
+    for j in 0..theta.len() {
+        let (mut plus, mut minus) = (theta.to_vec(), theta.to_vec());
+        plus[j] += HESSIAN_STEP;
+        minus[j] -= HESSIAN_STEP;
+        let ((a, _), (b, _)) = (conditional_at(&plus)?, conditional_at(&minus)?);
+        for i in 0..theta.len() {
+            let finite = (a[i] - b[i]) / (2.0 * HESSIAN_STEP);
+            error = error.max((hessian[i][j] - finite).abs());
+            scale = scale.max(finite.abs());
+        }
+    }
+    Some((error, scale))
 }
 
 /// The occasion-aware fixture at an Omega whose factor has the last pivot `pivot` and the last
@@ -365,6 +430,26 @@ fn occasion_row(model: &ExecutableModelPlan, people: &SegmentedPopulation, pivot
             (error, scale) = (Some(worst), Some(largest));
         }
     }
+    // The closure's conditional Hessian (the curvature its fitter's model is built from) against
+    // a central difference of its conditional gradient.
+    let conditional_at = |point: &[f64]| -> Option<(Vec<f64>, Vec<Vec<f64>>)> {
+        let closure = population_occasion_laplace_nll_closure(
+            &occasion_model_at_theta(model, point).unwrap(),
+            people,
+            &policy,
+            &closure_settings,
+            None,
+        )
+        .ok()?;
+        let mut gradient = vec![0.0; point.len()];
+        for subject in &closure.subjects {
+            for (total, value) in gradient.iter_mut().zip(&subject.conditional_gradient) {
+                *total += value;
+            }
+        }
+        Some((gradient, closure.conditional_hessian.information.values))
+    };
+    let conditional_hessian = conditional_hessian_error(&theta, conditional_at);
     json!({
         "pivot": pivot,
         "omega_smallest_eigenvalue": eigenvalues[0],
@@ -372,6 +457,97 @@ fn occasion_row(model: &ExecutableModelPlan, people: &SegmentedPopulation, pivot
         "converged_subjects": converged,
         "mode_iterations": iterations,
         "objective": evaluation.objective,
+        "gradient_error": error,
+        "gradient_scale": scale,
+        "conditional_hessian_error": conditional_hessian.map(|(error, _)| error),
+        "conditional_hessian_scale": conditional_hessian.map(|(_, scale)| scale),
+    })
+}
+
+/// The group-only fixture with a second subject-level effect, on the volume, so that Omega has a
+/// direction off its axes.
+fn group_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+    let mut package: Value = serde_json::from_slice(
+        &fs::read(root().join("fixtures/one_compartment_iv_bolus_group_only.model.json")).unwrap(),
+    )
+    .unwrap();
+    let model = &mut package["scientific_model"];
+    model["random_effects"][0]["effects"] = json!(["ETA_CL", "ETA_V"]);
+    model["random_effects"][0]["covariance"] = json!([[0.04, 0.0], [0.0, 0.04]]);
+    model["individual_parameters"][1]["expression"] = json!({"op": "multiply", "args": [
+        {"op": "fixed", "id": "V"},
+        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}},
+    ]});
+    let plan = load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let people = mantra_data::compile_event_document(
+        &mantra_data::load_event_document(
+            &fs::read(root().join("fixtures/one_compartment_iv_bolus_group_iov.events.json"))
+                .unwrap(),
+        )
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    (plan, people)
+}
+
+/// The group closure at an Omega whose factor has the last row `(0.03, pivot)`: its gradient
+/// against a central difference of its own objective.
+fn group_row(model: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f64) -> Value {
+    let policy = RuntimePolicy {
+        eta_tolerance: OCCASION_MODE_TOLERANCE,
+        eta_max_iterations: OCCASION_MODE_ITERATIONS,
+        ..RuntimePolicy::default()
+    };
+    let omega_end = model.fixed_parameter_ids.len()
+        + model.residual_parameter_ids().len()
+        + model.omega_coordinate_dimension();
+    let mut theta = group_theta_coordinates(model).unwrap();
+    theta[omega_end - 2] = 0.03;
+    theta[omega_end - 1] = pivot.ln();
+    let closure_at = |point: &[f64]| {
+        population_group_laplace_nll_closure(
+            &group_model_at_theta(model, point).unwrap(),
+            people,
+            &policy,
+            GROUP_LOGDET_STEP,
+            None,
+        )
+        .unwrap()
+    };
+    let closure = closure_at(&theta);
+    let (mut error, mut scale) = (0.0_f64, 0.0_f64);
+    for c in 0..theta.len() {
+        let (mut plus, mut minus) = (theta.clone(), theta.clone());
+        plus[c] += GRADIENT_STEP;
+        minus[c] -= GRADIENT_STEP;
+        let finite =
+            (closure_at(&plus).objective - closure_at(&minus).objective) / (2.0 * GRADIENT_STEP);
+        error = error.max((closure.gradient[c] - finite).abs());
+        scale = scale.max(finite.abs());
+    }
+    let conditional_hessian = conditional_hessian_error(&theta, |point| {
+        let closure = closure_at(point);
+        let mut gradient = vec![0.0; point.len()];
+        for group in &closure.group_closures {
+            for (total, value) in gradient.iter_mut().zip(&group.conditional_gradient) {
+                *total += value;
+            }
+        }
+        Some((gradient, closure.hessian))
+    });
+    json!({
+        "pivot": pivot,
+        "conditional_hessian_error": conditional_hessian.map(|(error, _)| error),
+        "conditional_hessian_scale": conditional_hessian.map(|(_, scale)| scale),
+        "groups": closure.group_closures.len(),
+        "converged_groups": closure.group_closures.iter().filter(|group| group.converged).count(),
+        "mode_iterations": closure.group_closures.iter().map(|group| group.iterations).sum::<usize>(),
+        "objective": closure.objective,
         "gradient_error": error,
         "gradient_scale": scale,
     })
@@ -502,7 +678,7 @@ fn main() {
         || root().join("validation/omega_conditioning/reports/conditioning.json"),
         PathBuf::from,
     );
-    let last_decade: i32 = std::env::args().nth(2).map_or(6, |text| {
+    let last_decade: i32 = std::env::args().nth(2).map_or(12, |text| {
         text.parse().expect("the last decade of the pivot sweeps")
     });
     let base = load_model_package(
@@ -550,6 +726,14 @@ fn main() {
         })
         .collect();
 
+    let (group_model, group_people) = group_fixture();
+    let group_rows: Vec<Value> = (1..=last_decade)
+        .map(|exponent| {
+            let pivot = 10f64.powi(-exponent);
+            row_or_failure(pivot, || group_row(&group_model, &group_people, pivot))
+        })
+        .collect();
+
     let loose_model = load_model_package(
         &fs::read(root().join("validation/explore/fixtures/simple.model.json")).unwrap(),
     )
@@ -572,7 +756,7 @@ fn main() {
 
     let report = json!({
         "issue": 280,
-        "fixture": "validation/basic/fixtures/simple_initial.model.json with Omega = L L^T, last pivot varied",
+        "fixture": "validation/basic/fixtures/simple_initial.model.json with Omega declared by its factor, last pivot varied",
         "subjects": people.subjects.len(),
         "gradient_step": GRADIENT_STEP,
         "hessian_step": HESSIAN_STEP,
@@ -583,6 +767,12 @@ fn main() {
             "mode_tolerance": OCCASION_MODE_TOLERANCE,
             "mode_iterations": OCCASION_MODE_ITERATIONS,
             "rows": occasion_rows,
+        },
+        "group": {
+            "fixture": "fixtures/one_compartment_iv_bolus_group_only.model.json with a second subject-level effect on V and Omega's factor given the last row (0.03, pivot)",
+            "mode_tolerance": OCCASION_MODE_TOLERANCE,
+            "logdet_step": GROUP_LOGDET_STEP,
+            "rows": group_rows,
         },
         "mixture_fit": {
             "fixture": "validation/population_mixture/fixtures/two_class_recovery.model.json, fixed weights, balanced truth population",
@@ -601,10 +791,14 @@ fn main() {
     fs::write(&out, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
     println!("wrote {}", out.display());
     for row in report["rows"].as_array().unwrap() {
+        if let Some(failure) = row["failure"].as_str() {
+            println!("  pivot {:.0e}: {failure}", row["pivot"].as_f64().unwrap());
+            continue;
+        }
         println!(
-            "  smallest eigenvalue {:.1e}: gradient error dense {:.1e} adjoint {:.1e} (scale {:.1e}); \
+            "  pivot {:.0e}: gradient error dense {:.1e} adjoint {:.1e} (scale {:.1e}); \
              Hessian error dense {:.1e} operator {:.1e} (scale {:.1e})",
-            row["omega_smallest_eigenvalue"].as_f64().unwrap(),
+            row["pivot"].as_f64().unwrap(),
             row["dense_gradient_error"].as_f64().unwrap(),
             row["adjoint_gradient_error"].as_f64().unwrap(),
             row["gradient_scale"].as_f64().unwrap(),

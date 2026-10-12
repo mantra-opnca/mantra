@@ -156,6 +156,36 @@
         "omega_smallest_eigenvalue": 9.897134436028899e-13,
         "pivot": 1e-06,
         "subjects": 3
+      },
+      {
+        "converged_subjects": 0,
+        "gradient_error": null,
+        "gradient_scale": null,
+        "mode_iterations": 600,
+        "objective": 109.73445263229911,
+        "omega_smallest_eigenvalue": 9.89700990097931e-15,
+        "pivot": 1e-07,
+        "subjects": 3
+      },
+      {
+        "failure": "called `Result::unwrap()` on an `Err` value: Numerical(\"matrix is not numerically positive definite\")",
+        "pivot": 1e-08
+      },
+      {
+        "failure": "called `Result::unwrap()` on an `Err` value: Numerical(\"matrix is not numerically positive definite\")",
+        "pivot": 1e-09
+      },
+      {
+        "failure": "called `Result::unwrap()` on an `Err` value: Numerical(\"matrix is not numerically positive definite\")",
+        "pivot": 1e-10
+      },
+      {
+        "failure": "called `Result::unwrap()` on an `Err` value: Numerical(\"matrix is not numerically positive definite\")",
+        "pivot": 1e-11
+      },
+      {
+        "failure": "called `Result::unwrap()` on an `Err` value: Numerical(\"matrix is not numerically positive definite\")",
+        "pivot": 1e-12
       }
     ]
   },
@@ -276,8 +306,33 @@
       "quadrature_failure": null,
       "quadrature_gradient_error": 0.8130424191115253,
       "quadrature_gradient_scale": 439.01832425762063
+    },
+    {
+      "failure": "called `Result::unwrap()` on an `Err` value: Numerical(\"matrix is not numerically positive definite\")",
+      "pivot": 1e-07
+    },
+    {
+      "failure": "Omega is positive definite: Numerical(\"matrix is not numerically positive definite\")",
+      "pivot": 1e-08
+    },
+    {
+      "failure": "Omega is positive definite: Numerical(\"matrix is not numerically positive definite\")",
+      "pivot": 1e-09
+    },
+    {
+      "failure": "Omega is positive definite: Numerical(\"matrix is not numerically positive definite\")",
+      "pivot": 1e-10
+    },
+    {
+      "failure": "Omega is positive definite: Numerical(\"matrix is not numerically positive definite\")",
+      "pivot": 1e-11
+    },
+    {
+      "failure": "Omega is positive definite: Numerical(\"matrix is not numerically positive definite\")",
+      "pivot": 1e-12
     }
   ],
   "subjects": 8,
-  "commit": "f7061aa82e70ba5e185d379171e6cb37db053ecb"
+  "commit": "f7061aa82e70ba5e185d379171e6cb37db053ecb",
+  "example_source_commit": "033c50435194e0315bf89948ade1e5baeae595d5"
 }

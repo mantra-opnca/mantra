@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Figure and README for validation/omega_conditioning (issue #280).
+"""Figure and README for validation/omega_conditioning (issues #280 and #278).
 
 Reads reports/conditioning.json (the `omega_conditioning_evidence` example at the working tree)
-and reports/conditioning_baseline.json (the same example built and run at the commit before the
-issue's first change, by `validation/scripts/omega_conditioning_baseline.sh`), enforces the gate
-below on the working tree's rows, and regenerates assets/omega-conditioning.{png,svg} and
-README.md. Exit status is non-zero when the gate fails.
+and reports/conditioning_baseline.json (that example as it was at `033c5043`, built and run at the
+commit before issue #280's first change by `validation/scripts/omega_conditioning_baseline.sh`),
+enforces the gate below on the working tree's rows, and regenerates
+assets/omega-conditioning.{png,svg} and README.md. Exit status is non-zero when the gate fails.
 """
 import json
 import sys
@@ -28,6 +28,7 @@ before = baseline["rows"]
 if [r["pivot"] for r in rows] != [r["pivot"] for r in before]:
     sys.exit("the working tree's rows and the baseline's are not at the same pivots")
 
+groups = current["group"]["rows"]
 occasion = current["occasion"]["rows"]
 occasion_before = baseline["occasion"]["rows"]
 if [r["pivot"] for r in occasion] != [r["pivot"] for r in occasion_before]:
@@ -49,6 +50,17 @@ if [r["standard_deviation"] for r in loose] != [r["standard_deviation"] for r in
 GRADIENT_BOUND = 2e-6
 HESSIAN_BOUND = 1e-4
 FIT_GAP_BOUND = 0.5
+# Issue #278. The single-level Laplace closures eliminate the random effects in the basis that
+# moves with Omega's chart and are held to the bounds at every pivot of the sweep. The closures
+# that hold the factor where it is are held to them down to the pivot each was measured to keep
+# them to when that issue closed: a regression bound on a range, not a claim past it. The rows
+# beyond are reported.
+QUADRATURE_GRADIENT_TO = 1e-12
+QUADRATURE_HESSIAN_TO = 1e-7
+OCCASION_TO = 1e-12
+GROUP_TO = 1e-12
+OCCASION_HESSIAN_TO = 1e-5
+GROUP_HESSIAN_TO = 1e-6
 # The loose-prior sweep is a control, not a repair: the working tree must do there what the
 # baseline did. Modes at the default tolerance of 1e-5 agree to about 1e-7 in the objective, and a
 # search may take a different path of much the same length.
@@ -65,7 +77,17 @@ def fit_gap(report):
     return report["joint_simultaneous"]["objective"] - report["rtr"]["objective"]
 
 
-def gate(single, with_occasions, with_fits, at_resolution):
+def failed(row):
+    """A row the example could not evaluate (a covariance the plan refuses)."""
+    return row.get("failure") is not None
+
+
+def within(row, last):
+    """Whether `row` is in the range a bound is declared over (a little slack for `1e-k`)."""
+    return row["pivot"] >= 0.5 * last
+
+
+def gate(single, with_occasions, with_fits, at_resolution, with_groups=()):
     """Every bound the report's rows miss, named."""
     found = []
     if at_resolution["subject_evaluations_unconverged"] or at_resolution["line_search_exhausted"]:
@@ -78,21 +100,51 @@ def gate(single, with_occasions, with_fits, at_resolution):
     if not at_resolution["converged"]:
         found.append(("resolution", "the parent-metabolite fit did not converge"))
     for row in single:
-        at = f"smallest eigenvalue {row['omega_smallest_eigenvalue']:.1e}"
+        at = f"a pivot of {row['pivot']:.0e}"
+        if failed(row):
+            found.extend((kind, f"no row at {at}: {row['failure']}") for kind in ("gradient", "hessian", "quadrature"))
+            continue
         for key in ("dense_gradient_error", "adjoint_gradient_error"):
             if row[key] > GRADIENT_BOUND * row["gradient_scale"]:
                 found.append(("gradient", f"{key} {row[key]:.1e} at {at}"))
         for key in ("dense_hessian_error", "operator_hessian_error"):
             if row[key] > HESSIAN_BOUND * row["hessian_scale"]:
                 found.append(("hessian", f"{key} {row[key]:.1e} at {at}"))
-        if exceeds(row["quadrature_gradient_error"], row["quadrature_gradient_scale"], GRADIENT_BOUND):
+        if within(row, QUADRATURE_GRADIENT_TO) and exceeds(
+                row["quadrature_gradient_error"], row["quadrature_gradient_scale"], GRADIENT_BOUND):
             found.append(("quadrature", f"adaptive Gauss-Hermite gradient at {at}"))
+        # The baseline's example does not measure this one.
+        if "quadrature_hessian_error" in row and within(row, QUADRATURE_HESSIAN_TO) and exceeds(
+                row["quadrature_hessian_error"], row["quadrature_hessian_scale"], HESSIAN_BOUND):
+            found.append(("quadrature", f"adaptive Gauss-Hermite Hessian at {at}"))
     for row in with_occasions:
-        at = f"smallest eigenvalue {row['omega_smallest_eigenvalue']:.1e}"
+        at = f"a pivot of {row['pivot']:.0e}"
+        if failed(row):
+            found.extend((kind, f"no occasion row at {at}: {row['failure']}") for kind in ("search", "occasion"))
+            continue
+        if not within(row, OCCASION_TO):
+            continue
         if row["converged_subjects"] != row["subjects"]:
             found.append(("search", f"{row['subjects'] - row['converged_subjects']} unconverged mode searches at {at}"))
         if exceeds(row["gradient_error"], row["gradient_scale"], GRADIENT_BOUND):
             found.append(("occasion", f"occasion-aware gradient at {at}"))
+        if "conditional_hessian_error" in row and within(row, OCCASION_HESSIAN_TO) and exceeds(
+                row["conditional_hessian_error"], row["conditional_hessian_scale"], HESSIAN_BOUND):
+            found.append(("occasion", f"occasion-aware conditional Hessian at {at}"))
+    for row in with_groups:
+        at = f"a pivot of {row['pivot']:.0e}"
+        if failed(row):
+            found.append(("group", f"no group row at {at}: {row['failure']}"))
+            continue
+        if not within(row, GROUP_TO):
+            continue
+        if row["converged_groups"] != row["groups"]:
+            found.append(("group", f"{row['groups'] - row['converged_groups']} unconverged group mode searches at {at}"))
+        if exceeds(row["gradient_error"], row["gradient_scale"], GRADIENT_BOUND):
+            found.append(("group", f"group closure gradient at {at}"))
+        if within(row, GROUP_HESSIAN_TO) and exceeds(
+                row["conditional_hessian_error"], row["conditional_hessian_scale"], HESSIAN_BOUND):
+            found.append(("group", f"group closure conditional Hessian at {at}"))
     if not with_fits["rtr"]["converged"]:
         found.append(("fit", "the default optimizer's reference fit did not converge"))
     if fit_gap(with_fits) > FIT_GAP_BOUND:
@@ -100,7 +152,7 @@ def gate(single, with_occasions, with_fits, at_resolution):
     return found
 
 
-problems = [message for _, message in gate(rows, occasion, fits, resolution)]
+problems = [message for _, message in gate(rows, occasion, fits, resolution, groups)]
 for now, was in zip(loose, loose_before):
     at = f"prior standard deviation {now['standard_deviation']:.0e}"
     if was["failure"] is not None:
@@ -121,7 +173,19 @@ for kind in ("gradient", "hessian", "quadrature", "search", "occasion", "fit", "
     if kind not in missed_by_baseline:
         problems.append(f"the baseline commit passes every {kind} bound, so they discriminate nothing")
 
-x = [r["omega_smallest_eigenvalue"] for r in rows]
+def relative(source, error, scale):
+    """Error over scale per row; a measurement that could not be taken is left out."""
+    return [
+        r[error] / r[scale] if r.get(error) is not None and r.get(scale) else float("nan")
+        for r in source
+    ]
+
+
+def field(source, key):
+    return [r[key] if r.get(key) is not None else float("nan") for r in source]
+
+
+x = [r["pivot"] for r in rows]
 fig, grid = plt.subplots(2, 2, figsize=(11, 8.6))
 axes = grid[0]
 panels = [
@@ -154,7 +218,7 @@ for ax, title, scale_key, bound, series in panels:
     for key, source, label, color, marker, style in series:
         ax.plot(
             x,
-            [r[key] / r[scale_key] for r in source],
+            relative(source, key, scale_key),
             color=color,
             marker=marker,
             linestyle=style,
@@ -166,26 +230,21 @@ for ax, title, scale_key, bound, series in panels:
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.invert_xaxis()
-    ax.set_xlabel("Smallest eigenvalue of Omega")
+    ax.set_xlabel("Last pivot of Omega's factor")
     ax.set_ylabel("Largest error, relative to the largest entry")
     ax.set_title(title)
     ax.grid(alpha=0.3, which="both")
     ax.legend(fontsize=7, loc="upper left")
 
-def relative(source, error, scale):
-    """Error over scale per row; a measurement that could not be taken is left out."""
-    return [
-        r[error] / r[scale] if r[error] is not None and r[scale] else float("nan") for r in source
-    ]
-
-
 ax = grid[1][0]
-occasion_x = [r["omega_smallest_eigenvalue"] for r in occasion]
+occasion_x = [r["pivot"] for r in occasion]
+group_x = [r["pivot"] for r in groups]
 for source, xs, error, scale, label, color, marker, style in [
     (before, x, "quadrature_gradient_error", "quadrature_gradient_scale", "Before: adaptive Gauss-Hermite", ds.PINK, "o", "-"),
     (occasion_before, occasion_x, "gradient_error", "gradient_scale", "Before: occasion-aware Laplace", ds.ORANGE, "s", "--"),
     (rows, x, "quadrature_gradient_error", "quadrature_gradient_scale", "Now: adaptive Gauss-Hermite", ds.TEAL, "o", "-"),
     (occasion, occasion_x, "gradient_error", "gradient_scale", "Now: occasion-aware Laplace", ds.BLUE, "s", "--"),
+    (groups, group_x, "gradient_error", "gradient_scale", "Now: group Laplace", ds.PURPLE, "^", "-."),
 ]:
     ax.plot(xs, relative(source, error, scale), color=color, marker=marker, linestyle=style,
             linewidth=1.6, markersize=5, label=label)
@@ -193,28 +252,30 @@ ax.axhline(GRADIENT_BOUND, color=ds.TEXT_MUTED, linestyle=":", linewidth=1.2, la
 ax.set_xscale("log")
 ax.set_yscale("log")
 ax.invert_xaxis()
-ax.set_xlabel("Smallest eigenvalue of Omega")
+ax.set_xlabel("Last pivot of Omega's factor")
 ax.set_ylabel("Largest error, relative to the largest entry")
-ax.set_title("Two more gradients against a difference of their objective")
+ax.set_title("The gradients of the closures that hold the factor")
 ax.grid(alpha=0.3, which="both")
 ax.legend(fontsize=7, loc="upper right")
 
 ax = grid[1][1]
-ax.plot(occasion_x, [r["mode_iterations"] for r in occasion_before], color=ds.PINK, marker="o",
-        linewidth=1.6, markersize=5, label="Before")
-ax.plot(occasion_x, [r["mode_iterations"] for r in occasion], color=ds.TEAL, marker="o",
-        linewidth=1.6, markersize=5, label="Now")
-budget = current["occasion"]["mode_iterations"] * occasion[0]["subjects"]
-ax.axhline(budget, color=ds.TEXT_MUTED, linestyle=":", linewidth=1.2,
-           label=f"Every search at its budget ({budget})")
+for source, xs, error, scale, label, color, marker, style in [
+    (rows, x, "quadrature_hessian_error", "quadrature_hessian_scale", "Adaptive Gauss-Hermite, observed Hessian", ds.TEAL, "o", "-"),
+    (occasion, occasion_x, "conditional_hessian_error", "conditional_hessian_scale", "Occasion-aware, conditional Hessian", ds.BLUE, "s", "--"),
+    (groups, group_x, "conditional_hessian_error", "conditional_hessian_scale", "Group, conditional Hessian", ds.PURPLE, "^", "-."),
+    (rows, x, "dense_hessian_error", "hessian_scale", "Single-level Laplace (moving basis)", ds.TEXT_MUTED, "x", ":"),
+]:
+    ax.plot(xs, relative(source, error, scale), color=color, marker=marker, linestyle=style,
+            linewidth=1.6, markersize=5, label=label)
+ax.axhline(HESSIAN_BOUND, color=ds.TEXT_MUTED, linestyle=":", linewidth=1.2, label=f"Declared bound ({HESSIAN_BOUND:g})")
 ax.set_xscale("log")
 ax.set_yscale("log")
 ax.invert_xaxis()
-ax.set_xlabel("Smallest eigenvalue of Omega")
-ax.set_ylabel(f"Mode-search iterations, {occasion[0]['subjects']} subjects")
-ax.set_title("Conditional-mode searches of the occasion-aware plan")
+ax.set_xlabel("Last pivot of Omega's factor")
+ax.set_ylabel("Largest error, relative to the largest entry")
+ax.set_title("The Hessians of the closures that hold the factor (now)")
 ax.grid(alpha=0.3, which="both")
-ax.legend(fontsize=7, loc="center right")
+ax.legend(fontsize=7, loc="upper left")
 
 fig.tight_layout()
 fig.savefig(OUT / "assets" / "omega-conditioning.png", dpi=150)
@@ -226,9 +287,39 @@ def number(value, form):
     return "not evaluable" if value is None else format(value, form)
 
 
+def cell(row, key, form=".1e"):
+    """A row's entry; a row the plan refused says so."""
+    return "refused" if failed(row) else number(row.get(key), form)
+
+
+def ratio(row, error, scale):
+    """Error over scale, as text."""
+    if failed(row):
+        return "refused"
+    if row.get(error) is None or not row.get(scale):
+        return "not evaluable"
+    return f"{row[error] / row[scale]:.1e}"
+
+
+def last_within(source, error, scale, bound):
+    """The last pivot down to which every row keeps `error` within `bound` of `scale`."""
+    held = None
+    for row in source:
+        if failed(row) or row.get(error) is None or not row.get(scale) or row[error] > bound * row[scale]:
+            break
+        held = row["pivot"]
+    return held
+
+
+eigen_ratio = sorted(
+    r["omega_smallest_eigenvalue"] / r["pivot"] ** 2 for r in rows if not failed(r) and r["pivot"] >= 1e-5
+)
+eigen_ratio = eigen_ratio[len(eigen_ratio) // 2]
+
+
 lines = []
 a = lines.append
-a("# The Laplace objective and its derivatives as a random-effect covariance goes singular (issue #280)\n")
+a("# The Laplace objective and its derivatives as a random-effect covariance goes singular (issues #280 and #278)\n")
 a("A Laplace block has a Gaussian prior on its random effects, and every quantity the objective needs "
   "from it can be written through the prior's inverse: the conditional Hessian `H = A + Omega^-1`, the "
   "gradient `g + Omega^-1 eta` a mode search stops on, the chart derivatives "
@@ -257,7 +348,8 @@ a("Everything over the random-effect index of a Laplace block is done in the bas
 a("- The single-level closure (`crates/mantra-information/src/whitened_eta.rs`): the dense gradient and "
   "Hessian, the adjoint gradient, the matrix-free Hessian-vector operator, the per-class closures of a "
   "`population_mixture`, and the adaptive Gauss-Hermite closure with its grid. They are given the joint "
-  "derivative tensors with each eta slot contracted with `L`.")
+  "derivative tensors with each eta slot contracted with `L`. (Issue #278 took the Laplace closures of "
+  "this list one step further; see below.)")
 a("- Every conditional-mode search and the Laplace term read at its mode "
   "(`crates/mantra-engine/src/prior_whitening.rs`): single-level, occasion-aware and its screened, "
   "block-eliminated and linearized treatments, group, group-occasion and group-chain. The observation "
@@ -275,15 +367,59 @@ a("A search still stops on, and reports, the norm of the gradient with respect t
   "themselves (the whitened gradient mapped back with `L^-T`, whose rounding error grows as the inverse "
   "of `L`'s smallest pivot and not its square), and a step-length bound is still a length in them: "
   "`eta_tolerance` means what it meant, and a search of a well-conditioned problem ends where it did.\n")
+a("## What issue #278 added\n")
+a("Issue #280 stopped at a pivot of `1e-6`, a smallest eigenvalue of Omega near `1e-12`, and said why: a "
+  "plan held Omega as a matrix, and the factor recovered from `L L^T` has lost its smallest pivot to "
+  "`eps` over that pivot's share of its diagonal entry (`validation/positive_definiteness/README.md`). "
+  "Issue #278 has the plan carry the factor: the grammar declares a covariance by it "
+  "(`covariance_cholesky`), a move on the log-Cholesky chart hands its factor to the plan, and "
+  "everything that whitens a random effect reads that one factor. The sweeps here are built that way "
+  "and go on to a pivot of `1e-12`. Past `1e-6` three more things turned up, in this order.\n")
+a("- **A mode handed over as a latent vector.** The closures took each subject's conditional mode as "
+  "`eta` and whitened it again, `z = L^-1 eta`. Along a direction whose pivot `p` has collapsed the mode "
+  "is `z = O(p)`, its image in `eta` is rounding beside the other components, and `L^-1 eta` returns it "
+  "to `eps |eta| / p`, which the prior's derivatives then divide by `p` again. The Laplace gradient in "
+  "the coordinates of the collapsing row was off by `1.6e-3` at a pivot of `1e-8` and by `4e5` at `1e-12` "
+  "on the in-crate fixture (gradient scale 500). A subject's evaluation now carries the mode in the "
+  "coordinates its search left it in (`SubjectEvaluation::eta_whitened`), and a closure reads those.")
+a("- **The prior's own curvature.** With that fixed the Hessian could be checked, and it was wrong from "
+  "`1e-8`. Held at the current factor, `Omega~(c) = L^-1 Omega(c) L^-T` has a derivative of order `1/p` "
+  "in the strict-lower coordinate of a collapsing row, the prior `0.5 z' Omega~(c)^-1 z` has a second "
+  "derivative `z_j^2 / p^2` there, and the implicit-function correction takes all but an order-one "
+  "remainder of it away again. No rearrangement of those two terms is exact in floating point.")
+a("- **So the single-level Laplace closures change basis once more** "
+  "(`crates/mantra-information/src/moving_basis.rs`). They eliminate the random effects in coordinates "
+  "`w` with `eta = B(c) w`, where `B(c) B(c)^T = Omega(c)` at every `c` and not only at the current "
+  "point. A subject's term is then `f(theta, B(c) w) + 0.5 w'w + 0.5 ln|I + B(c)^T A B(c)|`: the prior "
+  "has no parameter, Omega enters through the point the observation term is evaluated at, and an Omega "
+  "coordinate is one more coordinate of that term's joint derivative, composed by the chain rule "
+  "through `(c, w) -> B(c) w` (`MovingBasis::compose`). Its derivatives are entries of `B`, entries of "
+  "`w` and ones. The two bases are one change of latent variable apart, the identity at the current "
+  "point, so the objective and its total derivatives are the same numbers. `B` is the free block's "
+  "factor with each structural copy written out: a `same` replica is the rows of its source in columns "
+  "of its own, a held group the constant factor the plan carries for it.")
+a("- **What still holds the factor where it is.** The adaptive Gauss-Hermite closure, the occasion and "
+  "group closures (`latent_elimination.rs`), the conditional-objective closure and the joint blocks of "
+  "`JointSimultaneous`. Their gradients are right at every pivot of the sweep, given the carried mode. "
+  "Their second-order blocks are the difference described above, and the tables below give the pivot "
+  "each holds to. `FitConfig::covariance_pivot_floor` (default `1e-14` of the variance, a pivot of "
+  "`1e-7` of its standard deviation) is where a fit stops following a variance down.\n")
 a("## Gate\n")
-a(f"Declared in the script before the run, at every row of the working tree:\n")
-a(f"- the dense, the adjoint and the adaptive Gauss-Hermite gradient within `{GRADIENT_BOUND:g}` of the "
-  f"gradient's largest component of a central difference of their objective (step "
-  f"`{current['gradient_step']:g}`), and the dense Hessian and the matrix-free operator within "
-  f"`{HESSIAN_BOUND:g}` of the Hessian's largest entry of a central difference of the gradient (step "
-  f"`{current['hessian_step']:g}`);")
-a(f"- every conditional-mode search of the occasion-aware plan converged, and its closure's gradient "
-  f"within `{GRADIENT_BOUND:g}` of the largest component of a central difference of its objective;")
+a(f"Declared in the script before the run, on the working tree's rows:\n")
+a(f"- at every pivot, the dense and the adjoint gradient within `{GRADIENT_BOUND:g}` of the gradient's "
+  f"largest component of a central difference of their objective (step `{current['gradient_step']:g}`), "
+  f"and the dense Hessian and the matrix-free operator within `{HESSIAN_BOUND:g}` of the Hessian's "
+  f"largest entry of a central difference of the gradient (step `{current['hessian_step']:g}`);")
+a(f"- the adaptive Gauss-Hermite gradient within the gradient bound down to a pivot of "
+  f"`{QUADRATURE_GRADIENT_TO:g}`, and its observed Hessian within the Hessian bound down to "
+  f"`{QUADRATURE_HESSIAN_TO:g}`;")
+a(f"- every conditional-mode search of the occasion-aware plan converged and its closure's gradient "
+  f"within the gradient bound of a central difference of its objective down to `{OCCASION_TO:g}`, and "
+  f"its conditional Hessian within the Hessian bound of a central difference of its conditional gradient "
+  f"down to `{OCCASION_HESSIAN_TO:g}`;")
+a(f"- the same for the group closure, down to `{GROUP_TO:g}` and `{GROUP_HESSIAN_TO:g}`;")
+a("- the ranges of the last three are those each closure held when issue #278 closed: they are bounds "
+  "against regression over a range, and the rows past them are reported, not gated;")
 a(f"- the `JointSimultaneous` fit within `{FIT_GAP_BOUND:g}` nats of the objective the default optimizer "
   f"converges to from the same start;")
 a("- no subject evaluation of the parent-metabolite fit without a converged mode, and no line search "
@@ -293,68 +429,108 @@ a(f"- as a control at the other end of the scale, where that commit was right: w
   f"evaluation it completes converges to its objective within `{LOOSE_OBJECTIVE_BOUND:g}` relative, no "
   f"search taking more than {LOOSE_EXTRA_ITERATIONS} iterations beyond its longest.\n")
 a(f"Result: **{'passed' if not problems else 'FAILED'}**" + ("." if not problems else ": " + "; ".join(problems)) + "\n")
-a(f"\"Before\" is the same example built and run at `{baseline['commit'][:8]}` "
-  f"(`validation/scripts/omega_conditioning_baseline.sh`, recorded in "
-  f"`reports/conditioning_baseline.json`); \"now\" is the working tree, regenerated by `just validation`.\n")
-a("![derivative error and mode-search iterations against the smallest eigenvalue of Omega, before and now](assets/omega-conditioning.png)\n")
+a(f"\"Before\" is the example as it was at `{baseline['example_source_commit'][:8]}`, which hands a "
+  f"plan the matrix `L L^T`, built and run at `{baseline['commit'][:8]}`, the commit before issue #280's "
+  f"first change (`validation/scripts/omega_conditioning_baseline.sh`, recorded in "
+  f"`reports/conditioning_baseline.json`). That commit refuses the matrix past a pivot of `1e-6` (its "
+  f"absolute pivot test, the subject of issue #278), and those cells say so. \"Now\" is the working "
+  f"tree, with Omega declared by its factor, regenerated by `just validation`. The smallest eigenvalue "
+  f"of this Omega is about {eigen_ratio:.2f} times the square of the pivot.\n")
+a("![derivative errors against the last pivot of Omega's factor, before and now](assets/omega-conditioning.png)\n")
 a("## Gradient\n")
 a(f"`{current['fixture']}`, {current['subjects']} subjects. Largest error over all coordinates, against "
   f"a central difference of the cold population objective.\n")
-a("| Smallest eigenvalue of Omega | Condition number | Largest gradient component | Before, dense | "
+a("| Last pivot of Omega's factor | Largest gradient component | Before, dense | "
   "Before, adjoint | Now, dense | Now, adjoint | Now, Omega coordinates only |")
-a("|---:|---:|---:|---:|---:|---:|---:|---:|")
+a("|---:|---:|---:|---:|---:|---:|---:|")
 for now, was in zip(rows, before):
-    a(f"| {now['omega_smallest_eigenvalue']:.1e} | {now['omega_condition_number']:.1e} | "
-      f"{now['gradient_scale']:.1e} | {was['dense_gradient_error']:.1e} | {was['adjoint_gradient_error']:.1e} | "
-      f"{now['dense_gradient_error']:.1e} | {now['adjoint_gradient_error']:.1e} | "
-      f"{now['dense_omega_gradient_error']:.1e} |")
+    a(f"| {now['pivot']:.0e} | {cell(now, 'gradient_scale')} | {cell(was, 'dense_gradient_error')} | "
+      f"{cell(was, 'adjoint_gradient_error')} | {cell(now, 'dense_gradient_error')} | "
+      f"{cell(now, 'adjoint_gradient_error')} | {cell(now, 'dense_omega_gradient_error')} |")
 a("")
 a("## Hessian\n")
-a("Largest error over all entries, against a central difference of the dense gradient. Before the fix "
-  "the gradient being differenced was itself wrong at the last two rows, so those \"before\" entries are "
-  "the disagreement of two wrong quantities: either way, the Hessian did not describe the gradient.\n")
-a("| Smallest eigenvalue of Omega | Largest Hessian entry | Before, dense | Before, operator | Now, dense | "
+a("Largest error over all entries, against a central difference of the dense gradient. Before issue "
+  "#280 the gradient being differenced was itself wrong at a pivot of `1e-5` and `1e-6`, so those "
+  "\"before\" entries are the disagreement of two wrong quantities: either way, the Hessian did not "
+  "describe the gradient.\n")
+a("| Last pivot of Omega's factor | Largest Hessian entry | Before, dense | Before, operator | Now, dense | "
   "Now, operator |")
 a("|---:|---:|---:|---:|---:|---:|")
 for now, was in zip(rows, before):
-    a(f"| {now['omega_smallest_eigenvalue']:.1e} | {now['hessian_scale']:.1e} | "
-      f"{was['dense_hessian_error']:.1e} | {was['operator_hessian_error']:.1e} | "
-      f"{now['dense_hessian_error']:.1e} | {now['operator_hessian_error']:.1e} |")
+    a(f"| {now['pivot']:.0e} | {cell(now, 'hessian_scale')} | {cell(was, 'dense_hessian_error')} | "
+      f"{cell(was, 'operator_hessian_error')} | {cell(now, 'dense_hessian_error')} | "
+      f"{cell(now, 'operator_hessian_error')} |")
 a("")
-a("## Adaptive Gauss-Hermite gradient\n")
-a(f"The same fixture under `AdaptiveGaussHermiteContinuous` with {current['quadrature_nodes']} nodes per "
-  f"random effect (the default grid factor): the closure's gradient against a central difference of that "
-  f"objective. The grid is built on the factor of `W` and is the same grid: the lower Cholesky factor "
-  f"of `H^-1` is `L` times that of `W^-1`.\n")
-a("| Smallest eigenvalue of Omega | Largest gradient component | Before | Now |")
+a("With the factor held where it is (issue #280's form, which these two closures had until issue "
+  "#278) the same Hessian on the in-crate fixture was right to its difference's own accuracy down to a "
+  "pivot of `1e-7`, `1e-4` of its scale off at `1e-8`, `6e-2` at `1e-9` and `8e4` at `1e-12` "
+  "(`crates/mantra-fit/src/tests/omega_conditioning.rs`, which now runs to `1e-12`). The adaptive "
+  "Gauss-Hermite Hessian below is that form on this fixture.\n")
+a("## The closures that hold the factor where it is\n")
+a(f"The adaptive Gauss-Hermite closure, on the same fixture with {current['quadrature_nodes']} nodes "
+  f"per random effect (the default grid factor): its gradient against a central difference of that "
+  f"objective, and its observed Hessian against a central difference of that gradient. The grid is "
+  f"built on the factor of `W` and is the same grid: the lower Cholesky factor of `H^-1` is `L` times "
+  f"that of `W^-1`. Errors are relative to the largest entry.\n")
+a("| Last pivot of Omega's factor | Gradient before | Gradient now | Observed Hessian now |")
 a("|---:|---:|---:|---:|")
 for now, was in zip(rows, before):
-    a(f"| {now['omega_smallest_eigenvalue']:.1e} | {number(now['quadrature_gradient_scale'], '.1e')} | "
-      f"{number(was['quadrature_gradient_error'], '.1e')} | {number(now['quadrature_gradient_error'], '.1e')} |")
+    a(f"| {now['pivot']:.0e} | {ratio(was, 'quadrature_gradient_error', 'quadrature_gradient_scale')} | "
+      f"{ratio(now, 'quadrature_gradient_error', 'quadrature_gradient_scale')} | "
+      f"{ratio(now, 'quadrature_hessian_error', 'quadrature_hessian_scale')} |")
 a("")
+a(f"The group closure, on `{current['group']['fixture']}`, {groups[0]['groups']} groups, mode tolerance "
+  f"`{current['group']['mode_tolerance']:g}`: its gradient against a central difference of its "
+  f"objective (its log-determinant part is itself a difference, at step "
+  f"`{current['group']['logdet_step']:g}`), and its conditional Hessian, the curvature its fitter's "
+  f"model is built from, against a central difference of its conditional gradient. The occasion "
+  f"closure's own rows are in the next section; its conditional Hessian is the last column here.\n")
+a("| Last pivot of Omega's factor | Group modes converged | Group objective | Group gradient | "
+  "Group conditional Hessian | Occasion conditional Hessian |")
+a("|---:|---:|---:|---:|---:|---:|")
+for group, with_occasion in zip(groups, occasion):
+    a(f"| {group['pivot']:.0e} | {cell(group, 'converged_groups', 'd')} of {cell(group, 'groups', 'd')} | "
+      f"{cell(group, 'objective', '.6f')} | {ratio(group, 'gradient_error', 'gradient_scale')} | "
+      f"{ratio(group, 'conditional_hessian_error', 'conditional_hessian_scale')} | "
+      f"{ratio(with_occasion, 'conditional_hessian_error', 'conditional_hessian_scale')} |")
+a("")
+held = {
+    "the adaptive Gauss-Hermite observed Hessian": last_within(rows, "quadrature_hessian_error", "quadrature_hessian_scale", HESSIAN_BOUND),
+    "the group closure's conditional Hessian": last_within(groups, "conditional_hessian_error", "conditional_hessian_scale", HESSIAN_BOUND),
+    "the occasion closure's conditional Hessian": last_within(occasion, "conditional_hessian_error", "conditional_hessian_scale", HESSIAN_BOUND),
+}
+a("Within the Hessian bound: " + ", ".join(f"{name} down to a pivot of `{pivot:g}`" for name, pivot in held.items())
+  + ". Past a pivot of about `1e-9` the conditional gradient these two Hessians are differenced "
+  "against grows with the inverse pivot as well (the largest entry of its difference goes from "
+  f"{occasion[5]['conditional_hessian_scale']:.3g} to {occasion[-1]['conditional_hessian_scale']:.3g} on the "
+  "occasion fixture), so the last rows say that the Hessian and the gradient no longer describe each "
+  "other, not which of them is wrong. The gradients, each against a difference of its objective, hold "
+  "throughout. These are trust-region model curvatures: a fitter with a wrong one takes worse steps "
+  "toward the same stationary point.\n")
 a("## The value path of an occasion-aware plan\n")
 a(f"`{current['occasion']['fixture']}`, {occasion[0]['subjects']} subjects, mode tolerance "
   f"`{current['occasion']['mode_tolerance']:g}` and a budget of {current['occasion']['mode_iterations']} "
   f"iterations a search. Each row is one evaluation of the population objective at that Omega: how many "
   f"mode searches converged, the iterations they took together, the objective, and the closure's gradient "
   f"against a central difference of the objective.\n")
-a("| Smallest eigenvalue of Omega | Converged before | Converged now | Iterations before | "
+a("| Last pivot of Omega's factor | Converged before | Converged now | Iterations before | "
   "Iterations now | Objective before | Objective now | Gradient error before | Gradient error now |")
 a("|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 for now, was in zip(occasion, occasion_before):
-    a(f"| {now['omega_smallest_eigenvalue']:.1e} | {was['converged_subjects']} of {was['subjects']} | "
-      f"{now['converged_subjects']} of {now['subjects']} | {was['mode_iterations']} | "
-      f"{now['mode_iterations']} | {number(was['objective'], '.4f')} | {number(now['objective'], '.4f')} | "
-      f"{number(was['gradient_error'], '.1e')} | {number(now['gradient_error'], '.1e')} |")
+    converged_before = "refused" if failed(was) else f"{was['converged_subjects']} of {was['subjects']}"
+    a(f"| {now['pivot']:.0e} | {converged_before} | "
+      f"{now['converged_subjects']} of {now['subjects']} | {cell(was, 'mode_iterations', 'd')} | "
+      f"{now['mode_iterations']} | {cell(was, 'objective', '.4f')} | {number(now['objective'], '.4f')} | "
+      f"{cell(was, 'gradient_error')} | {number(now['gradient_error'], '.1e')} |")
 a("")
 worst = max(
     (abs(w["objective"] - n["objective"]) for n, w in zip(occasion, occasion_before)
-     if w["objective"] is not None and n["objective"] is not None),
+     if not failed(w) and w["objective"] is not None and n["objective"] is not None),
     default=float("nan"),
 )
 a(f"The marginal likelihood of this plan barely depends on a variance that small, and the objective now "
   f"says so: it changes by "
-  f"{abs(occasion[-1]['objective'] - occasion[2]['objective']):.1e} over the last four rows. The earlier "
+  f"{abs(occasion[-1]['objective'] - occasion[2]['objective']):.1e} from a pivot of `1e-3` to `1e-12`. The earlier "
   f"objective differed from it by up to {worst:.1f} nats. Its first row shows the second defect of that "
   f"search on its own, at an ordinary Omega: at this tolerance its acceptance test refused a last step "
   f"whose decrease the objective cannot resolve, and a search ran to its budget at a point that already "
@@ -453,15 +629,13 @@ a("## What the differences can and cannot resolve\n")
 a("The \"now\" errors are the finite differences' own. The Hessian is differenced at a step of `1e-3` "
   "because the gradient carries the conditional modes' residual at the default tolerance, about `1e-5`, "
   "and a smaller step divides it.\n")
-a("The rows stop at a pivot of `1e-6` because that is where the representation runs out, not the "
-  "factorization. `mantra_model::cholesky` tests a pivot against its own diagonal entry (issue #278; it "
-  "used to refuse any pivot at or below an absolute `1e-14`, which was one decade below the last row) "
-  "and accepts this Omega down to a pivot of `1e-8`. But a plan holds Omega as a matrix, and the factor "
-  "recovered from `L L^T` has lost its smallest pivot to `eps` over that pivot's share of its diagonal "
-  "entry. `validation/positive_definiteness/README.md` tabulates that loss for this factor: by a pivot "
-  "of `1e-8` it is larger than the step of `1e-4` in the log-pivot that the differences here take, so "
-  "their two points can no longer be told apart. Nothing above depends on that pivot to more than its "
-  "square.\n")
+a("The rows used to stop at a pivot of `1e-6`, where the representation ran out and not the "
+  "factorization: a plan held Omega as a matrix, and the factor recovered from `L L^T` has lost its "
+  "smallest pivot to `eps` over that pivot's share of its diagonal entry "
+  "(`validation/positive_definiteness/README.md` tabulates that loss for this factor). By a pivot of "
+  "`1e-8` it is larger than the step of `1e-4` in the log-pivot that the differences here take, so "
+  "their two points could no longer be told apart. A plan given its factor has no such limit (issue "
+  "#278), and the two points of every difference here are two factors.\n")
 a("## Still in the eta basis\n")
 a("One thing, named here so that it is not assumed accurate near a singular covariance: the engine's "
   "directional mode sensitivity in the variant that takes a caller's own factor of `H`. The eta-basis "
@@ -476,7 +650,13 @@ a("One thing, named here so that it is not assumed accurate near a singular cova
 a("## Also gated in the crates\n")
 a("- `crates/mantra-fit/src/tests/omega_conditioning.rs`: the gradient, the Hessian action and the "
   "adaptive Gauss-Hermite gradient (both grid factors) on the in-crate two-effect fixture, through the "
-  "fitters' own chart.")
+  "fitters' own chart, down to a pivot of `1e-12`. The gradient and the Hessian action fail there "
+  "with the factor held where it is, and the adaptive Gauss-Hermite gradient fails at `1e-11` with the "
+  "mode taken as a latent vector.")
+a("- `crates/mantra-information/src/moving_basis.rs`: the composed derivative against the same function "
+  "differentiated directly in `(theta, c, w)` under the Hessian, Gradient and Hessian-vector gradings, "
+  "with a tangent of the chart in the direction column, at a pivot of `1e-9`; and a basis with a "
+  "replica whose source has covariance with an earlier effect, and a held effect.")
 a("- `crates/mantra-information/src/occasion_population_closure.rs`, "
   "`objective_and_gradient_agree_as_a_prior_covariance_goes_singular`: every mode search converged and the "
   "gradient a difference of the objective, for Omega's and for Pi's last pivot.")

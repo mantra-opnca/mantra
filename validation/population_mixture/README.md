@@ -92,8 +92,12 @@ neither was when this evidence was first checked in.
   carry if they were observed, `(N/2) tr(S S)` in the basis where Omega is the identity: the
   covariance manifold's own metric, an upper bound on what the data can hold. Left to the metric
   ridge instead, the coordinate's vanishing gradient dominated the gradient norm and the step,
-  and the control, once its derivatives were right, followed the variance down until the chart
-  could no longer represent Omega (issue #278) and ended unconverged.
+  and the control, once its derivatives were right, followed the variance down until the plan
+  refused Omega's matrix and ended unconverged. That refusal was an accident of the
+  representation: an absolute pivot test on a factor recovered from `L L^T`. Since issue #278 a
+  plan carries the factor and the test is relative, so nothing of that kind stops a fit, and one
+  that follows a variance down is refused by name at `FitConfig::covariance_pivot_floor` and says
+  so in its boundary diagnostics (`validation/positive_definiteness/README.md`).
 
 `Lbfgs` is gradient-only under the identity metric and is at its 60-iteration budget, still
 descending; it had not reached the singular region.
