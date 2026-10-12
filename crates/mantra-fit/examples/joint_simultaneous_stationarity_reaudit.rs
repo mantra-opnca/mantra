@@ -9,12 +9,19 @@
 //!
 //! Re-running the spike would not isolate that: the optimizers have changed since its report was
 //! committed, so its arms no longer stop at the same points. This example instead rebuilds each
-//! arm's final model from the parameters and Omega the committed report records, recomputes the
-//! Hessian there, and takes its spectrum twice:
+//! arm's final model from the parameters and Omega the September report records
+//! (`reports/joint_simultaneous_step_spike_b264b1da.json`, kept for this), recomputes the Hessian
+//! there, and takes its spectrum twice:
 //! - with the pre-#275 routine, reproduced here verbatim as a control. Matching the committed
 //!   numbers shows the Hessian is the one the report was computed from;
 //! - with the converged solver, checked against two invariants no eigensolver is needed for
 //!   (the trace and the squared Frobenius norm).
+//!
+//! The control held bit for bit at `68ed316c`, where issue #275 was resolved; that run is kept as
+//! `reports/stationarity_reaudit_68ed316c.{json,md}`. It does not hold on a later tree: the
+//! closure that computes the Hessian has changed since (issues #278 and #280), so the same points
+//! now have a different Hessian, which is itself a finding (README §3b, issue #279). The report
+//! is stamped with the revision it was computed at.
 //!
 //! On-demand only (`just joint-simultaneous-stationarity-reaudit`), not part of `just validation`.
 
@@ -28,6 +35,13 @@ use mantra_information::population_laplace_nll_implicit_function_theorem_closure
 use mantra_manifolds::symmetric_eigenvalues;
 use mantra_model::{load_model_package, RuntimePolicy};
 use serde_json::json;
+
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
+
+/// The September spike report, relative to the repository root: the points this audit rebuilds.
+const SOURCE_REPORT: &str =
+    "validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike_b264b1da.json";
 
 /// `mantra_manifolds::symmetric_eigenvalues` as it was before issue #275: at most 100 single
 /// Jacobi rotations, an absolute stop test, and the diagonal returned whether or not the matrix
@@ -77,6 +91,24 @@ fn pre_275_hundred_rotation_diagonal(matrix: &[Vec<f64>]) -> Vec<f64> {
     (0..n).map(|i| a[i][i]).collect()
 }
 
+/// Smallest eigenvalue of the correlation matrix of a recorded Omega: unit-free, zero where Omega
+/// is singular. It says which of the recorded points lie on the boundary of the positive-definite
+/// cone, where the Hessian depends most on how the random effects are eliminated.
+fn omega_correlation_min_eigenvalue(omega: &[serde_json::Value]) -> Option<f64> {
+    let n = omega.len();
+    let cell = |i: usize, j: usize| omega[i][j].as_f64();
+    let mut correlation = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            correlation[i][j] =
+                0.5 * (cell(i, j)? + cell(j, i)?) / (cell(i, i)? * cell(j, j)?).sqrt();
+        }
+    }
+    symmetric_eigenvalues(&correlation)
+        .ok()
+        .map(|values| extremes(&values).0)
+}
+
 fn extremes(values: &[f64]) -> (f64, f64) {
     (
         values.iter().copied().fold(f64::INFINITY, f64::min),
@@ -91,7 +123,8 @@ fn relative_difference(a: f64, b: f64) -> f64 {
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let directory = root.join("validation/joint_simultaneous_step/reports");
-    let mut report_path = directory.join("joint_simultaneous_step_spike.json");
+    let mut report_path = root.join(SOURCE_REPORT);
+    let mut source_report = SOURCE_REPORT.to_string();
     let mut output = directory.join("stationarity_reaudit.json");
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
@@ -99,6 +132,7 @@ fn main() {
         match args[i].as_str() {
             "--report" => {
                 report_path = PathBuf::from(&args[i + 1]);
+                source_report = args[i + 1].clone();
                 i += 2;
             }
             "--output" => {
@@ -134,10 +168,6 @@ fn main() {
     let policy = RuntimePolicy::default();
 
     let mut arms = Vec::new();
-    let mut table = vec![
-        "| arm | converged | marginal gradient norm | committed λ_min | committed λ_max | pre-#275 routine at the rebuilt point: λ_min | λ_max | converged λ_min | converged λ_max | negative eigenvalues | relative error of the committed λ_min | converged λ_min, modes 10^4 times tighter |".to_string(),
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|".to_string(),
-    ];
     for arm in fixture["arms"].as_array().unwrap() {
         let label = arm["arm"].as_str().unwrap();
         let (Some(parameters), Some(omega), Some(stationarity)) = (
@@ -234,16 +264,15 @@ fn main() {
         let committed_max = stationarity["hessian_max_eigenvalue"].as_f64().unwrap();
         let committed_gradient = stationarity["marginal_gradient_norm"].as_f64().unwrap();
         let committed_min_error = (committed_min - new_min) / new_min.abs();
-        table.push(format!(
-            "| `{label}` | {} | {gradient_norm:.3e} | {committed_min:.3e} | {committed_max:.3e} | {old_min:.3e} | {old_max:.3e} | {new_min:.3e} | {new_max:.3e} | {negative} | {:+.1}% | {} |",
-            if arm["converged"] == true { "yes" } else { "no" },
-            100.0 * committed_min_error,
+        println!(
+            "{label}: gradient {committed_gradient:.3e} recorded, {gradient_norm:.3e} here; smallest eigenvalue {committed_min:.3e} recorded, {old_min:.3e} by the pre-#275 routine here, {new_min:.3e} converged ({negative} negative), {} with the modes 10^4 times tighter",
             tightest_min.map_or("failed".to_string(), |value| format!("{value:.3e}")),
-        ));
+        );
         arms.push(json!({
             "arm": label,
             "converged": arm["converged"],
             "hessian_dimension": dimension,
+            "omega_correlation_min_eigenvalue": omega_correlation_min_eigenvalue(omega),
             "committed": {
                 "marginal_gradient_norm": committed_gradient,
                 "hessian_min_eigenvalue": committed_min,
@@ -274,17 +303,15 @@ fn main() {
         }));
     }
 
-    let table = table.join("\n") + "\n";
-    let report = json!({
+    let mut report = json!({
         "issue": 275,
         "audit": "joint_simultaneous_stationarity_reaudit",
-        "source_report": "validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json",
+        "source_report": source_report,
         "fixture": "tier4_moderate",
         "chart": "[fixed_log; residual_log; omega_log_cholesky]",
         "arms": arms,
     });
+    evidence_provenance::stamp(&mut report, &root);
     fs::write(&output, serde_json::to_string_pretty(&report).unwrap()).unwrap();
-    fs::write(output.with_extension("md"), &table).unwrap();
-    print!("{table}");
     println!("wrote {}", output.display());
 }

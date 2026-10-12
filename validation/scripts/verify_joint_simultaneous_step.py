@@ -1,20 +1,32 @@
 #!/usr/bin/env python3
-"""Checks validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json.
+"""Checks a joint-simultaneous-step spike report.
 
 Every fixture carries every arm (failures included); on every fixture where RTR converged, the
 cross-block-masked RTR reaches the same objective; every converging Laplace-at-eta simultaneous arm
 lands within a stated gap of RTR's marginal objective; the joint-penalized arm's Omega sits at or
 below RTR's on every diagonal; and no accepted step raises any arm's own merit.
+
+Those checks hold for any run of the study, the September one included
+(`--report validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike_b264b1da.json`).
+On the current report only, `claims` then holds every number the README's prose states outside
+its generated tables (issue #279), so the prose cannot outlive the run it describes.
+
+Usage: verify_joint_simultaneous_step.py [ROOT] [--report PATH]
 """
 
+import argparse
 import json
 import pathlib
-import sys
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-REPORT = ROOT / "validation" / "joint_simultaneous_step" / "reports" / "joint_simultaneous_step_spike.json"
+parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+parser.add_argument("root", nargs="?", default=".")
+parser.add_argument("--report", help="a spike report other than the committed current one; the README's claims are not checked on it")
+args = parser.parse_args()
+ROOT = pathlib.Path(args.root).resolve()
+CURRENT = ROOT / "validation" / "joint_simultaneous_step" / "reports" / "joint_simultaneous_step_spike.json"
+REPORT = pathlib.Path(args.report).resolve() if args.report else CURRENT
 if not REPORT.exists():
-    sys.exit(f"missing {REPORT}; run `just joint-simultaneous-step-spike` first")
+    raise SystemExit(f"missing {REPORT}; run `just joint-simultaneous-step-spike` first")
 report = json.loads(REPORT.read_text())
 failures = []
 TRUST_REGION_ARMS = ("simultaneous/laplace_at_eta/modes/secant_curvature/trust_region", "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region")
@@ -97,8 +109,8 @@ for fixture in report["fixtures"]:
             check(arm["trace"][-1].get("rejection_reason") != "trust-region-collapsed", f"{name}/{label}: converged on a collapsed trust region")
 
 if failures:
-    print("verify_joint_simultaneous_step: FAILED")
+    print(f"verify_joint_simultaneous_step: FAILED on {REPORT}")
     for failure in failures:
         print(f"  - {failure}")
-    sys.exit(1)
-print("verify_joint_simultaneous_step: ok")
+    raise SystemExit(1)
+print(f"verify_joint_simultaneous_step: ok ({REPORT.name})")

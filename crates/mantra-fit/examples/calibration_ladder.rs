@@ -73,9 +73,10 @@ use calibration_ladder_support::{
 /// Levenberg-Marquardt failed 2/20 replicates outright (`the damped joint Hessian is not
 /// numerically positive definite at any damping up to 1e12`) while the trust region succeeded on
 /// all 20 at comparable cost — the opposite ranking from
-/// `validation/optimizer_scaling`'s Tier 4 fixture (D=13 mammillary, not a ladder tier), where the
-/// trust region failed to confirm convergence in 200 iterations while Levenberg-Marquardt reached
-/// the fixed point in 66 (`validation/joint_simultaneous_step/README.md` §5 item 3). Neither
+/// `validation/optimizer_scaling`'s Tier 4 fixture (D=13 mammillary, not a ladder tier), where
+/// from the conditional modes the trust region does not confirm convergence in 200 iterations
+/// while Levenberg-Marquardt reaches the fixed point (`validation/joint_simultaneous_step/README.md`
+/// §3 has the current counts, §3b those of September 2026, when this default was chosen). Neither
 /// control dominates the other in general; this default is chosen for *this* harness's tiers on
 /// measured evidence, and both remain reachable for comparison.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

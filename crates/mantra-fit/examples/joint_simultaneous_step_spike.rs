@@ -5,7 +5,7 @@
 //! variable (`SimultaneousMerit`), and the fixtures are chosen so that the conditional modes move
 //! nonlinearly with `theta`.
 //!
-//! Per fixture, five arms from the same start and tolerances:
+//! Per fixture, nine arms from the same start and tolerances:
 //! - `rtr`: `fit_rtr` (exact cross-block Hessian, nested profiling);
 //! - `rtr_cross_blocks_masked`: `fit_rtr` with every cross block of its Hessian zeroed — issue #21
 //!   Q2 in isolation, nothing else changed;
@@ -25,15 +25,22 @@
 //! - `simultaneous/joint_penalized/modes`: the joint step on the joint penalized objective (joint
 //!   MAP), for the estimator bias issue #21 Q1 asks about.
 //!
+//! `tier4_moderate` carries a tenth, `rtr_restarted_from_laplace_at_eta_point` (issue #178): RTR
+//! from the first simultaneous arm's final point, and a stationarity audit of every arm.
+//!
 //! Every simultaneous arm reports the marginal `LaplaceContinuous` objective at its final `theta`
 //! with the modes re-converged (post hoc), the gap to RTR's objective, the fixed-effect and Omega
 //! distance to RTR's estimate, and how far its carried `eta` ended from the conditional modes.
 //! The 6-subject IV fixture from `optimizer_runtime.rs` (issue #21's own) additionally carries the
 //! cross-block coupling diagnostic of the exact IFT Hessian.
 //!
-//! On-demand only (`just joint-simultaneous-step-spike`), not part of `just validation`. Fixture
-//! builders are duplicated from `optimizer_runtime.rs` and `intrinsic_hessian_rtr_ablation.rs`
-//! (Cargo examples cannot share symbols; this repo duplicates rather than factoring).
+//! On-demand only (`just joint-simultaneous-step-spike`), not part of `just validation`, so the
+//! report is stamped with the revision it was computed at (issue #279; `head` and
+//! `working_tree_dirty`, `crates/support/evidence_provenance.rs`). `just validation` renders the
+//! README's tables from the committed report and checks them
+//! (`validation/scripts/render_joint_simultaneous_step.py --check`). Fixture builders are
+//! duplicated from `optimizer_runtime.rs` and `intrinsic_hessian_rtr_ablation.rs` (Cargo examples
+//! cannot share symbols; this repo duplicates rather than factoring).
 
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
 
@@ -62,6 +69,8 @@ use serde_json::json;
 
 #[path = "support/calibration_ladder.rs"]
 mod calibration_ladder_support;
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
 use calibration_ladder_support::population_from_simulated_replicate;
 
 // ---------------------------------------------------------------------------------------------
@@ -394,22 +403,43 @@ fn stationarity_audit(
     let plan = compile_scientific_model(model);
     match population_laplace_nll_implicit_function_theorem_closure(&plan, population, policy) {
         Ok((gradient, hessian)) => {
-            let eigenvalues =
-                mantra_manifolds::symmetric_eigenvalues(&hessian.information.values).unwrap();
-            let min = eigenvalues.iter().copied().fold(f64::INFINITY, f64::min);
-            let max = eigenvalues
-                .iter()
-                .copied()
-                .fold(f64::NEG_INFINITY, f64::max);
-            json!({
-                "marginal_gradient_norm": frobenius(gradient.gradient.values.iter().copied()),
-                "hessian_min_eigenvalue": min,
-                "hessian_max_eigenvalue": max,
-                "failed_subjects": hessian.failed_subjects.len(),
-            })
+            let marginal_gradient_norm = frobenius(gradient.gradient.values.iter().copied());
+            let failed_subjects = hessian.failed_subjects.len();
+            // A Hessian the eigensolver refuses (not finite, or not diagonalized) is this arm's
+            // result, not the run's: the gradient norm stands and the spectrum is an error.
+            match mantra_manifolds::symmetric_eigenvalues(&hessian.information.values) {
+                Ok(eigenvalues) => json!({
+                    "marginal_gradient_norm": marginal_gradient_norm,
+                    "hessian_min_eigenvalue": eigenvalues.iter().copied().fold(f64::INFINITY, f64::min),
+                    "hessian_max_eigenvalue": eigenvalues.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                    "failed_subjects": failed_subjects,
+                }),
+                Err(error) => json!({
+                    "marginal_gradient_norm": marginal_gradient_norm,
+                    "failed_subjects": failed_subjects,
+                    "error": error.to_string(),
+                }),
+            }
         }
         Err(error) => json!({"error": error.to_string()}),
     }
+}
+
+/// Smallest eigenvalue of Omega's correlation matrix: unit-free, one for a diagonal Omega and zero
+/// where Omega is singular. A fit that ends near zero has ended on the boundary of the
+/// positive-definite cone, where a gradient tolerance and a Hessian spectrum mean something else.
+fn omega_correlation_min_eigenvalue(omega: &[Vec<f64>]) -> Option<f64> {
+    let n = omega.len();
+    let correlation: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| 0.5 * (omega[i][j] + omega[j][i]) / (omega[i][i] * omega[j][j]).sqrt())
+                .collect()
+        })
+        .collect();
+    mantra_manifolds::symmetric_eigenvalues(&correlation)
+        .ok()
+        .map(|values| values.into_iter().fold(f64::INFINITY, f64::min))
 }
 
 fn parameters_json(model: &mantra_model::ScientificModel) -> BTreeMap<String, f64> {
@@ -455,7 +485,9 @@ fn rtr_json(
         "marginal_objective_gap_to_rtr": reference.map(|r| result.objective - r.objective),
         "parameters": parameters,
         "omega": result.model.random_effects[0].covariance,
+        "omega_correlation_min_eigenvalue": omega_correlation_min_eigenvalue(&result.model.random_effects[0].covariance),
         "fixed_effect_max_relative_distance_to_rtr": reference.map(|r| max_relative_distance(&parameters_json(&result.model), &parameters_json(&r.model))),
+        "boundary_diagnostics": result.boundary_diagnostics,
         "trace": trace_json(&result.iterations),
     })
 }
@@ -492,6 +524,7 @@ fn simultaneous_json(
         "marginal_objective_gap_to_rtr": result.marginal_objective_at_reconverged_modes - reference.objective,
         "parameters": parameters,
         "omega": omega,
+        "omega_correlation_min_eigenvalue": omega_correlation_min_eigenvalue(omega),
         "omega_diagonal_ratio_to_rtr": omega_diag_ratio,
         "fixed_effect_max_relative_distance_to_rtr": max_relative_distance(&parameters_json(&result.model), &parameters_json(&reference.model)),
         "final_eta_distance_to_modes": result.final_eta_distance_to_modes,
@@ -520,7 +553,7 @@ fn parse_args() -> (PathBuf, usize) {
                     .expect("--max-iterations takes an integer");
                 i += 2;
             }
-            _ => i += 1,
+            other => panic!("unknown argument '{other}'"),
         }
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -533,6 +566,15 @@ fn parse_args() -> (PathBuf, usize) {
 fn main() {
     let (output, max_iterations) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut payload = json!({
+        "spike": "joint_simultaneous_step_spike",
+        "issue": 21,
+        "max_iterations": max_iterations,
+        "logical_cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
+    });
+    // Before any work: the stamp describes the tree this binary was built from.
+    evidence_provenance::stamp(&mut payload, &root);
+    let run_start = Instant::now();
     let policy = RuntimePolicy::default();
     let rtr_config = FitConfig {
         max_iterations,
@@ -761,12 +803,8 @@ fn main() {
             "arms": arms,
         }));
     }
-    let payload = json!({
-        "spike": "joint_simultaneous_step_spike",
-        "issue": 21,
-        "max_iterations": max_iterations,
-        "fixtures": fixtures_json,
-    });
+    payload["total_wall_ms"] = json!(run_start.elapsed().as_secs_f64() * 1000.0);
+    payload["fixtures"] = json!(fixtures_json);
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent).unwrap();
     }

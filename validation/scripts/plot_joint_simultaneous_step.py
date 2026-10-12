@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
-"""Plots for validation/joint_simultaneous_step/ from reports/joint_simultaneous_step_spike.json."""
+"""Plots for validation/joint_simultaneous_step/ from a spike report.
 
+By default the committed current report, into the layer's `assets/`. Another report (the September
+one, a scratch run) needs `--assets-dir` as well, so that plotting history cannot replace the
+current figures.
+
+Usage: plot_joint_simultaneous_step.py [ROOT] [--report PATH --assets-dir DIR]
+"""
+
+import argparse
 import json
 import pathlib
 import sys
@@ -10,80 +18,92 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dashboard_style  # noqa: E402
+
+parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+parser.add_argument("root", nargs="?", default=".")
+parser.add_argument("--report")
+parser.add_argument("--assets-dir")
+args = parser.parse_args()
+if args.report and not args.assets_dir:
+    parser.error("--report needs --assets-dir: only the current report is plotted into the layer's assets")
+ROOT = pathlib.Path(args.root).resolve()
 LAYER = ROOT / "validation" / "joint_simultaneous_step"
-REPORT = LAYER / "reports" / "joint_simultaneous_step_spike.json"
-ASSETS = LAYER / "assets"
+REPORT = pathlib.Path(args.report).resolve() if args.report else LAYER / "reports" / "joint_simultaneous_step_spike.json"
+SEPTEMBER = LAYER / "reports" / "joint_simultaneous_step_spike_b264b1da.json"
+ASSETS = pathlib.Path(args.assets_dir).resolve() if args.assets_dir else LAYER / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
 report = json.loads(REPORT.read_text())
-plt.style.use("dark_background")
-BG = "#0b1020"
-CARD = "#111827"
+dashboard_style.use()
 COLORS = {"rtr": "#60a5fa", "rtr_cross_blocks_masked": "#a78bfa", "simultaneous/laplace_at_eta/modes": "#34d399", "simultaneous/laplace_at_eta/modes/exact_curvature": "#10b981", "simultaneous/laplace_at_eta/modes/secant_curvature": "#2dd4bf", "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region": "#22d3ee", "simultaneous/laplace_at_eta/zero": "#fbbf24", "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region": "#f59e0b", "simultaneous/joint_penalized/modes": "#f472b6"}
 SHORT = {"rtr": "RTR", "rtr_cross_blocks_masked": "RTR masked", "simultaneous/laplace_at_eta/modes": "sim. Laplace@eta (modes)", "simultaneous/laplace_at_eta/modes/exact_curvature": "sim. Laplace@eta (modes, exact log-det curvature)", "simultaneous/laplace_at_eta/modes/secant_curvature": "sim. Laplace@eta (modes, SR1 log-det curvature)", "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region": "sim. Laplace@eta (modes, SR1, trust region)", "simultaneous/laplace_at_eta/zero": "sim. Laplace@eta (zero)", "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region": "sim. Laplace@eta (zero, SR1, trust region)", "simultaneous/joint_penalized/modes": "sim. joint MAP"}
+FIXTURE_COLORS = dict(zip(["issue21_six_subject_iv", "tier1_well_conditioned", "tier4_moderate", "mixed_domain_chart", "near_singular_omega", "tier6_generic_ode_nonlinear"], dashboard_style.SERIES + ["#fbbf24"]))
 
 
 def style(ax, title, xlabel, ylabel):
-    ax.set_facecolor(CARD)
     ax.set_title(title, fontsize=10)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.grid(alpha=0.25)
+    ax.grid(alpha=0.6)
+
+
+def arms_of(fixture):
+    return {arm["arm"]: arm for arm in fixture["arms"]}
 
 
 fixtures = [f for f in report["fixtures"] if "rtr_error" not in f]
 
-# 1. outer iterations and wall time per arm per fixture
-fig, axes = plt.subplots(1, 2, figsize=(14, 5), facecolor=BG)
+# 1. outer iterations and wall time per arm per fixture; an arm that did not converge is hatched
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 arm_order = list(COLORS)
 width = 0.8 / len(arm_order)
 for ai, arm_name in enumerate(arm_order):
-    iters, walls = [], []
-    for fixture in fixtures:
-        arms = {a["arm"]: a for a in fixture["arms"]}
-        arm = arms.get(arm_name, {})
-        iters.append(arm.get("outer_iterations", 0) if arm.get("converged") else 0)
-        walls.append(arm.get("wall_ms", 0) if arm.get("converged") else 0)
-    offs = [i + (ai - (len(arm_order) - 1) / 2) * width for i in range(len(fixtures))]
-    axes[0].bar(offs, iters, width=width, color=COLORS[arm_name], label=SHORT[arm_name])
-    axes[1].bar(offs, walls, width=width, color=COLORS[arm_name], label=SHORT[arm_name])
-for ax, title, ylabel in [(axes[0], "Outer iterations to convergence (0 = did not converge)", "iterations"), (axes[1], "Wall time per fit", "ms")]:
+    for fi, fixture in enumerate(fixtures):
+        arm = arms_of(fixture).get(arm_name, {})
+        if "outer_iterations" not in arm:
+            continue
+        x = fi + (ai - (len(arm_order) - 1) / 2) * width
+        look = {"color": COLORS[arm_name]} if arm["converged"] else {"color": "none", "edgecolor": COLORS[arm_name], "hatch": "////", "linewidth": 0.6}
+        axes[0].bar(x, arm["outer_iterations"], width=width, label=SHORT[arm_name] if fi == 0 else None, **look)
+        axes[1].bar(x, arm["wall_ms"], width=width, **look)
+for ax, title, ylabel in [(axes[0], "Outer iterations (hatched: did not converge)", "iterations"), (axes[1], "Wall time per fit (hatched: did not converge)", "ms")]:
     ax.set_xticks(range(len(fixtures)))
     ax.set_xticklabels([f["fixture"] for f in fixtures], rotation=15, fontsize=8)
     style(ax, title, "", ylabel)
-    ax.legend(fontsize=7)
-axes[1].set_yscale("log")
+    ax.set_yscale("log")
+handles = [plt.Rectangle((0, 0), 1, 1, color=COLORS[name]) for name in arm_order]
+axes[0].legend(handles, [SHORT[name] for name in arm_order], fontsize=7)
 fig.tight_layout()
-fig.savefig(ASSETS / "arms_iterations_wall.png", dpi=130, facecolor=BG)
+fig.savefig(ASSETS / "arms_iterations_wall.png", dpi=130)
 
 # 2. marginal-objective gap and estimate distance to RTR for the simultaneous arms
-fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), facecolor=BG)
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
 sim_arms = [a for a in arm_order if a.startswith("simultaneous")]
 width = 0.8 / len(sim_arms)
 for ai, arm_name in enumerate(sim_arms):
     gaps, dists = [], []
     for fixture in fixtures:
-        arms = {a["arm"]: a for a in fixture["arms"]}
-        arm = arms.get(arm_name, {})
+        arm = arms_of(fixture).get(arm_name, {})
         gaps.append(arm.get("marginal_objective_gap_to_rtr", 0) if arm.get("converged") else 0)
         dists.append(arm.get("final_eta_distance_to_modes", 0) if arm.get("converged") else 0)
     offs = [i + (ai - (len(sim_arms) - 1) / 2) * width for i in range(len(fixtures))]
     axes[0].bar(offs, gaps, width=width, color=COLORS[arm_name], label=SHORT[arm_name])
     axes[1].bar(offs, [max(d, 1e-12) for d in dists], width=width, color=COLORS[arm_name], label=SHORT[arm_name])
-for ax, title, ylabel in [(axes[0], "Marginal objective at re-converged modes minus RTR's (nats)", "nats"), (axes[1], "Final distance of the carried eta from the conditional modes", "max |eta - eta_hat|")]:
+for ax, title, ylabel in [(axes[0], "Marginal objective at re-converged modes minus RTR's (nats; converged arms)", "nats"), (axes[1], "Final distance of the carried eta from the conditional modes (converged arms)", "max |eta - eta_hat|")]:
     ax.set_xticks(range(len(fixtures)))
     ax.set_xticklabels([f["fixture"] for f in fixtures], rotation=15, fontsize=8)
     style(ax, title, "", ylabel)
     ax.legend(fontsize=7)
-axes[0].set_yscale("symlog", linthresh=1e-4)
+axes[0].set_yscale("symlog", linthresh=1e-7)
 axes[1].set_yscale("log")
 fig.tight_layout()
-fig.savefig(ASSETS / "simultaneous_gap_and_eta_distance.png", dpi=130, facecolor=BG)
+fig.savefig(ASSETS / "simultaneous_gap_and_eta_distance.png", dpi=130)
 
 # 3. traces on the nonlinear fixture: merit above its final value, and the eta residual
 target = next((f for f in fixtures if f["fixture"] == "tier6_generic_ode_nonlinear"), fixtures[-1])
-arms = {a["arm"]: a for a in target["arms"]}
-fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), facecolor=BG)
+arms = arms_of(target)
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
 for arm_name in arm_order:
     arm = arms.get(arm_name)
     if not arm or "trace" not in arm:
@@ -98,13 +118,13 @@ style(axes[1], f"{target['fixture']}: carried-eta residual max_i |d merit / d et
 axes[0].legend(fontsize=7)
 axes[1].legend(fontsize=7)
 fig.tight_layout()
-fig.savefig(ASSETS / "nonlinear_fixture_traces.png", dpi=130, facecolor=BG)
+fig.savefig(ASSETS / "nonlinear_fixture_traces.png", dpi=130)
 
 # 4. cross-block coupling on issue #21's fixture
 six = next((f for f in fixtures if f.get("coupling")), None)
 if six:
     c = six["coupling"]
-    fig, ax = plt.subplots(figsize=(6, 4.2), facecolor=BG)
+    fig, ax = plt.subplots(figsize=(6, 4.2))
     labels = ["start", "RTR optimum"]
     ratios = [c["at_start"]["off_diagonal_to_block_diagonal_frobenius_ratio"], c["at_rtr_optimum"]["off_diagonal_to_block_diagonal_frobenius_ratio"]]
     cosines = [c["at_start"]["newton_direction_cosine_full_vs_block_diagonal"], c["at_rtr_optimum"]["newton_direction_cosine_full_vs_block_diagonal"]]
@@ -116,5 +136,33 @@ if six:
     style(ax, "Cross-block coupling of the exact IFT Hessian (issue #21 fixture)", "", "")
     ax.legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(ASSETS / "cross_block_coupling.png", dpi=130, facecolor=BG)
+    fig.savefig(ASSETS / "cross_block_coupling.png", dpi=130)
+
+# 5. issue #279: every arm in September against now. On the diagonal nothing moved.
+if not args.report and SEPTEMBER.exists():
+    september = {f["fixture"]: arms_of(f) for f in json.loads(SEPTEMBER.read_text())["fixtures"]}
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.4))
+    for fixture in fixtures:
+        color = FIXTURE_COLORS.get(fixture["fixture"], dashboard_style.TEXT_MUTED)
+        for name, arm in arms_of(fixture).items():
+            then = september.get(fixture["fixture"], {}).get(name, {})
+            if "outer_iterations" not in arm or "outer_iterations" not in then:
+                continue
+            same = arm["converged"] == then["converged"]
+            marker = "o" if same else ("^" if arm["converged"] else "v")
+            look = {"color": color, "marker": marker, "s": 26 if same else 70, "alpha": 0.85, "edgecolors": dashboard_style.TEXT_LIGHT if not same else "none", "linewidths": 0.8}
+            axes[0].scatter(then["outer_iterations"], arm["outer_iterations"], **look)
+            axes[1].scatter(then["wall_ms"], arm["wall_ms"], **look)
+    for ax, title, unit in [(axes[0], "Outer iterations", "iterations"), (axes[1], "Wall time per fit", "ms")]:
+        low, high = min(ax.get_xlim()[0], ax.get_ylim()[0]), max(ax.get_xlim()[1], ax.get_ylim()[1])
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        low = max(low, 1.0)
+        ax.plot([low, high], [low, high], color=dashboard_style.TEXT_MUTED, linewidth=0.8, linestyle="--")
+        style(ax, f"{title}: September (b264b1da) against the current report", f"September, {unit}", f"now, {unit}")
+    handles = [plt.Line2D([], [], color=color, marker="o", linestyle="") for color in FIXTURE_COLORS.values()]
+    handles += [plt.Line2D([], [], color=dashboard_style.TEXT_LIGHT, marker=m, linestyle="") for m in ("^", "v")]
+    axes[0].legend(handles, [*FIXTURE_COLORS, "now converges, did not then", "converged then, does not now"], fontsize=7)
+    fig.tight_layout()
+    fig.savefig(ASSETS / "drift_september_vs_current.png", dpi=130)
 print(f"wrote plots to {ASSETS}")

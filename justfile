@@ -801,6 +801,7 @@ validation:
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_check_evidence_tiers.py
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_evidence_provenance.py
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/render_parallel_readmes.py . --check
     ./target/release/examples/execution_shape_census
@@ -1245,15 +1246,18 @@ group-metric-profile:
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked
 # comparator on fixtures whose modes move nonlinearly with theta. On-demand only, not part of
-# `just validation` — see validation/joint_simultaneous_step/README.md.
+# `just validation` — see validation/joint_simultaneous_step/README.md. The report is stamped with
+# the revision it ran at (issue #279): commit the code, then run this on the clean tree. The
+# September run is reports/joint_simultaneous_step_spike_b264b1da.json and is not regenerated.
 joint-simultaneous-step-spike:
     cargo run --release -p mantra-fit --example joint_simultaneous_step_spike
     python3 validation/scripts/verify_joint_simultaneous_step.py .
-    python3 validation/scripts/plot_joint_simultaneous_step.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_joint_simultaneous_step.py .
 
-# Issue #275: recompute the Tier 4 stationarity spectra of the committed joint-step report at its
-# recorded final points, with the pre-#275 eigenvalue routine as a control and the converged
-# solver. On-demand only; writes reports/stationarity_reaudit.{json,md}.
+# Issues #275 and #279: the Laplace gradient and Hessian spectrum at the final points the September
+# joint-step report records, with the pre-#275 eigenvalue routine as a control and the converged
+# solver. On-demand only; writes the stamped reports/stationarity_reaudit.json. The run of issue
+# #275, at 68ed316c, is reports/stationarity_reaudit_68ed316c.json and is not regenerated.
 joint-simultaneous-stationarity-reaudit:
     cargo run --release -p mantra-fit --example joint_simultaneous_stationarity_reaudit
 

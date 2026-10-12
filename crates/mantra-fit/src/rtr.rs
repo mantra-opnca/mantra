@@ -1558,9 +1558,11 @@ pub(crate) mod tests {
 
     /// Issue #178: the trace tail `fit_rtr` reported as converged on
     /// `validation/optimizer_scaling`'s Tier 4 fixture — three rejected trust-region steps, then
-    /// one accepted step of length 3.6e-12 with a metric gradient norm of 2.49 (report
-    /// `validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json`, arm
-    /// `rtr`, fixture `tier4_moderate`). Under the ungated rule this returned `true`.
+    /// one accepted step of length 3.6e-12 with a metric gradient norm of 2.49 (arm `rtr`,
+    /// fixture `tier4_moderate` of
+    /// `validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json` as first
+    /// committed, `git show 3d9239ff:<that path>`; no later run of the study has this tail).
+    /// Under the ungated rule this returned `true`.
     #[test]
     fn plateau_rule_rejects_a_micro_step_with_a_large_gradient() {
         let config = FitConfig::default();
