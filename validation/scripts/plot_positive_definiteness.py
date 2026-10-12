@@ -3,10 +3,10 @@
 
 Reads reports/positive_definiteness.json (the `positive_definiteness_evidence` example),
 reports/unit_scaling.json (the `unit_scaling_evidence` example: fits and a diagnostic under exact
-changes of units) and, where present, reports/stage1_account.json and reports/stage2_account.json
-(what the first two stages moved, recorded when they landed) and reports/unit_scaling_baseline.json
-(the unit-scaling study at the commit before the third stage); those three are history, not
-regenerated. Enforces the gates below and regenerates assets/positive-definiteness.{png,svg},
+changes of units) and, where present, reports/stage1_account.json, reports/stage2_account.json and
+reports/stage3_account.json (what each stage moved, recorded when it landed) and
+reports/unit_scaling_baseline.json (the unit-scaling study at the commit before the third stage);
+those four are history, not regenerated. Enforces the gates below and regenerates assets/positive-definiteness.{png,svg},
 assets/unit-scaling.{png,svg} and README.md. Exit status is non-zero when a gate fails.
 """
 import json
@@ -28,6 +28,8 @@ account_path = OUT / "reports" / "stage1_account.json"
 account = json.loads(account_path.read_text()) if account_path.exists() else None
 factor_account_path = OUT / "reports" / "stage2_account.json"
 factor_account = json.loads(factor_account_path.read_text()) if factor_account_path.exists() else None
+units_account_path = OUT / "reports" / "stage3_account.json"
+units_account = json.loads(units_account_path.read_text()) if units_account_path.exists() else None
 
 units = json.loads((OUT / "reports" / "unit_scaling.json").read_text())
 units_before_path = OUT / "reports" / "unit_scaling_baseline.json"
@@ -621,7 +623,8 @@ a(md(["Where", "Before", "Now"], [
      "an entry at most `1e-10` of the block's largest, or of one",
      "the same comparison on `s_i^2 a_ii`"],
     ["The design optimizer's ridge (`rtr_core`, used by `mantra-design`)", "`ridge` added to the diagonal",
-     "`ridge` times the metric's largest diagonal entry"],
+     "the same on a logged, logit or simplex coordinate, whose unit is one; `ridge` times its own metric "
+     "entry on an identity-chart coordinate"],
     ["The damping of a joint estimating-equation step", "`1e-8 * max(scale, 1)`", "`1e-8 * scale`"],
     ["The agreement ratio of a mode-search step", "formed where the predicted decrease exceeds `1e-14`",
      "formed where it exceeds the objective's resolution at the step"],
@@ -745,12 +748,25 @@ a("The estimate, the objective and the path are the same in every unit, before a
   "convention above) and the fit says that instead. A variance that goes to zero is followed as far as "
   "the trust region takes it, in either units, and is reported from its information. The model-only "
   "diagnostics that remain are ratios (an eigenvalue ratio, a correlation, a `bounded` residual "
-  "parameter within `1e-6` of its declared width of an end). The Euclidean optimizers, the "
-  "joint-simultaneous one and the identity-metric group fitters step in no metric and so have no "
-  "rule that could find a coordinate uninformed while they run: each assembles its "
+  "parameter within `1e-6` of its declared width of an end). The optimizers that assemble no "
+  "expected-information block while they run (`Bfgs`, `Lbfgs`, the Euclidean and the diagonal "
+  "natural-gradient descents) and the identity-metric group fitters have no rule that could find a "
+  "coordinate uninformed on the way: each assembles its "
   "expected-information blocks once, at the point it reports, and reads them by the same rule "
   "(\"at the fitted point k of the n coordinates of the Pi expected-information block have negligible "
   "information in chart units\"), and says so when that assembly could not be made.\n")
+if units_account is not None:
+    a("### What the chart-unit rules moved\n")
+    a(f"Recorded when the third stage landed (`reports/stage3_account.json`; history, not "
+      f"regenerated). {units_account['method']}\n")
+    a(md(["What", "Before", "Now"],
+         [[c["what"], c["before"], c["now"]] for c in units_account["counts"]], text=True))
+    a("")
+    a(md(["Case", "Before", "Now", "Why"],
+         [[c["case"], c["before"], c["now"], c["reason"]] for c in units_account["cases"]], text=True))
+    a("")
+    for note in units_account.get("notes", []):
+        a(note + "\n")
 if factor_account is not None:
     a("## What carrying the factor moved\n")
     a(f"Recorded when the second stage landed (`reports/stage2_account.json`; history, not "
@@ -815,7 +831,9 @@ a("- `crates/mantra-fit/src/occasion_fit.rs`, "
   "unit-free in chart units. Each fails with the thresholds restored. "
   "`an_optimizer_with_no_metric_reports_a_collapsed_variance_from_the_fitted_point`: `Bfgs` and `Lbfgs` "
   "report a collapsed variance from the expected information at the point they stop.")
-a("- `crates/mantra-fit/src/rtr_core.rs`, `the_search_does_not_depend_on_the_units_of_its_coordinates`; "
+a("- `crates/mantra-fit/src/rtr_core.rs`, `the_search_does_not_depend_on_the_units_of_its_coordinates` "
+  "(a real coordinate) and `a_search_that_runs_into_a_bound_stops_there` (a logit one, where a ridge "
+  "that is a fraction of the metric vanishes with it and the search never stops); "
   "`crates/mantra-engine/src/block_elimination.rs`, "
   "`the_damped_estimating_equation_step_does_not_depend_on_the_jacobian_s_units`; "
   "`crates/mantra-engine/src/lib.rs`, "

@@ -222,12 +222,12 @@
       "objective": -60.693825183160655
     },
     "rtr": {
-      "cl_fast": 7.979659867857205,
-      "cl_slow": 2.0231923501182996,
+      "cl_fast": 7.979659867857548,
+      "cl_slow": 2.0231923501182583,
       "converged": true,
-      "final_gradient_norm": 3.8052075750518067e-6,
+      "final_gradient_norm": 3.8052065317119177e-6,
       "iterations": 16,
-      "objective": -60.88753354244276
+      "objective": -60.8875335424428
     },
     "start_offset": 2.5
   },

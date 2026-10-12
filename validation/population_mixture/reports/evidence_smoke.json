@@ -164,25 +164,25 @@
       }
     },
     "naive_control": {
-      "cl": 4.014905772967678,
+      "cl": 4.01490584420288,
       "cl_tolerance": 0.1,
       "converged": true,
       "expected_cl": 4.0,
       "expected_omega_cl": 0.4804530139182014,
       "fit": {
         "boundary_diagnostics": [
-          "Omega is near-singular: eigenvalue ratio 3.592e7 exceeds 1e4 (min 1.334e-8, max 4.793e-1)",
-          "the Omega expected-information metric block had a coordinate with negligible information in 10 of 21 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
+          "Omega is near-singular: eigenvalue ratio 1.840e8 exceeds 1e4 (min 2.605e-9, max 4.793e-1)",
+          "the Omega expected-information metric block had a coordinate with negligible information in 7 of 25 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
         ],
         "converged": true,
-        "final_gradient_norm": 5.553200533657681e-6,
+        "final_gradient_norm": 1.6268585450301668e-6,
         "final_trust_region_radius": 64.0,
-        "iterations": 23,
+        "iterations": 27,
         "max_iterations": 60,
-        "objective": -44.53795069456808,
-        "omega_cl": 0.47913386845733114,
-        "omega_eigenvalue_ratio": 35923448.07592435,
-        "omega_min_eigenvalue": 1.3341460903875928e-8,
+        "objective": -44.53795761827661,
+        "omega_cl": 0.47913388243951527,
+        "omega_eigenvalue_ratio": 183955806.03940526,
+        "omega_min_eigenvalue": 2.6053610502573778e-9,
         "rejected_steps": 3,
         "termination": "gradient_tolerance"
       },
@@ -190,8 +190,8 @@
       "start_cl": 5.0
     },
     "rtr": {
-      "cl_fast": 2.023192337389784,
-      "cl_slow": 7.979659680756705,
+      "cl_fast": 2.023192337389797,
+      "cl_slow": 7.979659680756716,
       "converged": true,
       "fit": {
         "boundary_diagnostics": [
@@ -200,14 +200,14 @@
           "the metric came from the Monte Carlo score outer product in 15 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
         ],
         "converged": true,
-        "final_gradient_norm": 1.3614556899706302e-7,
+        "final_gradient_norm": 1.3614583127764647e-7,
         "final_trust_region_radius": 8.0,
         "iterations": 17,
         "max_iterations": 60,
-        "objective": -60.88753354241727,
-        "omega_cl": 0.004676033764354184,
-        "omega_eigenvalue_ratio": 122841780817.11856,
-        "omega_min_eigenvalue": 4.0011831934465806e-14,
+        "objective": -60.8875335424004,
+        "omega_cl": 0.0046760337643551265,
+        "omega_eigenvalue_ratio": 122842296166.58769,
+        "omega_min_eigenvalue": 4.001166407635849e-14,
         "rejected_steps": 3,
         "termination": "gradient_tolerance"
       }

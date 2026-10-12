@@ -24,7 +24,7 @@ log-ratio error. Reference: the Bateman closed form evaluated at each draw's nat
 | treatment | aggregate | MANTRA | closed form | worlds in the aggregate | agrees |
 |---|---|---|---|---|---|
 | expected_over_parameter_draws | mean of 20 draws | 0.24502155 | 0.24502154 | 20 | yes |
-| worst_case_over_draws | worst draw (minimax) | 0.31678677 | 0.31678677 | 1 | yes |
+| worst_case_over_draws | worst draw (minimax) | 0.31678678 | 0.31678677 | 1 | yes |
 | worst_case_over_draws | CVaR: mean of worst 5 of 20 | 0.29249373 | 0.29249373 | 5 | yes |
 
 Every per-draw value in `by_world` also equals its closed form to 1e-5.
@@ -60,7 +60,7 @@ reasons it was refused (section C, and the tests) and never a matrix.
 | dD*/d ln CL | 63.4506 | 63.4506 | -D* d ln A / d ln CL |
 | dD*/d ln V | 16.3473 | 16.3473 |  |
 | dD*/d ln Ka | -0.788229 | -0.788229 |  |
-| Var(D*) (mg^2) | 9.63545 | 9.63546 | J Sigma J^T, Sigma = draws' log-covariance |
+| Var(D*) (mg^2) | 9.63545 | 9.63545 | J Sigma J^T, Sigma = draws' log-covariance |
 | SD(D*) (mg) | 3.1041 | 3.1041 | empirical SD of the 20 re-optimized optima: 2.9278 mg |
 | Hessian condition | 1 |  | one free coordinate |
 
