@@ -217,6 +217,51 @@ point",
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    if !model.uses_monte_carlo_information() {
+        use crate::chart_units::{chart_units_in, ChartBlock};
+        // The variance components come as one dense matrix over `[omega; one block per tier;
+        // residual]`: read each diagonal block by its place in the chart.
+        let blocks = (|| {
+            let dense = mantra_information::group_chain_expected_information_blocks_cached(
+                &model,
+                population,
+                policy,
+                config.fit.finite_difference_step,
+            )?
+            .variance_component_information;
+            let mut chart = vec![("Omega", ChartBlock::Omega)];
+            chart.extend(
+                (0..model.group_chain.len())
+                    .map(|tier| ("Sigma_group", ChartBlock::GroupSigma { tier })),
+            );
+            chart.push(("residual-error", ChartBlock::Residual));
+            let mut offset = 0;
+            let mut read = Vec::with_capacity(chart.len());
+            for (label, block) in chart {
+                let length = chart_units_in(&model, &[block])?.len();
+                let end = (offset + length).min(dense.len());
+                read.push((
+                    label,
+                    block,
+                    dense[offset.min(end)..end]
+                        .iter()
+                        .map(|row| row[offset.min(end)..end].to_vec())
+                        .collect::<Vec<_>>(),
+                ));
+                offset += length;
+            }
+            if offset != dense.len() {
+                return Err(mantra_types::MantraError::Numerical(format!(
+                    "the variance-component information has {} coordinates and the chart {offset}",
+                    dense.len()
+                )));
+            }
+            Ok(read)
+        })();
+        boundary_diagnostics.extend(crate::finalize::uninformed_blocks_at_the_fitted_point(
+            &model, blocks,
+        ));
+    }
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.fit.covariance_pivot_floor()?,
     ));

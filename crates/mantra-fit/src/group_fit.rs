@@ -253,6 +253,29 @@ fitted point",
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    if !model.uses_monte_carlo_information() {
+        use crate::chart_units::ChartBlock;
+        boundary_diagnostics.extend(crate::finalize::uninformed_blocks_at_the_fitted_point(
+            &model,
+            mantra_information::group_expected_information_blocks_cached(
+                &model,
+                population,
+                policy,
+                config.fit.finite_difference_step,
+            )
+            .map(|blocks| {
+                vec![
+                    ("Omega", ChartBlock::Omega, blocks.omega),
+                    (
+                        "Sigma_group",
+                        ChartBlock::GroupSigma { tier: 0 },
+                        blocks.sigma_group,
+                    ),
+                    ("residual-error", ChartBlock::Residual, blocks.residual),
+                ]
+            }),
+        ));
+    }
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.fit.covariance_pivot_floor()?,
     ));

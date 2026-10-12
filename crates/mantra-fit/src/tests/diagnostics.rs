@@ -113,6 +113,106 @@ fn boundary_diagnostics_do_not_depend_on_the_units_of_a_variance_or_a_scale() {
     }
 }
 
+/// Issue #278: an optimizer that steps in no metric has no rule that could find a coordinate
+/// uninformed while it runs, so the expected information is read once at the point it reports.
+/// Without that the collapsed variance below is reported by the metric-based optimizers only.
+#[test]
+fn an_optimizer_with_no_metric_reports_a_collapsed_variance_from_the_fitted_point() {
+    let model = iv_model(
+        TRUTH_CL,
+        TRUTH_V,
+        [[0.09, 0.0], [0.0, 1e-11]],
+        TRUTH_SIGMA_ADD,
+    );
+    let population = truth_population();
+    let config = FitConfig {
+        max_iterations: 0,
+        ..FitConfig::default()
+    };
+    let at_the_point = |result: &FitResult| {
+        result
+            .boundary_diagnostics
+            .iter()
+            .filter(|line| {
+                line.starts_with("at the fitted point 1 of the 3 coordinates of the Omega")
+            })
+            .count()
+    };
+    for kind in [OptimizerKind::Bfgs, OptimizerKind::Lbfgs] {
+        let result = fit_with_optimizer(
+            kind,
+            &model,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+        assert_eq!(
+            at_the_point(&result),
+            1,
+            "{kind:?}: {:#?}",
+            result.boundary_diagnostics
+        );
+    }
+    // Where the data inform every coordinate there is nothing to say.
+    let informed = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let result = fit_with_optimizer(
+        OptimizerKind::Bfgs,
+        &informed,
+        &population,
+        &RuntimePolicy::default(),
+        &config,
+    )
+    .unwrap();
+    assert!(
+        !result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("negligible information")),
+        "{:#?}",
+        result.boundary_diagnostics
+    );
+}
+
+/// The assessment says when it could not be made, and reads each block in its own chart units.
+#[test]
+fn the_fitted_point_assessment_names_what_it_could_not_read() {
+    use crate::chart_units::ChartBlock;
+    let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let failed = uninformed_blocks_at_the_fitted_point(
+        &model,
+        Err(MantraError::Numerical("no factor".into())),
+    );
+    assert_eq!(failed.len(), 1);
+    assert!(failed[0].contains("could not be assessed") && failed[0].contains("no factor"));
+    let wrong_shape = uninformed_blocks_at_the_fitted_point(
+        &model,
+        Ok(vec![("Omega", ChartBlock::Omega, vec![vec![1.0]])]),
+    );
+    assert!(
+        wrong_shape[0].contains("could not be assessed"),
+        "{wrong_shape:?}"
+    );
+    let informed = vec![
+        vec![4.0, 0.0, 0.0],
+        vec![0.0, 3.0, 0.0],
+        vec![0.0, 0.0, 5.0],
+    ];
+    assert!(uninformed_blocks_at_the_fitted_point(
+        &model,
+        Ok(vec![("Omega", ChartBlock::Omega, informed.clone())])
+    )
+    .is_empty());
+    let mut uninformed = informed;
+    uninformed[2][2] = 1e-12;
+    let lines = uninformed_blocks_at_the_fitted_point(
+        &model,
+        Ok(vec![("Omega", ChartBlock::Omega, uninformed)]),
+    );
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].starts_with("at the fitted point 1 of the 3 coordinates of the Omega"));
+}
+
 #[test]
 fn boundary_diagnostics_are_silent_for_a_well_conditioned_omega() {
     let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);

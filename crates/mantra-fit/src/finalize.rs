@@ -442,6 +442,101 @@ pub(crate) fn uninformed_occasion_block_diagnostics() -> Vec<String> {
     diagnostics
 }
 
+/// One expected-information block with its name and its place in the chart.
+pub(crate) type InformationBlockInItsChart =
+    (&'static str, crate::chart_units::ChartBlock, Vec<Vec<f64>>);
+
+/// What a fitter that steps in no metric says about a collapsed variance or scale (issue #278).
+///
+/// A fitter with a Fisher-type metric reports a coordinate its metric found uninformed while it
+/// ran. One without (the Euclidean optimizers, the joint-simultaneous one, the identity-metric
+/// group fitters) has no such rule, and a threshold on the fitted number is a statement about
+/// units, so the expected-information blocks are assembled once, at the point the fit reports,
+/// and read by the same rule in chart units ([`uninformed_coordinates`]). `blocks` is that
+/// assembly, each block with its place in the chart; an assembly that failed is reported as an
+/// assessment that could not be made, never as nothing found.
+pub(crate) fn uninformed_blocks_at_the_fitted_point(
+    model: &ExecutableModelPlan,
+    blocks: Result<Vec<InformationBlockInItsChart>>,
+) -> Vec<String> {
+    let unassessed = |why: String| {
+        vec![format!(
+            "whether a variance or a residual scale has collapsed could not be assessed at the \
+             fitted point: {why}"
+        )]
+    };
+    let blocks = match blocks {
+        Ok(blocks) => blocks,
+        Err(error) => {
+            return unassessed(format!(
+                "the expected information could not be assembled there ({error})"
+            ))
+        }
+    };
+    let mut diagnostics = Vec::new();
+    for (label, block, values) in blocks {
+        let units = match crate::chart_units::chart_units_in(model, &[block]) {
+            Ok(units) if units.len() == values.len() => units,
+            Ok(units) => {
+                return unassessed(format!(
+                    "the {label} expected-information block has {} coordinates and its chart {}",
+                    values.len(),
+                    units.len()
+                ))
+            }
+            Err(error) => return unassessed(error.to_string()),
+        };
+        let uninformed = uninformed_coordinates(&values, &units).len();
+        if uninformed > 0 {
+            diagnostics.push(format!(
+                "at the fitted point {uninformed} of the {} coordinates of the {label} \
+                 expected-information block have negligible information in chart units: the \
+                 data, as the expected information reads them, do not inform them (a variance or \
+                 a scale going to zero is the usual cause; an effect that enters only through a \
+                 residual-effect binding, which the mean-sensitivity sandwich cannot see, is the \
+                 other). This fitter steps in no metric, so the block was assembled once, at the \
+                 point it reports, to say so (issue #278)",
+                values.len()
+            ));
+        }
+    }
+    diagnostics
+}
+
+/// [`uninformed_blocks_at_the_fitted_point`] for a single-level fit whose optimizer assembled no
+/// metric: the Omega and residual expected-information blocks at the fitted model.
+fn single_level_uninformed_blocks_at_the_fitted_point(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    cache: Option<&SubjectModeCache>,
+) -> Vec<String> {
+    use crate::chart_units::ChartBlock;
+    let step = config.finite_difference_step;
+    let blocks = (|| {
+        Ok(vec![
+            (
+                "Omega",
+                ChartBlock::Omega,
+                mantra_information::expected_information_omega_log_cholesky_metric_cached(
+                    model, population, policy, step, cache,
+                )?
+                .values,
+            ),
+            (
+                "residual-error",
+                ChartBlock::Residual,
+                mantra_information::expected_information_residual_log_positive_metric_cached(
+                    model, population, policy, step, cache,
+                )?
+                .values,
+            ),
+        ])
+    })();
+    uninformed_blocks_at_the_fitted_point(model, blocks)
+}
+
 /// The closing evaluation of the fitted model under the objective the fit optimized (issue #252):
 /// the adaptive Gauss-Hermite grid for a multi-node request (each mixture class integrated on its
 /// own grid, warm-started from its own recorded mode), the historical mixture-aware Laplace
@@ -595,6 +690,20 @@ pub(crate) fn finalize_result(
         ));
     }
     let residual = RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    let omega = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    let monte_carlo_assemblies = MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if residual.total() + omega.total() + monte_carlo_assemblies == 0
+        && !model.uses_monte_carlo_information()
+    {
+        // No metric was assembled during this fit, so none could find a coordinate uninformed.
+        boundary_diagnostics.extend(single_level_uninformed_blocks_at_the_fitted_point(
+            &model,
+            &active_population,
+            policy,
+            config,
+            cache,
+        ));
+    }
     if residual.empirical > 0 {
         boundary_diagnostics.push(format!(
             "the residual-error metric block was replaced by the empirical outer-product-of-scores \
@@ -614,7 +723,6 @@ pub(crate) fn finalize_result(
             residual,
         ));
     }
-    let omega = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
     if omega.empirical > 0 {
         boundary_diagnostics.push(format!(
             "the Omega metric block was replaced by the empirical outer-product-of-scores \
@@ -656,7 +764,6 @@ pub(crate) fn finalize_result(
         FixedEffectMetric::ConditionalGaussNewton => false,
         FixedEffectMetric::Auto => auto_fixed_metric_assemblies().1 == 0,
     };
-    let monte_carlo_assemblies = MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow());
     if monte_carlo_assemblies > 0 {
         boundary_diagnostics.push(format!(
             "the metric came from the Monte Carlo score outer product in {monte_carlo_assemblies} \

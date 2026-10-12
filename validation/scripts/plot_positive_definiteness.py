@@ -745,9 +745,12 @@ a("The estimate, the objective and the path are the same in every unit, before a
   "convention above) and the fit says that instead. A variance that goes to zero is followed as far as "
   "the trust region takes it, in either units, and is reported from its information. The model-only "
   "diagnostics that remain are ratios (an eigenvalue ratio, a correlation, a `bounded` residual "
-  "parameter within `1e-6` of its declared width of an end). The Euclidean optimizers and the "
-  "identity-metric group fitters assemble no metric, so they have no rule in which a collapsed "
-  "variance can be stated without units, and no longer report one.\n")
+  "parameter within `1e-6` of its declared width of an end). The Euclidean optimizers, the "
+  "joint-simultaneous one and the identity-metric group fitters step in no metric and so have no "
+  "rule that could find a coordinate uninformed while they run: each assembles its "
+  "expected-information blocks once, at the point it reports, and reads them by the same rule "
+  "(\"at the fitted point k of the n coordinates of the Pi expected-information block have negligible "
+  "information in chart units\"), and says so when that assembly could not be made.\n")
 if factor_account is not None:
     a("## What carrying the factor moved\n")
     a(f"Recorded when the second stage landed (`reports/stage2_account.json`; history, not "
@@ -809,7 +812,9 @@ a("- `crates/mantra-fit/src/occasion_fit.rs`, "
   "`an_uninformed_pi_coordinate_takes_its_effects_information`; `crates/mantra-fit/src/tests/`: the "
   "model-only diagnostics flag the same things with a covariance and a residual scale in units from "
   "`2^-60` to `2^60`, and the closed-form effect information of a factor is the Omega block's and is "
-  "unit-free in chart units. Each fails with the thresholds restored.")
+  "unit-free in chart units. Each fails with the thresholds restored. "
+  "`an_optimizer_with_no_metric_reports_a_collapsed_variance_from_the_fitted_point`: `Bfgs` and `Lbfgs` "
+  "report a collapsed variance from the expected information at the point they stop.")
 a("- `crates/mantra-fit/src/rtr_core.rs`, `the_search_does_not_depend_on_the_units_of_its_coordinates`; "
   "`crates/mantra-engine/src/block_elimination.rs`, "
   "`the_damped_estimating_equation_step_does_not_depend_on_the_jacobian_s_units`; "
