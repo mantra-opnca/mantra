@@ -17,15 +17,20 @@
 //!    `L L^T` against `p`, beside `eps / fraction`.
 //! 5. **The damping floor.** The damping an indefinite matrix gets, as a fraction of the matrix,
 //!    by its units; and the attempts a singular matrix of scale `1e12` needs.
+//! 6. **A covariance declared by its factor.** `validation/basic`'s model with Omega's factor
+//!    given a last pivot from `1e-1` to `1e-12`, declared by that factor (`covariance_cholesky`)
+//!    and, as the control, by the matrix `L L^T`: whether the package compiles, the pivot the plan
+//!    carries, the population objective, and whether the model written out and read back is the
+//!    same one. And the two checked-in fixtures at a pivot of `1e-9`.
 //!
 //! Run by `just positive-definiteness` (part of `just validation`); writes
 //! `validation/positive_definiteness/reports/positive_definiteness.json`.
 
-use mantra_engine::KeyedRng;
+use mantra_engine::{evaluate_population, KeyedRng};
 use mantra_model::{
-    cholesky, cholesky_with_damping_floor_in_units, damping_floor, diagonal_unit,
-    factor_with_damping_floor, min_relative_pivot, CHOLESKY_RELATIVE_PIVOT_FLOOR,
-    DAMPING_FLOOR_MARGIN,
+    cholesky, cholesky_with_damping_floor_in_units, covariance_from_lower, damping_floor,
+    diagonal_unit, factor_with_damping_floor, load_model_package, min_relative_pivot,
+    RuntimePolicy, ScientificModel, CHOLESKY_RELATIVE_PIVOT_FLOOR, DAMPING_FLOOR_MARGIN,
 };
 use serde_json::json;
 
@@ -377,6 +382,114 @@ fn damping() -> serde_json::Value {
     })
 }
 
+/// What a model package does when it is loaded, compiled and evaluated on `people`: the last
+/// pivot of the factor its plan carries, the population objective, and whether the plan's model
+/// written out and read back compiles to the same factor and the same objective, bit for bit.
+fn package_outcome(
+    package: &serde_json::Value,
+    people: &mantra_data::SegmentedPopulation,
+) -> serde_json::Value {
+    let attempt = || -> Result<serde_json::Value, String> {
+        let bytes = serde_json::to_vec(package).map_err(|error| error.to_string())?;
+        let plan = load_model_package(&bytes)
+            .map_err(|error| error.to_string())?
+            .package
+            .compile()
+            .map_err(|error| error.to_string())?;
+        let lower = plan
+            .omega_lower()
+            .map_err(|error| error.to_string())?
+            .to_vec();
+        let policy = RuntimePolicy::default();
+        let objective = evaluate_population(&plan, people, &policy)
+            .map_err(|error| error.to_string())?
+            .objective
+            .ok_or_else(|| "a subject failed".to_string())?;
+        let written = serde_json::to_string(&plan.model).map_err(|error| error.to_string())?;
+        let reread: ScientificModel =
+            serde_json::from_str(&written).map_err(|error| error.to_string())?;
+        let again = reread.compile().map_err(|error| error.to_string())?;
+        let round_trip = again.omega_lower().map_err(|error| error.to_string())?
+            == lower.as_slice()
+            && evaluate_population(&again, people, &policy)
+                .ok()
+                .and_then(|evaluation| evaluation.objective)
+                .is_some_and(|value| value.to_bits() == objective.to_bits());
+        Ok(json!({
+            "compiled": true,
+            "carried_pivot": lower[lower.len() - 1][lower.len() - 1],
+            "objective": objective,
+            "round_trip_exact": round_trip,
+            "failure": serde_json::Value::Null,
+        }))
+    };
+    attempt().unwrap_or_else(|failure| {
+        json!({
+            "compiled": false,
+            "carried_pivot": serde_json::Value::Null,
+            "objective": serde_json::Value::Null,
+            "round_trip_exact": serde_json::Value::Null,
+            "failure": failure,
+        })
+    })
+}
+
+/// Issue #278, stage 2: one covariance declared by its factor and by its matrix.
+fn factor_form() -> serde_json::Value {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read =
+        |path: &str| std::fs::read(root.join(path)).unwrap_or_else(|_| panic!("read {path}"));
+    let base: serde_json::Value =
+        serde_json::from_slice(&read("validation/basic/fixtures/simple_initial.model.json"))
+            .unwrap();
+    let people = mantra_data::compile_event_document(
+        &mantra_data::load_event_document(&read(
+            "validation/basic/fixtures/simple_population.events.json",
+        ))
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let rows: Vec<serde_json::Value> = (1..=12)
+        .map(|exponent| {
+            let pivot = 10f64.powi(-exponent);
+            let lower = vec![
+                vec![0.23, 0.0, 0.0],
+                vec![0.02, 0.17, 0.0],
+                vec![0.03, 0.01, pivot],
+            ];
+            let variance: f64 = lower[2].iter().map(|value| value * value).sum();
+            let mut by_factor = base.clone();
+            let block = &mut by_factor["scientific_model"]["random_effects"][0];
+            block.as_object_mut().unwrap().remove("covariance");
+            block["covariance_cholesky"] = json!(lower);
+            let mut by_matrix = base.clone();
+            by_matrix["scientific_model"]["random_effects"][0]["covariance"] =
+                json!(covariance_from_lower(&lower));
+            json!({
+                "pivot": pivot,
+                "pivot_share_of_its_variance": pivot * pivot / variance,
+                "by_factor": package_outcome(&by_factor, &people),
+                "by_matrix": package_outcome(&by_matrix, &people),
+            })
+        })
+        .collect();
+    let fixture = |name: &str| {
+        let path = format!("validation/positive_definiteness/fixtures/{name}");
+        let package: serde_json::Value = serde_json::from_slice(&read(&path)).unwrap();
+        json!({ "fixture": path, "outcome": package_outcome(&package, &people) })
+    };
+    json!({
+        "model": "validation/basic/fixtures/simple_initial.model.json with Omega's factor given the rows (0.23), (0.02, 0.17), (0.03, 0.01, pivot)",
+        "subjects": people.subjects.len(),
+        "rows": rows,
+        "fixtures": [
+            fixture("near_singular_omega.factor.model.json"),
+            fixture("near_singular_omega.matrix.model.json"),
+        ],
+    })
+}
+
 fn main() {
     let output = std::env::args().nth(1).unwrap_or_else(|| {
         "validation/positive_definiteness/reports/positive_definiteness.json".to_string()
@@ -398,6 +511,7 @@ fn main() {
         "verdict_grid": verdict_grid(),
         "recovered_pivot": recovered_pivot(),
         "damping": damping(),
+        "factor_form": factor_form(),
     });
     if let Some(parent) = std::path::Path::new(&output).parent() {
         std::fs::create_dir_all(parent).expect("create the report directory");

@@ -1,0 +1,42 @@
+{
+ "issue": 278,
+ "method": "The working tree through `just execution-invariance` (349 cases, every fit path and every `mantra` command of `just validation`) against `3c961b0f`, the baseline the first stage was measured against, and against `025057f1`, the commit at which a chart move hands its factor to the plan and before the single-level Laplace closures changed basis; and the reports that recorded a refused retraction, regenerated.",
+ "counts": [
+  {
+   "what": "Cases bit-identical to `3c961b0f`",
+   "before": "324 of 349 after the first stage (25 declared)",
+   "now": "120 of 349"
+  },
+  {
+   "what": "Of the 229 that differ, those that differ from `025057f1` as well: moved by the closures (the carried mode and the basis that moves with the chart)",
+   "before": "",
+   "now": "177"
+  },
+  {
+   "what": "The other 52: the first stage's 25, and the fitters that move a covariance on its chart while their closures hold the factor (occasion, group, group-occasion, group-chain, joint-simultaneous, with their uncertainty reports)",
+   "before": "",
+   "now": "52"
+  },
+  {
+   "what": "Refused log-Cholesky retractions in `validation/initial_state/reports/population_fit_no_reset.json`",
+   "before": "6 trial points, 68 iterations, objective 190.747629",
+   "now": "none; one trial refused by name at the covariance pivot floor, 58 iterations, objective 190.747656"
+  },
+  {
+   "what": "Failed uncertainty draws of `validation/iov/reports/fit_occasion_spike.json` (on demand, `just iov-fit-occasion-spike`)",
+   "before": "50 of 200, each a refused Omega retraction",
+   "now": "14 of 200, none a retraction: each a drawn point whose coordinate-to-natural Jacobian is singular, which the retraction's refusal used to hide"
+  },
+  {
+   "what": "Rows of `validation/multi_endpoint/reports/start_sweep.json` that converge",
+   "before": "two rows ended unconverged, one at an objective of 7441.6",
+   "now": "both converge, at 104.666"
+  }
+ ],
+ "notes": [
+  "The 120 cases that did not move are the commands that neither move a covariance on its chart nor run a Laplace closure (simulation, population evaluation, diagnostics, inspection, design and decision, identifiability), and fits that fail or stop before a step. Every fit that takes a step moved in its last digits: the plan it evaluates now holds the chart's own factor where it held the factor of `L L^T`, and the Omega coordinates of its gradient and Hessian are assembled from the observation term's derivatives, not from the prior's. A converged fit ends at the objective it ended at, to about `1e-10` (the basic fit, both initial-state fits, the two-endpoint fit and both linear-algebra fits were checked by hand); a fit that ends unconverged at its iteration budget, like the mixture study's `Lbfgs` control, ends elsewhere on its path.",
+  "Two gates were restated for what the closures now compute. `validation/optimizer_invariance` compares a fixed step in two equivalent authorings of a model; their gradients agree to rounding as before (`2.4e-13` of their norm before, `2.8e-13` now), but that rounding now reaches the Omega coordinates as it always did the fixed and residual ones, and the study's floor for \"the same point to rounding\" went from `1e-12` to `1e-10`. `crates/mantra-information`'s test that a verified conditional mode changes nothing holds the closure to rounding where it held it to the bit: a verified mode comes with the coordinates its search left it in, and the search it saves would whiten the latent vector again.",
+  "At the default mode tolerance the closure's Hessian is resolved to about that tolerance, as its gradient is: `validation/derivatives`' step-size grid reads `2.5e-5` against its oracle where it read `2.1e-6`, with the gradient's `7.9e-6` unchanged. In the moving basis the second-order blocks carry the latent gradient's residual at an inexact mode; at a tight mode tolerance the two agree with a difference of the gradient to the difference's own accuracy (`validation/omega_conditioning`).",
+  "The extended sweep of `validation/conditional_mode_resolution` (a correlation gap down to `1e-24`, reachable only with Omega given by its factor) found that the trust-region mode search ended with a latent-vector gradient of `0.095` standing from a gap of `1e-17`, where the Newton searches reach `1e-6`: its subproblem's inner tolerance was measured in the searched coordinates and the search stops on the gradient with respect to the latent vector. The inner residual is now measured in the norm the search stops on."
+ ]
+}

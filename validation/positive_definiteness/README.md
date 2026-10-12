@@ -128,6 +128,61 @@ The matrix form has lost the pivot to `eps` over its fraction: ten digits at a f
 
 `[[1e12, 1e12], [1e12, 1e12]]`, singular: its floor is `0.1`, ten times what the pivot test asks of the damped matrix, and it factors after 2 attempts (the undamped one, then the floor). With the absolute margin alone, `1e12 + 1e-8` is `1e12` and the schedule takes 8 attempts to reach a damping of `1e-02`.
 
+## A covariance carried by its factor
+
+The table above is why the test alone was not enough. A plan held a covariance as a matrix and factored it wherever it was needed, a fit moved it on its log-Cholesky chart by forming `L L^T` and factoring that again, and a fitted model was written as the matrix. Each of those is the recovery the table measures: a pivot good to `eps` over its share of its diagonal entry, and none below the floor. Of the 48 "log-Cholesky retraction failed" rows in the committed reports when the issue was opened, 47 were refused under any relative threshold for that reason.
+
+A covariance is now carried by its factor. The grammar may declare a block by `covariance_cholesky` (an additive v1alpha5 field; `docs/model-ir.md`), the plan holds one factor per prior block and everything that whitens a random effect reads it, a chart move hands its factor to the plan, and a fit writes the factor of the point it reached. The matrix is still declared, written and read; it is no longer the source of the factor.
+
+`validation/basic/fixtures/simple_initial.model.json with Omega's factor given the rows (0.23), (0.02, 0.17), (0.03, 0.01, pivot)`, 8 subjects: the same covariance declared by the factor and, as the control, by the matrix `L L^T`.
+
+| Last pivot | Its share of its variance | By factor: the plan carries it to the bit | By factor: objective | By factor: written and read back to the bit | By matrix: relative error of the carried pivot | By matrix: objective |
+|---|---:|---:|---:|---:|---:|---:|
+| 1e-01 | 9.1e-01 | yes | -15.8907028305 | yes | 0.0e+00 | -15.8907028305 |
+| 1e-02 | 9.1e-02 | yes | 17.0710439960 | yes | 1.7e-16 | 17.0710439960 |
+| 1e-03 | 1.0e-03 | yes | 17.9883900306 | yes | 4.2e-14 | 17.9883900306 |
+| 1e-04 | 1.0e-05 | yes | 17.9977104976 | yes | 3.0e-12 | 17.9977104976 |
+| 1e-05 | 1.0e-07 | yes | 17.9978037172 | yes | 1.7e-10 | 17.9978037172 |
+| 1e-06 | 1.0e-09 | yes | 17.9978046494 | yes | 2.0e-09 | 17.9978046494 |
+| 1e-07 | 1.0e-11 | yes | 17.9978046587 | yes | 1.5e-06 | 17.9978046587 |
+| 1e-08 | 1.0e-13 | yes | 17.9978046588 | yes | 1.8e-04 | 17.9978046588 |
+| 1e-09 | 1.0e-15 | yes | 17.9978046588 | yes | refused | refused |
+| 1e-10 | 1.0e-17 | yes | 17.9978046588 | yes | refused | refused |
+| 1e-11 | 1.0e-19 | yes | 17.9978046588 | yes | refused | refused |
+| 1e-12 | 1.0e-21 | yes | 17.9978046588 | yes | refused | refused |
+
+The objective barely depends on a variance that small, and the two forms agree where both exist. What differs is the model: the matrix form's plan holds another pivot from a pivot of `1e-02` on, and from `1e-09` it holds none. A derivative with respect to that pivot, and a fit that moves it, need the pivot itself (`validation/omega_conditioning/README.md` takes the Laplace objective's derivatives to `1e-12` this way).
+
+Two checked-in packages at a pivot of `1e-9`, a worked example of each form:
+
+| Package | Compiles | Objective or refusal |
+|---|---|---|
+| `validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json` | yes | 17.9978046588 |
+| `validation/positive_definiteness/fixtures/near_singular_omega.matrix.model.json` | no | numerical failure: matrix is not numerically positive definite |
+
+With the factor carried, the refusal that used to stop a fit following a variance to zero is gone. That stop was never declared, and it is now: a fitter refuses a trial at or below `FitConfig::covariance_pivot_floor` (default `1e-14` of the variance, `--covariance-pivot-floor`, `0` for none), by name, and counts the refusals in its boundary diagnostics. At the default the fits that used to meet the wall stop where they did.
+
+## What carrying the factor moved
+
+Recorded when the second stage landed (`reports/stage2_account.json`; history, not regenerated). The working tree through `just execution-invariance` (349 cases, every fit path and every `mantra` command of `just validation`) against `3c961b0f`, the baseline the first stage was measured against, and against `025057f1`, the commit at which a chart move hands its factor to the plan and before the single-level Laplace closures changed basis; and the reports that recorded a refused retraction, regenerated.
+
+| What | Before | Now |
+|---|---|---|
+| Cases bit-identical to `3c961b0f` | 324 of 349 after the first stage (25 declared) | 120 of 349 |
+| Of the 229 that differ, those that differ from `025057f1` as well: moved by the closures (the carried mode and the basis that moves with the chart) |  | 177 |
+| The other 52: the first stage's 25, and the fitters that move a covariance on its chart while their closures hold the factor (occasion, group, group-occasion, group-chain, joint-simultaneous, with their uncertainty reports) |  | 52 |
+| Refused log-Cholesky retractions in `validation/initial_state/reports/population_fit_no_reset.json` | 6 trial points, 68 iterations, objective 190.747629 | none; one trial refused by name at the covariance pivot floor, 58 iterations, objective 190.747656 |
+| Failed uncertainty draws of `validation/iov/reports/fit_occasion_spike.json` (on demand, `just iov-fit-occasion-spike`) | 50 of 200, each a refused Omega retraction | 14 of 200, none a retraction: each a drawn point whose coordinate-to-natural Jacobian is singular, which the retraction's refusal used to hide |
+| Rows of `validation/multi_endpoint/reports/start_sweep.json` that converge | two rows ended unconverged, one at an objective of 7441.6 | both converge, at 104.666 |
+
+The 120 cases that did not move are the commands that neither move a covariance on its chart nor run a Laplace closure (simulation, population evaluation, diagnostics, inspection, design and decision, identifiability), and fits that fail or stop before a step. Every fit that takes a step moved in its last digits: the plan it evaluates now holds the chart's own factor where it held the factor of `L L^T`, and the Omega coordinates of its gradient and Hessian are assembled from the observation term's derivatives, not from the prior's. A converged fit ends at the objective it ended at, to about `1e-10` (the basic fit, both initial-state fits, the two-endpoint fit and both linear-algebra fits were checked by hand); a fit that ends unconverged at its iteration budget, like the mixture study's `Lbfgs` control, ends elsewhere on its path.
+
+Two gates were restated for what the closures now compute. `validation/optimizer_invariance` compares a fixed step in two equivalent authorings of a model; their gradients agree to rounding as before (`2.4e-13` of their norm before, `2.8e-13` now), but that rounding now reaches the Omega coordinates as it always did the fixed and residual ones, and the study's floor for "the same point to rounding" went from `1e-12` to `1e-10`. `crates/mantra-information`'s test that a verified conditional mode changes nothing holds the closure to rounding where it held it to the bit: a verified mode comes with the coordinates its search left it in, and the search it saves would whiten the latent vector again.
+
+At the default mode tolerance the closure's Hessian is resolved to about that tolerance, as its gradient is: `validation/derivatives`' step-size grid reads `2.5e-5` against its oracle where it read `2.1e-6`, with the gradient's `7.9e-6` unchanged. In the moving basis the second-order blocks carry the latent gradient's residual at an inexact mode; at a tight mode tolerance the two agree with a difference of the gradient to the difference's own accuracy (`validation/omega_conditioning`).
+
+The extended sweep of `validation/conditional_mode_resolution` (a correlation gap down to `1e-24`, reachable only with Omega given by its factor) found that the trust-region mode search ended with a latent-vector gradient of `0.095` standing from a gap of `1e-17`, where the Newton searches reach `1e-6`: its subproblem's inner tolerance was measured in the searched coordinates and the search stops on the gradient with respect to the latent vector. The inner residual is now measured in the norm the search stops on.
+
 ## What the change moved
 
 Recorded when the change landed (`reports/stage1_account.json`; history, not regenerated). Method: builds compared on one machine through `just execution-invariance 20690684`: the tree before the change, the tree after it, and the tree after it with `validation/positive_definiteness/absolute_pivot_control.patch` applied (the absolute pivot rule put back and nothing else); the tree after it without the warm-start reach; and two variants over the joint-simultaneous cases, with the theta block's unit forced to one and with the floor's headroom term removed as well. The factor of a matrix accepted under both rules is the same bit for bit, so a case can differ between the last two builds only where a verdict flipped.
@@ -161,4 +216,7 @@ A seed `2^26` or more prior standard deviations from the prior mean is now no st
 - `crates/mantra-model/src/lib.rs`: a well-conditioned matrix factors at scales from `1e-300` to `1e150` and matches an independent factor; a power-of-two congruence gives the scaled factor bit for bit; an exactly collinear matrix at scale `1e5` (last pivot `+2.3e-10`, accepted before at x1 and x4 and refused at x2) is refused at each; the verdict at pivot fractions of `2^-33` and `2^-49` in four unit systems; the damping floor and schedule in the matrix's own unit; a model compiles with an Omega of scale `1e-24` and not with a singular one of scale `1e5`; symmetry at the scale of the variances. Each fails with the corresponding absolute constant restored.
 - `crates/mantra-engine/src/lib.rs`, `a_tight_prior_is_a_small_variance_at_any_scale`: a prior standard deviation from `1e-7` to `1e-100` evaluates, the mode goes to zero and the Laplace term stops moving.
 - `crates/mantra-information/src/lib.rs`, `variance_component_information_does_not_depend_on_the_units_of_the_data`: the information of a variance component, bit for bit, with the data in units of `2^-40`, damped or not.
-- `crates/mantra-fit/src/tests/omega_conditioning.rs`, `a_small_variance_is_a_point_of_the_omega_chart`: log-Cholesky coordinates down to `-200` apply and evaluate.
+- `crates/mantra-fit/src/tests/omega_conditioning.rs`, `a_small_variance_is_a_point_of_the_omega_chart`: log-Cholesky coordinates down to `-200` apply and evaluate; `a_chart_move_hands_its_factor_to_the_plan`: the plan a chart move arrives at carries the chart's own factor, the model written from it compiles to that factor, and a coordinate of `-800` is refused as a pivot that is not a positive number; `a_trial_point_at_the_covariance_pivot_floor_is_refused_by_name`.
+- `crates/mantra-model/src/lib.rs`: a covariance declared by its factor is carried and not factored again, every plan setter keeps it and a matrix setter replaces it, it survives the wire and must agree with a matrix declared beside it, it is checked as a factor, and a principal sub-block's factor comes from the rows of the factor.
+- `crates/mantra-fit/tests/population_mixture_rbfgs.rs`, `a_fit_that_follows_a_variance_to_zero_stops_at_its_declared_floor_and_says_so`.
+- `adapters/pharmpy/tests/test_roundtrip.py`: a factor-declared block round-trips through the adapter as declared, is exported to PharmPy as the cells of its product with the rewrite named, and stops export where the cells cannot hold a pivot.

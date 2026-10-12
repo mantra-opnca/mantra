@@ -23,6 +23,8 @@ OUT = ROOT / "validation" / "positive_definiteness"
 report = json.loads((OUT / "reports" / "positive_definiteness.json").read_text())
 account_path = OUT / "reports" / "stage1_account.json"
 account = json.loads(account_path.read_text()) if account_path.exists() else None
+factor_account_path = OUT / "reports" / "stage2_account.json"
+factor_account = json.loads(factor_account_path.read_text()) if factor_account_path.exists() else None
 
 FLOOR = report["relative_pivot_floor"]
 EPS = 2.220446049250313e-16
@@ -61,6 +63,39 @@ def sci(x, digits=1):
 
 
 problems = []
+
+# A covariance declared by its factor (the second stage of the issue). Declared before the run:
+# the factor form compiles at every pivot of the sweep, the plan carries the declared pivot to the
+# bit, and the model written out and read back is the same model to the bit; the matrix form is
+# refused wherever the pivot is at most the floor's share of its variance, and where it is
+# accepted the pivot its plan carries is within RECOVERY_FACTOR times eps over that share of the
+# declared one (and is not the declared one below a share of FACTOR_LOSS_VISIBLE_BELOW).
+FACTOR_LOSS_VISIBLE_BELOW = 1e-6
+factor_form = report["factor_form"]
+for row in factor_form["rows"]:
+    at = f"pivot {row['pivot']:.0e}"
+    by_factor, by_matrix = row["by_factor"], row["by_matrix"]
+    share = row["pivot_share_of_its_variance"]
+    if not by_factor["compiled"]:
+        problems.append(f"{at}: the factor form does not evaluate ({by_factor['failure']})")
+    else:
+        if by_factor["carried_pivot"] != row["pivot"]:
+            problems.append(f"{at}: the plan carries {by_factor['carried_pivot']!r}, not the declared pivot")
+        if not by_factor["round_trip_exact"]:
+            problems.append(f"{at}: the factor-declared model written out and read back is another model")
+    if share <= FLOOR and by_matrix["compiled"]:
+        problems.append(f"{at}: the matrix form is accepted with a pivot at {share:.1e} of its variance")
+    if by_matrix["compiled"]:
+        error = abs(by_matrix["carried_pivot"] - row["pivot"]) / row["pivot"]
+        if error > RECOVERY_FACTOR * EPS / share:
+            problems.append(f"{at}: the matrix form's pivot is off by {error:.1e}, beyond eps over its share")
+        if share < FACTOR_LOSS_VISIBLE_BELOW and error == 0.0:
+            problems.append(f"{at}: the matrix form recovers the pivot exactly, so the control shows nothing")
+for entry in factor_form["fixtures"]:
+    declared_by_factor = ".factor." in entry["fixture"]
+    if declared_by_factor != entry["outcome"]["compiled"]:
+        problems.append(f"{entry['fixture']}: "
+                        + ("does not evaluate" if declared_by_factor else "is accepted, and should be refused"))
 
 deficient = report["rank_deficient"]
 full = report["full_rank"]
@@ -333,6 +368,68 @@ a(f"`{singular['matrix']}`, singular: its floor is `{singular['floor']:.3g}`, te
   f"(the undamped one, then the floor). With the absolute margin alone, `1e12 + 1e-8` is `1e12` and the "
   f"schedule takes {singular['absolute_margin']['attempts']} attempts to reach a damping of "
   f"`{singular['absolute_margin']['damping']:.0e}`.\n")
+a("## A covariance carried by its factor\n")
+a("The table above is why the test alone was not enough. A plan held a covariance as a matrix and "
+  "factored it wherever it was needed, a fit moved it on its log-Cholesky chart by forming `L L^T` "
+  "and factoring that again, and a fitted model was written as the matrix. Each of those is the "
+  "recovery the table measures: a pivot good to `eps` over its share of its diagonal entry, and none "
+  "below the floor. Of the 48 \"log-Cholesky retraction failed\" rows in the committed reports when the "
+  "issue was opened, 47 were refused under any relative threshold for that reason.\n")
+a("A covariance is now carried by its factor. The grammar may declare a block by `covariance_cholesky` "
+  "(an additive v1alpha5 field; `docs/model-ir.md`), the plan holds one factor per prior block and "
+  "everything that whitens a random effect reads it, a chart move hands its factor to the plan, and a "
+  "fit writes the factor of the point it reached. The matrix is still declared, written and read; it "
+  "is no longer the source of the factor.\n")
+a(f"`{factor_form['model']}`, {factor_form['subjects']} subjects: the same covariance declared by the "
+  f"factor and, as the control, by the matrix `L L^T`.\n")
+rows = []
+for row in factor_form["rows"]:
+    by_factor, by_matrix = row["by_factor"], row["by_matrix"]
+    if by_matrix["compiled"]:
+        error = abs(by_matrix["carried_pivot"] - row["pivot"]) / row["pivot"]
+        matrix_cells = [sci(error), f"{by_matrix['objective']:.10f}"]
+    else:
+        matrix_cells = ["refused", "refused"]
+    rows.append([f"{row['pivot']:.0e}", sci(row["pivot_share_of_its_variance"]),
+                 "yes" if by_factor["carried_pivot"] == row["pivot"] else "no",
+                 f"{by_factor['objective']:.10f}" if by_factor["compiled"] else "refused",
+                 "yes" if by_factor["round_trip_exact"] else "no",
+                 *matrix_cells])
+a(md(["Last pivot", "Its share of its variance", "By factor: the plan carries it to the bit",
+      "By factor: objective", "By factor: written and read back to the bit",
+      "By matrix: relative error of the carried pivot", "By matrix: objective"], rows))
+a("")
+refused_from = next((row["pivot"] for row in factor_form["rows"] if not row["by_matrix"]["compiled"]), None)
+differs_from = next(
+    (row["pivot"] for row in factor_form["rows"]
+     if row["by_matrix"]["compiled"] and row["by_matrix"]["carried_pivot"] != row["pivot"]), None)
+a("The objective barely depends on a variance that small, and the two forms agree where both exist. "
+  "What differs is the model: the matrix form's plan holds another pivot"
+  + (f" from a pivot of `{differs_from:.0e}` on" if differs_from else "")
+  + (f", and from `{refused_from:.0e}` it holds none" if refused_from else "")
+  + ". A derivative with respect to that pivot, and a fit that moves it, need the pivot itself "
+  "(`validation/omega_conditioning/README.md` takes the Laplace objective's derivatives to `1e-12` "
+  "this way).\n")
+a("Two checked-in packages at a pivot of `1e-9`, a worked example of each form:\n")
+a(md(["Package", "Compiles", "Objective or refusal"],
+     [[f"`{entry['fixture']}`", "yes" if entry["outcome"]["compiled"] else "no",
+       f"{entry['outcome']['objective']:.10f}" if entry["outcome"]["compiled"] else entry["outcome"]["failure"]]
+      for entry in factor_form["fixtures"]], text=True))
+a("")
+a("With the factor carried, the refusal that used to stop a fit following a variance to zero is "
+  "gone. That stop was never declared, and it is now: a fitter refuses a trial at or below "
+  "`FitConfig::covariance_pivot_floor` (default `1e-14` of the variance, `--covariance-pivot-floor`, "
+  "`0` for none), by name, and counts the refusals in its boundary diagnostics. At the default the "
+  "fits that used to meet the wall stop where they did.\n")
+if factor_account is not None:
+    a("## What carrying the factor moved\n")
+    a(f"Recorded when the second stage landed (`reports/stage2_account.json`; history, not "
+      f"regenerated). {factor_account['method']}\n")
+    a(md(["What", "Before", "Now"],
+         [[c["what"], c["before"], c["now"]] for c in factor_account["counts"]], text=True))
+    a("")
+    for note in factor_account.get("notes", []):
+        a(note + "\n")
 if account is not None:
     a("## What the change moved\n")
     a(f"Recorded when the change landed (`reports/stage1_account.json`; history, not regenerated). "
@@ -367,7 +464,19 @@ a("- `crates/mantra-information/src/lib.rs`, "
   "variance component, bit for bit, with the data in units of `2^-40`, damped or not.")
 a("- `crates/mantra-fit/src/tests/omega_conditioning.rs`, "
   "`a_small_variance_is_a_point_of_the_omega_chart`: log-Cholesky coordinates down to `-200` apply and "
-  "evaluate.")
+  "evaluate; `a_chart_move_hands_its_factor_to_the_plan`: the plan a chart move arrives at carries the "
+  "chart's own factor, the model written from it compiles to that factor, and a coordinate of `-800` "
+  "is refused as a pivot that is not a positive number; "
+  "`a_trial_point_at_the_covariance_pivot_floor_is_refused_by_name`.")
+a("- `crates/mantra-model/src/lib.rs`: a covariance declared by its factor is carried and not factored "
+  "again, every plan setter keeps it and a matrix setter replaces it, it survives the wire and must "
+  "agree with a matrix declared beside it, it is checked as a factor, and a principal sub-block's "
+  "factor comes from the rows of the factor.")
+a("- `crates/mantra-fit/tests/population_mixture_rbfgs.rs`, "
+  "`a_fit_that_follows_a_variance_to_zero_stops_at_its_declared_floor_and_says_so`.")
+a("- `adapters/pharmpy/tests/test_roundtrip.py`: a factor-declared block round-trips through the "
+  "adapter as declared, is exported to PharmPy as the cells of its product with the rewrite named, and "
+  "stops export where the cells cannot hold a pivot.")
 a("")
 (OUT / "README.md").write_text("\n".join(lines))
 print(f"wrote {OUT / 'README.md'} and assets/positive-definiteness.png")

@@ -134,6 +134,25 @@ fit. `StoppingPolicy::conditional_hessian_stop_below` (off by default) additiona
 first point that has such a block; it saves iterations and changes no estimate. Evidence:
 `validation/laplace_curvature/README.md`.
 
+**A covariance is carried by its Cholesky factor, and a fit stops following a variance down at a declared floor
+(issue #278).** A model package may declare a random-effect block by its lower Cholesky factor (`covariance_cholesky`,
+`docs/model-ir.md`); the plan holds one factor per prior block (`mantra-model/src/prior_factors.rs`: the declared one,
+or the factor of the declared matrix), and every consumer that whitens a random effect reads that factor instead of
+factoring a matrix again. A fitter moves a covariance on its log-Cholesky chart and hands the chart's own factor to the
+plan (`mantra_manifolds::CovarianceChart`), and the fitted model is written with it, so a fitted model read back is the
+model that was fitted. The matrix cannot say the same thing: a factor recovered from `L L^T` has lost a pivot to `eps`
+over that pivot's share of its diagonal entry, and `mantra_model::cholesky` refuses the matrix once that share is at
+most `1e-14` (a relative test: a verdict on a matrix does not depend on its units). That refusal used to stop any fit
+that followed a variance toward zero, by accident of the representation. The stop is now a declared analysis request:
+a fitter refuses a trial point with a covariance pivot at or below `FitConfig::covariance_pivot_floor` of its variance
+(default `1e-14`; `--covariance-pivot-floor`; `0` for none), names it in the trace, and counts the refusals in the
+result's boundary diagnostics. It changes where a fit may go and nothing about the objective. With the factor carried,
+the single-level Laplace closures eliminate each subject's random effects in the basis that moves with Omega's chart,
+`eta = B(c) w` (`mantra-information/src/moving_basis.rs`), in which Omega enters through the point the observation
+term is evaluated at and no term is of the order of an inverse pivot; a conditional mode is handed from its search to a
+closure in the search's own whitened coordinates (`SubjectEvaluation::eta_whitened`). Evidence:
+`validation/positive_definiteness/README.md` and `validation/omega_conditioning/README.md`.
+
 A `generic_ode`-backed model now supports value simulation (any policy), first-order forward
 sensitivities in `[fixed_log; eta]` coordinates (any policy), `DampedNewton` *and* `FisherScoring`
 conditional-mode `eta_hat` estimation, the top-level

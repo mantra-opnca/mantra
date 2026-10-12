@@ -64,6 +64,250 @@
     }
   },
   "damping_floor_margin": 1e-8,
+  "factor_form": {
+    "fixtures": [
+      {
+        "fixture": "validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json",
+        "outcome": {
+          "carried_pivot": 1e-9,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997804658808843,
+          "round_trip_exact": true
+        }
+      },
+      {
+        "fixture": "validation/positive_definiteness/fixtures/near_singular_omega.matrix.model.json",
+        "outcome": {
+          "carried_pivot": null,
+          "compiled": false,
+          "failure": "numerical failure: matrix is not numerically positive definite",
+          "objective": null,
+          "round_trip_exact": null
+        }
+      }
+    ],
+    "model": "validation/basic/fixtures/simple_initial.model.json with Omega's factor given the rows (0.23), (0.02, 0.17), (0.03, 0.01, pivot)",
+    "rows": [
+      {
+        "by_factor": {
+          "carried_pivot": 0.1,
+          "compiled": true,
+          "failure": null,
+          "objective": -15.890702830492048,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 0.1,
+          "compiled": true,
+          "failure": null,
+          "objective": -15.890702830492048,
+          "round_trip_exact": true
+        },
+        "pivot": 0.1,
+        "pivot_share_of_its_variance": 0.9090909090909091
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 0.01,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.071043995956355,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 0.010000000000000002,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.071043995956337,
+          "round_trip_exact": true
+        },
+        "pivot": 0.01,
+        "pivot_share_of_its_variance": 0.09090909090909091
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 0.001,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.988390030583272,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 0.000999999999999958,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.988390030583254,
+          "round_trip_exact": true
+        },
+        "pivot": 0.001,
+        "pivot_share_of_its_variance": 0.000999000999000999
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 0.0001,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997710497635158,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 0.00009999999999970306,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997710497635158,
+          "round_trip_exact": true
+        },
+        "pivot": 0.0001,
+        "pivot_share_of_its_variance": 9.99990000099999e-6
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 0.00001,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997803717195684,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 0.000010000000001705029,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997803717195687,
+          "round_trip_exact": true
+        },
+        "pivot": 0.00001,
+        "pivot_share_of_its_variance": 9.9999990000001e-8
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-6,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780464939274,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 9.999999980020987e-7,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780464939274,
+          "round_trip_exact": true
+        },
+        "pivot": 1e-6,
+        "pivot_share_of_its_variance": 9.99999999e-10
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-7,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997804658714756,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 1.0000015158839911e-7,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780465871473,
+          "round_trip_exact": true
+        },
+        "pivot": 1e-7,
+        "pivot_share_of_its_variance": 9.999999999899998e-12
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-8,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780465880799,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": 9.998171848051198e-9,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780465880799,
+          "round_trip_exact": true
+        },
+        "pivot": 1e-8,
+        "pivot_share_of_its_variance": 9.999999999999001e-14
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-9,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997804658808843,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": null,
+          "compiled": false,
+          "failure": "numerical failure: matrix is not numerically positive definite",
+          "objective": null,
+          "round_trip_exact": null
+        },
+        "pivot": 1e-9,
+        "pivot_share_of_its_variance": 9.999999999999989e-16
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-10,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.997804658808953,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": null,
+          "compiled": false,
+          "failure": "numerical failure: matrix is not numerically positive definite",
+          "objective": null,
+          "round_trip_exact": null
+        },
+        "pivot": 1e-10,
+        "pivot_share_of_its_variance": 1e-17
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-11,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780465880896,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": null,
+          "compiled": false,
+          "failure": "numerical failure: matrix is not numerically positive definite",
+          "objective": null,
+          "round_trip_exact": null
+        },
+        "pivot": 1e-11,
+        "pivot_share_of_its_variance": 9.999999999999999e-20
+      },
+      {
+        "by_factor": {
+          "carried_pivot": 1e-12,
+          "compiled": true,
+          "failure": null,
+          "objective": 17.99780465880896,
+          "round_trip_exact": true
+        },
+        "by_matrix": {
+          "carried_pivot": null,
+          "compiled": false,
+          "failure": "numerical failure: matrix is not numerically positive definite",
+          "objective": null,
+          "round_trip_exact": null
+        },
+        "pivot": 1e-12,
+        "pivot_share_of_its_variance": 1e-21
+      }
+    ],
+    "subjects": 8
+  },
   "full_rank": [
     {
       "by_scale": [
