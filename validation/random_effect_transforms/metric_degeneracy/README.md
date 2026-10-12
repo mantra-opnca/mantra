@@ -281,17 +281,17 @@ converged; ‡ = zero accepted steps (the start objective).
 |---|---|---|---|---|
 | `rtr` / eta-zero | **-628.19** (52) | refused | 91.14 (150) | refused |
 | `rtr` fallback fraction, eta-zero | 0.00 | refused | 0.92 | refused |
-| `rbfgs` / eta-zero | **-628.19** (97) | refused | 3651.20 (1) ‡ | refused |
-| `natural-gradient` / eta-zero | -506.77 (150) | refused | 3651.20 (1) ‡ | refused |
-| `fisher` / eta-zero | -507.34 (150) | refused | 3651.20 (1) ‡ | refused |
-| `bfgs` | **-628.19** (48) | **-628.07** (49) | -218.55 (82) | **-695.42** (29) |
+| `rbfgs` / eta-zero | -628.19 (103) | refused | 3651.20 (1) ‡ | refused |
+| `natural-gradient` / eta-zero | -510.52 (150) | refused | 3651.20 (1) ‡ | refused |
+| `fisher` / eta-zero | -507.48 (150) | refused | 3651.20 (1) ‡ | refused |
+| `bfgs` | **-628.19** (48) | **-628.07** (53) | -218.55 (82) | **-695.42** (29) |
 | `lbfgs` | -628.19 (96) | **-628.07** (70) | -218.55 (83) | **-695.42** (59) |
-| `euclidean` | -627.93 (150) | -627.86 (150) | -215.06 (150) | -695.41 (150) |
+| `euclidean` | -627.94 (150) | -628.01 (150) | -215.52 (150) | -695.41 (150) |
 | `joint-simultaneous` | -587.84 (140) | -418.95 (140) | 2995.82 (150) | **-695.39** (63) |
 | **`rtr` / conditional GN** | **-628.19** (20) | **-628.07** (21) | **-218.55** (14) | **-695.42** (16) |
-| `rbfgs` / conditional GN | **-628.19** (53) | **-628.07** (56) | 2758.14 (10) | **-695.42** (36) |
-| `natural-gradient` / conditional GN | -621.80 (150) | -603.65 (150) | 73.94 (29) | -654.13 (150) |
-| `fisher` / conditional GN | -621.81 (150) | -603.63 (150) | 3493.70 (3) | -653.47 (150) |
+| `rbfgs` / conditional GN | **-628.19** (53) | **-628.07** (56) | **-218.55** (52) | **-695.42** (36) |
+| `natural-gradient` / conditional GN | -621.80 (150) | -603.55 (150) | 73.94 (29) | -654.13 (150) |
+| `fisher` / conditional GN | -621.81 (150) | -603.63 (150) | -214.52 (150) | -653.47 (150) |
 
 `Auto` reproduces the `conditional GN` row for every optimizer and fixture, objective and
 iteration count, as it did when recorded. On the three identity controls `rtr` under `eta-zero`
@@ -300,18 +300,63 @@ and on `tier1_1cmt_add`, `simple_population` and `mixed_domain_chart` they agree
 objective, model and trace, with no switch.
 
 - **The decision of §5 stands on the current tree.** The default (`rtr` with `Auto`) converges
-  on all four kinds in 14 to 21 iterations, at the best objective any optimizer reaches.
-- **`shash` under `eta-zero` now converges** for `rtr` and `rbfgs` (`-628.19`, where the record
-  has `rtr` stalled at `-627.97`). Its block is collinear, not zero, so it was never the
-  fallback storm; which of the changes since the record did this was not isolated.
-- **`heavy_tail_t_dist` is the fixture where only `rtr` gets there.** With an informative metric
-  `rbfgs` stops after 10 iterations at `2758.14` and `fisher` after 3 at `3493.70`, where the
-  record (with `df` on a plain log chart) has them at `-218.55` and `-214.57`;
-  `natural-gradient` stops after 29 at `73.94` with `df` on its bound of `1/4`. This is not
-  issue #278's doing: the commit before its third stage (`8f1e04c2`) gives the same `rbfgs`,
-  `fisher`, `rtr`, `bfgs`, `lbfgs`, `euclidean` and `joint-simultaneous` rows, and
-  `natural-gradient` at `-163.62` after 47 iterations, also with `df` on its bound. It dates
-  from somewhere between the record and that commit and is not explained here.
+  on all four kinds in 14 to 21 iterations, at the best objective any optimizer reaches, and
+  `rbfgs` with an informative metric converges on all four as well.
+- **`shash` under `eta-zero` now runs to the optimum** for `rtr` and `rbfgs` (`-628.19`, where the
+  record has `rtr` stalled at `-627.97`); `rbfgs` gets there in 103 iterations and its line search
+  then finds no further step, so it does not report convergence. Its block is collinear, not
+  zero, so it was never the fallback storm; which of the changes since the record did this was not
+  isolated.
 - `natural-gradient` and `fisher` remain first-order line-search methods that do not converge in
-  150 iterations on the other three kinds either, at the objectives the record has.
+  150 iterations on any kind, at about the objectives the record has. On `heavy_tail_t_dist`
+  `natural-gradient` stops after 29 iterations at `73.94` with `df` on its bound of `1/4`; it
+  ended there before issue #278 as well, at `-163.62` after 47.
 
+### 6.4 The sufficient-decrease constant (issue #278)
+
+The `heavy_tail_t_dist` column above is with the default Armijo constant at `1e-2`. With the
+textbook `1e-4` that every line-search optimizer ran until this issue, the same grid has `rbfgs` /
+conditional GN stopped after 10 iterations at `2758.14` and `fisher` / conditional GN after 3 at
+`3493.70`, where the record (with `df` on a plain log chart) has them at `-218.55` and `-214.57`.
+
+The cause is the first step. At this start the data have heavy tails and the model has an Omega
+of `0.06` on `ETA_CL` with `df = 30`: the gradient on that effect's logged standard deviation is
+`-5681` against an information entry of `258`, so the natural-gradient direction asks for `+22`
+in that coordinate, a variance multiplied by `e^44`. The objective at the resulting variance of
+`7.6e17` is `39` lower than at the start, against the `1.3e5` the gradient predicts. Armijo at
+`1e-4` asks for `13`, takes the step, and the fit is left where its information matrix is
+numerically singular (it needed a damping of `1.5e19`) and no later step recovers.
+
+It had not always done this. A bisect over the 600 commits since the domains of RQ4 lands on
+`9b2ea40d`, "Relax damped-Newton damping on every well-predicted step": before it the per-subject
+mode searches did not converge at such an Omega, the trial failed to evaluate, and the line search
+backtracked to a sane step. That commit fixed the mode search and is right; the failed trial had
+been acting as a step limiter nobody declared.
+
+Sufficient decrease is the test that is meant to refuse a step that is too long. The four
+fixtures with every line-search optimizer, by its constant
+(`python3 validation/scripts/sufficient_decrease_grid.py .`, on demand, writes
+`reports/sufficient_decrease_grid.json`; objective and iterations; `*` = converged):
+
+| `heavy_tail_t_dist` | `1e-4` | `1e-3` | `1e-2` (default) | `0.1` |
+|---|---|---|---|---|
+| `rbfgs` | 2758.14 (10) | *-218.55 (52) | *-218.55 (52) | *-218.55 (45) |
+| `fisher` | 3493.70 (3) | -214.52 (150) | -214.52 (150) | -214.50 (150) |
+| `natural-gradient` | 73.94 (29) | 73.94 (29) | 73.94 (29) | 89.75 (27) |
+| `bfgs` | -218.55 (82) | -218.55 (82) | -218.55 (82) | -218.55 (43) |
+| `lbfgs` | -218.55 (83) | -218.55 (83) | -218.55 (83) | -218.55 (150) |
+| `euclidean` | -215.06 (150) | -215.06 (150) | -215.52 (150) | -215.50 (150) |
+
+On the other three fixtures `1e-3` changes nothing and `1e-2` changes only `bfgs` on `tukey_g_h`
+(53 iterations for 49, the same optimum) and the Euclidean descent in its last digits. `0.1` is
+too strict for the quasi-Newton optimizers: `bfgs` on `tukey_g_h` stops after 13 iterations at
+`-518.05` where it converged at `-628.07`, and `lbfgs` stops converging on two fixtures. The
+overshooting step delivered `0.03%` of its predicted decrease, so `1e-3` refuses it by a factor
+of 3 and `1e-2` by a factor of 33; the default is `1e-2` (`DEFAULT_ARMIJO_C1`), and
+`--armijo-c1 1e-4` is the old rule exactly. Of the 349 cases of the execution-invariance suite it
+moves 8 (`1e-3` moves 3, `0.1` moves 43). Gated by
+`crates/mantra-fit/tests/line_search_sufficient_decrease.rs`.
+
+A bound on the step length in chart units was built first and withdrawn: it fixed the same
+fixture at every bound from 1 to 8, but its value was a judgement with nothing to anchor it, and
+it moved 51 of the 349 cases.

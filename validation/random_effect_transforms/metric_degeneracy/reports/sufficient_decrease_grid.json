@@ -1,0 +1,775 @@
+{
+ "issue": 278,
+ "max_iterations": 150,
+ "fixed_effect_metric": "auto",
+ "rows": [
+  {
+   "kind": "shash",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -628.1908678410264,
+   "converged": true,
+   "iterations": 53
+  },
+  {
+   "kind": "shash",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.001,
+   "objective": -628.1908678410264,
+   "converged": true,
+   "iterations": 53
+  },
+  {
+   "kind": "shash",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.01,
+   "objective": -628.1908678410264,
+   "converged": true,
+   "iterations": 53
+  },
+  {
+   "kind": "shash",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.1,
+   "objective": -628.1908678410264,
+   "converged": true,
+   "iterations": 53
+  },
+  {
+   "kind": "shash",
+   "optimizer": "fisher",
+   "armijo_c1": 0.0001,
+   "objective": -621.8102013346279,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "fisher",
+   "armijo_c1": 0.001,
+   "objective": -621.8102013346279,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "fisher",
+   "armijo_c1": 0.01,
+   "objective": -621.8102013346279,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "fisher",
+   "armijo_c1": 0.1,
+   "objective": -621.8102013346279,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.0001,
+   "objective": -621.8012490344221,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.001,
+   "objective": -621.8012490344221,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.01,
+   "objective": -621.8012490344221,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.1,
+   "objective": -621.8012490344221,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.0001,
+   "objective": -628.1908689174486,
+   "converged": true,
+   "iterations": 48
+  },
+  {
+   "kind": "shash",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.001,
+   "objective": -628.1908689174486,
+   "converged": true,
+   "iterations": 48
+  },
+  {
+   "kind": "shash",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.01,
+   "objective": -628.1908689174486,
+   "converged": true,
+   "iterations": 48
+  },
+  {
+   "kind": "shash",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.1,
+   "objective": -628.1908689151836,
+   "converged": false,
+   "iterations": 46
+  },
+  {
+   "kind": "shash",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -628.1908692147128,
+   "converged": false,
+   "iterations": 96
+  },
+  {
+   "kind": "shash",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.001,
+   "objective": -628.1908692147128,
+   "converged": false,
+   "iterations": 96
+  },
+  {
+   "kind": "shash",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.01,
+   "objective": -628.1908692147128,
+   "converged": false,
+   "iterations": 96
+  },
+  {
+   "kind": "shash",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.1,
+   "objective": -628.1908692634101,
+   "converged": false,
+   "iterations": 80
+  },
+  {
+   "kind": "shash",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.0001,
+   "objective": -627.9339584250176,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.001,
+   "objective": -627.9339584250176,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.01,
+   "objective": -627.9411291527967,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "shash",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.1,
+   "objective": -628.165698497817,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -628.0678023214972,
+   "converged": true,
+   "iterations": 56
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.001,
+   "objective": -628.0678023214972,
+   "converged": true,
+   "iterations": 56
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.01,
+   "objective": -628.0678023214972,
+   "converged": true,
+   "iterations": 56
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.1,
+   "objective": -628.0678023941699,
+   "converged": true,
+   "iterations": 53
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "fisher",
+   "armijo_c1": 0.0001,
+   "objective": -603.6301193558825,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "fisher",
+   "armijo_c1": 0.001,
+   "objective": -603.6301193558825,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "fisher",
+   "armijo_c1": 0.01,
+   "objective": -603.6301193558825,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "fisher",
+   "armijo_c1": 0.1,
+   "objective": -603.2000112544478,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.0001,
+   "objective": -603.6514140919581,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.001,
+   "objective": -603.6514140919581,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.01,
+   "objective": -603.5472474091997,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.1,
+   "objective": -603.5472474091997,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.0001,
+   "objective": -628.0678027313119,
+   "converged": true,
+   "iterations": 49
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.001,
+   "objective": -628.0678027313119,
+   "converged": true,
+   "iterations": 49
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.01,
+   "objective": -628.0678027294076,
+   "converged": true,
+   "iterations": 53
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.1,
+   "objective": -518.0549632612485,
+   "converged": false,
+   "iterations": 13
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -628.0678027238666,
+   "converged": true,
+   "iterations": 70
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.001,
+   "objective": -628.0678027238666,
+   "converged": true,
+   "iterations": 70
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.01,
+   "objective": -628.0678027238666,
+   "converged": true,
+   "iterations": 70
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.1,
+   "objective": -628.0678033912264,
+   "converged": false,
+   "iterations": 140
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.0001,
+   "objective": -627.856254199047,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.001,
+   "objective": -627.856254199047,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.01,
+   "objective": -628.0112948113185,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "tukey_g_h",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.1,
+   "objective": -628.0677832476204,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.0001,
+   "objective": 2758.1391528808576,
+   "converged": false,
+   "iterations": 10
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.001,
+   "objective": -218.5537360629963,
+   "converged": true,
+   "iterations": 52
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.01,
+   "objective": -218.5537360629963,
+   "converged": true,
+   "iterations": 52
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.1,
+   "objective": -218.55373132939647,
+   "converged": true,
+   "iterations": 45
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "fisher",
+   "armijo_c1": 0.0001,
+   "objective": 3493.6955087777333,
+   "converged": false,
+   "iterations": 3
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "fisher",
+   "armijo_c1": 0.001,
+   "objective": -214.5246922594406,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "fisher",
+   "armijo_c1": 0.01,
+   "objective": -214.5246922594406,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "fisher",
+   "armijo_c1": 0.1,
+   "objective": -214.4977112702027,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.0001,
+   "objective": 73.94226106018468,
+   "converged": false,
+   "iterations": 29
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.001,
+   "objective": 73.94226106018468,
+   "converged": false,
+   "iterations": 29
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.01,
+   "objective": 73.94226106018468,
+   "converged": false,
+   "iterations": 29
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.1,
+   "objective": 89.75033518237618,
+   "converged": false,
+   "iterations": 27
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.0001,
+   "objective": -218.55373635776448,
+   "converged": false,
+   "iterations": 82
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.001,
+   "objective": -218.55373635776448,
+   "converged": false,
+   "iterations": 82
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.01,
+   "objective": -218.55373635776448,
+   "converged": false,
+   "iterations": 82
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.1,
+   "objective": -218.55373992390378,
+   "converged": false,
+   "iterations": 43
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -218.55373633582684,
+   "converged": false,
+   "iterations": 83
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.001,
+   "objective": -218.55373633582684,
+   "converged": false,
+   "iterations": 83
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.01,
+   "objective": -218.55373633582684,
+   "converged": false,
+   "iterations": 83
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.1,
+   "objective": -218.55373599274063,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.0001,
+   "objective": -215.05626973185343,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.001,
+   "objective": -215.05626973185343,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.01,
+   "objective": -215.524566185985,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "heavy_tail_t_dist",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.1,
+   "objective": -215.4987589136111,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -695.4200859237077,
+   "converged": true,
+   "iterations": 36
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.001,
+   "objective": -695.4200859237077,
+   "converged": true,
+   "iterations": 36
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.01,
+   "objective": -695.4200859237077,
+   "converged": true,
+   "iterations": 36
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "rbfgs",
+   "armijo_c1": 0.1,
+   "objective": -695.4200858317546,
+   "converged": true,
+   "iterations": 36
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "fisher",
+   "armijo_c1": 0.0001,
+   "objective": -653.4717957594102,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "fisher",
+   "armijo_c1": 0.001,
+   "objective": -653.4717957594102,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "fisher",
+   "armijo_c1": 0.01,
+   "objective": -653.4717957594102,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "fisher",
+   "armijo_c1": 0.1,
+   "objective": -653.1758350836079,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.0001,
+   "objective": -654.1287322809986,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.001,
+   "objective": -654.1287322809986,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.01,
+   "objective": -654.1287322809986,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "natural-gradient",
+   "armijo_c1": 0.1,
+   "objective": -654.1287322809986,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.0001,
+   "objective": -695.4200864601088,
+   "converged": true,
+   "iterations": 29
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.001,
+   "objective": -695.4200864601088,
+   "converged": true,
+   "iterations": 29
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.01,
+   "objective": -695.4200864601088,
+   "converged": true,
+   "iterations": 29
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "bfgs",
+   "armijo_c1": 0.1,
+   "objective": -695.4200864600396,
+   "converged": true,
+   "iterations": 24
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.0001,
+   "objective": -695.4200864594297,
+   "converged": true,
+   "iterations": 59
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.001,
+   "objective": -695.4200864594297,
+   "converged": true,
+   "iterations": 59
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.01,
+   "objective": -695.4200864594297,
+   "converged": true,
+   "iterations": 59
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "lbfgs",
+   "armijo_c1": 0.1,
+   "objective": -695.4200864593316,
+   "converged": true,
+   "iterations": 51
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.0001,
+   "objective": -695.4071258175014,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.001,
+   "objective": -695.4200372741257,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.01,
+   "objective": -695.413316864829,
+   "converged": false,
+   "iterations": 150
+  },
+  {
+   "kind": "box_cox",
+   "optimizer": "euclidean",
+   "armijo_c1": 0.1,
+   "objective": -695.4200863129867,
+   "converged": false,
+   "iterations": 150
+  }
+ ]
+}

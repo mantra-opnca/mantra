@@ -46,7 +46,7 @@
           "Ka": 1.2835073777282655,
           "V": 20.120540209230445
         },
-        "wall_seconds": 1.548023833
+        "wall_seconds": 1.547135291
       },
       "euclidean/no-fixed-block": {
         "accepted_steps": 150,
@@ -56,50 +56,50 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
-        "objective": -215.05626973185343,
+        "objective": -215.524566185985,
         "parameters": {
-          "CL": 3.511103582924503,
-          "ETA_CL_DF": 18.769291124476553,
-          "Ka": 1.2777748771470947,
-          "V": 20.367372389513253
+          "CL": 3.5398046999703223,
+          "ETA_CL_DF": 18.14618477473167,
+          "Ka": 1.2808077378913285,
+          "V": 20.16548762777424
         },
-        "wall_seconds": 3.155546542
+        "wall_seconds": 3.427004417
       },
       "fisher/auto": {
-        "accepted_steps": 2,
+        "accepted_steps": 150,
         "auto_switch_diagnostics": [
-          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 3 of 3 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
         ],
         "converged": false,
         "curvature_fallback_fraction": null,
         "failed_subjects": 0,
-        "iterations": 3,
+        "iterations": 150,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
-        "objective": 3493.6955087777333,
+        "objective": -214.5246922594406,
         "parameters": {
-          "CL": 4.270529869458152,
-          "ETA_CL_DF": 9.343555248867837,
-          "Ka": 1.39987376186585,
-          "V": 18.973631935919204
+          "CL": 4.3245481913552055,
+          "ETA_CL_DF": 17.753293376111458,
+          "Ka": 1.2927742871802457,
+          "V": 19.781722521947295
         },
-        "wall_seconds": 0.106752
+        "wall_seconds": 2.099590167
       },
       "fisher/conditional-gauss-newton": {
-        "accepted_steps": 2,
+        "accepted_steps": 150,
         "auto_switch_diagnostics": [],
         "converged": false,
         "curvature_fallback_fraction": null,
         "failed_subjects": 0,
-        "iterations": 3,
+        "iterations": 150,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
-        "objective": 3493.6955087777333,
+        "objective": -214.5246922594406,
         "parameters": {
-          "CL": 4.270529869458152,
-          "ETA_CL_DF": 9.343555248867837,
-          "Ka": 1.39987376186585,
-          "V": 18.973631935919204
+          "CL": 4.3245481913552055,
+          "ETA_CL_DF": 17.753293376111458,
+          "Ka": 1.2927742871802457,
+          "V": 19.781722521947295
         },
-        "wall_seconds": 0.104655125
+        "wall_seconds": 2.134642875
       },
       "fisher/eta-zero": {
         "accepted_steps": 0,
@@ -116,7 +116,7 @@
           "Ka": 1.35,
           "V": 18.5
         },
-        "wall_seconds": 0.084456584
+        "wall_seconds": 0.084012625
       },
       "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 92,
@@ -133,7 +133,7 @@
           "Ka": 1.3486302534094086,
           "V": 18.491665407299802
         },
-        "wall_seconds": 0.451181542
+        "wall_seconds": 0.453007542
       },
       "lbfgs/no-fixed-block": {
         "accepted_steps": 82,
@@ -150,7 +150,7 @@
           "Ka": 1.2835081665923629,
           "V": 20.12053794851592
         },
-        "wall_seconds": 1.395297875
+        "wall_seconds": 1.43728425
       },
       "natural-gradient/auto": {
         "accepted_steps": 28,
@@ -169,7 +169,7 @@
           "Ka": 1.4111239881478126,
           "V": 20.313660979563736
         },
-        "wall_seconds": 0.580440709
+        "wall_seconds": 0.572616583
       },
       "natural-gradient/conditional-gauss-newton": {
         "accepted_steps": 28,
@@ -186,7 +186,7 @@
           "Ka": 1.4111239881478126,
           "V": 20.313660979563736
         },
-        "wall_seconds": 0.593732542
+        "wall_seconds": 0.5820795
       },
       "natural-gradient/eta-zero": {
         "accepted_steps": 0,
@@ -203,43 +203,43 @@
           "Ka": 1.35,
           "V": 18.5
         },
-        "wall_seconds": 0.071592209
+        "wall_seconds": 0.074359875
       },
       "rbfgs/auto": {
-        "accepted_steps": 9,
+        "accepted_steps": 51,
         "auto_switch_diagnostics": [
-          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 10 of 10 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 52 of 52 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
         ],
-        "converged": false,
+        "converged": true,
         "curvature_fallback_fraction": null,
         "failed_subjects": 0,
-        "iterations": 10,
+        "iterations": 52,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
-        "objective": 2758.1391528808576,
+        "objective": -218.5537360629963,
         "parameters": {
-          "CL": 4.270204774759262,
-          "ETA_CL_DF": 9.350195835500973,
-          "Ka": 1.3963320728280857,
-          "V": 18.953473564080998
+          "CL": 3.7622279020839975,
+          "ETA_CL_DF": 4.129179178911697,
+          "Ka": 1.283506160388442,
+          "V": 20.120547947627436
         },
-        "wall_seconds": 0.284446375
+        "wall_seconds": 0.757925708
       },
       "rbfgs/conditional-gauss-newton": {
-        "accepted_steps": 9,
+        "accepted_steps": 51,
         "auto_switch_diagnostics": [],
-        "converged": false,
+        "converged": true,
         "curvature_fallback_fraction": null,
         "failed_subjects": 0,
-        "iterations": 10,
+        "iterations": 52,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
-        "objective": 2758.1391528808576,
+        "objective": -218.5537360629963,
         "parameters": {
-          "CL": 4.270204774759262,
-          "ETA_CL_DF": 9.350195835500973,
-          "Ka": 1.3963320728280857,
-          "V": 18.953473564080998
+          "CL": 3.7622279020839975,
+          "ETA_CL_DF": 4.129179178911697,
+          "Ka": 1.283506160388442,
+          "V": 20.120547947627436
         },
-        "wall_seconds": 0.281509458
+        "wall_seconds": 0.770924083
       },
       "rbfgs/eta-zero": {
         "accepted_steps": 0,
@@ -256,7 +256,7 @@
           "Ka": 1.35,
           "V": 18.5
         },
-        "wall_seconds": 0.095058
+        "wall_seconds": 0.09457675
       },
       "rtr/auto": {
         "accepted_steps": 14,
@@ -275,7 +275,7 @@
           "Ka": 1.2835073567340733,
           "V": 20.120539981265456
         },
-        "wall_seconds": 0.225756875
+        "wall_seconds": 0.219984833
       },
       "rtr/conditional-gauss-newton": {
         "accepted_steps": 14,
@@ -292,7 +292,7 @@
           "Ka": 1.2835073567340733,
           "V": 20.120539981265456
         },
-        "wall_seconds": 0.219239083
+        "wall_seconds": 0.223058042
       },
       "rtr/eta-zero": {
         "accepted_steps": 146,
@@ -309,7 +309,7 @@
           "Ka": 1.349951155430107,
           "V": 18.499978574232436
         },
-        "wall_seconds": 2.076503625
+        "wall_seconds": 2.114903208
       }
     },
     "shash_kurtosis_only.identity": {
@@ -327,7 +327,7 @@
           "Ka": 1.2787906744311477,
           "V": 20.11039575105836
         },
-        "wall_seconds": 0.416372875
+        "wall_seconds": 0.388831125
       },
       "rtr/auto": {
         "accepted_steps": 15,
@@ -343,7 +343,7 @@
           "Ka": 1.2787905032042293,
           "V": 20.110411105251853
         },
-        "wall_seconds": 0.1758675
+        "wall_seconds": 0.174237958
       },
       "rtr/eta-zero": {
         "accepted_steps": 15,
@@ -359,7 +359,7 @@
           "Ka": 1.2787905032042293,
           "V": 20.110411105251853
         },
-        "wall_seconds": 0.179474833
+        "wall_seconds": 0.1724755
       }
     },
     "shash_skew_and_kurtosis.declared_shash": {
@@ -379,7 +379,7 @@
           "Ka": 1.1999559068077015,
           "V": 20.006003867175394
         },
-        "wall_seconds": 0.844048583
+        "wall_seconds": 0.854085
       },
       "euclidean/no-fixed-block": {
         "accepted_steps": 150,
@@ -389,15 +389,15 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
-        "objective": -627.9339584250176,
+        "objective": -627.9411291527967,
         "parameters": {
-          "CL": 3.554410429649126,
-          "ETA_CL_DELTA": 0.6833160268965688,
-          "ETA_CL_EPSILON": 0.43323418620639353,
-          "Ka": 1.2002033320025727,
-          "V": 20.04403738916814
+          "CL": 3.5437904344944435,
+          "ETA_CL_DELTA": 0.6837869685601149,
+          "ETA_CL_EPSILON": 0.4351416546875143,
+          "Ka": 1.2001963829626185,
+          "V": 20.043977774285356
         },
-        "wall_seconds": 3.299681916
+        "wall_seconds": 3.246391
       },
       "fisher/auto": {
         "accepted_steps": 150,
@@ -417,7 +417,7 @@
           "Ka": 1.200231001600952,
           "V": 19.992009095095657
         },
-        "wall_seconds": 2.08282275
+        "wall_seconds": 2.053691459
       },
       "fisher/conditional-gauss-newton": {
         "accepted_steps": 150,
@@ -435,7 +435,7 @@
           "Ka": 1.200231001600952,
           "V": 19.992009095095657
         },
-        "wall_seconds": 2.055249875
+        "wall_seconds": 2.061896542
       },
       "fisher/eta-zero": {
         "accepted_steps": 150,
@@ -445,15 +445,15 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -507.34213888630177,
+        "objective": -507.4757872593215,
         "parameters": {
-          "CL": 2.544374388060833,
-          "ETA_CL_DELTA": 0.5939856917366454,
-          "ETA_CL_EPSILON": 0.4772431952162771,
-          "Ka": 1.3489449665872422,
-          "V": 18.494447945325383
+          "CL": 2.519154142241553,
+          "ETA_CL_DELTA": 0.5853100668287669,
+          "ETA_CL_EPSILON": 0.47505076310375516,
+          "Ka": 1.3489526537885617,
+          "V": 18.494487245430324
         },
-        "wall_seconds": 3.718959167
+        "wall_seconds": 3.748079625
       },
       "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 57,
@@ -471,7 +471,7 @@
           "Ka": 1.3497972821618756,
           "V": 18.53737147876892
         },
-        "wall_seconds": 0.380176459
+        "wall_seconds": 0.38063625
       },
       "lbfgs/no-fixed-block": {
         "accepted_steps": 95,
@@ -489,7 +489,7 @@
           "Ka": 1.199956634787547,
           "V": 20.00600006644627
         },
-        "wall_seconds": 1.429672125
+        "wall_seconds": 1.429364
       },
       "natural-gradient/auto": {
         "accepted_steps": 150,
@@ -509,7 +509,7 @@
           "Ka": 1.2002881138274102,
           "V": 19.99109404758257
         },
-        "wall_seconds": 1.92355725
+        "wall_seconds": 1.9297579169999999
       },
       "natural-gradient/conditional-gauss-newton": {
         "accepted_steps": 150,
@@ -527,7 +527,7 @@
           "Ka": 1.2002881138274102,
           "V": 19.99109404758257
         },
-        "wall_seconds": 1.8870606250000002
+        "wall_seconds": 1.871345291
       },
       "natural-gradient/eta-zero": {
         "accepted_steps": 150,
@@ -537,15 +537,15 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -506.7727342245027,
+        "objective": -510.5227578988738,
         "parameters": {
-          "CL": 2.5575491878379637,
-          "ETA_CL_DELTA": 0.5898203592510294,
-          "ETA_CL_EPSILON": 0.46543075681909,
-          "Ka": 1.3490935056715514,
-          "V": 18.49528809623788
+          "CL": 2.5181682221874393,
+          "ETA_CL_DELTA": 0.5848957011752848,
+          "ETA_CL_EPSILON": 0.4752851725131995,
+          "Ka": 1.3489365499556163,
+          "V": 18.494433525989496
         },
-        "wall_seconds": 3.618487042
+        "wall_seconds": 3.55938125
       },
       "rbfgs/auto": {
         "accepted_steps": 52,
@@ -565,7 +565,7 @@
           "Ka": 1.1999489138455617,
           "V": 20.006009421102696
         },
-        "wall_seconds": 0.750624291
+        "wall_seconds": 0.740491042
       },
       "rbfgs/conditional-gauss-newton": {
         "accepted_steps": 52,
@@ -583,25 +583,25 @@
           "Ka": 1.1999489138455617,
           "V": 20.006009421102696
         },
-        "wall_seconds": 0.777596542
+        "wall_seconds": 0.727281625
       },
       "rbfgs/eta-zero": {
-        "accepted_steps": 96,
+        "accepted_steps": 102,
         "auto_switch_diagnostics": [],
-        "converged": true,
+        "converged": false,
         "curvature_fallback_fraction": null,
         "failed_subjects": 0,
-        "iterations": 97,
+        "iterations": 103,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        "objective": -628.1908689250363,
+        "objective": -628.1908689413478,
         "parameters": {
-          "CL": 2.7775690311557812,
-          "ETA_CL_DELTA": 0.731594360967306,
-          "ETA_CL_EPSILON": 0.6002728645419462,
-          "Ka": 1.1999560045744557,
-          "V": 20.005993963236094
+          "CL": 2.7777161699115687,
+          "ETA_CL_DELTA": 0.7315215585229976,
+          "ETA_CL_EPSILON": 0.6001838392356805,
+          "Ka": 1.1999559398180575,
+          "V": 20.00600367504028
         },
-        "wall_seconds": 1.497989625
+        "wall_seconds": 1.621216917
       },
       "rtr/auto": {
         "accepted_steps": 19,
@@ -621,7 +621,7 @@
           "Ka": 1.1999559593845488,
           "V": 20.006003842020796
         },
-        "wall_seconds": 0.287277541
+        "wall_seconds": 0.287743083
       },
       "rtr/conditional-gauss-newton": {
         "accepted_steps": 19,
@@ -639,7 +639,7 @@
           "Ka": 1.1999559593845488,
           "V": 20.006003842020796
         },
-        "wall_seconds": 0.291890959
+        "wall_seconds": 0.292079583
       },
       "rtr/eta-zero": {
         "accepted_steps": 35,
@@ -657,27 +657,27 @@
           "Ka": 1.1999592515701096,
           "V": 20.005910735200214
         },
-        "wall_seconds": 0.615945292
+        "wall_seconds": 0.61539575
       }
     },
     "shash_skew_and_kurtosis.declared_tukey_g_h": {
       "bfgs/no-fixed-block": {
-        "accepted_steps": 49,
+        "accepted_steps": 53,
         "auto_switch_diagnostics": [],
         "converged": true,
         "curvature_fallback_fraction": null,
         "failed_subjects": 0,
-        "iterations": 49,
+        "iterations": 53,
         "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
-        "objective": -628.0678027313119,
+        "objective": -628.0678027294076,
         "parameters": {
-          "CL": 6.836508861830129,
-          "ETA_CL_G": 0.554332892546365,
-          "ETA_CL_H": 0.07511591639674209,
-          "Ka": 1.1996749891471359,
-          "V": 20.002783756109686
+          "CL": 6.836508931882354,
+          "ETA_CL_G": 0.5543341432433466,
+          "ETA_CL_H": 0.07511783327433158,
+          "Ka": 1.1996750170288422,
+          "V": 20.00278385007153
         },
-        "wall_seconds": 1.024322833
+        "wall_seconds": 1.120500708
       },
       "euclidean/no-fixed-block": {
         "accepted_steps": 150,
@@ -687,15 +687,15 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
-        "objective": -627.856254199047,
+        "objective": -628.0112948113185,
         "parameters": {
-          "CL": 6.77418884504725,
-          "ETA_CL_G": 0.6187331183051995,
-          "ETA_CL_H": 0.1489939920935226,
-          "Ka": 1.1988234230792156,
-          "V": 20.13220702889528
+          "CL": 6.787792981315001,
+          "ETA_CL_G": 0.6070482658200834,
+          "ETA_CL_H": 0.13017050851720544,
+          "Ka": 1.1995752170618847,
+          "V": 20.01873030213693
         },
-        "wall_seconds": 3.036320083
+        "wall_seconds": 3.192347334
       },
       "fisher/auto": {
         "accepted_steps": 150,
@@ -715,7 +715,7 @@
           "Ka": 1.1975380184804867,
           "V": 19.9869378369018
         },
-        "wall_seconds": 2.155774333
+        "wall_seconds": 2.202129458
       },
       "fisher/conditional-gauss-newton": {
         "accepted_steps": 150,
@@ -733,11 +733,11 @@
           "Ka": 1.1975380184804867,
           "V": 19.9869378369018
         },
-        "wall_seconds": 2.1162115
+        "wall_seconds": 2.110083291
       },
       "fisher/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.013468166
+        "wall_seconds": 0.01368925
       },
       "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 63,
@@ -755,7 +755,7 @@
           "Ka": 1.3456144266986836,
           "V": 18.471962579814292
         },
-        "wall_seconds": 0.394594709
+        "wall_seconds": 0.367650667
       },
       "lbfgs/no-fixed-block": {
         "accepted_steps": 70,
@@ -773,7 +773,7 @@
           "Ka": 1.1996749812728478,
           "V": 20.002789045662922
         },
-        "wall_seconds": 1.133370208
+        "wall_seconds": 1.101385458
       },
       "natural-gradient/auto": {
         "accepted_steps": 150,
@@ -785,15 +785,15 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
-        "objective": -603.6514140919581,
+        "objective": -603.5472474091997,
         "parameters": {
-          "CL": 4.918345767978735,
-          "ETA_CL_G": 0.5467245583905063,
-          "ETA_CL_H": 0.00090061090925959,
-          "Ka": 1.1985163836390458,
-          "V": 19.97620975239773
+          "CL": 4.916066217326565,
+          "ETA_CL_G": 0.5455441856052475,
+          "ETA_CL_H": 0.011363331508878211,
+          "Ka": 1.1987379589233462,
+          "V": 19.97330676015676
         },
-        "wall_seconds": 1.983819709
+        "wall_seconds": 1.993037625
       },
       "natural-gradient/conditional-gauss-newton": {
         "accepted_steps": 150,
@@ -803,19 +803,19 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
-        "objective": -603.6514140919581,
+        "objective": -603.5472474091997,
         "parameters": {
-          "CL": 4.918345767978735,
-          "ETA_CL_G": 0.5467245583905063,
-          "ETA_CL_H": 0.00090061090925959,
-          "Ka": 1.1985163836390458,
-          "V": 19.97620975239773
+          "CL": 4.916066217326565,
+          "ETA_CL_G": 0.5455441856052475,
+          "ETA_CL_H": 0.011363331508878211,
+          "Ka": 1.1987379589233462,
+          "V": 19.97330676015676
         },
-        "wall_seconds": 1.94902175
+        "wall_seconds": 1.9362723750000002
       },
       "natural-gradient/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.01376275
+        "wall_seconds": 0.013762375
       },
       "rbfgs/auto": {
         "accepted_steps": 55,
@@ -835,7 +835,7 @@
           "Ka": 1.1996779333943246,
           "V": 20.00279113414708
         },
-        "wall_seconds": 0.808123333
+        "wall_seconds": 0.805582084
       },
       "rbfgs/conditional-gauss-newton": {
         "accepted_steps": 55,
@@ -853,11 +853,11 @@
           "Ka": 1.1996779333943246,
           "V": 20.00279113414708
         },
-        "wall_seconds": 0.800126084
+        "wall_seconds": 0.782053042
       },
       "rbfgs/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.017055459
+        "wall_seconds": 0.016920333
       },
       "rtr/auto": {
         "accepted_steps": 18,
@@ -877,7 +877,7 @@
           "Ka": 1.1996749878948676,
           "V": 20.002783772132897
         },
-        "wall_seconds": 0.284282375
+        "wall_seconds": 0.284323167
       },
       "rtr/conditional-gauss-newton": {
         "accepted_steps": 18,
@@ -895,11 +895,11 @@
           "Ka": 1.1996749878948676,
           "V": 20.002783772132897
         },
-        "wall_seconds": 0.279429208
+        "wall_seconds": 0.278790708
       },
       "rtr/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.016451917
+        "wall_seconds": 0.016833333
       }
     },
     "shash_skew_and_kurtosis.identity": {
@@ -917,7 +917,7 @@
           "Ka": 1.201650727789612,
           "V": 20.03585945360553
         },
-        "wall_seconds": 0.284498417
+        "wall_seconds": 0.276134375
       },
       "rtr/auto": {
         "accepted_steps": 16,
@@ -933,7 +933,7 @@
           "Ka": 1.2016507121343933,
           "V": 20.03586045859616
         },
-        "wall_seconds": 0.180004041
+        "wall_seconds": 0.178143459
       },
       "rtr/eta-zero": {
         "accepted_steps": 16,
@@ -949,7 +949,7 @@
           "Ka": 1.2016507121343933,
           "V": 20.03586045859616
         },
-        "wall_seconds": 0.178452417
+        "wall_seconds": 0.199963375
       }
     },
     "shash_skew_only.declared_box_cox": {
@@ -968,7 +968,7 @@
           "Ka": 1.211103992064293,
           "V": 19.770615548407964
         },
-        "wall_seconds": 0.498132875
+        "wall_seconds": 0.504731833
       },
       "euclidean/no-fixed-block": {
         "accepted_steps": 150,
@@ -978,14 +978,14 @@
         "failed_subjects": 0,
         "iterations": 150,
         "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
-        "objective": -695.4071258175014,
+        "objective": -695.413316864829,
         "parameters": {
-          "CL": 6.852569784481347,
-          "ETA_CL_LAMBDA": 0.3989726447553342,
-          "Ka": 1.2109057232034204,
-          "V": 19.80364198050217
+          "CL": 6.852441909497798,
+          "ETA_CL_LAMBDA": 0.39922085549618636,
+          "Ka": 1.2110144908612281,
+          "V": 19.787142028233273
         },
-        "wall_seconds": 2.786265875
+        "wall_seconds": 2.8919518330000002
       },
       "fisher/auto": {
         "accepted_steps": 150,
@@ -1004,7 +1004,7 @@
           "Ka": 1.2363195499842552,
           "V": 19.855341518228357
         },
-        "wall_seconds": 1.8768259170000001
+        "wall_seconds": 1.772824958
       },
       "fisher/conditional-gauss-newton": {
         "accepted_steps": 150,
@@ -1021,11 +1021,11 @@
           "Ka": 1.2363195499842552,
           "V": 19.855341518228357
         },
-        "wall_seconds": 1.928195125
+        "wall_seconds": 1.717989416
       },
       "fisher/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.012107958
+        "wall_seconds": 0.011509
       },
       "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 43,
@@ -1042,7 +1042,7 @@
           "Ka": 1.2095860632418591,
           "V": 19.748000311731623
         },
-        "wall_seconds": 0.175697875
+        "wall_seconds": 0.155892458
       },
       "lbfgs/no-fixed-block": {
         "accepted_steps": 59,
@@ -1059,7 +1059,7 @@
           "Ka": 1.2111038990980512,
           "V": 19.770612996356967
         },
-        "wall_seconds": 0.828283459
+        "wall_seconds": 0.829745584
       },
       "natural-gradient/auto": {
         "accepted_steps": 150,
@@ -1078,7 +1078,7 @@
           "Ka": 1.2360177637064995,
           "V": 19.8585537836918
         },
-        "wall_seconds": 1.7457446669999999
+        "wall_seconds": 1.590985708
       },
       "natural-gradient/conditional-gauss-newton": {
         "accepted_steps": 150,
@@ -1095,11 +1095,11 @@
           "Ka": 1.2360177637064995,
           "V": 19.8585537836918
         },
-        "wall_seconds": 1.60956025
+        "wall_seconds": 1.6351512910000001
       },
       "natural-gradient/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.012346166
+        "wall_seconds": 0.011344875
       },
       "rbfgs/auto": {
         "accepted_steps": 35,
@@ -1118,7 +1118,7 @@
           "Ka": 1.2111016661864613,
           "V": 19.770606329028656
         },
-        "wall_seconds": 0.513449
+        "wall_seconds": 0.425954833
       },
       "rbfgs/conditional-gauss-newton": {
         "accepted_steps": 35,
@@ -1135,11 +1135,11 @@
           "Ka": 1.2111016661864613,
           "V": 19.770606329028656
         },
-        "wall_seconds": 0.440842167
+        "wall_seconds": 0.422898791
       },
       "rbfgs/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.01451
+        "wall_seconds": 0.014814875
       },
       "rtr/auto": {
         "accepted_steps": 15,
@@ -1158,7 +1158,7 @@
           "Ka": 1.211103992244444,
           "V": 19.770615510777976
         },
-        "wall_seconds": 0.248548625
+        "wall_seconds": 0.19178825
       },
       "rtr/conditional-gauss-newton": {
         "accepted_steps": 15,
@@ -1175,11 +1175,11 @@
           "Ka": 1.211103992244444,
           "V": 19.770615510777976
         },
-        "wall_seconds": 0.192209625
+        "wall_seconds": 0.193771875
       },
       "rtr/eta-zero": {
         "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
-        "wall_seconds": 0.014669791
+        "wall_seconds": 0.014351041
       }
     },
     "shash_skew_only.identity": {
@@ -1197,7 +1197,7 @@
           "Ka": 1.2115187494589388,
           "V": 19.776241635821364
         },
-        "wall_seconds": 0.251597834
+        "wall_seconds": 0.2400455
       },
       "rtr/auto": {
         "accepted_steps": 15,
@@ -1213,7 +1213,7 @@
           "Ka": 1.2115187011785034,
           "V": 19.776242717534505
         },
-        "wall_seconds": 0.166277416
+        "wall_seconds": 0.157074083
       },
       "rtr/eta-zero": {
         "accepted_steps": 15,
@@ -1229,7 +1229,7 @@
           "Ka": 1.2115187011785034,
           "V": 19.776242717534505
         },
-        "wall_seconds": 0.160961791
+        "wall_seconds": 0.157724875
       }
     }
   },
