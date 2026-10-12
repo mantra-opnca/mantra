@@ -136,7 +136,11 @@ a("**Before the rule** (measured once on the previous build by setting the floor
   "`analytical_modes_reach_a_tight_tolerance_through_the_rounding_floor` (`cargo test -p mantra-engine --lib`) "
   "holds this sweep on every commit and fails with the floor removed.\n")
 a("## 2. The default tolerance as Omega goes singular\n")
-a("The correlation of the first two etas is set to `1 - gap`. The conditional curvature grows as Omega's "
+a("The correlation of the first two etas is set to `1 - gap`, with Omega given to the plan by its "
+  "Cholesky factor (issue #278): the factor's second pivot is `sqrt(b) sqrt(gap (2 - gap))`, which a float "
+  "holds at any gap. As a matrix this Omega could be followed to a gap of `1e-13`, where the pivot is "
+  "`2e-13` of its variance and the plan's own test refuses the next decade, and the sweep stopped there. "
+  "The conditional curvature grows as Omega's "
   "smallest eigenvalue shrinks, and so does the rounding error of a mode gradient formed in the eta "
   "coordinates, `g + Omega^-1 eta`: it is estimated as `eps x lambda_max(H) x |eta_hat|` from the exact "
   "conditional Hessian at the reported mode. A search that forms its gradient that way cannot meet the "

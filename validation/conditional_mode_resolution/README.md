@@ -57,27 +57,38 @@ Down to `1e-12` every mode meets the gradient criterion. Below that the toleranc
 
 ## 2. The default tolerance as Omega goes singular
 
-The correlation of the first two etas is set to `1 - gap`. The conditional curvature grows as Omega's smallest eigenvalue shrinks, and so does the rounding error of a mode gradient formed in the eta coordinates, `g + Omega^-1 eta`: it is estimated as `eps x lambda_max(H) x |eta_hat|` from the exact conditional Hessian at the reported mode. A search that forms its gradient that way cannot meet the default `eta_tolerance = 1e-05` once the estimate passes it, except by luck, and that is where the rule above was needed: before issue #280 (measured once at the commit before its second stage, not regenerated) the eleven modes at gaps `1e-12` and `1e-13` whose search did not converge by luck stopped at the resolution, with gradient norms up to `1.7e-3` and `TrustRegion` taking up to 40 iterations.
+The correlation of the first two etas is set to `1 - gap`, with Omega given to the plan by its Cholesky factor (issue #278): the factor's second pivot is `sqrt(b) sqrt(gap (2 - gap))`, which a float holds at any gap. As a matrix this Omega could be followed to a gap of `1e-13`, where the pivot is `2e-13` of its variance and the plan's own test refuses the next decade, and the sweep stopped there. The conditional curvature grows as Omega's smallest eigenvalue shrinks, and so does the rounding error of a mode gradient formed in the eta coordinates, `g + Omega^-1 eta`: it is estimated as `eps x lambda_max(H) x |eta_hat|` from the exact conditional Hessian at the reported mode. A search that forms its gradient that way cannot meet the default `eta_tolerance = 1e-05` once the estimate passes it, except by luck, and that is where the rule above was needed: before issue #280 (measured once at the commit before its second stage, not regenerated) the eleven modes at gaps `1e-12` and `1e-13` whose search did not converge by luck stopped at the resolution, with gradient norms up to `1.7e-3` and `TrustRegion` taking up to 40 iterations.
 
 The search now runs in the basis where Omega is the identity (issue #280, `validation/omega_conditioning/README.md`). Its gradient there is `L^T g + z`, of order one, and the norm it stops on, still that of the gradient with respect to eta, is that vector mapped back through `L^-T`: its rounding error grows as the inverse square root of the smallest eigenvalue, not as its inverse. The estimate in the table is therefore no longer what the search resolves. Cells are the two subjects' statuses: `g` converged by gradient, `r` stopped at resolution, `u` unconverged; then the worse gradient norm and the mean iteration count.
 
 | correlation gap | smallest eigenvalue of Omega | gradient rounding estimate | DampedNewton | TrustRegion | FisherScoring |
 |---:|---:|---:|---|---|---|
-| 1e-13 | 9.0e-15 | 3.6e-03 | gg, 1.2e-06, 4.5 it | gg, 1.5e-13, 5.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-12 | 9.0e-14 | 3.6e-04 | gg, 1.2e-06, 4.5 it | gg, 9.2e-14, 5.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-11 | 9.0e-13 | 3.6e-05 | gg, 1.2e-06, 4.5 it | gg, 1.9e-13, 5.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-10 | 9.0e-12 | 3.6e-06 | gg, 1.2e-06, 4.5 it | gg, 9.7e-14, 5.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-09 | 9.0e-11 | 3.6e-07 | gg, 1.2e-06, 4.5 it | gg, 1.5e-13, 5.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-08 | 9.0e-10 | 3.6e-08 | gg, 1.2e-06, 4.5 it | gg, 6.8e-08, 5.0 it | gg, 6.5e-06, 5.0 it |
-| 1e-07 | 9.0e-09 | 3.6e-09 | gg, 1.2e-06, 4.5 it | gg, 6.8e-08, 5.0 it | gg, 6.5e-06, 5.0 it |
-| 1e-06 | 9.0e-08 | 3.6e-10 | gg, 1.2e-06, 4.5 it | gg, 6.7e-08, 5.0 it | gg, 6.5e-06, 5.0 it |
-| 1e-05 | 9.0e-07 | 3.6e-11 | gg, 1.2e-06, 4.5 it | gg, 6.4e-08, 5.0 it | gg, 6.5e-06, 5.0 it |
+| 1e-24 | 9.0e-26 | 3.6e+08 | gg, 1.2e-06, 4.5 it | gg, 1.1e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-23 | 9.0e-25 | 3.6e+07 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-22 | 9.0e-24 | 3.6e+06 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-21 | 9.0e-23 | 3.6e+05 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-20 | 9.0e-22 | 3.6e+04 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-19 | 9.0e-21 | 3.6e+03 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-18 | 9.0e-20 | 3.6e+02 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-17 | 9.0e-19 | 3.6e+01 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-16 | 9.0e-18 | 3.6e+00 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-15 | 9.0e-17 | 3.6e-01 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-14 | 9.0e-16 | 3.6e-02 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-13 | 9.0e-15 | 3.6e-03 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-12 | 9.0e-14 | 3.6e-04 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-11 | 9.0e-13 | 3.6e-05 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-10 | 9.0e-12 | 3.6e-06 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-09 | 9.0e-11 | 3.6e-07 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-08 | 9.0e-10 | 3.6e-08 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-07 | 9.0e-09 | 3.6e-09 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-06 | 9.0e-08 | 3.6e-10 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-05 | 9.0e-07 | 3.6e-11 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-04 | 9.0e-06 | 3.6e-12 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.6e-06, 5.0 it |
-| 1e-03 | 9.0e-05 | 3.7e-13 | gg, 1.2e-06, 4.5 it | gg, 1.4e-06, 5.0 it | gg, 7.4e-06, 5.0 it |
-| 1e-02 | 9.0e-04 | 4.4e-14 | gg, 1.4e-06, 4.5 it | gg, 3.3e-06, 5.0 it | gg, 2.3e-07, 5.5 it |
-| 1e-01 | 9.0e-03 | 1.3e-14 | gg, 3.1e-06, 4.5 it | gg, 2.9e-07, 5.5 it | gg, 3.6e-06, 5.5 it |
+| 1e-03 | 9.0e-05 | 3.7e-13 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 7.4e-06, 5.0 it |
+| 1e-02 | 9.0e-04 | 4.4e-14 | gg, 1.4e-06, 4.5 it | gg, 3.3e-06, 4.5 it | gg, 2.3e-07, 5.5 it |
+| 1e-01 | 9.0e-03 | 1.3e-14 | gg, 3.1e-06, 4.5 it | gg, 7.6e-10, 6.0 it | gg, 3.6e-06, 5.5 it |
 
-78 of the 78 modes converge by the gradient criterion, in 4 to 6 iterations at every gap. Across the three optimizers a subject's Laplace term at the same Omega agrees to `3.7e-08` at worst, the spread the default tolerance allows between optimizers. A fit reports a subject whose mode does stop at the resolution in its boundary diagnostics with the warning an unconverged mode used to carry there: `eta_tolerance` is below what the gradient resolves, which takes a near-singular conditional curvature, and Omega, residual and their uncertainty may reflect a degenerate region.
+144 of the 144 modes converge by the gradient criterion, in 4 to 7 iterations at every gap. Across the three optimizers a subject's Laplace term at the same Omega agrees to `3.7e-08` at worst, the spread the default tolerance allows between optimizers. A fit reports a subject whose mode does stop at the resolution in its boundary diagnostics with the warning an unconverged mode used to carry there: `eta_tolerance` is below what the gradient resolves, which takes a near-singular conditional curvature, and Omega, residual and their uncertainty may reflect a degenerate region.
 
 ## 3. What it changed in existing fits
 

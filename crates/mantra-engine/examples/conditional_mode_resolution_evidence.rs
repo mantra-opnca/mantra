@@ -9,7 +9,8 @@
 //!    resolution (flagged), how many were left unconverged, the worst gradient norm, the mean
 //!    iteration count.
 //! 2. **What happens at the default tolerance when Omega is numerically singular?** The
-//!    correlation of two etas is pushed toward one. The conditional curvature grows as Omega's
+//!    correlation of two etas is pushed toward one, to within `1e-24` (Omega is declared by its
+//!    factor, issue #278; as a matrix it could be followed to `1e-13`). The conditional curvature grows as Omega's
 //!    smallest eigenvalue shrinks, and with it the rounding error of the mode gradient itself,
 //!    estimated here as `eps * lambda_max(H) * |eta_hat|` from the exact conditional Hessian. Where
 //!    that estimate passes `eta_tolerance`, no search can meet the tolerance except by luck.
@@ -21,6 +22,10 @@ use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
 use mantra_engine::{conditional_nll_gradient_hessian, evaluate_subject};
 use mantra_model::{load_model_package, EtaOptimizerMode, ExecutableModelPlan, RuntimePolicy};
 use serde_json::json;
+
+/// The correlation gaps of the singular sweep, `1e-1` to `1e-24`. It stopped at `1e-13` while a
+/// plan held Omega as a matrix (issue #278).
+const SINGULAR_GAP_DECADES: i32 = 24;
 
 const OPTIMIZERS: [(&str, EtaOptimizerMode); 3] = [
     ("damped_newton", EtaOptimizerMode::DampedNewton),
@@ -91,24 +96,38 @@ fn with_perturbed_factor(
 
 /// The fixture with the correlation of its first two etas set to `1 - gap`, and the smallest
 /// eigenvalue of that 2x2 block.
+///
+/// The plan is given Omega's factor (issue #278): its second pivot is
+/// `sqrt(b) * sqrt(gap * (2 - gap))`, which a float holds at any gap, where the matrix holds the
+/// correlation `1 - gap` only down to a gap near `1e-16` and the plan refused it from `1e-14`.
 #[allow(clippy::needless_range_loop)]
 fn with_correlation_gap(model: &ExecutableModelPlan, gap: f64) -> (ExecutableModelPlan, f64) {
-    let mut omega = model.omega.clone();
+    let omega = &model.omega;
+    let n = omega.len();
     let (a, b) = (omega[0][0], omega[1][1]);
     let covariance = (1.0 - gap) * (a * b).sqrt();
-    omega[0][1] = covariance;
-    omega[1][0] = covariance;
-    for k in 2..omega.len() {
-        for l in 0..2 {
-            omega[k][l] = 0.0;
-            omega[l][k] = 0.0;
+    let mut lower = vec![vec![0.0; n]; n];
+    lower[0][0] = a.sqrt();
+    lower[1][0] = (1.0 - gap) * b.sqrt();
+    lower[1][1] = b.sqrt() * (gap * (2.0 - gap)).sqrt();
+    // The other etas keep their own block and no covariance with the first two.
+    let rest: Vec<Vec<f64>> = (2..n).map(|k| omega[k][2..].to_vec()).collect();
+    let rest_lower = mantra_model::cholesky(&rest).expect("the other etas' covariance");
+    for k in 2..n {
+        for l in 2..=k {
+            lower[k][l] = rest_lower[k - 2][l - 2];
         }
     }
     // Smallest eigenvalue of [[a, c], [c, b]] in the form that keeps its digits as c^2 -> ab.
     let determinant = a * b * gap * (2.0 - gap);
     let smallest =
         determinant / (0.5 * (a + b) + (0.25 * (a - b).powi(2) + covariance * covariance).sqrt());
-    (model.with_omega(&omega).expect("apply Omega"), smallest)
+    (
+        model
+            .with_omega_factor(&lower)
+            .expect("apply Omega's factor"),
+        smallest,
+    )
 }
 
 fn largest_eigenvalue(matrix: &[Vec<f64>]) -> f64 {
@@ -187,7 +206,7 @@ fn main() {
     // 2. The default tolerance as Omega goes singular.
     let policy = RuntimePolicy::default();
     let mut singular_rows = Vec::new();
-    for exponent in 1..=13 {
+    for exponent in 1..=SINGULAR_GAP_DECADES {
         let gap = 10f64.powi(-exponent);
         let (candidate, smallest_eigenvalue) = with_correlation_gap(&model, gap);
         for (name, optimizer) in OPTIMIZERS {

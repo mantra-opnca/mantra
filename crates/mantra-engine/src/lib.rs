@@ -7130,18 +7130,28 @@ fn eta_boundary_intersection(step: &[f64], p: &[f64], delta: f64) -> f64 {
 /// [`eta_boundary_intersection`] and stops there. Returns `(step, hit_boundary)`, where `step` is
 /// meant to be *added* to the current point (matching `mantra-fit::rtr`'s `x + eta` convention —
 /// the opposite sign convention from [`damped_newton_direction`], which callers subtract).
+///
+/// The iteration stops once the model's residual gradient is under `cg_tolerance` in
+/// `residual_norm`, the norm the caller's own convergence test is in (issue #278). A search runs
+/// in coordinates where the prior is the identity and stops on the gradient with respect to the
+/// latent vector, `L^-T` times the one here. Measured in the searched coordinates instead, the
+/// residual along a direction whose prior pivot has collapsed is negligible at any tolerance while
+/// it is the whole of the norm the search is held to, and the search then ends on a step the
+/// objective cannot resolve with that gradient still standing (`0.095` at a correlation gap of
+/// `1e-17` in `validation/conditional_mode_resolution`, where a Newton search reaches `1e-6`).
 fn eta_steihaug_toint_tcg(
     gradient: &[f64],
     hessian: &[Vec<f64>],
     delta: f64,
     cg_tolerance: f64,
+    residual_norm: &dyn Fn(&[f64]) -> f64,
 ) -> (Vec<f64>, bool) {
     let d = gradient.len();
     let mut step = vec![0.0; d];
     let mut r = gradient.to_vec();
     let mut p: Vec<f64> = r.iter().map(|&ri| -ri).collect();
     let mut r_dot_r: f64 = r.iter().map(|v| v * v).sum();
-    if r_dot_r.sqrt() < cg_tolerance {
+    if residual_norm(&r) < cg_tolerance {
         return (step, false);
     }
 
@@ -7180,7 +7190,7 @@ fn eta_steihaug_toint_tcg(
             r[i] += alpha * hp[i];
         }
         let next_r_dot_r: f64 = r.iter().map(|v| v * v).sum();
-        if next_r_dot_r.sqrt() < cg_tolerance {
+        if residual_norm(&r) < cg_tolerance {
             return (step, false);
         }
         let beta = next_r_dot_r / r_dot_r;
@@ -7282,10 +7292,10 @@ fn trust_region_eta_search<
         }
 
         // The subproblem is solved in the searched coordinates, to a tolerance relative to the
-        // gradient's norm there.
-        let searched_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let cg_tolerance = 0.1_f64.min(searched_norm.sqrt()) * searched_norm;
-        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, cg_tolerance);
+        // gradient's norm in the measure this search stops on.
+        let cg_tolerance = 0.1_f64.min(gradient_norm.sqrt()) * gradient_norm;
+        let (step, hit_boundary) =
+            eta_steihaug_toint_tcg(&gradient, &hessian, delta, cg_tolerance, gradient_norm_of);
         let step_norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
 
         let dim = gradient.len();
@@ -9827,6 +9837,59 @@ mod tests {
                         "{optimizer:?}, {} at {standard_deviation:e}: Laplace term {} against {expected}",
                         subject.subject.0,
                         subject.laplace_nll
+                    );
+                }
+            }
+        }
+    }
+
+    fn euclidean_norm(vector: &[f64]) -> f64 {
+        vector.iter().map(|v| v * v).sum::<f64>().sqrt()
+    }
+
+    /// Issue #278: with Omega given by its factor, two effects can be correlated to within any
+    /// gap, and every mode search must still reach the gradient tolerance it is held to. The
+    /// trust-region search did not from a gap of `1e-17`: its subproblem's inner tolerance was
+    /// measured in the searched coordinates, where the collapsed direction's share of the
+    /// residual is negligible, while the search stops on the gradient with respect to the latent
+    /// vector, in which that share is everything. It ended on a step the objective cannot
+    /// resolve with a gradient of `0.095` standing.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn every_mode_search_resolves_a_prior_direction_whose_pivot_has_collapsed() {
+        let (base, population) = oral_fixture_with_perturbed_omega(1.0, 0.0, 0.0);
+        let q = base.omega.len();
+        let (a, b) = (base.omega[0][0], base.omega[1][1]);
+        for gap in [1e-4, 1e-10, 1e-17, 1e-20, 1e-24] {
+            let mut lower = vec![vec![0.0; q]; q];
+            lower[0][0] = a.sqrt();
+            lower[1][0] = (1.0 - gap) * b.sqrt();
+            lower[1][1] = b.sqrt() * (gap * (2.0 - gap)).sqrt();
+            for k in 2..q {
+                lower[k][k] = base.omega[k][k].sqrt();
+            }
+            let model = base.with_omega_factor(&lower).unwrap();
+            for eta_optimizer in [
+                EtaOptimizerMode::DampedNewton,
+                EtaOptimizerMode::TrustRegion,
+                EtaOptimizerMode::FisherScoring,
+            ] {
+                let policy = RuntimePolicy {
+                    eta_optimizer,
+                    ..RuntimePolicy::default()
+                };
+                for subject in &population.subjects {
+                    let evaluation = evaluate_subject(&model, subject, &policy).unwrap();
+                    assert!(
+                        evaluation.converged
+                            && !evaluation.stopped_at_noise_floor
+                            && evaluation.gradient_norm <= policy.eta_tolerance,
+                        "gap {gap:e}, {eta_optimizer:?}, {}: converged {}, at resolution {}, \
+                         gradient norm {:e}",
+                        subject.subject.0,
+                        evaluation.converged,
+                        evaluation.stopped_at_noise_floor,
+                        evaluation.gradient_norm
                     );
                 }
             }
@@ -13153,7 +13216,8 @@ mod tests {
         let gradient = vec![1.0, -0.5, 0.8];
         let delta = 0.75;
 
-        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-10);
+        let (step, hit_boundary) =
+            eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-10, &euclidean_norm);
 
         assert!(hit_boundary, "must terminate on trust-region boundary");
 
@@ -13185,7 +13249,8 @@ mod tests {
         let gradient = vec![2.0, -1.0, 3.0];
         let delta = 100.0;
 
-        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12);
+        let (step, hit_boundary) =
+            eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12, &euclidean_norm);
 
         assert!(
             !hit_boundary,
@@ -13214,7 +13279,8 @@ mod tests {
         let gradient = vec![10.0, -5.0, 8.0];
         let delta = 0.5;
 
-        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12);
+        let (step, hit_boundary) =
+            eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12, &euclidean_norm);
 
         assert!(hit_boundary, "small radius must hit boundary");
 
