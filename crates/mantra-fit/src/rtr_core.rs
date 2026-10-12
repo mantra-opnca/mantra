@@ -246,6 +246,31 @@ fn add_chart_curvature(
     Ok(())
 }
 
+/// Whether each chart coordinate of `manifold` is in units of one (a log, a logit, a simplex or
+/// an ordered-times coordinate, a logged Cholesky diagonal) or in the units of the quantity it
+/// charts (the identity chart of a real number, a strict-lower Cholesky entry, whose row scale
+/// this search is not given).
+fn unit_free_coordinates(manifold: &ProductManifold) -> Vec<bool> {
+    let mut unit_free = Vec::new();
+    for factor in &manifold.factors {
+        match factor {
+            ManifoldFactor::Real { dimension } => unit_free.extend(vec![false; *dimension]),
+            ManifoldFactor::SpdCholesky { dimension } => {
+                for i in 0..*dimension {
+                    unit_free.extend((0..=i).map(|j| i == j));
+                }
+            }
+            ManifoldFactor::LogPositive { .. }
+            | ManifoldFactor::Bounded { .. }
+            | ManifoldFactor::OrderedSimplex { .. }
+            | ManifoldFactor::ProbabilitySimplex { .. } => {
+                unit_free.extend(vec![true; factor.coordinate_dimension()])
+            }
+        }
+    }
+    unit_free
+}
+
 fn pull_back(
     manifold: &ProductManifold,
     point: &ProductPoint,
@@ -304,12 +329,19 @@ fn pull_back(
         MetricFrame::Natural => sandwich(&g_x),
         MetricFrame::Chart => identity(d),
     };
-    // The ridge is a fraction of the metric, in the metric's own unit (issue #278): its largest
-    // diagonal entry, which is one in the chart frame. Added as an absolute number it was
-    // nothing beside a metric in small units and everything beside one in large ones.
-    let unit = mantra_model::diagonal_unit(&metric_z);
-    for j in 0..d {
-        metric_z[j][j] += config.metric_ridge * unit;
+    // The ridge in each coordinate's own chart unit (issue #278). A logged, logit or simplex
+    // coordinate is in units of one, and there the ridge is the number itself: it is what lets a
+    // search that runs into a domain bound stop, where the pulled-back metric and gradient both
+    // vanish with the chart's Jacobian and their ratio does not. A coordinate on the identity
+    // chart is in the units of its quantity, which no constant is comparable with: its ridge is
+    // that fraction of its own metric entry, where the absolute number was nothing beside a
+    // metric in small units and everything beside one in large ones.
+    for (j, unit_free) in unit_free_coordinates(manifold).into_iter().enumerate() {
+        metric_z[j][j] += if unit_free {
+            config.metric_ridge
+        } else {
+            config.metric_ridge * metric_z[j][j].abs()
+        };
     }
     let lower = cholesky(&metric_z)?;
     Ok(Pulled {
@@ -663,10 +695,11 @@ mod tests {
         }
     }
 
-    /// Issue #278: the metric ridge is a fraction of the metric. Added as an absolute `1e-10` it
-    /// replaced a metric of scale `2^-50` outright (coordinates in units `2^25` times larger),
-    /// and the search measured its gradient and its trust region in a metric that was not the
-    /// problem's: it stopped after a different number of iterations at another point.
+    /// Issue #278: on the identity chart of a real number the metric ridge is a fraction of the
+    /// coordinate's own metric entry. Added as an absolute `1e-10` it replaced a metric of scale
+    /// `2^-50` outright (coordinates in units `2^25` times larger), and the search measured its
+    /// gradient and its trust region in a metric that was not the problem's: it stopped after a
+    /// different number of iterations at another point.
     #[test]
     fn the_search_does_not_depend_on_the_units_of_its_coordinates() {
         let m = ProductManifold::new(vec![ManifoldFactor::Real { dimension: 2 }]);
@@ -746,6 +779,41 @@ mod tests {
         assert_eq!(result.active_bounds.len(), 1);
         assert_eq!(result.active_bounds[0].bound, "upper");
         assert!(result.active_bounds[0].gradient < 0.0);
+    }
+
+    /// A logit coordinate is in units of one, and its ridge is the number itself (issue #278):
+    /// at a bound the pulled-back gradient and metric both vanish with the chart's Jacobian while
+    /// their ratio, the gradient in natural units, does not, so with a ridge that vanishes too (a
+    /// fraction of the metric) the search creeps toward the bound until its iterations run out.
+    #[test]
+    fn a_search_that_runs_into_a_bound_stops_there() {
+        struct Downhill;
+        impl ManifoldObjective for Downhill {
+            fn evaluate(&mut self, x: &[f64]) -> Result<ObjectiveEvaluation> {
+                Ok(ObjectiveEvaluation {
+                    value: Some((x[0] - 25.0).powi(2) / 400.0),
+                    feasible: true,
+                    gradient: vec![(x[0] - 25.0) / 200.0],
+                    hessian: Some(vec![vec![1.0 / 200.0]]),
+                    metric: Some(vec![vec![1.0 / 200.0]]),
+                    note: None,
+                })
+            }
+        }
+        let m = ProductManifold::new(vec![ManifoldFactor::Bounded {
+            bounds: vec![(1.0, 20.0)],
+        }]);
+        let start = ProductPoint::from_coordinates(&m, &[0.0]).unwrap();
+        let result =
+            minimize_on_manifold(&m, &mut Downhill, &start, &RtrCoreConfig::default()).unwrap();
+        assert!(
+            result.converged,
+            "{:?} after {} iterations",
+            result.reason,
+            result.iterations.len()
+        );
+        assert!(result.natural[0] > 20.0 - 1e-6, "{:?}", result.natural);
+        assert_eq!(result.active_bounds.len(), 1);
     }
 
     #[test]

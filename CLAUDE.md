@@ -110,7 +110,7 @@ effects the objective drifts, then modes stop converging and are counted, then t
 by name. A variance or a residual scale is reported as collapsed where a fit's metric finds its
 coordinate uninformed in chart units (the single-level fitters' Omega and residual blocks, the
 occasion fitter's Omega, Pi, Rho and residual blocks, whose uninformed covariance coordinates take
-the information their effects would carry if observed; a fitter that steps in no metric reads its expected-information blocks once, at the point it reports, by the same rule), never by a threshold on its number; the
+the information their effects would carry if observed; a fitter that assembles no such block on its way reads its expected-information blocks once, at the point it reports, by the same rule), never by a threshold on its number; the
 model-only boundary diagnostics are ratios.
 `validation/positive_definiteness/README.md` is the evidence.
 

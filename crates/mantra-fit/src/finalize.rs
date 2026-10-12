@@ -449,8 +449,9 @@ pub(crate) type InformationBlockInItsChart =
 /// What a fitter that steps in no metric says about a collapsed variance or scale (issue #278).
 ///
 /// A fitter with a Fisher-type metric reports a coordinate its metric found uninformed while it
-/// ran. One without (the Euclidean optimizers, the joint-simultaneous one, the identity-metric
-/// group fitters) has no such rule, and a threshold on the fitted number is a statement about
+/// ran. One that assembles no such block (the Euclidean and quasi-Newton optimizers, the diagonal
+/// natural-gradient descent, the identity-metric group fitters) has no such rule, and a threshold
+/// on the fitted number is a statement about
 /// units, so the expected-information blocks are assembled once, at the point the fit reports,
 /// and read by the same rule in chart units ([`uninformed_coordinates`]). `blocks` is that
 /// assembly, each block with its place in the chart; an assembly that failed is reported as an
@@ -494,8 +495,8 @@ pub(crate) fn uninformed_blocks_at_the_fitted_point(
                  data, as the expected information reads them, do not inform them (a variance or \
                  a scale going to zero is the usual cause; an effect that enters only through a \
                  residual-effect binding, which the mean-sensitivity sandwich cannot see, is the \
-                 other). This fitter steps in no metric, so the block was assembled once, at the \
-                 point it reports, to say so (issue #278)",
+                 other). This fitter assembles no such block on its way, so it was assembled \
+                 once, at the point it reports, to say so (issue #278)",
                 values.len()
             ));
         }
