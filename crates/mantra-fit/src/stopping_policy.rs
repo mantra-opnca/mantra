@@ -1,8 +1,8 @@
 //! How a fit decides it is done and which steps it accepts, as a declared per-call policy
 //! (issue #263).
 //!
-//! Every field is "historical" by default: the fitter keeps the rule it has always run, so an
-//! unspecified policy reproduces every earlier fit bit for bit and serializes to nothing. A field
+//! Every field is "historical" by default: the fitter keeps its own rule, so an
+//! unspecified policy runs every fitter's defaults and serializes to nothing. A field
 //! that is set replaces exactly one rule, in the one place that reads it. A knob an optimizer does
 //! not read is an error ([`StoppingPolicy::validate_for`]), never silently ignored.
 //!
@@ -25,6 +25,18 @@ pub const DEFAULT_RADIUS_MIN: f64 = 1e-12;
 pub const DEFAULT_RADIUS_MAX: f64 = 100.0;
 /// A trust-region plateau also requires the accepted step to be shorter than this.
 pub const DEFAULT_PLATEAU_STEP_GATE: f64 = 1e-5;
+/// Armijo sufficient decrease: a line-search step is taken when it delivers at least this
+/// fraction of the decrease its gradient predicts, `f(x + a p) <= f(x) + c1 a g.p`.
+///
+/// It was the textbook `1e-4` until issue #278. That is the test which is meant to refuse a step
+/// that is too long, and at `1e-4` it refuses almost none: from a badly misspecified start
+/// (`validation/random_effect_transforms`' `heavy_tail_t_dist` fixture) the full natural-gradient
+/// step multiplied a variance by `e^44` and delivered `0.03%` of the predicted decrease, which
+/// passed, and `Rbfgs` and `Fisher` were stranded at an Omega of `7.6e17` where the information
+/// matrix is numerically singular. One percent refuses that step by a factor of 33. `0.1` is too
+/// strict for the quasi-Newton optimizers, which then refuse steps they need
+/// (`validation/random_effect_transforms/metric_degeneracy/README.md`, section 6).
+pub const DEFAULT_ARMIJO_C1: f64 = 1e-2;
 
 /// The form of the objective-change test of a plateau stop. The comparator (strict or not), the
 /// sign convention and the norm the gradient bound is measured in stay each family's own; this
@@ -140,8 +152,9 @@ pub struct StoppingPolicy {
     /// [`DEFAULT_RADIUS_MAX`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius_max: Option<f64>,
-    /// Armijo sufficient-decrease constant `c1` (line-search optimizers only). Default is the
-    /// optimizer's own, `1e-4`.
+    /// Armijo sufficient-decrease constant `c1` (line-search optimizers only). Default
+    /// [`DEFAULT_ARMIJO_C1`]; `1e-4` is the value every line-search optimizer ran before issue
+    /// #278.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub armijo_c1: Option<f64>,
     /// Factor a rejected line-search step is multiplied by (line-search optimizers only).

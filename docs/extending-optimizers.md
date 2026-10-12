@@ -116,9 +116,19 @@ factor. The closures take `impl Into<AgqSpec>` (a bare count is the default fact
 
 How a fit decides it is done and which steps it takes is the caller's to declare
 (`FitConfig::stopping`, `StoppingPolicy`; issue #263). Every field defaults to "the fitter's own
-rule", so an unspecified policy reproduces every earlier fit byte for byte and serializes to
+rule", so an unspecified policy runs each fitter's defaults and serializes to
 nothing; a result states the policy only when one was declared (`stopping_policy`). A rule an
 optimizer family never reads is an error from `StoppingPolicy::validate_for`, never ignored.
+
+A default is a named constant beside the field, and changing one is a change to every fit that
+does not declare the rule. One has changed: the Armijo sufficient-decrease constant
+(`DEFAULT_ARMIJO_C1`) is `1e-2`, where it was the textbook `1e-4` (issue #278). Sufficient decrease
+is the test that refuses a step that is too long, and at `1e-4` a full natural-gradient step that
+multiplied a variance by `e^44` and delivered `0.03%` of the predicted decrease passed it, leaving
+`Rbfgs` and `Fisher` where the information matrix is numerically singular
+(`crates/mantra-fit/tests/line_search_sufficient_decrease.rs`;
+`validation/random_effect_transforms/metric_degeneracy/README.md`, section 6). `--armijo-c1 1e-4`
+is the old rule exactly.
 
 A new rule goes in five places, and a literal in a fitter is not one of them:
 

@@ -19,7 +19,7 @@ impl LineSearchPolicy {
     /// Natural gradient, Fisher scoring and the Euclidean comparator.
     pub(crate) const DESCENT: Self = Self {
         max_trials: 20,
-        sufficient_decrease: 1e-4,
+        sufficient_decrease: crate::stopping_policy::DEFAULT_ARMIJO_C1,
         backtrack: 0.5,
     };
     /// BFGS and L-BFGS.

@@ -112,6 +112,11 @@ coordinate uninformed in chart units (the single-level fitters' Omega and residu
 occasion fitter's Omega, Pi, Rho and residual blocks, whose uninformed covariance coordinates take
 the information their effects would carry if observed; a fitter that assembles no such block on its way reads its expected-information blocks once, at the point it reports, by the same rule), never by a threshold on its number; the
 model-only boundary diagnostics are ratios.
+A line search refuses a step that is too long by its sufficient-decrease test, and the default
+`StoppingPolicy::armijo_c1` is `1e-2` (`DEFAULT_ARMIJO_C1`; `--armijo-c1`), where it was the
+textbook `1e-4`: at `1e-4` the full natural-gradient step from a misspecified start multiplied a
+variance by `e^44`, delivered `0.03%` of the predicted decrease, was accepted, and stranded `Rbfgs`
+and `Fisher` where the information matrix is numerically singular.
 `validation/positive_definiteness/README.md` is the evidence.
 
 ## The grammar boundary

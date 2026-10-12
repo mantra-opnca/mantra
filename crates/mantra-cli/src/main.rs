@@ -91,7 +91,9 @@ struct StoppingArgs {
     /// Largest trust-region radius (default 100).
     #[arg(long, value_name = "RADIUS")]
     radius_max: Option<f64>,
-    /// Armijo sufficient-decrease constant of the line-search optimizers (default 1e-4).
+    /// Armijo sufficient-decrease constant of the line-search optimizers: a step is taken when it
+    /// delivers at least this fraction of the decrease its gradient predicts (default 1e-2; the
+    /// value before issue #278 was 1e-4, which accepts a step however long it is).
     #[arg(long, value_name = "C1")]
     armijo_c1: Option<f64>,
     /// Factor a rejected line-search step is multiplied by (default 0.5).
