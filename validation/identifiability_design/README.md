@@ -161,8 +161,8 @@ fit is rank 10 of 15.
 
 | Null combination (fitted point, row-reduced) |
 |---|
-| +1·`log_CL_RENAL` -172·`log_Q_TISSUE` |
-| +1·`log_V_PARENT` +173·`log_Q_TISSUE` +1·`log_CL_HEPATIC` |
+| +1·`log_CL_RENAL` -167·`log_Q_TISSUE` |
+| +1·`log_V_PARENT` +168·`log_Q_TISSUE` +1·`log_CL_HEPATIC` |
 | +1·`log_V_TISSUE` |
 | +1·`log_CL_MET` +1·`log_V_MET` |
 | +1·`omega_log_cholesky_0_0` |
@@ -172,8 +172,8 @@ fit is rank 10 of 15.
 | `log_KA` | 3.04 | 2.52 | no |  |
 | `log_CL_RENAL` | 0.645 | 1.88 | no |  |
 | `log_V_PARENT` | 23.6 | 20.2 | no |  |
-| `log_Q_TISSUE` | 1.69 | 0.0109 | yes | ran to a boundary, and the fixed-effect displacement lies 99 |
-| `log_V_TISSUE` | 45.9 | 1.6e+06 | yes | ran to a boundary, and the fixed-effect displacement lies 99 |
+| `log_Q_TISSUE` | 1.69 | 0.0113 | yes | ran to a boundary, and the fixed-effect displacement lies 99 |
+| `log_V_TISSUE` | 45.9 | 1.68e+06 | yes | ran to a boundary, and the fixed-effect displacement lies 99 |
 | `log_CL_HEPATIC` | 25.4 | 31.4 | no |  |
 | `log_K_BILIARY` | 0.609 | 0.532 | no |  |
 | `log_K_GALLBLADDER` | 0.322 | 0.304 | no |  |

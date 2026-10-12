@@ -118,10 +118,10 @@ of the next-lower order. Measured at the start plans, away from any optimum.
 | quantity | model | coordinates | max relative error |
 |---|---|---|---|
 | Laplace gradient | `omega_variance_form` | 7 | 4.21e-08 |
-| Laplace hessian | `omega_variance_form` | 7 | 6.67e-07 |
+| Laplace hessian | `omega_variance_form` | 7 | 7.24e-07 |
 | Laplace gradient | `omega_sd_form` | 7 | 4.21e-08 |
-| Laplace hessian | `omega_sd_form` | 7 | 6.67e-07 |
-| Laplace gradient | `sigma_variance_form` | 6 | 1.33e-08 |
+| Laplace hessian | `omega_sd_form` | 7 | 7.24e-07 |
+| Laplace gradient | `sigma_variance_form` | 6 | 1.36e-08 |
 | Laplace hessian | `sigma_variance_form` | 6 | 2.55e-07 |
 | joint order-3 tensor | `sigma_variance_form` | 6 | 9.65e-09 |
 | joint order-4 tensor | `sigma_variance_form` | 6 | 1.00e-08 |
@@ -148,15 +148,15 @@ scenario is fitted with the leaf model, a **naive control** that omits the corre
 |---|---|---|---|---|
 | leaf, variance form | -2.7% | -5.9% to +7.0% | 8/8 | 1.6e-05 |
 | leaf, SD/correlation form | -2.7% | -5.9% to +7.0% | 8/8 | 1.6e-05 |
-| naive (no leaf) | -18.3% | -21.5% to -11.0% | 8/8 | 8.8e-07 |
-| wrong form | +8.2% | +3.5% to +36.6% | 8/8 | 8.9e-06 |
+| naive (no leaf) | -18.3% | -21.5% to -11.0% | 8/8 | 2.8e-06 |
+| wrong form | +8.2% | +3.5% to +36.6% | 8/8 | 3.2e-06 |
 
 ### `sigma`: mean-scale volume `V`
 
 | model | median V bias | IQR | converged | max gradient norm |
 |---|---|---|---|---|
 | leaf, variance form | -0.1% | -1.6% to +1.9% | 7/8 | 1.6e-04 |
-| naive (no leaf) | +13.7% | +12.8% to +16.8% | 8/8 | 1.3e-04 |
+| naive (no leaf) | +13.7% | +12.8% to +16.8% | 7/8 | 1.4e-04 |
 | wrong form | -11.8% | -13.2% to -10.1% | 7/8 | 1.4e-05 |
 
 ![Recovery](assets/recovery-smoke.png)
@@ -175,9 +175,9 @@ at the fitted residual, and the maximized Laplace objective is unchanged. A grad
 
 | leaf | seeds | max estimate relation error | max objective difference |
 |---|---|---|---|
-| `omega` (variance vs naive) | 8 | 7.0e-06 | 1.9e-06 |
-| `sigma` (variance vs naive) | 8 | 7.8e-06 | 6.1e-06 |
-| `omega` (variance form vs SD/correlation form) | 8 | 8.4e-15 | - |
+| `omega` (variance vs naive) | 8 | 7.0e-06 | 1.7e-06 |
+| `sigma` (variance vs naive) | 8 | 7.8e-06 | 5.8e-06 |
+| `omega` (variance form vs SD/correlation form) | 8 | 8.3e-15 | - |
 | `sigma` (scale form vs `V exp(-sigma/2)`) | 8 | 2.1e-06 | - |
 
 ![Equivalence](assets/equivalence-smoke.png)

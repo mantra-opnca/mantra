@@ -25,7 +25,7 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 | grid k | CL | profile NLL (explore) | held-fit objective | difference |
 |---|---|---|---|---|
 | 0 | 3.11144 | -25.958074 | -25.958074 | -4.27e-11 |
-| 3 | 3.61497 | -30.548544 | -30.548544 | -7.55e-10 |
+| 3 | 3.61497 | -30.548544 | -30.548544 | -7.54e-10 |
 | 9 | 4.87970 | -27.801780 | -27.801780 | -1.10e-08 |
 | 12 | 5.66941 | -24.013276 | -24.013276 | -1.41e-08 |
 

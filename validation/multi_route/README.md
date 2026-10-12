@@ -84,8 +84,8 @@ Truth: `CL` = 5.0, `V` = 50.0, `Ka` = 1.2, `F` = 0.62; 60 subjects per cohort, s
 
 | model / design | CL | V | Ka | F | max gradient norm |
 |---|---|---|---|---|---|
-| route-scoped `F`, crossover | 4.942 (-1.2%) | 48.992 (-2.0%) | 1.231 (+2.5%) | 0.620 (+0.1%) | 2.7e-06 |
-| `F` on both routes, crossover | 5.426 (+8.5%) | 49.048 (-1.9%) | 0.750 (-37.5%) | 0.890 (start 0.9, truth 0.62) | 9.0e-06 |
+| route-scoped `F`, crossover | 4.942 (-1.2%) | 48.992 (-2.0%) | 1.231 (+2.5%) | 0.620 (+0.1%) | 4.6e-06 |
+| `F` on both routes, crossover | 5.426 (+8.5%) | 49.048 (-1.9%) | 0.750 (-37.5%) | 0.890 (start 0.9, truth 0.62) | 9.3e-06 |
 | oral only, `F` fixed at 1 | 7.995 (+59.9%) | 79.621 (+59.2%) | 1.189 (-0.9%) | not estimated | 3.7e-06 |
 
 With `F` on both routes the crossover is misfit: the fit's objective is higher than the route-scoped model's by a median of 653 (minimum 617) and `F` never leaves its start. Clearance in the oral-only control is the apparent `CL/F` = 8.06.

@@ -153,14 +153,14 @@ The binary chain's standardised bias `sum(y_j - P(y_j = 1 | chain)) / sqrt(sum v
 
 ### Parameter recovery through the default `Rtr`
 
-Each row simulates 9 independent datasets (60 subjects, 720 observations each, sampled as chains) at the true parameters, then refits from a perturbed start with the default `Rtr` (structural parameters start 1.3x and 0.8x off). *Converged* counts fits meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of `3e-05`. The median must be within 35% of the truth.
+Each row simulates 9 independent datasets (60 subjects, 720 observations each, sampled as chains) at the true parameters, then refits from a perturbed start with the default `Rtr` (structural parameters start 1.3x and 0.8x off). *Converged* counts fits meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of `2e-05`. The median must be within 35% of the truth.
 
 | scenario | parameter | truth | start | median estimate | IQR | converged |
 |---|---|--:|--:|--:|---|:-:|
-| binary_markov (persistence after a 1) | `BETA` | 1.2 | 0.3 | 1.14 (-4.6%) | 1.06 to 1.19 | 8/9 |
-| ordinal_markov (three states, state shifts) | `G2` | 0.6 | 0.1 | 0.615 (+2.5%) | 0.48 to 0.766 | 8/9 |
-| ordinal_markov (three states, state shifts) | `G3` | 0.4 | 0.9 | 0.445 (+11.1%) | 0.268 to 0.552 | 8/9 |
-| poisson_ar (counts with a log1p(lag) term) | `RHO` | 0.5 | 0.1 | 0.509 (+1.8%) | 0.473 to 0.515 | 9/9 |
+| binary_markov (persistence after a 1) | `BETA` | 1.2 | 0.3 | 1.14 (-4.6%) | 1.06 to 1.19 | 9/9 |
+| ordinal_markov (three states, state shifts) | `G2` | 0.6 | 0.1 | 0.615 (+2.5%) | 0.48 to 0.766 | 9/9 |
+| ordinal_markov (three states, state shifts) | `G3` | 0.4 | 0.9 | 0.445 (+11.1%) | 0.268 to 0.552 | 9/9 |
+| poisson_ar (counts with a log1p(lag) term) | `RHO` | 0.5 | 0.1 | 0.509 (+1.8%) | 0.473 to 0.515 | 8/9 |
 | gaussian_ar_dt (lag and time-gap terms) | `SIGMA` | 0.4 | 0.9 | 0.403 (+0.7%) | 0.392 to 0.411 | 9/9 |
 | gaussian_ar_dt (lag and time-gap terms) | `RHO` | 0.5 | 0.1 | 0.516 (+3.1%) | 0.509 to 0.554 | 9/9 |
 | gaussian_ar_dt (lag and time-gap terms) | `TAU` | -0.6 | 0.3 | -0.571 (+4.8%) | -0.645 to -0.539 | 9/9 |

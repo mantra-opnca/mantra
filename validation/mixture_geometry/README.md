@@ -80,8 +80,8 @@ Per-class engine predictions match the closed-form oral formula to 8.9e-16 on ev
 
 | Configuration | Δ summed NLL, SLOW | Δ summed NLL, FAST | max abs Omega-block information | max abs gradient−FD (Omega rows) | geometry status | Omega diagnostics |
 |---|---|---|---|---|---|---|
-| no override | 2.435 | -0.01569 | 9.107 | 3.5e-06 | Failed | — |
-| FAST overrides Omega | 2.435 | 0 | 5.186 | 3.5e-06 | Failed | mixture_class_omega_overridden |
+| no override | 2.435 | -0.01569 | 9.107 | 3.3e-06 | Failed | — |
+| FAST overrides Omega | 2.435 | 0 | 5.186 | 3.3e-06 | Failed | mixture_class_omega_overridden |
 | every class overrides Omega | 0 | 0 | 0 | 0.0e+00 | NotIdentifiable | mixture_omega_coordinates_inert |
 
 ![Q2 Omega overrides and Q4 attribution](assets/mixture-geometry-q2-omega.png)

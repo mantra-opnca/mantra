@@ -101,33 +101,33 @@
     "factorization_status": "spd_cholesky",
     "values": [
       [
-        24.89351886645934,
-        -1.2051623347785765,
+        24.893518866459335,
+        -1.205162334778576,
         3.151019687420271
       ],
       [
-        -1.2051623347785765,
-        14.17817169351472,
-        -1.8369301804529314
+        -1.205162334778576,
+        14.178171693514717,
+        -1.8369301804529312
       ],
       [
         3.151019687420271,
-        -1.8369301804529314,
-        7.529308765116096
+        -1.8369301804529312,
+        7.529308765116095
       ]
     ]
   },
   "spectrum": {
     "symmetry_error": 0.0,
     "eigenvalues": [
-      25.64754164010378,
-      14.323126219907817,
-      6.630331465078554
+      25.647541640103782,
+      14.323126219907813,
+      6.630331465078553
     ],
     "directions": [
       {
         "index": 0,
-        "eigenvalue": 25.64754164010378,
+        "eigenvalue": 25.647541640103782,
         "loadings": [
           {
             "parameter": "log_CL",
@@ -136,24 +136,24 @@
           },
           {
             "parameter": "log_V",
-            "loading": -0.13165169971453752,
-            "squared_loading": 0.01733217003772676
+            "loading": -0.13165169971453744,
+            "squared_loading": 0.017332170037726736
           },
           {
             "parameter": "log_Ka",
-            "loading": 0.182791808792691,
-            "squared_loading": 0.033412845361703705
+            "loading": 0.18279180879269122,
+            "squared_loading": 0.03341284536170379
           }
         ]
       },
       {
         "index": 1,
-        "eigenvalue": 14.323126219907817,
+        "eigenvalue": 14.323126219907813,
         "loadings": [
           {
             "parameter": "log_CL",
-            "loading": 0.1656170996182361,
-            "squared_loading": 0.027429023685956736
+            "loading": 0.16561709961823604,
+            "squared_loading": 0.02742902368595672
           },
           {
             "parameter": "log_V",
@@ -162,24 +162,24 @@
           },
           {
             "parameter": "log_Ka",
-            "loading": -0.18509564105655957,
-            "squared_loading": 0.03426039633813874
+            "loading": -0.1850956410565596,
+            "squared_loading": 0.03426039633813875
           }
         ]
       },
       {
         "index": 2,
-        "eigenvalue": 6.630331465078554,
+        "eigenvalue": 6.630331465078553,
         "loadings": [
           {
             "parameter": "log_CL",
-            "loading": -0.1526957488389043,
-            "squared_loading": 0.023315991713473743
+            "loading": -0.15269574883890452,
+            "squared_loading": 0.023315991713473812
           },
           {
             "parameter": "log_V",
-            "loading": 0.21061160933426415,
-            "squared_loading": 0.0443572499863687
+            "loading": 0.21061160933426418,
+            "squared_loading": 0.04435724998636871
           },
           {
             "parameter": "log_Ka",
@@ -191,17 +191,17 @@
     ],
     "numerical_rank": 3,
     "entropy_effective_rank": 2.63453155152389,
-    "resolved_condition_number": 3.8682140968649015,
-    "full_condition_number": 3.8682140968649015,
+    "resolved_condition_number": 3.8682140968649024,
+    "full_condition_number": 3.8682140968649024,
     "relative_eigenvalue_tolerance": 1e-10,
-    "absolute_eigenvalue_tolerance": 2.5647541640103778e-9
+    "absolute_eigenvalue_tolerance": 2.564754164010378e-9
   },
   "subject_contributions": [],
   "record_contributions": [],
   "weak_direction_probes": [
     {
       "direction_index": 2,
-      "eigenvalue": 6.630331465078554,
+      "eigenvalue": 6.630331465078553,
       "scaling": "fixed_chart_radius",
       "requested_distance": 0.1,
       "chart_radius": 0.1,
@@ -212,8 +212,8 @@
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            0.01526957488389043,
-            -0.021061160933426415,
+            0.015269574883890453,
+            -0.02106116093342642,
             -0.09655706904728195
           ],
           "parameter_values": [
@@ -336,8 +336,8 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            -0.01526957488389043,
-            0.021061160933426415,
+            -0.015269574883890453,
+            0.02106116093342642,
             0.09655706904728195
           ],
           "parameter_values": [
@@ -467,7 +467,7 @@
     },
     {
       "direction_index": 2,
-      "eigenvalue": 6.630331465078554,
+      "eigenvalue": 6.630331465078553,
       "scaling": "unit_information_distance",
       "requested_distance": 1.0,
       "chart_radius": 0.38835811088164723,
@@ -478,14 +478,14 @@
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            0.059300632558735356,
-            -0.08179272673079832,
+            0.05930063255873544,
+            -0.08179272673079833,
             -0.3749872092747119
           ],
           "parameter_values": [
             {
               "parameter": "CL",
-              "value": 4.244376769024915
+              "value": 4.244376769024916
             },
             {
               "parameter": "V",
@@ -496,8 +496,8 @@
               "value": 0.8247576837306625
             }
           ],
-          "population_objective": 2.999426366438903,
-          "objective_change": 0.614448338287517,
+          "population_objective": 2.9994263664388967,
+          "objective_change": 0.6144483382875108,
           "predictions": [
             {
               "subject": "subject-1",
@@ -536,16 +536,16 @@
               "source_row": 5,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.1824512242372536,
-              "prediction_change": -0.028521511311733416
+              "perturbed_prediction": 1.1824512242372534,
+              "prediction_change": -0.02852151131173364
             },
             {
               "subject": "subject-1",
               "source_row": 6,
               "time": 24.0,
               "baseline_prediction": 0.04937848229225605,
-              "perturbed_prediction": 0.02993660185684553,
-              "prediction_change": -0.01944188043541052
+              "perturbed_prediction": 0.029936601856845498,
+              "prediction_change": -0.01944188043541055
             },
             {
               "subject": "subject-2",
@@ -584,16 +584,16 @@
               "source_row": 12,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.1824512242372536,
-              "prediction_change": -0.028521511311733416
+              "perturbed_prediction": 1.1824512242372534,
+              "prediction_change": -0.02852151131173364
             },
             {
               "subject": "subject-2",
               "source_row": 13,
               "time": 24.0,
               "baseline_prediction": 0.04937848229225605,
-              "perturbed_prediction": 0.02993660185684553,
-              "prediction_change": -0.01944188043541052
+              "perturbed_prediction": 0.029936601856845498,
+              "prediction_change": -0.01944188043541055
             }
           ],
           "error": null
@@ -602,14 +602,14 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            -0.059300632558735356,
-            0.08179272673079832,
+            -0.05930063255873544,
+            0.08179272673079833,
             0.3749872092747119
           ],
           "parameter_values": [
             {
               "parameter": "CL",
-              "value": 3.7696936136222825
+              "value": 3.7696936136222816
             },
             {
               "parameter": "V",
@@ -620,8 +620,8 @@
               "value": 1.7459673652100882
             }
           ],
-          "population_objective": 3.0871816151195564,
-          "objective_change": 0.7022035869681704,
+          "population_objective": 3.0871816151195546,
+          "objective_change": 0.7022035869681686,
           "predictions": [
             {
               "subject": "subject-1",
@@ -660,16 +660,16 @@
               "source_row": 5,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.2750264190460825,
-              "prediction_change": 0.0640536834970955
+              "perturbed_prediction": 1.2750264190460827,
+              "prediction_change": 0.06405368349709573
             },
             {
               "subject": "subject-1",
               "source_row": 6,
               "time": 24.0,
               "baseline_prediction": 0.04937848229225605,
-              "perturbed_prediction": 0.07918756474058321,
-              "prediction_change": 0.02980908244832716
+              "perturbed_prediction": 0.07918756474058326,
+              "prediction_change": 0.029809082448327216
             },
             {
               "subject": "subject-2",
@@ -708,43 +708,43 @@
               "source_row": 12,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.2750264190460825,
-              "prediction_change": 0.0640536834970955
+              "perturbed_prediction": 1.2750264190460827,
+              "prediction_change": 0.06405368349709573
             },
             {
               "subject": "subject-2",
               "source_row": 13,
               "time": 24.0,
               "baseline_prediction": 0.04937848229225605,
-              "perturbed_prediction": 0.07918756474058321,
-              "prediction_change": 0.02980908244832716
+              "perturbed_prediction": 0.07918756474058326,
+              "prediction_change": 0.029809082448327216
             }
           ],
           "error": null
         }
       ],
       "quadratic_check": {
-        "predicted_objective_change": 0.5,
-        "symmetric_mean_objective_change": 0.6583259626278437,
-        "antisymmetric_objective_change": 0.043877624340326715,
-        "ratio": 1.3166519252556874,
+        "predicted_objective_change": 0.49999999999999994,
+        "symmetric_mean_objective_change": 0.6583259626278397,
+        "antisymmetric_objective_change": 0.043877624340328936,
+        "ratio": 1.3166519252556796,
         "metric_is_objective_curvature": false
       }
     },
     {
       "direction_index": 1,
-      "eigenvalue": 14.323126219907817,
+      "eigenvalue": 14.323126219907813,
       "scaling": "fixed_chart_radius",
       "requested_distance": 0.1,
       "chart_radius": 0.1,
-      "achieved_information_distance": 0.37845906277836466,
+      "achieved_information_distance": 0.3784590627783646,
       "capped": false,
       "branches": [
         {
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            -0.01656170996182361,
+            -0.016561709961823604,
             -0.09686643278122224,
             0.01850956410565596
           ],
@@ -868,7 +868,7 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            0.01656170996182361,
+            0.016561709961823604,
             0.09686643278122224,
             -0.01850956410565596
           ],
@@ -990,29 +990,29 @@
         }
       ],
       "quadratic_check": {
-        "predicted_objective_change": 0.0716156310995391,
+        "predicted_objective_change": 0.07161563109953908,
         "symmetric_mean_objective_change": 0.09560756433307582,
         "antisymmetric_objective_change": -0.13933062753904513,
-        "ratio": 1.3350097299315866,
+        "ratio": 1.3350097299315868,
         "metric_is_objective_curvature": false
       }
     },
     {
       "direction_index": 1,
-      "eigenvalue": 14.323126219907817,
+      "eigenvalue": 14.323126219907813,
       "scaling": "unit_information_distance",
       "requested_distance": 1.0,
       "chart_radius": 0.2642293707168074,
-      "achieved_information_distance": 1.0,
+      "achieved_information_distance": 0.9999999999999999,
       "capped": false,
       "branches": [
         {
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            -0.04376090201206933,
+            -0.043760902012069315,
             -0.25594956577364275,
-            0.0489077047587988
+            0.048907704758798805
           ],
           "parameter_values": [
             {
@@ -1134,9 +1134,9 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            0.04376090201206933,
+            0.043760902012069315,
             0.25594956577364275,
-            -0.0489077047587988
+            -0.048907704758798805
           ],
           "parameter_values": [
             {
@@ -1256,10 +1256,10 @@
         }
       ],
       "quadratic_check": {
-        "predicted_objective_change": 0.5,
+        "predicted_objective_change": 0.49999999999999994,
         "symmetric_mean_objective_change": 0.6672875400363454,
         "antisymmetric_objective_change": -0.36536986273074445,
-        "ratio": 1.3345750800726908,
+        "ratio": 1.334575080072691,
         "metric_is_objective_curvature": false
       }
     }

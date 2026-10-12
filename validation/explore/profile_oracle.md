@@ -9,16 +9,16 @@ along the grid; its own chart-to-model map (log parameters, `omega = L L^T` from
 written as natural-scale model JSON); objective values from `mantra evaluate-population`. The chart-to-model map
 reproduces the engine's anchor objective to 0.0e+00.
 
-Max |difference| = 3.96e-12; smallest (Python - Rust) = +2.81e-13 (a negative value beyond 1e-5 would mean
+Max |difference| = 3.95e-12; smallest (Python - Rust) = +3.13e-13 (a negative value beyond 1e-5 would mean
 the Rust profile stopped above the true profile).
 
 | grid k | log CL | Rust profile NLL | SciPy profile NLL | difference | SciPy iterations | objective calls | SciPy success |
 |---|---|---|---|---|---|---|---|
-| 0 | 1.1351 | -25.95807445 | -25.95807445 | +2.81e-13 | 41 | 528 | True |
-| 3 | 1.2851 | -30.54854386 | -30.54854386 | +1.37e-12 | 39 | 539 | True |
-| 6 | 1.4351 | -32.50418317 | -32.50418317 | +3.55e-13 | 35 | 429 | True |
-| 9 | 1.5851 | -27.80178034 | -27.80178034 | +7.39e-13 | 37 | 473 | True |
-| 12 | 1.7351 | -24.01327645 | -24.01327645 | +3.96e-12 | 49 | 594 | True |
+| 0 | 1.1351 | -25.95807445 | -25.95807445 | +3.13e-13 | 41 | 528 | True |
+| 3 | 1.2851 | -30.54854386 | -30.54854386 | +1.38e-12 | 39 | 539 | True |
+| 6 | 1.4351 | -32.50418317 | -32.50418317 | +3.41e-13 | 35 | 429 | True |
+| 9 | 1.5851 | -27.80178034 | -27.80178034 | +7.60e-13 | 37 | 473 | True |
+| 12 | 1.7351 | -24.01327645 | -24.01327645 | +3.95e-12 | 49 | 594 | True |
 
 ![profile oracle](assets/profile_oracle.png)
 

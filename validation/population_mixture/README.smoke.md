@@ -7,7 +7,7 @@
 |---|---|---|---|
 | Truth | 2.00 | 8.00 | 6.00 |
 | Rtr (from exact shared midpoint) | 2.023 | 7.980 | 5.956 |
-| Lbfgs (from a slightly perturbed start) | 2.018 | 7.951 | 5.933 |
+| Lbfgs (from a slightly perturbed start) | 2.032 | 7.988 | 5.956 |
 | Naive single-class control | 4.015 (shared) | — | none: one clearance, at the classes' geometric mean (4.00) |
 
 `MixtureWeights::Fit` recovers `w_slow = 0.300` from a misspecified 0.5 starting guess, against a true split of 0.3/0.7.
@@ -16,10 +16,10 @@
 
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
-| Rtr, two-class | yes | gradient tolerance | 15 of 60 | 2 | -60.888 | 2.9e-07 | 1.2e-13 |
-| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.671 | 1.3e+01 | 1.9e-04 |
+| Rtr, two-class | yes | gradient tolerance | 17 of 60 | 3 | -60.888 | 1.4e-07 | 4.0e-14 |
+| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.659 | 6.9e+00 | 2.0e-04 |
 | Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
-| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 5.4e-06 | 1.3e-08 |
+| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 5.6e-06 | 1.3e-08 |
 
 Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is within `0.1` of the classes' geometric mean `4.00` (its start, `5.0`, is not); its `ETA_CL` variance is within `10%` of `(ln 2)^2 = 0.480`; the two-class `Rtr` fit's objective is more than `1` below the control's; and the control's result reports its nearly singular Omega.
 

@@ -26646,11 +26646,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 82.01556843720928,
+          "value": 82.01556843720931,
           "certificate": {
             "evaluations": 101,
             "refinements": 4,
-            "estimated_error": 0.000010587807367971419,
+            "estimated_error": 0.000010587807367706814,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -26661,7 +26661,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 8.086187139810997,
+          "value": 8.086187139810999,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -26675,7 +26675,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 8.086187139810997,
+          "value": 8.086187139810999,
           "time": 2.3566553219690136,
           "certificate": {
             "evaluations": 63,
@@ -29506,11 +29506,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 93.15052336314616,
+          "value": 93.15052336314619,
           "certificate": {
             "evaluations": 97,
             "refinements": 3,
-            "estimated_error": 8.771156097742149e-6,
+            "estimated_error": 8.771156097912385e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -29521,7 +29521,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 6.7578745975353955,
+          "value": 6.757874597535396,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -29535,7 +29535,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 6.7578745975353955,
+          "value": 6.757874597535396,
           "time": 2.8125187895981787,
           "certificate": {
             "evaluations": 63,
@@ -29550,7 +29550,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 20.558892937833253,
+          "value": 20.55889293783325,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -31655,7 +31655,7 @@
           "certificate": {
             "evaluations": 97,
             "refinements": 3,
-            "estimated_error": 4.528936549856125e-6,
+            "estimated_error": 4.528936549896833e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -31666,7 +31666,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 3.3847719756937034,
+          "value": 3.384771975693703,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -31680,7 +31680,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 3.3847719756937034,
+          "value": 3.384771975693703,
           "time": 2.703003183522846,
           "certificate": {
             "evaluations": 63,
@@ -31695,7 +31695,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 9.519494208832116,
+          "value": 9.519494208832118,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -31716,11 +31716,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 56.95182033252499,
+          "value": 56.951820332525,
           "certificate": {
             "evaluations": 93,
             "refinements": 3,
-            "estimated_error": 6.006141456016411e-6,
+            "estimated_error": 6.006141456064521e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -31731,7 +31731,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 3.611205352296846,
+          "value": 3.6112053522968464,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -31745,7 +31745,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 3.611205352296846,
+          "value": 3.6112053522968464,
           "time": 3.091482469821907,
           "certificate": {
             "evaluations": 63,
@@ -31760,7 +31760,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 14.866638127256557,
+          "value": 14.866638127256554,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -182971,11 +182971,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 27.110297336026363,
+          "value": 27.110297336026374,
           "certificate": {
             "evaluations": 113,
             "refinements": 4,
-            "estimated_error": 4.445728603903742e-6,
+            "estimated_error": 4.445728603936125e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -183015,7 +183015,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 5.648978564050722,
+          "value": 5.648978564050721,
           "certificate": {
             "evaluations": 76,
             "refinements": 0,
@@ -189150,7 +189150,7 @@
           "certificate": {
             "evaluations": 97,
             "refinements": 3,
-            "estimated_error": 7.310211860482124e-6,
+            "estimated_error": 7.310211860334094e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -189161,7 +189161,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 5.579843588508151,
+          "value": 5.579843588508152,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -189175,7 +189175,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 5.579843588508151,
+          "value": 5.579843588508152,
           "time": 2.7811883114225715,
           "certificate": {
             "evaluations": 63,
@@ -189861,11 +189861,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 36.34151595038416,
+          "value": 36.341515950384164,
           "certificate": {
             "evaluations": 101,
             "refinements": 4,
-            "estimated_error": 3.7581130936344586e-6,
+            "estimated_error": 3.7581130935447163e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -189876,7 +189876,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 3.0908530869160615,
+          "value": 3.090853086916062,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -189890,7 +189890,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 3.0908530869160615,
+          "value": 3.090853086916062,
           "time": 2.5662633751386874,
           "certificate": {
             "evaluations": 63,
@@ -189905,7 +189905,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 7.323473969129505,
+          "value": 7.323473969129507,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -189926,11 +189926,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 44.05117109852161,
+          "value": 44.05117109852157,
           "certificate": {
             "evaluations": 101,
             "refinements": 4,
-            "estimated_error": 5.958923299245746e-6,
+            "estimated_error": 5.958923299355841e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -189941,7 +189941,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 4.4699665839718685,
+          "value": 4.469966583971869,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -189955,7 +189955,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 4.4699665839718685,
+          "value": 4.469966583971869,
           "time": 2.330097209526318,
           "certificate": {
             "evaluations": 63,
@@ -189970,7 +189970,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 9.13089278376518,
+          "value": 9.130892783765178,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -192335,7 +192335,7 @@
           "certificate": {
             "evaluations": 109,
             "refinements": 4,
-            "estimated_error": 5.36878800744452e-6,
+            "estimated_error": 5.368788007514836e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -192346,7 +192346,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 5.354874378236848,
+          "value": 5.354874378236849,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -192360,7 +192360,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 5.354874378236848,
+          "value": 5.354874378236849,
           "time": 2.1921457748675497,
           "certificate": {
             "evaluations": 63,
@@ -192375,7 +192375,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 9.270195391882433,
+          "value": 9.270195391882432,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -192465,7 +192465,7 @@
           "certificate": {
             "evaluations": 97,
             "refinements": 3,
-            "estimated_error": 6.877477254526218e-6,
+            "estimated_error": 6.8774772545558235e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -192505,7 +192505,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 18.55631688195038,
+          "value": 18.556316881950384,
           "certificate": {
             "evaluations": 75,
             "refinements": 0,
@@ -194411,11 +194411,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 23.091825147415125,
+          "value": 23.091825147415133,
           "certificate": {
             "evaluations": 113,
             "refinements": 4,
-            "estimated_error": 3.709892859842894e-6,
+            "estimated_error": 3.7098928598775883e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -194426,7 +194426,7 @@
         {
           "id": "cmax",
           "status": "ok",
-          "value": 3.4100685664828543,
+          "value": 3.4100685664828547,
           "certificate": {
             "evaluations": 63,
             "refinements": 0,
@@ -194440,7 +194440,7 @@
         {
           "id": "tmax",
           "status": "ok",
-          "value": 3.4100685664828543,
+          "value": 3.4100685664828547,
           "time": 1.9122225321653656,
           "certificate": {
             "evaluations": 63,
@@ -194455,7 +194455,7 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 4.8085907949000735,
+          "value": 4.808590794900073,
           "certificate": {
             "evaluations": 76,
             "refinements": 0,
@@ -194606,11 +194606,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 27.737635882353526,
+          "value": 27.73763588235351,
           "certificate": {
             "evaluations": 113,
             "refinements": 4,
-            "estimated_error": 4.328976486062118e-6,
+            "estimated_error": 4.328976486307293e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [

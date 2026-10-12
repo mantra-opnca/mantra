@@ -1,48 +1,48 @@
 {
   "baseline": {
     "CL": {
-      "bias": -0.0028730015177937775,
-      "converged": 187,
-      "independent_sd": 0.052968247129025973,
-      "mantra_simulated_sd": 0.05546732915885579,
-      "ratio": 0.9549449726942402
+      "bias": -0.0051008451570077685,
+      "converged": 186,
+      "independent_sd": 0.056475783791200884,
+      "mantra_simulated_sd": 0.05411593480961173,
+      "ratio": 1.0436072848023688
     },
     "Ka": {
-      "bias": 0.1971898005879571,
-      "converged": 187,
-      "independent_sd": 1.809820619295169,
-      "mantra_simulated_sd": 3.3694724267471066,
-      "ratio": 0.5371228459769212
+      "bias": 0.39474048241694043,
+      "converged": 186,
+      "independent_sd": 2.5992736114578254,
+      "mantra_simulated_sd": 3.4949884349271216,
+      "ratio": 0.7437145100344306
     },
     "V": {
-      "bias": -0.01091091523507755,
-      "converged": 187,
-      "independent_sd": 0.05591307412112401,
-      "mantra_simulated_sd": 0.05379495684648356,
-      "ratio": 1.0393739004324325
+      "bias": -0.01037323407280917,
+      "converged": 186,
+      "independent_sd": 0.055899989488321505,
+      "mantra_simulated_sd": 0.053950135123617904,
+      "ratio": 1.0361417883428063
     }
   },
   "optimum": {
     "CL": {
-      "bias": 0.005062616262714674,
+      "bias": 0.004966338459835879,
       "converged": 196,
-      "independent_sd": 0.047693332564015437,
-      "mantra_simulated_sd": 0.04859951822121184,
-      "ratio": 0.9813540197441527
+      "independent_sd": 0.04767381662569248,
+      "mantra_simulated_sd": 0.04872950899104102,
+      "ratio": 0.978335665858184
     },
     "Ka": {
-      "bias": -0.007585391076652962,
+      "bias": -0.007374269548024,
       "converged": 196,
-      "independent_sd": 0.056877975490946066,
-      "mantra_simulated_sd": 0.054491965842324804,
-      "ratio": 1.043786448364247
+      "independent_sd": 0.05676065775887152,
+      "mantra_simulated_sd": 0.05468489292628727,
+      "ratio": 1.0379586522256208
     },
     "V": {
-      "bias": -0.00520331874583901,
+      "bias": -0.005055962259296018,
       "converged": 196,
-      "independent_sd": 0.03028168309650727,
-      "mantra_simulated_sd": 0.03001259532051761,
-      "ratio": 1.0089658282836242
+      "independent_sd": 0.030277163932572473,
+      "mantra_simulated_sd": 0.02994533702135518,
+      "ratio": 1.01108108788292
     }
   }
 }

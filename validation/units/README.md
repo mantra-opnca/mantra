@@ -119,13 +119,13 @@ minute-system estimate back.
 
 | coordinate | h / mg / L | min / ng/mL | conversion | relative difference |
 |---|---|---|---|---|
-| `CL` (L/h → mL/min) | 4.02671 | 67.1118 | × 16.6667 | 8.882e-16 |
-| `V` (L → mL) | 17.931 | 17931 | × 1000 | 9.104e-15 |
-| `Ka` (1/h → 1/min) | 1.05119 | 0.0175198 | × 0.0166667 | 1.932e-14 |
-| `SIGMA_ADD` (mg/L → ng/mL) | 0.0257587 | 25.7587 | × 1000 | 1.887e-15 |
-| `SIGMA_PROP` (1 → 1) | 0.0515801 | 0.0515801 | × 1 | 4.441e-16 |
+| `CL` (L/h → mL/min) | 4.02671 | 67.1118 | × 16.6667 | 1.110e-15 |
+| `V` (L → mL) | 17.931 | 17931 | × 1000 | 2.220e-16 |
+| `Ka` (1/h → 1/min) | 1.05119 | 0.0175198 | × 0.0166667 | 1.998e-15 |
+| `SIGMA_ADD` (mg/L → ng/mL) | 0.0257587 | 25.7587 | × 1000 | 6.661e-16 |
+| `SIGMA_PROP` (1 → 1) | 0.0515801 | 0.0515801 | × 1 | 8.882e-16 |
 
-Maximum absolute difference in the fitted Omega entries: **8.3e-17**.
+Maximum absolute difference in the fitted Omega entries: **4.5e-15**.
 
 The objective itself is *not* unit-invariant, and should not be: an observation recorded in
 ng/mL rather than mg/L is a density in different units, so the negative log-likelihood shifts by

@@ -48,8 +48,8 @@ these same kinds — issue #188, `crates/mantra-fit/tests/support/library_recove
 
 | scenario | parameter | truth | median estimate | converged |
 |---|---|--:|--:|:-:|
-| power_normal | `SIGMA_PROP` | 0.15 | 0.146 (-2.6%) | 8/9 |
-| power_normal | `POWER` | 1.3 | 1.28 (-1.9%) | 8/9 |
+| power_normal | `SIGMA_PROP` | 0.15 | 0.146 (-2.6%) | 9/9 |
+| power_normal | `POWER` | 1.3 | 1.28 (-1.9%) | 9/9 |
 | combined_sd_normal | `SIGMA_ADD` | 0.3 | 0.304 (+1.2%) | 9/9 |
 | combined_sd_normal | `SIGMA_PROP` | 0.15 | 0.143 (-4.8%) | 9/9 |
 | sample_size_scaled (event-declared n, proportional error) | `SIGMA_PROP` | 0.15 | 0.147 (-2.0%) | 9/9 |

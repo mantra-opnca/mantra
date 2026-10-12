@@ -43,8 +43,8 @@
     },
     "fits": 2,
     "naive_control": {
-      "subject_variance_median": 0.2743863201011959,
-      "subject_variance_relative_error": 5.859658002529898
+      "subject_variance_median": 0.2743863334925333,
+      "subject_variance_relative_error": 5.8596583373133315
     },
     "truth": {
       "cl": 5.0,

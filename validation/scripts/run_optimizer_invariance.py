@@ -45,7 +45,15 @@ FIXED_POINT_TOL = 1e-7  # compiled-model pairs (issue acceptance gate)
 RIDGES = [0.0, 1e-12, 1e-8, 1e-4, 1e-2]
 SLOPE_TARGET, SLOPE_TOL = 2.0, 0.15  # declared before the run; fitted on alpha = 2^-k, k >= SLOPE_K_MIN
 SLOPE_K_MIN = 4
-SLOPE_NOISE_FLOOR = 1e-12  # mapped differences at rounding level carry no order information
+# Mapped differences at rounding level carry no order information. The level is the two
+# authorings' own: their gradients agree to about `3e-13` of their norm at the same point
+# (`gradient_pullback_rel_err`), and a step of size one then moves a natural-scale value by that
+# much of a unit, which this sweep reads against a floor of `1e-3` for a value near zero (an
+# off-diagonal covariance): up to about `1e-11`. It was `1e-12` while the Omega coordinates'
+# gradient was a function of the whitened mode alone and carried none of the observation term's
+# rounding; since issue #278 it is the observation term's derivative there too, as it always was
+# in the fixed and residual coordinates.
+SLOPE_NOISE_FLOOR = 1e-10
 DEFAULT_RIDGE = 1e-6  # FitConfig::default().metric_ridge
 KINDS = ["natural_gradient", "fisher", "rtr_metric"]
 

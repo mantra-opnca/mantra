@@ -22,24 +22,24 @@
   },
   "rows": [
     {
-      "default_eta_tolerance_gradient_max_abs_error": 5.928178267222695e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.000014178255063335143,
+      "default_eta_tolerance_gradient_max_abs_error": 5.928178267888828e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.00003267407650087151,
       "gradient_max_abs_error": 2.8698484788591827e-6,
-      "hessian_max_abs_error": 0.000015880868552420324,
+      "hessian_max_abs_error": 0.000015880871070850233,
       "step": 0.001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.935362123179246e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 2.054408881679848e-6,
+      "default_eta_tolerance_gradient_max_abs_error": 7.935362124289469e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.000025219720678038016,
       "gradient_max_abs_error": 2.8692620945847125e-8,
       "hessian_max_abs_error": 6.969652304178453e-7,
       "step": 0.0001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.963732413074354e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.00009944786090732016,
+      "default_eta_tolerance_gradient_max_abs_error": 7.963732414184577e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.0000988905399945672,
       "gradient_max_abs_error": 3.223310507394217e-10,
-      "hessian_max_abs_error": 0.00009956074354033895,
+      "hessian_max_abs_error": 0.00009956074345685018,
       "step": 0.00001
     }
   ],

@@ -25,7 +25,7 @@ profile not converged 0):
 | treatment | NLL range over the scan | in 95% Wilks set (threshold 1.921) |
 |---|---|---|
 | CL_B held at anchor (slice) | 9.191 | 8/13 points: the slice leaves the set inside the range, i.e. brackets a finite interval |
-| nuisance profiled | 3.41e-13 | 13/13 points, no crossing before either range end |
+| nuisance profiled | 3.34e-13 | 13/13 points, no crossing before either range end |
 | unconfounded model, profile of `log_CL` | 13.213 | finite interval |
 
 The held slice brackets a finite CL_A interval that the data cannot support (it is only the interval along which CL_B is frozen); the profile shows the surface is flat along the

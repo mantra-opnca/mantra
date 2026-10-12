@@ -9,7 +9,7 @@
   {
    "gate": "production fixed point (undamped, declared-commuting)",
    "passed": true,
-   "detail": "14 pair\u00d7metric rows, worst mapped-direction error 5.3e-13 (tol 1e-07)"
+   "detail": "14 pair\u00d7metric rows, worst mapped-direction error 5.2e-08 (tol 1e-07)"
   },
   {
    "gate": "matched scientific start points",
@@ -29,17 +29,17 @@
   {
    "gate": "tensorially transformed regularizer preserves the direction",
    "passed": true,
-   "detail": "worst 1.8e-15 over 60 rows"
+   "detail": "worst 5.2e-08 over 60 rows"
   },
   {
    "gate": "default RTR endpoints agree on the natural scale",
    "passed": true,
-   "detail": "units 3.4e-14; log_authored 7.2e-15; raw_vs_log 9.8e-07; logit_bounded 1.7e-14; omega_swap_q2 1.7e-07"
+   "detail": "units 7.7e-13; log_authored 5.5e-13; raw_vs_log 9.8e-07; logit_bounded 4.5e-13; omega_swap_q2 2.4e-07"
   },
   {
    "gate": "unit-paired RTR objective agrees after the density constant",
    "passed": true,
-   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 7.1e-15"
+   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 1.1e-13"
   },
   {
    "gate": "bitwise invariance across thread counts (1 vs 4)",

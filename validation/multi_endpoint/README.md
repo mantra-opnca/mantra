@@ -204,8 +204,8 @@ Identifiable quantities (rate constants; the fit's individual clearances and vol
 |---|---|---|---|---|---|
 | k_a (KA) | 2.5 | 3.04 | 2.52 | 1.01 |  |
 | k_el_p (CL_RENAL/V_PARENT) | 0.04 | 0.0273 | 0.0933 | 2.33 | weakly informed (small eigenvalue) |
-| k_dist_p (Q_TISSUE/V_PARENT) | 0.1 | 0.0716 | 0.000542 | 0.01 | flat ridge: equal-objective fits disagree (start sensitivity below) |
-| k_redist_p (Q_TISSUE/V_TISSUE) | 0.05 | 0.0369 | 6.82e-09 | 0.00 | weakly informed (small eigenvalue) |
+| k_dist_p (Q_TISSUE/V_PARENT) | 0.1 | 0.0716 | 0.00056 | 0.01 | flat ridge: equal-objective fits disagree (start sensitivity below) |
+| k_redist_p (Q_TISSUE/V_TISSUE) | 0.05 | 0.0369 | 6.73e-09 | 0.00 | weakly informed (small eigenvalue) |
 | k_hep (CL_HEPATIC/V_PARENT) | 1.5 | 1.07 | 1.55 | 1.04 |  |
 | k_biliary (K_BILIARY) | 0.5 | 0.609 | 0.532 | 1.06 |  |
 | k_gallbladder (K_GALLBLADDER) | 0.4 | 0.322 | 0.304 | 0.76 |  |
@@ -213,21 +213,21 @@ Identifiable quantities (rate constants; the fit's individual clearances and vol
 | k_met (K_MET) | 0.3 | 0.254 | 0.293 | 0.98 |  |
 | k_el_m (CL_MET/V_MET) | 0.2 | 0.259 | 0.193 | 0.96 |  |
 
-Individual parameters (the null directions let a volume and its clearances drift together, and the weakly informed rates run to a bound): `KA` 1.01x, `CL_RENAL` 2.35x, `V_PARENT` 1.01x, `Q_TISSUE` 0.00547x, `V_TISSUE` 4.01e+04x, `CL_HEPATIC` 1.05x, `K_BILIARY` 1.06x, `K_GALLBLADDER` 0.761x, `K_EHC` 1.41x, `K_MET` 0.976x, `CL_MET` 0.989x, `V_MET` 1.03x. `OMEGA` 8.93e-14 vs truth 0.04.
+Individual parameters (the null directions let a volume and its clearances drift together, and the weakly informed rates run to a bound): `KA` 1.01x, `CL_RENAL` 2.35x, `V_PARENT` 1.01x, `Q_TISSUE` 0.00565x, `V_TISSUE` 4.2e+04x, `CL_HEPATIC` 1.05x, `K_BILIARY` 1.06x, `K_GALLBLADDER` 0.761x, `K_EHC` 1.41x, `K_MET` 0.976x, `CL_MET` 0.989x, `V_MET` 1.03x. `OMEGA` 4.02e-13 vs truth 0.04.
 
 **Start sensitivity.** The fit above is default `rtr` from the shipped start (offset exponent 0.75), and `rtr` does not converge from every start of this model. The model has a null direction and a nearly empty pathway (`CL_RENAL` beside `CL_HEPATIC`, `V_TISSUE` against `Q_TISSUE`), and an `rtr` trial step can carry the nonidentified `CL_RENAL` and the variance of its random effect to an extreme, where the conditional Hessian log-determinant is no longer positive definite and the trust region collapses (issues #249, #61). Each row refits from the generating-to-start offsets raised to the power in the first column (`1` the full offsets, `-1` their mirror image; the shipped start is marked); every outcome is kept. `joint-simultaneous` converges everywhere, but this model's flat ridge lets it stop at a different point of equal objective, so it is not used for the recovery table above.
 
 | Start exponent | Optimizer | Converged | Iterations | Rejected steps | Objective | `k_dist_p` / truth | Omega |
 |---|---|---|---|---|---|---|---|
-| +0.25 | `rtr` | True | 16 | 1 | 104.6662 | 0.939 | 0.0018 |
+| +0.25 | `rtr` | True | 16 | 1 | 104.6662 | 0.939 | 0.00181 |
 | +0.25 | `joint-simultaneous` | True | 148 | 10 | 104.6663 | 0.0564 | 9.3e-07 |
-| +0.50 | `rtr` | False | 61 | 58 | 7441.5854 | 0.71 | 1.11e+06 |
+| +0.50 | `rtr` | True | 26 | 5 | 104.6662 | 0.939 | 7.6e-15 |
 | +0.50 | `joint-simultaneous` | True | 135 | 11 | 104.6665 | 0.0793 | 2.04e-06 |
-| +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.00542 | 8.93e-14 |
+| +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.0056 | 4.02e-13 |
 | +0.75 (shipped) | `joint-simultaneous` | True | 129 | 6 | 104.6666 | 0.117 | 2.67e-06 |
-| +1.00 | `rtr` | True | 60 | 14 | 104.6662 | 0.939 | 2.28e+09 |
+| +1.00 | `rtr` | False | 87 | 66 | 119.3904 | 9.44e-08 | 4.33e+22 |
 | +1.00 | `joint-simultaneous` | True | 164 | 12 | 104.6665 | 0.116 | 1.91e-06 |
-| -1.00 | `rtr` | True | 46 | 17 | 104.6662 | 0.936 | 1.18e-11 |
+| -1.00 | `rtr` | True | 45 | 17 | 104.6662 | 0.936 | 1.18e-11 |
 | -1.00 | `joint-simultaneous` | True | 133 | 14 | 104.6664 | 0.0353 | 1.56e-06 |
 
 All eight optimizers are exercised on a smaller identifiable two-endpoint model by `cargo test -p mantra-fit --test multi_endpoint` (each improves the objective and moves both endpoints' error scales toward their truth; RTR recovers every parameter within 25%).

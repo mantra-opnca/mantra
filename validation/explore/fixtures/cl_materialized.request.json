@@ -18,43 +18,43 @@
     "values": [
       {
         "coordinate": "log_V",
-        "value": 2.8219996407565513
+        "value": 2.8219996407606422
       },
       {
         "coordinate": "log_Ka",
-        "value": 0.0276174197227457
+        "value": 0.027617419735492893
       },
       {
         "coordinate": "log_SIGMA_ADD",
-        "value": -3.661111402690942
+        "value": -3.661111402699804
       },
       {
         "coordinate": "log_SIGMA_PROP",
-        "value": -2.9654037747729824
+        "value": -2.965403774775241
       },
       {
         "coordinate": "omega_log_cholesky_0_0",
-        "value": -1.8470545339500468
+        "value": -1.8470545340395947
       },
       {
         "coordinate": "omega_log_cholesky_1_0",
-        "value": 0.09314915771107035
+        "value": 0.0931491576987018
       },
       {
         "coordinate": "omega_log_cholesky_1_1",
-        "value": -2.0613069307038243
+        "value": -2.0613069307127914
       },
       {
         "coordinate": "omega_log_cholesky_2_0",
-        "value": 0.029642662248751787
+        "value": 0.029642662238567406
       },
       {
         "coordinate": "omega_log_cholesky_2_1",
-        "value": -0.09171661533977338
+        "value": -0.09171661534295968
       },
       {
         "coordinate": "omega_log_cholesky_2_2",
-        "value": -1.3416863833800865
+        "value": -1.3416863834620056
       }
     ]
   },
