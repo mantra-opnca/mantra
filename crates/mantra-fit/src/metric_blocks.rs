@@ -1,6 +1,7 @@
 //! The blocks a Fisher-type metric is assembled from, the closure memo they share with the
 //! gradient, and the per-fit records of what was damped, switched or left out.
 
+use crate::chart_units::ChartUnit;
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
@@ -108,6 +109,13 @@ thread_local! {
     /// block. Cleared alongside the others.
     pub(crate) static OMEGA_METRIC_ASSEMBLIES: RefCell<BlockMetricAssemblies> = const { RefCell::new(BlockMetricAssemblies::NONE) };
 
+    /// The same bookkeeping for the occasion fitter's Pi and Rho metric blocks (issue #278): how
+    /// many assemblies found a coordinate the expected information does not inform, which is
+    /// where that fit reports an occasion- or period-level variance as collapsed. Cleared
+    /// alongside the others.
+    pub(crate) static PI_METRIC_ASSEMBLIES: RefCell<BlockMetricAssemblies> = const { RefCell::new(BlockMetricAssemblies::NONE) };
+    pub(crate) static RHO_METRIC_ASSEMBLIES: RefCell<BlockMetricAssemblies> = const { RefCell::new(BlockMetricAssemblies::NONE) };
+
     /// The last Monte Carlo metric evaluation (issue #82, stage 7), keyed by the exact iterate and
     /// population it was computed at, so the fixed, Omega and residual metric blocks of one
     /// assembly share one set of simulated replicates instead of paying for it three times.
@@ -199,6 +207,8 @@ pub(crate) fn clear_closure_cache() {
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
     RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
     OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
+    PI_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
+    RHO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
     MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
@@ -273,7 +283,10 @@ fn fixed_effect_metric_in_region(
         }
         FixedEffectMetric::Auto => {
             let values = eta_zero()?;
-            let switched = fixed_effect_metric_is_degenerate(&values);
+            let switched = fixed_effect_metric_is_degenerate(
+                &values,
+                &crate::chart_units::fixed_chart_units(model),
+            );
             record_auto_fixed_metric_assembly(switched);
             if switched {
                 conditional_gauss_newton_fixed_metric(model, population, policy, config, evaluation)
@@ -406,13 +419,16 @@ pub(crate) fn omega_expected_information_metric(
     // degenerate-block pathology `residual_expected_information_metric` already handles for a
     // shape-independent residual family (issue #200), one block over. Same diagnosis, same
     // empirical-score-outer-product fallback, through the same chooser.
+    // Issue #278: a strict-lower coordinate is in the units of its row's random effect, and the
+    // block's entries are compared in chart units.
+    let units = crate::chart_units::covariance_chart_units(&model.free_omega_matrix());
     let mut values =
-        expected_block_or_empirical_repair(info.values, &OMEGA_METRIC_ASSEMBLIES, || {
+        expected_block_or_empirical_repair(info.values, &units, &OMEGA_METRIC_ASSEMBLIES, || {
             empirical_score_omega_metric(model, population, policy, approximation, step, cache)
         })?;
     // Issue #280: a coordinate neither block informs — a variance going to zero — takes the
     // information the random effects themselves would carry if they were observed.
-    let uninformed = uninformed_coordinates(&values);
+    let uninformed = uninformed_coordinates(&values, &units);
     if !uninformed.is_empty() {
         let complete = random_effect_information_diagonal(model, population.subjects.len())?;
         for c in uninformed {
@@ -447,6 +463,83 @@ pub(crate) fn random_effect_information_diagonal(
             0.5 * subjects as f64 * squared
         })
         .collect())
+}
+
+/// [`random_effect_information_diagonal`] for any covariance carried by its factor: the diagonal
+/// of the information `count` observed effect vectors would carry about the log-Cholesky
+/// coordinates of `L L^T` (row-major lower triangle, the diagonal logged), `(count/2) tr(S_c S_c)`
+/// with `S_c = L^-1 d(L L^T)_c L^-T`. With `u = L^-1 e_i` for a strict-lower coordinate `(i, j)`,
+/// and `L_ii` times that for row `i`'s diagonal, `S_c = u e_j' + e_j u'` and the trace is
+/// `2 |u|^2 + 2 u_j^2`: at least `4` for a diagonal coordinate and `2 / L_ii^2` for a strict-lower
+/// one, so of order `count` in chart units whatever the covariance is (issue #278: the occasion
+/// fitter's Pi and Rho blocks, which no `OmegaPrecomputedDerivatives` covers).
+pub(crate) fn covariance_random_effect_information(lower: &[Vec<f64>], count: usize) -> Vec<f64> {
+    let n = lower.len();
+    let mut diagonal = Vec::with_capacity(n * (n + 1) / 2);
+    for i in 0..n {
+        // Column `i` of `L^-1` by forward substitution; its first `i` entries are zero.
+        let mut u = vec![0.0; n];
+        u[i] = 1.0 / lower[i][i];
+        for row in (i + 1)..n {
+            let partial: f64 = (i..row).map(|k| lower[row][k] * u[k]).sum();
+            u[row] = -partial / lower[row][row];
+        }
+        let squared: f64 = u.iter().map(|v| v * v).sum();
+        for j in 0..=i {
+            let trace = if i == j {
+                let scale = lower[i][i] * lower[i][i];
+                2.0 * scale * squared + 2.0 * scale * u[i] * u[i]
+            } else {
+                // `u_j` is zero above the row.
+                2.0 * squared
+            };
+            diagonal.push(0.5 * count as f64 * trace);
+        }
+    }
+    diagonal
+}
+
+/// A covariance metric block of the occasion fitter (issue #278): the expected-information block
+/// with each coordinate it does not inform ([`uninformed_coordinates`]) given the information the
+/// effects themselves would carry if observed, as [`omega_expected_information_metric`] gives an
+/// Omega coordinate neither of its blocks informs (issue #280). There is no empirical-score block
+/// to consult here, so the count in `assemblies` is of assemblies where the expectation alone
+/// found a coordinate uninformed, and the fit's diagnostics say so.
+pub(crate) fn expected_block_with_uninformed_coordinates_lifted(
+    mut values: Vec<Vec<f64>>,
+    units: &[ChartUnit],
+    assemblies: &'static std::thread::LocalKey<RefCell<BlockMetricAssemblies>>,
+    complete: impl FnOnce() -> Result<Vec<f64>>,
+) -> Result<Vec<Vec<f64>>> {
+    let uninformed = uninformed_coordinates(&values, units);
+    if uninformed.is_empty() {
+        assemblies.with(|c| c.borrow_mut().expected += 1);
+        return Ok(values);
+    }
+    assemblies.with(|c| c.borrow_mut().expected_uninformed += 1);
+    let complete = complete()?;
+    for c in uninformed {
+        values[c][c] = complete[c];
+    }
+    Ok(values)
+}
+
+/// Counts in `assemblies` whether a block the occasion fitter leaves to the metric ridge (its
+/// residual block) has a coordinate the expected information does not inform.
+pub(crate) fn record_uninformed_coordinates(
+    values: &[Vec<f64>],
+    units: &[ChartUnit],
+    assemblies: &'static std::thread::LocalKey<RefCell<BlockMetricAssemblies>>,
+) {
+    let uninformed = !uninformed_coordinates(values, units).is_empty();
+    assemblies.with(|c| {
+        let mut counts = c.borrow_mut();
+        if uninformed {
+            counts.expected_uninformed += 1;
+        } else {
+            counts.expected += 1;
+        }
+    });
 }
 
 /// Omega analog of [`empirical_score_residual_metric`]: perturbs each free Omega log-Cholesky
@@ -528,21 +621,35 @@ pub(crate) fn empirical_score_omega_metric(
 /// coordinate, since it has no way to see the (real) information the binding's own residual-scale
 /// dependence carries. Shared by both blocks rather than duplicated, since the diagnosis and the
 /// fallback it triggers are identical in mechanism, not merely similar in shape.
-pub fn expected_information_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
-    !uninformed_coordinates(values).is_empty()
+pub fn expected_information_metric_is_degenerate(values: &[Vec<f64>], units: &[ChartUnit]) -> bool {
+    !uninformed_coordinates(values, units).is_empty()
 }
 
 /// The coordinates [`expected_information_metric_is_degenerate`] flags: a diagonal entry that is
 /// non-finite, non-positive or negligible next to the block's largest (or next to 1).
-pub(crate) fn uninformed_coordinates(values: &[Vec<f64>]) -> Vec<usize> {
+///
+/// "Next to" is in chart units (`chart_units`, issue #278): each entry is the information of a
+/// step of one unit of its own coordinate, which is what makes two entries, or an entry and one,
+/// comparable. A coordinate with no unit of its own is flagged only where its entry is not a
+/// positive number.
+pub(crate) fn uninformed_coordinates(values: &[Vec<f64>], units: &[ChartUnit]) -> Vec<usize> {
     let n = values.len();
+    debug_assert_eq!(units.len(), n, "one chart unit per coordinate");
+    let in_units: Vec<Option<f64>> = (0..n)
+        .map(|i| units[i].in_chart_units(values[i][i]))
+        .collect();
     let floor = AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
-        * (0..n)
-            .map(|i| values[i][i])
+        * in_units
+            .iter()
+            .flatten()
+            .copied()
             .filter(|v| v.is_finite())
             .fold(1.0_f64, f64::max);
     (0..n)
-        .filter(|&i| !values[i][i].is_finite() || values[i][i] <= floor)
+        .filter(|&i| match in_units[i] {
+            Some(value) => !value.is_finite() || value <= floor,
+            None => !values[i][i].is_finite() || values[i][i] <= 0.0,
+        })
         .collect()
 }
 
@@ -588,16 +695,17 @@ impl BlockMetricAssemblies {
 /// metric ridge.
 pub(crate) fn expected_block_or_empirical_repair(
     expected: Vec<Vec<f64>>,
+    units: &[ChartUnit],
     assemblies: &'static std::thread::LocalKey<RefCell<BlockMetricAssemblies>>,
     empirical: impl FnOnce() -> Result<Vec<Vec<f64>>>,
 ) -> Result<Vec<Vec<f64>>> {
-    let uninformed = uninformed_coordinates(&expected);
+    let uninformed = uninformed_coordinates(&expected, units);
     if uninformed.is_empty() {
         assemblies.with(|c| c.borrow_mut().expected += 1);
         return Ok(expected);
     }
     let empirical = empirical()?;
-    let still_uninformed = uninformed_coordinates(&empirical);
+    let still_uninformed = uninformed_coordinates(&empirical, units);
     if uninformed.iter().any(|c| !still_uninformed.contains(c)) {
         assemblies.with(|c| c.borrow_mut().empirical += 1);
         Ok(empirical)
@@ -634,7 +742,9 @@ pub(crate) fn residual_expected_information_metric(
         "residual-error expected-information metric",
         info.regularization,
     );
-    expected_block_or_empirical_repair(info.values, &RESIDUAL_METRIC_ASSEMBLIES, || {
+    // A log residual scale is unit-free.
+    let units = crate::chart_units::unit_free(info.values.len());
+    expected_block_or_empirical_repair(info.values, &units, &RESIDUAL_METRIC_ASSEMBLIES, || {
         empirical_score_residual_metric(model, population, policy, approximation, step, cache)
     })
 }

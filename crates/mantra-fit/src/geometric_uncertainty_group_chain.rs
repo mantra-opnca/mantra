@@ -36,6 +36,7 @@ use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::chart_units::{chart_units_in, ChartBlock};
 use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
 use crate::{CoordinateLayout, ParameterBlockKind};
 
@@ -189,13 +190,28 @@ impl<'a> GroupChainMetricField<'a> {
             self.finite_difference_step,
         )?
         .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(&at_zero);
+        let resolved = crate::fixed_effect_metric_is_degenerate(
+            &at_zero,
+            &crate::chart_units::fixed_chart_units(self.model),
+        );
         Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...; residual_log]` (this
     /// module's own doc) — deliberately not `crate::read_coordinates`'s general flattening, which
     /// has no per-tier-count-generic `sigma_group` slot.
+    /// The chart units of [`Self::coordinates`] at `plan`: `[fixed; omega; one block per tier;
+    /// residual]` (issue #278).
+    fn chart_units(
+        &self,
+        plan: &ExecutableModelPlan,
+    ) -> Result<Vec<crate::chart_units::ChartUnit>> {
+        let mut blocks = vec![ChartBlock::Fixed, ChartBlock::Omega];
+        blocks.extend((0..plan.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+        blocks.push(ChartBlock::Residual);
+        chart_units_in(plan, &blocks)
+    }
+
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let mut coordinates = self.model.fixed_log_coordinates();
         coordinates.extend(self.model.free_omega_chart_point()?.coordinates()?);
@@ -393,7 +409,7 @@ impl<'a> GroupChainMetricField<'a> {
             )?;
         }
         let mut values = assemble_group_chain_metric_dense(&blocks);
-        apply_relative_ridge(&mut values, self.ridge);
+        apply_relative_ridge(&mut values, self.ridge, &self.chart_units(&candidate)?)?;
         MetricTensor::new(values)
     }
 
@@ -424,7 +440,7 @@ impl<'a> GroupChainMetricField<'a> {
             .iter()
             .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
             .collect();
-        apply_relative_ridge(&mut values, self.ridge);
+        apply_relative_ridge(&mut values, self.ridge, &self.chart_units(candidate)?)?;
         MetricTensor::new(values)
     }
 

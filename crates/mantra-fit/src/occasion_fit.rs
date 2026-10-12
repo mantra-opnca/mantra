@@ -120,7 +120,10 @@ fn assemble_occasion_metric(
             FixedEffectMetric::EtaZeroExpected => false,
             FixedEffectMetric::ConditionalGaussNewton => true,
             FixedEffectMetric::Auto => {
-                let switched = fixed_effect_metric_is_degenerate(&blocks.fixed);
+                let switched = fixed_effect_metric_is_degenerate(
+                    &blocks.fixed,
+                    &crate::chart_units::fixed_chart_units(model),
+                );
                 crate::record_auto_fixed_metric_assembly(switched);
                 switched
             }
@@ -129,13 +132,49 @@ fn assemble_occasion_metric(
             blocks.fixed =
                 occasion_fixed_information_at_conditional_modes(model, population, policy, cache)?;
         }
-        (
-            blocks.fixed,
+        // Issue #278: a covariance coordinate the expected information does not inform (a variance
+        // going to zero, in chart units) takes the information its effects would carry if observed,
+        // as the single-level Omega block does (issue #280), and the fit reports it: that, not a
+        // threshold on the variance's own number, is what "collapsed" means here.
+        use crate::chart_units::{chart_units_in, ChartBlock};
+        let omega = crate::expected_block_with_uninformed_coordinates_lifted(
             blocks.omega,
+            &chart_units_in(model, &[ChartBlock::Omega])?,
+            &crate::OMEGA_METRIC_ASSEMBLIES,
+            || crate::random_effect_information_diagonal(model, population.subjects.len()),
+        )?;
+        let pi = crate::expected_block_with_uninformed_coordinates_lifted(
             blocks.pi,
-            blocks.rho,
-            blocks.residual,
-        )
+            &chart_units_in(model, &[ChartBlock::Pi])?,
+            &crate::PI_METRIC_ASSEMBLIES,
+            || {
+                Ok(crate::covariance_random_effect_information(
+                    model.free_pi_lower()?,
+                    blocks.occasion_groups,
+                ))
+            },
+        )?;
+        let rho = if model.period_block.is_some() {
+            crate::expected_block_with_uninformed_coordinates_lifted(
+                blocks.rho,
+                &chart_units_in(model, &[ChartBlock::Rho])?,
+                &crate::RHO_METRIC_ASSEMBLIES,
+                || {
+                    Ok(crate::covariance_random_effect_information(
+                        model.free_rho_lower()?,
+                        blocks.period_groups,
+                    ))
+                },
+            )?
+        } else {
+            blocks.rho
+        };
+        crate::record_uninformed_coordinates(
+            &blocks.residual,
+            &chart_units_in(model, &[ChartBlock::Residual])?,
+            &crate::RESIDUAL_METRIC_ASSEMBLIES,
+        );
+        (blocks.fixed, omega, pi, rho, blocks.residual)
     };
     // Chart order `[fixed; omega; pi; rho; residual]`, cross blocks dropped.
     let g = place_blocks(&[
@@ -145,7 +184,28 @@ fn assemble_occasion_metric(
         rho_block,
         residual_block,
     ]);
-    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge)).ok_or_else(|| {
+    // Each coordinate's ridge floor in its own chart unit (issue #278).
+    let units = {
+        use crate::chart_units::{chart_units_in, ChartBlock};
+        chart_units_in(
+            model,
+            &[
+                ChartBlock::Fixed,
+                ChartBlock::Omega,
+                ChartBlock::Pi,
+                ChartBlock::Rho,
+                ChartBlock::Residual,
+            ],
+        )?
+    };
+    crate::chart_units::require_informed_own_entries(
+        &g,
+        &units,
+        &model.free_fixed_coordinate_labels(),
+        "fixed-effect metric",
+    )?;
+    let floors = crate::chart_units::metric_floors(&units, g.len())?;
+    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge), &floors).ok_or_else(|| {
         MantraError::Numerical(
             "failed to Cholesky factorize the occasion-aware Riemannian metric tensor".into(),
         )
@@ -805,6 +865,7 @@ fn fit_trust_region_occasion_experimental_in_region(
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    boundary_diagnostics.extend(crate::finalize::uninformed_occasion_block_diagnostics());
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         fit.covariance_pivot_floor()?,
     ));
@@ -1216,6 +1277,16 @@ pub(crate) mod tests {
     /// observations simulated at the truth from deterministic latent draws plus a fixed noise
     /// pattern — no RNG, so the cohort is reproducible by construction.
     pub(crate) fn synthetic_cohort(truth: &ExecutableModelPlan, n: usize) -> SegmentedPopulation {
+        synthetic_cohort_with_occasion_effects(truth, n, 1.0)
+    }
+
+    /// [`synthetic_cohort`] with every occasion-level draw multiplied by `occasion_scale`: at
+    /// zero, a cohort with no occasion-to-occasion variability at all.
+    pub(crate) fn synthetic_cohort_with_occasion_effects(
+        truth: &ExecutableModelPlan,
+        n: usize,
+        occasion_scale: f64,
+    ) -> SegmentedPopulation {
         let etas = [
             -0.30, -0.15, -0.05, 0.05, 0.10, 0.20, 0.30, -0.20, 0.15, -0.10,
         ];
@@ -1281,8 +1352,8 @@ pub(crate) mod tests {
             assert_eq!(schedule.group_count(), 2);
             let latent = vec![
                 etas[i % etas.len()],
-                kappas[i % kappas.len()].0,
-                kappas[i % kappas.len()].1,
+                occasion_scale * kappas[i % kappas.len()].0,
+                occasion_scale * kappas[i % kappas.len()].1,
             ];
             let predictions = simulate_subject_occasion_aware(
                 truth,
@@ -1724,6 +1795,166 @@ pub(crate) mod tests {
         }
     }
 
+    /// [`iov_plan`] with the occasion-level effect written in units of `unit`: `Pi` is `unit^2`
+    /// times as large and the model reads the effect divided by `unit`. The same model exactly
+    /// for a power of two.
+    fn iov_plan_in_occasion_units(
+        (cl, v, omega_variance, pi_variance, sigma_add): (f64, f64, f64, f64, f64),
+        unit: f64,
+    ) -> ExecutableModelPlan {
+        fn rescale(value: &mut serde_json::Value, factor: f64) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    let hit = map.get("op").and_then(serde_json::Value::as_str)
+                        == Some("random_effect")
+                        && map.get("id").and_then(serde_json::Value::as_str) == Some("KAPPA_CL");
+                    if hit {
+                        let original = value.take();
+                        *value = json!({"op": "multiply", "args": [
+                            original, {"op": "constant", "value": factor}
+                        ]});
+                    } else {
+                        map.values_mut().for_each(|inner| rescale(inner, factor));
+                    }
+                }
+                serde_json::Value::Array(items) => {
+                    items.iter_mut().for_each(|inner| rescale(inner, factor))
+                }
+                _ => {}
+            }
+        }
+        let plan = iov_plan(cl, v, omega_variance, pi_variance * unit * unit, sigma_add);
+        let mut model = serde_json::to_value(&plan.model).unwrap();
+        rescale(&mut model["individual_parameters"], 1.0 / unit);
+        load_model_package(
+            &serde_json::to_vec(&json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": model,
+                "data_bindings": [],
+                "capability_requirements": [],
+                "extensions": {}
+            }))
+            .unwrap(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+    }
+
+    fn reports_an_uninformed_pi(result: &OccasionFitResult) -> bool {
+        result.boundary_diagnostics.iter().any(|line| {
+            line.starts_with(
+                "the Pi expected-information metric block had a coordinate with negligible \
+                 information",
+            )
+        })
+    }
+
+    /// Issue #278: whether an occasion-level variance has collapsed is what the data say about
+    /// it, not the size of its number. The same fit with the occasion effect written in units of
+    /// `2^-12` has a `Pi` of `1e-9`, which a threshold of `1e-6` on its eigenvalue called
+    /// "collapsed toward zero" although the fit, the data and the estimate are the same; and a
+    /// cohort with no occasion-to-occasion variability, where the variance does go to zero, is
+    /// reported in either units, from the coordinate's expected information.
+    #[test]
+    fn a_collapsed_pi_is_what_the_data_do_not_inform_whatever_its_units() {
+        let config = OccasionFitConfig {
+            fit: FitConfig {
+                max_iterations: 200,
+                ..fit_config(OccasionInnerTreatment::WarmStart).fit
+            },
+            ..fit_config(OccasionInnerTreatment::WarmStart)
+        };
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let informed = synthetic_cohort(&truth, 8);
+        let uninformed = synthetic_cohort_with_occasion_effects(&truth, 8, 0.0);
+        let fit = |population: &SegmentedPopulation, unit: f64| {
+            fit_trust_region_occasion_experimental(
+                &iov_plan_in_occasion_units(START, unit),
+                population,
+                &policy(),
+                &config,
+            )
+            .unwrap()
+        };
+        let small = 2.0_f64.powi(-12);
+        for (population, collapses) in [(&informed, false), (&uninformed, true)] {
+            let reference = fit(population, 1.0);
+            let rescaled = fit(population, small);
+            for (result, unit) in [(&reference, 1.0), (&rescaled, small)] {
+                assert!(result.converged, "unit {unit}");
+                assert_eq!(
+                    reports_an_uninformed_pi(result),
+                    collapses,
+                    "unit {unit}: {:#?}",
+                    result.boundary_diagnostics
+                );
+                assert!(
+                    !result
+                        .boundary_diagnostics
+                        .iter()
+                        .any(|line| line.contains("collapsed toward zero")),
+                    "unit {unit}: {:#?}",
+                    result.boundary_diagnostics
+                );
+            }
+            assert_eq!(reference.iterations.len(), rescaled.iterations.len());
+            assert!(
+                (reference.objective - rescaled.objective).abs() < 1e-6,
+                "{} vs {}",
+                reference.objective,
+                rescaled.objective
+            );
+        }
+    }
+
+    /// The entry an uninformed `Pi` coordinate takes is the information its effects would carry
+    /// if observed, `2 K` for one logged variance and `K` occasions (issue #278), not the metric
+    /// ridge, which left the coordinate's vanishing gradient to set the Riemannian gradient norm
+    /// (issue #280's finding for Omega).
+    #[test]
+    fn an_uninformed_pi_coordinate_takes_its_effects_information() {
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, 1e-12, TRUTH.4);
+        let policy = policy();
+        let fit = FitConfig::default();
+        let blocks = mantra_information::occasion_expected_information_blocks_cached(
+            &model,
+            &population,
+            &policy,
+            fit.finite_difference_step,
+            None,
+        )
+        .unwrap();
+        assert_eq!(blocks.occasion_groups, 16);
+        assert!(blocks.pi[0][0] < 1e-12, "{}", blocks.pi[0][0]);
+        crate::clear_closure_cache();
+        let (g, _) = assemble_occasion_metric(&model, &population, &policy, &fit, None).unwrap();
+        let at = blocks.fixed.len() + blocks.omega.len();
+        let expected = 2.0 * blocks.occasion_groups as f64;
+        assert!(
+            (g[at][at] - expected).abs() <= 1e-5 * expected,
+            "{} vs {expected}",
+            g[at][at]
+        );
+        assert_eq!(
+            crate::PI_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+            crate::BlockMetricAssemblies {
+                expected_uninformed: 1,
+                ..crate::BlockMetricAssemblies::NONE
+            }
+        );
+        assert_eq!(
+            crate::OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+            crate::BlockMetricAssemblies {
+                expected: 1,
+                ..crate::BlockMetricAssemblies::NONE
+            }
+        );
+    }
+
     #[test]
     fn rejects_an_eta_only_model() {
         let model = load_model_package(include_bytes!(
@@ -1805,7 +2036,10 @@ pub(crate) mod tests {
                 .unwrap()
                 .fixed;
         assert!(at_zero[lambda].iter().all(|value| *value == 0.0));
-        assert!(fixed_effect_metric_is_degenerate(&at_zero));
+        assert!(fixed_effect_metric_is_degenerate(
+            &at_zero,
+            &crate::chart_units::fixed_chart_units(&model)
+        ));
         let at_modes =
             occasion_fixed_information_at_conditional_modes(&model, &population, &policy, None)
                 .unwrap();
@@ -1814,28 +2048,43 @@ pub(crate) mod tests {
             "{}",
             at_modes[lambda][lambda]
         );
-        assert!(!fixed_effect_metric_is_degenerate(&at_modes));
+        assert!(!fixed_effect_metric_is_degenerate(
+            &at_modes,
+            &crate::chart_units::fixed_chart_units(&model)
+        ));
         // An untransformed model is unaffected by the selector: the latent=0 block has full rank.
         let plain = iov_plan(START.0, START.1, START.2, START.3, START.4);
         let plain_zero =
             occasion_expected_information_blocks_cached(&plain, &population, &policy, 1e-4, None)
                 .unwrap()
                 .fixed;
-        assert!(!fixed_effect_metric_is_degenerate(&plain_zero));
+        assert!(!fixed_effect_metric_is_degenerate(
+            &plain_zero,
+            &crate::chart_units::fixed_chart_units(&plain)
+        ));
     }
 
     /// Issue #191: `Auto` must not change an ordinary occasion model's metric, and on a kappa
-    /// `box_cox` it must switch (and say so) and out-fit the latent=0 block it replaces.
+    /// `box_cox` it must switch (and say so) and fit.
+    ///
+    /// The latent=0 block it replaces has an entry of exactly zero for the transform's shape
+    /// parameter. That parameter is on the identity chart, which has no unit, so no ridge can
+    /// lift the entry (issue #278): asked for by name, that block is refused by name. It used to
+    /// be lifted by an absolute `1e-6`, and the fit on that placeholder ended more than `1e-3`
+    /// above `Auto`'s, which is what this test compared.
     #[test]
     fn auto_fixed_metric_switches_only_for_a_blind_kappa_transform_and_fits_better() {
         let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
         let population = synthetic_cohort(&truth, 8);
         let policy = policy();
-        let run = |model: &ExecutableModelPlan, metric: FixedEffectMetric| {
+        let attempt = |model: &ExecutableModelPlan, metric: FixedEffectMetric| {
             let mut config = fit_config(OccasionInnerTreatment::WarmStartWithPredictor);
             config.fit.fixed_effect_metric = metric;
             config.fit.max_iterations = 25;
-            fit_trust_region_occasion_experimental(model, &population, &policy, &config).unwrap()
+            fit_trust_region_occasion_experimental(model, &population, &policy, &config)
+        };
+        let run = |model: &ExecutableModelPlan, metric: FixedEffectMetric| {
+            attempt(model, metric).unwrap()
         };
         let switched = |result: &OccasionFitResult| {
             result
@@ -1856,15 +2105,20 @@ pub(crate) mod tests {
         // Blind transform: Auto switches, reports it, and beats the latent=0 block.
         let declared = box_cox_on_kappa(START);
         let auto = run(&declared, FixedEffectMetric::Auto);
-        let zero = run(&declared, FixedEffectMetric::EtaZeroExpected);
         assert!(switched(&auto), "{:?}", auto.boundary_diagnostics);
-        assert!(!switched(&zero));
         assert!(auto.metric.contains("conditional Gauss-Newton"));
+        let start = auto.iterations.first().map(|i| i.objective).unwrap();
         assert!(
-            auto.objective < zero.objective - 1e-3,
-            "auto {} vs latent=0 {}",
-            auto.objective,
-            zero.objective
+            auto.objective < start - 1e-3,
+            "auto {} from {start}",
+            auto.objective
+        );
+        let zero = attempt(&declared, FixedEffectMetric::EtaZeroExpected)
+            .expect_err("the latent=0 block has no information on the shape parameter")
+            .to_string();
+        assert!(
+            zero.contains("carries no information on `KAPPA_LAMBDA`"),
+            "{zero}"
         );
     }
 

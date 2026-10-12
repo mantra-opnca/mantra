@@ -51,6 +51,7 @@ use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::chart_units::{chart_units_in, ChartBlock};
 use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -217,7 +218,10 @@ impl<'a> GroupMetricField<'a> {
             self.finite_difference_step,
         )?
         .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(&at_zero);
+        let resolved = crate::fixed_effect_metric_is_degenerate(
+            &at_zero,
+            &crate::chart_units::fixed_chart_units(self.model),
+        );
         Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
@@ -370,7 +374,19 @@ impl<'a> GroupMetricField<'a> {
             )?;
         }
         let mut values = assemble_group_metric_dense(&blocks);
-        apply_relative_ridge(&mut values, self.ridge);
+        apply_relative_ridge(
+            &mut values,
+            self.ridge,
+            &chart_units_in(
+                &candidate,
+                &[
+                    ChartBlock::Fixed,
+                    ChartBlock::Omega,
+                    ChartBlock::GroupSigma { tier: 0 },
+                    ChartBlock::Residual,
+                ],
+            )?,
+        )?;
         MetricTensor::new(values)
     }
 
@@ -397,7 +413,19 @@ impl<'a> GroupMetricField<'a> {
             .iter()
             .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
             .collect();
-        apply_relative_ridge(&mut values, self.ridge);
+        apply_relative_ridge(
+            &mut values,
+            self.ridge,
+            &chart_units_in(
+                candidate,
+                &[
+                    ChartBlock::Fixed,
+                    ChartBlock::Omega,
+                    ChartBlock::GroupSigma { tier: 0 },
+                    ChartBlock::Residual,
+                ],
+            )?,
+        )?;
         MetricTensor::new(values)
     }
 

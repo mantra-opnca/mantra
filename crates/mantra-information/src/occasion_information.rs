@@ -515,6 +515,13 @@ pub struct OccasionExpectedInformationBlocks {
     /// The largest Cholesky damping any subject's linearized covariance needed (`0.0` when every
     /// subject's `V` was exactly positive definite).
     pub regularization: f64,
+    /// How many occasion-level effect vectors the population realises (the sum of every subject's
+    /// occasion groups), and how many period-level ones: what an uninformed Pi or Rho coordinate's
+    /// metric entry counts (issue #278).
+    #[serde(default)]
+    pub occasion_groups: usize,
+    #[serde(default)]
+    pub period_groups: usize,
 }
 
 /// Computes every block in [`OccasionExpectedInformationBlocks`], warm-starting each subject's
@@ -615,6 +622,8 @@ pub fn occasion_expected_information_blocks_cached(
 
     let mut values = zero_matrix(dimension);
     let mut regularization = 0.0_f64;
+    let mut occasion_groups = 0;
+    let mut period_groups = 0;
     for subject in &population.subjects {
         let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
         let linearization = subject_linearization_at_occasion_conditional_mode(
@@ -627,6 +636,8 @@ pub fn occasion_expected_information_blocks_cached(
         )?;
         let group_count = linearization.group_count;
         let period_group_count = linearization.period_group_count;
+        occasion_groups += group_count;
+        period_groups += period_group_count;
         let period_base = q + r * group_count;
         let m = linearization.included_predictions.len();
         let mut derivatives = Vec::with_capacity(dimension);
@@ -766,6 +777,8 @@ pub fn occasion_expected_information_blocks_cached(
         pi_rho_cross,
         residual_rho_cross,
         regularization,
+        occasion_groups,
+        period_groups,
     })
 }
 

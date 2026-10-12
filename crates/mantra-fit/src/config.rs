@@ -1,6 +1,7 @@
 //! What a population fit is configured with: the iteration budget and tolerances, and which
 //! operator supplies the fixed-effect block of a Fisher-type metric.
 
+use crate::chart_units::ChartUnit;
 use crate::stopping_policy::StoppingPolicy;
 use mantra_model::{cholesky, MarginalApproximation};
 use mantra_types::{MantraError, Result};
@@ -200,10 +201,16 @@ const _: () =
 /// `FixedEffectMetric::Auto` switches on: a non-finite or non-positive diagonal, a diagonal
 /// entry below `AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR` relative to the largest (a coordinate the
 /// block carries no information on), or a correlation-matrix Cholesky pivot below that floor (a
-/// coordinate the block cannot distinguish from a combination of the others). Scale-invariant:
-/// it looks at correlations, not raw magnitudes.
-pub fn fixed_effect_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
-    let rank = fixed_effect_metric_rank_diagnostic(values);
+/// coordinate the block cannot distinguish from a combination of the others).
+///
+/// `units` are the block's chart units (`chart_units::fixed_chart_units`, issue #278). The
+/// comparison of one diagonal entry with another is made between the entries of coordinates that
+/// have a unit, each in its own: an entry of a `real`-domain coordinate is as large as the units
+/// the parameter is written in make it, and is compared with nothing (it used to make every
+/// other coordinate "uninformed" when the parameter was written in small enough units, and
+/// itself in large enough ones). The correlation test has no units to begin with.
+pub fn fixed_effect_metric_is_degenerate(values: &[Vec<f64>], units: &[ChartUnit]) -> bool {
+    let rank = fixed_effect_metric_rank_diagnostic(values, units);
     rank.min_relative_diagonal <= AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
         || rank.min_correlation_pivot < AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
 }
@@ -220,7 +227,10 @@ pub struct FixedEffectMetricRankDiagnostic {
     pub min_correlation_pivot: f64,
 }
 
-pub fn fixed_effect_metric_rank_diagnostic(values: &[Vec<f64>]) -> FixedEffectMetricRankDiagnostic {
+pub fn fixed_effect_metric_rank_diagnostic(
+    values: &[Vec<f64>],
+    units: &[ChartUnit],
+) -> FixedEffectMetricRankDiagnostic {
     let n = values.len();
     let degenerate = FixedEffectMetricRankDiagnostic {
         min_relative_diagonal: 0.0,
@@ -239,9 +249,15 @@ pub fn fixed_effect_metric_rank_diagnostic(values: &[Vec<f64>]) -> FixedEffectMe
     if (0..n).any(|i| !values[i][i].is_finite() || values[i][i] <= 0.0) {
         return degenerate;
     }
-    let min_relative_diagonal = (0..n)
-        .map(|i| values[i][i] / max_diagonal)
-        .fold(f64::INFINITY, f64::min);
+    // In chart units, among the coordinates that have one.
+    let in_units: Vec<f64> = (0..n)
+        .filter_map(|i| units[i].in_chart_units(values[i][i]))
+        .collect();
+    let largest = in_units.iter().copied().fold(0.0_f64, f64::max);
+    let min_relative_diagonal = in_units
+        .iter()
+        .map(|value| value / largest)
+        .fold(1.0_f64, f64::min);
     let scale: Vec<f64> = (0..n).map(|i| values[i][i].sqrt()).collect();
     let correlation: Vec<Vec<f64>> = (0..n)
         .map(|i| {

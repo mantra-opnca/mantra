@@ -24,10 +24,13 @@ pub(crate) fn place_blocks<B: AsRef<[Vec<f64>]>>(blocks: &[B]) -> Vec<Vec<f64>> 
 }
 
 /// Loads the diagonal with `ridge` relative to each entry's own magnitude, floored so a zero
-/// entry is still lifted: `a_ii += ridge * max(|a_ii|, floor)`.
-pub(crate) fn add_relative_ridge(values: &mut [Vec<f64>], ridge: f64, floor: f64) {
+/// entry is still lifted: `a_ii += ridge * max(|a_ii|, floors[i])`. A floor is a number in the
+/// units of its entry: for a metric, one unit of information in the coordinate's own chart unit
+/// (`chart_units::information_floors`, issue #278).
+pub(crate) fn add_relative_ridge(values: &mut [Vec<f64>], ridge: f64, floors: &[f64]) {
+    debug_assert_eq!(values.len(), floors.len(), "one ridge floor per coordinate");
     for (i, row) in values.iter_mut().enumerate() {
-        row[i] += ridge * row[i].abs().max(floor);
+        row[i] += ridge * row[i].abs().max(floors[i]);
     }
 }
 
@@ -40,8 +43,6 @@ pub(crate) struct RidgeSchedule {
     pub(crate) second: Option<f64>,
     pub(crate) multiplier: f64,
     pub(crate) attempts: usize,
-    /// The floor of [`add_relative_ridge`].
-    pub(crate) floor: f64,
 }
 
 impl RidgeSchedule {
@@ -52,7 +53,6 @@ impl RidgeSchedule {
             second: None,
             multiplier: 10.0,
             attempts: 5,
-            floor: 1.0,
         }
     }
 }
@@ -60,15 +60,17 @@ impl RidgeSchedule {
 type Matrix = Vec<Vec<f64>>;
 
 /// The first ridge of `schedule` at which `matrix` factorizes: the regularized matrix and its
-/// lower Cholesky factor, or `None` when every attempt fails.
+/// lower Cholesky factor, or `None` when every attempt fails. `floors` are those of
+/// [`add_relative_ridge`].
 pub(crate) fn ridge_cholesky(
     matrix: &[Vec<f64>],
     schedule: &RidgeSchedule,
+    floors: &[f64],
 ) -> Option<(Matrix, Matrix)> {
     let mut ridge = schedule.initial;
     for attempt in 0..schedule.attempts {
         let mut regularized = matrix.to_vec();
-        add_relative_ridge(&mut regularized, ridge, schedule.floor);
+        add_relative_ridge(&mut regularized, ridge, floors);
         if let Ok(lower) = cholesky(&regularized) {
             return Some((regularized, lower));
         }
@@ -108,9 +110,9 @@ mod tests {
             second: Some(1e-6),
             multiplier: 10.0,
             attempts: 3,
-            floor: 1.0,
         };
-        let (regularized, lower) = ridge_cholesky(&singular, &schedule).unwrap();
+        let unit = [1.0, 1.0];
+        let (regularized, lower) = ridge_cholesky(&singular, &schedule, &unit).unwrap();
         assert_eq!(regularized[0][0], 1.0 + 1e-6);
         assert_eq!(regularized[0][1], 1.0);
         let rebuilt = lower[1][0] * lower[1][0] + lower[1][1] * lower[1][1];
@@ -120,9 +122,18 @@ mod tests {
             attempts: 1,
             ..schedule
         };
-        assert!(ridge_cholesky(&singular, &never).is_none());
+        assert!(ridge_cholesky(&singular, &never, &unit).is_none());
 
         let indefinite = vec![vec![-1.0]];
-        assert!(ridge_cholesky(&indefinite, &RidgeSchedule::fit_metric(1e-6)).is_none());
+        assert!(ridge_cholesky(&indefinite, &RidgeSchedule::fit_metric(1e-6), &[1.0]).is_none());
+
+        // Issue #278: the floor is in the entry's own units. A coordinate whose unit is `2^-20`
+        // has a unit of information of `2^40`, and its zero entry is lifted by that much of the
+        // ridge; a coordinate with no unit of its own is not lifted at all.
+        let zero = vec![vec![0.0, 0.0], vec![0.0, 0.0]];
+        let mut lifted = zero.clone();
+        add_relative_ridge(&mut lifted, 1e-6, &[2f64.powi(40), 0.0]);
+        assert_eq!(lifted[0][0], 1e-6 * 2f64.powi(40));
+        assert_eq!(lifted[1][1], 0.0);
     }
 }

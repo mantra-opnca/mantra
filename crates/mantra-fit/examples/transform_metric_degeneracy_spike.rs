@@ -249,10 +249,11 @@ fn shape_share_of_natural_gradient(
 fn metric_summary(
     labels: &[String],
     values: &[Vec<f64>],
+    units: &[mantra_fit::chart_units::ChartUnit],
     gradient: Option<&[f64]>,
     shape_indices: &[usize],
 ) -> Value {
-    let rank = fixed_effect_metric_rank_diagnostic(values);
+    let rank = fixed_effect_metric_rank_diagnostic(values, units);
     let correlation_eigenvalues = correlation(values)
         .and_then(|c| symmetric_eigenvalues(&c).ok())
         .map(|mut e| {
@@ -269,7 +270,7 @@ fn metric_summary(
         "diagonal": (0..values.len()).map(|i| values[i][i]).collect::<Vec<_>>(),
         "min_relative_diagonal": rank.min_relative_diagonal,
         "min_correlation_pivot": rank.min_correlation_pivot,
-        "auto_would_switch": mantra_fit::fixed_effect_metric_is_degenerate(values),
+        "auto_would_switch": mantra_fit::fixed_effect_metric_is_degenerate(values, units),
         "correlation_eigenvalues": correlation_eigenvalues,
         "correlation": correlation(values),
         "natural_gradient_shape_share": shape_share,
@@ -327,17 +328,18 @@ fn start_point_metrics(fixture: &Fixture) -> Value {
         .as_ref()
         .map(|e| e.failures.iter().map(|f| f.subject.0.clone()).collect())
         .unwrap_or_default();
+    let units = mantra_fit::chart_units::fixed_chart_units(plan);
     json!({
         "shape_parameters": fixture.shape_parameters,
         "start_failed_subjects": failed,
         "start_failed_subject_ids": failed_ids,
         "gradient_error": gradient.as_ref().err().map(|e| e.to_string()),
         "eta_zero_expected_fim": match &eta_zero {
-            Ok(values) => metric_summary(&labels, values, gradient.as_deref().ok(), &shape_indices),
+            Ok(values) => metric_summary(&labels, values, &units, gradient.as_deref().ok(), &shape_indices),
             Err(e) => json!({"error": e.to_string()}),
         },
         "conditional_gauss_newton_at_modes": match &gauss_newton {
-            Ok(values) => metric_summary(&labels, values, gradient.as_deref().ok(), &shape_indices),
+            Ok(values) => metric_summary(&labels, values, &units, gradient.as_deref().ok(), &shape_indices),
             Err(e) => json!({"error": e}),
         },
     })

@@ -8,6 +8,7 @@ mod bfgs;
 mod capabilities;
 mod catalog;
 mod chart;
+pub mod chart_units;
 mod conditional_hessian_audit;
 mod config;
 mod coordinates;

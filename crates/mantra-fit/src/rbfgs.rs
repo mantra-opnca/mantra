@@ -416,7 +416,27 @@ pub(crate) fn assemble_metric(
     // Chart order `[fixed; omega; residual; weights]`, cross blocks dropped.
     let g = place_blocks(&[fixed_metric, omega_metric, residual_metric, weight_metric]);
     // Ridge regularization to ensure strict positive-definiteness
-    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge)).ok_or_else(|| {
+    // Ridge regularization, each coordinate's floor in its own chart unit (issue #278).
+    let units = {
+        use crate::chart_units::{chart_units_in, ChartBlock};
+        chart_units_in(
+            model,
+            &[
+                ChartBlock::Fixed,
+                ChartBlock::Omega,
+                ChartBlock::Residual,
+                ChartBlock::MixtureWeights,
+            ],
+        )?
+    };
+    crate::chart_units::require_informed_own_entries(
+        &g,
+        &units,
+        &model.free_fixed_coordinate_labels(),
+        "fixed-effect metric",
+    )?;
+    let floors = crate::chart_units::metric_floors(&units, g.len())?;
+    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge), &floors).ok_or_else(|| {
         MantraError::Numerical("failed to Cholesky factorize Riemannian metric tensor".into())
     })
 }

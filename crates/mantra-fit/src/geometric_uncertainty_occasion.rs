@@ -36,6 +36,7 @@ use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::chart_units::{chart_units_in, ChartBlock};
 use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
 
 /// Simulated population replicates behind a Monte Carlo uncertainty metric (larger than the fit's own
@@ -207,7 +208,10 @@ impl<'a> OccasionMetricField<'a> {
             None,
         )?
         .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(&at_zero);
+        let resolved = crate::fixed_effect_metric_is_degenerate(
+            &at_zero,
+            &crate::chart_units::fixed_chart_units(self.model),
+        );
         Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
@@ -323,7 +327,19 @@ impl<'a> OccasionMetricField<'a> {
             )?;
         }
         let mut values = assemble_occasion_metric_dense(&blocks);
-        apply_relative_ridge(&mut values, self.ridge);
+        apply_relative_ridge(
+            &mut values,
+            self.ridge,
+            &chart_units_in(
+                &candidate,
+                &[
+                    ChartBlock::Fixed,
+                    ChartBlock::Omega,
+                    ChartBlock::Pi,
+                    ChartBlock::Residual,
+                ],
+            )?,
+        )?;
         MetricTensor::new(values)
     }
 
@@ -349,7 +365,19 @@ impl<'a> OccasionMetricField<'a> {
             .iter()
             .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
             .collect();
-        apply_relative_ridge(&mut values, self.ridge);
+        apply_relative_ridge(
+            &mut values,
+            self.ridge,
+            &chart_units_in(
+                candidate,
+                &[
+                    ChartBlock::Fixed,
+                    ChartBlock::Omega,
+                    ChartBlock::Pi,
+                    ChartBlock::Residual,
+                ],
+            )?,
+        )?;
         MetricTensor::new(values)
     }
 

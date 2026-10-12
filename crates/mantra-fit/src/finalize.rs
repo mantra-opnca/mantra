@@ -212,11 +212,14 @@ pub(crate) fn residual_uncertainty(
 /// log-positive charts make Omega SPD and the residual scales positive by construction — they
 /// cannot land exactly on the boundary — so what is checked here is *practical* proximity to a
 /// degenerate covariance structure (a near-singular Omega, a near-perfect IIV correlation, a
-/// residual scale that has collapsed toward zero, or conditional modes that failed to converge
+/// bounded residual parameter on its bound, or conditional modes that failed to converge
 /// at the reported point, which is usually the first symptom of a genuinely degenerate
 /// Omega/residual combination rather than an isolated per-subject numerical fluke), the
 /// situations that make NONMEM-style boundary warnings useful in practice. Thresholds are
-/// heuristic and documented inline.
+/// heuristic, documented inline, and ratios: none is a bound on a variance's or a scale's own
+/// number, which depends on the units the model was written in (issue #278). A variance or
+/// residual scale going to zero is reported from the fit's metric instead, where its coordinate's
+/// expected information is negligible in chart units.
 pub(crate) fn boundary_diagnostics(
     model: &ExecutableModelPlan,
     population_evaluation: &PopulationEvaluation,
@@ -312,52 +315,39 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
         }
     }
     for (id, value) in model.residual_parameter_values() {
-        // Distance to the nearest declared-domain boundary: the scale collapsing to zero for a
-        // `positive`/`nonnegative` residual, the lower bound for a `greater_than` one, either end
-        // for a `bounded` one; a `real` residual has no boundary to collapse onto.
+        // A `bounded` residual parameter within `1e-6` of its declared width of either end. That is
+        // the one boundary a parameter value states in its own terms. A scale going to zero (a
+        // `positive`, `nonnegative` or one-sided parameter) has no such unit: `1e-7` is a collapsed
+        // scale for data of order one and an ordinary one for data of order `1e-6`, so it is
+        // reported where a fit's metric finds the coordinate uninformed, in chart units (issue
+        // #278), not by a threshold on the number here.
         let domain = model
             .model
             .parameters
             .iter()
             .find(|parameter| parameter.id.0 == id)
             .map(|parameter| parameter.domain);
-        let collapsed = match domain {
-            Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => value < 1e-6,
-            Some(ParameterDomain::GreaterThan { lower }) => value - lower < 1e-6,
-            Some(ParameterDomain::LessThan { upper }) => upper - value < 1e-6,
-            Some(ParameterDomain::Bounded { lower, upper }) => {
-                let tolerance = 1e-6 * (upper - lower);
-                value - lower < tolerance || upper - value < tolerance
-            }
-            Some(ParameterDomain::Real) | None => false,
-        };
-        if collapsed {
-            diagnostics.push(match domain {
-                Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => {
-                    format!("residual-error scale {id} has collapsed toward zero ({value:.3e})")
-                }
-                _ => format!(
+        if let Some(ParameterDomain::Bounded { lower, upper }) = domain {
+            let tolerance = 1e-6 * (upper - lower);
+            if value - lower < tolerance || upper - value < tolerance {
+                diagnostics.push(format!(
                     "residual parameter {id} has collapsed onto its domain boundary ({value:.3e})"
-                ),
-            });
+                ));
+            }
         }
     }
     if let Some(block) = model.occasion_block.as_ref() {
-        // The same three checks over the occasion-level covariance `Pi` (issue #52 Stage 4),
-        // plus the boundary the Stage 2 variance-component estimator hit most often: `Pi`
-        // collapsing toward zero, where the IOV block contributes nothing and the likelihood-ratio
-        // limit is the 50:50 chi-square mixture, not the nominal one.
+        // The same three checks over the occasion-level covariance `Pi` (issue #52 Stage 4). The
+        // boundary the Stage 2 variance-component estimator hit most often, `Pi` going to zero as
+        // a whole, is not a statement about its eigenvalues' own numbers (issue #278): the
+        // occasion fitter reports it where its metric finds a Pi coordinate uninformed
+        // (`uninformed_occasion_block_diagnostics`).
         let eigenvalues = symmetric_eigenvalues(&block.pi)?;
         let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
         let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
         if min_eigenvalue <= 0.0 {
             diagnostics.push(format!(
                 "Pi is at the boundary of the positive-definite cone: minimum eigenvalue {min_eigenvalue:.3e} is non-positive"
-            ));
-        } else if min_eigenvalue < 1e-6 {
-            diagnostics.push(format!(
-                "Pi has collapsed toward zero: minimum eigenvalue {min_eigenvalue:.3e}; the occasion-level \
-                 block is at its lower boundary and its likelihood-ratio test is the 50:50 chi-square mixture"
             ));
         } else if max_eigenvalue / min_eigenvalue > 1e4 {
             diagnostics.push(format!(
@@ -397,6 +387,59 @@ fn uninformed_block_diagnostic(
         assemblies.expected_uninformed,
         assemblies.total()
     )
+}
+
+/// What the occasion fitter's metric found uninformed during the fit (issue #278): a covariance
+/// coordinate whose expected information is negligible in chart units, counted over the metric
+/// assemblies, and a residual one. This is where that fit reports a variance or a residual scale
+/// as collapsed, in place of a threshold on the number itself.
+pub(crate) fn uninformed_occasion_block_diagnostics() -> Vec<String> {
+    let covariance =
+        |block: &str, effects: &str, boundary: &str, assemblies: BlockMetricAssemblies| {
+            format!(
+                "the {block} expected-information metric block had a coordinate with negligible \
+             information in {} of {} metric assemblies: the data, as the expected information \
+             reads them, do not inform that coordinate (a variance going to zero is the usual \
+             cause{boundary}; an effect that enters only through a residual-effect binding, which \
+             the mean-sensitivity sandwich cannot see, is the other); its metric entry is the \
+             information the {effects} themselves would carry if observed, an upper bound \
+             (issues #280, #278)",
+                assemblies.expected_uninformed,
+                assemblies.total()
+            )
+        };
+    let mut diagnostics = Vec::new();
+    let omega = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if omega.expected_uninformed > 0 {
+        diagnostics.push(covariance("Omega", "random effects", "", omega));
+    }
+    let pi = PI_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if pi.expected_uninformed > 0 {
+        diagnostics.push(covariance(
+            "Pi",
+            "occasion-level effects",
+            ", where the occasion-level block is at its lower boundary and its likelihood-ratio \
+             test is the 50:50 chi-square mixture",
+            pi,
+        ));
+    }
+    let rho = RHO_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if rho.expected_uninformed > 0 {
+        diagnostics.push(covariance("Rho", "period-level effects", "", rho));
+    }
+    let residual = RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if residual.expected_uninformed > 0 {
+        diagnostics.push(format!(
+            "the residual-error expected-information metric block had a coordinate with \
+             negligible information in {} of {} metric assemblies: the data, as the expected \
+             information reads them, do not inform that coordinate (a residual scale going to \
+             zero beside another that carries the error is the usual cause); only the metric \
+             ridge scales it",
+            residual.expected_uninformed,
+            residual.total()
+        ));
+    }
+    diagnostics
 }
 
 /// The closing evaluation of the fitted model under the objective the fit optimized (issue #252):

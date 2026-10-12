@@ -1,6 +1,7 @@
 //! The damped-descent optimizers: natural gradient, Fisher scoring and the Euclidean comparator.
 //! They share one loop and differ in how a direction is built from the gradient.
 
+use crate::chart_units::ChartUnit;
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::run_context::FitRunContext;
 use crate::*;
@@ -105,15 +106,44 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
 /// slightly non-convex coordinate still yields a bounded, descent-compatible direction (the
 /// backtracking line search is what actually guarantees descent, not the sign of the curvature
 /// estimate itself).
-pub(crate) fn diagonal_direction(gradient: &[f64], curvature: &[f64], ridge: f64) -> Vec<f64> {
+///
+/// Both floors are in the coordinate's own chart unit (`units`, issue #278): `1e-8` of a unit of
+/// information under the curvature and one unit under the ridge. With a unit of one, which is
+/// every coordinate but a strict-lower entry of a covariance's factor, they are the `1e-8` and
+/// the `1` they were.
+pub(crate) fn diagonal_direction(
+    gradient: &[f64],
+    curvature: &[f64],
+    ridge: f64,
+    units: &[ChartUnit],
+) -> Vec<f64> {
+    debug_assert_eq!(units.len(), gradient.len(), "one chart unit per coordinate");
     gradient
         .iter()
         .zip(curvature)
-        .map(|(g, h)| {
-            let magnitude = h.abs().max(1e-8);
-            g / (magnitude + ridge * magnitude.max(1.0))
+        .zip(units)
+        .map(|((g, h), unit)| {
+            let floor = unit.information_floor();
+            let magnitude = h.abs().max(1e-8 * floor);
+            g / (magnitude + ridge * magnitude.max(floor))
         })
         .collect()
+}
+
+/// The chart units of the three blocks every single-level fitter has (issue #278).
+pub(crate) struct BlockUnits {
+    pub(crate) fixed: Vec<ChartUnit>,
+    pub(crate) omega: Vec<ChartUnit>,
+    pub(crate) residual: Vec<ChartUnit>,
+}
+
+pub(crate) fn block_units(model: &ExecutableModelPlan) -> Result<BlockUnits> {
+    use crate::chart_units::{chart_units_in, ChartBlock};
+    Ok(BlockUnits {
+        fixed: chart_units_in(model, &[ChartBlock::Fixed])?,
+        omega: chart_units_in(model, &[ChartBlock::Omega])?,
+        residual: chart_units_in(model, &[ChartBlock::Residual])?,
+    })
 }
 
 /// Shared damped-descent loop for both comparators below: they differ only in how a joint
@@ -272,14 +302,17 @@ pub(crate) fn run_descent(
 /// Ridge-regularizes a dense expected-information metric and solves for the natural-gradient
 /// direction against `gradient` — shared by every dense (non-diagonal) block across
 /// `fit_natural_gradient` and `fit_fisher`.
+///
+/// The ridge is `ridge * max(|a_ii|, one unit of information in the coordinate's own chart
+/// unit)` (`units`, issue #278).
 pub(crate) fn dense_natural_gradient_direction(
     mut metric: Vec<Vec<f64>>,
     gradient: &[f64],
     ridge: f64,
+    units: &[ChartUnit],
 ) -> Result<Vec<f64>> {
-    for (i, row) in metric.iter_mut().enumerate() {
-        row[i] += ridge * row[i].abs().max(1.0);
-    }
+    let floors = crate::chart_units::metric_floors(units, metric.len())?;
+    crate::metric_assembly::add_relative_ridge(&mut metric, ridge, &floors);
     let lower = cholesky(&metric).map_err(|_| {
         MantraError::Numerical("regularized expected-information metric is not SPD".into())
     })?;
@@ -320,10 +353,18 @@ pub fn fit_natural_gradient(
         |model, coordinates, gradient, active_population, cache, evaluation| {
             let fixed_metric =
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
+            let units = block_units(model)?;
+            crate::chart_units::require_informed_own_entries(
+                &fixed_metric,
+                &units.fixed,
+                &model.free_fixed_coordinate_labels(),
+                "fixed-effect metric",
+            )?;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
                 gradient.fixed(),
                 config.metric_ridge,
+                &units.fixed,
             )?;
             let (omega_curvature, residual_curvature) = omega_and_residual_diagonal_curvature(
                 model,
@@ -333,12 +374,17 @@ pub fn fit_natural_gradient(
                 coordinates,
                 Some(cache),
             )?;
-            let omega_direction =
-                diagonal_direction(gradient.omega(), &omega_curvature, config.metric_ridge);
+            let omega_direction = diagonal_direction(
+                gradient.omega(),
+                &omega_curvature,
+                config.metric_ridge,
+                &units.omega,
+            );
             let residual_direction = diagonal_direction(
                 gradient.residual(),
                 &residual_curvature,
                 config.metric_ridge,
+                &units.residual,
             );
             debug_assert!(
                 gradient.pi().is_empty()
@@ -361,6 +407,7 @@ pub fn fit_natural_gradient(
                     weight_metric,
                     gradient.weights(),
                     config.metric_ridge,
+                    &crate::chart_units::unit_free(gradient.weights().len()),
                 )?
             };
             JointCoordinates::from_blocks(vec![
@@ -446,10 +493,18 @@ pub fn fit_fisher(
             let step = config.finite_difference_step;
             let fixed_metric =
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
+            let units = block_units(model)?;
+            crate::chart_units::require_informed_own_entries(
+                &fixed_metric,
+                &units.fixed,
+                &model.free_fixed_coordinate_labels(),
+                "fixed-effect metric",
+            )?;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
                 gradient.fixed(),
                 config.metric_ridge,
+                &units.fixed,
             )?;
             // Issue #175: for a `population_mixture` plan, `model.uses_monte_carlo_information()`
             // is already true, so both of these already dispatch to `monte_carlo_metric`'s own
@@ -466,6 +521,7 @@ pub fn fit_fisher(
                 omega_metric,
                 gradient.omega(),
                 config.metric_ridge,
+                &units.omega,
             )?;
             let residual_metric = residual_expected_information_metric(
                 model,
@@ -479,6 +535,7 @@ pub fn fit_fisher(
                 residual_metric,
                 gradient.residual(),
                 config.metric_ridge,
+                &units.residual,
             )?;
             debug_assert!(
                 gradient.pi().is_empty()
@@ -499,6 +556,7 @@ pub fn fit_fisher(
                     weight_metric,
                     gradient.weights(),
                     config.metric_ridge,
+                    &crate::chart_units::unit_free(gradient.weights().len()),
                 )?
             };
             JointCoordinates::from_blocks(vec![

@@ -645,9 +645,11 @@ fn stabilized_cholesky(covariance: &[Vec<f64>]) -> Result<(Matrix, Matrix)> {
         second: Some(1e-10),
         multiplier: 10.0,
         attempts: 14,
-        floor: f64::MIN_POSITIVE,
     };
-    ridge_cholesky(covariance, &schedule)
+    // A covariance of draws, not a metric: the ridge is relative to each variance, and a
+    // variance of exactly zero is lifted by the least a float holds.
+    let floors = vec![f64::MIN_POSITIVE; covariance.len()];
+    ridge_cholesky(covariance, &schedule, &floors)
         .map(|(candidate, lower)| (lower, candidate))
         .ok_or_else(|| {
             MantraError::Numerical(

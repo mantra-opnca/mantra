@@ -72,15 +72,45 @@ fn boundary_diagnostics_resolve_the_spectrum_of_a_large_omega() {
 }
 
 #[test]
-fn boundary_diagnostics_flag_near_singular_omega_and_collapsed_residual() {
+fn boundary_diagnostics_flag_a_near_singular_omega() {
     let model = iv_model(TRUTH_CL, TRUTH_V, [[0.05, 0.0499], [0.0499, 0.05]], 1e-8);
     let diagnostics = boundary_diagnostics(&model, &converged_population_evaluation()).unwrap();
     assert!(diagnostics
         .iter()
         .any(|line| line.contains("near-boundary IIV correlation")));
-    assert!(diagnostics
-        .iter()
-        .any(|line| line.contains("collapsed toward zero")));
+}
+
+/// Issue #278: what the model-only diagnostics say does not depend on the units the model was
+/// written in. A residual scale of `1e-8` is a collapsed scale for data of order one and an
+/// ordinary one for data of order `1e-7`, and a covariance is as near singular at `2^-60` of its
+/// units as at one; a threshold on either number said otherwise.
+#[test]
+fn boundary_diagnostics_do_not_depend_on_the_units_of_a_variance_or_a_scale() {
+    let lines = |scale: f64, sigma: f64| {
+        let omega = [
+            [0.05 * scale, 0.0499 * scale],
+            [0.0499 * scale, 0.05 * scale],
+        ];
+        boundary_diagnostics(
+            &iv_model(TRUTH_CL, TRUTH_V, omega, sigma),
+            &converged_population_evaluation(),
+        )
+        .unwrap()
+        .into_iter()
+        // The eigenvalues are printed, so compare what was flagged, not the numbers.
+        .map(|line| line.split(':').next().unwrap_or_default().to_string())
+        .collect::<Vec<_>>()
+    };
+    let reference = lines(1.0, TRUTH_SIGMA_ADD);
+    assert!(!reference.is_empty());
+    for exponent in [-60, -20, 20, 60] {
+        let scale = 2.0_f64.powi(exponent);
+        assert_eq!(
+            lines(scale, TRUTH_SIGMA_ADD * scale),
+            reference,
+            "2^{exponent}"
+        );
+    }
 }
 
 #[test]

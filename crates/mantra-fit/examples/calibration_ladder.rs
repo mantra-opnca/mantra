@@ -784,8 +784,10 @@ fn categorize_boundary_diagnostics(diagnostics: &[String]) -> serde_json::Value 
             "omega_near_singular"
         } else if line.contains("near-boundary IIV correlation") {
             "iiv_correlation_near_boundary"
-        } else if line.contains("collapsed toward zero") {
-            "residual_scale_collapsed"
+        } else if line.contains("coordinate with negligible information") {
+            // Issue #278: a variance or residual scale going to zero is reported where the fit's
+            // metric finds its coordinate uninformed, not by a threshold on the number.
+            "uninformed_metric_coordinate"
         } else {
             "other"
         };

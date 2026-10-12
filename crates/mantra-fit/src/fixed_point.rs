@@ -129,6 +129,7 @@ pub fn fixed_point_direction_experimental(
     let step = config.finite_difference_step;
     let ridge = config.metric_ridge;
     let fixed_metric = fixed_effect_metric(initial, population, policy, config, Some(&evaluation))?;
+    let units = crate::descent::block_units(initial)?;
     let (method, raw_metric, regularized_metric, direction) = match kind {
         FixedPointMetric::NaturalGradient => {
             let (omega_curv, residual_curv) = omega_and_residual_diagonal_curvature(
@@ -139,10 +140,15 @@ pub fn fixed_point_direction_experimental(
                 &coordinates,
                 Some(&cache),
             )?;
-            let d_fixed =
-                dense_natural_gradient_direction(fixed_metric.clone(), gradient.fixed(), ridge)?;
-            let d_omega = diagonal_direction(gradient.omega(), &omega_curv, ridge);
-            let d_res = diagonal_direction(gradient.residual(), &residual_curv, ridge);
+            let d_fixed = dense_natural_gradient_direction(
+                fixed_metric.clone(),
+                gradient.fixed(),
+                ridge,
+                &units.fixed,
+            )?;
+            let d_omega = diagonal_direction(gradient.omega(), &omega_curv, ridge, &units.omega);
+            let d_res =
+                diagonal_direction(gradient.residual(), &residual_curv, ridge, &units.residual);
             (
                 "natural_gradient",
                 block_diag(&[
@@ -171,14 +177,23 @@ pub fn fixed_point_direction_experimental(
                 step,
                 Some(&cache),
             )?;
-            let d_fixed =
-                dense_natural_gradient_direction(fixed_metric.clone(), gradient.fixed(), ridge)?;
-            let d_omega =
-                dense_natural_gradient_direction(omega_metric.clone(), gradient.omega(), ridge)?;
+            let d_fixed = dense_natural_gradient_direction(
+                fixed_metric.clone(),
+                gradient.fixed(),
+                ridge,
+                &units.fixed,
+            )?;
+            let d_omega = dense_natural_gradient_direction(
+                omega_metric.clone(),
+                gradient.omega(),
+                ridge,
+                &units.omega,
+            )?;
             let d_res = dense_natural_gradient_direction(
                 residual_metric.clone(),
                 gradient.residual(),
                 ridge,
+                &units.residual,
             )?;
             (
                 "fisher",

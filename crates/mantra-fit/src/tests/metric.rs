@@ -9,6 +9,18 @@ use mantra_types::{MantraError, SemanticId, SubjectId};
 /// collinear pair (the eta=0 block's two degeneracy shapes for transform shape parameters),
 /// but not a full-rank block that is merely ill-conditioned — otherwise `Auto` would leave the
 /// default metric on ordinary models.
+use crate::chart_units::{covariance_chart_units, unit_free};
+
+/// The rank test on a block of unit-free coordinates.
+fn fixed_degenerate(values: &[Vec<f64>]) -> bool {
+    fixed_effect_metric_is_degenerate(values, &unit_free(values.len()))
+}
+
+/// The uninformed-coordinate test on a block of unit-free coordinates.
+fn degenerate(values: &[Vec<f64>]) -> bool {
+    expected_information_metric_is_degenerate(values, &unit_free(values.len()))
+}
+
 #[test]
 fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
     let zero_row = vec![
@@ -16,7 +28,7 @@ fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
         vec![1.0e4, 2.0e5, 0.0],
         vec![0.0, 0.0, 0.0],
     ];
-    assert!(fixed_effect_metric_is_degenerate(&zero_row));
+    assert!(fixed_degenerate(&zero_row));
 
     // Third coordinate exactly -2x the first: shash's eta=0 epsilon/log_CL collinearity shape.
     let a = [1.0, 0.3, -2.0];
@@ -28,7 +40,7 @@ fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
                 .collect()
         })
         .collect();
-    assert!(fixed_effect_metric_is_degenerate(&collinear));
+    assert!(fixed_degenerate(&collinear));
     // The raw matrix's vanishing pivot is rounding noise of `+2.3e-10` at this scale, which an
     // absolute pivot test accepted; relative to its diagonal entry it is `1.9e-16` (issue #278).
     assert!(mantra_model::cholesky(&collinear).is_err());
@@ -38,14 +50,11 @@ fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
     let rho = 0.999_999;
     let (s1, s2) = (1.0e6_f64.sqrt(), 1.0e-3_f64.sqrt());
     let ill_conditioned = vec![vec![s1 * s1, rho * s1 * s2], vec![rho * s1 * s2, s2 * s2]];
-    assert!(!fixed_effect_metric_is_degenerate(&ill_conditioned));
-    let rank = fixed_effect_metric_rank_diagnostic(&ill_conditioned);
+    assert!(!fixed_degenerate(&ill_conditioned));
+    let rank = fixed_effect_metric_rank_diagnostic(&ill_conditioned, &unit_free(2));
     assert!(rank.min_correlation_pivot > 1e-6 && rank.min_correlation_pivot < 1e-5);
 
-    assert!(!fixed_effect_metric_is_degenerate(&[
-        vec![2.0, 0.5],
-        vec![0.5, 1.0]
-    ]));
+    assert!(!fixed_degenerate(&[vec![2.0, 0.5], vec![0.5, 1.0]]));
 }
 
 /// Issue #200: the residual-metric fallback must trigger on an exactly-zero (or non-finite)
@@ -54,18 +63,12 @@ fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
 /// information.
 #[test]
 fn residual_metric_degeneracy_flags_only_an_uninformed_coordinate() {
-    assert!(expected_information_metric_is_degenerate(&[vec![0.0]]));
-    assert!(expected_information_metric_is_degenerate(&[
-        vec![300.0, 0.0],
-        vec![0.0, 0.0]
-    ]));
-    assert!(expected_information_metric_is_degenerate(&[vec![f64::NAN]]));
-    assert!(!expected_information_metric_is_degenerate(&[]));
-    assert!(!expected_information_metric_is_degenerate(&[vec![2.0e-3]]));
-    assert!(!expected_information_metric_is_degenerate(&[
-        vec![4.0e5, 0.0],
-        vec![0.0, 1.0e-2]
-    ]));
+    assert!(degenerate(&[vec![0.0]]));
+    assert!(degenerate(&[vec![300.0, 0.0], vec![0.0, 0.0]]));
+    assert!(degenerate(&[vec![f64::NAN]]));
+    assert!(!degenerate(&[]));
+    assert!(!degenerate(&[vec![2.0e-3]]));
+    assert!(!degenerate(&[vec![4.0e5, 0.0], vec![0.0, 1.0e-2]]));
 }
 
 /// Issue #81 axis 3 phase 11: `omega_expected_information_metric` must not leave a degenerate
@@ -231,7 +234,10 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
     )
     .unwrap();
     assert!(
-        !expected_information_metric_is_degenerate(&values),
+        !expected_information_metric_is_degenerate(
+            &values,
+            &covariance_chart_units(&model.free_omega_matrix())
+        ),
         "expected the empirical-score fallback to produce a non-degenerate Omega metric, got \
          {values:?}"
     );
@@ -260,18 +266,24 @@ fn empirical_block_replaces_the_expected_one_only_where_it_repairs_it() {
     let reset = || CHOOSER_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
     let counts = || CHOOSER_ASSEMBLIES.with(|c| *c.borrow());
     let choose = |expected: &[Vec<f64>], empirical: &[Vec<f64>]| {
-        expected_block_or_empirical_repair(expected.to_vec(), &CHOOSER_ASSEMBLIES, || {
-            Ok(empirical.to_vec())
-        })
+        expected_block_or_empirical_repair(
+            expected.to_vec(),
+            &unit_free(expected.len()),
+            &CHOOSER_ASSEMBLIES,
+            || Ok(empirical.to_vec()),
+        )
         .unwrap()
     };
 
     // Every coordinate informed: the scores are not even computed.
     reset();
     let informed = vec![vec![300.0, 1.0], vec![1.0, 2.0]];
-    let chosen = expected_block_or_empirical_repair(informed.clone(), &CHOOSER_ASSEMBLIES, || {
-        panic!("the empirical block is not needed for an informed expected block")
-    })
+    let chosen = expected_block_or_empirical_repair(
+        informed.clone(),
+        &unit_free(2),
+        &CHOOSER_ASSEMBLIES,
+        || panic!("the empirical block is not needed for an informed expected block"),
+    )
     .unwrap();
     assert_eq!(chosen, informed);
     assert_eq!(counts().expected, 1);
@@ -338,8 +350,9 @@ fn omega_metric_keeps_expected_information_at_a_collapsed_variance() {
         empirical_score_omega_metric(&model, &population, &policy, approximation, 1e-4, None)
             .unwrap();
     let collapsed = expected.len() - 1;
-    assert_eq!(uninformed_coordinates(&expected), vec![collapsed]);
-    assert_eq!(uninformed_coordinates(&empirical), vec![collapsed]);
+    let units = covariance_chart_units(&model.free_omega_matrix());
+    assert_eq!(uninformed_coordinates(&expected, &units), vec![collapsed]);
+    assert_eq!(uninformed_coordinates(&empirical, &units), vec![collapsed]);
 
     OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = BlockMetricAssemblies::NONE);
     let values =
@@ -362,6 +375,55 @@ fn omega_metric_keeps_expected_information_at_a_collapsed_variance() {
             ..BlockMetricAssemblies::NONE
         }
     );
+}
+
+/// Issue #278: the closed form the occasion fitter gives an uninformed Pi or Rho coordinate is
+/// the quantity the Omega block has taken since issue #280, which comes from the whitened chart
+/// derivatives instead. Scaling one effect's units leaves a logged diagonal's entry alone and
+/// scales a strict-lower one by the inverse square of its row's unit, which is what its chart
+/// unit undoes.
+#[test]
+fn the_effect_information_of_a_factor_is_the_omega_block_s_and_unit_free_in_chart_units() {
+    let lower = vec![vec![0.3, 0.0], vec![0.05, 0.2]];
+    let model = iv_model(
+        TRUTH_CL,
+        TRUTH_V,
+        [[0.05, 0.0], [0.0, 0.05]],
+        TRUTH_SIGMA_ADD,
+    )
+    .with_omega_factor(&lower)
+    .unwrap();
+    let subjects = 7;
+    let closed = covariance_random_effect_information(&lower, subjects);
+    let whitened = random_effect_information_diagonal(&model, subjects).unwrap();
+    assert_eq!(closed.len(), whitened.len());
+    for (c, (a, b)) in closed.iter().zip(&whitened).enumerate() {
+        assert!(
+            (a - b).abs() <= 1e-12 * b.abs(),
+            "coordinate {c}: {a} vs {b}"
+        );
+    }
+    // Not the count times a constant: the off-diagonal factor entry is in it.
+    assert!((closed[0] - 2.0 * subjects as f64).abs() > 0.1);
+
+    let in_chart_units = |lower: &[Vec<f64>]| {
+        let covariance = mantra_model::covariance_from_lower(lower);
+        covariance_random_effect_information(lower, subjects)
+            .into_iter()
+            .zip(covariance_chart_units(&covariance))
+            .map(|(value, unit)| unit.in_chart_units(value).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let reference = in_chart_units(&lower);
+    for exponent in [-40, 40] {
+        let unit = 2.0_f64.powi(exponent);
+        // The second effect written in other units: its row of the factor scales.
+        let scaled = vec![
+            lower[0].clone(),
+            lower[1].iter().map(|v| v * unit).collect(),
+        ];
+        assert_eq!(in_chart_units(&scaled), reference, "2^{exponent}");
+    }
 }
 
 /// The default `Auto` must reproduce the historical eta=0 fit bit for bit on a model whose

@@ -21,6 +21,7 @@ use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, Runtime
 use mantra_types::{MantraError, ReductionOrder, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::chart_units::{chart_units_in, ChartBlock};
 use crate::metric_assembly::{add_relative_ridge, place_blocks};
 use crate::{fixed_effect_metric_is_degenerate, FixedEffectMetric};
 
@@ -338,7 +339,10 @@ impl<'a> PopulationMetricField<'a> {
                         self.policy.generic_ode_solver,
                     )
                 })??;
-                if fixed_effect_metric_is_degenerate(&eta_zero.values) {
+                if fixed_effect_metric_is_degenerate(
+                    &eta_zero.values,
+                    &crate::chart_units::fixed_chart_units(self.model),
+                ) {
                     FixedEffectMetric::ConditionalGaussNewton
                 } else {
                     FixedEffectMetric::EtaZeroExpected
@@ -489,7 +493,17 @@ impl<'a> PopulationMetricField<'a> {
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
         let mut values = self.metric_values_at(coordinates)?;
-        apply_relative_ridge(&mut values, self.ridge);
+        // `[fixed; residual; omega; weights]`, as `coordinates()`.
+        let units = chart_units_in(
+            &self.apply_coordinates(coordinates)?,
+            &[
+                ChartBlock::Fixed,
+                ChartBlock::Residual,
+                ChartBlock::Omega,
+                ChartBlock::MixtureWeights,
+            ],
+        )?;
+        apply_relative_ridge(&mut values, self.ridge, &units)?;
         MetricTensor::new(values)
     }
 
@@ -1282,11 +1296,18 @@ impl<'a> PopulationMetricField<'a> {
     }
 }
 
-/// Diagonally loads a metric's values by `ridge * |diagonal value|.max(1.0)` in place — shared by
-/// [`PopulationMetricField::metric_at`] and `OccasionMetricField::metric_at`
-/// (`geometric_uncertainty_occasion.rs`), a pure extraction with no behavior change.
-pub(crate) fn apply_relative_ridge(values: &mut [Vec<f64>], ridge: f64) {
-    add_relative_ridge(values, ridge, 1.0);
+/// Diagonally loads a metric's values by `ridge * max(|diagonal value|, one unit of information
+/// in the coordinate's own chart unit)` in place (`chart_units`, issue #278; that unit is `1` for
+/// a unit-free coordinate, which is what this was for every coordinate). Shared by every metric
+/// field's `metric_at`.
+pub(crate) fn apply_relative_ridge(
+    values: &mut [Vec<f64>],
+    ridge: f64,
+    units: &[crate::chart_units::ChartUnit],
+) -> Result<()> {
+    let floors = crate::chart_units::metric_floors(units, values.len())?;
+    add_relative_ridge(values, ridge, &floors);
+    Ok(())
 }
 
 pub(crate) fn determinant(matrix: &[Vec<f64>]) -> f64 {
