@@ -1019,3 +1019,79 @@ def test_dose_route_sets_of_every_kernel_stop_export():
             assert needle in str(error), (fixture, str(error))
         else:
             raise AssertionError(f"{fixture}: a dose-route set was silently exported")
+
+
+def _factor_declared(package, lower, keep_matrix=False):
+    """`package` with its first random-effect block declared by the Cholesky factor `lower`."""
+    package = json.loads(json.dumps(package))
+    block = package["scientific_model"]["random_effects"][0]
+    n = len(lower)
+    if keep_matrix:
+        block["covariance"] = [
+            [sum(lower[i][k] * lower[j][k] for k in range(n)) for j in range(n)] for i in range(n)
+        ]
+    else:
+        del block["covariance"]
+    block["covariance_cholesky"] = lower
+    return package
+
+
+def test_factor_declared_covariance_round_trips_through_the_ir_as_declared():
+    """Issue #278: a block declared by its Cholesky factor, alone or beside its matrix, is written
+    back as it was read. Read as a matrix only, a factor-only block was an empty covariance."""
+    from mantra_pharmpy.ir import dump_mantra_ir, load_mantra_ir
+
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    n = len(package["scientific_model"]["random_effects"][0]["effects"])
+    lower = [[0.3 if i == j else (0.05 if j < i else 0.0) for j in range(n)] for i in range(n)]
+    for keep_matrix in (False, True):
+        declared = _factor_declared(package, lower, keep_matrix)
+        ir = load_mantra_ir(declared)
+        # The IR's covariance is the factor's product either way.
+        assert ir.random_effects[0].covariance[n - 1][n - 1] == pytest.approx(
+            sum(value * value for value in lower[n - 1])
+        )
+        rebuilt = dump_mantra_ir(ir)
+        assert rebuilt["scientific_model"]["random_effects"] == declared["scientific_model"]["random_effects"]
+        assert canonical_hash(rebuilt) == canonical_hash(declared)
+
+
+def test_factor_declared_covariance_exports_as_its_product_and_names_the_rewrite():
+    """PharmPy holds a covariance by its cells: a factor is exported as its product, the
+    certificate says so, and the envelope still carries the package as it was declared."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    effects = package["scientific_model"]["random_effects"][0]["effects"]
+    n = len(effects)
+    lower = [[0.3 if i == j else (0.05 if j < i else 0.0) for j in range(n)] for i in range(n)]
+    declared = _factor_declared(package, lower)
+    model, cert = to_pharmpy(declared)
+    assert cert["accepted"] is True
+    entry = next(e for e in cert["entries"] if e["construct"].endswith(".covariance_cholesky"))
+    assert entry["class"] == "equivalent_rewrite"
+    inits = {p.name: p.init for p in model.parameters}
+    for i, effect in enumerate(effects):
+        assert inits[f"OMEGA_{effect}"] == pytest.approx(
+            sum(value * value for value in lower[i]), rel=1e-15
+        )
+    envelope = export_envelope(declared)
+    rebuilt, certificate = import_envelope(envelope)
+    assert rebuilt["scientific_model"]["random_effects"] == declared["scientific_model"]["random_effects"]
+    assert certificate["accepted"] is True
+
+
+def test_a_covariance_factor_its_cells_cannot_hold_stops_export():
+    """A pivot of `1e-9` beside an off-diagonal of `0.05` is `4e-16` of its variance: the cells of
+    the product are those of a singular matrix. That is a different model, and export stops."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    n = len(package["scientific_model"]["random_effects"][0]["effects"])
+    if n < 2:
+        pytest.skip("needs a block of at least two effects")
+    lower = [[0.3 if i == j else (0.05 if j < i else 0.0) for j in range(n)] for i in range(n)]
+    lower[n - 1][n - 1] = 1e-9
+    with pytest.raises(ValueError, match="unsupported covariance factor"):
+        to_pharmpy(_factor_declared(package, lower))
+    with pytest.raises(ValueError):
+        export_envelope(_factor_declared(package, lower))

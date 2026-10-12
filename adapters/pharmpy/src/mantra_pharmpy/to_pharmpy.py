@@ -31,7 +31,14 @@ from pharmpy.model import (
 
 from .expr import mantra_ast_to_sympy
 from . import units
-from .ir import MantraModelIR, load_mantra_ir
+from .ir import MantraModelIR, load_mantra_ir, smallest_pivot_share
+
+# The smallest share of its own variance a pivot of a declared covariance factor may have for the
+# block to be exported (issue #278). PharmPy holds a covariance by its cells, and a factor
+# recovered from the cells of `L L^T` has lost a pivot to about machine epsilon over that share:
+# at this floor the pivot comes back good to about `2e-8` of itself, and below it the export is
+# refused as lossy rather than handed over as a different matrix.
+FACTOR_PIVOT_SHARE_FLOOR = 1e-8
 
 
 def _is_log_normal_expr(expr_node: dict[str, Any]) -> bool:
@@ -130,6 +137,40 @@ def to_pharmpy(
         effects = re_block.effects
         cov = re_block.covariance
         n_effects = len(effects)
+        if re_block.covariance_cholesky is not None:
+            # Issue #278: PharmPy holds a covariance by its cells. A factor is exported as its
+            # product, which is the same covariance while the cells can still hold every pivot;
+            # past that the export would hand over a different (in the limit a singular) matrix,
+            # which is a lossy translation and stops here.
+            share = smallest_pivot_share(re_block.covariance_cholesky)
+            if share < FACTOR_PIVOT_SHARE_FLOOR:
+                certificate_entries.append(
+                    {
+                        "construct": f"random_effects.{re_block.id}.covariance_cholesky",
+                        "class": "unsupported",
+                        "explanation": (
+                            "the covariance is declared by a Cholesky factor with a pivot that is "
+                            f"{share:.3g} of its variance; PharmPy holds a covariance by its cells, "
+                            "which cannot represent that pivot "
+                            f"(below {FACTOR_PIVOT_SHARE_FLOOR:g} of its variance)"
+                        ),
+                    }
+                )
+                raise ValueError(
+                    f"unsupported covariance factor for block {re_block.id}: a pivot is {share:.3g} "
+                    "of its variance, which the covariance cells PharmPy holds cannot represent"
+                )
+            certificate_entries.append(
+                {
+                    "construct": f"random_effects.{re_block.id}.covariance_cholesky",
+                    "class": "equivalent_rewrite",
+                    "explanation": (
+                        "covariance declared by its Cholesky factor exported as the cells of its "
+                        f"product (smallest pivot {share:.3g} of its variance); a package rebuilt "
+                        "from the PharmPy model declares the matrix"
+                    ),
+                }
+            )
         for eff in effects:
             symbol_types[eff] = "random_effect"
             source_map["random_effects"][eff] = eff

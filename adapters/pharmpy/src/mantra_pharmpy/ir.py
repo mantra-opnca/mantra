@@ -29,9 +29,41 @@ class ParameterIR:
 class RandomEffectBlockIR:
     id: str
     effects: list[str]
+    # The block's covariance. Where the package declares the block by its Cholesky factor alone
+    # (issue #278) this is that factor's product, as MANTRA itself reads it.
     covariance: list[list[float]]
     # Retained verbatim so an occasion-level (IOV) block is never silently read as IIV.
     level: Any = None
+    # The lower Cholesky factor the package declares the covariance by, when it does, and whether
+    # it declares the matrix as well: the wire form is written back as it was read.
+    covariance_cholesky: list[list[float]] | None = None
+    covariance_declared: bool = True
+
+
+def covariance_from_lower(lower: list[list[float]]) -> list[list[float]]:
+    """`L L^T`, each cell the same products summed in the same order as its mirror
+    (`mantra_model::covariance_from_lower`)."""
+    n = len(lower)
+    return [
+        [sum(lower[i][k] * lower[j][k] for k in range(n)) for j in range(n)] for i in range(n)
+    ]
+
+
+def smallest_pivot_share(lower: list[list[float]]) -> float:
+    """The smallest share any pivot of `lower` has of its own variance, `L_ii^2 / sum_k L_ik^2`.
+
+    A factor recovered from the cells of `L L^T` has lost a pivot to about machine epsilon over
+    this share (`validation/positive_definiteness/README.md`): it is what a consumer that holds a
+    covariance by its cells, such as PharmPy, can keep of the factor.
+    """
+    share = 1.0
+    for i, row in enumerate(lower):
+        variance = sum(value * value for value in row[: i + 1])
+        if variance > 0.0:
+            share = min(share, row[i] * row[i] / variance)
+        else:
+            share = 0.0
+    return share
 
 
 @dataclass
@@ -148,12 +180,24 @@ def load_mantra_ir(
     # Random effects
     random_effects: list[RandomEffectBlockIR] = []
     for re in scientific_model.get("random_effects", []):
+        covariance = [[float(x) for x in row] for row in re.get("covariance", [])]
+        factor = re.get("covariance_cholesky")
+        if factor is not None:
+            factor = [[float(x) for x in row] for row in factor]
+        if not covariance and factor is None:
+            raise ValueError(
+                f"random-effect block {re['id']} declares neither a covariance nor its Cholesky factor"
+            )
         random_effects.append(
             RandomEffectBlockIR(
                 id=re["id"],
                 effects=list(re.get("effects", [])),
-                covariance=[[float(x) for x in row] for row in re.get("covariance", [])],
+                # A factor-only block's covariance is the factor's product; the matrix is never
+                # left empty for a consumer that reads cells.
+                covariance=covariance if covariance else covariance_from_lower(factor),
                 level=re.get("level"),
+                covariance_cholesky=factor,
+                covariance_declared=bool(covariance),
             )
         )
 
@@ -300,8 +344,11 @@ def dump_mantra_ir(
         block: dict[str, Any] = {
             "id": re.id,
             "effects": re.effects,
-            "covariance": re.covariance,
         }
+        if re.covariance_declared or re.covariance_cholesky is None:
+            block["covariance"] = re.covariance
+        if re.covariance_cholesky is not None:
+            block["covariance_cholesky"] = re.covariance_cholesky
         if re.level is not None:
             block["level"] = re.level
         random_effects.append(block)
