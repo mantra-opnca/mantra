@@ -268,8 +268,24 @@ VOLATILE = [
 #     covariance on its chart nor run a Laplace closure: simulation, population evaluation,
 #     diagnostics, inspection, design and decision, identifiability, and fits that fail or stop
 #     before a step.
+#
+# And at issue #278's third stage, when 25 of the 349 cases differed from 7d026ae1, all of them by
+# the fitters' rules being applied in chart units (the commit that changed only the engine's
+# damping, the agreement ratio of a mode-search step and the design optimizer's ridge differs in
+# none):
+#   - the occasion fitter's eight fits and the two uncertainty reports made from one, whose
+#     three-subject Omega block is rank-deficient to `3e-5`, so the ridge of its strict-lower
+#     coordinates, now in their row effect's units, sets its smallest eigenvalues;
+#   - nine fits of `Rbfgs`, `NaturalGradient` and `Fisher` on the stress cases (`canonicalize`,
+#     the two-class mixture, the lumped-occasion model) and the `initial_state` no-reset control,
+#     where an Omega far from unit scale or going singular meets the same ridge and the
+#     uninformed-coordinate rule;
+#   - six with the same fit and another report: a collapsed variance or scale is read from the
+#     expected information (by the metric, or once at the fitted point where a fitter assembles
+#     none), not from a threshold on its number.
+# `validation/positive_definiteness/reports/stage3_account.json` has them case by case.
 # Move it again, the same way, when declared differences have accumulated.
-BASELINE = "7d026ae1f179f88eb434dea9882493dd61a5200e"
+BASELINE = "9a46f19496667e13184b38d5ea9cb31b11908b12"
 
 
 def migrate_wire(value):

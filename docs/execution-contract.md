@@ -209,6 +209,6 @@ The axes a backend can batch over, in the order the measurements favour them:
 
 ```sh
 just check                           # the tests of sections 2.4 and 3
-just execution-invariance 7d026ae1   # no strict result moved (the baseline is BASELINE in validation/scripts/execution_invariance.py)
+just execution-invariance 9a46f194   # no strict result moved (the baseline is BASELINE in validation/scripts/execution_invariance.py)
 just execution-scaling               # the scaling sweep and both relaxed audits (idle machine)
 ```

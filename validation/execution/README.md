@@ -69,22 +69,28 @@ issue's first stage, and the rest because a covariance is carried by its factor 
 its factor to the plan, and the single-level Laplace closures take a mode in its search's own
 coordinates and eliminate the random effects in the basis that moves with Omega's chart; 177 of
 the 229 differ from the commit between the two changes as well). The 120 that did not move neither
-move a covariance on its chart nor run a Laplace closure. Moving it means
+move a covariance on its chart nor run a Laplace closure. It moved from `7d026ae1` to `9a46f194` at
+that issue's third stage, when 25 of the 349 differed, all by the fitters' metric rules being
+applied in chart units: the occasion fitter's eight fits and two uncertainty reports (a
+rank-deficient three-subject Omega block whose smallest eigenvalues the ridge sets), nine
+`Rbfgs`, `NaturalGradient` and `Fisher` fits on the stress cases and the `initial_state` no-reset
+control, and six with the same fit and another report of a collapsed variance
+(`validation/positive_definiteness/README.md` has them case by case). Moving it means
 committing first, running
 `just execution-invariance <that commit> --control`, and refreshing the control patch if it no
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `7d026ae1f1` against a dirty working tree on `7d026ae1f1`: **349 of 349 cases identical**.
+Baseline `9a46f19496` against a dirty working tree on `9a46f19496`: **349 of 349 cases identical**.
 
-Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7d026ae1f1`): **160 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
+Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
 | Case group | Cases | Differ under the control |
 |---|---:|---:|
 | `agq` | 6 | 0 |
 | `backend` | 16 | 16 |
 | `base` | 27 | 27 |
-| `canonicalize` | 8 | 4 |
+| `canonicalize` | 8 | 5 |
 | `classify` | 1 | 0 |
 | `decode` | 1 | 0 |
 | `design` | 6 | 0 |
