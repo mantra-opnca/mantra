@@ -697,12 +697,20 @@ pub(crate) fn finalize_result(
         && !model.uses_monte_carlo_information()
     {
         // No metric was assembled during this fit, so none could find a coordinate uninformed.
+        // The modes the closing evaluation just found are the modes at this model, so the one
+        // assembly starts from them; a mixture's classes each have their own, which that
+        // evaluation records for the most probable class only, and keep the fit's cache.
+        let closing_modes = model.population_mixture.is_none().then(|| {
+            let mut modes = SubjectModeCache::new();
+            modes.record_from_population(&population_evaluation);
+            modes
+        });
         boundary_diagnostics.extend(single_level_uninformed_blocks_at_the_fitted_point(
             &model,
             &active_population,
             policy,
             config,
-            cache,
+            closing_modes.as_ref().or(cache),
         ));
     }
     if residual.empirical > 0 {
