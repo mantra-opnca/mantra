@@ -31,7 +31,7 @@ use mantra_information::{
     group_chain_expected_information_blocks_cached, GroupChainExpectedInformationBlocks,
 };
 use mantra_manifolds::CovarianceChart;
-use mantra_manifolds::{MetricTensor, SpdPoint};
+use mantra_manifolds::MetricTensor;
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
@@ -363,21 +363,12 @@ impl<'a> GroupChainMetricField<'a> {
         let mut candidate = self
             .model
             .with_fixed_log_coordinates(block(ParameterBlockKind::Fixed))?
-            .with_omega(
-                &self.model.expand_omega_like(
-                    SpdPoint::from_coordinates(
-                        self.model.omega_free_dimension(),
-                        block(ParameterBlockKind::Omega),
-                    )?
-                    .matrix(),
-                ),
-            )?;
-        for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
-            let sigma = SpdPoint::from_coordinates(
-                tier.group_effect_ids.len(),
+            .with_free_omega_coordinates(block(ParameterBlockKind::Omega))?;
+        for tier_index in 0..self.model.group_chain.len() {
+            candidate = candidate.with_sigma_group_coordinates(
+                tier_index,
                 block(ParameterBlockKind::GroupSigma { tier: tier_index }),
             )?;
-            candidate = candidate.with_sigma_group_tier(tier_index, sigma.matrix())?;
         }
         candidate.with_residual_log_coordinates(block(ParameterBlockKind::Residual))
     }

@@ -19,7 +19,7 @@ use mantra_information::{
     RecordInformationContribution, SubjectInformationContribution,
 };
 use mantra_manifolds::CovarianceChart;
-use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
+use mantra_manifolds::ProbabilitySimplexPoint;
 use mantra_model::{
     ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation, ModelPackage, RuntimePolicy,
 };
@@ -770,10 +770,7 @@ fn model_with_omega_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
-    let free_dimension = model.omega_free_dimension();
-    let free_matrix = SpdPoint::from_coordinates(free_dimension, coordinates)?.into_matrix();
-    let expanded = model.expand_omega_like(&free_matrix);
-    model.with_omega(&expanded)
+    model.with_free_omega_coordinates(coordinates)
 }
 
 /// Rebuilds `model` at `coordinates` expressed in `chart`. The residual chart deliberately reuses

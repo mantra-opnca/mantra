@@ -117,6 +117,15 @@ impl SpdPoint {
         &self.lower
     }
 
+    /// The smallest pivot of the factor as a fraction of the variance it is the pivot of,
+    /// `min_i L_ii^2 / sum_k L_ik^2`: the share of an effect's variance that the effects before
+    /// it leave unexplained, read from the factor itself (issue #278). It is what
+    /// `mantra_model::cholesky` tests on the matrix, where it can be read no further down than
+    /// rounding; here it is exact however small.
+    pub fn min_pivot_fraction(&self) -> f64 {
+        mantra_model::min_pivot_fraction_of_factor(&self.lower)
+    }
+
     /// Log-Cholesky coordinates: diagonal entries are logged; strict lower entries are direct.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let lower = &self.lower;
@@ -147,13 +156,10 @@ impl SpdPoint {
                 cursor += 1;
             }
         }
-        let mut matrix = vec![vec![0.0; dimension]; dimension];
-        for i in 0..dimension {
-            for j in 0..dimension {
-                matrix[i][j] = (0..dimension).map(|k| lower[i][k] * lower[j][k]).sum();
-            }
-        }
-        Self::new(matrix)
+        // The point is its factor (issue #278). Its matrix is the product; factoring that again
+        // to "check" it refused a point of the chart whose pivot the product had lost, and gave
+        // every other point a factor that was not the one its coordinates say.
+        Self::from_lower(lower)
     }
 
     /// Natural-scale lower triangle of the SPD matrix and its Jacobian with respect to the

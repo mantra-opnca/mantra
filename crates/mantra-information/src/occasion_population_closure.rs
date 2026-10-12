@@ -235,14 +235,14 @@ pub fn occasion_model_at_theta(
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
+        .with_free_omega_factor(omega_free.lower())?;
     if m_pi > 0 {
         let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..p + s + m + m_pi])?;
-        candidate = candidate.with_pi(pi.matrix())?;
+        candidate = candidate.with_pi_factor(pi.lower())?;
     }
     if m_rho > 0 {
         let rho = SpdPoint::from_coordinates(u, &theta[p + s + m + m_pi..])?;
-        candidate = candidate.with_rho(rho.matrix())?;
+        candidate = candidate.with_rho_factor(rho.lower())?;
     }
     Ok(candidate)
 }

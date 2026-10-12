@@ -436,6 +436,7 @@ pub(crate) fn validate_fit_structure(
         .zip(&base.random_effects)
     {
         actual.covariance = expected.covariance.clone();
+        actual.covariance_cholesky = expected.covariance_cholesky.clone();
     }
     // Issue #175: `population_mixture`'s `MixtureWeights::Fit.initial` is a fitted quantity
     // exactly like `parameters[].value`/`random_effects[].covariance` above — a fit is expected

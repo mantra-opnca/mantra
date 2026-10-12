@@ -8511,11 +8511,19 @@ pub fn bind_mixture_class(
         .iter()
         .find(|block| block.level.is_subject())
         .map(|block| &block.id);
-    let class_model =
-        match subject_block_id.and_then(|id| class.random_effect_covariance_overrides.get(id)) {
-            Some(override_matrix) => model.with_omega(override_matrix)?,
-            None => model.clone(),
-        };
+    // A class that overrides Omega by its factor binds that factor (issue #278); its product is
+    // already written out beside it.
+    let class_model = match subject_block_id {
+        Some(id) => match (
+            class.random_effect_covariance_cholesky_overrides.get(id),
+            class.random_effect_covariance_overrides.get(id),
+        ) {
+            (Some(override_lower), _) => model.with_omega_factor(override_lower)?,
+            (None, Some(override_matrix)) => model.with_omega(override_matrix)?,
+            (None, None) => model.clone(),
+        },
+        None => model.clone(),
+    };
     class_model.with_mixture_class(&class.id)
 }
 

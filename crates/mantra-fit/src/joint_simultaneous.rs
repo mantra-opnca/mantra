@@ -2058,6 +2058,10 @@ pub fn fit_joint_simultaneous_experimental(
             .collect();
         let candidate_coords = theta_order_to_coordinates(&coordinates, &candidate_theta);
         let trial = apply_coordinates(&model, &candidate_coords).and_then(|candidate_model| {
+            crate::chart::require_covariance_pivots_above_floor(
+                &candidate_model,
+                config.fit.covariance_pivot_floor()?,
+            )?;
             let evaluation = evaluate(
                 &candidate_model,
                 population,

@@ -191,11 +191,13 @@ fn fit_trust_region_group_chain_experimental_in_region(
         policy,
         logdet_step: config.logdet_step,
     };
+    crate::chart::reset_pivot_floor_refusals();
     let mut problem = IdentityMetricProblem::start(
         &structure,
         initial.clone(),
         group_chain_theta_coordinates(initial)?,
         GroupChainModeCache::new(),
+        config.fit.covariance_pivot_floor()?,
     )?;
     let converged = run_trust_region(&mut problem, &config.fit)?;
     let (model, current_closure, trace) = (problem.model, problem.closure, problem.trace);
@@ -215,6 +217,9 @@ point",
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+        config.fit.covariance_pivot_floor()?,
+    ));
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &mantra_information::group_chain_block_curvatures(

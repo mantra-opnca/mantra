@@ -47,7 +47,25 @@ pub struct FitConfig {
     /// Must be finite and not negative; `0` reports only a Hessian that is not positive definite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_flag_below: Option<f64>,
+    /// How far a fit follows a prior covariance toward singular (issue #278): a trial point is
+    /// refused, like any candidate that cannot be scored, when a Cholesky pivot of Omega, Pi, Rho
+    /// or a group tier's covariance is at or below this fraction of the variance it is the pivot
+    /// of (the share of an effect's variance that the effects before it leave unexplained).
+    /// An analysis request: it bounds the search, and a fit that meets it says so in its trace
+    /// and boundary diagnostics. `None` is [`crate::COVARIANCE_PIVOT_FLOOR`] and serializes to
+    /// nothing; `0` lets the search follow a pivot until it is no longer a positive number. It
+    /// applies to a fitter's trial points only: evaluation, uncertainty draws and exploration at
+    /// a covariance below it are not refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covariance_pivot_floor: Option<f64>,
 }
+
+/// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
+/// `mantra_model::cholesky` no longer calls the covariance, as a matrix, positive definite. It
+/// is where every fitter stopped following a pivot before issue #278, when a point of the
+/// log-Cholesky chart was refused once its product no longer factored; a covariance is now
+/// carried by its factor and that refusal is this declared request.
+pub const COVARIANCE_PIVOT_FLOOR: f64 = mantra_model::CHOLESKY_RELATIVE_PIVOT_FLOOR;
 
 impl Default for FitConfig {
     fn default() -> Self {
@@ -63,11 +81,25 @@ impl Default for FitConfig {
             stopping: StoppingPolicy::default(),
             marginal_approximation: MarginalApproximation::default(),
             conditional_hessian_flag_below: None,
+            covariance_pivot_floor: None,
         }
     }
 }
 
 impl FitConfig {
+    /// The covariance pivot floor this fit asked for, validated.
+    pub(crate) fn covariance_pivot_floor(&self) -> Result<f64> {
+        let value = self
+            .covariance_pivot_floor
+            .unwrap_or(COVARIANCE_PIVOT_FLOOR);
+        if !(0.0..1.0).contains(&value) {
+            return Err(MantraError::Validation(format!(
+                "covariance_pivot_floor must be at least 0 and below 1, got {value}"
+            )));
+        }
+        Ok(value)
+    }
+
     /// The audit threshold this fit asked for, validated.
     pub(crate) fn conditional_hessian_flag_below(&self) -> Result<f64> {
         let value = self

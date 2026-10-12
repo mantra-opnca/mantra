@@ -668,6 +668,10 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             )),
         };
         let model = apply_coordinates(&self.model, &coordinates)?;
+        crate::chart::require_covariance_pivots_above_floor(
+            &model,
+            self.config.fit.covariance_pivot_floor()?,
+        )?;
         let (objective, evaluation) = objective_at(
             &model,
             self.population,
@@ -801,6 +805,9 @@ fn fit_trust_region_occasion_experimental_in_region(
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+        fit.covariance_pivot_floor()?,
+    ));
     let (eta_zero_assemblies, conditional_assemblies) = crate::auto_fixed_metric_assemblies();
     if fit.fixed_effect_metric == FixedEffectMetric::Auto && conditional_assemblies > 0 {
         boundary_diagnostics.push(format!(

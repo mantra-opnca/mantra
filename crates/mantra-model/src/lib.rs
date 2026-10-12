@@ -13,7 +13,7 @@ pub mod mbma;
 #[cfg(test)]
 mod positive_zero;
 mod prior_factors;
-pub use prior_factors::principal_sub_block_factor;
+pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod quadrature;
 pub mod routes;
 mod seeding;
@@ -5814,6 +5814,7 @@ block"
         name: &str,
         select: impl Fn(&RandomEffectBlock) -> bool,
         lower: &[Vec<f64>],
+        covariance: Option<Vec<Vec<f64>>>,
     ) -> Result<Self> {
         if lower.len() != dimension {
             return Err(MantraError::Validation(format!(
@@ -5827,7 +5828,7 @@ block"
             .find(|block| select(block))
             .ok_or_else(|| MantraError::Validation(format!("model has no block for {name}")))?;
         validate_covariance_factor(lower, dimension, block.level.is_subject())?;
-        block.covariance = covariance_from_lower(lower);
+        block.covariance = covariance.unwrap_or_else(|| covariance_from_lower(lower));
         block.covariance_cholesky = Some(lower.iter().map(|row| row.to_vec()).collect());
         Ok(self.carry_held_into(model.compile()?))
     }
@@ -5835,31 +5836,61 @@ block"
     /// [`Self::with_omega`] from the lower Cholesky factor of Omega, which the plan then carries
     /// (see [`Self::omega_lower`]).
     pub fn with_omega_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        self.with_omega_factor_beside(lower, None)
+    }
+
+    /// [`Self::with_omega_factor`] with the matrix that stands beside the factor, which must be
+    /// its product to within the cell tolerance: the product with its held and replicated cells
+    /// written as the numbers they are declared to be.
+    pub(crate) fn with_omega_factor_beside(
+        &self,
+        lower: &[Vec<f64>],
+        covariance: Option<Vec<Vec<f64>>>,
+    ) -> Result<Self> {
         self.with_block_factor(
             self.eta_dimension(),
             "omega",
             |block| block.level.is_subject(),
             lower,
+            covariance,
         )
     }
 
     /// [`Self::with_pi`] from the lower Cholesky factor of Pi.
     pub fn with_pi_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        self.with_pi_factor_beside(lower, None)
+    }
+
+    pub(crate) fn with_pi_factor_beside(
+        &self,
+        lower: &[Vec<f64>],
+        covariance: Option<Vec<Vec<f64>>>,
+    ) -> Result<Self> {
         self.with_block_factor(
             self.kappa_dimension(),
             "pi",
             |block| matches!(block.level, RandomEffectLevel::Occasion(_)),
             lower,
+            covariance,
         )
     }
 
     /// [`Self::with_rho`] from the lower Cholesky factor of Rho.
     pub fn with_rho_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        self.with_rho_factor_beside(lower, None)
+    }
+
+    pub(crate) fn with_rho_factor_beside(
+        &self,
+        lower: &[Vec<f64>],
+        covariance: Option<Vec<Vec<f64>>>,
+    ) -> Result<Self> {
         self.with_block_factor(
             self.period_dimension(),
             "rho",
             |block| matches!(block.level, RandomEffectLevel::Period(_)),
             lower,
+            covariance,
         )
     }
 
@@ -5878,6 +5909,7 @@ block"
             "sigma_group",
             |block| block.level.is_group(),
             lower,
+            None,
         )
     }
 
@@ -5899,6 +5931,7 @@ block"
             "sigma_group",
             |block| matches!(&block.level, RandomEffectLevel::Group { covariate: c, .. } if *c == covariate),
             lower,
+            None,
         )
     }
 
@@ -22789,10 +22822,35 @@ pub fn validate_covariance_factor(
     Ok(())
 }
 
+/// Whether `declared` is the product of `lower` to within the tolerance of
+/// [`covariance_cells_agree`]; the first cell where it is not.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn covariance_disagrees_with_factor(
+    declared: &[Vec<f64>],
+    lower: &[Vec<f64>],
+) -> Option<(usize, usize, f64)> {
+    let dimension = lower.len();
+    if declared.len() != dimension || declared.iter().any(|row| row.len() != dimension) {
+        return Some((0, 0, f64::NAN));
+    }
+    let product = covariance_from_lower(lower);
+    for i in 0..dimension {
+        for j in 0..dimension {
+            if !covariance_cells_agree(declared[i][j], product[i][j], product[i][i], product[j][j])
+            {
+                return Some((i, j, product[i][j]));
+            }
+        }
+    }
+    None
+}
+
 /// A declared covariance and the factor declared beside it (issue #278): the factor is checked
-/// as a factor, the covariance is its product, and a covariance that was also given must be that
-/// product to within the tolerance of [`covariance_cells_agree`], or the declaration is refused
-/// rather than one of the two preferred silently.
+/// as a factor, and a covariance that was also given must be its product to within the tolerance
+/// of [`covariance_cells_agree`], or the declaration is refused rather than one of the two
+/// preferred silently. The covariance returned is the one given, as given (a held variance or a
+/// `same` replica is then the declared number to the bit, where the product of its factor is that
+/// number to rounding), and the product where none was.
 fn covariance_of_declared_factor(
     declared: &[Vec<f64>],
     lower: &[Vec<f64>],
@@ -22801,28 +22859,22 @@ fn covariance_of_declared_factor(
     what: &str,
 ) -> Result<Vec<Vec<f64>>> {
     validate_covariance_factor(lower, dimension, allow_zero_variance)?;
-    let product = covariance_from_lower(lower);
     if declared.is_empty() {
-        return Ok(product);
+        return Ok(covariance_from_lower(lower));
     }
     if declared.len() != dimension || declared.iter().any(|row| row.len() != dimension) {
         return Err(MantraError::Validation(format!(
             "covariance must be a {dimension}x{dimension} matrix"
         )));
     }
-    for i in 0..dimension {
-        for j in 0..dimension {
-            if !covariance_cells_agree(declared[i][j], product[i][j], product[i][i], product[j][j])
-            {
-                return Err(MantraError::Validation(format!(
-                    "{what} declares a covariance and a covariance_cholesky that disagree at \
-                     ({i}, {j}): {:e} against {:e} from the factor",
-                    declared[i][j], product[i][j]
-                )));
-            }
-        }
+    if let Some((i, j, from_factor)) = covariance_disagrees_with_factor(declared, lower) {
+        return Err(MantraError::Validation(format!(
+            "{what} declares a covariance and a covariance_cholesky that disagree at ({i}, {j}): \
+             {:e} against {from_factor:e} from the factor",
+            declared[i][j]
+        )));
     }
-    Ok(product)
+    Ok(declared.to_vec())
 }
 
 /// The lower Cholesky factor of a covariance whose zero-variance effects (issue #199: a row and
@@ -22859,7 +22911,7 @@ fn validate_block_covariance(block: &RandomEffectBlock, allow_zero_variance: boo
         return validate_covariance(&block.covariance, dimension, allow_zero_variance);
     };
     validate_covariance_factor(lower, dimension, allow_zero_variance)?;
-    if block.covariance != covariance_from_lower(lower) {
+    if covariance_disagrees_with_factor(&block.covariance, lower).is_some() {
         return Err(MantraError::Validation(format!(
             "random-effect block {} declares a covariance_cholesky whose product is not its \
              covariance; compile the model through `ScientificModel::compile`, or set the factor \
@@ -25118,10 +25170,15 @@ mod tests {
             .compile()
             .expect_err("the two declarations disagree");
         assert!(error.to_string().contains("disagree"), "{error}");
-        // One that agrees to rounding is accepted, and the product is what the plan holds.
+        // One that agrees to rounding is accepted as given (a held variance is the declared
+        // number, where the product of its factor is that number to rounding), and the plan
+        // still carries the declared factor.
         let mut rounding = plan.model.clone();
         rounding.random_effects[0].covariance[0][0] *= 1.0 + 4.0 * f64::EPSILON;
-        assert_eq!(rounding.compile().unwrap().omega, plan.omega);
+        let compiled = rounding.compile().unwrap();
+        assert_eq!(compiled.omega, rounding.random_effects[0].covariance);
+        assert_ne!(compiled.omega, plan.omega);
+        assert_eq!(compiled.omega_lower().unwrap(), lower.as_slice());
     }
 
     /// A declared factor is checked as a factor. This is where a point of the log-Cholesky chart
@@ -25230,7 +25287,19 @@ mod tests {
             principal_sub_block_factor(&decoupled, &[0, 2]).unwrap(),
             vec![vec![0.3, 0.0], vec![0.1, 0.5]]
         );
-        assert!(principal_sub_block_factor(&lower, &[2, 1]).is_err());
+        // Positions out of order name the permuted sub-block, whose factor is not a sub-block
+        // of the factor: here `[[c, .], [., a]]` for the block `[[a, .], [., c]]` above.
+        let swapped = principal_sub_block_factor(&decoupled, &[2, 0]).unwrap();
+        let swapped_product = covariance_from_lower(&swapped);
+        let whole = covariance_from_lower(&decoupled);
+        for (a, &i) in [2usize, 0].iter().enumerate() {
+            for (b, &j) in [2usize, 0].iter().enumerate() {
+                assert!((swapped_product[a][b] - whole[i][j]).abs() < 1e-15);
+            }
+        }
+        assert!(swapped[0][0] > 0.0 && swapped[1][1] > 0.0 && swapped[0][1] == 0.0);
+        assert!(principal_sub_block_factor(&lower, &[1, 1]).is_err());
+        assert!(principal_sub_block_factor(&lower, &[3]).is_err());
     }
 
     /// The occasion-level tier takes a factor the same way, through the combined model that

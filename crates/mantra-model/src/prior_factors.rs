@@ -50,29 +50,41 @@ fn shared(
     cell.get_or_init(factor).as_ref().map_err(Clone::clone)
 }
 
-/// The Cholesky factor of the principal sub-block of `L L^T` on `positions` (ascending), from
-/// `L` itself.
+/// The smallest pivot of a lower Cholesky factor as a fraction of the variance it is the pivot
+/// of, `min_i L_ii^2 / sum_k L_ik^2`; one for an empty factor. Read from the factor, so exact
+/// however small, where [`crate::min_relative_pivot`] on the product stops at rounding.
+pub fn min_pivot_fraction_of_factor(lower: &[Vec<f64>]) -> f64 {
+    lower
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i] * row[i] / row.iter().map(|value| value * value).sum::<f64>())
+        .fold(1.0, f64::min)
+}
+
+/// The Cholesky factor of the principal sub-block of `L L^T` on `positions`, in the order given,
+/// from `L` itself.
 ///
-/// Where the rows of `L` at `positions` have no entry outside those columns (a leading block, or
-/// one decoupled from the rest) the factor is that sub-block of `L`, with no arithmetic. Otherwise
-/// the sub-block is `A A^T` for `A` the rows of `L` at `positions`, and its factor is the
-/// triangular factor of an orthogonal decomposition of `A`: a Householder QR of `A^T`, signs
-/// chosen for a positive diagonal. Neither forms the sub-block and factors it, which would square
-/// the conditioning the factor was carried to avoid.
+/// Where `positions` ascend and the rows of `L` there have no entry outside those columns (a
+/// leading block, or one decoupled from the rest) the factor is that sub-block of `L`, with no
+/// arithmetic. Otherwise the sub-block is `A A^T` for `A` the rows of `L` at `positions`, and its
+/// factor is the triangular factor of an orthogonal decomposition of `A`: a Householder QR of
+/// `A^T`, signs chosen for a positive diagonal. Neither forms the sub-block and factors it, which
+/// would square the conditioning the factor was carried to avoid.
 #[allow(clippy::needless_range_loop)]
 pub fn principal_sub_block_factor(lower: &[Vec<f64>], positions: &[usize]) -> Result<Factor> {
     let n = lower.len();
     let m = positions.len();
-    if positions.windows(2).any(|pair| pair[0] >= pair[1]) || positions.iter().any(|&p| p >= n) {
+    let inside: BTreeSet<usize> = positions.iter().copied().collect();
+    if inside.len() != m || positions.iter().any(|&p| p >= n) {
         return Err(MantraError::Validation(
-            "principal sub-block positions must be ascending indices of the factor".into(),
+            "principal sub-block positions must be distinct indices of the factor".into(),
         ));
     }
-    let inside: BTreeSet<usize> = positions.iter().copied().collect();
+    let ascending = positions.windows(2).all(|pair| pair[0] < pair[1]);
     let decoupled = positions
         .iter()
         .all(|&i| (0..n).all(|k| inside.contains(&k) || lower[i][k] == 0.0));
-    if decoupled {
+    if ascending && decoupled {
         return Ok(positions
             .iter()
             .map(|&i| positions.iter().map(|&j| lower[i][j]).collect())
@@ -104,7 +116,8 @@ impl ExecutableModelPlan {
     }
 
     /// The factor the block selected by `select` declares, if the matrix this body holds for it
-    /// is that factor's product.
+    /// is that factor's product (to within the tolerance two covariance cells agree in: a held
+    /// variance or a `same` replica is the declared number, not the product's rounding of it).
     fn declared_factor(
         &self,
         select: impl Fn(&RandomEffectBlock) -> bool,
@@ -117,7 +130,9 @@ impl ExecutableModelPlan {
             .find(|block| select(block))?
             .covariance_cholesky
             .as_ref()?;
-        (covariance_from_lower(lower) == matrix).then_some(lower)
+        crate::covariance_disagrees_with_factor(matrix, lower)
+            .is_none()
+            .then_some(lower)
     }
 
     fn declared_omega(&self) -> Option<&Factor> {
@@ -156,6 +171,115 @@ impl ExecutableModelPlan {
                     .collect::<Vec<Vec<f64>>>(),
             ),
         }
+    }
+
+    /// The factor of a whole covariance from the factor `free_lower` of its free sub-block (the
+    /// point a log-Cholesky chart move arrives at): the free rows scattered to `free`, each `same`
+    /// replica the factor of its source's sub-block (from the rows of `free_lower`, never from
+    /// that sub-block formed and factored), and each held group the factor this plan carries for
+    /// it. A held-zero group keeps its zero rows. Every one of those groups has zero covariance
+    /// with the rest, which is what makes the whole factor their factors side by side.
+    fn whole_factor_from_free(
+        dimension: usize,
+        free: &[usize],
+        free_lower: &[Vec<f64>],
+        replicas: &[crate::CompiledCovarianceReplica],
+        held: &[crate::held::CompiledHeldGroup],
+        held_factor: impl Fn(&[usize]) -> Result<Factor>,
+    ) -> Result<Factor> {
+        if free_lower.len() != free.len() || free_lower.iter().any(|row| row.len() != free.len()) {
+            return Err(MantraError::Validation(format!(
+                "a free covariance factor of dimension {} where {} was expected",
+                free_lower.len(),
+                free.len()
+            )));
+        }
+        let mut lower = vec![vec![0.0; dimension]; dimension];
+        let scatter = |lower: &mut Factor, indices: &[usize], block: &Factor| {
+            for (a, &i) in indices.iter().enumerate() {
+                for (b, &j) in indices.iter().enumerate() {
+                    if j <= i {
+                        lower[i][j] = block[a][b];
+                    }
+                }
+            }
+        };
+        scatter(&mut lower, free, &free_lower.to_vec());
+        for replica in replicas {
+            // The replica's cells, in ascending replica order, are its source's cells in the
+            // order that sorts the replica indices.
+            let mut order: Vec<usize> = (0..replica.replica_indices.len()).collect();
+            order.sort_by_key(|&k| replica.replica_indices[k]);
+            let source_positions = order
+                .iter()
+                .map(|&k| {
+                    free.iter()
+                        .position(|&index| index == replica.source_indices[k])
+                        .ok_or_else(|| {
+                            MantraError::Validation(
+                                "a covariance replica's source is not a free effect".into(),
+                            )
+                        })
+                })
+                .collect::<Result<Vec<usize>>>()?;
+            let block = principal_sub_block_factor(free_lower, &source_positions)?;
+            let indices: Vec<usize> = order.iter().map(|&k| replica.replica_indices[k]).collect();
+            scatter(&mut lower, &indices, &block);
+        }
+        for group in held.iter().filter(|group| !group.zero) {
+            let mut indices = group.indices.clone();
+            indices.sort_unstable();
+            let block = held_factor(&indices)?;
+            scatter(&mut lower, &indices, &block);
+        }
+        Ok(lower)
+    }
+
+    /// Omega from the lower Cholesky factor of its free sub-block
+    /// ([`Self::free_omega_matrix`], [`Self::free_omega_lower`]): the plan a move on Omega's
+    /// log-Cholesky chart arrives at, with the factor carried (issue #278). The matrix analogue
+    /// is `with_omega(&expand_omega_like(free))`, which has the plan factor the product again.
+    pub fn with_free_omega_factor(&self, free_lower: &[Vec<f64>]) -> Result<Self> {
+        let lower = Self::whole_factor_from_free(
+            self.eta_dimension(),
+            &self.omega_free_indices(),
+            free_lower,
+            &self.omega_replicas,
+            &self.omega_held,
+            |indices| self.omega_sub_block_lower(indices),
+        )?;
+        // The matrix is the one the chart has always written: the free block's product, with
+        // each replica a copy of its source and each held cell the declared number.
+        let covariance = self.expand_omega_like(&covariance_from_lower(free_lower));
+        self.with_omega_factor_beside(&lower, Some(covariance))
+    }
+
+    /// Pi from the lower Cholesky factor of its free sub-block ([`Self::free_pi_matrix`]).
+    pub fn with_free_pi_factor(&self, free_lower: &[Vec<f64>]) -> Result<Self> {
+        let lower = Self::whole_factor_from_free(
+            self.kappa_dimension(),
+            &self.pi_free_indices(),
+            free_lower,
+            &[],
+            &self.pi_held,
+            |indices| self.pi_sub_block_lower(indices),
+        )?;
+        let covariance = self.expand_pi_like(&covariance_from_lower(free_lower));
+        self.with_pi_factor_beside(&lower, Some(covariance))
+    }
+
+    /// Rho from the lower Cholesky factor of its free sub-block ([`Self::free_rho_matrix`]).
+    pub fn with_free_rho_factor(&self, free_lower: &[Vec<f64>]) -> Result<Self> {
+        let lower = Self::whole_factor_from_free(
+            self.period_dimension(),
+            &self.rho_free_indices(),
+            free_lower,
+            &[],
+            &self.rho_held,
+            |indices| self.rho_sub_block_lower(indices),
+        )?;
+        let covariance = self.expand_rho_like(&covariance_from_lower(free_lower));
+        self.with_rho_factor_beside(&lower, Some(covariance))
     }
 
     /// The lower Cholesky factor of `omega`: the one Omega was declared by where it was, and

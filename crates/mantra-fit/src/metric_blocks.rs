@@ -14,6 +14,7 @@ use mantra_information::{
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     MonteCarloMetricBlocks,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_model::MarginalApproximation;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -201,6 +202,7 @@ pub(crate) fn clear_closure_cache() {
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
     MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
+    crate::chart::reset_pivot_floor_refusals();
 }
 
 pub(crate) fn record_auto_fixed_metric_assembly(switched: bool) {
@@ -448,7 +450,7 @@ pub(crate) fn random_effect_information_diagonal(
 }
 
 /// Omega analog of [`empirical_score_residual_metric`]: perturbs each free Omega log-Cholesky
-/// coordinate (via [`omega_chart_point`]/[`omega_from_free_coordinates`]/`with_omega`, the same
+/// coordinate (via [`omega_chart_point`]/`CovarianceChart::with_free_omega_coordinates`, the same
 /// chart every other Omega consumer in this crate goes through) and sums the outer product of each
 /// subject's own central-difference Laplace-NLL score.
 pub(crate) fn empirical_score_omega_metric(
@@ -467,8 +469,8 @@ pub(crate) fn empirical_score_omega_metric(
         let mut minus = coordinates.clone();
         plus[b] += step;
         minus[b] -= step;
-        let model_plus = model.with_omega(&omega_from_free_coordinates(model, &plus)?)?;
-        let model_minus = model.with_omega(&omega_from_free_coordinates(model, &minus)?)?;
+        let model_plus = model.with_free_omega_coordinates(&plus)?;
+        let model_minus = model.with_free_omega_coordinates(&minus)?;
         let nll_plus = evaluate_population_with_approximation(
             &model_plus,
             population,

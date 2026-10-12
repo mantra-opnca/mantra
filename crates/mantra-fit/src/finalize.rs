@@ -488,6 +488,9 @@ pub(crate) fn finalize_result(
 
     let mut boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
         .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
+    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+        config.covariance_pivot_floor()?,
+    ));
     let closure_unconverged = closure_unconverged_subjects();
     if !closure_unconverged.is_empty() {
         boundary_diagnostics.push(format!(

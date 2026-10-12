@@ -101,18 +101,18 @@ pub fn group_occasion_model_at_theta(
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
+        .with_free_omega_factor(omega_free.lower())?;
     if m_pi > 0 {
         let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..p + s + m + m_pi])?;
-        candidate = candidate.with_pi(pi.matrix())?;
+        candidate = candidate.with_pi_factor(pi.lower())?;
     }
     if m_rho > 0 {
         let rho =
             SpdPoint::from_coordinates(u, &theta[p + s + m + m_pi..p + s + m + m_pi + m_rho])?;
-        candidate = candidate.with_rho(rho.matrix())?;
+        candidate = candidate.with_rho_factor(rho.lower())?;
     }
     let sigma_group = SpdPoint::from_coordinates(t, &theta[p + s + m + m_pi + m_rho..])?;
-    candidate = candidate.with_sigma_group(sigma_group.matrix())?;
+    candidate = candidate.with_sigma_group_factor(sigma_group.lower())?;
     Ok(candidate)
 }
 

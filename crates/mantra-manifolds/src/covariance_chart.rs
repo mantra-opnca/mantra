@@ -28,6 +28,21 @@ pub trait CovarianceChart {
     fn free_rho_chart_point(&self) -> Result<SpdPoint>;
     /// Group tier `tier`'s `Sigma_group`.
     fn sigma_group_chart_point(&self, tier: usize) -> Result<SpdPoint>;
+
+    /// The plan at log-Cholesky `coordinates` of Omega's free sub-block: the inverse of
+    /// `free_omega_chart_point().coordinates()`. The factor the coordinates name is handed to the
+    /// plan (`ExecutableModelPlan::with_free_omega_factor`), never recovered from its product.
+    fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
+    /// The same for Pi's free sub-block.
+    fn with_free_pi_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
+    /// The same for Rho's free sub-block.
+    fn with_free_rho_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
+    /// The same for group tier `tier`'s `Sigma_group`.
+    fn with_sigma_group_coordinates(
+        &self,
+        tier: usize,
+        coordinates: &[f64],
+    ) -> Result<ExecutableModelPlan>;
 }
 
 impl CovarianceChart for ExecutableModelPlan {
@@ -68,5 +83,35 @@ impl CovarianceChart for ExecutableModelPlan {
     fn sigma_group_chart_point(&self, tier: usize) -> Result<SpdPoint> {
         let lower = self.sigma_group_lower(tier)?.to_vec();
         SpdPoint::from_matrix_and_lower(self.group_chain[tier].sigma_group.clone(), lower)
+    }
+
+    fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let point = SpdPoint::from_coordinates(self.omega_free_dimension(), coordinates)?;
+        self.with_free_omega_factor(point.lower())
+    }
+
+    fn with_free_pi_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let point = SpdPoint::from_coordinates(self.pi_free_dimension(), coordinates)?;
+        self.with_free_pi_factor(point.lower())
+    }
+
+    fn with_free_rho_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let point = SpdPoint::from_coordinates(self.rho_free_dimension(), coordinates)?;
+        self.with_free_rho_factor(point.lower())
+    }
+
+    fn with_sigma_group_coordinates(
+        &self,
+        tier: usize,
+        coordinates: &[f64],
+    ) -> Result<ExecutableModelPlan> {
+        let dimension = self
+            .group_chain
+            .get(tier)
+            .ok_or_else(|| MantraError::Validation(format!("the plan has no group tier {tier}")))?
+            .group_effect_ids
+            .len();
+        let point = SpdPoint::from_coordinates(dimension, coordinates)?;
+        self.with_sigma_group_tier_factor(tier, point.lower())
     }
 }

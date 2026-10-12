@@ -187,8 +187,9 @@ fn agq_request(
     Ok(approximation)
 }
 
-// The threshold of the conditional-Hessian audit every fit command reports (issue #271): an
-// analysis request, so a `FitConfig` choice. A plain comment for the same reason as below.
+// The threshold of the conditional-Hessian audit every fit command reports (issue #271), and the
+// floor below which a fit does not follow a covariance pivot (issue #278): analysis requests, so
+// `FitConfig` choices. A plain comment for the same reason as below.
 #[derive(clap::Args, Debug, Clone, Default)]
 struct ConditionalHessianAuditArgs {
     /// Report a Laplace block (a subject, or a group for the group fitters) as nearly singular
@@ -198,6 +199,13 @@ struct ConditionalHessianAuditArgs {
     /// It changes what is reported, never the fit. A large value lists every block.
     #[arg(long, value_name = "EIGENVALUE")]
     conditional_hessian_flag_below: Option<f64>,
+    /// How far the fit follows a random-effect covariance toward singular: a trial point is
+    /// refused when a Cholesky pivot of Omega, Pi, Rho or a group covariance is at or below this
+    /// fraction of its variance (default 1e-14, where the covariance stops being positive
+    /// definite as a matrix; 0 follows a pivot until it is no longer a positive number). A fit
+    /// that meets it says so in its trace and boundary diagnostics.
+    #[arg(long, value_name = "FRACTION")]
+    covariance_pivot_floor: Option<f64>,
 }
 
 // The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
@@ -3654,6 +3662,7 @@ fn run(cli: Cli) -> Result<()> {
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
                 stopping: stopping.policy()?,
                 conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                covariance_pivot_floor: audit.covariance_pivot_floor,
                 marginal_approximation: marginal.approximation()?,
                 ..fit::FitConfig::default()
             };
@@ -3931,6 +3940,7 @@ fn run(cli: Cli) -> Result<()> {
                     max_iterations,
                     stopping: stopping.policy()?,
                     conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                    covariance_pivot_floor: audit.covariance_pivot_floor,
                     ..fit::FitConfig::default()
                 },
                 inner,
@@ -4106,6 +4116,7 @@ fn run(cli: Cli) -> Result<()> {
                         max_iterations,
                         stopping: stopping.policy()?,
                         conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                        covariance_pivot_floor: audit.covariance_pivot_floor,
                         ..fit::FitConfig::default()
                     },
                     logdet_step: logdet_finite_difference_step,
@@ -4240,6 +4251,7 @@ fn run(cli: Cli) -> Result<()> {
                     max_iterations,
                     stopping: stopping.policy()?,
                     conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                    covariance_pivot_floor: audit.covariance_pivot_floor,
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,
@@ -4404,6 +4416,7 @@ fn run(cli: Cli) -> Result<()> {
                     max_iterations,
                     stopping: stopping.policy()?,
                     conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                    covariance_pivot_floor: audit.covariance_pivot_floor,
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,

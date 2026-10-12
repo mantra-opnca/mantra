@@ -85,9 +85,9 @@ pub fn group_model_at_theta(
     let candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
+        .with_free_omega_factor(omega_free.lower())?;
     let sigma_group = SpdPoint::from_coordinates(t, &theta[p + s + m..])?;
-    candidate.with_sigma_group(sigma_group.matrix())
+    candidate.with_sigma_group_factor(sigma_group.lower())
 }
 
 /// One group's own closure: its joint conditional mode, Laplace NLL, and the exact

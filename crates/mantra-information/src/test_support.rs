@@ -11,15 +11,13 @@ pub(crate) fn model_at_joint_coordinates(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = model.eta_dimension();
-    let omega = mantra_manifolds::SpdPoint::from_coordinates(q, &theta[p + r..])
-        .unwrap()
-        .into_matrix();
+    let omega = mantra_manifolds::SpdPoint::from_coordinates(q, &theta[p + r..]).unwrap();
     model
         .with_fixed_log_coordinates(&theta[..p])
         .unwrap()
         .with_residual_log_coordinates(&theta[p..p + r])
         .unwrap()
-        .with_omega(&omega)
+        .with_omega_factor(omega.lower())
         .unwrap()
 }
 

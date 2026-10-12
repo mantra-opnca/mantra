@@ -406,6 +406,8 @@ pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     /// built from the change of the log-determinant gradient over accepted steps.
     logdet_curvature: Vec<Vec<f64>>,
     identity: Vec<Vec<f64>>,
+    /// The fit's covariance pivot floor (`FitConfig::covariance_pivot_floor`).
+    covariance_pivot_floor: f64,
     pub(crate) trace: Vec<FitIteration>,
 }
 
@@ -415,6 +417,7 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
         model: ExecutableModelPlan,
         point: Vec<f64>,
         mut cache: S::Cache,
+        covariance_pivot_floor: f64,
     ) -> Result<Self> {
         let closure = structure.evaluate(&model, &cache)?;
         S::record_modes(&closure, &mut cache);
@@ -432,6 +435,7 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
             derivatives,
             logdet_curvature: vec![vec![0.0; d]; d],
             identity,
+            covariance_pivot_floor,
             trace: Vec::new(),
         })
     }
@@ -464,6 +468,7 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
 
     fn evaluate(&mut self, candidate_point: Vec<f64>) -> Result<Self::Candidate> {
         let model = self.structure.model_at(&self.model, &candidate_point)?;
+        crate::chart::require_covariance_pivots_above_floor(&model, self.covariance_pivot_floor)?;
         let closure = self.structure.evaluate(&model, &self.cache)?;
         Ok((model, candidate_point, closure))
     }

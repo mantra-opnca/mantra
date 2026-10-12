@@ -185,3 +185,83 @@ fn population_mixture_recovery_weights_rbfgs_with_eta_predictor() {
         "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
     );
 }
+
+/// Issue #278: the fit above is one that follows a variance toward zero. A covariance is carried
+/// by its factor, so nothing in the chart stops the search (before, a point was refused once its
+/// product `L L^T` no longer factored, which was an accident of the representation): what stops
+/// it is the fit's declared `covariance_pivot_floor`, and a fit that meets it says so. With the
+/// floor at zero the same search follows the pivot far below it.
+#[test]
+fn a_fit_that_follows_a_variance_to_zero_stops_at_its_declared_floor_and_says_so() {
+    let midpoint = 0.5 * (CL_SLOW + CL_FAST);
+    let initial = two_class_mixture_model(
+        midpoint - 0.05,
+        midpoint + 0.05,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
+    let population = support::balanced_truth_population();
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    let fit_with_floor = |covariance_pivot_floor: Option<f64>| {
+        let config = FitConfig {
+            max_iterations: 60,
+            covariance_pivot_floor,
+            ..FitConfig::default()
+        };
+        fit_with_optimizer(
+            OptimizerKind::Rbfgs,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .expect("the fit runs")
+    };
+    let pivot_fraction = |result: &mantra_fit::FitResult| {
+        let lower = result.model.random_effects[0]
+            .covariance_cholesky
+            .as_ref()
+            .expect("a fitted covariance is written with its factor");
+        mantra_model::min_pivot_fraction_of_factor(lower)
+    };
+    let says_so = |result: &mantra_fit::FitResult| {
+        result
+            .boundary_diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.contains("covariance pivot floor"))
+    };
+    let default = fit_with_floor(None);
+    assert!(pivot_fraction(&default) > mantra_fit::COVARIANCE_PIVOT_FLOOR);
+    assert!(
+        says_so(&default),
+        "the fit met its floor: diagnostics {:?}",
+        default.boundary_diagnostics
+    );
+
+    let unbounded = fit_with_floor(Some(0.0));
+    assert!(
+        pivot_fraction(&unbounded) < 1e-6 * mantra_fit::COVARIANCE_PIVOT_FLOOR,
+        "with no floor the search follows the pivot: fraction {:e}",
+        pivot_fraction(&unbounded)
+    );
+    assert!(!says_so(&unbounded));
+
+    let config = FitConfig {
+        covariance_pivot_floor: Some(1.0),
+        ..FitConfig::default()
+    };
+    assert!(
+        fit_with_optimizer(
+            OptimizerKind::Rbfgs,
+            &initial,
+            &population,
+            &policy,
+            &config
+        )
+        .is_err(),
+        "a floor of one refuses every covariance and is not a request"
+    );
+}

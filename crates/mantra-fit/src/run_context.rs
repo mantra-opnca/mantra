@@ -192,6 +192,10 @@ impl<'a> FitRunContext<'a> {
         target_theta: Option<&[f64]>,
     ) -> Result<Trial> {
         let model = apply_coordinates(&self.model, coordinates)?;
+        crate::chart::require_covariance_pivots_above_floor(
+            &model,
+            self.config.covariance_pivot_floor()?,
+        )?;
         mantra_engine::eval_counts::bump_trial();
         // Issue #252: a multi-node approximation evaluates the adaptive grid (a mixture class by
         // class, from its own warm start); the default is the historical path, mixture cache

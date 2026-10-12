@@ -467,12 +467,8 @@ impl<'a> PopulationMetricField<'a> {
         let with_fixed = self.model.with_free_fixed_coordinates(&coordinates[..p])?;
         let with_residual =
             with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
-        let omega_free = SpdPoint::from_coordinates(
-            self.model.omega_free_dimension(),
-            &coordinates[p + r..p + r + o],
-        )?;
         let with_omega =
-            with_residual.with_omega(&self.model.expand_omega_like(omega_free.matrix()))?;
+            with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + o])?;
         if w == 0 {
             Ok(with_omega)
         } else {

@@ -39,24 +39,14 @@ impl Block {
 
 /// Builds the log-Cholesky chart `SpdPoint` for `model`'s subject-level Omega block, restricted to
 /// its free (non-replica) sub-matrix (issues #98/#186). Every consumer that reads/writes Omega
-/// through the log-Cholesky chart must go through this (or [`omega_from_free_coordinates`]) rather
+/// through the log-Cholesky chart must go through this (or
+/// `CovarianceChart::with_free_omega_coordinates`, which hands the plan the factor) rather
 /// than calling `SpdPoint::new(model.omega...)`/`SpdPoint::from_coordinates(model.eta_dimension()...)`
 /// directly, or a "same"-tied coordinate silently stays free. A no-op on every model without
 /// `same` declarations: `model.free_omega_matrix()` equals `model.omega` exactly when
 /// `omega_replicas` is empty.
 pub(crate) fn omega_chart_point(model: &ExecutableModelPlan) -> Result<SpdPoint> {
     model.free_omega_chart_point()
-}
-
-/// Inverse of [`omega_chart_point`]'s coordinates: retracts `coordinates` (length
-/// `model.omega_coordinate_dimension()`) back to the full `eta_dimension()`-square natural Omega
-/// matrix, expanding replica sub-blocks via `expand_omega_like` (issues #98/#186).
-pub(crate) fn omega_from_free_coordinates(
-    model: &ExecutableModelPlan,
-    coordinates: &[f64],
-) -> Result<Vec<Vec<f64>>> {
-    let free = SpdPoint::from_coordinates(model.omega_free_dimension(), coordinates)?;
-    Ok(model.expand_omega_like(free.matrix()))
 }
 
 /// The occasion-level (Pi) analogue of [`omega_chart_point`] (issue #199): the log-Cholesky chart
@@ -72,18 +62,6 @@ pub(crate) fn pi_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPo
     Ok(Some(model.free_pi_chart_point()?))
 }
 
-/// Inverse of [`pi_chart_point`]'s coordinates: retracts `coordinates` (length
-/// `model.pi_coordinate_dimension()`) back to the full `kappa_dimension()`-square natural Pi
-/// matrix, expanding a held Pi group's cell verbatim from the model's own declared value via
-/// `expand_pi_like` (issue #199) — the occasion-level analogue of `omega_from_free_coordinates`.
-pub(crate) fn pi_from_free_coordinates(
-    model: &ExecutableModelPlan,
-    coordinates: &[f64],
-) -> Result<Vec<Vec<f64>>> {
-    let free = SpdPoint::from_coordinates(model.pi_free_dimension(), coordinates)?;
-    Ok(model.expand_pi_like(free.matrix()))
-}
-
 /// The period-level (Rho) analogue of [`pi_chart_point`] (issue #81 Stage 2a phase 5f): held/free
 /// Rho bookkeeping (`rho_held`/`rho_free_dimension`, the analogue of issue #199's `pi_held`/
 /// `pi_free_dimension`) is now real, mirroring `pi_chart_point` exactly. Returns `None` for a
@@ -93,19 +71,6 @@ pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdP
         return Ok(None);
     }
     Ok(Some(model.free_rho_chart_point()?))
-}
-
-/// Inverse of [`rho_chart_point`]'s coordinates: retracts `coordinates` (length
-/// `model.rho_coordinate_dimension()`) back to the full `period_dimension()`-square natural Rho
-/// matrix, expanding a held Rho group's cell verbatim from the model's own declared value via
-/// `expand_rho_like` (issue #81 Stage 2a phase 5f) — the period-level analogue of
-/// `pi_from_free_coordinates`.
-pub(crate) fn rho_from_free_coordinates(
-    model: &ExecutableModelPlan,
-    coordinates: &[f64],
-) -> Result<Vec<Vec<f64>>> {
-    let free = SpdPoint::from_coordinates(model.rho_free_dimension(), coordinates)?;
-    Ok(model.expand_rho_like(free.matrix()))
 }
 
 /// The group-level (Sigma_group) analogue of [`pi_chart_point`] (issue #81 axis 1 phase 4b-ii-E):
@@ -119,17 +84,6 @@ pub(crate) fn sigma_group_chart_point(model: &ExecutableModelPlan) -> Result<Opt
         return Ok(None);
     }
     Ok(Some(model.sigma_group_chart_point(0)?))
-}
-
-/// Inverse of [`sigma_group_chart_point`]'s coordinates: retracts `coordinates` (length
-/// `t * (t + 1) / 2`, `t = model.group_dimension()`) back to the full `t`-square natural
-/// `Sigma_group` matrix.
-pub(crate) fn sigma_group_from_free_coordinates(
-    model: &ExecutableModelPlan,
-    coordinates: &[f64],
-) -> Result<Vec<Vec<f64>>> {
-    let point = SpdPoint::from_coordinates(model.group_dimension(), coordinates)?;
-    Ok(point.into_matrix())
 }
 
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
@@ -200,54 +154,114 @@ pub(crate) fn canonicalize_fixed_coordinates(model: &ExecutableModelPlan, fixed:
     }
 }
 
+/// The phrase a trial refused at the fit's covariance pivot floor carries in its trace detail.
+pub(crate) const PIVOT_FLOOR_REFUSAL: &str = "is at the fit's covariance pivot floor";
+
+/// Refuses a fitter's trial plan whose prior covariance has gone as far toward singular as the
+/// fit follows one ([`FitConfig::covariance_pivot_floor`], issue #278): a Cholesky pivot of the
+/// free block of Omega, Pi or Rho, or of a group tier's covariance, at or below `floor` of the
+/// variance it is the pivot of. Read from the factor the plan carries.
+pub(crate) fn require_covariance_pivots_above_floor(
+    plan: &ExecutableModelPlan,
+    floor: f64,
+) -> Result<()> {
+    // No floor: a pivot is followed until the chart itself refuses it (a pivot, or a variance,
+    // that is no longer a positive number).
+    if floor == 0.0 {
+        return Ok(());
+    }
+    let refuse = |block: &str, lower: &[Vec<f64>]| {
+        let fraction = mantra_model::min_pivot_fraction_of_factor(lower);
+        // A fraction that is not a number is refused too.
+        if fraction.partial_cmp(&floor) == Some(std::cmp::Ordering::Greater) {
+            Ok(())
+        } else {
+            PIVOT_FLOOR_REFUSALS.with(|count| count.set(count.get() + 1));
+            Err(MantraError::Numerical(format!(
+                "{block} {PIVOT_FLOOR_REFUSAL}: its smallest Cholesky pivot is {fraction:e} of its \
+                 variance, not above covariance_pivot_floor = {floor:e}"
+            )))
+        }
+    };
+    if plan.omega_free_dimension() > 0 {
+        refuse("Omega", plan.free_omega_lower()?)?;
+    }
+    if plan.occasion_block.is_some() && plan.pi_free_dimension() > 0 {
+        refuse("Pi", plan.free_pi_lower()?)?;
+    }
+    if plan.period_block.is_some() && plan.rho_free_dimension() > 0 {
+        refuse("Rho", plan.free_rho_lower()?)?;
+    }
+    for tier in 0..plan.group_chain.len() {
+        refuse("Sigma_group", plan.sigma_group_lower(tier)?)?;
+    }
+    Ok(())
+}
+
+thread_local! {
+    /// Trial points the current fit refused at its covariance pivot floor. A line search
+    /// backtracks past a refused trial without a trace entry of its own, so the trace cannot
+    /// count them.
+    static PIVOT_FLOOR_REFUSALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Starts the count of trial points refused at the covariance pivot floor: at the start of a fit.
+pub(crate) fn reset_pivot_floor_refusals() {
+    PIVOT_FLOOR_REFUSALS.with(|count| count.set(0));
+}
+
+/// What a fit says in its boundary diagnostics when trial points met its covariance pivot
+/// floor.
+pub(crate) fn covariance_pivot_floor_diagnostic(floor: f64) -> Option<String> {
+    let refused = PIVOT_FLOOR_REFUSALS.with(std::cell::Cell::get);
+    (refused > 0).then(|| {
+        format!(
+            "{refused} trial points proposed a prior covariance at the fit's covariance pivot \
+             floor and were refused (covariance_pivot_floor = {floor:e}: a Cholesky pivot at or \
+             below that fraction of its variance): a variance, or a combination of random effects, \
+             is going to zero and the search does not follow it further; unless the fit converged, \
+             its estimate is at that bound and not at a stationary point of the objective (issue \
+             #278)"
+        )
+    })
+}
+
 pub(crate) fn apply_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &JointCoordinates,
 ) -> Result<ExecutableModelPlan> {
     let with_fixed = model.with_free_fixed_coordinates(coordinates.fixed())?;
-    let omega_matrix =
-        omega_from_free_coordinates(model, coordinates.omega()).map_err(|error| {
-            MantraError::Numerical(format!(
-                "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
-                coordinates.omega()
-            ))
-        })?;
-    let with_omega = with_fixed.with_omega(&omega_matrix)?;
+    // Each covariance is set by the factor its coordinates name (issue #278): a point of a
+    // log-Cholesky chart is a covariance whatever its pivots, and is refused only where a pivot
+    // or its square is no longer a positive number.
+    let retraction_failed = |block: &str, coordinates: &[f64], error: MantraError| {
+        MantraError::Numerical(format!(
+            "{block} log-Cholesky retraction failed at coordinates {coordinates:?}: {error}"
+        ))
+    };
+    let with_omega = with_fixed
+        .with_free_omega_coordinates(coordinates.omega())
+        .map_err(|error| retraction_failed("Omega", coordinates.omega(), error))?;
     let with_pi = if coordinates.pi().is_empty() {
         with_omega
     } else {
-        let pi_matrix = pi_from_free_coordinates(model, coordinates.pi()).map_err(|error| {
-            MantraError::Numerical(format!(
-                "Pi log-Cholesky retraction failed at coordinates {:?}: {error}",
-                coordinates.pi()
-            ))
-        })?;
-        with_omega.with_pi(&pi_matrix)?
+        with_omega
+            .with_free_pi_coordinates(coordinates.pi())
+            .map_err(|error| retraction_failed("Pi", coordinates.pi(), error))?
     };
     let with_rho = if coordinates.rho().is_empty() {
         with_pi
     } else {
-        let rho_matrix = rho_from_free_coordinates(model, coordinates.rho()).map_err(|error| {
-            MantraError::Numerical(format!(
-                "Rho log-Cholesky retraction failed at coordinates {:?}: {error}",
-                coordinates.rho()
-            ))
-        })?;
-        with_pi.with_rho(&rho_matrix)?
+        with_pi
+            .with_free_rho_coordinates(coordinates.rho())
+            .map_err(|error| retraction_failed("Rho", coordinates.rho(), error))?
     };
     let with_sigma_group = if coordinates.sigma_group().is_empty() {
         with_rho
     } else {
-        let sigma_group_matrix =
-            sigma_group_from_free_coordinates(model, coordinates.sigma_group()).map_err(
-                |error| {
-                    MantraError::Numerical(format!(
-                        "Sigma_group log-Cholesky retraction failed at coordinates {:?}: {error}",
-                        coordinates.sigma_group()
-                    ))
-                },
-            )?;
-        with_rho.with_sigma_group(&sigma_group_matrix)?
+        SpdPoint::from_coordinates(with_rho.group_dimension(), coordinates.sigma_group())
+            .and_then(|point| with_rho.with_sigma_group_factor(point.lower()))
+            .map_err(|error| retraction_failed("Sigma_group", coordinates.sigma_group(), error))?
     };
     let with_residual =
         with_sigma_group.with_free_residual_log_coordinates(coordinates.residual())?;

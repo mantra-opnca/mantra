@@ -19,24 +19,44 @@ const BACKENDS: [LaplaceGradientBackend; 2] = [
     LaplaceGradientBackend::ImplicitAdjoint,
 ];
 
-/// The second Cholesky pivot of Omega, from an ordinary one down to a smallest eigenvalue of
-/// about `1e-12`. The fixture is built from Omega as a matrix, and further down the factor
-/// recovered from `L L^T` has lost that pivot to rounding (`eps` over its share of its diagonal
-/// entry, `validation/positive_definiteness`, issue #278): the points of a finite difference in
-/// the log-pivot are then no longer the points asked for.
+/// The second Cholesky pivot of Omega for the Laplace closure's checks, from an ordinary one down
+/// to `1e-7`, a smallest eigenvalue of about `1e-14`.
+///
+/// The fixture is built from Omega's factor (issue #278). As a matrix the factor recovered from
+/// `L L^T` has lost that pivot from `1e-7` on (`eps` over its share of its diagonal entry,
+/// `validation/positive_definiteness`), the points of a finite difference in the log-pivot were
+/// then not the points asked for, and the sweep stopped at `1e-6`.
+///
+/// It stops at `1e-7` now for a reason of the closure's own. Below it the analytic gradient in
+/// the off-diagonal coordinate of the collapsing row departs from a finite difference that is
+/// stable in its step (the same error at steps from `1e-4` down to a tenth of the pivot): by
+/// `8e-5` at `1e-7`, `1.6e-3` at `1e-8`, `1.7` at `1e-9` and `4e5` at `1e-12` on a gradient of
+/// order 500, roughly `1e-19 / pivot^2`. `1e-7` is the pivot at which this Omega meets a fit's
+/// default `covariance_pivot_floor`, so a fitter does not go there unless asked.
+/// `validation/omega_conditioning` tabulates the rows beyond.
 fn pivots() -> impl Iterator<Item = f64> {
-    (1..=6).map(|exponent| 10f64.powi(-exponent))
+    (1..=7).map(|exponent| 10f64.powi(-exponent))
+}
+
+/// The same for the adaptive Gauss-Hermite gradient. With the default grid factor it holds
+/// three decades further, to `1e-10`. With the transposed factor the sweep stays at `1e-6`:
+/// below it that objective is itself too rough to difference (the error of a central difference
+/// grows a hundredfold when its step shrinks from `1e-4` to `1e-6`: `3e-3` and `1.5` at a pivot
+/// of `1e-7`), so the check cannot tell the gradient from the oracle there.
+fn quadrature_pivots(factor: mantra_model::GridFactor) -> impl Iterator<Item = f64> {
+    let last = match factor {
+        mantra_model::GridFactor::LowerCholeskyOfInverse => 10,
+        mantra_model::GridFactor::InverseTransposeCholesky => 6,
+    };
+    (1..=last).map(|exponent| 10f64.powi(-exponent))
 }
 
 /// An Omega whose second Cholesky pivot is `pivot`, at fixed effects and a residual scale away
 /// from the generating ones so that no gradient component is near zero.
 fn collapsing_model(pivot: f64) -> mantra_model::ExecutableModelPlan {
-    let l = [[0.3, 0.0], [0.05, pivot]];
-    let omega = [
-        [l[0][0] * l[0][0], l[0][0] * l[1][0]],
-        [l[0][0] * l[1][0], l[1][0] * l[1][0] + l[1][1] * l[1][1]],
-    ];
-    iv_model(3.6, 22.0, omega, 0.15)
+    iv_model(3.6, 22.0, [[0.09, 0.0], [0.0, 0.04]], 0.15)
+        .with_omega_factor(&[vec![0.3, 0.0], vec![0.05, pivot]])
+        .unwrap()
 }
 
 /// Issue #278: a chart point with a small variance is a positive definite matrix, and applying
@@ -73,6 +93,93 @@ fn a_small_variance_is_a_point_of_the_omega_chart() {
             "log pivot {log_pivot}: objective {objective} against {reference} at -12"
         );
     }
+}
+
+/// Issue #278: a move on the log-Cholesky chart hands the plan the factor its coordinates name.
+/// The plan carries that factor to the bit, the chart reads the coordinates back, and the model
+/// written and read again is the same plan. Before, the move formed `L L^T` and the plan factored
+/// it again: at a pivot of `e^-30` next to an off-diagonal entry that refused the point outright,
+/// and at a milder one it gave the plan a factor that was not the chart's.
+#[test]
+fn a_chart_move_hands_its_factor_to_the_plan() {
+    let model = iv_model(3.6, 22.0, [[0.09, 0.01], [0.01, 0.04]], 0.15);
+    let base = read_coordinates(&model).unwrap();
+    for log_pivot in [-8.0, -30.0, -300.0] {
+        let mut moved = base.clone();
+        moved.block_mut(ParameterBlockKind::Omega)[2] = log_pivot;
+        let applied = apply_coordinates(&model, &moved)
+            .unwrap_or_else(|error| panic!("log pivot {log_pivot}: {error}"));
+        let omega = moved.omega();
+        let expected = [vec![omega[0].exp(), 0.0], vec![omega[1], omega[2].exp()]];
+        assert_eq!(applied.omega_lower().unwrap(), expected.as_slice());
+        let read = read_coordinates(&applied).unwrap();
+        for (a, b) in read.to_vec().iter().zip(&moved.to_vec()) {
+            assert!((a - b).abs() <= 1e-13 * b.abs().max(1.0), "{a} against {b}");
+        }
+        let written = serde_json::to_string(&applied.model).unwrap();
+        let reread: mantra_model::ScientificModel = serde_json::from_str(&written).unwrap();
+        assert_eq!(
+            reread.compile().unwrap().omega_lower().unwrap(),
+            expected.as_slice(),
+            "log pivot {log_pivot}: the written model is the fitted one"
+        );
+    }
+    // The control: as a matrix, the middle point is not a covariance and the first is another one.
+    let factor = |log_pivot: f64| {
+        let mut moved = base.clone();
+        moved.block_mut(ParameterBlockKind::Omega)[2] = log_pivot;
+        apply_coordinates(&model, &moved).unwrap()
+    };
+    assert!(model.with_omega(&factor(-30.0).omega).is_err());
+    let refactored = model.with_omega(&factor(-8.0).omega).unwrap();
+    assert_ne!(
+        refactored.omega_lower().unwrap()[1][1],
+        factor(-8.0).omega_lower().unwrap()[1][1]
+    );
+
+    // Where the chart ends: a pivot whose exponential is no longer a positive number.
+    let mut underflowed = base.clone();
+    underflowed.block_mut(ParameterBlockKind::Omega)[2] = -800.0;
+    let error = apply_coordinates(&model, &underflowed)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("Omega log-Cholesky retraction failed")
+            && error.contains("positive definite"),
+        "{error}"
+    );
+}
+
+/// A fit's trial points stop at its declared covariance pivot floor, which is read from the
+/// factor the plan carries; nothing else does.
+#[test]
+fn a_trial_point_at_the_covariance_pivot_floor_is_refused_by_name() {
+    let model = iv_model(3.6, 22.0, [[0.09, 0.01], [0.01, 0.04]], 0.15);
+    let base = read_coordinates(&model).unwrap();
+    let at = |log_pivot: f64| {
+        let mut moved = base.clone();
+        moved.block_mut(ParameterBlockKind::Omega)[2] = log_pivot;
+        apply_coordinates(&model, &moved).unwrap()
+    };
+    let floor = COVARIANCE_PIVOT_FLOOR;
+    assert!(require_covariance_pivots_above_floor(&model, floor).is_ok());
+    assert!(require_covariance_pivots_above_floor(&at(-12.0), floor).is_ok());
+    let refused = require_covariance_pivots_above_floor(&at(-20.0), floor)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("Omega is at the fit's covariance pivot floor"),
+        "{refused}"
+    );
+    assert!(require_covariance_pivots_above_floor(&at(-20.0), 0.0).is_ok());
+    assert!(require_covariance_pivots_above_floor(&at(-20.0), 1e-30).is_ok());
+    assert!(require_covariance_pivots_above_floor(&at(-300.0), 0.0).is_ok());
+    assert!(FitConfig {
+        covariance_pivot_floor: Some(-1e-3),
+        ..FitConfig::default()
+    }
+    .covariance_pivot_floor()
+    .is_err());
 }
 
 fn policy_for(backend: LaplaceGradientBackend) -> RuntimePolicy {
@@ -210,7 +317,7 @@ fn adaptive_quadrature_gradient_matches_finite_differences_as_omega_goes_singula
     ] {
         let approximation =
             MarginalApproximation::from_spec(mantra_model::AgqSpec::new(3, factor)).unwrap();
-        for pivot in pivots() {
+        for pivot in quadrature_pivots(factor) {
             let model = collapsing_model(pivot);
             let base = read_coordinates(&model).unwrap();
             let x = base.to_vec();

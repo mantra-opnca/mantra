@@ -211,11 +211,13 @@ block; use mantra fit-group for a group-only plan"
         logdet_step: config.logdet_step,
         chart: &coordinates,
     };
+    crate::chart::reset_pivot_floor_refusals();
     let mut problem = IdentityMetricProblem::start(
         &structure,
         initial.clone(),
         coordinates.to_vec(),
         GroupOccasionModeCache::new(),
+        config.fit.covariance_pivot_floor()?,
     )?;
     let converged = run_trust_region(&mut problem, &config.fit)?;
     let (model, current_closure, trace) = (problem.model, problem.closure, problem.trace);
@@ -235,6 +237,9 @@ converge at the fitted point",
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+        config.fit.covariance_pivot_floor()?,
+    ));
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &mantra_information::group_occasion_block_curvatures(

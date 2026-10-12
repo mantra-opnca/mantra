@@ -127,13 +127,13 @@ pub fn group_chain_model_at_theta(
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
+        .with_free_omega_factor(omega_free.lower())?;
     let mut running = p + s + m;
     for (tier_index, tier) in model.group_chain.iter().enumerate() {
         let dim = tier.group_effect_ids.len();
         let block_len = dim * (dim + 1) / 2;
         let sigma = SpdPoint::from_coordinates(dim, &theta[running..running + block_len])?;
-        candidate = candidate.with_sigma_group_tier(tier_index, sigma.matrix())?;
+        candidate = candidate.with_sigma_group_tier_factor(tier_index, sigma.lower())?;
         running += block_len;
     }
     Ok(candidate)
