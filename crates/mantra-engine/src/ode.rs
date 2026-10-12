@@ -10999,6 +10999,7 @@ mod tests {
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -11130,6 +11131,7 @@ mod tests {
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -11277,6 +11279,7 @@ mod tests {
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -11842,6 +11845,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -12139,6 +12143,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -12348,6 +12353,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -13103,6 +13109,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_K".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -13235,6 +13242,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -13355,6 +13363,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -13853,6 +13862,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: vec![SemanticId("ETA_VMAX".into())],
                 covariance: vec![vec![0.04]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -14109,6 +14119,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 effects: eta_ids,
                 covariance,
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("KE_i".into()),

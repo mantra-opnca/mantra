@@ -190,6 +190,7 @@ pub fn synthetic_chain_model_with_residual(
         effects: eta_ids,
         covariance,
         same: Vec::new(),
+        covariance_cholesky: None,
     }];
 
     // The carrier is `KT` when the chain has a transfer step, else the terminal rate's own

@@ -27,6 +27,7 @@ use mantra_information::{
     occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,
     OccasionExpectedInformationBlocks,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor, SpdPoint,
@@ -570,7 +571,7 @@ impl<'a> OccasionMetricField<'a> {
             jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
         }
 
-        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let omega = candidate.omega_chart_point()?;
         let (omega_values, omega_jacobian) =
             omega.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(omega_values);
@@ -580,11 +581,11 @@ impl<'a> OccasionMetricField<'a> {
             }
         }
 
-        let occasion = candidate
+        candidate
             .occasion_block
             .as_ref()
             .expect("occasion block validated in OccasionMetricField::new");
-        let pi = SpdPoint::new(occasion.pi.clone())?;
+        let pi = candidate.pi_chart_point()?;
         let (pi_values, pi_jacobian) = pi.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(pi_values);
         for (i, row) in pi_jacobian.iter().enumerate() {

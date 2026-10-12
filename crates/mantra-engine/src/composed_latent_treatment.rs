@@ -52,7 +52,7 @@
 //! (bit-for-bit unchanged cost) — only the recheck passes above widen it.
 
 use mantra_data::SubjectEvents;
-use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
+use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -1039,7 +1039,7 @@ fn estimate_carry_over_error(
 /// groups are numbered `kappa_groups + period_group` in the combined `(distance, group)` result,
 /// a convention documented on [`max_group_prior_distance`] itself.
 fn fold_group_prior_distance(
-    prior: &[Vec<f64>],
+    lower: &[Vec<f64>],
     group_count: usize,
     group_size: usize,
     group_base: usize,
@@ -1050,7 +1050,6 @@ fn fold_group_prior_distance(
     if group_count == 0 {
         return Ok(());
     }
-    let lower = cholesky(prior)?;
     for group in 0..group_count {
         let start = tail_offset + group * group_size;
         let values = &mode[start..start + group_size];
@@ -1090,12 +1089,19 @@ fn max_group_prior_distance(
     let q = model.eta_dimension();
     let r = occasion_block.pi.len();
     let mut worst = (0.0_f64, 0_usize);
-    fold_group_prior_distance(&occasion_block.pi, kappa_groups, r, 0, q, mode, &mut worst)?;
+    if kappa_groups > 0 {
+        fold_group_prior_distance(model.pi_lower()?, kappa_groups, r, 0, q, mode, &mut worst)?;
+    }
     if let Some(period_block) = &model.period_block {
         let s = period_block.rho.len();
         let period_tail_offset = q + r * kappa_groups;
+        let rho_lower = if period_groups > 0 {
+            model.rho_lower()?
+        } else {
+            &[]
+        };
         fold_group_prior_distance(
-            &period_block.rho,
+            rho_lower,
             period_groups,
             s,
             kappa_groups,
@@ -1107,15 +1113,15 @@ fn max_group_prior_distance(
     Ok(worst)
 }
 
-/// `(Prior⁻¹)_ll` for each coordinate `l` of one group's own `prior` covariance.
-fn prior_precision_diagonal(prior: &[Vec<f64>]) -> Result<Vec<f64>> {
-    let size = prior.len();
-    let lower = cholesky(prior)?;
+/// `(Prior⁻¹)_ll` for each coordinate `l` of one group's own prior covariance, from its lower
+/// Cholesky factor.
+fn prior_precision_diagonal(lower: &[Vec<f64>]) -> Result<Vec<f64>> {
+    let size = lower.len();
     (0..size)
         .map(|l| {
             let mut unit = vec![0.0; size];
             unit[l] = 1.0;
-            Ok(solve_cholesky(&lower, &unit)?[l])
+            Ok(solve_cholesky(lower, &unit)?[l])
         })
         .collect()
 }
@@ -1123,7 +1129,7 @@ fn prior_precision_diagonal(prior: &[Vec<f64>]) -> Result<Vec<f64>> {
 /// `(Π⁻¹)_ll` for each kappa coordinate `l`; empty without an occasion block.
 fn kappa_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     match &model.occasion_block {
-        Some(block) => prior_precision_diagonal(&block.pi),
+        Some(_) => prior_precision_diagonal(model.pi_lower()?),
         None => Ok(Vec::new()),
     }
 }
@@ -1132,7 +1138,7 @@ fn kappa_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64
 /// period block.
 fn period_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     match &model.period_block {
-        Some(block) => prior_precision_diagonal(&block.rho),
+        Some(_) => prior_precision_diagonal(model.rho_lower()?),
         None => Ok(Vec::new()),
     }
 }

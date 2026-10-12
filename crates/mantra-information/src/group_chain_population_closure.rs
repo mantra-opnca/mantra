@@ -27,6 +27,7 @@
 //! oracle does not shrink with more studies. Every caller surfacing this closure's fit results
 //! should carry that caveat forward.
 
+use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -56,9 +57,9 @@ pub fn group_chain_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<
     require_connected_group_tree(model, "group_chain_theta_coordinates")?;
     let mut theta = model.fixed_log_coordinates();
     theta.extend(model.residual_log_coordinates());
-    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
-    for tier in &model.group_chain {
-        theta.extend(SpdPoint::new(tier.sigma_group.clone())?.coordinates()?);
+    theta.extend(model.free_omega_chart_point()?.coordinates()?);
+    for tier_index in 0..model.group_chain.len() {
+        theta.extend(model.sigma_group_chart_point(tier_index)?.coordinates()?);
     }
     Ok(theta)
 }
@@ -126,13 +127,13 @@ pub fn group_chain_model_at_theta(
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
+        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
     let mut running = p + s + m;
     for (tier_index, tier) in model.group_chain.iter().enumerate() {
         let dim = tier.group_effect_ids.len();
         let block_len = dim * (dim + 1) / 2;
         let sigma = SpdPoint::from_coordinates(dim, &theta[running..running + block_len])?;
-        candidate = candidate.with_sigma_group_tier(tier_index, &sigma.matrix)?;
+        candidate = candidate.with_sigma_group_tier(tier_index, sigma.matrix())?;
         running += block_len;
     }
     Ok(candidate)
@@ -581,6 +582,7 @@ mod tests {
                     covariance: vec![vec![0.09]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -591,6 +593,7 @@ mod tests {
                         parent: Some(SemanticId("STUDY".into())),
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_STUDY".into()),
@@ -601,6 +604,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![

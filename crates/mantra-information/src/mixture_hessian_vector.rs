@@ -582,6 +582,7 @@ mod tests {
                 MixtureClass {
                     id: SemanticId("SLOW".into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
                 MixtureClass {
                     id: SemanticId("FAST".into()),
@@ -597,6 +598,7 @@ mod tests {
                     } else {
                         std::collections::BTreeMap::new()
                     },
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
             ],
             weights,

@@ -90,6 +90,7 @@ fn group_only_model() -> ExecutableModelPlan {
                 covariance: vec![vec![1e-8]],
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -100,6 +101,7 @@ fn group_only_model() -> ExecutableModelPlan {
                     parent: None,
                 },
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
         ],
         individual_parameters: vec![
@@ -436,6 +438,7 @@ fn a_group_chain_combined_with_an_occasion_block_is_rejected_by_name() {
             missing_value: None,
         }),
         same: Vec::new(),
+        covariance_cholesky: None,
     });
     // `group_only_model()` already declares the mandatory subject-level block (`IIV_CL`/`ETA_CL`,
     // held at zero variance); only the individual parameter expression needs widening to reference

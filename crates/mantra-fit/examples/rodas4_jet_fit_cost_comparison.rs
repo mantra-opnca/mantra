@@ -103,6 +103,7 @@ fn wide_carrier_model() -> ScientificModel {
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![0.09]],
             same: Vec::new(),
+            covariance_cholesky: None,
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),

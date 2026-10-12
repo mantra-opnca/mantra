@@ -43,6 +43,7 @@
 //! would reject the very capability being added here, exactly how `occasion_information.rs` never
 //! calls the occasion blanket guard either.
 
+use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -50,7 +51,6 @@ use mantra_engine::group_membership::{require_single_group_tier, resolve_group_m
 use mantra_engine::{
     simulate_subject_with_joint_second_order_sensitivities_with_group, PredictionRecordState,
 };
-use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -544,7 +544,7 @@ fn group_expected_information_blocks_cached_in_region(
     let residual_dim = residual_coordinates.len();
     let dimension = m_omega + m_sigma_group + residual_dim;
 
-    let omega_point = SpdPoint::new(model.free_omega_matrix())?;
+    let omega_point = model.free_omega_chart_point()?;
     let (_, omega_natural_jacobian) =
         omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
@@ -561,7 +561,7 @@ fn group_expected_information_blocks_cached_in_region(
         omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
     }
 
-    let sigma_group_point = SpdPoint::new(model.group_chain[0].sigma_group.clone())?;
+    let sigma_group_point = model.sigma_group_chart_point(0)?;
     let (_, sigma_group_natural_jacobian) =
         sigma_group_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut sigma_group_derivatives_natural = Vec::with_capacity(m_sigma_group);
@@ -790,6 +790,7 @@ mod tests {
                     covariance: vec![vec![0.09]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_SITE".into()),
@@ -800,6 +801,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![
@@ -900,6 +902,7 @@ mod tests {
                 covariance: vec![vec![0.09]],
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

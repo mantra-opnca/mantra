@@ -104,6 +104,7 @@ pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> Scienti
             covariance: vec![vec![omega_cl]],
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
+            covariance_cholesky: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

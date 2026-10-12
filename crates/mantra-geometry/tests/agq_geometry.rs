@@ -131,7 +131,10 @@ fn reference_total(theta: &[f64], nodes: usize, variant: Variant) -> f64 {
         .unwrap()
         .with_residual_log_coordinates(residual)
         .unwrap();
-    let matrix = SpdPoint::from_coordinates(1, omega).unwrap().matrix.clone();
+    let matrix = SpdPoint::from_coordinates(1, omega)
+        .unwrap()
+        .matrix()
+        .clone();
     let plan = plan.with_omega(&matrix).unwrap();
     population()
         .subjects

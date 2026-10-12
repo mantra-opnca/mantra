@@ -445,6 +445,7 @@ mod tests {
                     covariance: vec![vec![omega_var]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -455,6 +456,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![

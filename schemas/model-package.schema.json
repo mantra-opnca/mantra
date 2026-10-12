@@ -3274,6 +3274,20 @@
         "id": {
           "type": "string"
         },
+        "random_effect_covariance_cholesky_overrides": {
+          "additionalProperties": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "description": "The same overrides declared by their lower Cholesky factors, on the contract of\n`RandomEffectBlock::covariance_cholesky` (issue #278): a block named here takes the product\nof its factor, and where it is also named above the two must agree.",
+          "type": "object"
+        },
         "random_effect_covariance_overrides": {
           "additionalProperties": {
             "items": {
@@ -4579,6 +4593,8 @@
       "additionalProperties": false,
       "properties": {
         "covariance": {
+          "default": [],
+          "description": "The covariance of `effects`, in their order. May be omitted where `covariance_cholesky`\ndeclares it; where both are given they must agree.",
           "items": {
             "items": {
               "format": "double",
@@ -4587,6 +4603,20 @@
             "type": "array"
           },
           "type": "array"
+        },
+        "covariance_cholesky": {
+          "description": "The lower-triangular Cholesky factor `L` of the covariance, `covariance = L L^T` (issue\n#278). Where it is declared it is the declaration: the covariance is its product, and the\nplan carries this factor and never one recovered from the product, which has lost a small\npivot to `eps` over that pivot's share of its diagonal entry. A fit writes it, so a fitted\ncovariance survives being written and read back. Omitted by every package that declares\nthe matrix alone, whose canonical form and semantic hash are unchanged.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "effects": {
           "items": {
@@ -4611,8 +4641,7 @@
       },
       "required": [
         "id",
-        "effects",
-        "covariance"
+        "effects"
       ],
       "type": "object"
     },

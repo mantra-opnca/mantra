@@ -24,6 +24,7 @@ mod support;
 use mantra_data::SubjectEvents;
 use mantra_engine::{conditional_nll_joint_higher_order_derivatives, evaluate_subject};
 use mantra_information::subject_laplace_implicit_function_theorem_closure;
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, GradingPolicy, RuntimePolicy};
 use serde_json::{json, Value};
@@ -65,9 +66,9 @@ fn at_theta(plan: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         .with_residual_log_coordinates(&theta[p..p + r])
         .unwrap();
     let omega = plan.expand_omega_like(
-        &SpdPoint::from_coordinates(free, &theta[p + r..])
+        SpdPoint::from_coordinates(free, &theta[p + r..])
             .unwrap()
-            .matrix,
+            .matrix(),
     );
     updated.with_omega(&omega).unwrap()
 }
@@ -76,7 +77,7 @@ fn theta_of(plan: &ExecutableModelPlan) -> Vec<f64> {
     let mut theta = plan.fixed_log_coordinates();
     theta.extend(plan.residual_log_coordinates());
     theta.extend(
-        SpdPoint::new(plan.free_omega_matrix())
+        plan.free_omega_chart_point()
             .unwrap()
             .coordinates()
             .unwrap(),

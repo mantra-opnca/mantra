@@ -2,6 +2,7 @@
 
 pub mod boundary;
 pub mod connection;
+pub mod covariance_chart;
 pub mod curvature;
 pub mod eigen;
 pub mod operator;
@@ -15,6 +16,7 @@ pub use connection::{
     exponential_map, finite_difference_metric_jet, levi_civita_connection, GeodesicConfig,
     GeodesicResult, LeviCivitaConnection, MetricJet, MetricTensor,
 };
+pub use covariance_chart::CovarianceChart;
 pub use curvature::{
     curvature_at, integrate_geodesic, sectional_curvature, CurvatureAtPoint, GeodesicPath,
     GeodesicTermination, PathSample, SectionalCurvature,
@@ -33,20 +35,91 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// A symmetric positive definite matrix with its lower Cholesky factor: a point of the
+/// log-Cholesky chart.
+///
+/// The factor is held, not recomputed (issue #278). A point made from a matrix carries the factor
+/// of that matrix; a point made from a factor ([`Self::from_lower`]) carries that factor, and its
+/// matrix is the product. The chart's coordinates and their derivatives are read from the factor,
+/// so a point reads back the coordinates it was made from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(try_from = "SpdPointDocument", into = "SpdPointDocument")]
+#[schemars(with = "SpdPointDocument")]
 pub struct SpdPoint {
-    pub matrix: Vec<Vec<f64>>,
+    matrix: Vec<Vec<f64>>,
+    lower: Vec<Vec<f64>>,
+}
+
+/// The wire form of an [`SpdPoint`]: the matrix alone.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename = "SpdPoint")]
+struct SpdPointDocument {
+    matrix: Vec<Vec<f64>>,
+}
+
+impl TryFrom<SpdPointDocument> for SpdPoint {
+    type Error = MantraError;
+    fn try_from(document: SpdPointDocument) -> Result<Self> {
+        Self::new(document.matrix)
+    }
+}
+
+impl From<SpdPoint> for SpdPointDocument {
+    fn from(point: SpdPoint) -> Self {
+        Self {
+            matrix: point.matrix,
+        }
+    }
 }
 
 impl SpdPoint {
     pub fn new(matrix: Vec<Vec<f64>>) -> Result<Self> {
-        cholesky(&matrix)?;
-        Ok(Self { matrix })
+        let lower = cholesky(&matrix)?;
+        Ok(Self { matrix, lower })
+    }
+
+    /// The point whose lower Cholesky factor is `lower`, checked as a factor
+    /// (`mantra_model::validate_covariance_factor`): its matrix is the product, which is not
+    /// factored again.
+    pub fn from_lower(lower: Vec<Vec<f64>>) -> Result<Self> {
+        mantra_model::validate_covariance_factor(&lower, lower.len(), false)?;
+        Ok(Self {
+            matrix: mantra_model::covariance_from_lower(&lower),
+            lower,
+        })
+    }
+
+    /// The point `matrix` with the factor `lower` that is carried for it: a plan's covariance
+    /// and the factor the plan holds for that covariance (`ExecutableModelPlan::omega_lower` and
+    /// its siblings), which is the factor of the matrix where the matrix is all that was declared
+    /// and the declared factor otherwise. `lower` is checked as a factor; that it is this
+    /// matrix's is the caller's statement.
+    pub fn from_matrix_and_lower(matrix: Vec<Vec<f64>>, lower: Vec<Vec<f64>>) -> Result<Self> {
+        if matrix.len() != lower.len() || matrix.iter().any(|row| row.len() != lower.len()) {
+            return Err(MantraError::Validation(
+                "SPD matrix and factor dimensions differ".into(),
+            ));
+        }
+        mantra_model::validate_covariance_factor(&lower, lower.len(), false)?;
+        Ok(Self { matrix, lower })
+    }
+
+    pub fn matrix(&self) -> &Vec<Vec<f64>> {
+        &self.matrix
+    }
+
+    pub fn into_matrix(self) -> Vec<Vec<f64>> {
+        self.matrix
+    }
+
+    /// The lower Cholesky factor this point carries.
+    pub fn lower(&self) -> &Vec<Vec<f64>> {
+        &self.lower
     }
 
     /// Log-Cholesky coordinates: diagonal entries are logged; strict lower entries are direct.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
-        let lower = cholesky(&self.matrix)?;
+        let lower = &self.lower;
         let mut coordinates = Vec::new();
         for (i, row) in lower.iter().enumerate() {
             for (j, value) in row.iter().enumerate().take(i + 1) {
@@ -94,7 +167,7 @@ impl SpdPoint {
         &self,
     ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
         let dimension = self.matrix.len();
-        let lower = cholesky(&self.matrix)?;
+        let lower = &self.lower;
         let coordinate_count = dimension * (dimension + 1) / 2;
         let mut coordinate_entries = Vec::with_capacity(coordinate_count);
         for i in 0..dimension {
@@ -139,7 +212,7 @@ impl SpdPoint {
         &self,
     ) -> Result<(Vec<f64>, Vec<Vec<Vec<f64>>>)> {
         let dimension = self.matrix.len();
-        let lower = cholesky(&self.matrix)?;
+        let lower = &self.lower;
         let mut coordinate_entries = Vec::new();
         for i in 0..dimension {
             for j in 0..=i {

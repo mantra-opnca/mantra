@@ -50,6 +50,8 @@ use mantra_engine::{
     bind_mixture_class, evaluate_subject_detailed_seeded, MixtureModeCache, SubjectModeCache,
 };
 use mantra_exec::reduce::Accumulator;
+#[cfg(test)]
+use mantra_manifolds::CovarianceChart;
 use mantra_model::{
     AgqRule, AgqSpec, ExecutableModelPlan, GridFactor, MixtureWeights, PopulationMixture,
     QuadratureGrid, RuntimePolicy,
@@ -1834,10 +1836,12 @@ mod tests {
                 MixtureClass {
                     id: SemanticId("SLOW".into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
                 MixtureClass {
                     id: SemanticId("FAST".into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
             ],
             weights: MixtureWeights::Fixed {
@@ -1981,7 +1985,7 @@ mod tests {
             .unwrap();
         let free_omega = SpdPoint::from_coordinates(free_dim, omega_coordinates)
             .unwrap()
-            .matrix;
+            .into_matrix();
         let omega = model.expand_omega_like(&free_omega);
         updated.with_omega(&omega).unwrap()
     }
@@ -1990,7 +1994,8 @@ mod tests {
         let mut theta = model.fixed_log_coordinates();
         theta.extend(model.residual_log_coordinates());
         theta.extend(
-            SpdPoint::new(model.free_omega_matrix())
+            model
+                .free_omega_chart_point()
                 .unwrap()
                 .coordinates()
                 .unwrap(),

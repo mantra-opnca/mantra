@@ -21,7 +21,9 @@
 use std::collections::BTreeMap;
 
 use mantra_data::SubjectEvents;
-use mantra_model::{cholesky, ExecutableModelPlan, GenericOdeSolverPolicy};
+#[cfg(test)]
+use mantra_model::cholesky;
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::Result;
 
 use crate::block_elimination::ArrowSchur;
@@ -152,7 +154,7 @@ pub fn group_occasion_prior_blocks(
     if group_r > 0 {
         blocks.push(PriorBlock {
             offset: 0,
-            covariance_lower: cholesky(&model.group_chain[0].sigma_group)?,
+            covariance_lower: model.sigma_group_lower(0)?.to_vec(),
         });
     }
     let mut offset = group_r;
@@ -263,14 +265,14 @@ fn group_occasion_full_joint_terms(
     if !with_priors {
         return Ok((conditional_nll, gradient, hessian));
     }
-    let sigma_group_lower = cholesky(&model.group_chain[0].sigma_group)?;
-    let sigma_group_inv_kappa = solve_cholesky(&sigma_group_lower, group)?;
+    let sigma_group_lower = model.sigma_group_lower(0)?;
+    let sigma_group_inv_kappa = solve_cholesky(sigma_group_lower, group)?;
     let quad = group
         .iter()
         .zip(&sigma_group_inv_kappa)
         .map(|(a, b)| a * b)
         .sum::<f64>();
-    let logdet = logdet_from_cholesky(&sigma_group_lower);
+    let logdet = logdet_from_cholesky(sigma_group_lower);
     let group_prior_nll =
         0.5 * quad + 0.5 * logdet + 0.5 * group_r as f64 * (2.0 * std::f64::consts::PI).ln();
     conditional_nll += group_prior_nll;
@@ -280,7 +282,7 @@ fn group_occasion_full_joint_terms(
     for a in 0..group_r {
         let mut basis = vec![0.0; group_r];
         basis[a] = 1.0;
-        let column = solve_cholesky(&sigma_group_lower, &basis)?;
+        let column = solve_cholesky(sigma_group_lower, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
             hessian[theta_prefix + b][theta_prefix + a] += value;
         }

@@ -752,7 +752,7 @@ fn run(
                     &subject.subject.0,
                     &format!("{VARIABILITY_PURPOSE}:{index}"),
                 );
-                crate::simulate::sample_eta(&mantra_model::cholesky(&model.omega)?, &mut rng)
+                crate::simulate::sample_eta(model.omega_lower()?, &mut rng)
             }
             (None, None) => vec![0.0; model.eta_dimension()],
         };

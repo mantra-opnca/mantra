@@ -1352,6 +1352,7 @@ mod tests {
                 effects: vec![sid("ETA_CL")],
                 covariance: vec![vec![0.04]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: sid("CL_i"),

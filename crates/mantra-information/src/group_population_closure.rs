@@ -28,6 +28,7 @@
 //! **Scope.** A single, unparented group tier only
 //! (`mantra_engine::group_membership::require_single_group_tier`).
 
+use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -55,8 +56,8 @@ pub fn group_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> 
     require_single_group_tier(model, "group_theta_coordinates")?;
     let mut theta = model.fixed_log_coordinates();
     theta.extend(model.residual_log_coordinates());
-    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
-    theta.extend(SpdPoint::new(model.group_chain[0].sigma_group.clone())?.coordinates()?);
+    theta.extend(model.free_omega_chart_point()?.coordinates()?);
+    theta.extend(model.sigma_group_chart_point(0)?.coordinates()?);
     Ok(theta)
 }
 
@@ -84,9 +85,9 @@ pub fn group_model_at_theta(
     let candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
+        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
     let sigma_group = SpdPoint::from_coordinates(t, &theta[p + s + m..])?;
-    candidate.with_sigma_group(&sigma_group.matrix)
+    candidate.with_sigma_group(sigma_group.matrix())
 }
 
 /// One group's own closure: its joint conditional mode, Laplace NLL, and the exact
@@ -520,6 +521,7 @@ mod tests {
                     covariance: vec![vec![0.09]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -530,6 +532,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![

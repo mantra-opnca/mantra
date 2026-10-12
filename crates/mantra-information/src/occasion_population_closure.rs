@@ -47,6 +47,7 @@ use mantra_engine::occasions::{
     build_subject_schedules_with_period, SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
 use mantra_engine::{eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian};
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -199,12 +200,12 @@ pub fn occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64
     theta.extend(model.residual_log_coordinates());
     // Issues #98/#186: the free (non-replica) Omega sub-matrix only — see `read_coordinates` in
     // `mantra-fit` for the eta-only analogue of this same reduction.
-    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
-    if let Some(block) = model.occasion_block.as_ref() {
-        theta.extend(SpdPoint::new(block.pi.clone())?.coordinates()?);
+    theta.extend(model.free_omega_chart_point()?.coordinates()?);
+    if model.occasion_block.is_some() {
+        theta.extend(model.pi_chart_point()?.coordinates()?);
     }
-    if let Some(block) = model.period_block.as_ref() {
-        theta.extend(SpdPoint::new(block.rho.clone())?.coordinates()?);
+    if model.period_block.is_some() {
+        theta.extend(model.rho_chart_point()?.coordinates()?);
     }
     Ok(theta)
 }
@@ -234,14 +235,14 @@ pub fn occasion_model_at_theta(
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
+        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
     if m_pi > 0 {
         let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..p + s + m + m_pi])?;
-        candidate = candidate.with_pi(&pi.matrix)?;
+        candidate = candidate.with_pi(pi.matrix())?;
     }
     if m_rho > 0 {
         let rho = SpdPoint::from_coordinates(u, &theta[p + s + m + m_pi..])?;
-        candidate = candidate.with_rho(&rho.matrix)?;
+        candidate = candidate.with_rho(rho.matrix())?;
     }
     Ok(candidate)
 }

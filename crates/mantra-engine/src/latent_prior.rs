@@ -27,7 +27,9 @@
 //! phase-2 discipline is now satisfied): `mantra_engine::occasion_execution::
 //! conditional_nll_occasion_aware_gradient_hessian` is this type's first caller.
 
-use mantra_model::{cholesky, ExecutableModelPlan};
+#[cfg(test)]
+use mantra_model::cholesky;
+use mantra_model::ExecutableModelPlan;
 use mantra_types::Result;
 
 use crate::{logdet_from_cholesky, solve_cholesky};
@@ -72,18 +74,17 @@ impl LatentPrior {
     /// degenerates to the tier(s) with count `0` contributing nothing, since there is then no
     /// corresponding block in the latent vector.
     pub fn new(model: &ExecutableModelPlan, k: usize, m: usize) -> Result<Self> {
-        let omega_lower = cholesky(&model.omega)?;
+        let omega_lower = model.omega_lower()?.to_vec();
         let q = model.eta_dimension();
         let (pi_lower, r) = match &model.occasion_block {
-            Some(occasion_block) if k > 0 => (
-                cholesky(&occasion_block.pi)?,
-                occasion_block.kappa_ids.len(),
-            ),
+            Some(occasion_block) if k > 0 => {
+                (model.pi_lower()?.to_vec(), occasion_block.kappa_ids.len())
+            }
             _ => (Vec::new(), 0),
         };
         let (rho_lower, s) = match &model.period_block {
             Some(period_block) if m > 0 => {
-                (cholesky(&period_block.rho)?, period_block.kappa_ids.len())
+                (model.rho_lower()?.to_vec(), period_block.kappa_ids.len())
             }
             _ => (Vec::new(), 0),
         };

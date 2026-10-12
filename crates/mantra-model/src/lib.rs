@@ -12,6 +12,8 @@ pub mod linalg;
 pub mod mbma;
 #[cfg(test)]
 mod positive_zero;
+mod prior_factors;
+pub use prior_factors::principal_sub_block_factor;
 pub mod quadrature;
 pub mod routes;
 mod seeding;
@@ -364,7 +366,18 @@ pub struct PopulationParameter {
 pub struct RandomEffectBlock {
     pub id: SemanticId,
     pub effects: Vec<SemanticId>,
+    /// The covariance of `effects`, in their order. May be omitted where `covariance_cholesky`
+    /// declares it; where both are given they must agree.
+    #[serde(default)]
     pub covariance: Vec<Vec<f64>>,
+    /// The lower-triangular Cholesky factor `L` of the covariance, `covariance = L L^T` (issue
+    /// #278). Where it is declared it is the declaration: the covariance is its product, and the
+    /// plan carries this factor and never one recovered from the product, which has lost a small
+    /// pivot to `eps` over that pivot's share of its diagonal entry. A fit writes it, so a fitted
+    /// covariance survives being written and read back. Omitted by every package that declares
+    /// the matrix alone, whose canonical form and semantic hash are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covariance_cholesky: Option<Vec<Vec<f64>>>,
     /// The hierarchical level whose units draw these effects. Omitted for subject-level (IIV)
     /// blocks, so pre-v1alpha5 packages keep their canonical form and semantic hash.
     #[serde(default, skip_serializing_if = "RandomEffectLevel::is_subject")]
@@ -2563,6 +2576,11 @@ pub struct MixtureClass {
     /// typical value or a structural expression branch can.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub random_effect_covariance_overrides: BTreeMap<SemanticId, Vec<Vec<f64>>>,
+    /// The same overrides declared by their lower Cholesky factors, on the contract of
+    /// `RandomEffectBlock::covariance_cholesky` (issue #278): a block named here takes the product
+    /// of its factor, and where it is also named above the two must agree.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub random_effect_covariance_cholesky_overrides: BTreeMap<SemanticId, Vec<Vec<f64>>>,
 }
 
 /// The fields of [`Expression::MixtureSelect`] boxed as one unit, same reasoning as
@@ -4752,6 +4770,8 @@ const LEVELLED_BODIES_KEPT: usize = 256;
 struct Derived {
     data_reads: std::sync::OnceLock<DataReads>,
     levelled: std::sync::RwLock<LevelledBodies>,
+    /// The Cholesky factors of the body's prior covariances (issue #278).
+    prior_factors: prior_factors::PriorFactorCache,
 }
 
 /// A plan body and what was derived from it, behind one shared pointer.
@@ -5666,6 +5686,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .find(|block| block.level.is_subject())
             .ok_or_else(|| MantraError::Validation("model has no subject-level block".into()))?;
         subject.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        subject.covariance_cholesky = None;
         Ok(self.carry_held_into(model.compile()?))
     }
 
@@ -5688,6 +5709,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .find(|block| matches!(block.level, RandomEffectLevel::Occasion(_)))
             .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
         occasion.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        occasion.covariance_cholesky = None;
         Ok(self.carry_held_into(model.compile()?))
     }
 
@@ -5707,6 +5729,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .find(|block| block.level.is_period())
             .ok_or_else(|| MantraError::Validation("model has no period-level block".into()))?;
         period.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        period.covariance_cholesky = None;
         Ok(self.carry_held_into(model.compile()?))
     }
 
@@ -5737,6 +5760,7 @@ block"
             .find(|block| block.level.is_group())
             .ok_or_else(|| MantraError::Validation("model has no group-level block".into()))?;
         group.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        group.covariance_cholesky = None;
         Ok(self.carry_held_into(model.compile()?))
     }
 
@@ -5774,7 +5798,108 @@ block"
                 ))
             })?;
         block.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        block.covariance_cholesky = None;
         Ok(self.carry_held_into(model.compile()?))
+    }
+
+    /// Declares one block's covariance by its lower Cholesky factor and recompiles (issue #278):
+    /// the block's `covariance_cholesky` is `lower` and its `covariance` the product. The factor
+    /// is checked as a factor and its product is not factored again, so a point of the
+    /// log-Cholesky chart is a covariance however small a pivot is, until the pivot or its square
+    /// is no longer a positive number. Every later setter recompiles from the model, which now
+    /// holds the factor, so it is kept.
+    fn with_block_factor(
+        &self,
+        dimension: usize,
+        name: &str,
+        select: impl Fn(&RandomEffectBlock) -> bool,
+        lower: &[Vec<f64>],
+    ) -> Result<Self> {
+        if lower.len() != dimension {
+            return Err(MantraError::Validation(format!(
+                "{name} factor dimension does not match the compiled random-effect block"
+            )));
+        }
+        let mut model = self.model.clone();
+        let block = model
+            .random_effects
+            .iter_mut()
+            .find(|block| select(block))
+            .ok_or_else(|| MantraError::Validation(format!("model has no block for {name}")))?;
+        validate_covariance_factor(lower, dimension, block.level.is_subject())?;
+        block.covariance = covariance_from_lower(lower);
+        block.covariance_cholesky = Some(lower.iter().map(|row| row.to_vec()).collect());
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
+    /// [`Self::with_omega`] from the lower Cholesky factor of Omega, which the plan then carries
+    /// (see [`Self::omega_lower`]).
+    pub fn with_omega_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        self.with_block_factor(
+            self.eta_dimension(),
+            "omega",
+            |block| block.level.is_subject(),
+            lower,
+        )
+    }
+
+    /// [`Self::with_pi`] from the lower Cholesky factor of Pi.
+    pub fn with_pi_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        self.with_block_factor(
+            self.kappa_dimension(),
+            "pi",
+            |block| matches!(block.level, RandomEffectLevel::Occasion(_)),
+            lower,
+        )
+    }
+
+    /// [`Self::with_rho`] from the lower Cholesky factor of Rho.
+    pub fn with_rho_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        self.with_block_factor(
+            self.period_dimension(),
+            "rho",
+            |block| matches!(block.level, RandomEffectLevel::Period(_)),
+            lower,
+        )
+    }
+
+    /// [`Self::with_sigma_group`] from the lower Cholesky factor of `Sigma_group`, on the same
+    /// single-tier scope.
+    pub fn with_sigma_group_factor(&self, lower: &[Vec<f64>]) -> Result<Self> {
+        if self.group_chain.len() != 1 || self.group_chain[0].parent.is_some() {
+            return Err(MantraError::Unsupported(
+                "with_sigma_group_factor only supports a single, unparented group-level tier \
+                 (issue #81 axis 1 phase 4b-ii-C)"
+                    .into(),
+            ));
+        }
+        self.with_block_factor(
+            self.group_dimension(),
+            "sigma_group",
+            |block| block.level.is_group(),
+            lower,
+        )
+    }
+
+    /// [`Self::with_sigma_group_tier`] from the lower Cholesky factor of that tier's covariance.
+    pub fn with_sigma_group_tier_factor(
+        &self,
+        tier_index: usize,
+        lower: &[Vec<f64>],
+    ) -> Result<Self> {
+        let tier = self.group_chain.get(tier_index).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "tier_index {tier_index} is out of range for a group_chain of length {}",
+                self.group_chain.len()
+            ))
+        })?;
+        let covariate = tier.covariate.clone();
+        self.with_block_factor(
+            tier.group_effect_ids.len(),
+            "sigma_group",
+            |block| matches!(&block.level, RandomEffectLevel::Group { covariate: c, .. } if *c == covariate),
+            lower,
+        )
     }
 
     /// Issue #146 round 2: sets a diagonal affine chart-scale vector over
@@ -13734,7 +13859,26 @@ yet; pick one"
                     class.id.0, block_id.0
                 )));
             };
+            if class
+                .random_effect_covariance_cholesky_overrides
+                .contains_key(block_id)
+            {
+                // Checked as a factor, and written out as its product, before compilation.
+                continue;
+            }
             validate_covariance(covariance, target.effects.len(), true)?;
+        }
+        for block_id in class.random_effect_covariance_cholesky_overrides.keys() {
+            if !class
+                .random_effect_covariance_overrides
+                .contains_key(block_id)
+            {
+                return Err(MantraError::Validation(format!(
+                    "mixture class {}'s covariance_cholesky override of block {} was not written \
+                     out as a covariance; compile the model through `ScientificModel::compile`",
+                    class.id.0, block_id.0
+                )));
+            }
         }
     }
     let (values, kind) = match &mixture.weights {
@@ -14253,7 +14397,7 @@ impl ScientificModel {
                 "random-effect block cannot be empty".into(),
             ));
         }
-        validate_covariance(&block.covariance, block.effects.len(), false)?;
+        validate_block_covariance(block, false)?;
         let kappa: BTreeSet<String> = block.effects.iter().map(|id| id.0.clone()).collect();
         let mut dependent: BTreeSet<String> = BTreeSet::new();
         loop {
@@ -14379,11 +14523,40 @@ impl ScientificModel {
                 covariance[q + r + i][q + r..q + r + row.len()].copy_from_slice(row);
             }
         }
+        // Issue #278: where a tier declares its covariance by its factor, the combined block
+        // declares the block-diagonal factor, so that a covariance which is a point of the chart
+        // but no longer factors as a matrix is not refused here either. A tier that gives the
+        // matrix alone contributes the factor of that matrix.
+        let tiers: Vec<&RandomEffectBlock> = std::iter::once(&*subject)
+            .chain(std::iter::once(&occasion))
+            .chain(period.as_ref())
+            .collect();
+        let combined_lower = if tiers.iter().any(|tier| tier.covariance_cholesky.is_some()) {
+            let mut lower = vec![vec![0.0; q + r + s]; q + r + s];
+            let mut offset = 0;
+            for tier in &tiers {
+                let tier_lower = match &tier.covariance_cholesky {
+                    Some(declared) => declared.clone(),
+                    None => lower_allowing_zero_variance(&tier.covariance)?,
+                };
+                for (i, row) in tier_lower.iter().enumerate() {
+                    lower[offset + i][offset..offset + row.len()].copy_from_slice(row);
+                }
+                offset += tier.effects.len();
+            }
+            Some(lower)
+        } else {
+            None
+        };
+        if let Some(lower) = &combined_lower {
+            covariance = covariance_from_lower(lower);
+        }
         subject.effects.extend(occasion.effects);
         if let Some(period) = period {
             subject.effects.extend(period.effects);
         }
         subject.covariance = covariance;
+        subject.covariance_cholesky = combined_lower;
         model.random_effects.extend(group_blocks);
         Ok(model)
     }
@@ -14581,7 +14754,87 @@ model-sourced {name} would make event times depend on them (issue #99)"
         Ok(())
     }
 
+    /// This model with every covariance that is declared by its Cholesky factor (issue #278)
+    /// written out as that factor's product: a block's `covariance` beside its
+    /// `covariance_cholesky`, and a mixture class's override beside its factor. A model that
+    /// declares no factor is returned as it is. Everything downstream reads the matrix from the
+    /// result, so a package may give the factor alone; `compile()` and the semantic hash both
+    /// start here.
+    pub fn with_declared_factor_covariances(&self) -> Result<std::borrow::Cow<'_, Self>> {
+        let declares_a_factor = self
+            .random_effects
+            .iter()
+            .any(|block| block.covariance_cholesky.is_some())
+            || self.population_mixture.as_ref().is_some_and(|mixture| {
+                mixture
+                    .classes
+                    .iter()
+                    .any(|class| !class.random_effect_covariance_cholesky_overrides.is_empty())
+            });
+        if !declares_a_factor {
+            return Ok(std::borrow::Cow::Borrowed(self));
+        }
+        let mut model = self.clone();
+        for block in &mut model.random_effects {
+            if let Some(lower) = &block.covariance_cholesky {
+                block.covariance = covariance_of_declared_factor(
+                    &block.covariance,
+                    lower,
+                    block.effects.len(),
+                    block.level.is_subject(),
+                    &format!("random-effect block {}", block.id.0),
+                )?;
+            }
+        }
+        let dimensions: BTreeMap<SemanticId, (usize, bool)> = model
+            .random_effects
+            .iter()
+            .map(|block| {
+                (
+                    block.id.clone(),
+                    (block.effects.len(), block.level.is_subject()),
+                )
+            })
+            .collect();
+        if let Some(mixture) = &mut model.population_mixture {
+            for class in &mut mixture.classes {
+                for (block_id, lower) in &class.random_effect_covariance_cholesky_overrides {
+                    let (dimension, is_subject) = *dimensions.get(block_id).ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "mixture class {} overrides covariance for unknown random-effect \
+                             block {}",
+                            class.id.0, block_id.0
+                        ))
+                    })?;
+                    let declared = class
+                        .random_effect_covariance_overrides
+                        .get(block_id)
+                        .map_or(&[][..], Vec::as_slice);
+                    let product = covariance_of_declared_factor(
+                        declared,
+                        lower,
+                        dimension,
+                        is_subject,
+                        &format!(
+                            "mixture class {}'s override of block {}",
+                            class.id.0, block_id.0
+                        ),
+                    )?;
+                    class
+                        .random_effect_covariance_overrides
+                        .insert(block_id.clone(), product);
+                }
+            }
+        }
+        Ok(std::borrow::Cow::Owned(model))
+    }
+
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        self.with_declared_factor_covariances()?
+            .compile_with_covariances_written_out()
+    }
+
+    fn compile_with_covariances_written_out(&self) -> Result<ExecutableModelPlan> {
         // `omega`/`sigma` leaves (issue #97) are checked against the authored model before `sigma`
         // desugars away.
         validate_omega_sigma_leaves(self)?;
@@ -15072,7 +15325,7 @@ the endpoint's structural prediction would never enter the likelihood"
                 return Err(MantraError::Validation("duplicate random effect".into()));
             }
         }
-        validate_covariance(&block.covariance, block.effects.len(), true)?;
+        validate_block_covariance(block, true)?;
         // Issue #97: resolve every `omega` cell the model reads, so the compile-time self-check
         // sees real values and every seeded evaluation resolves the leaf.
         let omega_leaf_values = omega_leaf_values_for(self, block)?;
@@ -16554,6 +16807,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             classes.push(MixtureClass {
                 id: class_id.clone(),
                 random_effect_covariance_overrides: BTreeMap::new(),
+                random_effect_covariance_cholesky_overrides: Default::default(),
             });
             weights.push(weight);
             for (parameter_index, &node_index) in combo.iter().enumerate() {
@@ -22468,6 +22722,154 @@ pub(crate) fn covariance_cells_agree(a: f64, b: f64, variance_i: f64, variance_j
     (a - b).abs() <= COVARIANCE_CELL_TOLERANCE * variance_i.abs().sqrt() * variance_j.abs().sqrt()
 }
 
+/// The covariance a lower-triangular factor declares, `L L^T`. Symmetric to the bit: each cell
+/// and its mirror are the same products summed in the same order.
+#[allow(clippy::needless_range_loop)]
+pub fn covariance_from_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let dimension = lower.len();
+    let mut matrix = vec![vec![0.0; dimension]; dimension];
+    for i in 0..dimension {
+        for j in 0..dimension {
+            matrix[i][j] = (0..dimension).map(|k| lower[i][k] * lower[j][k]).sum();
+        }
+    }
+    matrix
+}
+
+/// Checks a declared Cholesky factor of a covariance (issue #278) as a factor, without forming
+/// its product and factoring that again: square, finite, zero above the diagonal, and a diagonal
+/// that is positive and finite with a variance (the squared length of its row) that is too. That
+/// last pair is where a point of the log-Cholesky chart stops being a matrix: a pivot whose
+/// exponential underflowed to zero, or whose square does.
+///
+/// `allow_zero_variance` as for [`validate_covariance`]: a subject-level effect may be declared
+/// deterministic (issue #199) by a row and column that are exactly zero.
+#[allow(clippy::needless_range_loop)]
+pub fn validate_covariance_factor(
+    lower: &[Vec<f64>],
+    dimension: usize,
+    allow_zero_variance: bool,
+) -> Result<()> {
+    if lower.len() != dimension || lower.iter().any(|row| row.len() != dimension) {
+        return Err(MantraError::Validation(format!(
+            "covariance_cholesky must be a {dimension}x{dimension} matrix"
+        )));
+    }
+    for i in 0..dimension {
+        for j in 0..dimension {
+            let value = lower[i][j];
+            if !value.is_finite() || (j > i && value != 0.0) {
+                return Err(MantraError::Validation(
+                    "covariance_cholesky must be finite and lower triangular".into(),
+                ));
+            }
+        }
+    }
+    for i in 0..dimension {
+        let pivot = lower[i][i];
+        if pivot == 0.0 && allow_zero_variance {
+            let column_is_zero = (0..dimension).all(|k| lower[k][i] == 0.0);
+            if lower[i].iter().all(|&value| value == 0.0) && column_is_zero {
+                continue;
+            }
+            return Err(MantraError::Validation(format!(
+                "covariance_cholesky row/column {i} declares exactly zero variance but a nonzero \
+                 entry — a zero-variance dimension must have exactly zero covariance with \
+                 everything else"
+            )));
+        }
+        let variance: f64 = lower[i].iter().map(|value| value * value).sum();
+        if !(pivot > 0.0 && variance > 0.0 && variance.is_finite()) {
+            return Err(MantraError::Numerical(format!(
+                "covariance factor is not positive definite: pivot {i} is {pivot:e} and the \
+                 variance it gives is {variance:e}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// A declared covariance and the factor declared beside it (issue #278): the factor is checked
+/// as a factor, the covariance is its product, and a covariance that was also given must be that
+/// product to within the tolerance of [`covariance_cells_agree`], or the declaration is refused
+/// rather than one of the two preferred silently.
+fn covariance_of_declared_factor(
+    declared: &[Vec<f64>],
+    lower: &[Vec<f64>],
+    dimension: usize,
+    allow_zero_variance: bool,
+    what: &str,
+) -> Result<Vec<Vec<f64>>> {
+    validate_covariance_factor(lower, dimension, allow_zero_variance)?;
+    let product = covariance_from_lower(lower);
+    if declared.is_empty() {
+        return Ok(product);
+    }
+    if declared.len() != dimension || declared.iter().any(|row| row.len() != dimension) {
+        return Err(MantraError::Validation(format!(
+            "covariance must be a {dimension}x{dimension} matrix"
+        )));
+    }
+    for i in 0..dimension {
+        for j in 0..dimension {
+            if !covariance_cells_agree(declared[i][j], product[i][j], product[i][i], product[j][j])
+            {
+                return Err(MantraError::Validation(format!(
+                    "{what} declares a covariance and a covariance_cholesky that disagree at \
+                     ({i}, {j}): {:e} against {:e} from the factor",
+                    declared[i][j], product[i][j]
+                )));
+            }
+        }
+    }
+    Ok(product)
+}
+
+/// The lower Cholesky factor of a covariance whose zero-variance effects (issue #199: a row and
+/// column that are exactly zero) keep a zero row and column in the factor.
+fn lower_allowing_zero_variance(covariance: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let dimension = covariance.len();
+    let kept: Vec<usize> = (0..dimension)
+        .filter(|&i| covariance[i][i] != 0.0)
+        .collect();
+    let mut lower = vec![vec![0.0; dimension]; dimension];
+    if kept.is_empty() {
+        return Ok(lower);
+    }
+    let reduced: Vec<Vec<f64>> = kept
+        .iter()
+        .map(|&i| kept.iter().map(|&j| covariance[i][j]).collect())
+        .collect();
+    let reduced_lower = cholesky(&reduced)?;
+    for (a, &i) in kept.iter().enumerate() {
+        for (b, &j) in kept.iter().enumerate() {
+            lower[i][j] = reduced_lower[a][b];
+        }
+    }
+    Ok(lower)
+}
+
+/// Validates a block's covariance as it was declared (issue #278): by its factor, checked as a
+/// factor ([`validate_covariance_factor`]) and required to be what the `covariance` beside it is
+/// the product of, or by the matrix alone ([`validate_covariance`]). The product of a declared
+/// factor is never factored again to be believed.
+fn validate_block_covariance(block: &RandomEffectBlock, allow_zero_variance: bool) -> Result<()> {
+    let dimension = block.effects.len();
+    let Some(lower) = &block.covariance_cholesky else {
+        return validate_covariance(&block.covariance, dimension, allow_zero_variance);
+    };
+    validate_covariance_factor(lower, dimension, allow_zero_variance)?;
+    if block.covariance != covariance_from_lower(lower) {
+        return Err(MantraError::Validation(format!(
+            "random-effect block {} declares a covariance_cholesky whose product is not its \
+             covariance; compile the model through `ScientificModel::compile`, or set the factor \
+             through the plan",
+            block.id.0
+        )));
+    }
+    Ok(())
+}
+
 /// `allow_zero_variance` is `true` only for the subject-level (Omega) block: the deterministic
 /// boundary case (issue #199) has engine support (`mantra_engine::held_zero_eta`) only there.
 /// Occasion-level (Pi) blocks pass `false` and keep the strict pre-#199 positive-definite
@@ -23468,7 +23870,10 @@ impl ModelPackage {
     }
     pub fn semantic_hash(&self) -> Result<String> {
         self.validate()?;
-        let bytes = serde_json_canonicalizer::to_vec(&self.scientific_model)
+        // A covariance declared by its factor hashes with its product written out, so a package
+        // that gives the factor alone and the model a plan holds are one model (issue #278).
+        let model = self.scientific_model.with_declared_factor_covariances()?;
+        let bytes = serde_json_canonicalizer::to_vec(model.as_ref())
             .map_err(|e| MantraError::Serialization(e.to_string()))?;
         Ok(format!("{:x}", Sha256::digest(bytes)))
     }
@@ -23815,6 +24220,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
                 effects: eta_ids,
                 covariance: parameters.omega,
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: individuals,
             components: vec![StructuralComponent::OneCompartmentLinear {
@@ -24549,6 +24955,311 @@ mod tests {
         assert!(covariance_cells_agree(0.0, 0.0, 0.0, 1.0));
         assert!(!covariance_cells_agree(1e-300, 0.0, 0.0, 1.0));
         assert!(!covariance_cells_agree(f64::NAN, 0.0, 1.0, 1.0));
+    }
+
+    /// A factor whose product no longer factors as a matrix: the last pivot is `1e-12`, `1e-21`
+    /// of its diagonal entry.
+    fn collapsing_lower() -> Vec<Vec<f64>> {
+        vec![
+            vec![0.23, 0.0, 0.0],
+            vec![0.02, 0.17, 0.0],
+            vec![0.03, 0.01, 1e-12],
+        ]
+    }
+
+    fn three_eta_plan() -> ExecutableModelPlan {
+        load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// Issue #278: a covariance declared by its Cholesky factor is that factor's product, and
+    /// the plan carries the factor. The product of a factor with a small pivot does not factor
+    /// again (the pivot is lost to `eps` over its share of its diagonal entry), so given as a
+    /// matrix the same covariance is refused; and where the product does factor, the factor it
+    /// gives is not the one declared.
+    #[test]
+    fn a_covariance_declared_by_its_factor_is_carried_and_not_factored_again() {
+        let plan = three_eta_plan();
+        let lower = collapsing_lower();
+        let product = covariance_from_lower(&lower);
+        assert!(
+            plan.with_omega(&product).is_err(),
+            "control: as a matrix this covariance is not numerically positive definite"
+        );
+        let declared = plan.with_omega_factor(&lower).unwrap();
+        assert_eq!(declared.omega, product);
+        assert_eq!(declared.omega_lower().unwrap(), lower.as_slice());
+        assert_eq!(declared.free_omega_lower().unwrap(), lower.as_slice());
+        assert_eq!(declared.omega_reduced_lower().unwrap().0, lower.as_slice());
+        let block = &declared.model.random_effects[0];
+        assert_eq!(block.covariance_cholesky.as_ref(), Some(&lower));
+        assert_eq!(block.covariance, product);
+
+        // A pivot the matrix still holds, but not to the bit: the factor of the product differs
+        // from the factor declared, and the declared one is what the plan carries.
+        let mut milder = collapsing_lower();
+        milder[2][2] = 1e-7;
+        let from_matrix = plan
+            .with_omega(&covariance_from_lower(&milder))
+            .unwrap()
+            .omega_lower()
+            .unwrap()
+            .to_vec();
+        assert!((from_matrix[2][2] / 1e-7 - 1.0).abs() > 1e-9, "control");
+        assert_eq!(
+            plan.with_omega_factor(&milder)
+                .unwrap()
+                .omega_lower()
+                .unwrap(),
+            milder.as_slice()
+        );
+
+        // A plan whose covariance is a matrix carries the factor of that matrix, as before.
+        assert_eq!(plan.omega_lower().unwrap(), cholesky(&plan.omega).unwrap());
+        assert!(plan.model.random_effects[0].covariance_cholesky.is_none());
+    }
+
+    /// Every setter recompiles the plan from its model, and the factor is part of the model: a
+    /// later change of the fixed effects or the residual scales keeps it, to the bit. Setting the
+    /// covariance as a matrix drops it, and so does writing the plan's matrix directly, where the
+    /// factor is then that of the matrix written.
+    #[test]
+    fn every_setter_keeps_a_declared_factor_and_a_matrix_replaces_it() {
+        let lower = collapsing_lower();
+        let plan = three_eta_plan().with_omega_factor(&lower).unwrap();
+        let mut fixed = plan.fixed_coordinates();
+        fixed[0] += 0.1;
+        let mut residual = plan.residual_log_coordinates();
+        residual[0] -= 0.2;
+        let moved = plan
+            .with_fixed_coordinates(&fixed)
+            .unwrap()
+            .with_free_fixed_coordinates(&fixed)
+            .unwrap()
+            .with_residual_log_coordinates(&residual)
+            .unwrap()
+            .with_free_residual_log_coordinates(&residual)
+            .unwrap();
+        assert_eq!(moved.omega_lower().unwrap(), lower.as_slice());
+        assert_eq!(moved.fixed_coordinates(), fixed);
+
+        let matrix = vec![
+            vec![0.2, 0.0, 0.0],
+            vec![0.0, 0.25, 0.0],
+            vec![0.0, 0.0, 0.3],
+        ];
+        let replaced = moved.with_omega(&matrix).unwrap();
+        assert!(replaced.model.random_effects[0]
+            .covariance_cholesky
+            .is_none());
+        assert_eq!(replaced.omega_lower().unwrap(), cholesky(&matrix).unwrap());
+
+        let mut written = moved.clone();
+        written.omega = matrix.clone();
+        assert_eq!(
+            written.omega_lower().unwrap(),
+            cholesky(&matrix).unwrap(),
+            "a body whose matrix is no longer the declared factor's product is factored"
+        );
+        assert_eq!(moved.omega_lower().unwrap(), lower.as_slice());
+    }
+
+    /// The factor survives the wire: a model written with it and read back compiles to the same
+    /// plan, a package may give the factor alone, and one that gives a covariance which is not
+    /// the factor's product is refused. The semantic hash is that of the model with the product
+    /// written out, so the factor-only package and the one a plan holds are one model, and a
+    /// package that declares no factor hashes as it always did.
+    #[test]
+    fn a_declared_factor_survives_the_wire_and_must_agree_with_a_declared_covariance() {
+        let lower = collapsing_lower();
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let matrix_hash = package.semantic_hash().unwrap();
+        let plan = package
+            .compile()
+            .unwrap()
+            .with_omega_factor(&lower)
+            .unwrap();
+
+        let written = serde_json::to_string(&plan.model).unwrap();
+        assert!(written.contains("covariance_cholesky"));
+        let read: ScientificModel = serde_json::from_str(&written).unwrap();
+        let recompiled = read.compile().unwrap();
+        assert_eq!(recompiled.omega_lower().unwrap(), lower.as_slice());
+        assert_eq!(recompiled.omega, plan.omega);
+
+        // The factor alone.
+        let mut value: serde_json::Value = serde_json::from_str(&written).unwrap();
+        value["random_effects"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("covariance");
+        let factor_only: ScientificModel = serde_json::from_value(value).unwrap();
+        assert!(factor_only.random_effects[0].covariance.is_empty());
+        let from_factor = factor_only.compile().unwrap();
+        assert_eq!(from_factor.omega, plan.omega);
+        assert_eq!(from_factor.model, plan.model);
+
+        package.scientific_model = factor_only;
+        let factor_hash = package.semantic_hash().unwrap();
+        package.scientific_model = plan.model.clone();
+        assert_eq!(package.semantic_hash().unwrap(), factor_hash);
+        assert_ne!(factor_hash, matrix_hash);
+        package.scientific_model.random_effects[0].covariance_cholesky = None;
+        package.scientific_model.random_effects[0].covariance = three_eta_plan().omega.clone();
+        assert_eq!(package.semantic_hash().unwrap(), matrix_hash);
+
+        // A covariance beside the factor that is not its product.
+        let mut disagreeing = plan.model.clone();
+        disagreeing.random_effects[0].covariance[0][0] *= 1.0 + 1e-9;
+        let error = disagreeing
+            .compile()
+            .expect_err("the two declarations disagree");
+        assert!(error.to_string().contains("disagree"), "{error}");
+        // One that agrees to rounding is accepted, and the product is what the plan holds.
+        let mut rounding = plan.model.clone();
+        rounding.random_effects[0].covariance[0][0] *= 1.0 + 4.0 * f64::EPSILON;
+        assert_eq!(rounding.compile().unwrap().omega, plan.omega);
+    }
+
+    /// A declared factor is checked as a factor. This is where a point of the log-Cholesky chart
+    /// stops being a covariance: a pivot that underflowed to zero, or whose square does.
+    #[test]
+    fn a_declared_factor_is_checked_as_a_factor() {
+        assert!(validate_covariance_factor(&collapsing_lower(), 3, false).is_ok());
+        let with = |row: usize, column: usize, value: f64| {
+            let mut lower = collapsing_lower();
+            lower[row][column] = value;
+            lower
+        };
+        for (lower, reason) in [
+            (with(0, 2, 1e-3), "an entry above the diagonal"),
+            (with(1, 0, f64::NAN), "an entry that is not a number"),
+            (
+                with(2, 2, (-800.0_f64).exp()),
+                "a pivot that underflowed to zero",
+            ),
+            (with(2, 2, -1e-3), "a negative pivot"),
+            (with(2, 2, f64::INFINITY), "an infinite pivot"),
+        ] {
+            assert!(
+                validate_covariance_factor(&lower, 3, false).is_err(),
+                "{reason}"
+            );
+        }
+        let underflowed = validate_covariance_factor(&with(2, 2, 0.0), 3, false).unwrap_err();
+        assert!(
+            underflowed.to_string().contains("positive definite"),
+            "{underflowed}"
+        );
+        // A variance that underflows although its pivot does not.
+        let tiny = vec![vec![1e-200]];
+        assert!(validate_covariance_factor(&tiny, 1, false).is_err());
+        assert!(validate_covariance_factor(&[vec![1e-150]], 1, false).is_ok());
+        assert!(validate_covariance_factor(&collapsing_lower(), 2, false).is_err());
+
+        // A subject-level effect may be declared deterministic by a zero row and column.
+        let mut deterministic = collapsing_lower();
+        deterministic[2] = vec![0.0; 3];
+        assert!(validate_covariance_factor(&deterministic, 3, true).is_ok());
+        assert!(validate_covariance_factor(&deterministic, 3, false).is_err());
+        let mut half_zero = collapsing_lower();
+        half_zero[2][2] = 0.0;
+        assert!(validate_covariance_factor(&half_zero, 3, true).is_err());
+        let plan = three_eta_plan().with_omega_factor(&deterministic).unwrap();
+        assert_eq!(plan.omega[2], vec![0.0; 3]);
+        assert!(
+            plan.omega_lower().is_err(),
+            "the full matrix has a zero variance"
+        );
+    }
+
+    /// The factor of a principal sub-block comes from the rows of the factor, never from the
+    /// sub-block formed and factored: for two rows of three it is the closed form
+    /// `[[|a|, 0], [a.b / |a|, |a x b| / |a|]]`, here with a pivot of `1e-9` in a block whose
+    /// entries are all one to the last bit, which `cholesky` cannot factor.
+    #[test]
+    fn a_sub_block_factor_comes_from_the_rows_of_the_factor() {
+        let lower = vec![
+            vec![1.0, 0.0, 0.0],
+            vec![1.0, 1e-9, 0.0],
+            vec![1.0, 2e-9, 1e-12],
+        ];
+        let (a, b) = (&lower[1], &lower[2]);
+        let norm_a = a.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+        let cross = [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ];
+        let norm_cross = cross.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let factor = principal_sub_block_factor(&lower, &[1, 2]).unwrap();
+        assert!((factor[0][0] / norm_a - 1.0).abs() < 1e-14);
+        assert!((factor[1][0] / (dot / norm_a) - 1.0).abs() < 1e-14);
+        assert!(
+            (factor[1][1] / (norm_cross / norm_a) - 1.0).abs() < 1e-6,
+            "{} against {}",
+            factor[1][1],
+            norm_cross / norm_a
+        );
+        assert_eq!(factor[0][1], 0.0);
+        let product = covariance_from_lower(&lower);
+        let formed = vec![
+            vec![product[1][1], product[1][2]],
+            vec![product[2][1], product[2][2]],
+        ];
+        assert!(
+            cholesky(&formed).is_err(),
+            "control: the formed block is singular"
+        );
+
+        // A leading block, and one decoupled from the rest, are the sub-block of the factor itself.
+        assert_eq!(
+            principal_sub_block_factor(&lower, &[0, 1]).unwrap(),
+            vec![vec![1.0, 0.0], vec![1.0, 1e-9]]
+        );
+        let decoupled = vec![
+            vec![0.3, 0.0, 0.0],
+            vec![0.0, 0.2, 0.0],
+            vec![0.1, 0.0, 0.5],
+        ];
+        assert_eq!(
+            principal_sub_block_factor(&decoupled, &[0, 2]).unwrap(),
+            vec![vec![0.3, 0.0], vec![0.1, 0.5]]
+        );
+        assert!(principal_sub_block_factor(&lower, &[2, 1]).is_err());
+    }
+
+    /// The occasion-level tier takes a factor the same way, through the combined model that
+    /// validates the tiers together.
+    #[test]
+    fn an_occasion_level_covariance_is_declared_by_its_factor_too() {
+        let plan = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let r = plan.kappa_dimension();
+        let mut pi_lower = cholesky(&plan.occasion_block.as_ref().unwrap().pi).unwrap();
+        assert_eq!(plan.pi_lower().unwrap(), pi_lower.as_slice());
+        pi_lower[r - 1][r - 1] = 1e-40;
+        let q = plan.eta_dimension();
+        let mut omega_lower = cholesky(&plan.omega).unwrap();
+        omega_lower[q - 1][q - 1] = 1e-30;
+        let declared = plan
+            .with_pi_factor(&pi_lower)
+            .unwrap()
+            .with_omega_factor(&omega_lower)
+            .unwrap();
+        assert_eq!(declared.pi_lower().unwrap(), pi_lower.as_slice());
+        assert_eq!(declared.free_pi_lower().unwrap(), pi_lower.as_slice());
+        assert_eq!(declared.omega_lower().unwrap(), omega_lower.as_slice());
+        assert!(plan.rho_lower().is_err(), "no period block");
     }
 
     /// Local central-difference gradient/Hessian oracle, mirroring
@@ -26222,6 +26933,7 @@ got {a1}"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -26377,6 +27089,7 @@ got {a1}"
                 effects: vec![SemanticId("ETA_KA".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("KA_i".into()),
@@ -27279,6 +27992,7 @@ got {a1}"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("CL_i".into()),
@@ -27503,6 +28217,7 @@ got {a1}"
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("CL_i".into()),
@@ -29842,6 +30557,7 @@ got {a1}"
                 ],
                 level: Default::default(),
                 same,
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -30002,6 +30718,7 @@ got {a1}"
             covariance: vec![vec![0.01]],
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
+            covariance_cholesky: None,
         });
         let error = model.compile().unwrap_err();
         assert!(
@@ -30198,6 +30915,7 @@ got {a1}"
             covariance: vec![vec![0.01]],
             level: RandomEffectLevel::Occasion(every_dose_rule()),
             same: Vec::new(),
+            covariance_cholesky: None,
         });
         let error = model.compile().unwrap_err();
         assert!(
@@ -33690,6 +34408,7 @@ but the order-{} entry is {}",
                 covariance: vec![vec![0.04, 0.0], vec![0.0, 0.09]],
                 level: Default::default(),
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -33748,10 +34467,12 @@ but the order-{} entry is {}",
                 MixtureClass {
                     id: SemanticId("SLOW".into()),
                     random_effect_covariance_overrides: BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
                 MixtureClass {
                     id: SemanticId("FAST".into()),
                     random_effect_covariance_overrides: BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
             ],
             weights: MixtureWeights::Fixed {

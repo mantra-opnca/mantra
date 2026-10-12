@@ -21,7 +21,7 @@
 //! cannot touch — it is a genuine approximation whose error falls with the group's information.
 
 use mantra_data::SubjectEvents;
-use mantra_model::{cholesky, ExecutableModelPlan};
+use mantra_model::ExecutableModelPlan;
 use mantra_types::Result;
 
 use crate::block_elimination::{periods_nested_in_group, ArrowSchur, EstimatingEquationJacobian};
@@ -127,6 +127,9 @@ impl KappaShrinkProjection {
         searched_offset: usize,
         size: usize,
         prior: &[Vec<f64>],
+        // The factor of `prior`'s principal sub-block on the given local positions, from the
+        // plan (issue #278): never the sub-block formed here and factored.
+        prior_sub_block_lower: impl Fn(&[usize]) -> Result<Vec<Vec<f64>>>,
         shrunk: &[usize],
     ) -> Result<LiftBlock> {
         let local_identified: Vec<usize> = (0..size)
@@ -140,14 +143,10 @@ impl KappaShrinkProjection {
             .filter(|local| shrunk.contains(&(offset + local)))
             .collect();
         let mut prior_variance = vec![None; size];
-        let prior_aa: Vec<Vec<f64>> = local_identified
-            .iter()
-            .map(|&a| local_identified.iter().map(|&b| prior[a][b]).collect())
-            .collect();
         let prior_aa_lower = if local_identified.is_empty() {
             Vec::new()
         } else {
-            cholesky(&prior_aa)?
+            prior_sub_block_lower(&local_identified)?
         };
         // Nothing shrunk, or the whole group shrunk (its conditional mean is exactly 0): the
         // lift is already complete. Otherwise shrunk rows get `Π_UA Π_AA⁻¹`.
@@ -207,7 +206,7 @@ impl KappaShrinkProjection {
             searched_prior_lower: if q == 0 {
                 Vec::new()
             } else {
-                cholesky(&model.omega)?
+                model.omega_lower()?.to_vec()
             },
         }];
         let mut searched_offset = q;
@@ -217,7 +216,14 @@ impl KappaShrinkProjection {
                 .as_ref()
                 .expect("kappa_groups > 0 implies an occasion block")
                 .pi;
-            let block = Self::block(q + group * r, searched_offset, r, pi, shrunk)?;
+            let block = Self::block(
+                q + group * r,
+                searched_offset,
+                r,
+                pi,
+                |positions| model.pi_sub_block_lower(positions),
+                shrunk,
+            )?;
             searched_offset += block.searched_size();
             blocks.push(block);
         }
@@ -233,6 +239,7 @@ impl KappaShrinkProjection {
                 searched_offset,
                 s,
                 rho,
+                |positions| model.rho_sub_block_lower(positions),
                 shrunk,
             )?;
             searched_offset += block.searched_size();

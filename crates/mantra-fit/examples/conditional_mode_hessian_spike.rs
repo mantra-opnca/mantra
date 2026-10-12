@@ -91,6 +91,7 @@ fn mm_stiff_model() -> ScientificModel {
             effects: vec![SemanticId("ETA_VMAX".into())],
             covariance: vec![vec![0.04]],
             same: Vec::new(),
+            covariance_cholesky: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

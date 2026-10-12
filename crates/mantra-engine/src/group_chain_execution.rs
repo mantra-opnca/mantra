@@ -36,7 +36,7 @@
 use std::collections::BTreeMap;
 
 use mantra_data::SubjectEvents;
-use mantra_model::{cholesky, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::block_elimination::ArrowSchur;
@@ -210,18 +210,20 @@ pub fn group_chain_prior_blocks(
     let mut blocks = instances
         .into_iter()
         .map(|(offset, tier)| {
-            let tier = model.group_chain.get(tier).ok_or_else(|| {
-                MantraError::Validation(format!("the plan has no group tier {tier}"))
-            })?;
+            if tier >= model.group_chain.len() {
+                return Err(MantraError::Validation(format!(
+                    "the plan has no group tier {tier}"
+                )));
+            }
             Ok(PriorBlock {
                 offset,
-                covariance_lower: cholesky(&tier.sigma_group)?,
+                covariance_lower: model.sigma_group_lower(tier)?.to_vec(),
             })
         })
         .collect::<Result<Vec<_>>>()?;
     let q = model.eta_dimension();
     if q > 0 {
-        let omega_lower = cholesky(&model.omega)?;
+        let omega_lower = model.omega_lower()?.to_vec();
         for member in 0..members {
             blocks.push(PriorBlock {
                 offset: unit.hub_dimension + member * q,
@@ -327,15 +329,15 @@ fn group_chain_full_joint_terms(
     for (&(tier_index, ref _label), &offset) in &unit.offsets {
         let tier = &model.group_chain[tier_index];
         let dim = tier.group_effect_ids.len();
-        let sigma_lower = cholesky(&tier.sigma_group)?;
+        let sigma_lower = model.sigma_group_lower(tier_index)?;
         let kappa = &hub[offset..offset + dim];
-        let sigma_inv_kappa = solve_cholesky(&sigma_lower, kappa)?;
+        let sigma_inv_kappa = solve_cholesky(sigma_lower, kappa)?;
         let quad = kappa
             .iter()
             .zip(&sigma_inv_kappa)
             .map(|(a, b)| a * b)
             .sum::<f64>();
-        let logdet = logdet_from_cholesky(&sigma_lower);
+        let logdet = logdet_from_cholesky(sigma_lower);
         let prior_nll =
             0.5 * quad + 0.5 * logdet + 0.5 * dim as f64 * (2.0 * std::f64::consts::PI).ln();
         conditional_nll += prior_nll;
@@ -345,7 +347,7 @@ fn group_chain_full_joint_terms(
         for a in 0..dim {
             let mut basis = vec![0.0; dim];
             basis[a] = 1.0;
-            let column = solve_cholesky(&sigma_lower, &basis)?;
+            let column = solve_cholesky(sigma_lower, &basis)?;
             for (b, value) in column.into_iter().enumerate() {
                 hessian[theta_prefix + offset + b][theta_prefix + offset + a] += value;
             }

@@ -1159,7 +1159,8 @@ pub fn compute_population_diagnostics(
         // Tangent leverage: h_{jj} = J_j (I_i + Omega^{-1})^{-1} J_j^T / v_j, taken in the basis
         // `eta = L z` where `Omega = L L^T` is the identity (issue #280): with `W = I + L^T I_i L`
         // it is `(L^T J_j)^T W^-1 (L^T J_j) / v_j`, and no `Omega^-1` is formed.
-        let whitening = crate::prior_whitening::PriorWhitening::single(cholesky(omega)?)?;
+        let whitening =
+            crate::prior_whitening::PriorWhitening::single(model.omega_lower()?.to_vec())?;
         let mut whitened_precision = whitening.curvature(&info_matrix);
         for (k, row) in whitened_precision.iter_mut().enumerate() {
             row[k] += 1.0;
@@ -2829,6 +2830,7 @@ mod tests {
                 ],
                 level: Default::default(),
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

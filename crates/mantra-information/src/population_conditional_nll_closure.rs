@@ -485,24 +485,31 @@ impl OmegaPrecomputedDerivatives {
         model.reject_held_zero_omega(
             "the exact Laplace closure's Omega chart derivatives (OmegaPrecomputedDerivatives)",
         )?;
-        Self::new_with_free_chart(&model.omega, &model.free_omega_matrix(), |free| {
+        // The factors the plan carries (issue #278): those Omega was declared by where it was,
+        // and those of the matrices otherwise.
+        let free_point = SpdPoint::from_matrix_and_lower(
+            model.free_omega_matrix(),
+            model.free_omega_lower()?.to_vec(),
+        )?;
+        Self::new_with_free_chart(&model.omega, model.omega_lower()?, free_point, |free| {
             model.expand_omega_derivative_like(free)
         })
     }
 
     pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
-        Self::new_with_free_chart(omega, omega, |free| free.to_vec())
+        let free_point = SpdPoint::new(omega.to_vec())?;
+        Self::new_with_free_chart(omega, &cholesky(omega)?, free_point, |free| free.to_vec())
     }
 
     #[allow(clippy::needless_range_loop)]
     fn new_with_free_chart(
         omega: &[Vec<f64>],
-        free_omega: &[Vec<f64>],
+        omega_lower: &[Vec<f64>],
+        free_point: SpdPoint,
         expand: impl Fn(&[Vec<f64>]) -> Vec<Vec<f64>>,
     ) -> Result<Self> {
         let q = omega.len();
-        let free_dim = free_omega.len();
-        let free_point = SpdPoint::new(free_omega.to_vec())?;
+        let free_dim = free_point.matrix().len();
         let (_, free_jacobian) = free_point.natural_lower_triangle_and_coordinate_jacobian()?;
         let (_, free_second) = free_point.natural_lower_triangle_second_coordinate_derivatives()?;
         let m = free_jacobian.first().map_or(0, |row| row.len());
@@ -559,11 +566,17 @@ impl OmegaPrecomputedDerivatives {
             }
         }
 
-        let natural =
-            Self::from_chart_derivatives(omega, omega_jacobian, omega_second, omega_rows, m)?;
+        let natural = Self::from_chart_derivatives(
+            omega,
+            omega_lower,
+            omega_jacobian,
+            omega_second,
+            omega_rows,
+            m,
+        )?;
 
         // The same chart derivatives in the basis where `omega` is the identity (issue #280).
-        let lower = cholesky(omega)?;
+        let lower = omega_lower.to_vec();
         let mut whitened_jacobian = vec![vec![0.0; m]; omega_rows];
         let mut whitened_second = vec![vec![vec![0.0; m]; m]; omega_rows];
         let write_lower_rows = |matrix: &[Vec<f64>], mut put: Box<dyn FnMut(usize, f64) + '_>| {
@@ -602,6 +615,7 @@ impl OmegaPrecomputedDerivatives {
             .collect();
         let derivatives = Self::from_chart_derivatives(
             &identity,
+            &identity,
             whitened_jacobian,
             whitened_second,
             omega_rows,
@@ -622,23 +636,23 @@ impl OmegaPrecomputedDerivatives {
         })
     }
 
-    /// `Omega^-1` and its first and second chart derivatives from `omega` and the chart's
-    /// Jacobian and second derivative of it.
+    /// `Omega^-1` and its first and second chart derivatives from `omega`, its lower Cholesky
+    /// factor, and the chart's Jacobian and second derivative of it.
     #[allow(clippy::needless_range_loop)]
     fn from_chart_derivatives(
         omega: &[Vec<f64>],
+        lower: &[Vec<f64>],
         omega_jacobian: Vec<Vec<f64>>,
         omega_second: Vec<Vec<Vec<f64>>>,
         omega_rows: usize,
         m: usize,
     ) -> Result<Self> {
         let q = omega.len();
-        let lower = cholesky(omega)?;
         let mut omega_inverse = vec![vec![0.0; q]; q];
         for a in 0..q {
             let mut basis = vec![0.0; q];
             basis[a] = 1.0;
-            let column = solve_cholesky(&lower, &basis)?;
+            let column = solve_cholesky(lower, &basis)?;
             for (row, value) in column.into_iter().enumerate() {
                 omega_inverse[row][a] = value;
             }
@@ -3023,6 +3037,7 @@ mod tests {
                 effects: vec![SemanticId("ETA_CL".into()), SemanticId("ETA_V".into())],
                 covariance: vec![vec![0.09, 0.0], vec![0.0, 0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -4094,6 +4109,7 @@ mod tests {
                     source: vec![SemanticId("ETA_CL_1".into())],
                     replicas: vec![vec![SemanticId("ETA_CL_2".into())]],
                 }],
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

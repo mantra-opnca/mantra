@@ -22,6 +22,7 @@ use mantra_engine::{conditional_nll, evaluate_population_with_approximation};
 use mantra_information::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached, InformationKind,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
     load_model_package, AgqSpec, ExecutableModelPlan, GenericOdeSolverPolicy, GenericOdeTolerances,
@@ -102,7 +103,10 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         .unwrap()
         .with_residual_log_coordinates(residual)
         .unwrap();
-    let free = SpdPoint::from_coordinates(q, omega).unwrap().matrix.clone();
+    let free = SpdPoint::from_coordinates(q, omega)
+        .unwrap()
+        .matrix()
+        .clone();
     plan.with_omega(&base.expand_omega_like(&free)).unwrap()
 }
 
@@ -110,7 +114,7 @@ fn theta_of(base: &ExecutableModelPlan) -> Vec<f64> {
     let mut theta = base.fixed_log_coordinates();
     theta.extend(base.residual_log_coordinates());
     theta.extend(
-        SpdPoint::new(base.free_omega_matrix())
+        base.free_omega_chart_point()
             .unwrap()
             .coordinates()
             .unwrap(),

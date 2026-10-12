@@ -58,7 +58,7 @@ use mantra_engine::occasions::{
     build_subject_schedules_with_period, SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
 use mantra_engine::PredictionRecordState;
-use mantra_manifolds::SpdPoint;
+use mantra_manifolds::CovarianceChart;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId};
 use serde::{Deserialize, Serialize};
@@ -530,7 +530,7 @@ pub fn occasion_expected_information_blocks_cached(
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<OccasionExpectedInformationBlocks> {
     model.require_expected_information("occasion expected information")?;
-    let block = model.occasion_block.as_ref().ok_or_else(|| {
+    model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "occasion_expected_information_blocks_cached needs an occasion-level random-effect \
              block"
@@ -558,7 +558,7 @@ pub fn occasion_expected_information_blocks_cached(
     let residual_dim = residual_coordinates.len();
     let dimension = m_omega + m_pi + m_rho + residual_dim;
 
-    let omega_point = SpdPoint::new(model.free_omega_matrix())?;
+    let omega_point = model.free_omega_chart_point()?;
     let (_, omega_natural_jacobian) =
         omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
@@ -575,7 +575,7 @@ pub fn occasion_expected_information_blocks_cached(
         omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
     }
 
-    let pi_point = SpdPoint::new(block.pi.clone())?;
+    let pi_point = model.pi_chart_point()?;
     let (_, pi_natural_jacobian) = pi_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut pi_derivatives_natural = Vec::with_capacity(m_pi);
     for a in 0..m_pi {
@@ -595,8 +595,8 @@ pub fn occasion_expected_information_blocks_cached(
     // deeper. `m_rho == 0` (no period block) leaves this empty, so every loop over it below is a
     // no-op and the whole function degenerates to its pre-phase-4 behavior.
     let mut rho_derivatives_natural = Vec::with_capacity(m_rho);
-    if let Some(period_block) = &model.period_block {
-        let rho_point = SpdPoint::new(period_block.rho.clone())?;
+    if model.period_block.is_some() {
+        let rho_point = model.rho_chart_point()?;
         let (_, rho_natural_jacobian) =
             rho_point.natural_lower_triangle_and_coordinate_jacobian()?;
         for a in 0..m_rho {

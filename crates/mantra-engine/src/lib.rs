@@ -2845,8 +2845,8 @@ pub fn conditional_nll_directional_derivative(
     {
         *g += d;
     }
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let omega_lower = model.omega_lower()?;
+    let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
     for (g, direction) in directional_gradient.iter_mut().zip(directions) {
         let eta_direction = &direction[p + r..];
         *g += omega_inv_eta
@@ -2971,8 +2971,8 @@ pub fn conditional_nll_adjoint_gradient(
     gradient[p..p + r].copy_from_slice(&residual_gradient);
     gradient[p + r..].copy_from_slice(&ode_gradient[p..]);
 
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let omega_lower = model.omega_lower()?;
+    let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
     for (g, value) in gradient[p + r..].iter_mut().zip(&omega_inv_eta) {
         *g += value;
     }
@@ -4479,17 +4479,38 @@ pub(crate) fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
 /// that itself, but the quadratic form's held-zero row/column of `Omega^-1` is exactly zero
 /// regardless, so a nonzero held-zero eta component would silently be ignored here rather than
 /// caught — callers must guarantee it.
+///
+/// Production reads the factor from the plan ([`plan_eta_prior_nll`], issue #278); this form,
+/// which factors the matrix it is given, is what the tests compare against.
+#[cfg(test)]
 pub(crate) fn eta_prior_nll_held(
     eta: &[f64],
     omega: &[Vec<f64>],
     held_zero: &BTreeSet<usize>,
 ) -> Result<f64> {
     let (lower, free) = omega_reduced_cholesky(omega, held_zero)?;
-    let solved = omega_reduced_solve(&lower, &free, eta.len(), eta)?;
+    eta_prior_nll_from_reduced_factor(eta, &lower, &free)
+}
+
+/// [`eta_prior_nll_held`] from the factor of Omega's non-held-zero block and the indices it is
+/// over. A plan's own is `ExecutableModelPlan::omega_reduced_lower` (issue #278): the factor Omega
+/// was declared by where it was, and the factor of the matrix otherwise.
+fn eta_prior_nll_from_reduced_factor(
+    eta: &[f64],
+    lower: &[Vec<f64>],
+    free: &[usize],
+) -> Result<f64> {
+    let solved = omega_reduced_solve(lower, free, eta.len(), eta)?;
     let quad = eta.iter().zip(&solved).map(|(a, b)| a * b).sum::<f64>();
-    let logdet = logdet_from_cholesky(&lower);
+    let logdet = logdet_from_cholesky(lower);
     let free_count = free.len();
     Ok(0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * PI).ln())
+}
+
+/// The eta prior's negative log density under a plan's Omega, held-zero effects excluded.
+fn plan_eta_prior_nll(model: &ExecutableModelPlan, eta: &[f64]) -> Result<f64> {
+    let (lower, free) = model.omega_reduced_lower()?;
+    eta_prior_nll_from_reduced_factor(eta, lower, free)
 }
 
 /// [`eta_prior_nll_held`] with an empty held-zero set — the exact pre-#199 formula, kept under its
@@ -4511,7 +4532,7 @@ pub fn conditional_nll(
 ) -> Result<f64> {
     Ok(
         observation_nll_at_eta(model, subject, eta, generic_ode_solver)?
-            + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?,
+            + plan_eta_prior_nll(model, eta)?,
     )
 }
 
@@ -4554,7 +4575,7 @@ pub fn conditional_nll_with_group(
     let predictions = simulate_subject_with_group(model, subject, eta, group, generic_ode_solver)?;
     Ok(
         observation_nll_for_plan_with_eta_and_group(&predictions, model, eta, group)?
-            + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?,
+            + plan_eta_prior_nll(model, eta)?,
     )
 }
 
@@ -4628,15 +4649,14 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
         predictions,
     } = observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
     let q = eta.len();
-    let held_zero = model.held_zero_omega_indices();
-    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
-    let logdet = logdet_from_cholesky(&lower);
+    let (lower, free) = model.omega_reduced_lower()?;
+    let logdet = logdet_from_cholesky(lower);
     let free_count = free.len();
     // Direct triangular solve against `eta` itself, not a matrix-vector product against a
     // separately-computed `Omega^-1` — bit-identical to the pre-#199 `solve_cholesky(&omega_lower,
     // eta)` when `held_zero` is empty (see `omega_reduced_solve`'s doc comment for why this
     // distinction matters).
-    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
+    let omega_inv_eta = omega_reduced_solve(lower, free, q, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
@@ -4649,10 +4669,10 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
         *g += o;
     }
-    for &a in &free {
+    for &a in free {
         let mut basis = vec![0.0; q];
         basis[a] = 1.0;
-        let column = omega_reduced_solve(&lower, &free, q, &basis)?;
+        let column = omega_reduced_solve(lower, free, q, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
             hessian[b][a] += value;
         }
@@ -4899,14 +4919,23 @@ fn omega_inverse_and_logdet(
     omega: &[Vec<f64>],
     held_zero: &BTreeSet<usize>,
 ) -> Result<(Vec<Vec<f64>>, f64)> {
-    let n = omega.len();
     let (lower, free) = omega_reduced_cholesky(omega, held_zero)?;
-    let logdet = logdet_from_cholesky(&lower);
+    omega_inverse_and_logdet_from_reduced_factor(&lower, &free, omega.len())
+}
+
+/// [`omega_inverse_and_logdet`] from the factor of the non-held-zero block and its indices
+/// (a plan's own: `ExecutableModelPlan::omega_reduced_lower`).
+fn omega_inverse_and_logdet_from_reduced_factor(
+    lower: &[Vec<f64>],
+    free: &[usize],
+    n: usize,
+) -> Result<(Vec<Vec<f64>>, f64)> {
+    let logdet = logdet_from_cholesky(lower);
     let mut inverse = vec![vec![0.0; n]; n];
-    for &a in &free {
+    for &a in free {
         let mut basis = vec![0.0; n];
         basis[a] = 1.0;
-        let column = omega_reduced_solve(&lower, &free, n, &basis)?;
+        let column = omega_reduced_solve(lower, free, n, &basis)?;
         for (i, value) in column.into_iter().enumerate() {
             inverse[i][a] = value;
         }
@@ -5193,14 +5222,14 @@ pub fn add_eta_prior_to_joint(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let omega_lower = model.omega_lower()?;
+    let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
         .map(|(a, b)| a * b)
         .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
+    let logdet = logdet_from_cholesky(omega_lower);
     let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
     let total_nll = observation_nll + prior_nll;
 
@@ -5210,7 +5239,7 @@ pub fn add_eta_prior_to_joint(
     for a in 0..q {
         let mut basis = vec![0.0; q];
         basis[a] = 1.0;
-        let column = solve_cholesky(&omega_lower, &basis)?;
+        let column = solve_cholesky(omega_lower, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
             hessian[p + r + b][p + r + a] += value;
         }
@@ -5515,14 +5544,14 @@ pub fn conditional_nll_joint_gradient(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let omega_lower = model.omega_lower()?;
+    let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
         .map(|(a, b)| a * b)
         .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
+    let logdet = logdet_from_cholesky(omega_lower);
     let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
     for (k, o) in omega_inv_eta.into_iter().enumerate() {
         gradient[p + r + k] += o;
@@ -5701,14 +5730,14 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = model.eta_dimension();
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let omega_lower = model.omega_lower()?;
+    let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
         .map(|(a, b)| a * b)
         .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
+    let logdet = logdet_from_cholesky(omega_lower);
     let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
     let total_nll = observation_nll_val + prior_nll;
 
@@ -5718,7 +5747,7 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
     for a in 0..q {
         let mut basis = vec![0.0; q];
         basis[a] = 1.0;
-        let column = solve_cholesky(&omega_lower, &basis)?;
+        let column = solve_cholesky(omega_lower, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
             hessian[p + r + b][p + r + a] += value;
         }
@@ -6643,11 +6672,10 @@ pub fn conditional_nll_gradient(
     let (observation_nll_val, mut gradient) =
         observation_nll_gradient(model, subject, eta, generic_ode_solver)?;
     let q = eta.len();
-    let held_zero = model.held_zero_omega_indices();
-    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
-    let logdet = logdet_from_cholesky(&lower);
+    let (lower, free) = model.omega_reduced_lower()?;
+    let logdet = logdet_from_cholesky(lower);
     let free_count = free.len();
-    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
+    let omega_inv_eta = omega_reduced_solve(lower, free, q, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
@@ -6815,8 +6843,9 @@ fn eta_fisher_information(
 ) -> Result<Vec<Vec<f64>>> {
     let q = eta.len();
     let mut information = subject_data_fisher_information(model, subject, eta, generic_ode_solver)?;
+    let (lower, free) = model.omega_reduced_lower()?;
     let (omega_inverse_matrix, _logdet) =
-        omega_inverse_and_logdet(&model.omega, &model.held_zero_omega_indices())?;
+        omega_inverse_and_logdet_from_reduced_factor(lower, free, model.omega.len())?;
     for a in 0..q {
         for b in 0..q {
             information[b][a] += omega_inverse_matrix[b][a];
@@ -7648,14 +7677,8 @@ impl SubspaceProjection {
             });
         }
 
-        // Extract Omega_AA (q_A x q_A)
-        let mut omega_aa = vec![vec![0.0; q_a]; q_a];
-        for (a_idx, &a) in identified.iter().enumerate() {
-            for (b_idx, &b) in identified.iter().enumerate() {
-                omega_aa[a_idx][b_idx] = model.omega[a][b];
-            }
-        }
-        let omega_aa_lower = cholesky(&omega_aa)?;
+        // The factor of Omega_AA (q_A x q_A), from the plan (issue #278).
+        let omega_aa_lower = model.omega_sub_block_lower(&identified)?;
 
         let mut w = vec![vec![0.0; q_a]; q_u];
         for (u_idx, &u) in unidentifiable.iter().enumerate() {
@@ -7760,19 +7783,14 @@ impl EtaSearchBasis {
         searched: Vec<usize>,
         rest: Vec<usize>,
     ) -> Result<Self> {
-        let searched_omega: Vec<Vec<f64>> = searched
-            .iter()
-            .map(|&a| searched.iter().map(|&b| model.omega[a][b]).collect())
-            .collect();
         let whitening = if searched.is_empty() {
             prior_whitening::PriorWhitening::new(Vec::new(), 0)?
         } else {
-            prior_whitening::PriorWhitening::single(cholesky(&searched_omega)?)?
+            prior_whitening::PriorWhitening::single(model.omega_sub_block_lower(&searched)?)?
         };
-        let held_zero = model.held_zero_omega_indices();
-        let (free_lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
+        let (free_lower, free) = model.omega_reduced_lower()?;
         let prior_constant =
-            0.5 * logdet_from_cholesky(&free_lower) + 0.5 * free.len() as f64 * (2.0 * PI).ln();
+            0.5 * logdet_from_cholesky(free_lower) + 0.5 * free.len() as f64 * (2.0 * PI).ln();
         Ok(Self {
             projection: std::sync::Arc::new(SubspaceProjection::new(model, searched, rest)?),
             whitening,
@@ -10226,6 +10244,7 @@ mod tests {
                 ],
                 level: Default::default(),
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -15101,6 +15120,7 @@ mod tests {
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -15236,6 +15256,7 @@ mod tests {
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -15565,10 +15586,12 @@ mod tests {
                 MixtureClass {
                     id: SemanticId("SLOW".into()),
                     random_effect_covariance_overrides: BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
                 MixtureClass {
                     id: SemanticId("FAST".into()),
                     random_effect_covariance_overrides: BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
             ],
             weights: MixtureWeights::Fixed {

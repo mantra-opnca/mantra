@@ -13,7 +13,7 @@ pub(crate) fn model_at_joint_coordinates(
     let q = model.eta_dimension();
     let omega = mantra_manifolds::SpdPoint::from_coordinates(q, &theta[p + r..])
         .unwrap()
-        .matrix;
+        .into_matrix();
     model
         .with_fixed_log_coordinates(&theta[..p])
         .unwrap()
@@ -28,7 +28,7 @@ pub(crate) fn joint_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
     let mut theta = model.fixed_log_coordinates();
     theta.extend(model.residual_log_coordinates());
     theta.extend(
-        mantra_manifolds::SpdPoint::new(model.omega.clone())
+        mantra_manifolds::CovarianceChart::omega_chart_point(model)
             .unwrap()
             .coordinates()
             .unwrap(),

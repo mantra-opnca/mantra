@@ -356,6 +356,7 @@ mod tests {
             covariance: vec![vec![0.09]],
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
+            covariance_cholesky: None,
         })
         .chain(tiers.iter().map(|(covariate, parent)| RandomEffectBlock {
             id: SemanticId(format!("IOG_{covariate}")),
@@ -366,6 +367,7 @@ mod tests {
                 parent: parent.map(|id| SemanticId(id.into())),
             },
             same: Vec::new(),
+            covariance_cholesky: None,
         }))
         .collect();
         let model = ScientificModel {

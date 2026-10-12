@@ -30,6 +30,7 @@ use mantra_information::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
     ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation, RuntimePolicy,
@@ -180,7 +181,7 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let (residual, omega) = rest.split_at(r);
     let matrix = SpdPoint::from_coordinates(base.eta_dimension(), omega)
         .unwrap()
-        .matrix;
+        .into_matrix();
     base.with_fixed_log_coordinates(fixed)
         .unwrap()
         .with_residual_log_coordinates(residual)
@@ -192,12 +193,7 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
 fn theta_of(base: &ExecutableModelPlan) -> Vec<f64> {
     let mut theta = base.fixed_log_coordinates();
     theta.extend(base.residual_log_coordinates());
-    theta.extend(
-        SpdPoint::new(base.omega.clone())
-            .unwrap()
-            .coordinates()
-            .unwrap(),
-    );
+    theta.extend(base.omega_chart_point().unwrap().coordinates().unwrap());
     theta
 }
 

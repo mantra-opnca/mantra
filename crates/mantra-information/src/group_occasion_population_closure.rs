@@ -30,6 +30,7 @@
 //! whole call, mirroring `group_population_closure.rs`'s own "no partial-failure capture this
 //! phase" choice.
 
+use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -61,14 +62,14 @@ pub fn group_occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<V
     require_single_group_tier(model, "group_occasion_theta_coordinates")?;
     let mut theta = model.fixed_log_coordinates();
     theta.extend(model.residual_log_coordinates());
-    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
-    if let Some(block) = model.occasion_block.as_ref() {
-        theta.extend(SpdPoint::new(block.pi.clone())?.coordinates()?);
+    theta.extend(model.free_omega_chart_point()?.coordinates()?);
+    if model.occasion_block.is_some() {
+        theta.extend(model.pi_chart_point()?.coordinates()?);
     }
-    if let Some(block) = model.period_block.as_ref() {
-        theta.extend(SpdPoint::new(block.rho.clone())?.coordinates()?);
+    if model.period_block.is_some() {
+        theta.extend(model.rho_chart_point()?.coordinates()?);
     }
-    theta.extend(SpdPoint::new(model.group_chain[0].sigma_group.clone())?.coordinates()?);
+    theta.extend(model.sigma_group_chart_point(0)?.coordinates()?);
     Ok(theta)
 }
 
@@ -100,18 +101,18 @@ pub fn group_occasion_model_at_theta(
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
+        .with_omega(&model.expand_omega_like(omega_free.matrix()))?;
     if m_pi > 0 {
         let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..p + s + m + m_pi])?;
-        candidate = candidate.with_pi(&pi.matrix)?;
+        candidate = candidate.with_pi(pi.matrix())?;
     }
     if m_rho > 0 {
         let rho =
             SpdPoint::from_coordinates(u, &theta[p + s + m + m_pi..p + s + m + m_pi + m_rho])?;
-        candidate = candidate.with_rho(&rho.matrix)?;
+        candidate = candidate.with_rho(rho.matrix())?;
     }
     let sigma_group = SpdPoint::from_coordinates(t, &theta[p + s + m + m_pi + m_rho..])?;
-    candidate = candidate.with_sigma_group(&sigma_group.matrix)?;
+    candidate = candidate.with_sigma_group(sigma_group.matrix())?;
     Ok(candidate)
 }
 

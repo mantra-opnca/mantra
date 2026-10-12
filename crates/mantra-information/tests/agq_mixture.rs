@@ -26,6 +26,7 @@ use mantra_information::{
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached, InformationKind,
     PopulationGradientKind, PopulationMixtureClosure,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
 use mantra_model::{
     load_model_package, AgqSpec, ExecutableModelPlan, GenericOdeSolverPolicy, GridFactor,
@@ -188,7 +189,7 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64], phi: Option<&[f64]>) -> Ex
         .unwrap();
     let matrix = SpdPoint::from_coordinates(base.eta_dimension(), omega)
         .unwrap()
-        .matrix
+        .matrix()
         .clone();
     plan = plan.with_omega(&matrix).unwrap();
     if let Some(phi) = phi {
@@ -203,12 +204,7 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64], phi: Option<&[f64]>) -> Ex
 fn theta_of(base: &ExecutableModelPlan) -> Vec<f64> {
     let mut theta = base.fixed_log_coordinates();
     theta.extend(base.residual_log_coordinates());
-    theta.extend(
-        SpdPoint::new(base.omega.clone())
-            .unwrap()
-            .coordinates()
-            .unwrap(),
-    );
+    theta.extend(base.omega_chart_point().unwrap().coordinates().unwrap());
     theta
 }
 

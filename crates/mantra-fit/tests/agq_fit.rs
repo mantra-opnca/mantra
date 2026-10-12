@@ -359,7 +359,7 @@ fn plan_at_coordinates(base: &ExecutableModelPlan, coordinates: &[f64]) -> Execu
     let (residual, omega) = rest.split_at(r);
     let matrix = SpdPoint::from_coordinates(base.eta_dimension(), omega)
         .unwrap()
-        .matrix;
+        .into_matrix();
     base.with_fixed_log_coordinates(fixed)
         .unwrap()
         .with_residual_log_coordinates(residual)

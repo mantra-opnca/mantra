@@ -2225,6 +2225,7 @@ pub(crate) mod tests {
                 MixtureClass {
                     id: mantra_types::SemanticId("SLOW".into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
                 MixtureClass {
                     id: mantra_types::SemanticId("FAST".into()),
@@ -2236,6 +2237,7 @@ pub(crate) mod tests {
                             )])
                         })
                         .unwrap_or_default(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
             ],
             weights,

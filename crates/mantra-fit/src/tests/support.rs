@@ -308,6 +308,7 @@ pub(super) fn generic_ode_iv_model(
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![omega]],
             same: Vec::new(),
+            covariance_cholesky: None,
         }],
         individual_parameters: vec![
             IndividualParameter {
@@ -433,6 +434,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![omega]],
             same: Vec::new(),
+            covariance_cholesky: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

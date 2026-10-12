@@ -30,6 +30,7 @@ use mantra_geometry::{analyze_geometry, curvature::CurvatureRequest, GeometryReq
 use mantra_information::{
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached, InformationKind,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use serde_json::{json, Value};
@@ -205,7 +206,7 @@ fn q1() -> Value {
 }
 
 fn base_omega_coordinates(plan: &ExecutableModelPlan) -> Vec<f64> {
-    SpdPoint::new(plan.free_omega_matrix())
+    plan.free_omega_chart_point()
         .unwrap()
         .coordinates()
         .unwrap()
@@ -214,7 +215,7 @@ fn base_omega_coordinates(plan: &ExecutableModelPlan) -> Vec<f64> {
 fn with_omega_coordinates(plan: &ExecutableModelPlan, coordinates: &[f64]) -> ExecutableModelPlan {
     let free = SpdPoint::from_coordinates(plan.omega_free_dimension(), coordinates)
         .unwrap()
-        .matrix;
+        .into_matrix();
     plan.with_omega(&plan.expand_omega_like(&free)).unwrap()
 }
 

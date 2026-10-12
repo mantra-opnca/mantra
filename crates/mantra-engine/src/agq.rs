@@ -196,7 +196,9 @@ pub(crate) fn evaluate_subject_agq(
             Vec::new(),
         )
     } else {
-        let whitening = cholesky(&model.omega)
+        let whitening = model
+            .omega_lower()
+            .map(<[Vec<f64>]>::to_vec)
             .and_then(PriorWhitening::single)
             .map_err(not_positive_definite)?;
         let z_hat = whitening

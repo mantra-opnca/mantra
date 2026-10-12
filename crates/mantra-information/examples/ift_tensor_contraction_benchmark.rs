@@ -11,6 +11,7 @@
 //! Emits machine-readable report:
 //! `validation/derivatives/reports/ift_tensor_contraction_benchmark.json`
 
+use mantra_manifolds::CovarianceChart;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
@@ -24,7 +25,6 @@ use mantra_engine::{
 use mantra_information::{
     subject_laplace_implicit_function_theorem_closure_with_precomputed, OmegaPrecomputedDerivatives,
 };
-use mantra_manifolds::SpdPoint;
 use mantra_model::{
     cholesky, ExecutableModelPlan, GradingPolicy, HigherOrderDual, ModelPackage, RuntimePolicy,
 };
@@ -656,7 +656,7 @@ fn main() {
         )
         .unwrap();
 
-        let omega_point = SpdPoint::new(plan.omega.clone()).unwrap();
+        let omega_point = plan.omega_chart_point().unwrap();
         let (_, omega_jacobian) = omega_point
             .natural_lower_triangle_and_coordinate_jacobian()
             .unwrap();

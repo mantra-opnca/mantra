@@ -6,9 +6,11 @@ use crate::group_membership::{self, GroupMembership};
 use crate::rng::KeyedRng;
 use crate::{simulate_subject_predictions, simulate_subject_with_group, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
+#[cfg(test)]
+use mantra_model::cholesky;
 use mantra_model::{
-    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, LikelihoodRecord,
-    ResidualError, RuntimePolicy,
+    ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, LikelihoodRecord, ResidualError,
+    RuntimePolicy,
 };
 use mantra_types::{
     CensoringDirection, ExecutionProvenance, MantraError, ObservedLag, Result, SemanticId,
@@ -444,8 +446,7 @@ pub fn simulate_subject_stochastic(
             &subject.subject.0,
             "random_effects",
         );
-        let lower = cholesky(&model.omega)?;
-        sample_eta(&lower, &mut eta_rng)
+        sample_eta(model.omega_lower()?, &mut eta_rng)
     } else {
         vec![0.0; model.eta_dimension()]
     };
@@ -514,8 +515,7 @@ fn simulate_subject_stochastic_with_group(
             &subject.subject.0,
             "random_effects",
         );
-        let lower = cholesky(&model.omega)?;
-        sample_eta(&lower, &mut eta_rng)
+        sample_eta(model.omega_lower()?, &mut eta_rng)
     } else {
         vec![0.0; model.eta_dimension()]
     };
@@ -554,8 +554,9 @@ fn draw_group_values(
         .group_chain
         .iter()
         .zip(&membership.tier_labels)
-        .map(|(tier, labels)| {
-            let lower = cholesky(&tier.sigma_group)?;
+        .enumerate()
+        .map(|(tier_index, (_tier, labels))| {
+            let lower = model.sigma_group_lower(tier_index)?;
             Ok(labels
                 .iter()
                 .map(|label| {
@@ -566,7 +567,7 @@ fn draw_group_values(
                         label,
                         "group_random_effects",
                     );
-                    (label.clone(), sample_eta(&lower, &mut rng))
+                    (label.clone(), sample_eta(lower, &mut rng))
                 })
                 .collect())
         })
@@ -786,7 +787,7 @@ pub fn simulate_subject_occasion_aware_stochastic_with_period(
         model,
         "simulate_subject_occasion_aware_stochastic_with_period",
     )?;
-    let block = model.occasion_block.as_ref().ok_or_else(|| {
+    model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "simulate_subject_occasion_aware_stochastic needs an occasion-level block".into(),
         )
@@ -804,12 +805,12 @@ pub fn simulate_subject_occasion_aware_stochastic_with_period(
             &subject.subject.0,
             "random_effects",
         );
-        latent.extend(sample_eta(&cholesky(&model.omega)?, &mut eta_rng));
+        latent.extend(sample_eta(model.omega_lower()?, &mut eta_rng));
     } else {
         latent.extend(std::iter::repeat_n(0.0, q));
     }
     let pi_lower = if config.with_random_effects && r > 0 {
-        Some(cholesky(&block.pi)?)
+        Some(model.pi_lower()?)
     } else {
         None
     };
@@ -830,7 +831,7 @@ pub fn simulate_subject_occasion_aware_stochastic_with_period(
         }
     }
     if let Some(period_schedule) = period_schedule {
-        let period_block = model.period_block.as_ref().ok_or_else(|| {
+        model.period_block.as_ref().ok_or_else(|| {
             MantraError::Validation(
                 "simulate_subject_occasion_aware_stochastic was given a period schedule but the \
 model has no period-level block"
@@ -838,7 +839,7 @@ model has no period-level block"
             )
         })?;
         let rho_lower = if config.with_random_effects && s > 0 {
-            Some(cholesky(&period_block.rho)?)
+            Some(model.rho_lower()?)
         } else {
             None
         };
@@ -911,7 +912,7 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
         model,
         "simulate_subject_occasion_aware_stochastic_with_group",
     )?;
-    let block = model.occasion_block.as_ref().ok_or_else(|| {
+    model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "simulate_subject_occasion_aware_stochastic_with_group needs an occasion-level block"
                 .into(),
@@ -930,12 +931,12 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
             &subject.subject.0,
             "random_effects",
         );
-        latent.extend(sample_eta(&cholesky(&model.omega)?, &mut eta_rng));
+        latent.extend(sample_eta(model.omega_lower()?, &mut eta_rng));
     } else {
         latent.extend(std::iter::repeat_n(0.0, q));
     }
     let pi_lower = if config.with_random_effects && r > 0 {
-        Some(cholesky(&block.pi)?)
+        Some(model.pi_lower()?)
     } else {
         None
     };
@@ -959,7 +960,7 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
         }
     }
     if let Some(period_schedule) = period_schedule {
-        let period_block = model.period_block.as_ref().ok_or_else(|| {
+        model.period_block.as_ref().ok_or_else(|| {
             MantraError::Validation(
                 "simulate_subject_occasion_aware_stochastic_with_group was given a period \
 schedule but the model has no period-level block"
@@ -967,7 +968,7 @@ schedule but the model has no period-level block"
             )
         })?;
         let rho_lower = if config.with_random_effects && s > 0 {
-            Some(cholesky(&period_block.rho)?)
+            Some(model.rho_lower()?)
         } else {
             None
         };
@@ -1551,6 +1552,7 @@ mod tests {
                 effects: vec![SemanticId("eta_CL".into()), SemanticId("eta_V".into())],
                 covariance: vec![vec![0.09, 0.0], vec![0.0, 0.16]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1681,10 +1683,12 @@ mod tests {
                     MixtureClass {
                         id: SemanticId("SLOW".into()),
                         random_effect_covariance_overrides: BTreeMap::new(),
+                        random_effect_covariance_cholesky_overrides: Default::default(),
                     },
                     MixtureClass {
                         id: SemanticId("FAST".into()),
                         random_effect_covariance_overrides: BTreeMap::new(),
+                        random_effect_covariance_cholesky_overrides: Default::default(),
                     },
                 ],
                 weights: MixtureWeights::Fixed {
@@ -1716,6 +1720,7 @@ mod tests {
                 effects: vec![SemanticId("eta_CL".into()), SemanticId("eta_V".into())],
                 covariance: vec![vec![0.01, 0.0], vec![0.0, 0.01]],
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -2662,6 +2667,7 @@ mod tests {
                     parent: None,
                 },
                 same: Vec::new(),
+                covariance_cholesky: None,
             });
             let plan = source
                 .compile()

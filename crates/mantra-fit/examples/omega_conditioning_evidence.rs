@@ -43,6 +43,7 @@
 #[path = "../tests/support/population_mixture.rs"]
 mod support;
 
+use mantra_manifolds::CovarianceChart;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -101,7 +102,8 @@ fn theta_of(model: &ExecutableModelPlan) -> Vec<f64> {
     let mut theta = model.free_fixed_coordinates();
     theta.extend(model.free_residual_log_coordinates());
     theta.extend(
-        SpdPoint::new(model.free_omega_matrix())
+        model
+            .free_omega_chart_point()
             .unwrap()
             .coordinates()
             .unwrap(),
@@ -119,7 +121,7 @@ fn model_at(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         .unwrap()
         .with_free_residual_log_coordinates(&theta[p..p + r])
         .unwrap()
-        .with_omega(&omega.matrix)
+        .with_omega(omega.matrix())
         .unwrap()
 }
 

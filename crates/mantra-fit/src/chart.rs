@@ -4,6 +4,7 @@
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::evaluate_population;
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -44,7 +45,7 @@ impl Block {
 /// `same` declarations: `model.free_omega_matrix()` equals `model.omega` exactly when
 /// `omega_replicas` is empty.
 pub(crate) fn omega_chart_point(model: &ExecutableModelPlan) -> Result<SpdPoint> {
-    SpdPoint::new(model.free_omega_matrix())
+    model.free_omega_chart_point()
 }
 
 /// Inverse of [`omega_chart_point`]'s coordinates: retracts `coordinates` (length
@@ -55,7 +56,7 @@ pub(crate) fn omega_from_free_coordinates(
     coordinates: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
     let free = SpdPoint::from_coordinates(model.omega_free_dimension(), coordinates)?;
-    Ok(model.expand_omega_like(&free.matrix))
+    Ok(model.expand_omega_like(free.matrix()))
 }
 
 /// The occasion-level (Pi) analogue of [`omega_chart_point`] (issue #199): the log-Cholesky chart
@@ -68,7 +69,7 @@ pub(crate) fn pi_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPo
     if model.occasion_block.is_none() {
         return Ok(None);
     }
-    Ok(Some(SpdPoint::new(model.free_pi_matrix())?))
+    Ok(Some(model.free_pi_chart_point()?))
 }
 
 /// Inverse of [`pi_chart_point`]'s coordinates: retracts `coordinates` (length
@@ -80,7 +81,7 @@ pub(crate) fn pi_from_free_coordinates(
     coordinates: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
     let free = SpdPoint::from_coordinates(model.pi_free_dimension(), coordinates)?;
-    Ok(model.expand_pi_like(&free.matrix))
+    Ok(model.expand_pi_like(free.matrix()))
 }
 
 /// The period-level (Rho) analogue of [`pi_chart_point`] (issue #81 Stage 2a phase 5f): held/free
@@ -91,7 +92,7 @@ pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdP
     if model.period_block.is_none() {
         return Ok(None);
     }
-    Ok(Some(SpdPoint::new(model.free_rho_matrix())?))
+    Ok(Some(model.free_rho_chart_point()?))
 }
 
 /// Inverse of [`rho_chart_point`]'s coordinates: retracts `coordinates` (length
@@ -104,7 +105,7 @@ pub(crate) fn rho_from_free_coordinates(
     coordinates: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
     let free = SpdPoint::from_coordinates(model.rho_free_dimension(), coordinates)?;
-    Ok(model.expand_rho_like(&free.matrix))
+    Ok(model.expand_rho_like(free.matrix()))
 }
 
 /// The group-level (Sigma_group) analogue of [`pi_chart_point`] (issue #81 axis 1 phase 4b-ii-E):
@@ -117,9 +118,7 @@ pub(crate) fn sigma_group_chart_point(model: &ExecutableModelPlan) -> Result<Opt
     if model.group_chain.is_empty() {
         return Ok(None);
     }
-    Ok(Some(SpdPoint::new(
-        model.group_chain[0].sigma_group.clone(),
-    )?))
+    Ok(Some(model.sigma_group_chart_point(0)?))
 }
 
 /// Inverse of [`sigma_group_chart_point`]'s coordinates: retracts `coordinates` (length
@@ -130,7 +129,7 @@ pub(crate) fn sigma_group_from_free_coordinates(
     coordinates: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
     let point = SpdPoint::from_coordinates(model.group_dimension(), coordinates)?;
-    Ok(point.matrix)
+    Ok(point.into_matrix())
 }
 
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):

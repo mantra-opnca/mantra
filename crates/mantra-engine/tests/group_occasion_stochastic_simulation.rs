@@ -82,6 +82,7 @@ fn group_occasion_isolated_model() -> ExecutableModelPlan {
                 covariance: vec![vec![1e-8]],
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOV_CL".into()),
@@ -98,6 +99,7 @@ fn group_occasion_isolated_model() -> ExecutableModelPlan {
                     missing_value: None,
                 }),
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -108,6 +110,7 @@ fn group_occasion_isolated_model() -> ExecutableModelPlan {
                     parent: None,
                 },
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
         ],
         individual_parameters: vec![

@@ -23,6 +23,7 @@ use mantra_engine::{
 use mantra_information::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GenericOdeTolerances,
@@ -373,7 +374,7 @@ fn the_first_order_node_gradient_matches_finite_differences_of_the_objective() {
         let mut theta = plan.fixed_log_coordinates();
         theta.extend(plan.residual_log_coordinates());
         theta.extend(
-            SpdPoint::new(plan.free_omega_matrix())
+            plan.free_omega_chart_point()
                 .unwrap()
                 .coordinates()
                 .unwrap(),
@@ -386,7 +387,10 @@ fn the_first_order_node_gradient_matches_finite_differences_of_the_objective() {
                 .unwrap()
                 .with_residual_log_coordinates(residual)
                 .unwrap();
-            let free = SpdPoint::from_coordinates(q, omega).unwrap().matrix.clone();
+            let free = SpdPoint::from_coordinates(q, omega)
+                .unwrap()
+                .matrix()
+                .clone();
             moved.with_omega(&plan.expand_omega_like(&free)).unwrap()
         };
         // Held parameters have no gradient entry; the free ones are a subsequence of theta.

@@ -115,6 +115,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
             covariance: vec![vec![0.25, 0.0], vec![0.0, 0.2]],
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
+            covariance_cholesky: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

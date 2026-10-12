@@ -21,6 +21,7 @@ use mantra_engine::{observation_nll, simulate_subject};
 use mantra_geometry::{analyze_geometry, GeometryRequest};
 use mantra_identifiability::*;
 use mantra_information::InformationKind;
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation,
@@ -139,7 +140,10 @@ fn plan_at(theta: &[f64]) -> ExecutableModelPlan {
         .unwrap()
         .with_residual_log_coordinates(residual)
         .unwrap();
-    let matrix = SpdPoint::from_coordinates(1, omega).unwrap().matrix.clone();
+    let matrix = SpdPoint::from_coordinates(1, omega)
+        .unwrap()
+        .matrix()
+        .clone();
     plan.with_omega(&matrix).unwrap()
 }
 
@@ -147,12 +151,7 @@ fn base_theta() -> Vec<f64> {
     let plan = package().compile().unwrap();
     let mut theta = plan.fixed_log_coordinates();
     theta.extend(plan.residual_log_coordinates());
-    theta.extend(
-        SpdPoint::new(plan.omega.clone())
-            .unwrap()
-            .coordinates()
-            .unwrap(),
-    );
+    theta.extend(plan.omega_chart_point().unwrap().coordinates().unwrap());
     theta
 }
 

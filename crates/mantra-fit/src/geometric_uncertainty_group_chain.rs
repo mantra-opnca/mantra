@@ -30,6 +30,7 @@ use mantra_engine::group_membership::{group_chain_units, resolve_group_membershi
 use mantra_information::{
     group_chain_expected_information_blocks_cached, GroupChainExpectedInformationBlocks,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{MetricTensor, SpdPoint};
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -197,9 +198,13 @@ impl<'a> GroupChainMetricField<'a> {
     /// has no per-tier-count-generic `sigma_group` slot.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let mut coordinates = self.model.fixed_log_coordinates();
-        coordinates.extend(SpdPoint::new(self.model.free_omega_matrix())?.coordinates()?);
-        for tier in &self.model.group_chain {
-            coordinates.extend(SpdPoint::new(tier.sigma_group.clone())?.coordinates()?);
+        coordinates.extend(self.model.free_omega_chart_point()?.coordinates()?);
+        for tier_index in 0..self.model.group_chain.len() {
+            coordinates.extend(
+                self.model
+                    .sigma_group_chart_point(tier_index)?
+                    .coordinates()?,
+            );
         }
         coordinates.extend(self.model.residual_log_coordinates());
         Ok(coordinates)
@@ -360,11 +365,11 @@ impl<'a> GroupChainMetricField<'a> {
             .with_fixed_log_coordinates(block(ParameterBlockKind::Fixed))?
             .with_omega(
                 &self.model.expand_omega_like(
-                    &SpdPoint::from_coordinates(
+                    SpdPoint::from_coordinates(
                         self.model.omega_free_dimension(),
                         block(ParameterBlockKind::Omega),
                     )?
-                    .matrix,
+                    .matrix(),
                 ),
             )?;
         for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
@@ -372,7 +377,7 @@ impl<'a> GroupChainMetricField<'a> {
                 tier.group_effect_ids.len(),
                 block(ParameterBlockKind::GroupSigma { tier: tier_index }),
             )?;
-            candidate = candidate.with_sigma_group_tier(tier_index, &sigma.matrix)?;
+            candidate = candidate.with_sigma_group_tier(tier_index, sigma.matrix())?;
         }
         candidate.with_residual_log_coordinates(block(ParameterBlockKind::Residual))
     }
@@ -687,7 +692,7 @@ impl<'a> GroupChainMetricField<'a> {
             jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
         }
 
-        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let omega = candidate.omega_chart_point()?;
         let (omega_values, omega_jacobian) =
             omega.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(omega_values);
@@ -698,8 +703,8 @@ impl<'a> GroupChainMetricField<'a> {
         }
 
         let mut running = p + o;
-        for (tier, &dim) in candidate.group_chain.iter().zip(&tier_dims) {
-            let sigma = SpdPoint::new(tier.sigma_group.clone())?;
+        for (tier_index, &dim) in tier_dims.iter().enumerate() {
+            let sigma = candidate.sigma_group_chart_point(tier_index)?;
             let (sigma_values, sigma_jacobian) =
                 sigma.natural_lower_triangle_and_coordinate_jacobian()?;
             natural_values.extend(sigma_values);

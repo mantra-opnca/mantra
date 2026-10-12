@@ -63,6 +63,7 @@ fn group_model() -> ExecutableModelPlan {
                 covariance: vec![vec![0.09]],
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -73,6 +74,7 @@ fn group_model() -> ExecutableModelPlan {
                     parent: None,
                 },
                 same: Vec::new(),
+                covariance_cholesky: None,
             },
         ],
         individual_parameters: vec![

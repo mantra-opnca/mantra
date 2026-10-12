@@ -11,6 +11,7 @@ use mantra_information::{
     expected_information_omega_log_cholesky, expected_information_residual_log_positive,
     population_laplace_nll_implicit_function_theorem_closure,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor, SpdPoint,
@@ -357,7 +358,7 @@ impl<'a> PopulationMetricField<'a> {
         values.extend(self.model.free_residual_log_coordinates());
         // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
         // `apply_coordinates`'s own reduced dimension below.
-        values.extend(SpdPoint::new(self.model.free_omega_matrix())?.coordinates()?);
+        values.extend(self.model.free_omega_chart_point()?.coordinates()?);
         if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
             values.extend(point.coordinates()?);
         }
@@ -471,7 +472,7 @@ impl<'a> PopulationMetricField<'a> {
             &coordinates[p + r..p + r + o],
         )?;
         let with_omega =
-            with_residual.with_omega(&self.model.expand_omega_like(&omega_free.matrix))?;
+            with_residual.with_omega(&self.model.expand_omega_like(omega_free.matrix()))?;
         if w == 0 {
             Ok(with_omega)
         } else {
@@ -1108,7 +1109,7 @@ impl<'a> PopulationMetricField<'a> {
                 natural_values.push(candidate.omega[i][j]);
             }
         }
-        let free_omega = SpdPoint::new(candidate.free_omega_matrix())?;
+        let free_omega = candidate.free_omega_chart_point()?;
         let (_, free_natural_jacobian) =
             free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
         for (i, row) in free_natural_jacobian.iter().enumerate() {
@@ -2229,6 +2230,7 @@ mod tests {
                         vec![SemanticId("ETA_CL_OCC3".into())],
                     ],
                 }],
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

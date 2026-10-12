@@ -48,6 +48,7 @@
 //! does *not* call the blanket `mantra_engine::reject_group_level_random_effects` or
 //! `reject_occasion_level_random_effects` — that would reject the very capability being added here.
 
+use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -58,7 +59,6 @@ use mantra_engine::group_occasion_execution::{
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_sensitivities_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
 use mantra_engine::PredictionRecordState;
-use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -727,7 +727,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     let residual_dim = residual_coordinates.len();
     let dimension = m_omega + m_pi + m_rho + m_sigma_group + residual_dim;
 
-    let omega_point = SpdPoint::new(model.free_omega_matrix())?;
+    let omega_point = model.free_omega_chart_point()?;
     let (_, omega_natural_jacobian) =
         omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
@@ -744,14 +744,14 @@ fn group_occasion_expected_information_blocks_cached_in_region(
         omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
     }
 
-    let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
+    model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "group_occasion_expected_information_blocks_cached needs an occasion-level \
              random-effect block"
                 .into(),
         )
     })?;
-    let pi_point = SpdPoint::new(occasion_block.pi.clone())?;
+    let pi_point = model.pi_chart_point()?;
     let (_, pi_natural_jacobian) = pi_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut pi_derivatives_natural = Vec::with_capacity(m_pi);
     for a in 0..m_pi {
@@ -771,8 +771,8 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     // period block) leaves this empty, so every loop over it below is a no-op — see the module
     // doc's "known gap" note.
     let mut rho_derivatives_natural = Vec::with_capacity(m_rho);
-    if let Some(period_block) = &model.period_block {
-        let rho_point = SpdPoint::new(period_block.rho.clone())?;
+    if model.period_block.is_some() {
+        let rho_point = model.rho_chart_point()?;
         let (_, rho_natural_jacobian) =
             rho_point.natural_lower_triangle_and_coordinate_jacobian()?;
         for a in 0..m_rho {
@@ -789,7 +789,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
         }
     }
 
-    let sigma_group_point = SpdPoint::new(model.group_chain[0].sigma_group.clone())?;
+    let sigma_group_point = model.sigma_group_chart_point(0)?;
     let (_, sigma_group_natural_jacobian) =
         sigma_group_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut sigma_group_derivatives_natural = Vec::with_capacity(m_sigma_group);

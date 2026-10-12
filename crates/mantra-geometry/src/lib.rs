@@ -18,6 +18,7 @@ use mantra_information::{
     InformationDecomposition, InformationKind, InformationMatrix, OccasionClosureSettings,
     RecordInformationContribution, SubjectInformationContribution,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
 use mantra_model::{
     ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation, ModelPackage, RuntimePolicy,
@@ -753,11 +754,11 @@ fn chart_baseline_coordinates(
     match chart {
         GeometryChart::FixedEffect => Ok(model.free_fixed_coordinates()),
         GeometryChart::ResidualLogPositive => Ok(model.free_residual_log_coordinates()),
-        GeometryChart::OmegaLogCholesky => SpdPoint::new(model.free_omega_matrix())?.coordinates(),
+        GeometryChart::OmegaLogCholesky => model.free_omega_chart_point()?.coordinates(),
         GeometryChart::Theta => {
             let mut coordinates = model.free_fixed_coordinates();
             coordinates.extend(model.free_residual_log_coordinates());
-            coordinates.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
+            coordinates.extend(model.free_omega_chart_point()?.coordinates()?);
             coordinates.extend(mixture_weight_coordinates(model)?);
             Ok(coordinates)
         }
@@ -770,7 +771,7 @@ fn model_with_omega_coordinates(
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
     let free_dimension = model.omega_free_dimension();
-    let free_matrix = SpdPoint::from_coordinates(free_dimension, coordinates)?.matrix;
+    let free_matrix = SpdPoint::from_coordinates(free_dimension, coordinates)?.into_matrix();
     let expanded = model.expand_omega_like(&free_matrix);
     model.with_omega(&expanded)
 }
@@ -2601,7 +2602,8 @@ mod tests {
         assert_eq!(report.evaluation_coordinates.len(), 6);
 
         let model = package.compile().unwrap();
-        let expected_coordinates = SpdPoint::new(model.free_omega_matrix())
+        let expected_coordinates = model
+            .free_omega_chart_point()
             .unwrap()
             .coordinates()
             .unwrap();
@@ -2843,6 +2845,7 @@ mod tests {
                 .map(|id| MixtureClass {
                     id: SemanticId(id.into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 })
                 .to_vec(),
             weights: MixtureWeights::Fixed {

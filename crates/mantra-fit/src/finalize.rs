@@ -8,7 +8,8 @@ use mantra_engine::{
     DiagnosticsConfig, MixtureModeCache, PopulationEvaluation, SubjectModeCache,
 };
 use mantra_information::population_observed_hessian_decomposition;
-use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
+use mantra_manifolds::symmetric_eigenvalues;
+use mantra_manifolds::CovarianceChart;
 use mantra_model::MarginalApproximation;
 use mantra_model::{cholesky, ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId};
@@ -123,7 +124,7 @@ pub(crate) fn omega_uncertainty(
         coordinate_variances.push(variance);
     }
 
-    let point = SpdPoint::new(model.omega.clone())?;
+    let point = model.omega_chart_point()?;
     let (estimates, jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
     let labels = omega_natural_labels(&model.eta_ids);
     let mut result = Vec::with_capacity(estimates.len());

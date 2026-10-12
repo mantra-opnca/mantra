@@ -89,7 +89,7 @@ fn apply_uncertainty_coordinates(
         base.eta_dimension(),
         &coordinates[fixed_count + residual_count..],
     )?;
-    with_residual.with_omega(&omega.matrix)
+    with_residual.with_omega(omega.matrix())
 }
 
 /// The outer parameter-draw axis of a derived-metrics `parameter_uncertainty` request (issue #64

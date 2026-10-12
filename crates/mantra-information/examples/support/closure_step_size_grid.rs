@@ -15,6 +15,7 @@
 //! second difference wrong by `error / h^2`. The search has a rounding floor since that issue;
 //! the oracle keeps its own modes so that it never leans on the search it checks.
 
+use mantra_manifolds::CovarianceChart;
 use std::fs;
 
 use mantra_data::{compile_events, load_event_document, SegmentedPopulation, SubjectEvents};
@@ -73,7 +74,7 @@ fn apply_theta(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPla
         .expect("apply residual-log coordinates");
     let omega = SpdPoint::from_coordinates(d, omega_coordinates)
         .expect("rebuild Omega from log-Cholesky coordinates")
-        .matrix;
+        .into_matrix();
     updated.with_omega(&omega).expect("apply Omega")
 }
 
@@ -251,7 +252,7 @@ pub fn run(grid: Grid) {
     let mut theta0 = plan.fixed_log_coordinates();
     theta0.extend(plan.residual_log_coordinates());
     theta0.extend(
-        SpdPoint::new(plan.omega.clone())
+        plan.omega_chart_point()
             .expect("Omega is SPD")
             .coordinates()
             .expect("Omega log-Cholesky coordinates"),

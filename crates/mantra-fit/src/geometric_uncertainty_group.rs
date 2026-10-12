@@ -42,9 +42,10 @@ use mantra_information::{
     group_expected_information_blocks_cached, group_fixed_information_at_conditional_modes,
     GroupExpectedInformationBlocks,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
-    MetricTensor, SpdPoint,
+    MetricTensor,
 };
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -656,7 +657,7 @@ impl<'a> GroupMetricField<'a> {
             jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
         }
 
-        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let omega = candidate.omega_chart_point()?;
         let (omega_values, omega_jacobian) =
             omega.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(omega_values);
@@ -666,7 +667,7 @@ impl<'a> GroupMetricField<'a> {
             }
         }
 
-        let sigma_group = SpdPoint::new(candidate.group_chain[0].sigma_group.clone())?;
+        let sigma_group = candidate.sigma_group_chart_point(0)?;
         let (sigma_group_values, sigma_group_jacobian) =
             sigma_group.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(sigma_group_values);
@@ -836,6 +837,7 @@ mod tests {
                     covariance: vec![vec![0.09]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -846,6 +848,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![

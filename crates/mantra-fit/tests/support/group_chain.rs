@@ -75,6 +75,7 @@ pub fn group_chain_model(
             covariance: vec![vec![omega_var]],
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
+            covariance_cholesky: None,
         },
         RandomEffectBlock {
             id: SemanticId("IOG_SITE".into()),
@@ -85,6 +86,7 @@ pub fn group_chain_model(
                 parent: sigma_study_var.map(|_| SemanticId("STUDY".into())),
             },
             same: Vec::new(),
+            covariance_cholesky: None,
         },
     ];
     let mut cl_args = vec![
@@ -105,6 +107,7 @@ pub fn group_chain_model(
                 parent: None,
             },
             same: Vec::new(),
+            covariance_cholesky: None,
         });
         cl_args.push(Expression::RandomEffect {
             id: SemanticId("KAPPA_STUDY".into()),

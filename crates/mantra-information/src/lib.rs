@@ -156,6 +156,8 @@ use mantra_engine::{
     evaluate_subject, evaluate_subject_seeded, iov_lumped, simulate_subject_with_sensitivities,
     solve_cholesky, PredictionRecordState, PredictionSensitivity, SubjectModeCache,
 };
+use mantra_manifolds::CovarianceChart;
+#[cfg(test)]
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
     cholesky, CensoringLimits, ExecutableModelPlan, GenericOdeSolverPolicy, LaplaceGradientBackend,
@@ -1594,7 +1596,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
     // `J * dOmega * J^T` sandwich below, whose Jacobian `linearization.jacobian` is indexed over
     // all q etas regardless of how many of Omega's coordinates are free.
     let free_q = model.omega_free_dimension();
-    let point = SpdPoint::new(model.free_omega_matrix())?;
+    let point = model.free_omega_chart_point()?;
     let dimension = model.omega_coordinate_dimension();
     let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives = Vec::with_capacity(dimension);
@@ -3386,10 +3388,12 @@ mod tests {
                 MixtureClass {
                     id: SemanticId("SLOW".into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
                 MixtureClass {
                     id: SemanticId("FAST".into()),
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_cholesky_overrides: Default::default(),
                 },
             ],
             weights: MixtureWeights::Fixed {
@@ -4573,7 +4577,7 @@ mod tests {
         eta_of: impl Fn(&SubjectEvents) -> Vec<f64> + Sync,
     ) -> Vec<Vec<f64>> {
         let q = model.eta_dimension();
-        let point = SpdPoint::new(model.omega.clone()).unwrap();
+        let point = model.omega_chart_point().unwrap();
         let dimension = q * (q + 1) / 2;
         let (_, natural_jacobian) = point
             .natural_lower_triangle_and_coordinate_jacobian()
@@ -4706,10 +4710,7 @@ mod tests {
         step: f64,
     ) -> Vec<Vec<f64>> {
         let d = model.eta_dimension();
-        let coordinates = SpdPoint::new(model.omega.clone())
-            .unwrap()
-            .coordinates()
-            .unwrap();
+        let coordinates = model.omega_chart_point().unwrap().coordinates().unwrap();
         let n = coordinates.len();
         let objective = |candidate: &ExecutableModelPlan| -> f64 {
             mantra_engine::evaluate_population(candidate, population, policy)
@@ -4718,7 +4719,9 @@ mod tests {
                 .unwrap()
         };
         let with_omega_coordinates = |coordinates: &[f64]| -> ExecutableModelPlan {
-            let matrix = SpdPoint::from_coordinates(d, coordinates).unwrap().matrix;
+            let matrix = SpdPoint::from_coordinates(d, coordinates)
+                .unwrap()
+                .into_matrix();
             model.with_omega(&matrix).unwrap()
         };
         let center = objective(model);
@@ -4827,7 +4830,7 @@ mod tests {
             .unwrap();
         let free_omega = SpdPoint::from_coordinates(free_dim, omega_coordinates)
             .unwrap()
-            .matrix;
+            .into_matrix();
         let omega = model.expand_omega_like(&free_omega);
         updated.with_omega(&omega).unwrap()
     }
@@ -4836,7 +4839,8 @@ mod tests {
         let mut theta = model.fixed_log_coordinates();
         theta.extend(model.residual_log_coordinates());
         theta.extend(
-            SpdPoint::new(model.free_omega_matrix())
+            model
+                .free_omega_chart_point()
                 .unwrap()
                 .coordinates()
                 .unwrap(),
@@ -5068,6 +5072,7 @@ mod tests {
                     source: vec![SemanticId("ETA_CL_1".into())],
                     replicas: vec![vec![SemanticId("ETA_CL_2".into())]],
                 }],
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -5848,6 +5853,7 @@ mod tests {
                 ],
                 level: Default::default(),
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

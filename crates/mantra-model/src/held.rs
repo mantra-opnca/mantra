@@ -770,6 +770,7 @@ mod tests {
                 covariance: vec![vec![0.09, 0.0], vec![0.0, 0.16]],
                 level: Default::default(),
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1120,6 +1121,7 @@ mod tests {
             covariance: vec![vec![0.01]],
             level: crate::RandomEffectLevel::Subject,
             same: Vec::new(),
+            covariance_cholesky: None,
         });
         model
     }
@@ -1162,6 +1164,7 @@ mod tests {
                 missing_value: None,
             }),
             same: Vec::new(),
+            covariance_cholesky: None,
         });
         model
     }

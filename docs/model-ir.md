@@ -44,6 +44,29 @@ entry, the share of an effect's variance that the effects before it do not expla
 be as small or as large as a float holds; a subject-level variance of exactly zero is the declared
 deterministic case below, and its row and column must be exactly zero.
 
+A block may instead, or as well, declare `covariance_cholesky`: the lower-triangular Cholesky factor
+`L` of its covariance (issue #278; an additive v1alpha5 field, absent from every package that
+declares the matrix alone, whose canonical form and semantic hash are unchanged). Where it is
+declared it is the declaration:
+
+- the covariance is `L L^T`. `covariance` may be omitted; if it is given it must be that product
+  to within the cell tolerance above, or the package is refused. Neither is preferred silently.
+- `L` is checked as a factor and its product is never factored again: square, finite, zero above
+  the diagonal, with each pivot and the variance it gives positive and finite (for a subject-level
+  block, a row and column that are exactly zero declare a deterministic effect, as in the matrix
+  form). A pivot may be as small as a float holds until its square underflows.
+- the plan carries `L` (`ExecutableModelPlan::omega_lower` and its siblings for Pi, Rho and each
+  group tier), and everything that whitens a random effect uses it.
+
+The matrix form cannot say the same thing once a pivot is small: `L L^T` holds a pivot only to
+`eps` over that pivot's share of its diagonal entry (`validation/positive_definiteness/README.md`),
+so the factor recovered from it is a different one, and below a share of `1e-14` there is none. A
+fit moves a covariance on its log-Cholesky chart and writes the factor of the point it reached, so a
+fitted model read back is the model that was fitted. A mixture class overrides a block's covariance
+by factor the same way, in `random_effect_covariance_cholesky_overrides`. The semantic hash is taken
+with every declared factor's product written out, so a package that gives the factor alone and the
+same model with both fields are one model.
+
 Each parameter declares a domain, which also fixes the unconstrained chart its estimation
 coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounded": {"lower": L,
 "upper": U}}` (scaled logit `ln((p-L)/(U-p))`), `greater_than` `{"greater_than": {"lower": L}}`

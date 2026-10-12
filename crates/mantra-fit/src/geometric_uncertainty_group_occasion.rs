@@ -35,9 +35,10 @@ use mantra_information::{
     group_occasion_expected_information_blocks_cached,
     group_occasion_fixed_information_at_conditional_modes, GroupOccasionExpectedInformationBlocks,
 };
+use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
-    MetricTensor, SpdPoint,
+    MetricTensor,
 };
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -699,7 +700,7 @@ impl<'a> GroupOccasionMetricField<'a> {
             jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
         }
 
-        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let omega = candidate.omega_chart_point()?;
         let (omega_values, omega_jacobian) =
             omega.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(omega_values);
@@ -709,11 +710,11 @@ impl<'a> GroupOccasionMetricField<'a> {
             }
         }
 
-        let occasion = candidate
+        candidate
             .occasion_block
             .as_ref()
             .expect("occasion block validated in GroupOccasionMetricField::new");
-        let pi = SpdPoint::new(occasion.pi.clone())?;
+        let pi = candidate.pi_chart_point()?;
         let (pi_values, pi_jacobian) = pi.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(pi_values);
         for (i, row) in pi_jacobian.iter().enumerate() {
@@ -722,8 +723,8 @@ impl<'a> GroupOccasionMetricField<'a> {
             }
         }
 
-        if let Some(period) = &candidate.period_block {
-            let rho = SpdPoint::new(period.rho.clone())?;
+        if candidate.period_block.is_some() {
+            let rho = candidate.rho_chart_point()?;
             let (rho_values, rho_jacobian) =
                 rho.natural_lower_triangle_and_coordinate_jacobian()?;
             natural_values.extend(rho_values);
@@ -734,7 +735,7 @@ impl<'a> GroupOccasionMetricField<'a> {
             }
         }
 
-        let sigma_group = SpdPoint::new(candidate.group_chain[0].sigma_group.clone())?;
+        let sigma_group = candidate.sigma_group_chart_point(0)?;
         let (sigma_group_values, sigma_group_jacobian) =
             sigma_group.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(sigma_group_values);

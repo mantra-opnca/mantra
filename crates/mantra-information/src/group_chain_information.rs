@@ -26,6 +26,7 @@
 //! D1/RQ6's own decision-gate caveat (`validation/nested_random_effects/README.md`): a chain
 //! deeper than one tier has no bias-free guarantee.
 
+use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -38,7 +39,6 @@ use mantra_engine::group_membership::{
 use mantra_engine::{
     simulate_subject_with_joint_second_order_sensitivities_with_group, PredictionRecordState,
 };
-use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -532,7 +532,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
     let m_tiers_total: usize = m_tiers.iter().sum();
     let dimension = m_omega + m_tiers_total + residual_dim;
 
-    let omega_point = SpdPoint::new(model.free_omega_matrix())?;
+    let omega_point = model.free_omega_chart_point()?;
     let (_, omega_natural_jacobian) =
         omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
@@ -552,9 +552,9 @@ fn group_chain_expected_information_blocks_cached_in_region(
     // Per-tier natural-chart derivatives of that tier's own Sigma_tier, in group_chain order.
     let mut tier_derivatives_natural: Vec<Vec<Vec<Vec<f64>>>> =
         Vec::with_capacity(model.group_chain.len());
-    for tier in &model.group_chain {
+    for (tier_index, tier) in model.group_chain.iter().enumerate() {
         let dim = tier.group_effect_ids.len();
-        let point = SpdPoint::new(tier.sigma_group.clone())?;
+        let point = model.sigma_group_chart_point(tier_index)?;
         let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
         let m = dim * (dim + 1) / 2;
         let mut derivatives = Vec::with_capacity(m);
@@ -763,6 +763,7 @@ mod tests {
                     covariance: vec![vec![0.09]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_SITE".into()),
@@ -773,6 +774,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![
@@ -1112,6 +1114,7 @@ mod tests {
                 covariance: vec![vec![0.09]],
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
+                covariance_cholesky: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1201,6 +1204,7 @@ mod tests {
                     covariance: vec![vec![0.09]],
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_SITE".into()),
@@ -1211,6 +1215,7 @@ mod tests {
                         parent: Some(ModelSemanticId("STUDY".into())),
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_STUDY".into()),
@@ -1221,6 +1226,7 @@ mod tests {
                         parent: None,
                     },
                     same: Vec::new(),
+                    covariance_cholesky: None,
                 },
             ],
             individual_parameters: vec![
