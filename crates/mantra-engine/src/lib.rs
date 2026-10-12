@@ -6977,6 +6977,27 @@ fn conditional_objective_resolution(
         .max(conditional_objective_rounding_floor(objective))
 }
 
+/// How well a mode-search step's predicted decrease matched the observed one: the agreement ratio
+/// the trust-region and damped-Newton searches size their radius and damping by.
+///
+/// The ratio is formed only where the objective resolves the predicted decrease (`floor`, its
+/// numerical resolution where the step started). Below that the observed change is rounding and
+/// the quotient is rounding over the prediction, so the step is scored by whether the objective
+/// fell. The comparison used to be withheld below an absolute `1e-14` instead (issue #278), which
+/// is under the rounding of any objective larger than about fifty, and a conditional objective
+/// is as large as the units of its data make it: one rounding quantum of an objective of `1e6`
+/// is `1e-10`, and a step predicted to gain `1e-9` there was scored as a tenth as good as
+/// predicted, its radius cut and its damping raised.
+fn agreement_ratio(starting: f64, accepted: f64, predicted: f64, floor: f64) -> f64 {
+    if predicted.abs() > floor {
+        (starting - accepted) / predicted
+    } else if accepted < starting {
+        1.0
+    } else {
+        0.0
+    }
+}
+
 /// Relative size of the band around a conditional objective's value inside which two evaluations
 /// of it are not ordered: `1e-12 * max(1, |objective|)`.
 ///
@@ -7318,9 +7339,8 @@ fn trust_region_eta_search<
         let candidate_obj = objective(&candidate);
 
         let rho = match candidate_obj {
-            Ok(obj) if pred_reduction.abs() > 1e-14 => (current_obj - obj) / pred_reduction,
-            Ok(obj) if obj < current_obj => 1.0,
-            _ => 0.0,
+            Ok(obj) => agreement_ratio(current_obj, obj, pred_reduction, noise_floor(current_obj)),
+            Err(_) => 0.0,
         };
         // A Newton step the objective was asked about and could not judge is a noise step too,
         // and says nothing about the radius.
@@ -7589,13 +7609,12 @@ fn damped_newton_eta_search<
                 let g_dot_step: f64 = gradient.iter().zip(&step).map(|(g, s)| g * s).sum();
                 let step_h_step: f64 = step.iter().zip(&h_step).map(|(s, hs)| s * hs).sum();
                 let pred_reduction = -g_dot_step - 0.5 * step_h_step;
-                let rho = if pred_reduction.abs() > 1e-14 {
-                    (outcome.starting_objective - outcome.accepted_objective) / pred_reduction
-                } else if outcome.accepted_objective < outcome.starting_objective {
-                    1.0
-                } else {
-                    0.0
-                };
+                let rho = agreement_ratio(
+                    outcome.starting_objective,
+                    outcome.accepted_objective,
+                    pred_reduction,
+                    noise_floor(outcome.starting_objective),
+                );
 
                 if rho < 0.25 {
                     radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
@@ -9327,6 +9346,34 @@ mod tests {
     /// noise floor the search spends its budget in failed line searches; with it the mode is
     /// accepted at the noise floor, flagged as such, and within the gradient's resolution of the
     /// true mode.
+    /// Issue #278: the agreement ratio is formed where the objective resolves the predicted
+    /// decrease, whatever the objective's size. With the absolute `1e-14` it was formed from one
+    /// rounding quantum of a large objective (`0.13` here, a "poorly predicted" step), and
+    /// withheld from a decrease an order-one objective resolves eighteen quanta of.
+    #[test]
+    fn the_agreement_ratio_is_formed_where_the_objective_resolves_the_prediction() {
+        let large = 1.0e6_f64;
+        let floor = conditional_objective_rounding_floor(large);
+        let one_quantum_lower = f64::from_bits(large.to_bits() - 1);
+        assert!(large - one_quantum_lower < floor);
+        let predicted = 0.5 * floor;
+        assert!(predicted > 1e-14);
+        assert_eq!(
+            agreement_ratio(large, one_quantum_lower, predicted, floor),
+            1.0
+        );
+        assert_eq!(agreement_ratio(large, large, predicted, floor), 0.0);
+        let resolved = agreement_ratio(large, large - 1e-3, 1e-3, floor);
+        assert!((resolved - 1.0).abs() < 1e-6, "{resolved}");
+
+        let small = 0.5_f64;
+        let floor = conditional_objective_rounding_floor(small);
+        let predicted = 4e-15;
+        assert!(predicted > floor && predicted < 1e-14);
+        let ratio = agreement_ratio(small, small - 1e-15, predicted, floor);
+        assert!((ratio - 0.25).abs() < 0.03, "{ratio}");
+    }
+
     #[test]
     fn damped_newton_search_stops_at_the_noise_floor_and_says_so() {
         use std::cell::Cell;

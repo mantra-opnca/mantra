@@ -947,7 +947,17 @@ impl ModeLinearAlgebra for EstimatingEquationJacobian {
             .iter()
             .flatten()
             .fold(0.0_f64, |max, value| max.max(value.abs()));
-        let mut damping = 1e-8 * scale.max(1.0);
+        // The damping starts at `1e-8` of the Jacobian's largest entry: a fraction of the
+        // matrix, in its own unit (issue #278). Floored at an absolute one it was `1e-8` beside
+        // a Jacobian of any smaller scale, which is no damping of a matrix in large units and
+        // the whole of one in small units. A Jacobian that is entirely zero has no scale of
+        // its own and takes one.
+        let unit = if scale > 0.0 && scale.is_finite() {
+            scale
+        } else {
+            1.0
+        };
+        let mut damping = 1e-8 * unit;
         for _ in 0..24 {
             if let Some(step) = self.solve_damped(jacobian, gradient, damping) {
                 if descends(&step) {
@@ -2334,6 +2344,35 @@ nonzero under real carry-over"
         .unwrap();
         // Carry-over is ~1e-14 of a dose; the largest entries are O(10²).
         assert_carriers_match(&jacobian, &arrow, 1e-8, "one-week washout");
+    }
+
+    /// Issue #278: the damping an estimating-equation Jacobian falls back to is a fraction of
+    /// the Jacobian. `J = [[-1, 0], [0, 2]]` with `g = (1, 1)` gives no descent direction
+    /// undamped, and the first damping of the schedule that does is the one at which
+    /// `J + lambda I` is positive: the step is then the same in any units of `J` and `g`. Floored
+    /// at an absolute `1e-8`, the first damping tried was `1e4` times a Jacobian of scale
+    /// `2^-40`, and the step returned was `g / 1e-8`.
+    #[test]
+    fn the_damped_estimating_equation_step_does_not_depend_on_the_jacobian_s_units() {
+        let solver = EstimatingEquationJacobian {
+            q: 2,
+            block_sizes: Vec::new(),
+            structured: false,
+        };
+        let step_at = |exponent: i32| {
+            let s = 2f64.powi(exponent);
+            solver
+                .newton_step(&[vec![-s, 0.0], vec![0.0, 2.0 * s]], &[s, s])
+                .unwrap()
+        };
+        let reference = step_at(0);
+        assert!(
+            reference[0] > 0.0 && (reference[1] - 0.25).abs() < 1e-6,
+            "{reference:?}"
+        );
+        for exponent in [-40, 40] {
+            assert_eq!(step_at(exponent), reference, "2^{exponent}");
+        }
     }
 
     #[test]

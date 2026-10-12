@@ -304,8 +304,12 @@ fn pull_back(
         MetricFrame::Natural => sandwich(&g_x),
         MetricFrame::Chart => identity(d),
     };
+    // The ridge is a fraction of the metric, in the metric's own unit (issue #278): its largest
+    // diagonal entry, which is one in the chart frame. Added as an absolute number it was
+    // nothing beside a metric in small units and everything beside one in large ones.
+    let unit = mantra_model::diagonal_unit(&metric_z);
     for j in 0..d {
-        metric_z[j][j] += config.metric_ridge;
+        metric_z[j][j] += config.metric_ridge * unit;
     }
     let lower = cholesky(&metric_z)?;
     Ok(Pulled {
@@ -637,6 +641,59 @@ mod tests {
                 bounds: vec![(0.0, 1.0)],
             },
         ])
+    }
+
+    /// `f(s y)` for `f(x) = (x0 - 3)^2 + 10 (x1 - 0.2)^2`, on the identity chart of `y = x / s`
+    /// with the metric the Euclidean one of `x`: the same problem with its coordinates written in
+    /// units `1 / s` times as large.
+    struct InUnits(f64);
+
+    impl ManifoldObjective for InUnits {
+        fn evaluate(&mut self, y: &[f64]) -> Result<ObjectiveEvaluation> {
+            let s = self.0;
+            let x = [s * y[0], s * y[1]];
+            Ok(ObjectiveEvaluation {
+                value: Some((x[0] - 3.0).powi(2) + 10.0 * (x[1] - 0.2).powi(2)),
+                feasible: true,
+                gradient: vec![s * 2.0 * (x[0] - 3.0), s * 20.0 * (x[1] - 0.2)],
+                hessian: Some(vec![vec![s * s * 2.0, 0.0], vec![0.0, s * s * 20.0]]),
+                metric: Some(vec![vec![s * s, 0.0], vec![0.0, s * s]]),
+                note: None,
+            })
+        }
+    }
+
+    /// Issue #278: the metric ridge is a fraction of the metric. Added as an absolute `1e-10` it
+    /// replaced a metric of scale `2^-50` outright (coordinates in units `2^25` times larger),
+    /// and the search measured its gradient and its trust region in a metric that was not the
+    /// problem's: it stopped after a different number of iterations at another point.
+    #[test]
+    fn the_search_does_not_depend_on_the_units_of_its_coordinates() {
+        let m = ProductManifold::new(vec![ManifoldFactor::Real { dimension: 2 }]);
+        let run = |exponent: i32| {
+            let s = 2f64.powi(exponent);
+            let start = ProductPoint::from_coordinates(&m, &[1.0 / s, 1.0 / s]).unwrap();
+            let result =
+                minimize_on_manifold(&m, &mut InUnits(s), &start, &RtrCoreConfig::default())
+                    .unwrap();
+            assert!(result.converged, "2^{exponent}: {:?}", result.reason);
+            (
+                result.iterations.len(),
+                [s * result.natural[0], s * result.natural[1]],
+            )
+        };
+        let (iterations, minimum) = run(0);
+        assert!((minimum[0] - 3.0).abs() < 1e-6 && (minimum[1] - 0.2).abs() < 1e-6);
+        for exponent in [-25, 25] {
+            let (other_iterations, other) = run(exponent);
+            assert_eq!(other_iterations, iterations, "2^{exponent}");
+            for (a, b) in other.iter().zip(&minimum) {
+                assert!(
+                    (a - b).abs() < 1e-9,
+                    "2^{exponent}: {other:?} against {minimum:?}"
+                );
+            }
+        }
     }
 
     #[test]
