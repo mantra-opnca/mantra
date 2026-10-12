@@ -6,8 +6,17 @@ On-demand research spike (not part of `just validation`):
 just transform-metric-spike
 ```
 
-runs `crates/mantra-fit/examples/transform_metric_degeneracy_spike.rs` and writes
-`reports/transform_metric_degeneracy_spike.json`.
+runs `crates/mantra-fit/examples/transform_metric_degeneracy_spike.rs` and writes the current
+tree's grid to `reports/transform_metric_degeneracy_spike_issue278.json`. The report the spike was
+decided on is `reports/transform_metric_degeneracy_spike.json`; it is history and is not
+regenerated.
+
+Sections 1 to 5 are the record of the spike as it was run on 2026-09-18, and of the decisions taken
+on it. The tree has moved since: `heavy_tail` was removed, the shape-parameter domains changed
+(§5, RQ3 and RQ4), and issue #278 put the metric ridge in chart units and refuses an `eta-zero`
+block that is exactly blind to a `real`-domain parameter. **§6 is the same grid on the current
+tree** (`reports/transform_metric_degeneracy_spike_issue278.json`), and is where to read what a
+fit does today.
 
 ---
 
@@ -24,7 +33,8 @@ only on the random effect, and at `z = 0`:
 | `box_cox`, `heavy_tail`, `heavy_tail_t_dist`, `tukey_gh` | `0` for every shape value | shape rows/columns are **exactly zero** |
 | `shash` | `mu + sigma*sinh(epsilon/delta)` | shape parameters only shift the eta=0 typical value, **exactly collinear with `log_CL`** |
 
-`assemble_metric` then ridge-regularizes with `metric_ridge * max(|G_ii|, 1)` = `1e-6`, so `G⁻¹` is
+`assemble_metric` then ridge-regularizes with `metric_ridge * max(|G_ii|, 1)` = `1e-6` (as it did
+when this was written; the floor is in chart units since issue #278, see §6), so `G⁻¹` is
 ~`1e6` along each shape direction. The Riemannian gradient `G⁻¹∇f` is therefore dominated by the
 shape coordinates, a trust-region step of `G`-norm `Δ` is ~`1e3·Δ` in coordinate units along them,
 and RTR's curvature-disagreement ratio `χ = ⟨g, H g⟩ / ⟨g, G g⟩` sits at or above
@@ -174,6 +184,9 @@ The three identity-control `rtr` fits in §3.2 are likewise identical, and the
   for `rtr`/`rbfgs`/`natural-gradient`/`fisher`; a non-default value is rejected, not ignored, by
   every other optimizer. CLI: `mantra fit --fixed-effect-metric auto|eta-zero|conditional-gauss-newton`.
   `Auto` was first shipped opt-in and made the default by the §5 decision gate (RQ1).
+- Since issue #278 an explicitly requested `eta-zero` block that carries exactly no information
+  on a `real`-domain parameter is refused by name, with the remedy (§6). `Auto` and
+  `conditional-gauss-newton` are unaffected.
 - `mantra_information::conditional_gauss_newton_at_modes_decomposition` — conditional GN at
   caller-supplied modes (the optimizer's accepted-iterate modes), never substituting eta=0 for a
   missing one.
@@ -218,3 +231,87 @@ The three identity-control `rtr` fits in §3.2 are likewise identical, and the
   `docs/model-ir.md`. `df -> inf` is the Gaussian limit and stays reachable; it is an
   identifiability boundary, not a validity violation. This report is left as recorded, with the
   old domains.
+
+## 6. The same grid on the current tree (issue #278, 2026-10-12)
+
+`just transform-metric-spike` again, written to
+`reports/transform_metric_degeneracy_spike_issue278.json`. What differs from the run recorded
+above:
+
+- **Four declared kinds, not five.** `heavy_tail` no longer compiles (RQ3).
+- **The domains RQ4 decided.** `tukey_g_h`'s `h` is `nonnegative` (a square chart) and
+  `heavy_tail_t_dist`'s `df` is `greater_than 1/4` (a shifted-log chart), so the starts and
+  objectives of those two fixtures are not the recorded ones.
+- **The metric ridge is in chart units** (issue #278, `crates/mantra-fit/src/chart_units.rs`). A
+  coordinate on a log, logit, shifted-log or square chart is in units of one and its ridge floor
+  is still `1e-6`. A `real`-domain parameter on the identity chart has no unit a fitter can know,
+  so its ridge is a fraction of its own metric entry, and where that entry is exactly zero the
+  metric is refused by name: `the fixed-effect metric carries no information on ETA_CL_LAMBDA
+  (its entry is 0e0) ... Hold the parameter, or choose a metric that informs it
+  (fixed_effect_metric = conditional-gauss-newton or auto)`.
+
+### 6.1 Metric rank at the start point
+
+Unchanged in kind: the eta=0 block's smallest correlation pivot is `0` for all four declared
+kinds and `Auto` switches on each; conditional Gauss-Newton at the modes has pivots `5.9e-2`
+(`shash`), `3.7e-2` (`tukey_g_h`), `3.7e-1` (`heavy_tail_t_dist`) and `1.8e-1` (`box_cox`). The
+identity controls (`0.26`) and the regression set (`2.1e-3` for tier 5, up to `0.39`) do not
+switch.
+
+### 6.2 What an explicit `eta-zero` request does now
+
+| kind | the blind coordinate | its chart | an `eta-zero` fit |
+|---|---|---|---|
+| `box_cox` | `lambda`, a zero row | identity (`real`) | **refused by name** |
+| `tukey_g_h` | `g`, a zero row (`h` is on a square chart) | identity (`real`) | **refused by name** |
+| `heavy_tail_t_dist` | `df`, a zero row | shifted log (`greater_than`) | runs, lifted by the ridge as before, and stalls as before |
+| `shash` | `epsilon` and `delta`, collinear with `log_CL`, no zero entry | identity and log | runs |
+
+The refusal is the two kinds whose stall §3.2 recorded as `rtr` falling back on every iteration
+and the line-search optimizers accepting no step. `heavy_tail_t_dist` keeps that behaviour,
+because a logged coordinate has a unit and its ridge is unchanged. Nothing here touches the
+default: `Auto` never uses the blind block.
+
+### 6.3 Cross-optimizer grid
+
+Objective and (iterations) from the identical perturbed start, 150-iteration budget; **bold** =
+converged; ‡ = zero accepted steps (the start objective).
+
+| optimizer / fixed block | shash | tukey_g_h | heavy_tail_t_dist | box_cox |
+|---|---|---|---|---|
+| `rtr` / eta-zero | **-628.19** (52) | refused | 91.14 (150) | refused |
+| `rtr` fallback fraction, eta-zero | 0.00 | refused | 0.92 | refused |
+| `rbfgs` / eta-zero | **-628.19** (97) | refused | 3651.20 (1) ‡ | refused |
+| `natural-gradient` / eta-zero | -506.77 (150) | refused | 3651.20 (1) ‡ | refused |
+| `fisher` / eta-zero | -507.34 (150) | refused | 3651.20 (1) ‡ | refused |
+| `bfgs` | **-628.19** (48) | **-628.07** (49) | -218.55 (82) | **-695.42** (29) |
+| `lbfgs` | -628.19 (96) | **-628.07** (70) | -218.55 (83) | **-695.42** (59) |
+| `euclidean` | -627.93 (150) | -627.86 (150) | -215.06 (150) | -695.41 (150) |
+| `joint-simultaneous` | -587.84 (140) | -418.95 (140) | 2995.82 (150) | **-695.39** (63) |
+| **`rtr` / conditional GN** | **-628.19** (20) | **-628.07** (21) | **-218.55** (14) | **-695.42** (16) |
+| `rbfgs` / conditional GN | **-628.19** (53) | **-628.07** (56) | 2758.14 (10) | **-695.42** (36) |
+| `natural-gradient` / conditional GN | -621.80 (150) | -603.65 (150) | 73.94 (29) | -654.13 (150) |
+| `fisher` / conditional GN | -621.81 (150) | -603.63 (150) | 3493.70 (3) | -653.47 (150) |
+
+`Auto` reproduces the `conditional GN` row for every optimizer and fixture, objective and
+iteration count, as it did when recorded. On the three identity controls `rtr` under `eta-zero`
+and under `Auto` are the same fit (`-208.24` in 36 iterations, `-618.42` in 17, `-692.78` in 15),
+and on `tier1_1cmt_add`, `simple_population` and `mixed_domain_chart` they agree bit for bit in
+objective, model and trace, with no switch.
+
+- **The decision of §5 stands on the current tree.** The default (`rtr` with `Auto`) converges
+  on all four kinds in 14 to 21 iterations, at the best objective any optimizer reaches.
+- **`shash` under `eta-zero` now converges** for `rtr` and `rbfgs` (`-628.19`, where the record
+  has `rtr` stalled at `-627.97`). Its block is collinear, not zero, so it was never the
+  fallback storm; which of the changes since the record did this was not isolated.
+- **`heavy_tail_t_dist` is the fixture where only `rtr` gets there.** With an informative metric
+  `rbfgs` stops after 10 iterations at `2758.14` and `fisher` after 3 at `3493.70`, where the
+  record (with `df` on a plain log chart) has them at `-218.55` and `-214.57`;
+  `natural-gradient` stops after 29 at `73.94` with `df` on its bound of `1/4`. This is not
+  issue #278's doing: the commit before its third stage (`8f1e04c2`) gives the same `rbfgs`,
+  `fisher`, `rtr`, `bfgs`, `lbfgs`, `euclidean` and `joint-simultaneous` rows, and
+  `natural-gradient` at `-163.62` after 47 iterations, also with `df` on its bound. It dates
+  from somewhere between the record and that commit and is not explained here.
+- `natural-gradient` and `fisher` remain first-order line-search methods that do not converge in
+  150 iterations on the other three kinds either, at the objectives the record has.
+

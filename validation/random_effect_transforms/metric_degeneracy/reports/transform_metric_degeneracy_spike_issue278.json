@@ -1,0 +1,2632 @@
+{
+  "auto_bitwise_invariance": {
+    "mixed_domain_chart": {
+      "auto_switched": false,
+      "models_equal": true,
+      "objective_auto": 18.178060766043373,
+      "objective_default": 18.178060766043373,
+      "objectives_bitwise_equal": true,
+      "traces_equal": true
+    },
+    "simple_population": {
+      "auto_switched": false,
+      "models_equal": true,
+      "objective_auto": -32.98432451841074,
+      "objective_default": -32.98432451841074,
+      "objectives_bitwise_equal": true,
+      "traces_equal": true
+    },
+    "tier1_1cmt_add": {
+      "auto_switched": false,
+      "models_equal": true,
+      "objective_auto": -116.57198142233977,
+      "objective_default": -116.57198142233977,
+      "objectives_bitwise_equal": true,
+      "traces_equal": true
+    }
+  },
+  "auto_pivot_floor": 1e-10,
+  "issue": 190,
+  "max_iterations": 150,
+  "metric_ridge": 1e-6,
+  "optimizer_grid": {
+    "shash_kurtosis_only.declared_heavy_tail_t_dist": {
+      "bfgs/no-fixed-block": {
+        "accepted_steps": 81,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 82,
+        "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
+        "objective": -218.55373635776448,
+        "parameters": {
+          "CL": 3.762442888423015,
+          "ETA_CL_DF": 4.128819616629938,
+          "Ka": 1.2835073777282655,
+          "V": 20.120540209230445
+        },
+        "wall_seconds": 1.548023833
+      },
+      "euclidean/no-fixed-block": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
+        "objective": -215.05626973185343,
+        "parameters": {
+          "CL": 3.511103582924503,
+          "ETA_CL_DF": 18.769291124476553,
+          "Ka": 1.2777748771470947,
+          "V": 20.367372389513253
+        },
+        "wall_seconds": 3.155546542
+      },
+      "fisher/auto": {
+        "accepted_steps": 2,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 3 of 3 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 3,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": 3493.6955087777333,
+        "parameters": {
+          "CL": 4.270529869458152,
+          "ETA_CL_DF": 9.343555248867837,
+          "Ka": 1.39987376186585,
+          "V": 18.973631935919204
+        },
+        "wall_seconds": 0.106752
+      },
+      "fisher/conditional-gauss-newton": {
+        "accepted_steps": 2,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 3,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": 3493.6955087777333,
+        "parameters": {
+          "CL": 4.270529869458152,
+          "ETA_CL_DF": 9.343555248867837,
+          "Ka": 1.39987376186585,
+          "V": 18.973631935919204
+        },
+        "wall_seconds": 0.104655125
+      },
+      "fisher/eta-zero": {
+        "accepted_steps": 0,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 1,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
+        "objective": 3651.203031424586,
+        "parameters": {
+          "CL": 4.3,
+          "ETA_CL_DF": 30.0,
+          "Ka": 1.35,
+          "V": 18.5
+        },
+        "wall_seconds": 0.084456584
+      },
+      "joint-simultaneous/no-fixed-block": {
+        "accepted_steps": 92,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its block_jacobi metric (largest metric block damping 2.8e19), fit_rtr's radius rule, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (22500 updates applied; largest Cholesky damping 1.0e1); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+        "objective": 2995.821240790135,
+        "parameters": {
+          "CL": 4.29065738750429,
+          "ETA_CL_DF": 29.841690813963616,
+          "Ka": 1.3486302534094086,
+          "V": 18.491665407299802
+        },
+        "wall_seconds": 0.451181542
+      },
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 82,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 83,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -218.55373633582684,
+        "parameters": {
+          "CL": 3.76243698377434,
+          "ETA_CL_DF": 4.12928462108148,
+          "Ka": 1.2835081665923629,
+          "V": 20.12053794851592
+        },
+        "wall_seconds": 1.395297875
+      },
+      "natural-gradient/auto": {
+        "accepted_steps": 28,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 29 of 29 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 29,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": 73.94226106018468,
+        "parameters": {
+          "CL": 3.8948807265704293,
+          "ETA_CL_DF": 0.25000000000000006,
+          "Ka": 1.4111239881478126,
+          "V": 20.313660979563736
+        },
+        "wall_seconds": 0.580440709
+      },
+      "natural-gradient/conditional-gauss-newton": {
+        "accepted_steps": 28,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 29,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": 73.94226106018468,
+        "parameters": {
+          "CL": 3.8948807265704293,
+          "ETA_CL_DF": 0.25000000000000006,
+          "Ka": 1.4111239881478126,
+          "V": 20.313660979563736
+        },
+        "wall_seconds": 0.593732542
+      },
+      "natural-gradient/eta-zero": {
+        "accepted_steps": 0,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 1,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
+        "objective": 3651.203031424586,
+        "parameters": {
+          "CL": 4.3,
+          "ETA_CL_DF": 30.0,
+          "Ka": 1.35,
+          "V": 18.5
+        },
+        "wall_seconds": 0.071592209
+      },
+      "rbfgs/auto": {
+        "accepted_steps": 9,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 10 of 10 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 10,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": 2758.1391528808576,
+        "parameters": {
+          "CL": 4.270204774759262,
+          "ETA_CL_DF": 9.350195835500973,
+          "Ka": 1.3963320728280857,
+          "V": 18.953473564080998
+        },
+        "wall_seconds": 0.284446375
+      },
+      "rbfgs/conditional-gauss-newton": {
+        "accepted_steps": 9,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 10,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": 2758.1391528808576,
+        "parameters": {
+          "CL": 4.270204774759262,
+          "ETA_CL_DF": 9.350195835500973,
+          "Ka": 1.3963320728280857,
+          "V": 18.953473564080998
+        },
+        "wall_seconds": 0.281509458
+      },
+      "rbfgs/eta-zero": {
+        "accepted_steps": 0,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 1,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
+        "objective": 3651.203031424586,
+        "parameters": {
+          "CL": 4.3,
+          "ETA_CL_DF": 30.0,
+          "Ka": 1.35,
+          "V": 18.5
+        },
+        "wall_seconds": 0.095058
+      },
+      "rtr/auto": {
+        "accepted_steps": 14,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 15 of 15 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 14,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -218.5537352634692,
+        "parameters": {
+          "CL": 3.762430855573484,
+          "ETA_CL_DF": 4.128851881288403,
+          "Ka": 1.2835073567340733,
+          "V": 20.120539981265456
+        },
+        "wall_seconds": 0.225756875
+      },
+      "rtr/conditional-gauss-newton": {
+        "accepted_steps": 14,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 14,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -218.5537352634692,
+        "parameters": {
+          "CL": 3.762430855573484,
+          "ETA_CL_DF": 4.128851881288403,
+          "Ka": 1.2835073567340733,
+          "V": 20.120539981265456
+        },
+        "wall_seconds": 0.219239083
+      },
+      "rtr/eta-zero": {
+        "accepted_steps": 146,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": 0.92,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": 91.14139570290315,
+        "parameters": {
+          "CL": 4.300026056809472,
+          "ETA_CL_DF": 0.28784883847228293,
+          "Ka": 1.349951155430107,
+          "V": 18.499978574232436
+        },
+        "wall_seconds": 2.076503625
+      }
+    },
+    "shash_kurtosis_only.identity": {
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 43,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 43,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -208.24180906141513,
+        "parameters": {
+          "CL": 3.6751247648700924,
+          "Ka": 1.2787906744311477,
+          "V": 20.11039575105836
+        },
+        "wall_seconds": 0.416372875
+      },
+      "rtr/auto": {
+        "accepted_steps": 15,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 36,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -208.2418095008116,
+        "parameters": {
+          "CL": 3.6753269603380514,
+          "Ka": 1.2787905032042293,
+          "V": 20.110411105251853
+        },
+        "wall_seconds": 0.1758675
+      },
+      "rtr/eta-zero": {
+        "accepted_steps": 15,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 36,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -208.2418095008116,
+        "parameters": {
+          "CL": 3.6753269603380514,
+          "Ka": 1.2787905032042293,
+          "V": 20.110411105251853
+        },
+        "wall_seconds": 0.179474833
+      }
+    },
+    "shash_skew_and_kurtosis.declared_shash": {
+      "bfgs/no-fixed-block": {
+        "accepted_steps": 48,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 48,
+        "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
+        "objective": -628.1908689174486,
+        "parameters": {
+          "CL": 2.7776024145442504,
+          "ETA_CL_DELTA": 0.7315540051258179,
+          "ETA_CL_EPSILON": 0.6002326798159334,
+          "Ka": 1.1999559068077015,
+          "V": 20.006003867175394
+        },
+        "wall_seconds": 0.844048583
+      },
+      "euclidean/no-fixed-block": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
+        "objective": -627.9339584250176,
+        "parameters": {
+          "CL": 3.554410429649126,
+          "ETA_CL_DELTA": 0.6833160268965688,
+          "ETA_CL_EPSILON": 0.43323418620639353,
+          "Ka": 1.2002033320025727,
+          "V": 20.04403738916814
+        },
+        "wall_seconds": 3.299681916
+      },
+      "fisher/auto": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -621.8102013346279,
+        "parameters": {
+          "CL": 2.7026706349558,
+          "ETA_CL_DELTA": 1.0947971180529932,
+          "ETA_CL_EPSILON": 0.7942719096518452,
+          "Ka": 1.200231001600952,
+          "V": 19.992009095095657
+        },
+        "wall_seconds": 2.08282275
+      },
+      "fisher/conditional-gauss-newton": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -621.8102013346279,
+        "parameters": {
+          "CL": 2.7026706349558,
+          "ETA_CL_DELTA": 1.0947971180529932,
+          "ETA_CL_EPSILON": 0.7942719096518452,
+          "Ka": 1.200231001600952,
+          "V": 19.992009095095657
+        },
+        "wall_seconds": 2.055249875
+      },
+      "fisher/eta-zero": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
+        "objective": -507.34213888630177,
+        "parameters": {
+          "CL": 2.544374388060833,
+          "ETA_CL_DELTA": 0.5939856917366454,
+          "ETA_CL_EPSILON": 0.4772431952162771,
+          "Ka": 1.3489449665872422,
+          "V": 18.494447945325383
+        },
+        "wall_seconds": 3.718959167
+      },
+      "joint-simultaneous/no-fixed-block": {
+        "accepted_steps": 57,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 140,
+        "metric": "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its block_jacobi metric (largest metric block damping 1.5e9), fit_rtr's radius rule, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (21000 updates applied; largest Cholesky damping 3.8e1); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+        "objective": -587.8392278917387,
+        "parameters": {
+          "CL": 4.2011819989302674,
+          "ETA_CL_DELTA": 0.8529071036579533,
+          "ETA_CL_EPSILON": 0.22077995591971947,
+          "Ka": 1.3497972821618756,
+          "V": 18.53737147876892
+        },
+        "wall_seconds": 0.380176459
+      },
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 95,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 96,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -628.1908692147128,
+        "parameters": {
+          "CL": 2.7776618475029333,
+          "ETA_CL_DELTA": 0.7315670987446707,
+          "ETA_CL_EPSILON": 0.6002327879331542,
+          "Ka": 1.199956634787547,
+          "V": 20.00600006644627
+        },
+        "wall_seconds": 1.429672125
+      },
+      "natural-gradient/auto": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -621.8012490344221,
+        "parameters": {
+          "CL": 2.6986842872193266,
+          "ETA_CL_DELTA": 1.0891756202737861,
+          "ETA_CL_EPSILON": 0.7910411333737054,
+          "Ka": 1.2002881138274102,
+          "V": 19.99109404758257
+        },
+        "wall_seconds": 1.92355725
+      },
+      "natural-gradient/conditional-gauss-newton": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -621.8012490344221,
+        "parameters": {
+          "CL": 2.6986842872193266,
+          "ETA_CL_DELTA": 1.0891756202737861,
+          "ETA_CL_EPSILON": 0.7910411333737054,
+          "Ka": 1.2002881138274102,
+          "V": 19.99109404758257
+        },
+        "wall_seconds": 1.8870606250000002
+      },
+      "natural-gradient/eta-zero": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
+        "objective": -506.7727342245027,
+        "parameters": {
+          "CL": 2.5575491878379637,
+          "ETA_CL_DELTA": 0.5898203592510294,
+          "ETA_CL_EPSILON": 0.46543075681909,
+          "Ka": 1.3490935056715514,
+          "V": 18.49528809623788
+        },
+        "wall_seconds": 3.618487042
+      },
+      "rbfgs/auto": {
+        "accepted_steps": 52,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 53 of 53 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 53,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -628.1908678410264,
+        "parameters": {
+          "CL": 2.776320671578333,
+          "ETA_CL_DELTA": 0.7310038825646532,
+          "ETA_CL_EPSILON": 0.6000121728487509,
+          "Ka": 1.1999489138455617,
+          "V": 20.006009421102696
+        },
+        "wall_seconds": 0.750624291
+      },
+      "rbfgs/conditional-gauss-newton": {
+        "accepted_steps": 52,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 53,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -628.1908678410264,
+        "parameters": {
+          "CL": 2.776320671578333,
+          "ETA_CL_DELTA": 0.7310038825646532,
+          "ETA_CL_EPSILON": 0.6000121728487509,
+          "Ka": 1.1999489138455617,
+          "V": 20.006009421102696
+        },
+        "wall_seconds": 0.777596542
+      },
+      "rbfgs/eta-zero": {
+        "accepted_steps": 96,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 97,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
+        "objective": -628.1908689250363,
+        "parameters": {
+          "CL": 2.7775690311557812,
+          "ETA_CL_DELTA": 0.731594360967306,
+          "ETA_CL_EPSILON": 0.6002728645419462,
+          "Ka": 1.1999560045744557,
+          "V": 20.005993963236094
+        },
+        "wall_seconds": 1.497989625
+      },
+      "rtr/auto": {
+        "accepted_steps": 19,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 20 of 20 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 20,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -628.1908689098749,
+        "parameters": {
+          "CL": 2.777601344272403,
+          "ETA_CL_DELTA": 0.7315555880254582,
+          "ETA_CL_EPSILON": 0.6002341532750144,
+          "Ka": 1.1999559593845488,
+          "V": 20.006003842020796
+        },
+        "wall_seconds": 0.287277541
+      },
+      "rtr/conditional-gauss-newton": {
+        "accepted_steps": 19,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 20,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -628.1908689098749,
+        "parameters": {
+          "CL": 2.777601344272403,
+          "ETA_CL_DELTA": 0.7315555880254582,
+          "ETA_CL_EPSILON": 0.6002341532750144,
+          "Ka": 1.1999559593845488,
+          "V": 20.006003842020796
+        },
+        "wall_seconds": 0.291890959
+      },
+      "rtr/eta-zero": {
+        "accepted_steps": 35,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 52,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -628.1908686325838,
+        "parameters": {
+          "CL": 2.777332629306122,
+          "ETA_CL_DELTA": 0.7314966181984821,
+          "ETA_CL_EPSILON": 0.6002202335577329,
+          "Ka": 1.1999592515701096,
+          "V": 20.005910735200214
+        },
+        "wall_seconds": 0.615945292
+      }
+    },
+    "shash_skew_and_kurtosis.declared_tukey_g_h": {
+      "bfgs/no-fixed-block": {
+        "accepted_steps": 49,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 49,
+        "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
+        "objective": -628.0678027313119,
+        "parameters": {
+          "CL": 6.836508861830129,
+          "ETA_CL_G": 0.554332892546365,
+          "ETA_CL_H": 0.07511591639674209,
+          "Ka": 1.1996749891471359,
+          "V": 20.002783756109686
+        },
+        "wall_seconds": 1.024322833
+      },
+      "euclidean/no-fixed-block": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
+        "objective": -627.856254199047,
+        "parameters": {
+          "CL": 6.77418884504725,
+          "ETA_CL_G": 0.6187331183051995,
+          "ETA_CL_H": 0.1489939920935226,
+          "Ka": 1.1988234230792156,
+          "V": 20.13220702889528
+        },
+        "wall_seconds": 3.036320083
+      },
+      "fisher/auto": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -603.6301193558825,
+        "parameters": {
+          "CL": 4.9202098391284075,
+          "ETA_CL_G": 0.5403297333728305,
+          "ETA_CL_H": 0.0036380294010934584,
+          "Ka": 1.1975380184804867,
+          "V": 19.9869378369018
+        },
+        "wall_seconds": 2.155774333
+      },
+      "fisher/conditional-gauss-newton": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -603.6301193558825,
+        "parameters": {
+          "CL": 4.9202098391284075,
+          "ETA_CL_G": 0.5403297333728305,
+          "ETA_CL_H": 0.0036380294010934584,
+          "Ka": 1.1975380184804867,
+          "V": 19.9869378369018
+        },
+        "wall_seconds": 2.1162115
+      },
+      "fisher/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.013468166
+      },
+      "joint-simultaneous/no-fixed-block": {
+        "accepted_steps": 63,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 140,
+        "metric": "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its block_jacobi metric (largest metric block damping 6.3e12), fit_rtr's radius rule, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (21000 updates applied; largest Cholesky damping 8.8e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+        "objective": -418.951645240921,
+        "parameters": {
+          "CL": 4.307693272467742,
+          "ETA_CL_G": 0.2421855507260885,
+          "ETA_CL_H": 0.1748898579216431,
+          "Ka": 1.3456144266986836,
+          "V": 18.471962579814292
+        },
+        "wall_seconds": 0.394594709
+      },
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 70,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 70,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -628.0678027238666,
+        "parameters": {
+          "CL": 6.836530022858984,
+          "ETA_CL_G": 0.5543132900784485,
+          "ETA_CL_H": 0.07509869785117468,
+          "Ka": 1.1996749812728478,
+          "V": 20.002789045662922
+        },
+        "wall_seconds": 1.133370208
+      },
+      "natural-gradient/auto": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -603.6514140919581,
+        "parameters": {
+          "CL": 4.918345767978735,
+          "ETA_CL_G": 0.5467245583905063,
+          "ETA_CL_H": 0.00090061090925959,
+          "Ka": 1.1985163836390458,
+          "V": 19.97620975239773
+        },
+        "wall_seconds": 1.983819709
+      },
+      "natural-gradient/conditional-gauss-newton": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -603.6514140919581,
+        "parameters": {
+          "CL": 4.918345767978735,
+          "ETA_CL_G": 0.5467245583905063,
+          "ETA_CL_H": 0.00090061090925959,
+          "Ka": 1.1985163836390458,
+          "V": 19.97620975239773
+        },
+        "wall_seconds": 1.94902175
+      },
+      "natural-gradient/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.01376275
+      },
+      "rbfgs/auto": {
+        "accepted_steps": 55,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 56 of 56 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 56,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -628.0678023214972,
+        "parameters": {
+          "CL": 6.836516799276526,
+          "ETA_CL_G": 0.5543340942044134,
+          "ETA_CL_H": 0.07511929485132521,
+          "Ka": 1.1996779333943246,
+          "V": 20.00279113414708
+        },
+        "wall_seconds": 0.808123333
+      },
+      "rbfgs/conditional-gauss-newton": {
+        "accepted_steps": 55,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 56,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -628.0678023214972,
+        "parameters": {
+          "CL": 6.836516799276526,
+          "ETA_CL_G": 0.5543340942044134,
+          "ETA_CL_H": 0.07511929485132521,
+          "Ka": 1.1996779333943246,
+          "V": 20.00279113414708
+        },
+        "wall_seconds": 0.800126084
+      },
+      "rbfgs/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.017055459
+      },
+      "rtr/auto": {
+        "accepted_steps": 18,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 19 of 19 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 21,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -628.067802556759,
+        "parameters": {
+          "CL": 6.836508555770292,
+          "ETA_CL_G": 0.5543329705049331,
+          "ETA_CL_H": 0.07511623466475638,
+          "Ka": 1.1996749878948676,
+          "V": 20.002783772132897
+        },
+        "wall_seconds": 0.284282375
+      },
+      "rtr/conditional-gauss-newton": {
+        "accepted_steps": 18,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 21,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -628.067802556759,
+        "parameters": {
+          "CL": 6.836508555770292,
+          "ETA_CL_G": 0.5543329705049331,
+          "ETA_CL_H": 0.07511623466475638,
+          "Ka": 1.1996749878948676,
+          "V": 20.002783772132897
+        },
+        "wall_seconds": 0.279429208
+      },
+      "rtr/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_G` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.016451917
+      }
+    },
+    "shash_skew_and_kurtosis.identity": {
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 30,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 30,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -618.4215009566896,
+        "parameters": {
+          "CL": 7.545430043049188,
+          "Ka": 1.201650727789612,
+          "V": 20.03585945360553
+        },
+        "wall_seconds": 0.284498417
+      },
+      "rtr/auto": {
+        "accepted_steps": 16,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 17,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -618.4215009568409,
+        "parameters": {
+          "CL": 7.5454328514453035,
+          "Ka": 1.2016507121343933,
+          "V": 20.03586045859616
+        },
+        "wall_seconds": 0.180004041
+      },
+      "rtr/eta-zero": {
+        "accepted_steps": 16,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 17,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -618.4215009568409,
+        "parameters": {
+          "CL": 7.5454328514453035,
+          "Ka": 1.2016507121343933,
+          "V": 20.03586045859616
+        },
+        "wall_seconds": 0.178452417
+      }
+    },
+    "shash_skew_only.declared_box_cox": {
+      "bfgs/no-fixed-block": {
+        "accepted_steps": 29,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 29,
+        "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
+        "objective": -695.4200864601088,
+        "parameters": {
+          "CL": 6.845068356035681,
+          "ETA_CL_LAMBDA": 0.4176155833104611,
+          "Ka": 1.211103992064293,
+          "V": 19.770615548407964
+        },
+        "wall_seconds": 0.498132875
+      },
+      "euclidean/no-fixed-block": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
+        "objective": -695.4071258175014,
+        "parameters": {
+          "CL": 6.852569784481347,
+          "ETA_CL_LAMBDA": 0.3989726447553342,
+          "Ka": 1.2109057232034204,
+          "V": 19.80364198050217
+        },
+        "wall_seconds": 2.786265875
+      },
+      "fisher/auto": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -653.4717957594102,
+        "parameters": {
+          "CL": 5.361912213628092,
+          "ETA_CL_LAMBDA": -0.14716373739001887,
+          "Ka": 1.2363195499842552,
+          "V": 19.855341518228357
+        },
+        "wall_seconds": 1.8768259170000001
+      },
+      "fisher/conditional-gauss-newton": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -653.4717957594102,
+        "parameters": {
+          "CL": 5.361912213628092,
+          "ETA_CL_LAMBDA": -0.14716373739001887,
+          "Ka": 1.2363195499842552,
+          "V": 19.855341518228357
+        },
+        "wall_seconds": 1.928195125
+      },
+      "fisher/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.012107958
+      },
+      "joint-simultaneous/no-fixed-block": {
+        "accepted_steps": 43,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 63,
+        "metric": "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its block_jacobi metric (largest metric block damping 5.4e4), fit_rtr's radius rule, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (9450 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+        "objective": -695.3914121325193,
+        "parameters": {
+          "CL": 6.838515375294863,
+          "ETA_CL_LAMBDA": 0.43477829041439586,
+          "Ka": 1.2095860632418591,
+          "V": 19.748000311731623
+        },
+        "wall_seconds": 0.175697875
+      },
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 59,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 59,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -695.4200864594297,
+        "parameters": {
+          "CL": 6.845067588062315,
+          "ETA_CL_LAMBDA": 0.41761629687516433,
+          "Ka": 1.2111038990980512,
+          "V": 19.770612996356967
+        },
+        "wall_seconds": 0.828283459
+      },
+      "natural-gradient/auto": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 150 of 150 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -654.1287322809986,
+        "parameters": {
+          "CL": 5.374845334429919,
+          "ETA_CL_LAMBDA": -0.13884278132914663,
+          "Ka": 1.2360177637064995,
+          "V": 19.8585537836918
+        },
+        "wall_seconds": 1.7457446669999999
+      },
+      "natural-gradient/conditional-gauss-newton": {
+        "accepted_steps": 150,
+        "auto_switch_diagnostics": [],
+        "converged": false,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 150,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -654.1287322809986,
+        "parameters": {
+          "CL": 5.374845334429919,
+          "ETA_CL_LAMBDA": -0.13884278132914663,
+          "Ka": 1.2360177637064995,
+          "V": 19.8585537836918
+        },
+        "wall_seconds": 1.60956025
+      },
+      "natural-gradient/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.012346166
+      },
+      "rbfgs/auto": {
+        "accepted_steps": 35,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 36 of 36 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 36,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -695.4200859237077,
+        "parameters": {
+          "CL": 6.845059590265173,
+          "ETA_CL_LAMBDA": 0.41761430941587696,
+          "Ka": 1.2111016661864613,
+          "V": 19.770606329028656
+        },
+        "wall_seconds": 0.513449
+      },
+      "rbfgs/conditional-gauss-newton": {
+        "accepted_steps": 35,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 36,
+        "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric); fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -695.4200859237077,
+        "parameters": {
+          "CL": 6.845059590265173,
+          "ETA_CL_LAMBDA": 0.41761430941587696,
+          "Ka": 1.2111016661864613,
+          "V": 19.770606329028656
+        },
+        "wall_seconds": 0.440842167
+      },
+      "rbfgs/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.01451
+      },
+      "rtr/auto": {
+        "accepted_steps": 15,
+        "auto_switch_diagnostics": [
+          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 16 of 16 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+        ],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 16,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+        "objective": -695.4200863501178,
+        "parameters": {
+          "CL": 6.8450684188766795,
+          "ETA_CL_LAMBDA": 0.41761550520492235,
+          "Ka": 1.211103992244444,
+          "V": 19.770615510777976
+        },
+        "wall_seconds": 0.248548625
+      },
+      "rtr/conditional-gauss-newton": {
+        "accepted_steps": 15,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 16,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: conditional_gauss_newton at each subject's accepted-iterate conditional mode",
+        "objective": -695.4200863501178,
+        "parameters": {
+          "CL": 6.8450684188766795,
+          "ETA_CL_LAMBDA": 0.41761550520492235,
+          "Ka": 1.211103992244444,
+          "V": 19.770615510777976
+        },
+        "wall_seconds": 0.192209625
+      },
+      "rtr/eta-zero": {
+        "error": "numerical failure: the fixed-effect metric carries no information on `ETA_CL_LAMBDA` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+        "wall_seconds": 0.014669791
+      }
+    },
+    "shash_skew_only.identity": {
+      "lbfgs/no-fixed-block": {
+        "accepted_steps": 25,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": null,
+        "failed_subjects": 0,
+        "iterations": 25,
+        "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        "objective": -692.7846360279499,
+        "parameters": {
+          "CL": 7.001632014921268,
+          "Ka": 1.2115187494589388,
+          "V": 19.776241635821364
+        },
+        "wall_seconds": 0.251597834
+      },
+      "rtr/auto": {
+        "accepted_steps": 15,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 15,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -692.7846360284096,
+        "parameters": {
+          "CL": 7.001631645351894,
+          "Ka": 1.2115187011785034,
+          "V": 19.776242717534505
+        },
+        "wall_seconds": 0.166277416
+      },
+      "rtr/eta-zero": {
+        "accepted_steps": 15,
+        "auto_switch_diagnostics": [],
+        "converged": true,
+        "curvature_fallback_fraction": 0.0,
+        "failed_subjects": 0,
+        "iterations": 15,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -692.7846360284096,
+        "parameters": {
+          "CL": 7.001631645351894,
+          "Ka": 1.2115187011785034,
+          "V": 19.776242717534505
+        },
+        "wall_seconds": 0.160961791
+      }
+    }
+  },
+  "start_point_metrics": {
+    "mixed_domain_chart": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.3887440060867649,
+            0.0843389704208307
+          ],
+          [
+            -0.3887440060867649,
+            0.9999999999999999,
+            -0.7484447264100513
+          ],
+          [
+            0.0843389704208307,
+            -0.7484447264100513,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.18889093773820703,
+          0.9312328686183718,
+          1.879876193643421
+        ],
+        "diagonal": [
+          64291.798796059775,
+          48856.86536663322,
+          5631.234160675625
+        ],
+        "min_correlation_pivot": 0.3895411470754477,
+        "min_relative_diagonal": 0.11525983336052245,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "LOG_CL",
+          "log_V",
+          "logit_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            0.9999999999999998,
+            -0.4248479649838806,
+            0.08341341484904691
+          ],
+          [
+            -0.4248479649838806,
+            0.9999999999999999,
+            -0.7380721718722763
+          ],
+          [
+            0.08341341484904691,
+            -0.7380721718722763,
+            0.9999999999999999
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.18255903152345615,
+          0.9280471863403331,
+          1.88939378213621
+        ],
+        "diagonal": [
+          68552.06772624163,
+          50759.2418146721,
+          5651.556874207744
+        ],
+        "min_correlation_pivot": 0.39061118600307426,
+        "min_relative_diagonal": 0.11134045096343707,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "LOG_CL",
+          "log_V",
+          "logit_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_kurtosis_only.declared_heavy_tail_t_dist": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            0.9999999999999999,
+            0.02895452559112342,
+            0.028653301512712774,
+            -0.022808324043941338
+          ],
+          [
+            0.02895452559112342,
+            0.9999999999999999,
+            -0.7894874288325066,
+            0.16011243919411508
+          ],
+          [
+            0.028653301512712784,
+            -0.7894874288325066,
+            1.0,
+            0.0838546978148773
+          ],
+          [
+            -0.022808324043941338,
+            0.16011243919411508,
+            0.08385469781487728,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.17199073387270722,
+          0.9969316013717854,
+          1.037834320152802,
+          1.793243344602705
+        ],
+        "diagonal": [
+          115298.64360012648,
+          228605.3113140684,
+          77131.94458443711,
+          280.6249548422651
+        ],
+        "min_correlation_pivot": 0.3740538319028113,
+        "min_relative_diagonal": 0.001227552208779304,
+        "natural_gradient_shape_share": 0.9985762948317346,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "log_shifted_ETA_CL_DF"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": true,
+        "correlation": null,
+        "correlation_eigenvalues": null,
+        "diagonal": [
+          215689.7389271002,
+          235526.22691739845,
+          85177.86971870672,
+          0.0
+        ],
+        "min_correlation_pivot": 0.0,
+        "min_relative_diagonal": 0.0,
+        "natural_gradient_shape_share": 1.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "log_shifted_ETA_CL_DF"
+        ]
+      },
+      "gradient_error": null,
+      "group": "declared_transform",
+      "shape_parameters": [
+        "ETA_CL_DF"
+      ],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_kurtosis_only.identity": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            0.9999999999999999,
+            0.03071402366518599,
+            0.028141756968034424
+          ],
+          [
+            0.03071402366518599,
+            1.0,
+            -0.7913966356345841
+          ],
+          [
+            0.02814175696803442,
+            -0.791396635634584,
+            0.9999999999999998
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.20642083979904494,
+          1.0021783384971084,
+          1.7914008217038462
+        ],
+        "diagonal": [
+          115804.7123969599,
+          227623.75173789667,
+          77427.21614399042
+        ],
+        "min_correlation_pivot": 0.370937898135178,
+        "min_relative_diagonal": 0.34015437999258535,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.18943981608926166,
+            0.10659752630946492
+          ],
+          [
+            -0.18943981608926166,
+            0.9999999999999999,
+            -0.857772732487317
+          ],
+          [
+            0.10659752630946492,
+            -0.857772732487317,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.13812462852237953,
+          0.9556454912266092,
+          1.9062298802510116
+        ],
+        "diagonal": [
+          215689.7389271002,
+          235526.22691739845,
+          85177.86971870672
+        ],
+        "min_correlation_pivot": 0.26098495487948176,
+        "min_relative_diagonal": 0.3616491922514408,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "identity_control",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_skew_and_kurtosis.declared_shash": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.09228626884460421,
+            0.07401038290806543,
+            0.9700899013111703,
+            -0.5557092011386972
+          ],
+          [
+            -0.09228626884460421,
+            0.9999999999999998,
+            -0.8954537114023016,
+            -0.07299128007352088,
+            -0.001456401405968654
+          ],
+          [
+            0.07401038290806543,
+            -0.8954537114023016,
+            1.0,
+            0.05540667014098975,
+            0.009853314359162448
+          ],
+          [
+            0.9700899013111703,
+            -0.07299128007352088,
+            0.05540667014098975,
+            0.9999999999999998,
+            -0.7309665845008345
+          ],
+          [
+            -0.5557092011386972,
+            -0.0014564014059686495,
+            0.00985331435916244,
+            -0.7309665845008344,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.0032393201084192206,
+          0.10435616268217866,
+          0.47389564623149716,
+          1.8776165252375716,
+          2.5408923457403336
+        ],
+        "diagonal": [
+          157213.4677176769,
+          173291.0488050916,
+          82068.72308996844,
+          328716.1326530141,
+          157259.89945710366
+        ],
+        "min_correlation_pivot": 0.05863738379781258,
+        "min_relative_diagonal": 0.47358893408438485,
+        "natural_gradient_shape_share": 0.41257583143751375,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "ETA_CL_EPSILON",
+          "log_ETA_CL_DELTA"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": true,
+        "correlation": [
+          [
+            1.0,
+            -0.16791316375118165,
+            0.10685772717727515,
+            0.9999999999999986,
+            -0.999999999999999
+          ],
+          [
+            -0.16791316375118165,
+            1.0,
+            -0.8763616951616001,
+            -0.16791316375118165,
+            0.16791316375118143
+          ],
+          [
+            0.10685772717727515,
+            -0.8763616951615929,
+            1.0,
+            0.10685772717727535,
+            -0.10685772717727487
+          ],
+          [
+            0.9999999999999986,
+            -0.16791316375118165,
+            0.10685772717727535,
+            0.9999999999999998,
+            -0.9999999999999992
+          ],
+          [
+            -0.999999999999999,
+            0.16791316375118143,
+            -0.10685772717727487,
+            -0.9999999999999992,
+            0.9999999999999999
+          ]
+        ],
+        "correlation_eigenvalues": [
+          5.608506055429415e-16,
+          1.2710173850885668e-15,
+          0.12165108781063115,
+          1.7835232430597165,
+          3.094825669129649
+        ],
+        "diagonal": [
+          190724.51865056055,
+          214350.01861897935,
+          84748.21693273689,
+          278865.00867134705,
+          11154.600346853917
+        ],
+        "min_correlation_pivot": 0.0,
+        "min_relative_diagonal": 0.05203918534143877,
+        "natural_gradient_shape_share": 0.9815790585808304,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "ETA_CL_EPSILON",
+          "log_ETA_CL_DELTA"
+        ]
+      },
+      "gradient_error": null,
+      "group": "declared_transform",
+      "shape_parameters": [
+        "ETA_CL_EPSILON",
+        "ETA_CL_DELTA"
+      ],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_skew_and_kurtosis.declared_tukey_g_h": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.09273126467137824,
+            0.07439426177686806,
+            0.514114099070858,
+            0.38506487399394873
+          ],
+          [
+            -0.09273126467137824,
+            1.0,
+            -0.8952530392069994,
+            0.009352652315069076,
+            0.01832795552530702
+          ],
+          [
+            0.07439426177686806,
+            -0.8952530392069994,
+            1.0000000000000002,
+            -0.021128233671597642,
+            -0.03863338298117525
+          ],
+          [
+            0.514114099070858,
+            0.009352652315069078,
+            -0.02112823367159765,
+            1.0000000000000002,
+            0.9719400175133696
+          ],
+          [
+            0.38506487399394873,
+            0.01832795552530702,
+            -0.03863338298117524,
+            0.9719400175133696,
+            0.9999999999999999
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.017022879173071746,
+          0.10483815135490293,
+          0.682652492369739,
+          1.9078609845685917,
+          2.287625492533695
+        ],
+        "diagonal": [
+          157390.6147094869,
+          173580.909328171,
+          82038.69012066394,
+          26445.287577193656,
+          32468.5517924951
+        ],
+        "min_correlation_pivot": 0.03691836453441988,
+        "min_relative_diagonal": 0.1870513982105616,
+        "natural_gradient_shape_share": 0.9280411384913929,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "ETA_CL_G",
+          "sqrt_ETA_CL_H"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": true,
+        "correlation": null,
+        "correlation_eigenvalues": null,
+        "diagonal": [
+          215689.7389271002,
+          235526.22691739845,
+          85177.86971870672,
+          0.0,
+          0.0
+        ],
+        "min_correlation_pivot": 0.0,
+        "min_relative_diagonal": 0.0,
+        "natural_gradient_shape_share": 1.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "ETA_CL_G",
+          "sqrt_ETA_CL_H"
+        ]
+      },
+      "gradient_error": null,
+      "group": "declared_transform",
+      "shape_parameters": [
+        "ETA_CL_G",
+        "ETA_CL_H"
+      ],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_skew_and_kurtosis.identity": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.09291955299904768,
+            0.07433305222686261
+          ],
+          [
+            -0.09291955299904765,
+            0.9999999999999998,
+            -0.8946991710626702
+          ],
+          [
+            0.07433305222686262,
+            -0.8946991710626702,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.10510611218576113,
+          0.9848242576414425,
+          1.9100696301727957
+        ],
+        "diagonal": [
+          157603.1556486087,
+          174038.93208308466,
+          82086.151013368
+        ],
+        "min_correlation_pivot": 0.1994352434377188,
+        "min_relative_diagonal": 0.4716539571397783,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.18943981608926166,
+            0.10659752630946492
+          ],
+          [
+            -0.18943981608926166,
+            0.9999999999999999,
+            -0.857772732487317
+          ],
+          [
+            0.10659752630946492,
+            -0.857772732487317,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.13812462852237953,
+          0.9556454912266092,
+          1.9062298802510116
+        ],
+        "diagonal": [
+          215689.7389271002,
+          235526.22691739845,
+          85177.86971870672
+        ],
+        "min_correlation_pivot": 0.26098495487948176,
+        "min_relative_diagonal": 0.3616491922514408,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "identity_control",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_skew_only.declared_box_cox": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.09623870510448664,
+            0.09258195360316174,
+            0.6191672526798869
+          ],
+          [
+            -0.09623870510448666,
+            1.0,
+            -0.9034562612167231,
+            -0.02332310829320083
+          ],
+          [
+            0.09258195360316174,
+            -0.9034562612167231,
+            1.0,
+            0.04344677601631078
+          ],
+          [
+            0.6191672526798869,
+            -0.023323108293200834,
+            0.04344677601631078,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.09600094732860133,
+          0.3788665637826039,
+          1.5706068597619807,
+          1.954525629126815
+        ],
+        "diagonal": [
+          158496.30831828326,
+          179928.21480878684,
+          83347.75511933047,
+          8067.0044972262185
+        ],
+        "min_correlation_pivot": 0.1837347397672635,
+        "min_relative_diagonal": 0.46322782231739323,
+        "natural_gradient_shape_share": 0.6798895615479174,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "ETA_CL_LAMBDA"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": true,
+        "correlation": null,
+        "correlation_eigenvalues": null,
+        "diagonal": [
+          215689.7389271002,
+          235526.22691739845,
+          85177.86971870672,
+          0.0
+        ],
+        "min_correlation_pivot": 0.0,
+        "min_relative_diagonal": 0.0,
+        "natural_gradient_shape_share": 1.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "ETA_CL_LAMBDA"
+        ]
+      },
+      "gradient_error": null,
+      "group": "declared_transform",
+      "shape_parameters": [
+        "ETA_CL_LAMBDA"
+      ],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "shash_skew_only.identity": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            0.9999999999999998,
+            -0.09645126264943404,
+            0.09280148510051131
+          ],
+          [
+            -0.09645126264943403,
+            1.0,
+            -0.9033306833998959
+          ],
+          [
+            0.09280148510051132,
+            -0.9033306833998959,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.09666186165753209,
+          0.9805996038720842,
+          1.9227385344703838
+        ],
+        "diagonal": [
+          158558.66103685927,
+          180109.33070127916,
+          83316.69410604838
+        ],
+        "min_correlation_pivot": 0.18396117869496031,
+        "min_relative_diagonal": 0.46258954925679846,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.18943981608926166,
+            0.10659752630946492
+          ],
+          [
+            -0.18943981608926166,
+            0.9999999999999999,
+            -0.857772732487317
+          ],
+          [
+            0.10659752630946492,
+            -0.857772732487317,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.13812462852237953,
+          0.9556454912266092,
+          1.9062298802510116
+        ],
+        "diagonal": [
+          215689.7389271002,
+          235526.22691739845,
+          85177.86971870672
+        ],
+        "min_correlation_pivot": 0.26098495487948176,
+        "min_relative_diagonal": 0.3616491922514408,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "identity_control",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "simple_population": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.21878846159164667,
+            0.13290841535964165
+          ],
+          [
+            -0.21878846159164667,
+            0.9999999999999999,
+            -0.8796728121450992
+          ],
+          [
+            0.13290841535964165,
+            -0.8796728121450992,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.11598336554190149,
+          0.9387755314058778,
+          1.9452411030522214
+        ],
+        "diagonal": [
+          12957.426850455131,
+          13007.514034754311,
+          5357.38533203686
+        ],
+        "min_correlation_pivot": 0.22245077474563302,
+        "min_relative_diagonal": 0.41186850290706234,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.20830881674058202,
+            0.1251280733399476
+          ],
+          [
+            -0.20830881674058202,
+            1.0000000000000002,
+            -0.8801790381210662
+          ],
+          [
+            0.1251280733399476,
+            -0.8801790381210661,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.11576396977541795,
+          0.9447653040943884,
+          1.939470726130194
+        ],
+        "diagonal": [
+          12554.597115562614,
+          12956.839988684704,
+          5256.594052072026
+        ],
+        "min_correlation_pivot": 0.2217414192557996,
+        "min_relative_diagonal": 0.4057003140165847,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "tier1_1cmt_add": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            0.9999999999999998,
+            0.3164379864228115,
+            -0.16714663949452296
+          ],
+          [
+            0.31643798642281157,
+            1.0,
+            -0.8621739803399564
+          ],
+          [
+            -0.16714663949452296,
+            -0.8621739803399564,
+            0.9999999999999999
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.12404563925160544,
+          0.8939708025298901,
+          1.981983558218504
+        ],
+        "diagonal": [
+          33838.33368851292,
+          86466.5362981385,
+          28457.960134342207
+        ],
+        "min_correlation_pivot": 0.24424549255144823,
+        "min_relative_diagonal": 0.3291210837475731,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            0.3259253122194901,
+            -0.15344083442952713
+          ],
+          [
+            0.3259253122194901,
+            0.9999999999999998,
+            -0.8878950172548349
+          ],
+          [
+            -0.15344083442952708,
+            -0.8878950172548349,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.09442786270384636,
+          0.9022560616580649,
+          2.0033160756380886
+        ],
+        "diagonal": [
+          30023.384404309854,
+          78807.728940541,
+          27998.08221339196
+        ],
+        "min_correlation_pivot": 0.19096437847829195,
+        "min_relative_diagonal": 0.35527076582191586,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "tier2_1cmt_comb": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.48747049807957354,
+            0.10616398334331574
+          ],
+          [
+            -0.48747049807957354,
+            1.0,
+            -0.7477215801346707
+          ],
+          [
+            0.10616398334331574,
+            -0.7477215801346707,
+            1.0000000000000002
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.15350135779417978,
+          0.9030898495808274,
+          1.9434087926249937
+        ],
+        "diagonal": [
+          14599.464346729625,
+          9876.930104702828,
+          2408.1580075580764
+        ],
+        "min_correlation_pivot": 0.3533784941440309,
+        "min_relative_diagonal": 0.16494838100669904,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.4822491213370902,
+            0.13190940901400372
+          ],
+          [
+            -0.4822491213370902,
+            1.0000000000000002,
+            -0.7753980966586602
+          ],
+          [
+            0.13190940901400372,
+            -0.7753980966586602,
+            0.9999999999999998
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.14195920466955736,
+          0.8821831177727305,
+          1.9758576775577121
+        ],
+        "diagonal": [
+          12838.570122016148,
+          9372.663779478684,
+          2504.247713111103
+        ],
+        "min_correlation_pivot": 0.32243034850457386,
+        "min_relative_diagonal": 0.19505659036100198,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "tier3_1cmt_full_iiv": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.5005188340009211,
+            0.08535612205176699
+          ],
+          [
+            -0.5005188340009211,
+            1.0,
+            -0.713944222430937
+          ],
+          [
+            0.085356122051767,
+            -0.713944222430937,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.1667468670913026,
+          0.9198489141014542,
+          1.913404218807244
+        ],
+        "diagonal": [
+          15289.310581181317,
+          10181.14046717133,
+          2050.576049540817
+        ],
+        "min_correlation_pivot": 0.39157985602150147,
+        "min_relative_diagonal": 0.1341182807853185,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.4822491213370902,
+            0.13190940901400372
+          ],
+          [
+            -0.4822491213370902,
+            1.0000000000000002,
+            -0.7753980966586602
+          ],
+          [
+            0.13190940901400372,
+            -0.7753980966586602,
+            0.9999999999999998
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.14195920466955736,
+          0.8821831177727305,
+          1.9758576775577121
+        ],
+        "diagonal": [
+          12838.570122016148,
+          9372.663779478684,
+          2504.247713111103
+        ],
+        "min_correlation_pivot": 0.32243034850457386,
+        "min_relative_diagonal": 0.19505659036100198,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "tier4_2cmt_mammillary": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0,
+            -0.09864683798786834,
+            -0.3690062484093048,
+            0.20094969680036978,
+            0.04010392879011046
+          ],
+          [
+            -0.09864683798786834,
+            1.0,
+            0.5248798444092488,
+            0.06027818591106,
+            -0.9299779874257377
+          ],
+          [
+            -0.3690062484093048,
+            0.5248798444092487,
+            1.0,
+            -0.15759492564902008,
+            -0.2795091946532745
+          ],
+          [
+            0.2009496968003698,
+            0.06027818591106002,
+            -0.1575949256490201,
+            1.0,
+            0.09343570289445222
+          ],
+          [
+            0.04010392879011047,
+            -0.9299779874257377,
+            -0.27950919465327456,
+            0.09343570289445222,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.012513141955419874,
+          0.5555852643531426,
+          0.8654302684304785,
+          1.2987368709897094,
+          2.26773445427125
+        ],
+        "diagonal": [
+          8320.607633016118,
+          4066.698956653903,
+          430.8123447132422,
+          851.3445331625996,
+          2073.852463273238
+        ],
+        "min_correlation_pivot": 0.030928005326020025,
+        "min_relative_diagonal": 0.05177654850635927,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Q1",
+          "log_V2",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.12708284940696515,
+            -0.3930247454727942,
+            0.14102365243276835,
+            0.049040830370152055
+          ],
+          [
+            -0.12708284940696515,
+            1.0000000000000002,
+            0.5283876743195587,
+            0.030490559322569576,
+            -0.9426577267722579
+          ],
+          [
+            -0.39302474547279415,
+            0.5283876743195587,
+            1.0000000000000002,
+            -0.17963698270842235,
+            -0.3019426820878913
+          ],
+          [
+            0.14102365243276835,
+            0.030490559322569576,
+            -0.17963698270842235,
+            1.0,
+            0.10990686797835149
+          ],
+          [
+            0.049040830370152055,
+            -0.9426577267722579,
+            -0.3019426820878913,
+            0.10990686797835149,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.007824380951914971,
+          0.5301811358478118,
+          0.9066555513454002,
+          1.243386003451205,
+          2.31195292840367
+        ],
+        "diagonal": [
+          8789.81268541774,
+          4070.043827155452,
+          416.7373411221851,
+          805.4564196609481,
+          2259.8360860914077
+        ],
+        "min_correlation_pivot": 0.019032879510018644,
+        "min_relative_diagonal": 0.04741140181673615,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Q1",
+          "log_V2",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    },
+    "tier5_3cmt_mammillary": {
+      "conditional_gauss_newton_at_modes": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.029103517004091455,
+            -0.2746452454503538,
+            0.40354934741637316,
+            -0.1298647264407081,
+            0.8851674188430173,
+            0.039007770486209715
+          ],
+          [
+            -0.029103517004091455,
+            1.0,
+            0.5016468271341559,
+            -0.0946621267895383,
+            0.21273209966499312,
+            -0.0781861618424141,
+            -0.9700759387179368
+          ],
+          [
+            -0.2746452454503538,
+            0.5016468271341559,
+            1.0,
+            -0.3117823206998324,
+            0.39535877800051616,
+            -0.4818314679209462,
+            -0.34040587144279616
+          ],
+          [
+            0.40354934741637316,
+            -0.09466212678953828,
+            -0.31178232069983236,
+            1.0,
+            0.6788412022831,
+            0.505854212379185,
+            0.16581093828344923
+          ],
+          [
+            -0.1298647264407081,
+            0.2127320996649931,
+            0.39535877800051616,
+            0.6788412022831,
+            1.0000000000000002,
+            -0.1441454494484837,
+            -0.048536238271571025
+          ],
+          [
+            0.8851674188430171,
+            -0.0781861618424141,
+            -0.4818314679209462,
+            0.505854212379185,
+            -0.14414544944848376,
+            0.9999999999999999,
+            0.06749203243303674
+          ],
+          [
+            0.03900777048620971,
+            -0.9700759387179368,
+            -0.34040587144279616,
+            0.16581093828344923,
+            -0.048536238271571025,
+            0.06749203243303674,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.003455795862603859,
+          0.004602843820376283,
+          0.08085128074571543,
+          0.6128195720190087,
+          1.5541004479255773,
+          1.995186146701356,
+          2.7489839129253597
+        ],
+        "diagonal": [
+          4900.827738602736,
+          3487.094296907358,
+          275.43711582174757,
+          355.6967401001179,
+          272.3712146771306,
+          227.46330628447515,
+          2308.0157987294565
+        ],
+        "min_correlation_pivot": 0.010422714765523589,
+        "min_relative_diagonal": 0.04641324250040397,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Q1",
+          "log_V2",
+          "log_Q2",
+          "log_V3",
+          "log_Ka"
+        ]
+      },
+      "eta_zero_expected_fim": {
+        "auto_would_switch": false,
+        "correlation": [
+          [
+            1.0000000000000002,
+            -0.03989252005797063,
+            -0.281710193256168,
+            0.3637422439592181,
+            -0.16183331263336653,
+            0.9021050586582527,
+            0.03992496686681596
+          ],
+          [
+            -0.03989252005797063,
+            1.0000000000000002,
+            0.5134944440439473,
+            -0.11465251498470634,
+            0.2050531083324822,
+            -0.09976240407405348,
+            -0.9720630717260539
+          ],
+          [
+            -0.281710193256168,
+            0.5134944440439473,
+            1.0,
+            -0.3346363779275287,
+            0.36011539694871275,
+            -0.5050166324559711,
+            -0.35058119950187455
+          ],
+          [
+            0.3637422439592181,
+            -0.11465251498470634,
+            -0.3346363779275286,
+            1.0000000000000002,
+            0.6980453107630601,
+            0.4663332165434985,
+            0.1741392939799061
+          ],
+          [
+            -0.16183331263336653,
+            0.2050531083324822,
+            0.3601153969487128,
+            0.6980453107630601,
+            0.9999999999999998,
+            -0.16741073753852437,
+            -0.04630122246042425
+          ],
+          [
+            0.9021050586582527,
+            -0.09976240407405348,
+            -0.5050166324559711,
+            0.4663332165434985,
+            -0.1674107375385244,
+            1.0000000000000002,
+            0.07463119019036683
+          ],
+          [
+            0.03992496686681595,
+            -0.9720630717260539,
+            -0.35058119950187455,
+            0.1741392939799061,
+            -0.04630122246042425,
+            0.07463119019036683,
+            1.0
+          ]
+        ],
+        "correlation_eigenvalues": [
+          0.00010762092460323729,
+          0.0026769013088781394,
+          0.061723891791116994,
+          0.6141294149180195,
+          1.6051703440689942,
+          1.934315969015544,
+          2.781875857972844
+        ],
+        "diagonal": [
+          5304.101543962572,
+          3418.5166751642882,
+          295.0962878714249,
+          376.4955857228016,
+          286.16211642532113,
+          218.62985996063978,
+          2259.3927269642813
+        ],
+        "min_correlation_pivot": 0.002137779523946337,
+        "min_relative_diagonal": 0.04121901855546047,
+        "natural_gradient_shape_share": -0.0,
+        "parameters": [
+          "log_CL",
+          "log_V",
+          "log_Q1",
+          "log_V2",
+          "log_Q2",
+          "log_V3",
+          "log_Ka"
+        ]
+      },
+      "gradient_error": null,
+      "group": "regression",
+      "shape_parameters": [],
+      "start_failed_subject_ids": [],
+      "start_failed_subjects": 0
+    }
+  }
+}

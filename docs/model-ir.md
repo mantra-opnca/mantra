@@ -1494,8 +1494,11 @@ coordinate) maps to `T(0)`, which is `sinh(epsilon/delta)` for `shash`. Conseque
   replaced by conditional Gauss-Newton at each subject's joint `[eta; kappa]` mode, and the switch
   is reported in `boundary_diagnostics`. The occasion parameter-uncertainty metric makes the same
   choice once at the fitted point and reports it in its provenance. Without it a declared kappa
-  transform stalls
-  (`validation/random_effect_transforms/kappa/README.md`).
+  transform stalled
+  (`validation/random_effect_transforms/kappa/README.md`); requested explicitly, the `latent = 0`
+  block is now refused by name where it carries exactly no information on a `real`-domain
+  parameter, for an eta or a kappa (issue #278: such a coordinate has no unit a metric ridge
+  could lift it in).
 - `mantra diagnostics` / `fit-occasion` report `kappa_shape` (the SHASH Gaussianity diagnostic on
   the `Estimated` raw kappa EBEs, pooled over subjects and occasions, gated like the eta path at
   10 values and switched by `--enable-shash`/`--disable-shash`) and, per occasion group,

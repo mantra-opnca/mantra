@@ -494,11 +494,13 @@ fn auto_fixed_effect_metric_switches_on_a_transform_model_and_reports_it() {
         .contains("auto: individual_expected_fim_at_eta_zero"));
 }
 
-/// Issue #190's failure mode, in miniature: under the default eta=0 fixed block RTR's
-/// curvature-disagreement fallback fires on every attempted iteration of a `box_cox` model
-/// (the Riemannian gradient is almost entirely along the uninformed shape coordinate), while
-/// the conditional Gauss-Newton block lets tCG run and reaches a lower objective from the
-/// same start in the same budget.
+/// Issue #190's failure mode, in miniature. Under the eta=0 fixed block the Riemannian gradient
+/// of a `box_cox` model was almost entirely along the uninformed shape coordinate, which the
+/// metric ridge had lifted by `1e-6`, and RTR's curvature-disagreement fallback fired on every
+/// iteration. That coordinate is on the identity chart of a real-domain parameter and has no unit
+/// a ridge could lift it in (issue #278), so the block is now refused by name when it is asked
+/// for, with the remedy; the conditional Gauss-Newton block lets tCG run and lowers the
+/// objective from the same start.
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn conditional_gauss_newton_fixed_metric_unblocks_rtr_on_a_transform_model() {
@@ -516,24 +518,27 @@ fn conditional_gauss_newton_fixed_metric_unblocks_rtr_on_a_transform_model() {
             &RuntimePolicy::default(),
             &config,
         )
-        .unwrap()
     };
-    let fallback_flags = |fit: &FitResult| -> Vec<bool> {
-        fit.iterations
-            .iter()
-            .filter_map(|iteration| iteration.used_curvature_fallback)
-            .collect()
-    };
-    let default = run(FixedEffectMetric::EtaZeroExpected);
-    let gauss_newton = run(FixedEffectMetric::ConditionalGaussNewton);
-    let default_flags = fallback_flags(&default);
-    assert!(!default_flags.is_empty() && default_flags.iter().all(|used| *used));
-    assert!(fallback_flags(&gauss_newton).iter().all(|used| !*used));
+    let refused = run(FixedEffectMetric::EtaZeroExpected)
+        .expect_err("the eta=0 block has no information on the shape parameter")
+        .to_string();
     assert!(
-        gauss_newton.objective < default.objective,
-        "conditional Gauss-Newton {} vs eta=0 {}",
-        gauss_newton.objective,
-        default.objective
+        refused.contains("carries no information on `ETA_CL_LAMBDA`")
+            && refused.contains("conditional-gauss-newton"),
+        "{refused}"
+    );
+    let gauss_newton = run(FixedEffectMetric::ConditionalGaussNewton).unwrap();
+    let fallback_flags: Vec<bool> = gauss_newton
+        .iterations
+        .iter()
+        .filter_map(|iteration| iteration.used_curvature_fallback)
+        .collect();
+    assert!(!fallback_flags.is_empty() && fallback_flags.iter().all(|used| !*used));
+    let start = gauss_newton.iterations[0].objective;
+    assert!(
+        gauss_newton.objective < start - 1e-3,
+        "conditional Gauss-Newton {} from {start}",
+        gauss_newton.objective
     );
 }
 
