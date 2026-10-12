@@ -179,14 +179,27 @@ pub fn simulate_and_estimate(
                     &fit_config,
                 ) {
                     Ok(result) => {
-                        let estimates = result.model.compile().ok().map(|fitted| {
-                            let values: BTreeMap<String, f64> =
-                                fitted.fixed_parameter_values().into_iter().collect();
+                        // A fit whose reported model cannot be compiled has no estimates to
+                        // report: that is a failed fit in the denominators, not a converged
+                        // replicate without numbers (issue #278; a result carries its covariance
+                        // factors, so this is a defect of the result and never of the point).
+                        let fitted = match result.model.compile() {
+                            Ok(fitted) => fitted,
+                            Err(e) => {
+                                return fail(
+                                    ReplicateStatus::FitError,
+                                    format!("the fitted model does not compile: {e}"),
+                                )
+                            }
+                        };
+                        let values: BTreeMap<String, f64> =
+                            fitted.fixed_parameter_values().into_iter().collect();
+                        let estimates = Some(
                             names
                                 .iter()
                                 .map(|n| values.get(n).copied().unwrap_or(f64::NAN))
-                                .collect::<Vec<_>>()
-                        });
+                                .collect::<Vec<_>>(),
+                        );
                         // Fit-reported SEs: only a converged fit is asked, and a failure is
                         // recorded (never turned into a hit or dropped).
                         let (covariance, fit_se_log, note) = if result.converged {
