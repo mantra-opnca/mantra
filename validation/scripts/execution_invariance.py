@@ -256,8 +256,20 @@ VOLATILE = [
 # eta-zero information and identifiability reports, design, the derived outputs of a typical
 # subject, the fits whose configuration is rejected, and those that fail in their first
 # evaluation.
+#
+# And at issue #278's second stage, when 229 of the 349 cases differed from 3c961b0f:
+#   - 25 declared at that issue's first stage (the relative pivot test, the damping margin in the
+#     matrix's own unit, the warm-start reach);
+#   - the rest because a covariance is carried by its factor: a chart move hands its factor to the
+#     plan where the plan factored `L L^T` again, and the single-level Laplace closures take a
+#     mode in the coordinates its search left it in and eliminate the random effects in the basis
+#     that moves with Omega's chart. Against the commit between the two (025057f1) 177 cases
+#     differ, all among the 229: the closures' part. The 120 that did not move neither move a
+#     covariance on its chart nor run a Laplace closure: simulation, population evaluation,
+#     diagnostics, inspection, design and decision, identifiability, and fits that fail or stop
+#     before a step.
 # Move it again, the same way, when declared differences have accumulated.
-BASELINE = "3c961b0fefa40c710eb07cf58b1a8a7b629fa268"
+BASELINE = "7d026ae1f179f88eb434dea9882493dd61a5200e"
 
 
 def migrate_wire(value):
@@ -272,92 +284,7 @@ def migrate_wire(value):
 
 # Cases whose behaviour an issue changed on purpose since the baseline. pattern -> why. Passed to
 # the gate as expected differences, so a case listed here that stops differing fails the gate too.
-DECLARED_DIFFERENCES = {
-    # Issue #280: the joint-simultaneous optimizer assembles its joint blocks and solves its step
-    # with each subject's random effects in the basis where the eta prior is the identity. It is
-    # the same Newton step computed without `Omega^-1`, so every fit of it that takes a step moves
-    # in its last digits and nothing else does: the thirteen cases below have the iteration
-    # counts and convergence flags of the baseline and objectives within 3e-12 relative of it
-    # (the two mixture fits and the lumped-occasion fit move most, in the eleventh digit), and the
-    # other 336 cases are identical.
-    **{
-        pattern: "issue #280: the joint step is assembled and solved in the whitened eta basis; "
-                 "same iterations and convergence, objective within 3e-12 relative"
-        for pattern in (
-            "held/joint-simultaneous",
-            "stopping/joint-simultaneous/already-converged",
-        )
-    },
-    # Issue #278 on top of that. The preconditioner of the joint step factors a theta block in
-    # chart units, and where that block is not positive definite as assembled its damping is the
-    # Gershgorin shift plus a margin: `1e-8` of the block's largest entry, where it was an absolute
-    # `1e-8`. Twelve fits that damp it move (the two above do not damp it and do not):
-    # same iteration counts, rejections and convergence flags, objectives within 4e-7 relative
-    # (the lumped-occasion fit; 2e-8 for `canonicalize`, 3e-9 for the rest). With the unit forced
-    # back to one, eleven of them return to the bits they had before the issue; the twelfth,
-    # `canonicalize`, also has a block above 1e5 units, where the margin is the larger
-    # `1e-13 * scale` that lets the damped matrix clear the relative pivot test at its first
-    # attempt, and returns to its bits with that removed as well.
-    **{
-        pattern: "issue #280: the joint step is assembled and solved in the whitened eta basis. "
-                 "Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 "
-                 "of the block, not an absolute 1e-8; same iterations and convergence, objective "
-                 "within 4e-7 relative"
-        for pattern in (
-            "backend/joint-simultaneous/*",
-            "base/joint-simultaneous/iterations-[16]",
-            "canonicalize/joint-simultaneous",
-            "generic-ode/joint-simultaneous",
-            "iov-lumped/joint-simultaneous",
-            "mixture/joint-simultaneous/fit-weights",
-            "mixture/joint-simultaneous/fixed-weights",
-            "stopping/joint-simultaneous/loose-gradient",
-            "stopping/joint-simultaneous/plateau",
-            "stopping/joint-simultaneous/to-convergence",
-        )
-    },
-    # Issue #278, the pivot test itself: `mantra_model::cholesky` tests a pivot against its own
-    # diagonal entry, where it refused any pivot at or below an absolute `1e-14`. The factor of a
-    # matrix accepted under both rules is bit-identical, so a case moves only where a verdict
-    # does, and these nine are the cases that differ between the working tree and the working
-    # tree with the absolute rule put back
-    # (`validation/positive_definiteness/absolute_pivot_control.patch`). In each, a covariance
-    # with a variance below `1e-14` that used to be refused is now a matrix.
-    "uncertainty/group-chain/connection-aware":
-        "issue #278: 2 of 16 uncertainty draws used to fail with 'matrix is not numerically "
-        "positive definite' on a small-variance covariance; all 16 evaluate",
-    "uncertainty/group-occasion/connection-aware":
-        "issue #278: 10 of 16 uncertainty draws used to fail in the Omega or Pi log-Cholesky "
-        "retraction at a small variance; all 16 evaluate",
-    "failures/bfgs/*retry":
-        "issue #278: a line-search trial at a small-variance Omega is evaluated where it was "
-        "refused (33 trials against 30); same iterations and final objective",
-    "mixture/bfgs/fixed-weights":
-        "issue #278: a line-search trial at a small-variance Omega is evaluated where it was "
-        "refused (39 trials against 40); same iterations and final objective",
-    "mixture/rbfgs/*":
-        "issue #278: steps toward a collapsing Omega eigenvalue are evaluated where they were "
-        "refused; same iteration budget, objective lower by 5e-4 to 1e-3 relative, smallest "
-        "eigenvalue near 1e-16 where it was near 1e-15",
-    # Issue #278, what the pivot test uncovered. A fit can now reach a variance of any size, and a
-    # conditional-mode search seeded with the previous point's mode is then far outside the prior
-    # in the prior's own units; from `2^26` standard deviations out the search starts at the prior
-    # mean (`prior_whitening::WARM_START_REACH`). One committed fit already seeded a search from
-    # that far, at a variance near `1e-13`: it finds the same modes from the prior mean.
-    "recipe/fit/multi_endpoint.fit":
-        "issue #278: a mode search seeded 2^26 or more prior standard deviations out starts at the "
-        "prior mean; same 37 iterations, 9 rejections and convergence, objective within 1e-15 "
-        "relative, estimates within 1e-8",
-    "recipe/uncertainty/multi_endpoint.uncertainty":
-        "issue #278: the uncertainty report of the multi-endpoint fit above, computed at its "
-        "estimates; variances and covariances within 3e-7 relative (a weakly identified "
-        "coordinate with a variance of 9e5)",
-    "iov-lumped/natural-gradient":
-        "issue #278: the full natural-gradient step of iteration 2 lands on an Omega with a "
-        "variance near 1e-19 and is taken, where it was refused and halved; neither fit converges "
-        "in its four iterations and the path differs from there (objective -102.08 against "
-        "-110.80)",
-}
+DECLARED_DIFFERENCES = {}
 
 
 def canonical_text(text):

@@ -63,47 +63,28 @@ where the prior is the identity, which moves the last digits of every mode and s
 objective, fit and report computed at one. The 75 that did not move never search for a mode, or
 stop before they would: simulation, data binding and inspection, the eta-zero information and
 identifiability reports, design, the derived outputs of a typical subject, the fits whose
-configuration is rejected, and those that fail in their first evaluation. Moving it means
+configuration is rejected, and those that fail in their first evaluation. It moved from `3c961b0f`
+to `7d026ae1` at the second stage of issue #278, when 229 of the 349 differed: 25 declared at that
+issue's first stage, and the rest because a covariance is carried by its factor (a chart move hands
+its factor to the plan, and the single-level Laplace closures take a mode in its search's own
+coordinates and eliminate the random effects in the basis that moves with Omega's chart; 177 of
+the 229 differ from the commit between the two changes as well). The 120 that did not move neither
+move a covariance on its chart nor run a Laplace closure. Moving it means
 committing first, running
 `just execution-invariance <that commit> --control`, and refreshing the control patch if it no
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `3c961b0fef` against a dirty working tree on `2069068441`: **324 of 349 cases identical**; 25 differ as declared.
+Baseline `7d026ae1f1` against a dirty working tree on `7d026ae1f1`: **349 of 349 cases identical**.
 
-Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
-
-| Cases | Differ | Why |
-|---|---:|---|
-| `held/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `stopping/joint-simultaneous/already-converged` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis; same iterations and convergence, objective within 3e-12 relative |
-| `backend/joint-simultaneous/*` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `base/joint-simultaneous/iterations-[16]` | 2 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `canonicalize/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `generic-ode/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `iov-lumped/joint-simultaneous` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `mixture/joint-simultaneous/fit-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `mixture/joint-simultaneous/fixed-weights` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `stopping/joint-simultaneous/loose-gradient` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `stopping/joint-simultaneous/plateau` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `stopping/joint-simultaneous/to-convergence` | 1 | issue #280: the joint step is assembled and solved in the whitened eta basis. Issue #278: the theta block of its preconditioner is damped by a margin of 1e-8 of the block, not an absolute 1e-8; same iterations and convergence, objective within 4e-7 relative |
-| `uncertainty/group-chain/connection-aware` | 1 | issue #278: 2 of 16 uncertainty draws used to fail with 'matrix is not numerically positive definite' on a small-variance covariance; all 16 evaluate |
-| `uncertainty/group-occasion/connection-aware` | 1 | issue #278: 10 of 16 uncertainty draws used to fail in the Omega or Pi log-Cholesky retraction at a small variance; all 16 evaluate |
-| `failures/bfgs/*retry` | 2 | issue #278: a line-search trial at a small-variance Omega is evaluated where it was refused (33 trials against 30); same iterations and final objective |
-| `mixture/bfgs/fixed-weights` | 1 | issue #278: a line-search trial at a small-variance Omega is evaluated where it was refused (39 trials against 40); same iterations and final objective |
-| `mixture/rbfgs/*` | 3 | issue #278: steps toward a collapsing Omega eigenvalue are evaluated where they were refused; same iteration budget, objective lower by 5e-4 to 1e-3 relative, smallest eigenvalue near 1e-16 where it was near 1e-15 |
-| `recipe/fit/multi_endpoint.fit` | 1 | issue #278: a mode search seeded 2^26 or more prior standard deviations out starts at the prior mean; same 37 iterations, 9 rejections and convergence, objective within 1e-15 relative, estimates within 1e-8 |
-| `recipe/uncertainty/multi_endpoint.uncertainty` | 1 | issue #278: the uncertainty report of the multi-endpoint fit above, computed at its estimates; variances and covariances within 3e-7 relative (a weakly identified coordinate with a variance of 9e5) |
-| `iov-lumped/natural-gradient` | 1 | issue #278: the full natural-gradient step of iteration 2 lands on an Omega with a variance near 1e-19 and is taken, where it was refused and halved; neither fit converges in its four iterations and the path differs from there (objective -102.08 against -110.80) |
-
-Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `3c961b0fef`): **160 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
+Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7d026ae1f1`): **160 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
 | Case group | Cases | Differ under the control |
 |---|---:|---:|
 | `agq` | 6 | 0 |
 | `backend` | 16 | 16 |
-| `base` | 27 | 25 |
-| `canonicalize` | 8 | 5 |
+| `base` | 27 | 27 |
+| `canonicalize` | 8 | 4 |
 | `classify` | 1 | 0 |
 | `decode` | 1 | 0 |
 | `design` | 6 | 0 |
@@ -115,7 +96,7 @@ Reassociation control (`validation/execution/reassociation_control.patch`, the p
 | `group` | 1 | 0 |
 | `group-chain` | 1 | 0 |
 | `group-occasion` | 1 | 0 |
-| `held` | 8 | 8 |
+| `held` | 8 | 7 |
 | `identifiability` | 4 | 0 |
 | `iov-lumped` | 8 | 0 |
 | `metrics` | 2 | 0 |
