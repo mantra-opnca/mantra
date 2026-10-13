@@ -34,6 +34,7 @@ OPTIMIZER_METRIC = {
     "rtr-conditional-gauss-newton": "Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190)",
     "euclidean": "Unconditioned steepest descent",
     "joint-simultaneous": "Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in)",
+    "joint-simultaneous-non-centered": "The same step with the random effects carried as `w`, `eta = B(theta) w` (issue #282, `--latent-coordinates non-centered`)",
 }
 
 

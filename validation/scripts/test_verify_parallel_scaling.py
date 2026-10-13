@@ -92,6 +92,14 @@ class AmdahlFitTests(unittest.TestCase):
         self.assertIsNone(check["maximum_serial_time_s"])
         self.assertFalse(check["passed"])
 
+    def test_a_row_added_later_is_held_to_the_margin_over_its_own_first_timing(self):
+        # A configuration that did not exist at 3a203992 is not passed for want of a timing
+        # there, and is not judged against another row's either.
+        for name, serial in MODULE.OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S.items():
+            self.assertNotIn(name, MODULE.OPTIMIZER_SERIAL_TIME_AT_3A203992_S)
+            self.assertTrue(MODULE.optimizer_check(self.optimizer_row(name, serial, 0.4))["passed"], name)
+            self.assertFalse(MODULE.optimizer_check(self.optimizer_row(name, 1.3 * serial, 0.4))["passed"], name)
+
     def test_every_catalog_optimizer_has_a_recorded_serial_time(self):
         import sys
         sys.path.insert(0, str(SCRIPT.parent))

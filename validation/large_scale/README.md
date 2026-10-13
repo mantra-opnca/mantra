@@ -60,11 +60,11 @@ budget, so the final objectives are trajectory snapshots, not optima:
 <!-- generated:trajectories:begin -->
 | Regime | Initial NLL | Final NLL | Reduction | Iterations | CL (truth 1.0) | V (truth 10.0) | Ka (truth 0.8) | Wall clock at 14 threads (s) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.20 |
+| `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.18 |
 | `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 0.51 |
 | `underestimated_0_1x` | 35545.25 | 3358.09 | 32187.16 | 2 | 0.100 | 6.14 | 0.466 | 0.36 |
-| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 0.29 |
-| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.19 |
+| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 0.30 |
+| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.20 |
 <!-- generated:trajectories:end -->
 
 The wall clocks are machine-specific and are not portable guarantees. Before the #190 damped-Newton

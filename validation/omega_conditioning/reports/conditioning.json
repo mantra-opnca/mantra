@@ -217,9 +217,17 @@
       "cl_fast": 7.910823958059786,
       "cl_slow": 2.025873441397391,
       "converged": false,
-      "final_gradient_norm": 58.97793579833892,
+      "final_gradient_norm": 29.431585893642247,
       "iterations": 60,
       "objective": -60.693825183160655
+    },
+    "joint_simultaneous_non_centered": {
+      "cl_fast": 7.979613910569189,
+      "cl_slow": 2.0231827273410796,
+      "converged": false,
+      "final_gradient_norm": 0.004752338518334116,
+      "iterations": 60,
+      "objective": -60.88748491182592
     },
     "rtr": {
       "cl_fast": 7.979659867857548,

@@ -17,7 +17,9 @@ use std::time::Instant;
 
 use mantra_data::compile_events;
 use mantra_engine::{evaluate_population, PopulationEvaluation};
-use mantra_fit::{fit_with_optimizer, FitConfig, FixedEffectMetric, OptimizerKind};
+use mantra_fit::{
+    fit_with_optimizer, FitConfig, FixedEffectMetric, LatentCoordinates, OptimizerKind,
+};
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
@@ -374,12 +376,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
         ..optimizer_config.clone()
     };
+    // Issue #282's opt-in state of the joint simultaneous step (the random effects carried as
+    // `w`, `eta = B(c) w`): its blocks are assembled by other functions, so it gets its own
+    // scaling/bitwise row.
+    let non_centered_config = FitConfig {
+        latent_coordinates: LatentCoordinates::NonCentered,
+        ..optimizer_config.clone()
+    };
 
     #[derive(Clone, Copy)]
     enum PolicyVariant {
         Default,
         RtrMatrixFree,
         ConditionalGaussNewtonMetric,
+        NonCenteredLatentCoordinates,
     }
 
     let optimizers = [
@@ -413,6 +423,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "joint-simultaneous",
             PolicyVariant::Default,
         ),
+        (
+            OptimizerKind::JointSimultaneous,
+            "joint-simultaneous-non-centered",
+            PolicyVariant::NonCenteredLatentCoordinates,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -430,9 +445,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
     {
         let (row_single_policy, row_parallel_policy) = match policy_variant {
-            PolicyVariant::Default | PolicyVariant::ConditionalGaussNewtonMetric => {
-                (&single_policy, &parallel_policy)
-            }
+            PolicyVariant::Default
+            | PolicyVariant::ConditionalGaussNewtonMetric
+            | PolicyVariant::NonCenteredLatentCoordinates => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -440,6 +455,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let row_config = match policy_variant {
             PolicyVariant::ConditionalGaussNewtonMetric => &conditional_gauss_newton_config,
+            PolicyVariant::NonCenteredLatentCoordinates => &non_centered_config,
             _ => &optimizer_config,
         };
         let start = Instant::now();

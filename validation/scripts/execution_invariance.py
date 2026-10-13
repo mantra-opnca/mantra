@@ -332,6 +332,16 @@ DECLARED_DIFFERENCES = {
             "stopping/euclidean/to-convergence",
         )
     },
+    # Issue #282: the joint simultaneous step stops on, and records in its trace, the norm of its
+    # merit's gradient over `(theta, w)`, `eta = B(c) w`, where it used the norm over
+    # `(theta, eta)`. Against the commit before the change (fac55328) these fourteen cases differ
+    # and the other 335 are identical; in each of the fourteen the only leaves that differ are
+    # the trace's `gradient_norm` entries. Iteration counts, convergence flags, objectives and
+    # estimates are the same to the bit: on these fixtures neither norm's test fires at a
+    # different iteration.
+    "*/joint-simultaneous*":
+        "issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is "
+        "identical",
 }
 
 

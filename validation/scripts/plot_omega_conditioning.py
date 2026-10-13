@@ -362,7 +362,8 @@ a("- The occasion and group closures (`crates/mantra-information/src/latent_elim
 a("- The conditional-Hessian audit, the diagnostics' posterior variances and leverages, and the "
   "`JointSimultaneous` optimizer: its joint blocks over `(theta, eta_1..N)` are assembled with each "
   "subject's random effects in that basis (`mantra_information::subject_whitened_joint_blocks_at`) and "
-  "its step is solved there under either control.\n")
+  "its step is solved there under either control. (That is its default, centered state; issue #282 "
+  "added a declared non-centered one, below.)\n")
 a("A search still stops on, and reports, the norm of the gradient with respect to the random effects "
   "themselves (the whitened gradient mapped back with `L^-T`, whose rounding error grows as the inverse "
   "of `L`'s smallest pivot and not its square), and a step-length bound is still a length in them: "
@@ -400,7 +401,8 @@ a("- **So the single-level Laplace closures change basis once more** "
   "of its own, a held group the constant factor the plan carries for it.")
 a("- **What still holds the factor where it is.** The adaptive Gauss-Hermite closure, the occasion and "
   "group closures (`latent_elimination.rs`), the conditional-objective closure and the joint blocks of "
-  "`JointSimultaneous`. Their gradients are right at every pivot of the sweep, given the carried mode. "
+  "`JointSimultaneous` under its default, centered state. Their gradients are right at every pivot of "
+  "the sweep, given the carried mode. "
   "Their second-order blocks are the difference described above, and the tables below give the pivot "
   "each holds to. `FitConfig::covariance_pivot_floor` (default `1e-14` of the variance, a pivot of "
   "`1e-7` of its standard deviation) is where a fit stops following a variance down.\n")
@@ -545,11 +547,20 @@ a(f"`{fits['fixture']}`. `JointSimultaneous` carries every subject's random effe
 a("| Fit | Objective before | Objective now | CL slow, CL fast before | CL slow, CL fast now | "
   "Iterations before | Iterations now | Converged before | Converged now |")
 a("|---|---:|---:|---:|---:|---:|---:|---|---|")
-for key, label in (("joint_simultaneous", "`JointSimultaneous`"), ("rtr", "`Rtr` (default)")):
-    now, was = fits[key], fits_before[key]
-    a(f"| {label} | {was['objective']:.3f} | {now['objective']:.3f} | "
-      f"{was['cl_slow']:.3f}, {was['cl_fast']:.3f} | {now['cl_slow']:.3f}, {now['cl_fast']:.3f} | "
-      f"{was['iterations']} | {now['iterations']} | {'yes' if was['converged'] else 'no'} | "
+for key, label in (
+    ("joint_simultaneous", "`JointSimultaneous`"),
+    ("joint_simultaneous_non_centered", "`JointSimultaneous`, non-centered state"),
+    ("rtr", "`Rtr` (default)"),
+):
+    now, was = fits[key], fits_before.get(key)
+    then = (
+        ["", "", "", ""]
+        if was is None
+        else [f"{was['objective']:.3f}", f"{was['cl_slow']:.3f}, {was['cl_fast']:.3f}", was["iterations"], "yes" if was["converged"] else "no"]
+    )
+    a(f"| {label} | {then[0]} | {now['objective']:.3f} | "
+      f"{then[1]} | {now['cl_slow']:.3f}, {now['cl_fast']:.3f} | "
+      f"{then[2]} | {now['iterations']} | {then[3]} | "
       f"{'yes' if now['converged'] else 'no'} |")
 a("")
 a(f"`JointSimultaneous` ended {fit_gap(fits_before):.2f} nats above the default optimizer's objective and "
@@ -562,6 +573,19 @@ a(f"`JointSimultaneous` ended {fit_gap(fits_before):.2f} nats above the default 
   "is held over `(theta, eta_i)`, the coordinates that do not move with `theta`, and contracted with "
   "`L` when it is added. The secant update's skip test, which compares `r . s` with `|r| |s|`, measures "
   "those two lengths in the whitened basis, where a tight prior direction does not inflate them.\n")
+non_centered = fits["joint_simultaneous_non_centered"]
+a("That fit carries `eta` itself, the centered state, with Omega's factor held where it is while a step "
+  "is solved. Issue #282 added the other parameterization as a declared request "
+  "(`FitConfig::latent_coordinates`, `--latent-coordinates non-centered`): the state is `w` with "
+  "`eta = B(c) w`, the basis of the single-level closures above, so the random effects move with Omega "
+  "and no block of the step grows as a pivot collapses. It had no counterpart before the issue. Here it "
+  f"ends {non_centered['objective'] - fits['rtr']['objective']:.3f} nats above the default optimizer's "
+  f"objective in {non_centered['iterations']} iterations"
+  + (", converged" if non_centered["converged"] else ", short of its gradient tolerance at its budget")
+  + ". Either state stops on the same quantity, the merit's gradient over `(theta, w)`: the gradient "
+  "with respect to `eta` at fixed `eta` is that one divided by a pivot, and a fit to a collapsing "
+  "variance never met a test in those units. Which state suits which problem is measured in "
+  "`validation/joint_simultaneous_step/README.md`, section 3c.\n")
 a("## A step the objective cannot judge\n")
 a(f"`{resolution['fixture']}`, {resolution['subjects']} subjects, default `Rtr`. The optimizer's "
   f"path passes through Omega variances near `1e-13`, where a conditional mode is one Newton step "

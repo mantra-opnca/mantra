@@ -49,6 +49,13 @@ OPTIMIZER_SERIAL_TIME_AT_3A203992_S = {
     "euclidean": 0.1865,
     "joint-simultaneous": 0.1488,
 }
+# A row added since has no timing at that commit. Its bound is the same margin over its `a` at
+# the benchmark that added it, named here with the issue and the revision it was measured at.
+OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
+    # Issue #282, measured on the tree of 3da40b7a plus this row (14 threads): the joint step with the
+    # random effects carried non-centered. The centered row's `a` in the same run was 0.0682.
+    "joint-simultaneous-non-centered": 0.0624,
+}
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 
 
@@ -101,7 +108,7 @@ def implied_serial_time(single_core_s, parallel_s, threads):
 
 def optimizer_serial_time_bound(name):
     """The bound of optimizer `name`, or `None` for one with no recorded serial time."""
-    recorded = OPTIMIZER_SERIAL_TIME_AT_3A203992_S.get(name)
+    recorded = OPTIMIZER_SERIAL_TIME_AT_3A203992_S.get(name, OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S.get(name))
     return None if recorded is None else OPTIMIZER_SERIAL_TIME_MARGIN * recorded
 
 
