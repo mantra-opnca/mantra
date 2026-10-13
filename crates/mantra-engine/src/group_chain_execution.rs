@@ -45,7 +45,7 @@ use crate::occasion_execution::{
     laplace_nll_from, newton_mode_search, NewtonModeOutcome, SearchTermination, MODE_SEARCH_MERIT,
 };
 use crate::prior_whitened_curvature::PriorBlock;
-use crate::prior_whitening::PriorWhitening;
+use crate::prior_whitening::{LaplaceTerms, PriorWhitening};
 use crate::{
     conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky,
     observation_nll_with_group_joint_gradient_hessian, solve_cholesky, SubjectModeCarrier,
@@ -96,6 +96,11 @@ pub struct GroupChainJointModeResult {
     /// priors' `ln|Sigma|`. What a finite difference of the log-determinant term is taken of
     /// ([`crate::occasion_execution::occasion_aware_whitened_hessian_logdet`]).
     pub whitened_hessian_log_determinant: f64,
+    /// The diagonal shift the factorization behind `laplace_nll` and `posterior_variance` needed
+    /// (`mantra_model::factor_with_damping_floor`), in the search's own coordinates
+    /// ([`PriorWhitening::for_search`]); `0.0` where the Hessian at `mode` has a factor. Where
+    /// it is positive those two are the regularisation's and not the Hessian's (issue #276).
+    pub hessian_damping: f64,
     /// The norm of the conditional objective's gradient with respect to the latent vector, the
     /// search's own convergence measure.
     pub gradient_norm: f64,
@@ -522,7 +527,11 @@ pub fn group_chain_joint_mode_search(
         None,
         &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let (logdet, posterior_variance) = whitening.laplace_terms(&arrow, &outcome.carrier.hessian)?;
+    let LaplaceTerms {
+        log_determinant: logdet,
+        posterior_variance,
+        damping: hessian_damping,
+    } = whitening.laplace_terms(&arrow, &outcome.carrier.hessian)?;
     Ok(GroupChainJointModeResult {
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
         conditional_nll: outcome.carrier.conditional_nll,
@@ -530,6 +539,7 @@ pub fn group_chain_joint_mode_search(
         whitened_mode: whitening.whitened(&outcome.point),
         whitened_hessian_log_determinant: logdet + whitening.prior_log_determinant(),
         posterior_variance,
+        hessian_damping,
         iterations: outcome.iterations,
         converged: outcome.converged,
         gradient_norm: outcome.gradient_norm,

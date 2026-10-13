@@ -73,6 +73,13 @@ pub struct LinearizedKappaResult {
     pub gradient_norm: f64,
     /// Kappa-only Newton iterations summed over every outer evaluation (FOCE only; `0` for FO).
     pub kappa_mode_iterations: usize,
+    /// The largest diagonal shift a factorization behind `laplace_nll` needed
+    /// (`mantra_model::factor_with_damping_floor`), each in its own coordinates: the eta Hessian
+    /// of the outer objective at `eta_mode`, whose log-determinant is the Laplace term, and for
+    /// FOCE the kappa block at `kappa_reference`, whose factor gives `dκ̂/dη` and so that
+    /// Hessian. `0.0` where both have a factor; positive, `laplace_nll` is the regularisation's
+    /// (issue #276).
+    pub hessian_damping: f64,
 }
 
 fn variance_and_derivative(residual: &ResidualError, prediction: f64) -> Result<(f64, f64)> {
@@ -493,6 +500,7 @@ fn kappa_mode_at_fixed_eta(
         sensitivity,
         iterations: outcome.iterations,
         converged: outcome.converged,
+        damping,
     })
 }
 
@@ -502,6 +510,8 @@ struct KappaModeAtEta {
     sensitivity: Vec<Vec<f64>>,
     iterations: usize,
     converged: bool,
+    /// The diagonal shift the kappa block's factor needed, `sensitivity` being read from it.
+    damping: f64,
 }
 
 /// Everything one outer evaluation at `eta` produced, for either variant.
@@ -535,6 +545,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
     let warm_start = std::cell::RefCell::new(vec![0.0; m]);
     let kappa_mode_iterations = std::cell::Cell::new(0usize);
     let inner_converged = std::cell::Cell::new(true);
+    let inner_damping = std::cell::Cell::new(0.0_f64);
     let evaluate_outer = |eta: &[f64]| -> Result<OuterEvaluation> {
         match linearization {
             LinearizationPoint::Zero => Ok(OuterEvaluation {
@@ -555,6 +566,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
                     sensitivity,
                     iterations,
                     converged,
+                    damping,
                 } = kappa_mode_at_fixed_eta(
                     model,
                     subject,
@@ -569,6 +581,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
                 if !converged {
                     inner_converged.set(false);
                 }
+                inner_damping.set(inner_damping.get().max(damping));
                 *warm_start.borrow_mut() = kappa_hat.clone();
                 Ok(OuterEvaluation {
                     marginal: linearized_marginal_observation_term(
@@ -602,10 +615,11 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
         None,
         &|gradient| whitening.latent_gradient_norm(gradient),
     )?;
-    let logdet = whitening
-        .latent_log_determinant(DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?);
+    let outer = DenseDampedCholesky.curvature_terms(&outcome.carrier.hessian, &[])?;
+    let logdet = whitening.latent_log_determinant(outer.log_determinant);
     // Re-evaluate at the accepted mode: the last evaluation may have been a rejected trial.
     inner_converged.set(true);
+    inner_damping.set(0.0);
     let eta_mode = whitening.latent(&outcome.point);
     let at_mode = evaluate_outer(&eta_mode)?;
     Ok(LinearizedKappaResult {
@@ -619,6 +633,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
         converged: outcome.converged && inner_converged.get(),
         gradient_norm: outcome.gradient_norm,
         kappa_mode_iterations: kappa_mode_iterations.get(),
+        hessian_damping: outer.damping.max(inner_damping.get()),
     })
 }
 

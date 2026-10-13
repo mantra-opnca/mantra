@@ -299,3 +299,17 @@ impl CensoringLimits {
         }
     }
 }
+
+/// Serde `skip_serializing_if` predicates for a field that is written only where it says
+/// something: a damping that was applied, a count that is not zero. Paired with
+/// `#[serde(default)]`, a result that has nothing to report keeps the bytes it had before the
+/// field existed.
+pub mod omit {
+    pub fn zero(value: &f64) -> bool {
+        *value == 0.0
+    }
+
+    pub fn none(count: &usize) -> bool {
+        *count == 0
+    }
+}

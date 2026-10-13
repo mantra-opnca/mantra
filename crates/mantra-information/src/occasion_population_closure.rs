@@ -505,6 +505,7 @@ fn subject_occasion_laplace_closure_sharing(
                         &latent,
                         policy.generic_ode_solver,
                     )
+                    .map(|logdet| logdet.log_determinant)
                 },
             )?;
             logdet_gradient

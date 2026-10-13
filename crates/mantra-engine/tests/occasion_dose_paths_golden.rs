@@ -221,6 +221,23 @@ fn iov_document(route: &str) -> Value {
     document
 }
 
+/// `text` with every `name: <value>, ` of a `Debug` rendering removed, `<value>` a scalar.
+fn without_field(text: &str, name: &str) -> String {
+    let needle = format!("{name}: ");
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(&needle) {
+        kept.push_str(&rest[..start]);
+        let after = &rest[start + needle.len()..];
+        let end = after
+            .find(", ")
+            .expect("a scalar field that is not the last");
+        rest = &after[end + 2..];
+    }
+    kept.push_str(rest);
+    kept
+}
+
 fn digest(text: &str) -> String {
     // FNV-1a, 64 bit: the golden only needs a stable fingerprint of the exact text.
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
@@ -239,8 +256,13 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
         // digest valid, so agreement still proves every other field is bit-for-bit unchanged.
         // `summary` is stripped before `lag` because it is the later field: removing it first
         // restores the exact suffix the `lag` strip expects.
+        //
+        // `hessian_damping` (issue #276) says by how much a factorization behind a Laplace term
+        // was shifted. It is stripped whatever its value, so that the recorded digest still
+        // proves the term itself, damped or not, is the recorded one; what it says is held by
+        // `the_recorded_block_searches_say_which_laplace_terms_were_damped`.
         Ok(value) => digest(
-            &format!("{value:?}")
+            &without_field(&format!("{value:?}"), "hessian_damping")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
                 .replace(", summary: None }", " }")
@@ -250,7 +272,10 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
     }
 }
 
-fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
+fn occasion_scenarios(
+    out: &mut BTreeMap<String, String>,
+    dampings: &mut BTreeMap<String, (f64, bool)>,
+) {
     let solver = GenericOdeSolverPolicy::default();
     let cases = [
         (
@@ -347,12 +372,16 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
                 BlockSearchDirection::LookaheadJacobian,
             ),
         ] {
-            put(
-                label,
-                fingerprint(evaluate_subject_occasion_aware_block_elimination(
-                    &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
-                )),
+            let result = evaluate_subject_occasion_aware_block_elimination(
+                &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
             );
+            if let Ok(result) = &result {
+                dampings.insert(
+                    format!("{name}/{label}"),
+                    (result.hessian_damping, result.converged),
+                );
+            }
+            put(label, fingerprint(result));
         }
     }
 }
@@ -424,7 +453,7 @@ fn golden_path() -> PathBuf {
 #[test]
 fn occasion_and_iov_loops_reproduce_the_recorded_results_bit_for_bit() {
     let mut actual = BTreeMap::new();
-    occasion_scenarios(&mut actual);
+    occasion_scenarios(&mut actual, &mut BTreeMap::new());
     iov_scenarios(&mut actual);
     let path = golden_path();
     if std::env::var_os("MANTRA_UPDATE_GOLDEN").is_some() {
@@ -446,4 +475,29 @@ fn occasion_and_iov_loops_reproduce_the_recorded_results_bit_for_bit() {
         differences.push(format!("{key}: not in the golden file"));
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// Issue #276: the block searches recorded above include two whose Laplace term was read from a
+/// shifted factor, and until that issue nothing in their results said so. The `generic_ode`
+/// scenario predicts an amount near 100 against observations near 1, a deliberate misfit; its
+/// washout-truncated Hessian has no factor at the point either search ends, including the
+/// lookahead search, which reports `converged`: a root of the truncated estimating equation is
+/// not a minimum of an objective, so nothing makes that Hessian positive definite there. Both
+/// log-determinants are those of a matrix shifted by over a hundred prior curvatures. The
+/// analytical scenarios, which fit, report none.
+#[test]
+fn the_recorded_block_searches_say_which_laplace_terms_were_damped() {
+    let mut dampings = BTreeMap::new();
+    occasion_scenarios(&mut BTreeMap::new(), &mut dampings);
+    assert_eq!(dampings.len(), 8);
+    for (key, (damping, converged)) in &dampings {
+        if key.starts_with("generic_ode_bolus/") {
+            assert!(*damping > 100.0, "{key}: {damping}");
+        } else {
+            assert_eq!(*damping, 0.0, "{key}");
+        }
+        if key == "generic_ode_bolus/block_elimination_lookahead" {
+            assert!(converged, "{key}");
+        }
+    }
 }

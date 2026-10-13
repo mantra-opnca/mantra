@@ -410,6 +410,12 @@ pub struct BlockAttempt {
     /// The nats-scale check's estimate, when the policy asked for one and the block converged.
     pub carry_over_estimate: Option<CarryOverErrorEstimate>,
     pub error: Option<String>,
+    /// The largest diagonal shift a factorization behind this attempt's `laplace_nll` needed
+    /// (`mantra_model::factor_with_damping_floor`), in that factor's own coordinates; omitted
+    /// where none did. Where it is positive the value is the regularisation's and not the
+    /// Hessian's (issue #276). Not `carry_over_estimate.damping`, which is the check carrier's.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
+    pub hessian_damping: f64,
 }
 
 impl BlockAttempt {
@@ -453,6 +459,12 @@ pub struct ComposedLatentTreatmentResult {
     /// problem under structural marginalization. `None` only in results written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hessian_log_determinant: Option<f64>,
+    /// The largest diagonal shift a factorization behind `hessian_log_determinant`, `laplace_nll`
+    /// or `posterior_variance` needed (`mantra_model::factor_with_damping_floor`), in that
+    /// factor's own coordinates, for the carrier that is reported; omitted where none did. Where
+    /// it is positive those values are the regularisation's and not the Hessian's (issue #276).
+    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
+    pub hessian_damping: f64,
     pub carrier: ComposedCarrier,
     pub fallback: Option<FallbackReason>,
     pub block_attempt: Option<BlockAttempt>,
@@ -500,6 +512,7 @@ struct PathOutcome {
     conditional_nll: f64,
     laplace_nll: f64,
     hessian_log_determinant: f64,
+    hessian_damping: f64,
     shrunk: Vec<usize>,
     relative_information: Vec<f64>,
     estimated_screening_cost_nats: Vec<f64>,
@@ -637,6 +650,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                     max_group_prior_distance_group: distance_group,
                     carry_over_estimate: None,
                     error: None,
+                    hessian_damping: outcome.hessian_damping,
                 };
                 let max_normalized = attempt.max_normalized_dropped_carry_over_sensitivity();
                 // Issue #81 Stage 2a phase 7: the recheck's period-window depth pairs with its own
@@ -713,6 +727,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                     max_group_prior_distance_group: 0,
                     carry_over_estimate: None,
                     error: Some(error.to_string()),
+                    hessian_damping: 0.0,
                 });
             }
         }
@@ -785,6 +800,7 @@ pub fn evaluate_subject_occasion_aware_composed(
         conditional_nll: outcome.conditional_nll,
         laplace_nll: outcome.laplace_nll,
         hessian_log_determinant: Some(outcome.hessian_log_determinant),
+        hessian_damping: outcome.hessian_damping,
         carrier,
         fallback,
         block_attempt,
@@ -1320,6 +1336,7 @@ fn block_path(
             conditional_nll: block.conditional_nll,
             laplace_nll: block.laplace_nll,
             hessian_log_determinant: block.hessian_log_determinant,
+            hessian_damping: block.hessian_damping,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
@@ -1383,6 +1400,7 @@ fn block_path(
         conditional_nll: search.conditional_nll,
         laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         hessian_log_determinant: search.logdet,
+        hessian_damping: search.hessian_damping,
         mode: search.mode,
         posterior_variance: search.posterior_variance,
         kappa_coordinate_provenance: search.kappa_coordinate_provenance,
@@ -1463,6 +1481,7 @@ fn joint_path(
             conditional_nll: joint.result.conditional_nll,
             laplace_nll: joint.result.laplace_nll,
             hessian_log_determinant: joint.result.hessian_log_determinant,
+            hessian_damping: joint.result.hessian_damping,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
@@ -1515,6 +1534,7 @@ fn joint_path(
         conditional_nll: search.conditional_nll,
         laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         hessian_log_determinant: search.logdet,
+        hessian_damping: search.hessian_damping,
         mode: search.mode,
         posterior_variance: search.posterior_variance,
         kappa_coordinate_provenance: search.kappa_coordinate_provenance,
@@ -2579,8 +2599,14 @@ mod tests {
                 "arrow={arrow_step:?} dense={dense_step:?}"
             );
         }
-        let arrow_logdet = arrow.log_determinant(&hessian).unwrap();
-        let dense_logdet = DenseDampedCholesky.log_determinant(&hessian).unwrap();
+        let arrow_logdet = arrow
+            .curvature_terms(&hessian, &[])
+            .unwrap()
+            .log_determinant;
+        let dense_logdet = DenseDampedCholesky
+            .curvature_terms(&hessian, &[])
+            .unwrap()
+            .log_determinant;
         assert!((arrow_logdet - dense_logdet).abs() < 1e-12);
         // The shrunk KAPPA_V follows its conditional prior mean given KAPPA_CL.
         let lifted = projection.lift(&[0.05, 0.1, 0.15, -0.1]);

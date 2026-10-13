@@ -32,10 +32,12 @@ use mantra_types::{MantraError, Result};
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
     laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass,
-    occasion_prior_whitening, LineSearchMerit, ModeLinearAlgebra, SearchTermination, TrustRegion,
+    occasion_prior_whitening, CurvatureTerms, LineSearchMerit, ModeLinearAlgebra,
+    SearchTermination, TrustRegion,
 };
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::ode::DerivativeScope;
+use crate::prior_whitening::LaplaceTerms;
 use crate::{
     logdet_from_cholesky, record_nll_derivatives, solve_cholesky, PredictionRecordState,
     SubjectModeCarrier,
@@ -56,6 +58,12 @@ pub struct BlockEliminationResult {
     pub laplace_nll: f64,
     /// The arrow `logdet` of the truncated Hessian at `mode` that enters `laplace_nll`.
     pub hessian_log_determinant: f64,
+    /// The diagonal shift the arrow factorization behind `hessian_log_determinant`, `laplace_nll`
+    /// and `posterior_variance` needed (`mantra_model::factor_with_damping_floor`), in the
+    /// search's own coordinates ([`crate::prior_whitening::PriorWhitening::for_search`]); `0.0`
+    /// where the truncated Hessian at `mode` has a factor. Where it is positive those three are
+    /// the regularisation's and not the Hessian's (issue #276).
+    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     /// Why the search stopped; a gradient-norm search can also stop on an exhausted line search.
@@ -370,8 +378,8 @@ impl ArrowSchur {
     /// and `matrix + λI` is positive definite exactly when every damped `D_g` and the resulting
     /// Schur complement are, so the step and `logdet` equal the dense damped Cholesky's. Damping
     /// each block by its own floor instead would leave a 1×1 indefinite block at `1e-8` and blow the
-    /// step up.
-    fn factor(&self, matrix: &[Vec<f64>]) -> Result<ArrowFactors> {
+    /// step up. Returns the factors with the damping they are of.
+    fn factor(&self, matrix: &[Vec<f64>]) -> Result<(ArrowFactors, f64)> {
         if matrix.len() != self.dimension() {
             return Err(MantraError::Validation(format!(
                 "arrow matrix has dimension {}, expected q + Σ block sizes = {}",
@@ -379,12 +387,15 @@ impl ArrowSchur {
                 self.dimension()
             )));
         }
-        mantra_model::factor_with_damping_floor(matrix, &mut 0.0, 1.0, |damping| {
-            self.factor_damped(matrix, damping)
-        })?
-        .ok_or_else(|| {
-            MantraError::Numerical("arrow matrix is not positive definite after damping".into())
-        })
+        let mut damping = 0.0;
+        let factors =
+            mantra_model::factor_with_damping_floor(matrix, &mut damping, 1.0, |damping| {
+                self.factor_damped(matrix, damping)
+            })?
+            .ok_or_else(|| {
+                MantraError::Numerical("arrow matrix is not positive definite after damping".into())
+            })?;
+        Ok((factors, damping))
     }
 
     /// `None` when `matrix + damping·I` is not positive definite.
@@ -467,12 +478,16 @@ impl ModeLinearAlgebra for ArrowSchur {
     /// For every pre-phase-5b caller (contiguous leaves from [`Self::uniform`]) this is the same
     /// vector the old compact form was, bit for bit.
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
-        let factors = self.factor(hessian)?;
+        let (factors, _) = self.factor(hessian)?;
         self.solve_with(&factors, hessian, gradient)
     }
 
-    fn log_determinant(&self, hessian: &[Vec<f64>]) -> Result<f64> {
-        let factors = self.factor(hessian)?;
+    fn curvature_terms(
+        &self,
+        hessian: &[Vec<f64>],
+        vectors: &[Vec<f64>],
+    ) -> Result<CurvatureTerms> {
+        let (factors, damping) = self.factor(hessian)?;
         let blocks: f64 = factors
             .d_lower
             .iter()
@@ -483,22 +498,18 @@ impl ModeLinearAlgebra for ArrowSchur {
         } else {
             logdet_from_cholesky(&factors.s_lower)
         };
-        Ok(blocks + schur)
-    }
-
-    fn inverse_quadratic_forms(
-        &self,
-        hessian: &[Vec<f64>],
-        vectors: &[Vec<f64>],
-    ) -> Result<Vec<f64>> {
-        let factors = self.factor(hessian)?;
-        vectors
+        let inverse_quadratic_forms = vectors
             .iter()
             .map(|vector| {
                 let solved = self.solve_with(&factors, hessian, vector)?;
                 Ok(vector.iter().zip(&solved).map(|(a, b)| a * b).sum())
             })
-            .collect()
+            .collect::<Result<_>>()?;
+        Ok(CurvatureTerms {
+            log_determinant: blocks + schur,
+            inverse_quadratic_forms,
+            damping,
+        })
     }
 }
 
@@ -690,10 +701,15 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         generic_ode_solver,
     )?;
     let carrier = whitening.conditional_carrier(&outcome.point, observation);
-    let (logdet, posterior_variance) = whitening.laplace_terms(&arrow, &carrier.hessian)?;
+    let LaplaceTerms {
+        log_determinant: logdet,
+        posterior_variance,
+        damping: hessian_damping,
+    } = whitening.laplace_terms(&arrow, &carrier.hessian)?;
     Ok(BlockEliminationResult {
         laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
         hessian_log_determinant: logdet,
+        hessian_damping,
         conditional_nll: carrier.conditional_nll,
         mode,
         posterior_variance,
@@ -971,22 +987,14 @@ impl ModeLinearAlgebra for EstimatingEquationJacobian {
         ))
     }
 
-    fn log_determinant(&self, _jacobian: &[Vec<f64>]) -> Result<f64> {
-        Err(MantraError::Validation(
-            "an estimating-equation Jacobian is a search direction, not a curvature: it has no \
-             Laplace logdet"
-                .into(),
-        ))
-    }
-
-    fn inverse_quadratic_forms(
+    fn curvature_terms(
         &self,
         _jacobian: &[Vec<f64>],
         _vectors: &[Vec<f64>],
-    ) -> Result<Vec<f64>> {
+    ) -> Result<CurvatureTerms> {
         Err(MantraError::Validation(
             "an estimating-equation Jacobian is a search direction, not a curvature: it has no \
-             posterior variance"
+             Laplace logdet and no posterior variance"
                 .into(),
         ))
     }
@@ -1070,7 +1078,9 @@ mod tests {
         let units: Vec<Vec<f64>> = (0..n)
             .map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
             .collect();
-        arrow.inverse_quadratic_forms(hessian, &units)
+        Ok(arrow
+            .curvature_terms(hessian, &units)?
+            .inverse_quadratic_forms)
     }
 
     /// Issue #52 Stage 3: the arrow factors' inverse quadratic forms must match a dense inversion
@@ -1290,12 +1300,17 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 "arrow={arrow_step:?} dense={dense_step:?}"
             );
         }
-        let arrow_logdet = arrow.log_determinant(&matrix).unwrap();
-        let dense_logdet = DenseDampedCholesky.log_determinant(&matrix).unwrap();
+        let arrow_terms = arrow.curvature_terms(&matrix, &[]).unwrap();
+        let dense_terms = DenseDampedCholesky.curvature_terms(&matrix, &[]).unwrap();
+        let (arrow_logdet, dense_logdet) =
+            (arrow_terms.log_determinant, dense_terms.log_determinant);
         assert!(
             (arrow_logdet - dense_logdet).abs() < 1e-12,
             "arrow={arrow_logdet} dense={dense_logdet}"
         );
+        // A matrix with a factor is reported as factored undamped (issue #276).
+        assert_eq!(arrow_terms.damping, 0.0);
+        assert_eq!(dense_terms.damping, 0.0);
     }
 
     #[test]
@@ -1321,9 +1336,30 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             );
         }
         assert!(arrow_step.iter().all(|x| x.abs() < 10.0), "{arrow_step:?}");
-        let arrow_logdet = arrow.log_determinant(&matrix).unwrap();
-        let dense_logdet = DenseDampedCholesky.log_determinant(&matrix).unwrap();
-        assert!((arrow_logdet - dense_logdet).abs() < 1e-10);
+        let units: Vec<Vec<f64>> = (0..4)
+            .map(|i| (0..4).map(|j| f64::from(u8::from(i == j))).collect())
+            .collect();
+        let arrow_terms = arrow.curvature_terms(&matrix, &units).unwrap();
+        let dense_terms = DenseDampedCholesky
+            .curvature_terms(&matrix, &units)
+            .unwrap();
+        assert!((arrow_terms.log_determinant - dense_terms.log_determinant).abs() < 1e-10);
+        // Issue #276: the log-determinant and the quadratic forms are those of a shifted matrix,
+        // and both say by how much. The shift is the schedule's first, the whole matrix's
+        // Gershgorin floor, and it is above the -56.1 it has to lift.
+        assert_eq!(arrow_terms.damping, dense_terms.damping);
+        assert_eq!(
+            arrow_terms.damping,
+            mantra_model::damping_floor(&matrix, 1.0)
+        );
+        assert!(arrow_terms.damping > 56.1, "{}", arrow_terms.damping);
+        for (a, d) in arrow_terms
+            .inverse_quadratic_forms
+            .iter()
+            .zip(&dense_terms.inverse_quadratic_forms)
+        {
+            assert!((a - d).abs() < 1e-10 * d.abs().max(1.0), "{a} vs {d}");
+        }
     }
 
     #[test]
@@ -2437,7 +2473,7 @@ nonzero under real carry-over"
             block_sizes: vec![2, 0, 1, 2],
             structured: true
         }
-        .log_determinant(&matrix)
+        .curvature_terms(&matrix, &[])
         .is_err());
     }
 

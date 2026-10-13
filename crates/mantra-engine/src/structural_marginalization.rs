@@ -50,6 +50,10 @@ pub struct StructuralMarginalizationResult {
     /// Equal to `joint_laplace`'s `laplace_nll` on the same (untruncated) subject to near
     /// machine precision — see this module's doc comment for why.
     pub laplace_nll: f64,
+    /// The diagonal shift the factorization behind `laplace_nll` needed, as
+    /// `OccasionAwareLaplaceResult::hessian_damping` reports it for the problem the search ran
+    /// on; `0.0` where that Hessian has a factor (issue #276).
+    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     pub gradient_norm: f64,
@@ -95,6 +99,7 @@ pub fn evaluate_subject_occasion_aware_structural_marginalization(
             full_latent_dimension,
             conditional_nll: full.conditional_nll,
             laplace_nll: full.laplace_nll,
+            hessian_damping: full.hessian_damping,
             iterations: full.iterations,
             converged: full.converged,
             gradient_norm: full.gradient_norm,
@@ -127,6 +132,7 @@ pub fn evaluate_subject_occasion_aware_structural_marginalization(
         full_latent_dimension,
         conditional_nll: reduced.conditional_nll,
         laplace_nll: reduced.laplace_nll,
+        hessian_damping: reduced.hessian_damping,
         iterations: reduced.iterations,
         converged: reduced.converged,
         gradient_norm: reduced.gradient_norm,

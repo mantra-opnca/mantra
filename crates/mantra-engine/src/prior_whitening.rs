@@ -109,6 +109,18 @@ impl WhitenedStart {
     }
 }
 
+/// The Laplace approximation's terms at the point a mode search ended
+/// ([`PriorWhitening::laplace_terms`]).
+pub(crate) struct LaplaceTerms {
+    /// `ln|H|` of the latent-basis Hessian `L^-T W L^-1` (`ln|W| - ln|Sigma|`).
+    pub log_determinant: f64,
+    /// The latent posterior variances `diag(L W^-1 L^T)`.
+    pub posterior_variance: Vec<f64>,
+    /// The diagonal shift the factorization of `W` needed, in `W`'s own coordinates: both terms
+    /// above are of `W + damping·I`. `0.0` where `W` itself has a factor.
+    pub damping: f64,
+}
+
 impl PriorWhitening {
     /// `blocks` must tile `dimension` coordinates exactly, in order: a coordinate with no prior
     /// has no whitened counterpart.
@@ -479,23 +491,25 @@ impl PriorWhitening {
         }
     }
 
-    /// The Laplace terms of the whitened Hessian `W` at a mode, through `algebra`: `ln|H|` of the
-    /// latent-basis Hessian `L^-T W L^-1` (`ln|W| - ln|Sigma|`) and the latent posterior
-    /// variances `diag(L W^-1 L^T)`.
+    /// The Laplace terms of the whitened Hessian `W` at a mode, through `algebra`, from one
+    /// factorization of it.
     pub(crate) fn laplace_terms(
         &self,
         algebra: &dyn crate::occasion_execution::ModeLinearAlgebra,
         whitened_hessian: &[Vec<f64>],
-    ) -> Result<(f64, Vec<f64>)> {
-        let logdet = self.latent_log_determinant(algebra.log_determinant(whitened_hessian)?);
-        // Clamped at zero: a damped factor near a flat direction can return a form a few ulps
-        // below it, which is rounding and not a negative variance.
-        let variances = algebra
-            .inverse_quadratic_forms(whitened_hessian, &self.rows())?
-            .into_iter()
-            .map(|variance| variance.max(0.0))
-            .collect();
-        Ok((logdet, variances))
+    ) -> Result<LaplaceTerms> {
+        let terms = algebra.curvature_terms(whitened_hessian, &self.rows())?;
+        Ok(LaplaceTerms {
+            log_determinant: self.latent_log_determinant(terms.log_determinant),
+            // Clamped at zero: a damped factor near a flat direction can return a form a few
+            // ulps below it, which is rounding and not a negative variance.
+            posterior_variance: terms
+                .inverse_quadratic_forms
+                .into_iter()
+                .map(|variance| variance.max(0.0))
+                .collect(),
+            damping: terms.damping,
+        })
     }
 
     /// Row `i` of `L` over the whole latent index, for every `i`: `L^T e_i`.

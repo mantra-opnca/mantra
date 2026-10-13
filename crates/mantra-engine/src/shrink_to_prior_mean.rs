@@ -33,7 +33,7 @@ use crate::occasion_execution::{
 };
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::prior_whitened_curvature::PriorBlock;
-use crate::prior_whitening::PriorWhitening;
+use crate::prior_whitening::{LaplaceTerms, PriorWhitening};
 use crate::{solve_cholesky, SubjectModeCarrier};
 
 /// The `shrink_to_prior_mean` strategy's outcome for one subject (issue #52 Stage 2).
@@ -66,6 +66,12 @@ pub struct ShrinkToPriorMeanResult {
     pub full_latent_dimension: usize,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
+    /// The largest diagonal shift a factorization behind `laplace_nll` or `posterior_variance`
+    /// needed (`mantra_model::factor_with_damping_floor`), each in its own coordinates: the
+    /// full-width curvature at `mode`, whose log-determinant is the Laplace term, and the reduced
+    /// curvature the searched coordinates' variances are read from. `0.0` where both have a
+    /// factor; positive, those values are the regularisation's (issue #276).
+    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     /// Gradient norm in the searched coordinates (the convergence criterion).
@@ -449,6 +455,7 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
             full_latent_dimension: n,
             conditional_nll: full.conditional_nll,
             laplace_nll: full.laplace_nll,
+            hessian_damping: full.hessian_damping,
             iterations: full.iterations,
             converged: full.converged,
             reduced_gradient_norm: full.gradient_norm,
@@ -493,6 +500,7 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         full_latent_dimension: n,
         conditional_nll: search.conditional_nll,
         laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
+        hessian_damping: search.hessian_damping,
         iterations: search.iterations,
         converged: search.converged,
         reduced_gradient_norm: search.reduced_gradient_norm,
@@ -583,6 +591,9 @@ pub(crate) struct ShrunkModeSearch<X> {
     pub extra: X,
     /// `logdet` of the full-width curvature at `mode`, in the latent basis.
     pub logdet: f64,
+    /// The largest diagonal shift the factorizations behind `logdet` and `posterior_variance`
+    /// needed, each in its own coordinates; `0.0` where both matrices have a factor.
+    pub hessian_damping: f64,
     /// The full-width posterior-variance diagonal (issue #52 Stage 3): the reduced curvature
     /// `TᵀHT` inverted for the searched coordinates (the exact curvature the search itself used
     /// for its Newton step), and each pinned coordinate's conditional prior variance instead of a
@@ -739,8 +750,11 @@ where
             predictions: Vec::new(),
         },
     );
-    let (_, reduced_variance) =
-        searched_whitening.laplace_terms(&DenseDampedCholesky, &reduced.hessian)?;
+    let LaplaceTerms {
+        posterior_variance: reduced_variance,
+        damping: reduced_damping,
+        ..
+    } = searched_whitening.laplace_terms(&DenseDampedCholesky, &reduced.hessian)?;
     let kappa_coordinate_provenance = projection.full_provenance();
     let mut posterior_variance = vec![0.0; mode.len()];
     for (reduced_index, full_index) in projection.searched_full_indices().into_iter().enumerate() {
@@ -756,14 +770,15 @@ where
     }
     // The full-width curvature at the lifted mode, in the full prior's own whitened basis.
     let full = full_whitening.conditional_carrier(&full_whitening.coordinates(&mode)?, observation);
-    let logdet =
-        full_algebra.log_determinant(&full.hessian)? - full_whitening.prior_log_determinant();
+    let full_terms = full_algebra.curvature_terms(&full.hessian, &[])?;
+    let logdet = full_terms.log_determinant - full_whitening.prior_log_determinant();
     let full_gradient_norm = full_whitening.latent_gradient_norm(&full.gradient);
     Ok(ShrunkModeSearch {
         mode,
         conditional_nll,
         extra,
         logdet,
+        hessian_damping: full_terms.damping.max(reduced_damping),
         posterior_variance,
         kappa_coordinate_provenance,
         reduced_latent_dimension,
