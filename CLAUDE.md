@@ -382,14 +382,24 @@ evidence for a scientific kernel. Validation evidence is layered by scientific
 invariant. It covers model grammar/migration, analytical/matrix/ODE execution,
 events, derivatives, likelihood and information, population/Laplace behavior,
 simulation, diagnostics, manifolds/optimizers, scaling/reproducibility, run
-bundles, and interop/commutability. It lives under `validation/` and is
-regenerated with `just validation`.
+bundles, and interop/commutability. It lives under `validation/`; `just validation`
+regenerates the part that reruns on every commit, and the rest is on demand.
 
 - **Evidence tiers (issue #273):** a study with a smoke and a full mode writes smoke output only to
   smoke-marked files (`reports/<stem>_smoke.json`, `assets/<stem>-smoke.<ext>`, `README.smoke.md`), so
   `just validation` can never replace on-demand full evidence; `README.md` and the unmarked names belong
   to the full tier. Name outputs through `validation/scripts/evidence_tier.py`, never by hand;
   `check_evidence_tiers.py` (in `just check` and at the end of `just validation`) enforces it.
+- **On-demand evidence (issue #279):** nothing reruns an on-demand study when the code under it moves,
+  so its report is stamped with the revision it ran at (`head`, `working_tree_dirty`;
+  `validation/scripts/evidence_provenance.py`, `crates/support/evidence_provenance.rs`): commit the
+  code, run the study on the clean tree, then commit the report. A superseded run a page still reads is
+  kept under its own name (`reports/<stem>_<revision>.json`), never overwritten. A study's README tables
+  are rendered from its report by a script with a `--check` that `just validation` runs, and its verify
+  script asserts what the prose states, so a rerun cannot leave the page describing an older run.
+  `just evidence-age` lists every on-demand report by how many source commits it is behind; the
+  every-commit set is `validation/every_commit_reports.txt`, written by `just validation` itself.
+  `validation/README.md` ("On-demand evidence and its revision") is the rule.
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
   are found or additional optimizers/preconditioners are added to `mantra-fit`,
   update `validation/parallel/` and `validation/large_scale/`: re-benchmark step

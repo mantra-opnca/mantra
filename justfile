@@ -13,6 +13,12 @@ check:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
+# Issue #279: every on-demand report (one `just validation` does not rewrite), the revision it was
+# computed at and how many commits have touched crates/*/src since, oldest first. A listing, not a
+# gate. `just evidence-age --by-layer`, `--min-commits 100`, `--path validation/iov`, `--all`.
+evidence-age *args:
+    @python3 validation/scripts/evidence_age.py . {{args}}
+
 # On demand (issue #234): the recovery, uncertainty and Laplace-exactness tests that take over ~10 s each
 # in a debug build and are `#[ignore = "heavy: run with just check-heavy"]` so `check` stays a fast gate.
 # Release build; run it before closing anything that touches mantra-fit's population-mixture, group/period
@@ -134,13 +140,12 @@ agq-benchmark:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
 
 # Issue #252 follow-up (T5): the share of the adaptive gradient spent in per-node second-order blocks, per kernel, q and node count
-# (one thread, medians of five): the upper bound on what an implicit-adjoint form could save. Writes
-# validation/agq/reports/agq_node_share.json; `just agq-evidence` folds it into validation/agq/README.md. The committed report is the
-# measurement *before* first-order node blocks (it chose that lever); rerunning it now compares the second-order block time with a
-# gradient that no longer evaluates those blocks.
+# (one thread, medians of five): the upper bound on what an implicit-adjoint form could save. The measurement that chose first-order
+# node blocks was taken before them and is validation/agq/reports/agq_node_share_before_first_order_nodes.json, which
+# validation/agq/README.md reads and this recipe does not write (issue #279: it used to overwrite it). Rerunning compares the
+# second-order block time with a gradient that no longer evaluates those blocks, and writes agq_node_share.json, which no page reads.
 agq-node-share:
 	cargo run -q --release -p mantra-fit --example agq_node_share -- validation/agq/reports/agq_node_share.json
-	MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
 
 # Issue #252 follow-up: the adaptive gradient on identical cells with first-order node blocks (the "after" run, ~15 s, release). The "before" run
 # (validation/agq/reports/agq_first_order_nodes_before.json) is the same example built at the commit before the change, in a git worktree with its
@@ -563,6 +568,7 @@ pediatric-ads-combined-error:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier smoke
 
 validation:
+    python3 validation/scripts/evidence_age.py . --begin-validation
     cargo build --release --workspace --bins --examples
     python3 validation/scripts/generate_simple_population.py .
     ./target/release/mantra bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output fixtures/one_compartment_oral.events.json --report-output validation/events/oral.binding-report.json
@@ -802,6 +808,10 @@ validation:
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_check_evidence_tiers.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_evidence_provenance.py
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_evidence_age.py
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_render_joint_simultaneous_step.py
+    python3 validation/scripts/verify_joint_simultaneous_step.py .
+    python3 validation/scripts/render_joint_simultaneous_step.py . --check
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/render_parallel_readmes.py . --check
     ./target/release/examples/execution_shape_census
@@ -813,6 +823,7 @@ validation:
     ./target/release/examples/mixture_geometry_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .
     python3 validation/scripts/check_evidence_tiers.py .
+    python3 validation/scripts/evidence_age.py . --record-validation
 
 
 # Issue #93's population-level recovery check (K/KTR/N recovery for Savic transit into
@@ -1249,10 +1260,14 @@ group-metric-profile:
 # `just validation` — see validation/joint_simultaneous_step/README.md. The report is stamped with
 # the revision it ran at (issue #279): commit the code, then run this on the clean tree. The
 # September run is reports/joint_simultaneous_step_spike_b264b1da.json and is not regenerated.
+# The README's tables are rendered from the report; its prose is not, and the verify step fails on
+# a sentence the new run no longer bears out. `just validation` checks both against the committed
+# report on every commit.
 joint-simultaneous-step-spike:
     cargo run --release -p mantra-fit --example joint_simultaneous_step_spike
-    python3 validation/scripts/verify_joint_simultaneous_step.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_joint_simultaneous_step.py .
+    python3 validation/scripts/render_joint_simultaneous_step.py .
+    python3 validation/scripts/verify_joint_simultaneous_step.py .
 
 # Issues #275 and #279: the Laplace gradient and Hessian spectrum at the final points the September
 # joint-step report records, with the pre-#275 eigenvalue routine as a control and the converged
