@@ -579,7 +579,7 @@ a("That fit carries `eta` itself, the centered state, with Omega's factor held w
   "(`FitConfig::latent_coordinates`, `--latent-coordinates non-centered`): the state is `w` with "
   "`eta = B(c) w`, the basis of the single-level closures above, so the random effects move with Omega "
   "and no block of the step grows as a pivot collapses. It had no counterpart before the issue. Here it "
-  f"ends {non_centered['objective'] - fits['rtr']['objective']:.3f} nats above the default optimizer's "
+  f"ends {non_centered['objective'] - fits['rtr']['objective']:.1e} nats above the default optimizer's "
   f"objective in {non_centered['iterations']} iterations"
   + (", converged" if non_centered["converged"] else ", short of its gradient tolerance at its budget")
   + ". Either state stops on the same quantity, the merit's gradient over `(theta, w)`: the gradient "
