@@ -5,7 +5,7 @@
 //! variable (`SimultaneousMerit`), and the fixtures are chosen so that the conditional modes move
 //! nonlinearly with `theta`.
 //!
-//! Per fixture, nine arms from the same start and tolerances:
+//! Per fixture, thirteen arms from the same start and tolerances:
 //! - `rtr`: `fit_rtr` (exact cross-block Hessian, nested profiling);
 //! - `rtr_cross_blocks_masked`: `fit_rtr` with every cross block of its Hessian zeroed — issue #21
 //!   Q2 in isolation, nothing else changed;
@@ -23,7 +23,11 @@
 //! - `simultaneous/laplace_at_eta/zero`: the same with `eta` initialized at zero (no mode search
 //!   anywhere);
 //! - `simultaneous/joint_penalized/modes`: the joint step on the joint penalized objective (joint
-//!   MAP), for the estimator bias issue #21 Q1 asks about.
+//!   MAP), for the estimator bias issue #21 Q1 asks about;
+//! - `.../non_centered`, four arms (issue #282): the Laplace-merit step from the conditional modes
+//!   with each curvature model under Levenberg–Marquardt, and the secant under the trust region,
+//!   carrying each subject's random effects as `w` with `eta = B(c) w`
+//!   (`LatentCoordinates::NonCentered`) instead of as `eta` itself.
 //!
 //! `tier4_moderate` carries a tenth, `rtr_restarted_from_laplace_at_eta_point` (issue #178): RTR
 //! from the first simultaneous arm's final point, and a stationarity audit of every arm.
@@ -58,7 +62,9 @@ use mantra_fit::joint_simultaneous::{
     JointSimultaneousResult, JointStepControl, LogDetCurvature, PerSubjectSafeguard,
     SimultaneousMerit, TrustRegionMetric,
 };
-use mantra_fit::{fit_rtr, fit_rtr_block_diagonal_masked_experimental, FitConfig, FitResult};
+use mantra_fit::{
+    fit_rtr, fit_rtr_block_diagonal_masked_experimental, FitConfig, FitResult, LatentCoordinates,
+};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
 use mantra_model::{
     cholesky_with_damping_floor, load_model_package, AdministrationRoute, ExecutableModelPlan,
@@ -498,8 +504,11 @@ fn simultaneous_json(
     wall_ms: f64,
     reference: &FitResult,
     stationarity: Option<serde_json::Value>,
-    logdet_curvature: LogDetCurvature,
-    step_control: JointStepControl,
+    (logdet_curvature, step_control, latent_coordinates): (
+        LogDetCurvature,
+        JointStepControl,
+        LatentCoordinates,
+    ),
 ) -> serde_json::Value {
     let parameters = parameters_json(&result.model);
     let omega = &result.model.random_effects[0].covariance;
@@ -514,6 +523,7 @@ fn simultaneous_json(
         "metric": result.metric,
         "logdet_curvature": logdet_curvature,
         "step_control": step_control,
+        "latent_coordinates": latent_coordinates,
         "converged": result.converged,
         "outer_iterations": result.iterations.len(),
         "wall_ms": wall_ms,
@@ -581,18 +591,21 @@ fn main() {
         ..FitConfig::default()
     };
     let simultaneous_config =
-        |merit, eta_initialization, logdet_curvature, step_control| JointSimultaneousConfig {
-            fit: FitConfig {
-                max_iterations,
-                gradient_tolerance: 1e-4,
-                ..FitConfig::default()
-            },
-            merit,
-            eta_initialization,
-            logdet_curvature,
-            step_control,
-            trust_region_metric: TrustRegionMetric::BlockJacobi,
-            per_subject_safeguard: PerSubjectSafeguard::Disabled,
+        |merit, eta_initialization, logdet_curvature, step_control, latent_coordinates| {
+            JointSimultaneousConfig {
+                fit: FitConfig {
+                    max_iterations,
+                    gradient_tolerance: 1e-4,
+                    latent_coordinates,
+                    ..FitConfig::default()
+                },
+                merit,
+                eta_initialization,
+                logdet_curvature,
+                step_control,
+                trust_region_metric: TrustRegionMetric::BlockJacobi,
+                per_subject_safeguard: PerSubjectSafeguard::Disabled,
+            }
         };
     let mut fixtures_json = Vec::new();
     for fixture in build_fixtures(&root) {
@@ -661,15 +674,17 @@ fn main() {
         let mut restart_points: Vec<ExecutableModelPlan> = Vec::new();
         use EtaInitialization::{ConditionalModes, Zero};
         use JointStepControl::{LevenbergMarquardt, TrustRegion};
+        use LatentCoordinates::{Centered, NonCentered};
         use LogDetCurvature::{Exact, Excluded, Secant};
         use SimultaneousMerit::{JointPenalized, LaplaceAtCurrentEta};
-        for (label, merit, init, curvature, control) in [
+        for (label, merit, init, curvature, control, latent) in [
             (
                 "simultaneous/laplace_at_eta/modes",
                 LaplaceAtCurrentEta,
                 ConditionalModes,
                 Excluded,
                 LevenbergMarquardt,
+                Centered,
             ),
             (
                 "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -677,6 +692,7 @@ fn main() {
                 ConditionalModes,
                 Exact,
                 LevenbergMarquardt,
+                Centered,
             ),
             (
                 "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -684,6 +700,7 @@ fn main() {
                 ConditionalModes,
                 Secant,
                 LevenbergMarquardt,
+                Centered,
             ),
             (
                 "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -691,6 +708,7 @@ fn main() {
                 ConditionalModes,
                 Secant,
                 TrustRegion,
+                Centered,
             ),
             (
                 "simultaneous/laplace_at_eta/zero",
@@ -698,6 +716,7 @@ fn main() {
                 Zero,
                 Excluded,
                 LevenbergMarquardt,
+                Centered,
             ),
             (
                 "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -705,6 +724,7 @@ fn main() {
                 Zero,
                 Secant,
                 TrustRegion,
+                Centered,
             ),
             (
                 "simultaneous/joint_penalized/modes",
@@ -712,6 +732,39 @@ fn main() {
                 ConditionalModes,
                 Excluded,
                 LevenbergMarquardt,
+                Centered,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/non_centered",
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Excluded,
+                LevenbergMarquardt,
+                NonCentered,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Exact,
+                LevenbergMarquardt,
+                NonCentered,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Secant,
+                LevenbergMarquardt,
+                NonCentered,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Secant,
+                TrustRegion,
+                NonCentered,
             ),
         ] {
             let start = Instant::now();
@@ -719,7 +772,7 @@ fn main() {
                 &fixture.initial,
                 &fixture.population,
                 &policy,
-                &simultaneous_config(merit, init, curvature, control),
+                &simultaneous_config(merit, init, curvature, control, latent),
             ) {
                 Ok(result) => {
                     let wall = start.elapsed().as_secs_f64() * 1000.0;
@@ -743,8 +796,7 @@ fn main() {
                         wall,
                         &rtr,
                         audit(&result.model),
-                        curvature,
-                        control,
+                        (curvature, control, latent),
                     ));
                 }
                 Err(error) => {

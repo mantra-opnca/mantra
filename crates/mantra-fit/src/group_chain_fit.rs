@@ -168,7 +168,7 @@ fn fit_trust_region_group_chain_experimental_in_region(
 ) -> Result<GroupChainFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
-    config.fit.stopping.validate_for(
+    config.fit.validate_for(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_group_chain_experimental",
     )?;

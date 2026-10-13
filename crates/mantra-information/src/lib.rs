@@ -9,6 +9,7 @@ pub use agq_closure::{
 };
 mod latent_elimination;
 mod moving_basis;
+pub use moving_basis::MovingBasis;
 mod omega_cell_fold;
 mod perturbed_plans;
 mod subject_axis;
@@ -38,9 +39,10 @@ pub use population_conditional_nll_closure::{
     subject_laplace_implicit_function_theorem_closure,
     subject_laplace_implicit_function_theorem_closure_with_precomputed,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
-    subject_whitened_joint_blocks_at, LaplaceClosureSubjectLevel, OmegaPrecomputedDerivatives,
-    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
-    PopulationLaplaceAdjointGradient, SubjectGradientContribution,
+    subject_moving_half_logdet_and_gradient_at, subject_moving_half_logdet_jet_at,
+    subject_moving_joint_blocks_at, subject_whitened_joint_blocks_at, LaplaceClosureSubjectLevel,
+    OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
+    PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
     SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectJointGradientBlocks,
     SubjectLaplaceAdjointGradient, SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet,
     SubjectSensitivityMap,
@@ -6744,5 +6746,295 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Issue #282: the joint blocks and the Laplace term at a carried latent vector `w`, in the
+    /// basis `eta = B(c) w` that moves with Omega's chart, against central differences of their own
+    /// values over `[theta; w]`.
+    ///
+    /// The values are checked first, so that the differences are of the right functions: the joint
+    /// objective is the observation term at `eta = B w` plus `0.5 w'w`, and the Laplace term is
+    /// `0.5 ln|A + Omega^-1| + 0.5 ln|Omega|` (where Omega is well conditioned enough to form it).
+    /// Then the gradient of each against a difference of the value, and every second-order block
+    /// against a difference of the gradient, with one step at every pivot: a block that held the
+    /// factor where it is would need a step that shrinks with the pivot, and its Omega rows would
+    /// be of order the inverse pivot. Here the largest entry of each block is the same to a factor
+    /// of a few from a last pivot of `1e-2` to one of `1e-10`, which is asserted.
+    ///
+    /// Wrong in ways this catches: the prior left out of the latent gradient or block; an Omega
+    /// row read as zero (Omega entering through the prior alone, as in the other basis) or the
+    /// Laplace term's Omega row taken from a chart derivative of `Omega^-1`; the latent slots
+    /// with respect to `eta`; the `- tr(X_x X_y)` term or a mixed fourth-order slot dropped; a
+    /// free `omega` cell read not folded onto the chart.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn moving_joint_blocks_and_laplace_term_at_a_carried_latent_hold_to_a_collapsed_pivot() {
+        let population = richly_observed_population();
+        let subject = &population.subjects[0];
+        let solver = RuntimePolicy::default().generic_ode_solver;
+        let k = 2;
+
+        // (plan, whether Omega is well conditioned enough for the eta-basis value identities)
+        let mut cases = vec![
+            ("well conditioned".to_string(), iv_model(0.4), true),
+            ("omega cell read".to_string(), iv_model_omega_reads(), true),
+        ];
+        for pivot in [1e-2, 1e-5, 1e-8, 1e-10] {
+            let lower = vec![vec![0.3, 0.0], vec![0.2, pivot]];
+            cases.push((
+                format!("last pivot {pivot:e}"),
+                iv_model(0.4).with_omega_factor(&lower).unwrap(),
+                pivot >= 1e-2,
+            ));
+        }
+        let mut largest_blocks = Vec::new();
+        for (name, model, well_conditioned) in &cases {
+            // A latent vector of ordinary size, off the mode. The plan that reads `omega` cells is
+            // taken where the test of its eta-basis blocks takes it, `eta = [0.13, -0.07]`: its
+            // latent block is not positive definite far from the mode.
+            let w = if name.contains("cell read") {
+                OmegaPrecomputedDerivatives::for_omega(model)
+                    .unwrap()
+                    .latent_coordinates(&[0.13, -0.07], None)
+                    .unwrap()
+            } else {
+                vec![0.4, -0.7]
+            };
+            let theta0 = crate::test_support::joint_coordinates(model);
+            let n = theta0.len();
+            let at = |theta: &[f64], w: &[f64]| {
+                let moved = crate::test_support::model_at_joint_coordinates(model, theta);
+                let precomputed = OmegaPrecomputedDerivatives::for_omega(&moved).unwrap();
+                let blocks =
+                    subject_moving_joint_blocks_at(&moved, subject, w, &precomputed, solver)
+                        .unwrap();
+                let (value, theta_gradient, latent_gradient, damping) =
+                    subject_moving_half_logdet_and_gradient_at(
+                        &moved,
+                        subject,
+                        w,
+                        &precomputed,
+                        solver,
+                    )
+                    .unwrap();
+                assert_eq!(
+                    damping, 0.0,
+                    "{name}: the latent block is positive definite"
+                );
+                (blocks, value, theta_gradient, latent_gradient)
+            };
+            let (blocks, logdet, logdet_theta, logdet_latent) = at(&theta0, &w);
+            assert_eq!(blocks.theta_gradient.len(), n, "{name}");
+            assert_eq!(blocks.eta_gradient.len(), k, "{name}");
+
+            // The values.
+            let precomputed = OmegaPrecomputedDerivatives::for_omega(model).unwrap();
+            let factor = precomputed.moving_basis().unwrap().factor().to_vec();
+            let eta: Vec<f64> = factor
+                .iter()
+                .map(|row| row.iter().zip(&w).map(|(b, v)| b * v).sum())
+                .collect();
+            if !name.contains("cell read") {
+                let observation =
+                    mantra_engine::observation_nll_joint_gradient(model, subject, &eta, solver)
+                        .unwrap()
+                        .0;
+                let want = observation + 0.5 * w.iter().map(|v| v * v).sum::<f64>();
+                assert!(
+                    (blocks.conditional_nll - want).abs() <= 1e-12 * want.abs().max(1.0),
+                    "{name}: joint objective {} against {want}",
+                    blocks.conditional_nll
+                );
+            }
+            if *well_conditioned {
+                let hessian =
+                    mantra_engine::conditional_nll_gradient_hessian(model, subject, &eta, solver)
+                        .unwrap()
+                        .2;
+                let eta_lower = mantra_model::cholesky(&hessian).unwrap();
+                let omega_lower = &precomputed.whitening().unwrap().lower;
+                let want: f64 = (0..eta.len())
+                    .map(|i| eta_lower[i][i].ln() + omega_lower[i][i].ln())
+                    .sum();
+                assert!(
+                    (logdet - want).abs() <= 1e-9 * want.abs().max(1.0),
+                    "{name}: Laplace term {logdet} against {want}"
+                );
+                let (eta_value, _, _, _) =
+                    subject_half_logdet_and_gradient_at(model, subject, &eta, &precomputed, solver)
+                        .unwrap();
+                let prior = precomputed.half_prior_log_determinant().unwrap().0;
+                assert!(
+                    (logdet - eta_value - prior).abs() <= 1e-9 * want.abs().max(1.0),
+                    "{name}: the eta-basis term {eta_value} plus 0.5 ln|Omega| {prior} against {logdet}"
+                );
+            }
+
+            // First order: a difference of each value over [theta; w]. The step is the one at
+            // which the plan that reads `omega` cells, whose Laplace term has the largest third
+            // derivative here, is past its truncation error (at `1e-5` it is `5e-6` relative).
+            let step = 1e-6;
+            let moved = |column: usize, sign: f64| {
+                let (mut theta, mut latent) = (theta0.clone(), w.clone());
+                if column < n {
+                    theta[column] += sign * step;
+                } else {
+                    latent[column - n] += sign * step;
+                }
+                at(&theta, &latent)
+            };
+            let joint_gradient: Vec<f64> = blocks
+                .theta_gradient
+                .iter()
+                .chain(&blocks.eta_gradient)
+                .copied()
+                .collect();
+            let logdet_gradient: Vec<f64> =
+                logdet_theta.iter().chain(&logdet_latent).copied().collect();
+            let jet = {
+                let moved = crate::test_support::model_at_joint_coordinates(model, &theta0);
+                let precomputed = OmegaPrecomputedDerivatives::for_omega(&moved).unwrap();
+                subject_moving_half_logdet_jet_at(&moved, subject, &w, &precomputed, solver)
+                    .unwrap()
+            };
+            assert!(
+                (jet.value - logdet).abs() <= 1e-12 * logdet.abs().max(1.0),
+                "{name}: the jet's value"
+            );
+            let largest = |values: &[f64]| values.iter().fold(1.0_f64, |m, v| m.max(v.abs()));
+            let (joint_scale, logdet_scale) = (largest(&joint_gradient), largest(&logdet_gradient));
+            let mut joint_columns = Vec::new();
+            let mut logdet_columns = Vec::new();
+            for column in 0..n + k {
+                let (plus, minus) = (moved(column, 1.0), moved(column, -1.0));
+                let joint_difference =
+                    (plus.0.conditional_nll - minus.0.conditional_nll) / (2.0 * step);
+                assert!(
+                    (joint_gradient[column] - joint_difference).abs() <= 1e-6 * joint_scale,
+                    "{name}: joint gradient [{column}] {} against a difference of {joint_difference}",
+                    joint_gradient[column]
+                );
+                let logdet_difference = (plus.1 - minus.1) / (2.0 * step);
+                assert!(
+                    (logdet_gradient[column] - logdet_difference).abs() <= 1e-6 * logdet_scale,
+                    "{name}: Laplace gradient [{column}] {} against a difference of {logdet_difference}",
+                    logdet_gradient[column]
+                );
+                let jet_gradient = if column < n {
+                    jet.theta_gradient[column]
+                } else {
+                    jet.eta_gradient[column - n]
+                };
+                assert!(
+                    (jet_gradient - logdet_gradient[column]).abs() <= 1e-9 * logdet_scale,
+                    "{name}: the jet's gradient [{column}]"
+                );
+                let gradient_of = |point: &(SubjectJointBlocks, f64, Vec<f64>, Vec<f64>)| {
+                    (
+                        point
+                            .0
+                            .theta_gradient
+                            .iter()
+                            .chain(&point.0.eta_gradient)
+                            .copied()
+                            .collect::<Vec<f64>>(),
+                        point
+                            .2
+                            .iter()
+                            .chain(&point.3)
+                            .copied()
+                            .collect::<Vec<f64>>(),
+                    )
+                };
+                let (plus, minus) = (gradient_of(&plus), gradient_of(&minus));
+                joint_columns.push(
+                    (0..n + k)
+                        .map(|row| (plus.0[row] - minus.0[row]) / (2.0 * step))
+                        .collect::<Vec<f64>>(),
+                );
+                logdet_columns.push(
+                    (0..n + k)
+                        .map(|row| (plus.1[row] - minus.1[row]) / (2.0 * step))
+                        .collect::<Vec<f64>>(),
+                );
+            }
+
+            // Second order: a difference of each gradient.
+            let block = |theta_hessian: &[Vec<f64>],
+                         cross: &[Vec<f64>],
+                         latent: &[Vec<f64>],
+                         row: usize,
+                         column: usize| match (row < n, column < n) {
+                (true, true) => theta_hessian[row][column],
+                (true, false) => cross[row][column - n],
+                (false, true) => cross[column][row - n],
+                (false, false) => latent[row - n][column - n],
+            };
+            let mut joint_largest = 1.0_f64;
+            let mut logdet_largest = 1.0_f64;
+            for row in 0..n + k {
+                for column in 0..n + k {
+                    joint_largest = joint_largest.max(
+                        block(
+                            &blocks.theta_hessian,
+                            &blocks.cross,
+                            &blocks.eta_hessian,
+                            row,
+                            column,
+                        )
+                        .abs(),
+                    );
+                    logdet_largest = logdet_largest.max(
+                        block(
+                            &jet.theta_hessian,
+                            &jet.cross,
+                            &jet.eta_hessian,
+                            row,
+                            column,
+                        )
+                        .abs(),
+                    );
+                }
+            }
+            for row in 0..n + k {
+                for column in 0..n + k {
+                    let analytic = block(
+                        &blocks.theta_hessian,
+                        &blocks.cross,
+                        &blocks.eta_hessian,
+                        row,
+                        column,
+                    );
+                    let difference = joint_columns[column][row];
+                    assert!(
+                        (analytic - difference).abs() <= 1e-5 * joint_largest,
+                        "{name}: joint block [{row}][{column}] {analytic} against a difference of \
+                         {difference} (largest {joint_largest:e})"
+                    );
+                    let analytic = block(
+                        &jet.theta_hessian,
+                        &jet.cross,
+                        &jet.eta_hessian,
+                        row,
+                        column,
+                    );
+                    let difference = logdet_columns[column][row];
+                    assert!(
+                        (analytic - difference).abs() <= 2e-4 * logdet_largest,
+                        "{name}: Laplace block [{row}][{column}] {analytic} against a difference of \
+                         {difference} (largest {logdet_largest:e})"
+                    );
+                }
+            }
+            if name.starts_with("last pivot") {
+                largest_blocks.push((joint_largest, logdet_largest));
+            }
+        }
+        // Nothing in either term grows as a pivot collapses.
+        let (first, last) = (largest_blocks[0], largest_blocks[largest_blocks.len() - 1]);
+        assert!(
+            last.0 <= 3.0 * first.0 && last.1 <= 3.0 * first.1,
+            "the largest entry of a block grew as the pivot collapsed: {largest_blocks:?}"
+        );
     }
 }

@@ -72,9 +72,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     problem: &mut P,
     config: &FitConfig,
 ) -> Result<bool> {
-    config
-        .stopping
-        .validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
+    config.validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
 
     let (delta_min, delta_max) = config.stopping.radius_bounds();

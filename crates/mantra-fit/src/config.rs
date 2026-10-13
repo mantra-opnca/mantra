@@ -59,6 +59,14 @@ pub struct FitConfig {
     /// a covariance below it are not refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariance_pivot_floor: Option<f64>,
+    /// The coordinates `JointSimultaneous` carries each subject's random effects in (issue #282).
+    /// An analysis request: it is the parameterization the joint step is taken in, which changes
+    /// the path of the fit and what it can converge to at a singular covariance, not what is
+    /// estimated. The default is `Centered`, the path every earlier release took, and serializes
+    /// to nothing. A non-default value is rejected (not silently ignored) for any other
+    /// optimizer: none of them carries the random effects as a state.
+    #[serde(default, skip_serializing_if = "LatentCoordinates::is_default")]
+    pub latent_coordinates: LatentCoordinates,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -83,11 +91,33 @@ impl Default for FitConfig {
             marginal_approximation: MarginalApproximation::default(),
             conditional_hessian_flag_below: None,
             covariance_pivot_floor: None,
+            latent_coordinates: LatentCoordinates::default(),
         }
     }
 }
 
 impl FitConfig {
+    /// Rejects a request the optimizer family never reads, with an error naming it: the stopping
+    /// policy's own knobs ([`StoppingPolicy::validate_for`]) and the latent coordinates. What
+    /// every fitter calls on entry, so that a declared request is never silently dropped.
+    pub(crate) fn validate_for(
+        &self,
+        family: crate::OptimizerFamily,
+        entry_point: &str,
+    ) -> Result<()> {
+        self.stopping.validate_for(family, entry_point)?;
+        if family != crate::OptimizerFamily::JointTrustRegion
+            && !self.latent_coordinates.is_default()
+        {
+            return Err(MantraError::Validation(format!(
+                "latent_coordinates = {} has no effect under {entry_point}: only the joint \
+                 simultaneous step carries the random effects as a state of the fit (issue #282)",
+                self.latent_coordinates.label()
+            )));
+        }
+        Ok(())
+    }
+
     /// The covariance pivot floor this fit asked for, validated.
     pub(crate) fn covariance_pivot_floor(&self) -> Result<f64> {
         let value = self
@@ -112,6 +142,60 @@ impl FitConfig {
             )));
         }
         Ok(value)
+    }
+}
+
+/// The coordinates the joint simultaneous step carries each subject's random effects in (issue
+/// #282): the two classical parameterizations of a hierarchical model.
+///
+/// With `eta` itself the state (`Centered`), the eta prior `0.5 eta' Omega(c)^-1 eta` is a
+/// function of the covariance coordinates `c` and the observation term is not. That is the
+/// better-conditioned Newton problem where each subject's data inform its random effects, and
+/// the path the optimizer has always taken. As a variance combination goes to zero its partial
+/// derivatives in `c` grow as the inverse of the collapsing pivot, the trust region's
+/// block-diagonal metric no longer sees the descent direction, and the step stalls.
+///
+/// With `w` the state, `eta = B(c) w` and `B(c) B(c)^T = Omega(c)` (`NonCentered`), the prior is
+/// `0.5 w'w` with no parameter and Omega enters through the point the observation term is
+/// evaluated at. Nothing in it grows as a pivot collapses, so it follows a fit to a singular
+/// covariance; it is the worse-conditioned problem where the data are informative, and takes
+/// about three times the iterations there (`validation/joint_simultaneous_step/README.md`).
+///
+/// Either way the fit stops on the gradient over `(theta, w)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LatentCoordinates {
+    /// The random effects themselves.
+    #[default]
+    Centered,
+    /// The random effects in the basis that moves with their covariance's chart.
+    NonCentered,
+}
+
+impl LatentCoordinates {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            Self::Centered => "centered",
+            Self::NonCentered => "non-centered",
+        }
+    }
+}
+
+impl std::str::FromStr for LatentCoordinates {
+    type Err = String;
+
+    fn from_str(value: &str) -> std::result::Result<Self, Self::Err> {
+        match value {
+            "centered" => Ok(Self::Centered),
+            "non-centered" => Ok(Self::NonCentered),
+            other => Err(format!(
+                "unknown latent coordinates '{other}': expected centered or non-centered"
+            )),
+        }
     }
 }
 

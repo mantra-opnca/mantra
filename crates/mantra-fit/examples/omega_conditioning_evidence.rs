@@ -59,7 +59,7 @@ use mantra_engine::occasion_population::{
     evaluate_population_occasion_aware, OccasionPopulationSettings, OccasionPopulationTreatment,
     OccasionSubjectOutcome,
 };
-use mantra_fit::OptimizerKind;
+use mantra_fit::{fit_with_optimizer, FitConfig, LatentCoordinates, OptimizerKind};
 use mantra_information::{
     group_model_at_theta, group_theta_coordinates, occasion_model_at_theta,
     occasion_theta_coordinates, population_agq_nll_gradient_cached,
@@ -554,20 +554,27 @@ fn group_row(model: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f
 }
 
 /// The two-class mixture by an optimizer, from clearances `FIT_START_OFFSET` either side of the
-/// classes' midpoint.
-fn mixture_fit(optimizer: OptimizerKind) -> Value {
+/// classes' midpoint. `latent_coordinates` is the state `JointSimultaneous` carries the random
+/// effects in (issue #282); the default for any other optimizer.
+fn mixture_fit(optimizer: OptimizerKind, latent_coordinates: LatentCoordinates) -> Value {
     let midpoint = 0.5 * (support::CL_SLOW + support::CL_FAST);
     let model = support::two_class_mixture_model(
         midpoint - FIT_START_OFFSET,
         midpoint + FIT_START_OFFSET,
         json!({"kind": "fixed", "values": [0.5, 0.5]}),
     );
-    let result = support::fit(
+    let result = fit_with_optimizer(
+        optimizer,
         &model,
         &support::balanced_truth_population(),
-        optimizer,
-        FIT_ITERATIONS,
-    );
+        &RuntimePolicy::default(),
+        &FitConfig {
+            max_iterations: FIT_ITERATIONS,
+            latent_coordinates,
+            ..FitConfig::default()
+        },
+    )
+    .expect("the fit runs");
     json!({
         "objective": result.objective,
         "converged": result.converged,
@@ -778,8 +785,9 @@ fn main() {
             "fixture": "validation/population_mixture/fixtures/two_class_recovery.model.json, fixed weights, balanced truth population",
             "iterations": FIT_ITERATIONS,
             "start_offset": FIT_START_OFFSET,
-            "joint_simultaneous": mixture_fit(OptimizerKind::JointSimultaneous),
-            "rtr": mixture_fit(OptimizerKind::Rtr),
+            "joint_simultaneous": mixture_fit(OptimizerKind::JointSimultaneous, LatentCoordinates::Centered),
+            "joint_simultaneous_non_centered": mixture_fit(OptimizerKind::JointSimultaneous, LatentCoordinates::NonCentered),
+            "rtr": mixture_fit(OptimizerKind::Rtr, LatentCoordinates::Centered),
         },
         "resolution_fit": resolution_fit(),
         "loose_prior": {

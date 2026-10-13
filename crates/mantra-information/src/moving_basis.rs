@@ -313,6 +313,12 @@ impl MovingBasis {
         &self.factor
     }
 
+    /// Whether a chart coordinate writes more than one cell of `B`: a `same` replica. Without one
+    /// `ln|Omega|` is twice the sum of the logged diagonals, linear in the chart.
+    pub fn has_replicas(&self) -> bool {
+        self.cells.iter().any(|cells| cells.len() > 1)
+    }
+
     /// The mode in this basis from its whitened coordinates `z = L^-1 eta` in the plan's factor:
     /// `z` itself where `B` is that factor, and otherwise the least-norm `w` with `B w = eta`,
     /// `B^T Omega^-1 eta = B^T L^-T z` (the mode is of that form: `w = -B^T df/d(eta)`).

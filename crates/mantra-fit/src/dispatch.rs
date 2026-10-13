@@ -103,9 +103,7 @@ pub fn fit_with_optimizer(
     let lanes = mantra_engine::lane_passes::requested(policy)?;
     validate_eta_predictor_policy(optimizer, policy)?;
     validate_rtr_curvature_policy(optimizer, initial, policy)?;
-    config
-        .stopping
-        .validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
+    config.validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
     config.conditional_hessian_flag_below()?;
     crate::marginal_approximation::validate_marginal_approximation(
         optimizer, initial, policy, config,

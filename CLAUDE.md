@@ -51,7 +51,18 @@ occasion-aware treatments, group, group-occasion, group-chain;
 `latent_elimination.rs` for the occasion and group ones), the AGQ grid and its
 closure, the conditional-Hessian audit, and the joint-simultaneous optimizer, whose joint blocks
 are assembled and whose step is solved there under either control (its Levenberg-Marquardt
-damping is `lambda L^T L`, which is `lambda I` on eta). It is a change of basis, not of meaning: a search stops on, and reports, the
+damping is `lambda L^T L`, which is `lambda I` on eta). That is the joint step's default,
+*centered* state, `eta` itself; issue #282 added the *non-centered* one, `w` with `eta = B(c) w`,
+as an analysis request on `FitConfig` (`latent_coordinates`, `--latent-coordinates non-centered`;
+every other optimizer refuses a non-default value by name, and the result's `optimizer` names it).
+Carried as `w` the effects move with Omega and no block grows as a pivot collapses: it converges
+at a singular-Omega optimum where the centered trust region stalls, and takes two to three times
+the iterations where Omega is well inside the cone, which is why it is not the default. Either
+state stops on the merit's gradient over `(theta, w)`, computed under the centered state by the
+chain rule through `eta = B(c) w`: the gradient with respect to `eta` at fixed `eta` is that one
+over a pivot, and a fit to a collapsing variance never met a test in those units. The
+per-subject safeguard's cap and ceiling stay lengths in eta.
+`validation/joint_simultaneous_step/README.md` section 3c is the evidence. Whitening is a change of basis, not of meaning: a search stops on, and reports, the
 gradient with respect to the latent vector itself, so `eta_tolerance` means what it meant. A
 search's own coordinates are the whitened ones rescaled, `x = L C u` with `C_jj = min(1, 1/|L e_j|)`
 (`PriorWhitening::for_search`): identical where every prior standard deviation is at most one, and
@@ -74,7 +85,7 @@ coordinate of that term's joint derivative (`MovingBasis::compose`, the chain ru
 prior's second derivative in the strict-lower coordinate of a collapsing row is `z_j^2/pivot^2`
 and the implicit correction cancels all but an order-one remainder: the Hessian was lost from a
 pivot of `1e-8`. The closures that still hold the factor (AGQ, occasion, group, the
-conditional-objective closure, the joint-simultaneous blocks) have right gradients to a pivot of
+conditional-objective closure, the joint-simultaneous blocks under the centered state) have right gradients to a pivot of
 `1e-12` and second-order blocks to between `1e-5` and `1e-7`; `validation/omega_conditioning` is
 the table. A closure takes a mode in the coordinates its search left it in
 (`SubjectEvaluation::eta_whitened`), never as `L^-1 eta`, which returns a coordinate of order the

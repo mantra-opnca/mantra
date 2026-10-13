@@ -5,9 +5,10 @@
 //! there, and the accepted `eta` is carried into the next step as it is. The merit function is the
 //! experimental variable ([`SimultaneousMerit`]).
 //!
-//! **Not part of the production optimizer surface**: unreachable from
-//! [`crate::fit_with_optimizer`]/`OptimizerKind`, the CLI, or `RuntimePolicy`, the same status as
-//! [`crate::intrinsic_hessian::fit_rtr_intrinsic_experimental`]. `theta` is the eta-only chart
+//! **Opt-in, never the default**: `OptimizerKind::JointSimultaneous` (`--optimizer
+//! joint-simultaneous`) runs [`fit_joint_simultaneous_experimental`] with one fixed set of
+//! choices (`dispatch.rs`); the other merits, curvature models and controls are reachable from
+//! that function only. `theta` is the eta-only chart
 //! `[fixed_log; residual_log; omega_log_cholesky]`; occasion-level blocks are rejected.
 //!
 //! **Why this is different from every existing optimizer.** `fit_rtr` (and every other
@@ -44,28 +45,59 @@
 //! metric of that same arrow matrix (one `q x q` solve per subject), with `fit_rtr`'s radius
 //! rule. Every per-subject factorization is `q x q`; the `N q` latent block is never assembled.
 //!
-//! **The basis of the step (issue #280).** The carried state is `eta` itself, and so is everything
-//! reported about it. The step's linear system is assembled and solved with each subject's random
-//! effects in the basis `eta_i = L z_i` where the eta prior `Omega = L L^T` is the identity at the
-//! current `theta` ([`EtaBasis`]; each mixture class in its own). There the prior's blocks are the
-//! identity and `z`, and the Omega rows of the gradient and of the curvature are chained through
-//! `L^-1 (dOmega) L^-T` instead of `Omega^-1 (dOmega) Omega^-1`
-//! (`mantra_information::subject_whitened_joint_blocks_at`), so nothing in the system grows as
-//! the inverse of Omega's smallest eigenvalue or is a difference of terms that do. It is the same
-//! Newton step: `L` is held where it is while the step is solved, and `dz` comes back as
-//! `d(eta) = L dz`. Whatever is a length stays a length in `eta`: Levenberg-Marquardt's damping
-//! is `lambda L^T L` on a subject's block, which is `lambda I` on its `eta`; the convergence
-//! test, the per-subject safeguard and the reported norms measure the gradient with respect to
-//! `eta` and the step in `eta`, as before. What the basis changes is the floor a trust-region
-//! metric block falls back to where it is not positive definite, which was the size of
-//! `Omega^-1`'s off-diagonal entries. Along a loose prior direction the coordinates are the
-//! search's own (`PriorWhitening::for_search`): the eta scale itself where a prior standard
-//! deviation is above one, since whitening alone inflates the curvature there.
+//! **The coordinates of the state and of the step (issues #280 and #282).** A subject's random
+//! effects can be carried in either of the two classical parameterizations of a hierarchical
+//! model, and which is a declared request, [`LatentCoordinates`] on the fit configuration.
+//!
+//! *Centered* (the default, and the path every earlier release took): the state is `eta` itself.
+//! The step's linear system is assembled and solved with each subject's random effects in the
+//! basis `eta_i = L z_i` where the eta prior `Omega = L L^T` is the identity at the current
+//! `theta`, `L` held where it is while the step is solved, and `dz` comes back as
+//! `d(eta) = L dz` (`mantra_information::subject_whitened_joint_blocks_at`). Nothing in the
+//! system is formed through `Omega^-1`. It is the better-conditioned Newton problem where each
+//! subject's data inform its random effects. But with `eta` the other variable the objective's
+//! partial derivatives in the Omega coordinates are of order the inverse of a collapsing pivot,
+//! and its second ones of order the inverse square; they cancel only when the random effects are
+//! eliminated, which this method does not do. At an optimum on the boundary of the
+//! positive-definite cone the trust region's block-Jacobi metric, which does not see the cross
+//! blocks, stalls.
+//!
+//! *Non-centered*: the state is `w_i` with `eta_i = B(c) w_i`, where `c` are Omega's
+//! log-Cholesky coordinates and `B(c) B(c)^T = Omega(c)` at every `c`: the basis that moves with
+//! Omega's chart (`mantra-information`'s `moving_basis`). In `(theta, w)` the joint objective is
+//! `f(theta, B(c) w) + 0.5 w'w` for the observation term `f` and the Laplace term is
+//! `0.5 ln|I + B^T A B|`: the prior has no parameter, Omega enters through the point the
+//! observation term is evaluated at, and every block is of the order of entries of `B`, entries
+//! of `w` and the observation term's derivatives, at any pivot
+//! (`subject_moving_joint_blocks_at`, `subject_moving_half_logdet_and_gradient_at`,
+//! `subject_moving_half_logdet_jet_at`). It follows a fit to a singular covariance, and is the
+//! worse-conditioned problem where the data are informative: about three times the iterations
+//! there (`validation/joint_simultaneous_step/README.md`, §3c).
+//!
+//! [`LatentBasis`] holds what differs between the two, each mixture class in its own basis:
+//! what a unit of the step's coordinates is in the state and in `eta`.
+//!
+//! **What the fit stops on.** In either parameterization, the gradient of the merit over
+//! `(theta, w)`: the theta gradient at fixed `w` and each subject's gradient with respect to its
+//! `w`, its random-effect vector in prior standard deviations. Under the centered state it is
+//! computed from the same blocks by the chain rule through `eta = B(c) w`. It is bounded at a
+//! singular Omega, where the gradient with respect to `eta` at fixed `eta` is not while a pivot
+//! is a variable of the step: a step that moves a pivot leaves the carried `eta` off a valley of
+//! curvature `1/pivot^2`, and a fit that had in every other respect arrived never met a test in
+//! those units. The outer `gradient_tolerance` therefore reads the latent part in prior standard
+//! deviations; a mode search's `eta_tolerance` is a different quantity and is as it was. Two
+//! things stay lengths in `eta`, which is what they were calibrated in: Levenberg-Marquardt's
+//! damping, `lambda I` on a subject's `eta` in whatever coordinates its block is held, and the
+//! per-subject safeguard's step cap and gradient ceiling. Along a loose prior direction the step
+//! is solved in rescaled coordinates (`PriorWhitening::for_search`'s rule: the eta scale itself
+//! where a prior standard deviation is above one, since whitening alone inflates the curvature
+//! there).
 
 #![allow(clippy::type_complexity, clippy::needless_range_loop)]
 
-use crate::OptimizerKind;
+use crate::{LatentCoordinates, OptimizerKind};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::prior_whitened_curvature::PriorBlock;
@@ -74,7 +106,9 @@ use mantra_engine::{bind_mixture_class, evaluate_population, solve_cholesky};
 use mantra_information::{
     mask_theta_rows, mask_theta_square, mask_theta_vector, mixture_class_omega_override_segment,
     subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at,
-    subject_whitened_joint_blocks_at, OmegaPrecomputedDerivatives, SubjectJointBlocks,
+    subject_moving_half_logdet_and_gradient_at, subject_moving_half_logdet_jet_at,
+    subject_moving_joint_blocks_at, subject_whitened_joint_blocks_at, MovingBasis,
+    OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{
@@ -151,8 +185,9 @@ impl LogDetCurvature {
     }
 }
 
-/// One subject's SR1 secant model of its log-determinant Hessian over `[theta; eta_i]`
-/// (`(theta_dim + q)²`), and the update rule. Standard SR1 (Nocedal & Wright §6.2): with
+/// One subject's SR1 secant model of its log-determinant Hessian over `[theta; state_i]`, the
+/// coordinates the subject's random effects are carried in (`eta_i` or `w_i`, which do not change
+/// meaning between two trial points), and the update rule. Standard SR1 (Nocedal & Wright §6.2): with
 /// `r = y − B s`, `B += r rᵀ / (rᵀ s)` unless `|rᵀ s| < 1e-8 ‖r‖ ‖s‖`, in which case the update
 /// is skipped. Indefinite by construction where the true term is — which is why the joint step
 /// damps or trust-regions the model rather than assuming it positive definite.
@@ -168,32 +203,26 @@ impl SecantLogDetModel {
         }
     }
 
-    /// Returns `true` when the update was applied. `s` and `y` are over `[theta; eta_i]`, the
+    /// Returns `true` when the update was applied. `s` and `y` are over `[theta; state_i]`, the
     /// coordinates the model is held in. The skip test compares `r . s` with the lengths of `r`
     /// and `s`, which depend on the coordinates where `r . s` does not: they are measured with
-    /// the eta slots in the basis where the prior is the identity (`whitened_step` is `s` there,
-    /// `[d theta; dz]`, and `basis` maps `r`'s eta slots), so that a tight prior direction does
-    /// not inflate `|r| |s|` and have a good pair skipped.
-    fn update(
-        &mut self,
-        s: &[f64],
-        y: &[f64],
-        whitened_step: &[f64],
-        basis: &PriorWhitening,
-    ) -> bool {
+    /// the latent slots in the step's coordinates, where the prior is the identity
+    /// (`scaled_step` is `s` there, `[d theta; du]`, and `basis` maps `r`'s latent slots), so
+    /// that a tight prior direction does not inflate `|r| |s|` and have a good pair skipped.
+    fn update(&mut self, s: &[f64], y: &[f64], scaled_step: &[f64], basis: &ClassBasis) -> bool {
         let d = s.len();
-        let theta_dim = d - basis.dimension();
+        let theta_dim = d - basis.state_dimension();
         let r: Vec<f64> = (0..d)
             .map(|i| y[i] - (0..d).map(|j| self.matrix[i][j] * s[j]).sum::<f64>())
             .collect();
         let r_dot_s: f64 = r.iter().zip(s).map(|(a, b)| a * b).sum();
         let r_norm = r[..theta_dim]
             .iter()
-            .chain(&basis.covector(&r[theta_dim..]))
+            .chain(&basis.to_step_covector(&r[theta_dim..]))
             .map(|v| v * v)
             .sum::<f64>()
             .sqrt();
-        let s_norm = whitened_step.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let s_norm = scaled_step.iter().map(|v| v * v).sum::<f64>().sqrt();
         if r_dot_s.abs() < 1e-8 * r_norm * s_norm || r_dot_s == 0.0 {
             return false;
         }
@@ -205,10 +234,10 @@ impl SecantLogDetModel {
         true
     }
 
-    /// Adds this model's `theta`-`theta`, `theta`-`eta`, and `eta`-`eta` blocks to `blocks`,
-    /// whose eta slots are in `basis`: the model is held over `[theta; eta_i]`, the coordinates
-    /// that do not move with `theta`, and its eta slots are contracted with `L` here.
-    fn add_to(&self, blocks: &mut ModelBlocks, theta_dim: usize, basis: &PriorWhitening) {
+    /// Adds this model's `theta`-`theta`, `theta`-latent and latent-latent blocks to `blocks`,
+    /// whose latent slots are in the step's coordinates: the model is held over
+    /// `[theta; state_i]`, and its latent slots are contracted with `d(state)/d(u)` here.
+    fn add_to(&self, blocks: &mut ModelBlocks, theta_dim: usize, basis: &ClassBasis) {
         let d = self.matrix.len();
         let q = d - theta_dim;
         for c in 0..theta_dim {
@@ -216,7 +245,7 @@ impl SecantLogDetModel {
                 blocks.theta_hessian[c][e] += self.matrix[c][e];
             }
             for (k, value) in basis
-                .covector(&self.matrix[c][theta_dim..])
+                .to_step_covector(&self.matrix[c][theta_dim..])
                 .into_iter()
                 .enumerate()
             {
@@ -229,7 +258,7 @@ impl SecantLogDetModel {
         for (row, add) in blocks
             .eta_hessian
             .iter_mut()
-            .zip(basis.curvature(&eta_block))
+            .zip(basis.to_step_curvature(&eta_block))
         {
             for (value, a) in row.iter_mut().zip(add) {
                 *value += a;
@@ -382,12 +411,17 @@ pub struct JointSimultaneousResult {
     /// `optimizer`/`metric` for that.
     pub fit: FitResult,
     pub converged: bool,
+    /// Each entry's `gradient_norm` is the one the fit stops on (issue #282): the merit's
+    /// gradient over `(theta, w)`, `eta = B(theta) w`, in either [`LatentCoordinates`].
     pub iterations: Vec<FitIteration>,
     /// Per recorded iteration: the Levenberg–Marquardt damping under
     /// `JointStepControl::LevenbergMarquardt`, the trust-region radius (also in the trace's
     /// `trust_region_radius`) under `TrustRegion`.
     pub dampings: Vec<f64>,
-    /// `max_i |d(merit)/d(eta_i)|` at each recorded iteration: the carried eta's own residual.
+    /// `max_i |d(merit)/d(eta_i)|` at each recorded iteration: the carried eta's own residual,
+    /// in the random effects' units. It is what [`PerSubjectSafeguard`]'s ceiling reads and not
+    /// what the fit stops on: at a collapsing Omega pivot it is the `(theta, w)` gradient over
+    /// that pivot, and stays of order one at a point the fit has converged to.
     pub eta_gradient_norms: Vec<f64>,
     /// `max_i |eta_i − eta_hat_i(theta)|` at the final point, the re-converged modes as reference.
     pub final_eta_distance_to_modes: f64,
@@ -414,18 +448,18 @@ impl ModelBlocks {
         }
     }
 
-    /// Adds the exact log-determinant curvature, whose eta slots are with respect to `eta`, to
-    /// blocks whose eta slots are in `basis`.
-    fn add_logdet_jet(
-        &mut self,
-        jet: &mantra_information::SubjectLogDetJet,
-        basis: &PriorWhitening,
-    ) {
-        let cross: Vec<Vec<f64>> = jet.cross.iter().map(|row| basis.covector(row)).collect();
+    /// Adds the exact log-determinant curvature, whose latent slots are with respect to the
+    /// state (`eta` or `w`), to blocks whose latent slots are in the step's coordinates.
+    fn add_logdet_jet(&mut self, jet: &mantra_information::SubjectLogDetJet, basis: &ClassBasis) {
+        let cross: Vec<Vec<f64>> = jet
+            .cross
+            .iter()
+            .map(|row| basis.to_step_covector(row))
+            .collect();
         self.add(
             &jet.theta_hessian,
             &cross,
-            &basis.curvature(&jet.eta_hessian),
+            &basis.to_step_curvature(&jet.eta_hessian),
         );
     }
 
@@ -481,14 +515,15 @@ struct MixtureClassState {
 }
 
 /// A trial point's evaluation: the merit, its exact joint gradient, and the model's curvature.
-/// Every random-effect slot of `eta_gradients` and `model` is in `basis`, the one where the eta
-/// prior at this point's `theta` is the identity.
+/// Every latent slot of `eta_gradients` and `model` is in the coordinates the step is solved in
+/// (`basis`).
 struct Evaluation {
     merit: f64,
+    /// `d(merit)/d(theta)` at a fixed state (at fixed `eta` under the centered state).
     theta_gradient: Vec<f64>,
-    /// Per subject, `d(merit)/d(z_i)` for `eta_i = L z_i` (differs from `J`'s gradient under the
-    /// Laplace merit). For a `population_mixture` plan, `eta_i` is the concatenation of every
-    /// class's own `eta_ik`, so this is `K*q`-dimensional per subject rather than `q`.
+    /// Per subject, `d(merit)/d(u_i)` in the step's coordinates (differs from `J`'s gradient
+    /// under the Laplace merit). For a `population_mixture` plan a subject's latent vector is
+    /// the concatenation of every class's own, class after class.
     eta_gradients: Vec<Vec<f64>>,
     /// Per subject, the quadratic model's curvature blocks (`J`'s, plus the exact log-determinant
     /// blocks under `LogDetCurvature::Exact`; the secant model is added by the caller). For a
@@ -496,24 +531,29 @@ struct Evaluation {
     /// classes (`combine_mixture_classes`) — `mixture_classes` below carries what's needed to
     /// redo that combination with secant corrections.
     model: Vec<ModelBlocks>,
-    /// Per subject, the log-determinant term's own gradient over `[theta; eta_i]` (zeros under
-    /// the joint penalized merit) — what the secant model differences, with respect to `eta_i`
-    /// itself: the secant model lives in the coordinates that do not move with `theta`. For a
-    /// `population_mixture` plan, the concatenation of every class's own `[theta; eta_ik]`-sized
-    /// logdet gradient (each class's own secant model differences its own slice, never the
-    /// marginal/combined one).
+    /// Per subject, the log-determinant term's own gradient over `[theta; state_i]` (zeros under
+    /// the joint penalized merit) — what the secant model differences, in the coordinates the
+    /// state is carried in, which do not change meaning between two trial points. For a
+    /// `population_mixture` plan, the concatenation of every class's own (each class's own
+    /// secant model differences its own slice, never the marginal/combined one).
     logdet_gradients: Vec<Vec<f64>>,
     /// Largest per-subject Cholesky damping the Laplace merit's log-determinant needed.
     logdet_damping: f64,
     /// `Some` only for a `population_mixture` plan: each subject's own per-class state, in
     /// declared class order — `None` for an ordinary single-class plan.
     mixture_classes: Option<Vec<Vec<MixtureClassState>>>,
-    /// The basis the eta slots above are in.
-    basis: EtaBasis,
+    /// The coordinates the latent slots above are in.
+    basis: LatentBasis,
+    /// The norm of the merit's gradient over `(theta, w)`: what the fit stops on, in either
+    /// parameterization ([`ClassBasis::stop_terms`]).
+    stop_gradient_norm: f64,
+    /// The largest subject's gradient with respect to its `eta` itself: what the per-subject
+    /// safeguard's ceiling is in and `eta_gradient_norms` records.
+    eta_gradient_max: f64,
 }
 
-/// The merit's gradient over `[theta; z_1; ..; z_N]`: what a joint step is solved from, with
-/// the model's curvature blocks in the same basis.
+/// The merit's gradient over `[theta; u_1; ..; u_N]`: what a joint step is solved from, with
+/// the model's curvature blocks in the same coordinates.
 #[derive(Clone, Copy)]
 struct JointGradient<'a> {
     theta: &'a [f64],
@@ -528,74 +568,334 @@ impl Evaluation {
         }
     }
 
-    /// Subject `i`'s `d(merit)/d(eta_i)`: its gradient in the eta coordinates themselves.
+    /// Subject `i`'s `d(merit)/d(state_i)`: its gradient in the coordinates its random effects
+    /// are carried in (`eta_i` under the centered state, `w_i` under the non-centered one).
     #[cfg(test)]
-    fn latent_eta_gradient(&self, i: usize) -> Vec<f64> {
-        self.basis.subject.latent_covector(&self.eta_gradients[i])
+    fn state_gradient(&self, i: usize) -> Vec<f64> {
+        self.basis.state_covector(&self.eta_gradients[i])
     }
 }
 
-/// The basis each subject's random effects are held in while a joint step is assembled and
-/// solved (issue #280): `eta_i = L C u_i` with `L` the Cholesky factor of the eta prior's
-/// covariance at the current `theta` and `C` the diagonal that keeps a loose prior direction at
-/// the eta scale (`PriorWhitening::for_search`; the identity, and `u = z`, where every prior
-/// standard deviation is at most one). One block per mixture class for a `population_mixture`
-/// plan, each class's own covariance. See the module documentation.
-#[derive(Clone)]
-struct EtaBasis {
-    /// Over one subject's whole carried `eta_i` (`K q` for `K` mixture classes).
-    subject: PriorWhitening,
-    /// Each class's own block, over its `q`.
-    classes: Vec<PriorWhitening>,
-    /// `(L C)^T (L C)` over a subject's whole `eta_i`: what `lambda I` on `eta` is in this basis.
-    eta_metric: Vec<Vec<f64>>,
+/// `L x = b` for a lower-triangular `L`.
+fn solve_lower(lower: &[Vec<f64>], rhs: &[f64]) -> Vec<f64> {
+    let mut x = vec![0.0; rhs.len()];
+    for i in 0..rhs.len() {
+        let head: f64 = (0..i).map(|k| lower[i][k] * x[k]).sum();
+        x[i] = (rhs[i] - head) / lower[i][i];
+    }
+    x
 }
 
-impl EtaBasis {
-    /// From each class's covariance factor (one for a plan without a mixture).
-    fn new(lowers: Vec<Vec<Vec<f64>>>) -> Result<Self> {
-        let q = lowers.first().map_or(0, Vec::len);
-        if q == 0 {
-            let empty = PriorWhitening::new(Vec::new(), 0)?;
-            return Ok(Self {
-                classes: vec![empty.clone(); lowers.len().max(1)],
-                subject: empty,
-                eta_metric: Vec::new(),
-            });
-        }
-        let dimension = q * lowers.len();
-        let subject = PriorWhitening::new(
-            lowers
-                .iter()
-                .enumerate()
-                .map(|(class, lower)| PriorBlock {
-                    offset: class * q,
-                    covariance_lower: lower.clone(),
-                })
-                .collect(),
-            dimension,
-        )?
-        .for_search();
-        let identity: Vec<Vec<f64>> = (0..dimension)
-            .map(|i| {
-                (0..dimension)
-                    .map(|j| f64::from(u8::from(i == j)))
-                    .collect()
-            })
-            .collect();
+fn times(matrix: &[Vec<f64>], vector: &[f64]) -> Vec<f64> {
+    matrix
+        .iter()
+        .map(|row| row.iter().zip(vector).map(|(a, b)| a * b).sum())
+        .collect()
+}
+
+fn transpose_times(matrix: &[Vec<f64>], vector: &[f64]) -> Vec<f64> {
+    let columns = matrix.first().map_or(0, Vec::len);
+    (0..columns)
+        .map(|j| matrix.iter().zip(vector).map(|(row, v)| row[j] * v).sum())
+        .collect()
+}
+
+/// What a unit of one class's step coordinates is in its state.
+#[derive(Clone)]
+enum StepMap {
+    /// The state is `eta`: the step is solved in the search's whitened coordinates,
+    /// `eta = L C u` (`PriorWhitening::for_search`, issue #280).
+    Centered(PriorWhitening),
+    /// The state is `w`, `eta = B w`: the step is solved in `w = C u`, with `C` the diagonal
+    /// `1 / |B e_j|` where that column of `B` is longer than one (a loose prior direction, held
+    /// at the eta scale) and one otherwise.
+    NonCentered { scale: Vec<f64> },
+}
+
+/// One class's coordinates at a point: what the state is ([`LatentCoordinates`]), and what a unit
+/// of the step's coordinates `u` is in the state and in `eta`.
+#[derive(Clone)]
+struct ClassBasis {
+    step: StepMap,
+    /// The plan's square factor `L` of the class's covariance.
+    lower: Vec<Vec<f64>>,
+    /// `B`, with `eta = B w` (`moving`'s; `L` itself for a plan without a `same` replica).
+    factor: Vec<Vec<f64>>,
+    /// The basis that moves with the class's covariance chart: `w` from `z = L^-1 eta`, and
+    /// `d(B(c) w)/d(c)`.
+    moving: Arc<MovingBasis>,
+    /// Whether the class's covariance is the plan's own, whose coordinates are the last of
+    /// `theta`; not so for a mixture class that declares its own (issue #260).
+    shares_chart: bool,
+}
+
+impl ClassBasis {
+    fn of(
+        precomputed: &OmegaPrecomputedDerivatives,
+        coordinates: LatentCoordinates,
+        shares_chart: bool,
+    ) -> Result<Self> {
+        let moving = Arc::clone(precomputed.moving_basis()?);
+        let lower = precomputed.whitening()?.lower.clone();
+        let factor = moving.factor().to_vec();
+        let step = match coordinates {
+            LatentCoordinates::Centered if lower.is_empty() => {
+                StepMap::Centered(PriorWhitening::new(Vec::new(), 0)?)
+            }
+            LatentCoordinates::Centered => {
+                StepMap::Centered(PriorWhitening::single(lower.clone())?.for_search())
+            }
+            LatentCoordinates::NonCentered => StepMap::NonCentered {
+                scale: (0..factor.first().map_or(0, Vec::len))
+                    .map(|j| {
+                        let column = factor.iter().map(|row| row[j] * row[j]).sum::<f64>().sqrt();
+                        if column > 1.0 {
+                            1.0 / column
+                        } else {
+                            1.0
+                        }
+                    })
+                    .collect(),
+            },
+        };
         Ok(Self {
-            eta_metric: subject.curvature(&identity),
-            subject,
-            classes: lowers
-                .into_iter()
-                .map(|lower| Ok(PriorWhitening::single(lower)?.for_search()))
-                .collect::<Result<_>>()?,
+            step,
+            lower,
+            factor,
+            moving,
+            shares_chart,
         })
     }
 
-    /// Class `class`'s joint blocks, as `subject_whitened_joint_blocks_at` returns them (eta
-    /// slots with respect to `z`), in this basis: `u = C^-1 z`, so a gradient slot is times `C`
-    /// and a Hessian slot times `C` on each side.
+    fn centered(&self) -> bool {
+        matches!(self.step, StepMap::Centered(_))
+    }
+
+    /// `C`: what the blocks `mantra-information` returns, in the coordinates where the class's
+    /// prior is the identity, are rescaled by for the step.
+    fn scale(&self) -> &[f64] {
+        match &self.step {
+            StepMap::Centered(whitening) => whitening.scale(),
+            StepMap::NonCentered { scale } => scale,
+        }
+    }
+
+    /// The number of coordinates the class's step is solved in.
+    fn step_dimension(&self) -> usize {
+        self.scale().len()
+    }
+
+    /// The number of coordinates the class's random effects are carried in.
+    fn state_dimension(&self) -> usize {
+        match &self.step {
+            StepMap::Centered(_) => self.lower.len(),
+            StepMap::NonCentered { scale } => scale.len(),
+        }
+    }
+
+    /// The class's random effects from its state: the state itself, or `B w`.
+    fn eta(&self, state: &[f64]) -> Vec<f64> {
+        match &self.step {
+            StepMap::Centered(_) => state.to_vec(),
+            StepMap::NonCentered { .. } => times(&self.factor, state),
+        }
+    }
+
+    /// A step in the step's coordinates as one of the state.
+    fn state_step(&self, step: &[f64]) -> Vec<f64> {
+        match &self.step {
+            StepMap::Centered(whitening) => whitening.latent(step),
+            StepMap::NonCentered { scale } => step.iter().zip(scale).map(|(d, c)| d * c).collect(),
+        }
+    }
+
+    /// A gradient with respect to the state as one with respect to the step's coordinates.
+    fn to_step_covector(&self, covector: &[f64]) -> Vec<f64> {
+        match &self.step {
+            StepMap::Centered(whitening) => whitening.covector(covector),
+            StepMap::NonCentered { scale } => {
+                covector.iter().zip(scale).map(|(g, c)| g * c).collect()
+            }
+        }
+    }
+
+    /// A Hessian block with respect to the state as one with respect to the step's coordinates.
+    fn to_step_curvature(&self, matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        match &self.step {
+            StepMap::Centered(whitening) => whitening.curvature(matrix),
+            StepMap::NonCentered { scale } => matrix
+                .iter()
+                .zip(scale)
+                .map(|(row, c_row)| row.iter().zip(scale).map(|(v, c)| c_row * v * c).collect())
+                .collect(),
+        }
+    }
+
+    /// A gradient in the step's coordinates as one with respect to the state.
+    fn state_covector(&self, gradient: &[f64]) -> Vec<f64> {
+        match &self.step {
+            StepMap::Centered(whitening) => whitening.latent_covector(gradient),
+            StepMap::NonCentered { scale } => {
+                gradient.iter().zip(scale).map(|(g, c)| g / c).collect()
+            }
+        }
+    }
+
+    /// A gradient in the step's coordinates as one with respect to `eta` itself: the state's
+    /// under the centered state, and under the non-centered one `Omega^-1 B g_w`, the solution
+    /// of `B^T x = g_w` in the range of `B`.
+    fn eta_covector(&self, gradient: &[f64]) -> Result<Vec<f64>> {
+        let in_state = self.state_covector(gradient);
+        if self.centered() {
+            Ok(in_state)
+        } else {
+            solve_cholesky(&self.lower, &times(&self.factor, &in_state))
+        }
+    }
+
+    /// What the class adds to the gradient the fit stops on, the merit's over `(theta, w)`: the
+    /// correction of the theta gradient to one at fixed `w` (over `theta`'s first `theta_dim`
+    /// coordinates), and the squared norm of the gradient with respect to `w`.
+    ///
+    /// Under the non-centered state the theta gradient is already at fixed `w` and the latent
+    /// one is with respect to `w`. Under the centered one both come from the chain rule through
+    /// `eta = B(c) w` at the carried `eta`: with `g` the gradient with respect to `eta`, the
+    /// latent gradient is `B^T g` and an Omega coordinate `c_a` gains `g . (dB/dc_a) w`. Those
+    /// two terms of the theta gradient are each of order the inverse of a collapsing pivot and
+    /// cancel to the size of the gradient along the valley, which is what the sum keeps.
+    fn stop_terms(
+        &self,
+        state: &[f64],
+        gradient: &[f64],
+        theta_dim: usize,
+    ) -> Result<(Vec<f64>, f64)> {
+        let mut correction = vec![0.0; theta_dim];
+        let in_state = self.state_covector(gradient);
+        let latent = if self.centered() {
+            if self.shares_chart {
+                let w = self.moving.latent_mode(&solve_lower(&self.lower, state))?;
+                let chart = theta_dim - self.moving.coordinates();
+                let no_sensitivity = vec![vec![0.0; theta_dim]; w.len()];
+                for (row, g) in self
+                    .moving
+                    .eta_sensitivity(&w, &no_sensitivity, chart)
+                    .iter()
+                    .zip(&in_state)
+                {
+                    for (c, moved) in row.iter().enumerate().skip(chart) {
+                        correction[c] += g * moved;
+                    }
+                }
+            }
+            transpose_times(&self.factor, &in_state)
+        } else {
+            in_state
+        };
+        Ok((correction, latent.iter().map(|v| v * v).sum()))
+    }
+}
+
+/// The coordinates each subject's random effects are carried and stepped in (issues #280 and
+/// #282), one block per mixture class (one for a plan without a mixture), each class's own
+/// covariance. See the module documentation. A subject's whole state, and its whole step, is the
+/// concatenation of its classes'.
+#[derive(Clone)]
+struct LatentBasis {
+    classes: Vec<ClassBasis>,
+    /// Under the centered state, the search's whitened coordinates over a subject's whole `eta`.
+    subject: Option<PriorWhitening>,
+    /// `(d eta/du)^T (d eta/du)` over a subject's whole step: what `lambda I` on `eta` is in the
+    /// step's coordinates.
+    eta_metric: Vec<Vec<f64>>,
+}
+
+impl LatentBasis {
+    fn new(classes: Vec<ClassBasis>) -> Result<Self> {
+        let dimension: usize = classes.iter().map(ClassBasis::step_dimension).sum();
+        if classes.iter().all(ClassBasis::centered) {
+            if dimension == 0 {
+                return Ok(Self {
+                    classes,
+                    subject: Some(PriorWhitening::new(Vec::new(), 0)?),
+                    eta_metric: Vec::new(),
+                });
+            }
+            let mut offset = 0;
+            let blocks = classes
+                .iter()
+                .map(|class| {
+                    let block = PriorBlock {
+                        offset,
+                        covariance_lower: class.lower.clone(),
+                    };
+                    offset += class.lower.len();
+                    block
+                })
+                .collect();
+            let subject = PriorWhitening::new(blocks, dimension)?.for_search();
+            let identity: Vec<Vec<f64>> = (0..dimension)
+                .map(|i| {
+                    (0..dimension)
+                        .map(|j| f64::from(u8::from(i == j)))
+                        .collect()
+                })
+                .collect();
+            return Ok(Self {
+                eta_metric: subject.curvature(&identity),
+                subject: Some(subject),
+                classes,
+            });
+        }
+        let mut eta_metric = vec![vec![0.0; dimension]; dimension];
+        let mut offset = 0;
+        for class in &classes {
+            let scale = class.scale();
+            for a in 0..scale.len() {
+                for b in 0..scale.len() {
+                    eta_metric[offset + a][offset + b] = scale[a]
+                        * scale[b]
+                        * class.factor.iter().map(|row| row[a] * row[b]).sum::<f64>();
+                }
+            }
+            offset += scale.len();
+        }
+        Ok(Self {
+            classes,
+            subject: None,
+            eta_metric,
+        })
+    }
+
+    fn ranges(&self, dimension: impl Fn(&ClassBasis) -> usize) -> Vec<std::ops::Range<usize>> {
+        let mut offset = 0;
+        self.classes
+            .iter()
+            .map(|class| {
+                let range = offset..offset + dimension(class);
+                offset = range.end;
+                range
+            })
+            .collect()
+    }
+
+    /// Each class's slice of a subject's whole step.
+    fn step_ranges(&self) -> Vec<std::ops::Range<usize>> {
+        self.ranges(ClassBasis::step_dimension)
+    }
+
+    /// Each class's slice of a subject's whole state.
+    fn state_ranges(&self) -> Vec<std::ops::Range<usize>> {
+        self.ranges(ClassBasis::state_dimension)
+    }
+
+    /// The number of coordinates of one subject's state, over every class.
+    fn state_dimension(&self) -> usize {
+        self.classes.iter().map(ClassBasis::state_dimension).sum()
+    }
+
+    /// Class `class`'s joint blocks as `mantra-information` returns them (latent slots with
+    /// respect to `z` or to `w`, the coordinates where the class's prior is the identity) in the
+    /// step's coordinates: a gradient slot times `C`, a Hessian slot times `C` on each side.
     fn class_blocks(&self, class: usize, mut blocks: SubjectJointBlocks) -> SubjectJointBlocks {
         let scale = self.classes[class].scale();
         for (value, c) in blocks.eta_gradient.iter_mut().zip(scale) {
@@ -614,14 +914,109 @@ impl EtaBasis {
         blocks
     }
 
-    /// A subject's step in the eta coordinates, `L dz`.
-    fn eta_step(&self, step: &[f64]) -> Vec<f64> {
-        self.subject.latent(step)
+    /// A subject's step in its state's coordinates from its step in the step's.
+    fn state_step(&self, step: &[f64]) -> Vec<f64> {
+        match &self.subject {
+            Some(subject) => subject.latent(step),
+            None => self
+                .classes
+                .iter()
+                .zip(self.step_ranges())
+                .flat_map(|(class, range)| class.state_step(&step[range]))
+                .collect(),
+        }
     }
 
-    /// The norm of a subject's gradient with respect to its `eta` itself, `|L^-T g_z|`.
+    /// A subject's step in `eta` from its step in the step's coordinates.
+    fn eta_step(&self, step: &[f64]) -> Vec<f64> {
+        match &self.subject {
+            Some(subject) => subject.latent(step),
+            None => self.eta(&self.state_step(step)),
+        }
+    }
+
+    /// The length in `eta` of a subject's step in the step's coordinates.
+    fn eta_step_norm(&self, step: &[f64]) -> f64 {
+        match &self.subject {
+            Some(subject) => subject.latent_step_norm(step),
+            None => self
+                .eta_step(step)
+                .iter()
+                .map(|v| v * v)
+                .sum::<f64>()
+                .sqrt(),
+        }
+    }
+
+    /// A subject's random effects from its state, class after class.
+    fn eta(&self, state: &[f64]) -> Vec<f64> {
+        self.classes
+            .iter()
+            .zip(self.state_ranges())
+            .flat_map(|(class, range)| class.eta(&state[range]))
+            .collect()
+    }
+
+    /// A subject's gradient with respect to its state from the one in the step's coordinates.
+    #[cfg(test)]
+    fn state_covector(&self, gradient: &[f64]) -> Vec<f64> {
+        self.classes
+            .iter()
+            .zip(self.step_ranges())
+            .flat_map(|(class, range)| class.state_covector(&gradient[range]))
+            .collect()
+    }
+
+    /// A subject's gradient with respect to its state as one in the step's coordinates.
+    #[cfg(test)]
+    fn to_step_covector(&self, covector: &[f64]) -> Vec<f64> {
+        self.classes
+            .iter()
+            .zip(self.state_ranges())
+            .flat_map(|(class, range)| class.to_step_covector(&covector[range]))
+            .collect()
+    }
+
+    /// The norm of a subject's gradient with respect to its `eta` itself. Infinite where a
+    /// class's covariance cannot be solved with, which the safeguard reads as past any ceiling.
     fn eta_gradient_norm(&self, gradient: &[f64]) -> f64 {
-        self.subject.latent_gradient_norm(gradient)
+        if let Some(subject) = &self.subject {
+            return subject.latent_gradient_norm(gradient);
+        }
+        let mut total = 0.0;
+        for (class, range) in self.classes.iter().zip(self.step_ranges()) {
+            match class.eta_covector(&gradient[range]) {
+                Ok(in_eta) => total += in_eta.iter().map(|v| v * v).sum::<f64>(),
+                Err(_) => return f64::INFINITY,
+            }
+        }
+        total.sqrt()
+    }
+
+    /// What a subject adds to the gradient the fit stops on ([`ClassBasis::stop_terms`]), over
+    /// every class.
+    fn stop_terms(
+        &self,
+        state: &[f64],
+        gradient: &[f64],
+        theta_dim: usize,
+    ) -> Result<(Vec<f64>, f64)> {
+        let mut correction = vec![0.0; theta_dim];
+        let mut latent = 0.0;
+        for ((class, state_range), step_range) in self
+            .classes
+            .iter()
+            .zip(self.state_ranges())
+            .zip(self.step_ranges())
+        {
+            let (class_correction, class_latent) =
+                class.stop_terms(&state[state_range], &gradient[step_range], theta_dim)?;
+            for (total, value) in correction.iter_mut().zip(class_correction) {
+                *total += value;
+            }
+            latent += class_latent;
+        }
+        Ok((correction, latent))
     }
 }
 
@@ -634,26 +1029,283 @@ struct SubjectEvaluation {
     logdet_gradient: Vec<f64>,
     logdet_damping: f64,
     mixture_classes: Option<Vec<MixtureClassState>>,
+    /// The subject's [`LatentBasis::stop_terms`] and its gradient norm with respect to `eta`.
+    stop_correction: Vec<f64>,
+    stop_latent: f64,
+    eta_gradient_norm: f64,
 }
 
 fn theta_order_to_coordinates(base: &JointCoordinates, theta: &[f64]) -> JointCoordinates {
     base.with_theta_order_vec(theta)
 }
 
+/// The Laplace term or the prior's normalizing term one class's merit adds to its joint blocks.
+struct ClassMeritTerm {
+    /// What the term adds to the class's joint objective as the blocks carry it.
+    value: f64,
+    /// Its gradient over `theta`.
+    theta_gradient: Vec<f64>,
+    /// Its gradient in the step's coordinates.
+    step_gradient: Vec<f64>,
+    /// The Laplace term's gradient over `[theta; state]`, which the secant model differences
+    /// (zeros under the joint penalized merit).
+    logdet_gradient: Vec<f64>,
+    damping: f64,
+}
+
+/// One class's joint blocks at a subject's carried state, in the step's coordinates, with what
+/// the merit adds to them: the blocks, the model's curvature (`J`'s, plus the exact
+/// log-determinant blocks under `LogDetCurvature::Exact`), and the merit's own term. The class's
+/// merit is `blocks.conditional_nll + term.value`.
+///
+/// Under the centered state the blocks are `subject_whitened_joint_blocks_at`'s (the joint
+/// conditional objective, the prior's normalizing term included) and the Laplace term is
+/// `0.5 ln|A + Omega^-1| - 0.5 q ln 2 pi`. Under the non-centered one they are
+/// `subject_moving_joint_blocks_at`'s (`f + 0.5 w'w`, without that normalizing term) and the
+/// Laplace term is `0.5 ln|I + B^T A B|`, which is the same sum; the joint penalized merit, which
+/// has the normalizing term and no Laplace one, adds `0.5 ln|Omega(c)| + 0.5 q ln 2 pi` there.
+#[allow(clippy::too_many_arguments)]
+fn class_evaluation(
+    model: &ExecutableModelPlan,
+    subject: &mantra_data::SubjectEvents,
+    state: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    basis: &LatentBasis,
+    class: usize,
+    merit: SimultaneousMerit,
+    logdet_curvature: LogDetCurvature,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(SubjectJointBlocks, ModelBlocks, ClassMeritTerm)> {
+    let class_basis = &basis.classes[class];
+    let centered = class_basis.centered();
+    let blocks = basis.class_blocks(
+        class,
+        if centered {
+            subject_whitened_joint_blocks_at(model, subject, state, precomputed, solver)?
+        } else {
+            subject_moving_joint_blocks_at(model, subject, state, precomputed, solver)?
+        },
+    );
+    let mut model_blocks = ModelBlocks::from_joint(&blocks);
+    let theta_dim = blocks.theta_gradient.len();
+    let normalizer = 0.5 * model.eta_dimension() as f64 * (2.0 * std::f64::consts::PI).ln();
+    let term = match merit {
+        SimultaneousMerit::JointPenalized if centered => ClassMeritTerm {
+            value: 0.0,
+            theta_gradient: vec![0.0; theta_dim],
+            step_gradient: vec![0.0; class_basis.step_dimension()],
+            logdet_gradient: vec![0.0; theta_dim + state.len()],
+            damping: 0.0,
+        },
+        SimultaneousMerit::JointPenalized => {
+            // The eta prior's normalizing term, a function of the Omega coordinates alone (the
+            // last of `theta`).
+            let (half_log_determinant, gradient, hessian) =
+                precomputed.half_prior_log_determinant()?;
+            let offset = theta_dim - gradient.len();
+            let mut theta_gradient = vec![0.0; theta_dim];
+            theta_gradient[offset..].copy_from_slice(&gradient);
+            for (a, row) in hessian.iter().enumerate() {
+                for (b, value) in row.iter().enumerate() {
+                    model_blocks.theta_hessian[offset + a][offset + b] += value;
+                }
+            }
+            ClassMeritTerm {
+                value: half_log_determinant + normalizer,
+                theta_gradient,
+                step_gradient: vec![0.0; class_basis.step_dimension()],
+                logdet_gradient: vec![0.0; theta_dim + state.len()],
+                damping: 0.0,
+            }
+        }
+        SimultaneousMerit::LaplaceAtCurrentEta => {
+            let (value, theta_gradient, state_gradient, damping) = match logdet_curvature {
+                LogDetCurvature::Excluded | LogDetCurvature::Secant => {
+                    if centered {
+                        subject_half_logdet_and_gradient_at(
+                            model,
+                            subject,
+                            state,
+                            precomputed,
+                            solver,
+                        )?
+                    } else {
+                        subject_moving_half_logdet_and_gradient_at(
+                            model,
+                            subject,
+                            state,
+                            precomputed,
+                            solver,
+                        )?
+                    }
+                }
+                LogDetCurvature::Exact => {
+                    let jet = if centered {
+                        subject_half_logdet_jet_at(model, subject, state, precomputed, solver)?
+                    } else {
+                        subject_moving_half_logdet_jet_at(
+                            model,
+                            subject,
+                            state,
+                            precomputed,
+                            solver,
+                        )?
+                    };
+                    model_blocks.add_logdet_jet(&jet, class_basis);
+                    (jet.value, jet.theta_gradient, jet.eta_gradient, jet.damping)
+                }
+            };
+            ClassMeritTerm {
+                value: if centered { value - normalizer } else { value },
+                step_gradient: class_basis.to_step_covector(&state_gradient),
+                logdet_gradient: theta_gradient
+                    .iter()
+                    .chain(&state_gradient)
+                    .copied()
+                    .collect(),
+                theta_gradient,
+                damping,
+            }
+        }
+    };
+    Ok((blocks, model_blocks, term))
+}
+
+/// Every class of `model` (one for a plan without a mixture) at its current `theta`: its bound
+/// plan, its Omega derivatives, and the coordinates its random effects are carried in.
+fn latent_basis(
+    model: &ExecutableModelPlan,
+    coordinates: LatentCoordinates,
+) -> Result<(
+    Vec<ExecutableModelPlan>,
+    Vec<OmegaPrecomputedDerivatives>,
+    LatentBasis,
+)> {
+    let (class_models, shares_chart): (Vec<ExecutableModelPlan>, Vec<bool>) =
+        match &model.population_mixture {
+            None => (vec![model.clone()], vec![true]),
+            Some(mixture) => (
+                mixture
+                    .classes
+                    .iter()
+                    .map(|class| bind_mixture_class(model, class))
+                    .collect::<Result<_>>()?,
+                mixture
+                    .classes
+                    .iter()
+                    .map(|class| mixture_class_omega_override_segment(model, class).is_none())
+                    .collect(),
+            ),
+        };
+    let precomputed: Vec<OmegaPrecomputedDerivatives> = class_models
+        .iter()
+        .map(OmegaPrecomputedDerivatives::for_omega)
+        .collect::<Result<_>>()?;
+    let basis = LatentBasis::new(
+        precomputed
+            .iter()
+            .zip(&shares_chart)
+            .map(|(class, shares)| ClassBasis::of(class, coordinates, *shares))
+            .collect::<Result<_>>()?,
+    )?;
+    Ok((class_models, precomputed, basis))
+}
+
+/// Sums the subjects' contributions into an [`Evaluation`]. `model_theta_dim` is the number of
+/// `theta`'s coordinates before a fitted mixture's weights, which the stop test's correction is
+/// over.
+fn assemble_evaluation(
+    per_subject: Vec<Result<SubjectEvaluation>>,
+    basis: LatentBasis,
+    mixture: bool,
+) -> Result<Evaluation> {
+    let n = per_subject.len();
+    let mut merit_value = 0.0;
+    let mut theta_gradient: Option<Vec<f64>> = None;
+    let mut stop_correction: Option<Vec<f64>> = None;
+    let mut stop_latent = 0.0;
+    let mut eta_gradient_max = 0.0_f64;
+    let mut eta_gradients = Vec::with_capacity(n);
+    let mut models = Vec::with_capacity(n);
+    let mut logdet_gradients = Vec::with_capacity(n);
+    let mut logdet_damping = 0.0_f64;
+    let mut mixture_classes = Vec::with_capacity(n);
+    for entry in per_subject {
+        let subject = entry?;
+        merit_value += subject.merit;
+        let total = theta_gradient.get_or_insert_with(|| vec![0.0; subject.theta_gradient.len()]);
+        for (t, a) in total.iter_mut().zip(&subject.theta_gradient) {
+            *t += a;
+        }
+        let correction =
+            stop_correction.get_or_insert_with(|| vec![0.0; subject.stop_correction.len()]);
+        for (t, a) in correction.iter_mut().zip(&subject.stop_correction) {
+            *t += a;
+        }
+        stop_latent += subject.stop_latent;
+        eta_gradient_max = eta_gradient_max.max(subject.eta_gradient_norm);
+        logdet_damping = logdet_damping.max(subject.logdet_damping);
+        eta_gradients.push(subject.eta_gradient);
+        models.push(subject.model);
+        logdet_gradients.push(subject.logdet_gradient);
+        if mixture {
+            mixture_classes.push(subject.mixture_classes.ok_or_else(|| {
+                MantraError::Numerical(
+                    "evaluate_mixture: subject unexpectedly not mixture-typed".into(),
+                )
+            })?);
+        }
+    }
+    let theta_gradient = theta_gradient.unwrap_or_default();
+    // The theta gradient at fixed `w`: the correction is over the model's own coordinates, a
+    // fitted mixture's weights after them are as they are.
+    let mut at_fixed_latent = theta_gradient.clone();
+    for (value, correction) in at_fixed_latent
+        .iter_mut()
+        .zip(stop_correction.unwrap_or_default())
+    {
+        *value += correction;
+    }
+    let stop_gradient_norm =
+        (at_fixed_latent.iter().map(|g| g * g).sum::<f64>() + stop_latent).sqrt();
+    Ok(Evaluation {
+        merit: merit_value,
+        theta_gradient,
+        eta_gradients,
+        model: models,
+        logdet_gradients,
+        logdet_damping,
+        mixture_classes: mixture.then_some(mixture_classes),
+        basis,
+        stop_gradient_norm,
+        eta_gradient_max,
+    })
+}
+
 /// Dispatches to [`evaluate_mixture`] for a `population_mixture` plan (issue #175), or the
-/// ordinary single-class evaluation below otherwise.
+/// ordinary single-class evaluation below otherwise. `states` are the subjects' carried random
+/// effects in `coordinates`.
 fn evaluate(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     merit: SimultaneousMerit,
     logdet_curvature: LogDetCurvature,
-    etas: &[Vec<f64>],
+    coordinates: LatentCoordinates,
+    states: &[Vec<f64>],
 ) -> Result<Evaluation> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        evaluate_in_region(model, population, policy, merit, logdet_curvature, etas)
+        evaluate_in_region(
+            model,
+            population,
+            policy,
+            merit,
+            logdet_curvature,
+            coordinates,
+            states,
+        )
     })?
 }
 
@@ -664,120 +1316,67 @@ fn evaluate_in_region(
     policy: &RuntimePolicy,
     merit: SimultaneousMerit,
     logdet_curvature: LogDetCurvature,
-    etas: &[Vec<f64>],
+    coordinates: LatentCoordinates,
+    states: &[Vec<f64>],
 ) -> Result<Evaluation> {
     if model.population_mixture.is_some() {
-        return evaluate_mixture(model, population, policy, merit, logdet_curvature, etas);
+        return evaluate_mixture(
+            model,
+            population,
+            policy,
+            merit,
+            logdet_curvature,
+            coordinates,
+            states,
+        );
     }
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
-    let basis = EtaBasis::new(vec![precomputed.whitening()?.lower.clone()])?;
-    let class_basis = &basis.classes[0];
-    let q = model.eta_dimension() as f64;
+    let basis = LatentBasis::new(vec![ClassBasis::of(&precomputed, coordinates, true)?])?;
     let per_subject: Vec<Result<SubjectEvaluation>> = mantra_exec::map_indexed(
         mantra_exec::Axis::Subject,
-        population.subjects.len().min(etas.len()),
+        population.subjects.len().min(states.len()),
         |index| {
-            let (subject, eta) = (&population.subjects[index], &etas[index]);
-            let blocks = basis.class_blocks(
+            let state = &states[index];
+            let (blocks, model_blocks, term) = class_evaluation(
+                model,
+                &population.subjects[index],
+                state,
+                &precomputed,
+                &basis,
                 0,
-                subject_whitened_joint_blocks_at(
-                    model,
-                    subject,
-                    eta,
-                    &precomputed,
-                    policy.generic_ode_solver,
-                )?,
-            );
-            let mut model_blocks = ModelBlocks::from_joint(&blocks);
-            let theta_dim = blocks.theta_gradient.len();
-            let (logdet_value, logdet_theta_gradient, logdet_eta_gradient, damping) = match merit {
-                SimultaneousMerit::JointPenalized => {
-                    (0.0, vec![0.0; theta_dim], vec![0.0; eta.len()], 0.0)
-                }
-                SimultaneousMerit::LaplaceAtCurrentEta => match logdet_curvature {
-                    LogDetCurvature::Excluded | LogDetCurvature::Secant => {
-                        subject_half_logdet_and_gradient_at(
-                            model,
-                            subject,
-                            eta,
-                            &precomputed,
-                            policy.generic_ode_solver,
-                        )?
-                    }
-                    LogDetCurvature::Exact => {
-                        let jet = subject_half_logdet_jet_at(
-                            model,
-                            subject,
-                            eta,
-                            &precomputed,
-                            policy.generic_ode_solver,
-                        )?;
-                        model_blocks.add_logdet_jet(&jet, class_basis);
-                        (jet.value, jet.theta_gradient, jet.eta_gradient, jet.damping)
-                    }
-                },
-            };
-            let merit_value = blocks.conditional_nll
-                + match merit {
-                    SimultaneousMerit::JointPenalized => 0.0,
-                    SimultaneousMerit::LaplaceAtCurrentEta => {
-                        logdet_value - 0.5 * q * (2.0 * std::f64::consts::PI).ln()
-                    }
-                };
+                merit,
+                logdet_curvature,
+                policy.generic_ode_solver,
+            )?;
+            let theta_gradient: Vec<f64> = blocks
+                .theta_gradient
+                .iter()
+                .zip(&term.theta_gradient)
+                .map(|(a, b)| a + b)
+                .collect();
+            let eta_gradient: Vec<f64> = blocks
+                .eta_gradient
+                .iter()
+                .zip(&term.step_gradient)
+                .map(|(a, b)| a + b)
+                .collect();
+            let (stop_correction, stop_latent) =
+                basis.stop_terms(state, &eta_gradient, theta_gradient.len())?;
             Ok(SubjectEvaluation {
-                merit: merit_value,
-                theta_gradient: blocks
-                    .theta_gradient
-                    .iter()
-                    .zip(&logdet_theta_gradient)
-                    .map(|(a, b)| a + b)
-                    .collect(),
-                eta_gradient: blocks
-                    .eta_gradient
-                    .iter()
-                    .zip(class_basis.covector(&logdet_eta_gradient))
-                    .map(|(a, b)| a + b)
-                    .collect(),
+                merit: blocks.conditional_nll + term.value,
+                eta_gradient_norm: basis.eta_gradient_norm(&eta_gradient),
+                theta_gradient,
+                eta_gradient,
                 model: model_blocks,
-                logdet_gradient: logdet_theta_gradient
-                    .iter()
-                    .chain(&logdet_eta_gradient)
-                    .copied()
-                    .collect(),
-                logdet_damping: damping,
+                logdet_gradient: term.logdet_gradient,
+                logdet_damping: term.damping,
                 mixture_classes: None,
+                stop_correction,
+                stop_latent,
             })
         },
     );
-    let n = population.subjects.len();
-    let mut merit_value = 0.0;
-    let mut theta_gradient: Option<Vec<f64>> = None;
-    let mut eta_gradients = Vec::with_capacity(n);
-    let mut models = Vec::with_capacity(n);
-    let mut logdet_gradients = Vec::with_capacity(n);
-    let mut logdet_damping = 0.0_f64;
-    for entry in per_subject {
-        let subject = entry?;
-        merit_value += subject.merit;
-        let total = theta_gradient.get_or_insert_with(|| vec![0.0; subject.theta_gradient.len()]);
-        for (t, a) in total.iter_mut().zip(&subject.theta_gradient) {
-            *t += a;
-        }
-        logdet_damping = logdet_damping.max(subject.logdet_damping);
-        eta_gradients.push(subject.eta_gradient);
-        models.push(subject.model);
-        logdet_gradients.push(subject.logdet_gradient);
-    }
-    Ok(Evaluation {
-        merit: merit_value,
-        theta_gradient: theta_gradient.unwrap_or_default(),
-        eta_gradients,
-        model: models,
-        logdet_gradients,
-        logdet_damping,
-        mixture_classes: None,
-        basis,
-    })
+    assemble_evaluation(per_subject, basis, false)
 }
 
 /// Combines each class's own [`MixtureClassState`] into one subject's dense responsibility-
@@ -1053,14 +1652,13 @@ fn combine_mixture_classes_with_weight_block(
     )
 }
 
-/// The `population_mixture` analogue of [`evaluate`] (issue #175): each subject's `eta` is the
-/// concatenation of every class's own `eta_ik` (`K*q`-dimensional rather than `q`), and the merit
-/// is `sum_i -logsumexp_k(ln w_k - f_ik)` in place of the single-class `sum_i f_i`. Each class,
-/// once bound via `bind_mixture_class`, is an ordinary non-mixture plan whose own
-/// `subject_whitened_joint_blocks_at`/`subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`
-/// calls are exactly what the non-mixture path already uses — nothing in those kernels rejects or
-/// even notices `population_mixture` on a class-bound plan. `combine_mixture_classes` does the
-/// only genuinely new part: the responsibility-weighted combination across classes.
+/// The `population_mixture` analogue of [`evaluate`] (issue #175): each subject's state is the
+/// concatenation of every class's own, and the merit is `sum_i -logsumexp_k(ln w_k - f_ik)` in
+/// place of the single-class `sum_i f_i`. Each class, once bound via `bind_mixture_class`, is an
+/// ordinary non-mixture plan whose own joint blocks and merit term ([`class_evaluation`]) are
+/// exactly what the non-mixture path uses, in that class's own coordinates.
+/// `combine_mixture_classes` does the only genuinely new part: the responsibility-weighted
+/// combination across classes.
 ///
 /// `MixtureWeights::Fit` (issue #175) adds its own weight-simplex hub block via
 /// [`combine_mixture_classes_with_weight_block`] — built once per call (`chart` below), not per
@@ -1071,7 +1669,8 @@ fn evaluate_mixture(
     policy: &RuntimePolicy,
     merit: SimultaneousMerit,
     logdet_curvature: LogDetCurvature,
-    etas: &[Vec<f64>],
+    coordinates: LatentCoordinates,
+    states: &[Vec<f64>],
 ) -> Result<Evaluation> {
     let mixture = model.population_mixture.as_ref().ok_or_else(|| {
         MantraError::Numerical("evaluate_mixture called without a population_mixture".into())
@@ -1082,132 +1681,67 @@ fn evaluate_mixture(
     } else {
         None
     };
-    let q = model.eta_dimension();
-    let class_models: Vec<ExecutableModelPlan> = mixture
-        .classes
-        .iter()
-        .map(|class| bind_mixture_class(model, class))
-        .collect::<Result<_>>()?;
-    let precomputed: Vec<OmegaPrecomputedDerivatives> = class_models
-        .iter()
-        .map(OmegaPrecomputedDerivatives::for_omega)
-        .collect::<Result<_>>()?;
-    // Each class's random effects in the basis where its own covariance is the identity.
-    let basis = EtaBasis::new(
-        precomputed
-            .iter()
-            .map(|class| Ok(class.whitening()?.lower.clone()))
-            .collect::<Result<_>>()?,
-    )?;
+    let (class_models, precomputed, basis) = latent_basis(model, coordinates)?;
+    let state_ranges = basis.state_ranges();
 
     let per_subject: Vec<Result<SubjectEvaluation>> = mantra_exec::map_indexed(
         mantra_exec::Axis::Subject,
-        population.subjects.len().min(etas.len()),
+        population.subjects.len().min(states.len()),
         |index| {
-            let (subject, eta) = (&population.subjects[index], &etas[index]);
+            let (subject, state) = (&population.subjects[index], &states[index]);
             let mut classes = Vec::with_capacity(class_models.len());
             let mut theta_dim = 0usize;
             let mut logdet_damping_max = 0.0_f64;
             for (k, (class_model, precomputed)) in class_models.iter().zip(&precomputed).enumerate()
             {
-                let eta_k = &eta[k * q..(k + 1) * q];
-                let class_basis = &basis.classes[k];
-                let mut blocks = basis.class_blocks(
+                let (mut blocks, mut raw_blocks, mut term) = class_evaluation(
+                    class_model,
+                    subject,
+                    &state[state_ranges[k].clone()],
+                    precomputed,
+                    &basis,
                     k,
-                    subject_whitened_joint_blocks_at(
-                        class_model,
-                        subject,
-                        eta_k,
-                        precomputed,
-                        policy.generic_ode_solver,
-                    )?,
-                );
+                    merit,
+                    logdet_curvature,
+                    policy.generic_ode_solver,
+                )?;
+                theta_dim = blocks.theta_gradient.len();
                 // Issue #260: a class with its own covariance override never sees the plan's base
                 // Omega, but `class_model`'s blocks are differentiated with respect to the
-                // override matrix's coordinates. Drop those derivatives, here and in the
-                // log-determinant terms below, so the shared Omega slots carry only the classes
-                // that depend on it.
-                let omega_override =
-                    mixture_class_omega_override_segment(model, &mixture.classes[k]);
-                if let Some(segment) = &omega_override {
-                    mask_theta_vector(&mut blocks.theta_gradient, segment);
-                    mask_theta_square(&mut blocks.theta_hessian, segment);
-                    mask_theta_rows(&mut blocks.cross, segment);
+                // override matrix's coordinates. Drop those derivatives, of the joint blocks and
+                // of the merit's own term, so the shared Omega slots carry only the classes that
+                // depend on it.
+                if let Some(segment) =
+                    mixture_class_omega_override_segment(model, &mixture.classes[k])
+                {
+                    mask_theta_vector(&mut blocks.theta_gradient, &segment);
+                    mask_theta_square(&mut raw_blocks.theta_hessian, &segment);
+                    mask_theta_rows(&mut raw_blocks.cross, &segment);
+                    mask_theta_vector(&mut term.theta_gradient, &segment);
+                    mask_theta_vector(&mut term.logdet_gradient[..theta_dim], &segment);
                 }
-                theta_dim = blocks.theta_gradient.len();
-                let mut raw_blocks = ModelBlocks::from_joint(&blocks);
-                let (logdet_value, logdet_theta_gradient, logdet_eta_gradient, damping) =
-                    match merit {
-                        SimultaneousMerit::JointPenalized => {
-                            (0.0, vec![0.0; theta_dim], vec![0.0; q], 0.0)
-                        }
-                        SimultaneousMerit::LaplaceAtCurrentEta => match logdet_curvature {
-                            LogDetCurvature::Excluded | LogDetCurvature::Secant => {
-                                let mut logdet = subject_half_logdet_and_gradient_at(
-                                    class_model,
-                                    subject,
-                                    eta_k,
-                                    precomputed,
-                                    policy.generic_ode_solver,
-                                )?;
-                                if let Some(segment) = &omega_override {
-                                    mask_theta_vector(&mut logdet.1, segment);
-                                }
-                                logdet
-                            }
-                            LogDetCurvature::Exact => {
-                                let mut jet = subject_half_logdet_jet_at(
-                                    class_model,
-                                    subject,
-                                    eta_k,
-                                    precomputed,
-                                    policy.generic_ode_solver,
-                                )?;
-                                if let Some(segment) = &omega_override {
-                                    mask_theta_vector(&mut jet.theta_gradient, segment);
-                                    mask_theta_square(&mut jet.theta_hessian, segment);
-                                    mask_theta_rows(&mut jet.cross, segment);
-                                }
-                                raw_blocks.add_logdet_jet(&jet, class_basis);
-                                (jet.value, jet.theta_gradient, jet.eta_gradient, jet.damping)
-                            }
-                        },
-                    };
-                logdet_damping_max = logdet_damping_max.max(damping);
-                let f_k = blocks.conditional_nll
-                    + match merit {
-                        SimultaneousMerit::JointPenalized => 0.0,
-                        SimultaneousMerit::LaplaceAtCurrentEta => {
-                            logdet_value - 0.5 * (q as f64) * (2.0 * std::f64::consts::PI).ln()
-                        }
-                    };
-                let theta_gradient: Vec<f64> = blocks
-                    .theta_gradient
-                    .iter()
-                    .zip(&logdet_theta_gradient)
-                    .map(|(a, b)| a + b)
-                    .collect();
-                let eta_gradient: Vec<f64> = blocks
-                    .eta_gradient
-                    .iter()
-                    .zip(class_basis.covector(&logdet_eta_gradient))
-                    .map(|(a, b)| a + b)
-                    .collect();
-                let logdet_gradient: Vec<f64> = logdet_theta_gradient
-                    .into_iter()
-                    .chain(logdet_eta_gradient)
-                    .collect();
+                logdet_damping_max = logdet_damping_max.max(term.damping);
                 classes.push((
-                    f_k,
+                    blocks.conditional_nll + term.value,
                     MixtureClassState {
                         weight: weights[k],
                         // Filled in below once every class's `f_k` is known.
                         responsibility: 0.0,
-                        theta_gradient,
-                        eta_gradient,
+                        theta_gradient: blocks
+                            .theta_gradient
+                            .iter()
+                            .zip(&term.theta_gradient)
+                            .map(|(a, b)| a + b)
+                            .collect(),
+                        eta_gradient: blocks
+                            .eta_gradient
+                            .iter()
+                            .zip(&term.step_gradient)
+                            .map(|(a, b)| a + b)
+                            .collect(),
                         raw_blocks,
                     },
-                    logdet_gradient,
+                    term.logdet_gradient,
                 ));
             }
             // Numerically stable `-logsumexp_k(ln w_k - f_k)` and its softmax responsibilities.
@@ -1222,10 +1756,10 @@ fn evaluate_mixture(
             let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
             let merit_value = -(m + sum_exp.ln());
             let mut theta_gradient = vec![0.0; theta_dim];
-            let mut eta_gradient = Vec::with_capacity(class_models.len() * q);
-            let mut logdet_gradient = Vec::with_capacity(class_models.len() * (theta_dim + q));
+            let mut eta_gradient = Vec::new();
+            let mut logdet_gradient = Vec::new();
             let mut mixture_classes = Vec::with_capacity(class_models.len());
-            for ((f_k, mut class, class_logdet_gradient), a_k) in
+            for ((_, mut class, class_logdet_gradient), a_k) in
                 classes.into_iter().zip(&log_weighted)
             {
                 let responsibility = (a_k - m).exp() / sum_exp;
@@ -1235,59 +1769,28 @@ fn evaluate_mixture(
                 }
                 eta_gradient.extend(class.eta_gradient.iter().map(|g| responsibility * g));
                 logdet_gradient.extend(class_logdet_gradient);
-                let _ = f_k;
                 mixture_classes.push(class);
             }
+            let (stop_correction, stop_latent) =
+                basis.stop_terms(state, &eta_gradient, theta_dim)?;
             let (model_blocks, weight_gradient_tail) =
                 combine_mixture_classes_with_weight_block(&mixture_classes, chart.as_ref());
             theta_gradient.extend(weight_gradient_tail);
             Ok(SubjectEvaluation {
                 merit: merit_value,
+                eta_gradient_norm: basis.eta_gradient_norm(&eta_gradient),
                 theta_gradient,
                 eta_gradient,
                 model: model_blocks,
                 logdet_gradient,
                 logdet_damping: logdet_damping_max,
                 mixture_classes: Some(mixture_classes),
+                stop_correction,
+                stop_latent,
             })
         },
     );
-
-    let n = population.subjects.len();
-    let mut merit_value = 0.0;
-    let mut theta_gradient: Option<Vec<f64>> = None;
-    let mut eta_gradients = Vec::with_capacity(n);
-    let mut models = Vec::with_capacity(n);
-    let mut logdet_gradients = Vec::with_capacity(n);
-    let mut logdet_damping = 0.0_f64;
-    let mut mixture_classes = Vec::with_capacity(n);
-    for entry in per_subject {
-        let subject = entry?;
-        merit_value += subject.merit;
-        let total = theta_gradient.get_or_insert_with(|| vec![0.0; subject.theta_gradient.len()]);
-        for (t, a) in total.iter_mut().zip(&subject.theta_gradient) {
-            *t += a;
-        }
-        logdet_damping = logdet_damping.max(subject.logdet_damping);
-        eta_gradients.push(subject.eta_gradient);
-        models.push(subject.model);
-        logdet_gradients.push(subject.logdet_gradient);
-        mixture_classes.push(subject.mixture_classes.ok_or_else(|| {
-            MantraError::Numerical(
-                "evaluate_mixture: subject unexpectedly not mixture-typed".into(),
-            )
-        })?);
-    }
-    Ok(Evaluation {
-        merit: merit_value,
-        theta_gradient: theta_gradient.unwrap_or_default(),
-        eta_gradients,
-        model: models,
-        logdet_gradients,
-        logdet_damping,
-        mixture_classes: Some(mixture_classes),
-        basis,
-    })
+    assemble_evaluation(per_subject, basis, true)
 }
 
 /// A one-shot post-hoc safety clip on a subject's own eta step, independent of whatever
@@ -1314,10 +1817,10 @@ const PER_SUBJECT_ETA_STEP_CAP: f64 = 100.0;
 /// a slow geometric walk compounding over many accepted steps (both patterns measured directly).
 const ETA_GRADIENT_CEILING: f64 = 200.0;
 
-/// Rescales a subject's own step, held in `basis`, down to `cap` in place, preserving direction,
-/// when its length in the eta coordinates (`|L dz|`) exceeds the cap. A no-op otherwise.
-fn clip_subject_eta_step(step: &mut [f64], cap: f64, basis: &PriorWhitening) {
-    let norm = basis.latent_step_norm(step);
+/// Rescales a subject's own step, in the step's coordinates, down to `cap` in place, preserving
+/// direction, when its length in the eta coordinates exceeds the cap. A no-op otherwise.
+fn clip_subject_eta_step(step: &mut [f64], cap: f64, basis: &LatentBasis) {
+    let norm = basis.eta_step_norm(step);
     if norm > cap {
         let scale = cap / norm;
         for v in step.iter_mut() {
@@ -1326,18 +1829,18 @@ fn clip_subject_eta_step(step: &mut [f64], cap: f64, basis: &PriorWhitening) {
     }
 }
 
-/// The damped joint Newton step through the arrow structure: `(H + lambda I) delta = -g` over
-/// `[theta; eta_1; ..; eta_N]` with `H` the model's arrow matrix ([`ModelBlocks`]), solved with
-/// the random-effect slots in `basis`, where `lambda I` on a subject's eta is `lambda` times
-/// [`EtaBasis::eta_metric`]. Returns `None` when a damped block is not positive definite (the
-/// caller raises `lambda`). Also returns the predicted reduction of the *undamped* quadratic
-/// model. The steps are in `basis` too.
+/// The damped joint Newton step through the arrow structure: `(H + lambda M) delta = -g` over
+/// `[theta; u_1; ..; u_N]` with `H` the model's arrow matrix ([`ModelBlocks`]) in the step's
+/// coordinates and `M` the identity on `theta` and [`LatentBasis::eta_metric`] on a subject's
+/// block, which is `lambda I` on its `eta`. Returns `None` when a damped block is not positive
+/// definite (the caller raises `lambda`). Also returns the predicted reduction of the *undamped*
+/// quadratic model. The steps are in the step's coordinates too.
 fn arrow_step(
     gradient: JointGradient<'_>,
     model: &[ModelBlocks],
     lambda: f64,
     per_subject_safeguard: PerSubjectSafeguard,
-    basis: &EtaBasis,
+    basis: &LatentBasis,
 ) -> Result<Option<(Vec<f64>, Vec<Vec<f64>>, f64)>> {
     let theta_dim = gradient.theta.len();
     let n = model.len();
@@ -1404,7 +1907,7 @@ fn arrow_step(
     }
     if per_subject_safeguard == PerSubjectSafeguard::Enabled {
         for delta_eta in &mut delta_etas {
-            clip_subject_eta_step(delta_eta, PER_SUBJECT_ETA_STEP_CAP, &basis.subject);
+            clip_subject_eta_step(delta_eta, PER_SUBJECT_ETA_STEP_CAP, basis);
         }
     }
     // Predicted reduction of the undamped model: -g·delta - ½ delta·H·delta.
@@ -1617,7 +2120,8 @@ impl BlockJacobiMetric {
 }
 
 /// One trust-region step on the joint space: tCG against the arrow operator in `metric_kind`'s
-/// metric, the random-effect slots of the system and of the returned steps in `basis`. Returns
+/// metric, the latent slots of the system and of the returned steps in the step's coordinates
+/// (`basis` measures a subject's step in `eta` for the safeguard's cap). Returns
 /// `(delta_theta, delta_etas, predicted reduction, hit_boundary, metric step norm, metric
 /// damping)`.
 fn trust_region_step(
@@ -1626,7 +2130,7 @@ fn trust_region_step(
     delta: f64,
     metric_kind: TrustRegionMetric,
     per_subject_safeguard: PerSubjectSafeguard,
-    basis: &EtaBasis,
+    basis: &LatentBasis,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, f64, bool, f64, f64)> {
     let theta_dim = joint_gradient.theta.len();
     let q = joint_gradient.etas.first().map_or(0, |g| g.len());
@@ -1653,7 +2157,7 @@ fn trust_region_step(
     if per_subject_safeguard == PerSubjectSafeguard::Enabled {
         for i in 0..model.len() {
             let range = theta_dim + i * q..theta_dim + (i + 1) * q;
-            clip_subject_eta_step(&mut step[range], PER_SUBJECT_ETA_STEP_CAP, &basis.subject);
+            clip_subject_eta_step(&mut step[range], PER_SUBJECT_ETA_STEP_CAP, basis);
         }
     }
     let h_step = operator.apply(&step)?;
@@ -1674,19 +2178,13 @@ fn trust_region_step(
     ))
 }
 
-/// The norm of the merit's gradient over `[theta; eta_1; ..; eta_N]` and the largest subject's
-/// share of it, each subject's gradient taken with respect to its `eta` itself: what the fit
-/// converges on and reports, whatever basis the step is solved in.
+/// The norm of the merit's gradient over `[theta; w_1; ..; w_N]`, which the fit converges on
+/// and reports in either parameterization (issue #282: the theta gradient at fixed `w` and each
+/// subject's gradient with respect to its `w`, bounded where Omega goes singular), and the
+/// largest subject's gradient with respect to its `eta` itself, which the per-subject safeguard's
+/// ceiling is in and `eta_gradient_norms` records.
 fn joint_gradient_norm(evaluation: &Evaluation) -> (f64, f64) {
-    let theta: f64 = evaluation.theta_gradient.iter().map(|g| g * g).sum();
-    let mut eta_max: f64 = 0.0;
-    let mut eta_total = 0.0;
-    for gradient in &evaluation.eta_gradients {
-        let norm = evaluation.basis.eta_gradient_norm(gradient);
-        eta_total += norm * norm;
-        eta_max = eta_max.max(norm);
-    }
-    ((theta + eta_total).sqrt(), eta_max)
+    (evaluation.stop_gradient_norm, evaluation.eta_gradient_max)
 }
 
 /// Fits an eta-only model by the simultaneous joint step (see the module doc). Supports
@@ -1737,7 +2235,7 @@ pub fn fit_joint_simultaneous_experimental(
         OptimizerKind::JointSimultaneous.spec().entry_point,
         &config.fit,
     )?;
-    config.fit.stopping.validate_for(
+    config.fit.validate_for(
         OptimizerKind::JointSimultaneous.spec().family,
         OptimizerKind::JointSimultaneous.spec().entry_point,
     )?;
@@ -1752,76 +2250,64 @@ pub fn fit_joint_simultaneous_experimental(
         ));
     }
     let fit = &config.fit;
-    let q_per_class = initial.eta_dimension();
-    // Issue #175: `num_classes` is `1` (and `q == q_per_class`) for every non-mixture plan — the
-    // rest of this function's `q`-sized per-subject `eta`/secant/etc. sizing is unchanged from
-    // before this session for that case. For a `population_mixture` plan, each subject's carried
-    // `eta` is the concatenation of every class's own `eta_ik` (`combine_mixture_classes`'s own
-    // doc comment).
-    let num_classes = initial
-        .population_mixture
-        .as_ref()
-        .map_or(1, |mixture| mixture.classes.len());
-    let q = q_per_class * num_classes;
+    let latent_coordinates = fit.latent_coordinates;
     let mut counters = JointSimultaneousCounters::default();
     let mut model = initial.clone();
     let mut coordinates = read_coordinates(&model)?;
     let mut theta = coordinates.to_theta_order_vec();
-    let mut etas: Vec<Vec<f64>> = match config.eta_initialization {
-        EtaInitialization::Zero => vec![vec![0.0; q]; population.subjects.len()],
-        EtaInitialization::ConditionalModes => match &model.population_mixture {
-            None => {
-                let evaluation = evaluate_population(&model, population, policy)?;
-                counters.mode_searches += population.subjects.len();
-                population
-                    .subjects
-                    .iter()
-                    .map(|subject| {
-                        evaluation
-                            .subjects
-                            .iter()
-                            .find(|s| s.subject == subject.subject)
-                            .map(|s| s.eta.clone())
-                            .unwrap_or_else(|| vec![0.0; q])
-                    })
-                    .collect()
+    // The carried state: each subject's random effects in `latent_coordinates`, class after
+    // class. A conditional mode is taken as it is under the centered state, and under the
+    // non-centered one in the coordinates its search left it in where its evaluation carries
+    // them, never as `L^-1 eta` (issue #278).
+    let mut states: Vec<Vec<f64>> = {
+        let (class_models, precomputed, basis) = latent_basis(&model, latent_coordinates)?;
+        match config.eta_initialization {
+            EtaInitialization::Zero => {
+                vec![vec![0.0; basis.state_dimension()]; population.subjects.len()]
             }
-            // Issue #175: seed each class's own slice at *that class's own* conditional mode
-            // (one population evaluation per class, on the class-bound plan via
-            // `bind_mixture_class`) — a single blended mode across classes has no meaning here,
-            // since each class is its own conditional-mode search on its own bound plan.
-            Some(mixture) => {
-                let mut per_class_modes: Vec<std::collections::BTreeMap<SubjectId, Vec<f64>>> =
-                    Vec::with_capacity(mixture.classes.len());
-                for class in &mixture.classes {
-                    let class_model = bind_mixture_class(&model, class)?;
-                    let evaluation = evaluate_population(&class_model, population, policy)?;
+            // Issue #175: each class's own slice starts at *that class's own* conditional mode
+            // (one population evaluation per class, on the class-bound plan) — a single blended
+            // mode across classes has no meaning here, since each class is its own
+            // conditional-mode search on its own bound plan.
+            EtaInitialization::ConditionalModes => {
+                let mut per_class: Vec<BTreeMap<SubjectId, Vec<f64>>> =
+                    Vec::with_capacity(class_models.len());
+                for (class_model, precomputed) in class_models.iter().zip(&precomputed) {
+                    let evaluation = evaluate_population(class_model, population, policy)?;
                     counters.mode_searches += population.subjects.len();
-                    per_class_modes.push(
+                    per_class.push(
                         evaluation
                             .subjects
                             .iter()
-                            .map(|s| (s.subject.clone(), s.eta.clone()))
-                            .collect(),
+                            .map(|s| {
+                                let state = match latent_coordinates {
+                                    LatentCoordinates::Centered => s.eta.clone(),
+                                    LatentCoordinates::NonCentered => precomputed
+                                        .latent_coordinates(&s.eta, s.eta_whitened.as_deref())?,
+                                };
+                                Ok((s.subject.clone(), state))
+                            })
+                            .collect::<Result<_>>()?,
                     );
                 }
                 population
                     .subjects
                     .iter()
                     .map(|subject| {
-                        per_class_modes
+                        per_class
                             .iter()
-                            .flat_map(|modes| {
+                            .zip(&basis.classes)
+                            .flat_map(|(modes, class)| {
                                 modes
                                     .get(&subject.subject)
                                     .cloned()
-                                    .unwrap_or_else(|| vec![0.0; q_per_class])
+                                    .unwrap_or_else(|| vec![0.0; class.state_dimension()])
                             })
                             .collect()
                     })
                     .collect()
             }
-        },
+        }
     };
 
     let mut current = evaluate(
@@ -1830,7 +2316,8 @@ pub fn fit_joint_simultaneous_experimental(
         policy,
         config.merit,
         config.logdet_curvature,
-        &etas,
+        latent_coordinates,
+        &states,
     )?;
     counters.trial_evaluations += 1;
     let (mut grad_norm, mut eta_grad_max) = joint_gradient_norm(&current);
@@ -1845,20 +2332,21 @@ pub fn fit_joint_simultaneous_experimental(
     let weight_len = coordinates.weights().len();
     let theta_dim = theta.len() - weight_len;
     // Issue #175: for a `population_mixture` plan, one `SecantLogDetModel` per subject *per
-    // class* (`theta_dim + q_per_class`-dimensional each), not one per subject over the full
-    // `theta_dim + q` — the secant model approximates the logdet term's own curvature, and that
-    // term is exactly block-diagonal in class (`f_k`'s logdet piece is a function of `(theta,
-    // eta_k)` only, never `eta_l`), so a single joint `(theta_dim+q)`-dimensional secant would
-    // introduce spurious cross-class curvature a generic SR1 update has no reason to keep at
-    // zero. `num_classes == 1` for a non-mixture plan, so this is a strict generalization of the
-    // previous one-model-per-subject shape.
+    // class* (`theta_dim` plus that class's state dimension each), not one per subject over the
+    // whole state — the secant model approximates the logdet term's own curvature, and that term
+    // is exactly block-diagonal in class (`f_k`'s logdet piece is a function of `(theta,
+    // state_k)` only, never another class's), so a single joint secant would introduce spurious
+    // cross-class curvature a generic SR1 update has no reason to keep at zero. One class for a
+    // non-mixture plan, so this is a strict generalization of the one-model-per-subject shape.
+    let (state_ranges, step_ranges) = (current.basis.state_ranges(), current.basis.step_ranges());
     let mut secant: Option<Vec<Vec<SecantLogDetModel>>> =
         match (config.merit, config.logdet_curvature) {
             (SimultaneousMerit::LaplaceAtCurrentEta, LogDetCurvature::Secant) => Some(
                 (0..population.subjects.len())
                     .map(|_| {
-                        (0..num_classes)
-                            .map(|_| SecantLogDetModel::zeros(theta_dim + q_per_class))
+                        state_ranges
+                            .iter()
+                            .map(|range| SecantLogDetModel::zeros(theta_dim + range.len()))
                             .collect()
                     })
                     .collect(),
@@ -1976,6 +2464,10 @@ pub fn fit_joint_simultaneous_experimental(
         // conditional modes, so the blocks are read at the effects it currently holds: the
         // Hessians whose log-determinants its merit carries.
         if let Some(detail) = crate::conditional_hessian_audit::stop_detail(fit, || {
+            let etas: Vec<Vec<f64>> = states
+                .iter()
+                .map(|state| current.basis.eta(state))
+                .collect();
             mantra_engine::prior_whitened_curvature::single_level_block_curvatures_at(
                 &model, population, policy, &etas,
             )
@@ -1998,10 +2490,10 @@ pub fn fit_joint_simultaneous_experimental(
         }
         let curvature = assemble_model(&current, &secant)?;
         let radius_this_iteration = delta;
-        // The step is solved with every subject's random effects in the basis where their
-        // prior is the identity at the current theta (issue #280, [`EtaBasis`]); `whitened_steps`
-        // are the subjects' steps there, `delta_etas` the same steps in eta.
-        let (delta_theta, whitened_steps, predicted, hit_boundary, metric_step_norm) = match config
+        // The step is solved over `[theta; u_1; ..; u_N]`, each subject's random effects in the
+        // step's coordinates ([`LatentBasis`]); `scaled_steps` are the subjects' steps there and
+        // `delta_states` the same steps in the coordinates the state is carried in.
+        let (delta_theta, scaled_steps, predicted, hit_boundary, metric_step_norm) = match config
             .step_control
         {
             JointStepControl::LevenbergMarquardt => {
@@ -2041,7 +2533,13 @@ pub fn fit_joint_simultaneous_experimental(
                 (delta_theta, delta_etas, predicted, hit_boundary, step_norm)
             }
         };
-        let delta_etas: Vec<Vec<f64>> = whitened_steps
+        let delta_states: Vec<Vec<f64>> = scaled_steps
+            .iter()
+            .map(|step| current.basis.state_step(step))
+            .collect();
+        // Reported as a length in `(theta, eta)`, as the trace always has, at the factor the
+        // step was solved with.
+        let delta_etas: Vec<Vec<f64>> = scaled_steps
             .iter()
             .map(|step| current.basis.eta_step(step))
             .collect();
@@ -2051,10 +2549,10 @@ pub fn fit_joint_simultaneous_experimental(
         let mut candidate_theta: Vec<f64> =
             theta.iter().zip(&delta_theta).map(|(t, d)| t + d).collect();
         crate::canonicalize_fixed_coordinates(&model, &mut candidate_theta);
-        let candidate_etas: Vec<Vec<f64>> = etas
+        let candidate_states: Vec<Vec<f64>> = states
             .iter()
-            .zip(&delta_etas)
-            .map(|(eta, delta)| eta.iter().zip(delta).map(|(e, d)| e + d).collect())
+            .zip(&delta_states)
+            .map(|(state, delta)| state.iter().zip(delta).map(|(e, d)| e + d).collect())
             .collect();
         let candidate_coords = theta_order_to_coordinates(&coordinates, &candidate_theta);
         let trial = apply_coordinates(&model, &candidate_coords).and_then(|candidate_model| {
@@ -2068,7 +2566,8 @@ pub fn fit_joint_simultaneous_experimental(
                 policy,
                 config.merit,
                 config.logdet_curvature,
-                &candidate_etas,
+                latent_coordinates,
+                &candidate_states,
             )?;
             Ok((candidate_model, evaluation))
         });
@@ -2083,27 +2582,27 @@ pub fn fit_joint_simultaneous_experimental(
                 // The secant model learns from every finite trial, accepted or not: the exact
                 // log-determinant gradient at the trial point is already paid for.
                 // Issue #175: one secant update per subject *per class* — for a non-mixture plan
-                // `num_classes == 1` and both ranges below span the whole vector, exactly
-                // reproducing the previous single-secant-per-subject update.
+                // there is one class and the ranges below span the whole vectors.
                 if let Some(secant) = secant.as_mut() {
                     for (i, subject_secants) in secant.iter_mut().enumerate() {
+                        let mut logdet_offset = 0;
                         for (k, s) in subject_secants.iter_mut().enumerate() {
-                            let eta_range = k * q_per_class..(k + 1) * q_per_class;
                             let logdet_range =
-                                k * (theta_dim + q_per_class)..(k + 1) * (theta_dim + q_per_class);
-                            // Issue #175: the log-determinant secant model's own `[theta; eta_k]`
-                            // block is MODEL-only — slice off `delta_theta`'s trailing
-                            // `MixtureWeights::Fit` weight coordinates (a no-op when
+                                logdet_offset..logdet_offset + theta_dim + state_ranges[k].len();
+                            logdet_offset = logdet_range.end;
+                            // Issue #175: the log-determinant secant model's own
+                            // `[theta; state_k]` block is MODEL-only — slice off `delta_theta`'s
+                            // trailing `MixtureWeights::Fit` weight coordinates (a no-op when
                             // `weight_len == 0`), since the logdet term never depends on the
                             // mixture weight.
                             let step: Vec<f64> = delta_theta[..theta_dim]
                                 .iter()
-                                .chain(&delta_etas[i][eta_range.clone()])
+                                .chain(&delta_states[i][state_ranges[k].clone()])
                                 .copied()
                                 .collect();
-                            let whitened_step: Vec<f64> = delta_theta[..theta_dim]
+                            let scaled_step: Vec<f64> = delta_theta[..theta_dim]
                                 .iter()
-                                .chain(&whitened_steps[i][eta_range.clone()])
+                                .chain(&scaled_steps[i][step_ranges[k].clone()])
                                 .copied()
                                 .collect();
                             let y: Vec<f64> = candidate.logdet_gradients[i][logdet_range.clone()]
@@ -2111,7 +2610,7 @@ pub fn fit_joint_simultaneous_experimental(
                                 .zip(&current.logdet_gradients[i][logdet_range])
                                 .map(|(a, b)| a - b)
                                 .collect();
-                            if s.update(&step, &y, &whitened_step, &current.basis.classes[k]) {
+                            if s.update(&step, &y, &scaled_step, &current.basis.classes[k]) {
                                 secant_updates += 1;
                             }
                         }
@@ -2165,7 +2664,7 @@ pub fn fit_joint_simultaneous_experimental(
                         model = candidate_model;
                         coordinates = candidate_coords;
                         theta = candidate_theta;
-                        etas = candidate_etas;
+                        states = candidate_states;
                         current = candidate;
                         let norms = joint_gradient_norm(&current);
                         grad_norm = norms.0;
@@ -2271,6 +2770,11 @@ pub fn fit_joint_simultaneous_experimental(
         None,
     )?;
     let marginal_objective = marginal_fit.objective;
+    // The carried random effects themselves, at the final point's factor.
+    let etas: Vec<Vec<f64>> = states
+        .iter()
+        .map(|state| current.basis.eta(state))
+        .collect();
     let mut final_eta_distance_to_modes: f64 = 0.0;
     for (subject, eta) in population.subjects.iter().zip(&etas) {
         if let Some(mode) = marginal_fit
@@ -2335,6 +2839,13 @@ pub fn fit_joint_simultaneous_experimental(
             config.per_subject_safeguard.label()
         ));
     }
+    // Declared only where it is not the default, so a default fit's label is what it was.
+    if !latent_coordinates.is_default() {
+        step_control_label.push_str(&format!(
+            "[latent_coordinates={}]",
+            latent_coordinates.label()
+        ));
+    }
     Ok(JointSimultaneousResult {
         optimizer: format!(
             "joint_simultaneous_experimental[{}]{curvature_label}[{step_control_label}]",
@@ -2394,6 +2905,39 @@ mod tests {
         )
         .unwrap();
         (model, population)
+    }
+
+    /// The basis of one class with a diagonal covariance of the given prior standard deviations.
+    fn class_basis(standard_deviations: &[f64], coordinates: LatentCoordinates) -> ClassBasis {
+        let q = standard_deviations.len();
+        if q == 0 {
+            return ClassBasis {
+                step: StepMap::Centered(PriorWhitening::new(Vec::new(), 0).unwrap()),
+                lower: Vec::new(),
+                factor: Vec::new(),
+                moving: Arc::new(MovingBasis::of_factor(&[])),
+                shares_chart: true,
+            };
+        }
+        let omega: Vec<Vec<f64>> = (0..q)
+            .map(|i| {
+                (0..q)
+                    .map(|j| {
+                        if i == j {
+                            standard_deviations[i] * standard_deviations[i]
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        ClassBasis::of(
+            &OmegaPrecomputedDerivatives::new(&omega).unwrap(),
+            coordinates,
+            true,
+        )
+        .unwrap()
     }
 
     fn config(merit: SimultaneousMerit) -> JointSimultaneousConfig {
@@ -2488,6 +3032,7 @@ mod tests {
             &policy,
             SimultaneousMerit::LaplaceAtCurrentEta,
             LogDetCurvature::Excluded,
+            LatentCoordinates::Centered,
             &initial_etas,
         )
         .unwrap();
@@ -2545,6 +3090,7 @@ mod tests {
             &policy,
             SimultaneousMerit::LaplaceAtCurrentEta,
             LogDetCurvature::Excluded,
+            LatentCoordinates::Centered,
             &fitted_etas,
         )
         .unwrap();
@@ -2686,15 +3232,25 @@ mod tests {
         (model, population)
     }
 
+    /// Run to the gradient tolerance itself: with the default objective tolerance both arms stop
+    /// on the plateau rule (a small accepted step with the gradient under a hundred times the
+    /// tolerance), which says where a fit gave up and not that two fits gave up at the same
+    /// point. The curvature-free arm's linear tail is then run to its end.
     fn run_near_singular(curvature: LogDetCurvature) -> JointSimultaneousResult {
         let (initial, population) = near_singular_fixture();
+        let base = config(SimultaneousMerit::LaplaceAtCurrentEta);
         fit_joint_simultaneous_experimental(
             &initial,
             &population,
             &RuntimePolicy::default(),
             &JointSimultaneousConfig {
+                fit: FitConfig {
+                    max_iterations: 3000,
+                    objective_tolerance: 1e-14,
+                    ..base.fit.clone()
+                },
                 logdet_curvature: curvature,
-                ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+                ..base
             },
         )
         .unwrap()
@@ -2761,7 +3317,7 @@ mod tests {
                 .collect()
         };
         // No random-effect slot: every coordinate is a `theta`.
-        let no_eta = PriorWhitening::new(Vec::new(), 0).unwrap();
+        let no_eta = class_basis(&[], LatentCoordinates::Centered);
         let mut model = SecantLogDetModel::zeros(3);
         let mut x = vec![0.3, -0.7, 1.1];
         for step in [[1.0, 0.0, 0.0], [0.2, 1.0, 0.0], [-0.4, 0.3, 1.0]] {
@@ -2811,7 +3367,7 @@ mod tests {
     #[test]
     fn sr1_update_measures_its_skip_test_where_the_prior_is_the_identity() {
         let sd = 1e-6;
-        let basis = PriorWhitening::single(vec![vec![sd]]).unwrap();
+        let basis = class_basis(&[sd], LatentCoordinates::Centered);
         let step = [1.0, sd];
         let whitened_step = [1.0, 1.0];
         let y = [-1.0, 1.0001 / sd];
@@ -2856,6 +3412,16 @@ mod tests {
     /// there) — the two tests together are the full correctness gate for this session's addition.
     #[test]
     fn evaluate_mixture_matches_finite_differences_of_the_population_merit() {
+        for coordinates in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            evaluate_mixture_matches_finite_differences_of_the_population_merit_in(coordinates);
+        }
+    }
+
+    /// The body of the test above, in one parameterization: the carried vectors are the state
+    /// (`eta` or `w`), perturbed as they are and along the step's coordinates.
+    fn evaluate_mixture_matches_finite_differences_of_the_population_merit_in(
+        latent: LatentCoordinates,
+    ) {
         let model = crate::rtr::tests::mixture_recovery_fixture(
             crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
             crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
@@ -2890,6 +3456,7 @@ mod tests {
                 &policy,
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 LogDetCurvature::Excluded,
+                latent,
                 etas,
             )
             .unwrap()
@@ -2902,6 +3469,7 @@ mod tests {
             &policy,
             SimultaneousMerit::LaplaceAtCurrentEta,
             LogDetCurvature::Excluded,
+            latent,
             &etas,
         )
         .unwrap();
@@ -2928,7 +3496,7 @@ mod tests {
                 plus[i][k] += h;
                 minus[i][k] -= h;
                 let fd = (merit_at(&theta0, &plus) - merit_at(&theta0, &minus)) / (2.0 * h);
-                let analytic = base.latent_eta_gradient(i)[k];
+                let analytic = base.state_gradient(i)[k];
                 assert!(
                     (analytic - fd).abs() < 1e-3 * (1.0 + fd.abs()),
                     "subject {i}, d(eta_{k}): analytic {analytic} vs FD {fd}"
@@ -2944,6 +3512,16 @@ mod tests {
     /// carried the override matrix's derivatives instead. Checked for each log-determinant mode.
     #[test]
     fn evaluate_mixture_with_omega_override_matches_finite_differences_of_the_population_merit() {
+        for coordinates in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            evaluate_mixture_with_omega_override_matches_finite_differences_of_the_population_merit_in(coordinates);
+        }
+    }
+
+    /// The body of the test above, in one parameterization: the carried vectors are the state
+    /// (`eta` or `w`), perturbed as they are and along the step's coordinates.
+    fn evaluate_mixture_with_omega_override_matches_finite_differences_of_the_population_merit_in(
+        latent: LatentCoordinates,
+    ) {
         let model = crate::rtr::tests::mixture_recovery_fixture_with_fast_override(
             crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
             crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
@@ -2981,6 +3559,7 @@ mod tests {
                     &policy,
                     SimultaneousMerit::LaplaceAtCurrentEta,
                     curvature,
+                    latent,
                     &etas,
                 )
                 .unwrap()
@@ -2992,6 +3571,7 @@ mod tests {
                 &policy,
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 curvature,
+                latent,
                 &etas,
             )
             .unwrap();
@@ -3019,6 +3599,16 @@ mod tests {
     /// gradient itself, on the same real PK model and off-mode point.
     #[test]
     fn evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms() {
+        for coordinates in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms_in(coordinates);
+        }
+    }
+
+    /// The body of the test above, in one parameterization: the carried vectors are the state
+    /// (`eta` or `w`), perturbed as they are and along the step's coordinates.
+    fn evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms_in(
+        latent: LatentCoordinates,
+    ) {
         let model = crate::rtr::tests::mixture_recovery_fixture(
             crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
             crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
@@ -3060,13 +3650,14 @@ mod tests {
                 &policy,
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 LogDetCurvature::Exact,
+                latent,
                 &etas_trial,
             )
             .unwrap();
             evaluation
                 .theta_gradient
                 .iter()
-                .chain(&evaluation.latent_eta_gradient(0))
+                .chain(&evaluation.state_gradient(0))
                 .copied()
                 .collect()
         };
@@ -3077,6 +3668,7 @@ mod tests {
             &policy,
             SimultaneousMerit::LaplaceAtCurrentEta,
             LogDetCurvature::Exact,
+            latent,
             &etas,
         )
         .unwrap();
@@ -3092,7 +3684,7 @@ mod tests {
             gradient[..theta_dim]
                 .iter()
                 .copied()
-                .chain(base.basis.subject.covector(&gradient[theta_dim..]))
+                .chain(base.basis.to_step_covector(&gradient[theta_dim..]))
                 .collect()
         };
         let h = 1e-5;
@@ -3107,7 +3699,7 @@ mod tests {
             } else {
                 let mut unit = vec![0.0; eta_dim];
                 unit[c - theta_dim] = h;
-                for (k, moved) in base.basis.eta_step(&unit).into_iter().enumerate() {
+                for (k, moved) in base.basis.state_step(&unit).into_iter().enumerate() {
                     eta_plus[k] += moved;
                     eta_minus[k] -= moved;
                 }
@@ -3155,6 +3747,16 @@ mod tests {
     /// already covered by `residual_effect_binding_fit.rs`'s convergence test.
     #[test]
     fn evaluate_mixture_model_hessian_matches_finite_differences_with_a_residual_effect_binding() {
+        for coordinates in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            evaluate_mixture_model_hessian_matches_finite_differences_with_a_residual_effect_binding_in(coordinates);
+        }
+    }
+
+    /// The body of the test above, in one parameterization: the carried vectors are the state
+    /// (`eta` or `w`), perturbed as they are and along the step's coordinates.
+    fn evaluate_mixture_model_hessian_matches_finite_differences_with_a_residual_effect_binding_in(
+        latent: LatentCoordinates,
+    ) {
         let mut model = crate::rtr::tests::mixture_recovery_fixture(
             crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
             crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
@@ -3200,13 +3802,14 @@ mod tests {
                 &policy,
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 LogDetCurvature::Exact,
+                latent,
                 &etas_trial,
             )
             .unwrap();
             evaluation
                 .theta_gradient
                 .iter()
-                .chain(&evaluation.latent_eta_gradient(0))
+                .chain(&evaluation.state_gradient(0))
                 .copied()
                 .collect()
         };
@@ -3217,6 +3820,7 @@ mod tests {
             &policy,
             SimultaneousMerit::LaplaceAtCurrentEta,
             LogDetCurvature::Exact,
+            latent,
             &etas,
         )
         .unwrap();
@@ -3232,7 +3836,7 @@ mod tests {
             gradient[..theta_dim]
                 .iter()
                 .copied()
-                .chain(base.basis.subject.covector(&gradient[theta_dim..]))
+                .chain(base.basis.to_step_covector(&gradient[theta_dim..]))
                 .collect()
         };
         let h = 1e-5;
@@ -3247,7 +3851,7 @@ mod tests {
             } else {
                 let mut unit = vec![0.0; eta_dim];
                 unit[c - theta_dim] = h;
-                for (k, moved) in base.basis.eta_step(&unit).into_iter().enumerate() {
+                for (k, moved) in base.basis.state_step(&unit).into_iter().enumerate() {
                     eta_plus[k] += moved;
                     eta_minus[k] -= moved;
                 }
@@ -4412,28 +5016,33 @@ mod tests {
 
     #[test]
     fn clip_subject_eta_step_rescales_to_the_cap_and_preserves_direction() {
-        let identity = PriorWhitening::single(vec![vec![1.0, 0.0], vec![0.0, 1.0]]).unwrap();
-        let mut oversized = vec![300.0, 400.0]; // norm 500
-        clip_subject_eta_step(&mut oversized, 100.0, &identity);
-        let norm = oversized.iter().map(|v| v * v).sum::<f64>().sqrt();
-        assert!((norm - 100.0).abs() < 1e-9);
-        assert!((oversized[0] / oversized[1] - 300.0 / 400.0).abs() < 1e-9);
+        for coordinates in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            let identity = LatentBasis::new(vec![class_basis(&[1.0, 1.0], coordinates)]).unwrap();
+            let mut oversized = vec![300.0, 400.0]; // norm 500
+            clip_subject_eta_step(&mut oversized, 100.0, &identity);
+            let norm = oversized.iter().map(|v| v * v).sum::<f64>().sqrt();
+            assert!((norm - 100.0).abs() < 1e-9);
+            assert!((oversized[0] / oversized[1] - 300.0 / 400.0).abs() < 1e-9);
 
-        let mut small = vec![1.0, 2.0];
-        let before = small.clone();
-        clip_subject_eta_step(&mut small, 100.0, &identity);
-        assert_eq!(small, before);
+            let mut small = vec![1.0, 2.0];
+            let before = small.clone();
+            clip_subject_eta_step(&mut small, 100.0, &identity);
+            assert_eq!(small, before);
 
-        // The cap is a length in eta, whatever basis the step is held in: a step of 30 prior
-        // standard deviations of 10 each is 300 long, and one of 300 standard deviations of 0.1
-        // is 30 long.
-        let basis = PriorWhitening::single(vec![vec![10.0, 0.0], vec![0.0, 0.1]]).unwrap();
-        let mut long_in_eta = vec![30.0, 0.0];
-        clip_subject_eta_step(&mut long_in_eta, 100.0, &basis);
-        assert!((basis.latent_step_norm(&long_in_eta) - 100.0).abs() < 1e-9);
-        let mut short_in_eta = vec![0.0, 300.0];
-        clip_subject_eta_step(&mut short_in_eta, 100.0, &basis);
-        assert_eq!(short_in_eta, vec![0.0, 300.0]);
+            // The cap is a length in eta, whatever coordinates the step is held in. A prior
+            // standard deviation of 10 is a loose direction, held at the eta scale: a step of
+            // 300 there is 300 long in eta and is cut to 100. One of 0.1 is a tight direction,
+            // held where the prior is the identity: a step of 300 prior standard deviations is
+            // 30 long in eta and is left alone.
+            let basis = LatentBasis::new(vec![class_basis(&[10.0, 0.1], coordinates)]).unwrap();
+            let mut long_in_eta = vec![300.0, 0.0];
+            clip_subject_eta_step(&mut long_in_eta, 100.0, &basis);
+            assert!((basis.eta_step_norm(&long_in_eta) - 100.0).abs() < 1e-9);
+            assert!((long_in_eta[0] - 100.0).abs() < 1e-9);
+            let mut short_in_eta = vec![0.0, 300.0];
+            clip_subject_eta_step(&mut short_in_eta, 100.0, &basis);
+            assert_eq!(short_in_eta, vec![0.0, 300.0]);
+        }
     }
 
     /// Issue #21 round 5: does [`PerSubjectSafeguard::Enabled`] actually prevent the round 4
@@ -4768,5 +5377,385 @@ mod tests {
                 enabled.merit_value,
             );
         }
+    }
+
+    /// Issue #282: the gradient the fit stops on is the merit's over `(theta, w)`, and it is the
+    /// same number whichever state the fit carries. At one off-mode point, taken as `w` under the
+    /// non-centered state and as `eta = B w` under the centered one, the merit is the same and so
+    /// is the stop gradient's norm, for every merit and curvature setting, with one class and
+    /// with a mixture. Under the centered state that norm comes from the chain rule through
+    /// `eta = B(c) w` ([`ClassBasis::stop_terms`]); leaving out the theta correction, or taking
+    /// the latent part with respect to `eta`, gives the norm over `(theta, eta)`, which the last
+    /// assertion shows is a different number here.
+    #[test]
+    fn the_stop_gradient_is_the_same_whichever_state_the_fit_carries() {
+        let policy = RuntimePolicy::default();
+        let (single, single_population) = fixture();
+        let mixture = crate::rtr::tests::mixture_recovery_fixture(
+            crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
+            crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.4, 0.6],
+            },
+        );
+        let mixture_population = crate::rtr::tests::mixture_truth_population();
+        for (name, model, population) in [
+            ("one class", &single, &single_population),
+            ("mixture", &mixture, &mixture_population),
+        ] {
+            // An off-mode point at which every subject's latent block is still positive
+            // definite: each class's conditional modes, moved by a few hundredths.
+            let (class_models, precomputed, _) =
+                latent_basis(model, LatentCoordinates::NonCentered).unwrap();
+            let mut etas = vec![Vec::new(); population.subjects.len()];
+            let mut latents = vec![Vec::new(); population.subjects.len()];
+            for (class_model, class) in class_models.iter().zip(&precomputed) {
+                let modes = evaluate_population(class_model, population, &policy).unwrap();
+                for (i, subject) in population.subjects.iter().enumerate() {
+                    let mode = modes
+                        .subjects
+                        .iter()
+                        .find(|s| s.subject == subject.subject)
+                        .unwrap();
+                    let eta: Vec<f64> = mode
+                        .eta
+                        .iter()
+                        .enumerate()
+                        .map(|(k, e)| e + if k % 2 == 0 { 0.05 } else { -0.04 })
+                        .collect();
+                    latents[i].extend(class.latent_coordinates(&eta, None).unwrap());
+                    etas[i].extend(eta);
+                }
+            }
+            for (merit, curvature) in [
+                (
+                    SimultaneousMerit::LaplaceAtCurrentEta,
+                    LogDetCurvature::Excluded,
+                ),
+                (
+                    SimultaneousMerit::LaplaceAtCurrentEta,
+                    LogDetCurvature::Exact,
+                ),
+                (SimultaneousMerit::JointPenalized, LogDetCurvature::Excluded),
+            ] {
+                let at = |coordinates, states: &[Vec<f64>]| {
+                    evaluate(
+                        model,
+                        population,
+                        &policy,
+                        merit,
+                        curvature,
+                        coordinates,
+                        states,
+                    )
+                    .unwrap()
+                };
+                let centered = at(LatentCoordinates::Centered, &etas);
+                let moving = at(LatentCoordinates::NonCentered, &latents);
+                assert!(
+                    (centered.merit - moving.merit).abs() <= 1e-10 * moving.merit.abs().max(1.0),
+                    "{name}, {merit:?}: merit {} centered, {} non-centered",
+                    centered.merit,
+                    moving.merit
+                );
+                // Where a subject's latent block is not positive definite its log-determinant is
+                // a damped matrix's, which is not the function either gradient differentiates.
+                assert_eq!(
+                    (centered.logdet_damping, moving.logdet_damping),
+                    (0.0, 0.0),
+                    "{name}, {merit:?}: the point must be one where no block is damped"
+                );
+                assert!(
+                    (centered.stop_gradient_norm - moving.stop_gradient_norm).abs()
+                        <= 1e-8 * moving.stop_gradient_norm,
+                    "{name}, {merit:?}, {curvature:?}: stop gradient {} centered, {} non-centered",
+                    centered.stop_gradient_norm,
+                    moving.stop_gradient_norm
+                );
+                // The same test with respect to `eta` is another number at this point: apart by
+                // five orders more than the agreement asserted above, so that agreement is not
+                // one a norm over `(theta, eta)` would also show.
+                let over_eta = (centered.theta_gradient.iter().map(|g| g * g).sum::<f64>()
+                    + centered
+                        .eta_gradients
+                        .iter()
+                        .map(|g| centered.basis.eta_gradient_norm(g).powi(2))
+                        .sum::<f64>())
+                .sqrt();
+                assert!(
+                    (over_eta - centered.stop_gradient_norm).abs()
+                        > 1e-3 * centered.stop_gradient_norm,
+                    "{name}, {merit:?}: the gradient over (theta, eta), {over_eta}, should differ \
+                     from the one over (theta, w), {}",
+                    centered.stop_gradient_norm
+                );
+            }
+        }
+    }
+
+    /// Issue #282: carried as `w`, the random effects reach the fixed point they reach carried
+    /// as `eta`. Same merit to the stopping rule's resolution, the same estimates, and the same
+    /// random effects reported, under either step control.
+    #[test]
+    fn the_non_centered_state_reaches_the_centered_fixed_point() {
+        let (initial, population) = fixture();
+        let policy = RuntimePolicy::default();
+        for step_control in [
+            JointStepControl::LevenbergMarquardt,
+            JointStepControl::TrustRegion,
+        ] {
+            let run = |latent_coordinates| {
+                let base = config(SimultaneousMerit::LaplaceAtCurrentEta);
+                fit_joint_simultaneous_experimental(
+                    &initial,
+                    &population,
+                    &policy,
+                    &JointSimultaneousConfig {
+                        fit: FitConfig {
+                            max_iterations: 2000,
+                            objective_tolerance: 1e-14,
+                            latent_coordinates,
+                            ..base.fit.clone()
+                        },
+                        logdet_curvature: LogDetCurvature::Secant,
+                        step_control,
+                        ..base
+                    },
+                )
+                .unwrap()
+            };
+            let centered = run(LatentCoordinates::Centered);
+            let non_centered = run(LatentCoordinates::NonCentered);
+            assert!(
+                centered.converged && non_centered.converged,
+                "{step_control:?}"
+            );
+            assert!(
+                (centered.merit_value - non_centered.merit_value).abs() < 1e-6,
+                "{step_control:?}: merit {} centered, {} non-centered",
+                centered.merit_value,
+                non_centered.merit_value
+            );
+            for (a, b) in centered
+                .model
+                .parameters
+                .iter()
+                .zip(&non_centered.model.parameters)
+            {
+                assert!(
+                    (a.value - b.value).abs() <= 1e-3 * a.value.abs(),
+                    "{step_control:?}: {} is {} centered, {} non-centered",
+                    a.id.0,
+                    a.value,
+                    b.value
+                );
+            }
+            for ((subject, a), (_, b)) in centered.etas.iter().zip(&non_centered.etas) {
+                for (x, y) in a.iter().zip(b) {
+                    assert!(
+                        (x - y).abs() < 1e-3,
+                        "{step_control:?}: {} carries {x} centered, {y} non-centered",
+                        subject.0
+                    );
+                }
+            }
+            assert!(non_centered
+                .optimizer
+                .contains("[latent_coordinates=non-centered]"));
+            assert!(!centered.optimizer.contains("latent_coordinates"));
+        }
+    }
+
+    /// A request for the non-centered state is read by the joint step and by nothing else; a
+    /// fitter that carries no random effects as a state refuses it by name.
+    #[test]
+    fn latent_coordinates_are_refused_where_no_state_carries_the_random_effects() {
+        let (initial, population) = fixture();
+        let policy = RuntimePolicy::default();
+        let request = FitConfig {
+            latent_coordinates: LatentCoordinates::NonCentered,
+            ..FitConfig::default()
+        };
+        for optimizer in [
+            OptimizerKind::Rtr,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Fisher,
+        ] {
+            let error =
+                crate::fit_with_optimizer(optimizer, &initial, &population, &policy, &request)
+                    .unwrap_err()
+                    .to_string();
+            assert!(
+                error.contains("latent_coordinates = non-centered has no effect"),
+                "{optimizer:?}: {error}"
+            );
+        }
+        let error = fit_rtr(&initial, &population, &policy, &request)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("latent_coordinates"), "{error}");
+        crate::fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &initial,
+            &population,
+            &policy,
+            &FitConfig {
+                max_iterations: 3,
+                ..request
+            },
+        )
+        .unwrap();
+    }
+
+    fn tier4() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |name: &str| {
+            std::fs::read(
+                root.join("validation/optimizer_scaling/fixtures")
+                    .join(name),
+            )
+            .unwrap()
+        };
+        (
+            load_model_package(&read("tier4_2cmt_mammillary_initial.model.json"))
+                .unwrap()
+                .package
+                .compile()
+                .unwrap(),
+            compile_events(
+                &load_event_document(&read("tier4_2cmt_mammillary.events.json"))
+                    .unwrap()
+                    .document
+                    .records,
+            )
+            .unwrap(),
+        )
+    }
+
+    fn run_tier4(
+        curvature: LogDetCurvature,
+        step_control: JointStepControl,
+        latent_coordinates: LatentCoordinates,
+    ) -> JointSimultaneousResult {
+        let (initial, population) = tier4();
+        let base = config(SimultaneousMerit::LaplaceAtCurrentEta);
+        fit_joint_simultaneous_experimental(
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &JointSimultaneousConfig {
+                fit: FitConfig {
+                    max_iterations: 200,
+                    latent_coordinates,
+                    ..base.fit.clone()
+                },
+                logdet_curvature: curvature,
+                step_control,
+                ..base
+            },
+        )
+        .unwrap()
+    }
+
+    /// Issue #282, on `validation/optimizer_scaling`'s Tier 4, whose optimum has a singular
+    /// Omega. The step with the exact log-determinant curvature under Levenberg-Marquardt, the
+    /// state centered: each step that moves the collapsing pivot leaves the carried `eta` off a
+    /// valley of curvature `1/pivot^2`, so the gradient with respect to `eta` returned to order
+    /// one for as long as the fit ran and it never met a test in those units (200 iterations,
+    /// 119 trials rejected, damping at its ceiling). On the gradient over `(theta, w)` it stops,
+    /// within the plateau rule's resolution of the default optimizer's objective.
+    #[test]
+    #[ignore = "heavy: run with just check-heavy"]
+    fn the_centered_step_stops_at_an_optimum_on_the_boundary_of_the_positive_definite_cone() {
+        let (initial, population) = tier4();
+        let rtr = fit_rtr(
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &FitConfig {
+                max_iterations: 200,
+                ..FitConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(rtr.converged);
+        for curvature in [LogDetCurvature::Exact, LogDetCurvature::Secant] {
+            let fitted = run_tier4(
+                curvature,
+                JointStepControl::LevenbergMarquardt,
+                LatentCoordinates::Centered,
+            );
+            assert!(
+                fitted.converged,
+                "{curvature:?}: {} iterations, last {:?}",
+                fitted.iterations.len(),
+                fitted.iterations.last()
+            );
+            assert!(
+                fitted.iterations.len() < 100,
+                "{curvature:?}: {} iterations",
+                fitted.iterations.len()
+            );
+            let gap = fitted.marginal_objective_at_reconverged_modes - rtr.objective;
+            assert!(
+                (0.0..5e-3).contains(&gap),
+                "{curvature:?}: {gap} nats from the default optimizer"
+            );
+            // The eta-unit gradient is still of the order that kept the old test from passing.
+            assert!(
+                *fitted.eta_gradient_norms.last().unwrap() > 1e-2,
+                "{curvature:?}: the gradient with respect to eta is {}",
+                fitted.eta_gradient_norms.last().unwrap()
+            );
+        }
+    }
+
+    /// Issue #282, same fixture: under the trust region from the conditional modes, the control
+    /// `OptimizerKind::JointSimultaneous` ships, the centered step stalls short of the optimum
+    /// (its block-Jacobi metric does not see the cross blocks that carry the descent direction
+    /// there) and the non-centered one converges, closer to the default optimizer's objective.
+    #[test]
+    #[ignore = "heavy: run with just check-heavy"]
+    fn the_non_centered_trust_region_converges_at_a_singular_omega_where_the_centered_one_stalls() {
+        let (initial, population) = tier4();
+        let rtr = fit_rtr(
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &FitConfig {
+                max_iterations: 200,
+                ..FitConfig::default()
+            },
+        )
+        .unwrap();
+        let run = |coordinates| {
+            run_tier4(
+                LogDetCurvature::Secant,
+                JointStepControl::TrustRegion,
+                coordinates,
+            )
+        };
+        let centered = run(LatentCoordinates::Centered);
+        let non_centered = run(LatentCoordinates::NonCentered);
+        assert!(!centered.converged, "{:?}", centered.iterations.last());
+        assert!(
+            non_centered.converged,
+            "{:?}",
+            non_centered.iterations.last()
+        );
+        let gap = |fitted: &JointSimultaneousResult| {
+            fitted.marginal_objective_at_reconverged_modes - rtr.objective
+        };
+        assert!(
+            (0.0..1e-3).contains(&gap(&non_centered)),
+            "non-centered: {} nats from the default optimizer",
+            gap(&non_centered)
+        );
+        assert!(
+            gap(&centered) > 10.0 * gap(&non_centered),
+            "centered {} against non-centered {}",
+            gap(&centered),
+            gap(&non_centered)
+        );
     }
 }

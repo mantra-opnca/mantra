@@ -175,7 +175,7 @@ fn fit_trust_region_group_occasion_experimental_in_region(
 ) -> Result<GroupOccasionFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
-    config.fit.stopping.validate_for(
+    config.fit.validate_for(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_group_occasion_experimental",
     )?;

@@ -649,6 +649,67 @@ impl OmegaPrecomputedDerivatives {
         })
     }
 
+    /// The coordinates `w` of a random-effect vector in the basis that moves with this chart
+    /// (`eta = B w`), from the vector and, where a search left them, its whitened coordinates
+    /// `z = L^-1 eta` (`SubjectEvaluation::eta_whitened`): a latent vector alone cannot hold a
+    /// coordinate along a collapsed pivot (issue #278).
+    pub fn latent_coordinates(
+        &self,
+        eta: &[f64],
+        eta_whitened: Option<&[f64]>,
+    ) -> Result<Vec<f64>> {
+        let z = crate::whitened_eta::whitened_mode(&self.whitening()?.lower, eta, eta_whitened)?;
+        self.moving_basis()?.latent_mode(&z)
+    }
+
+    /// `0.5 ln|Omega(c)|` with its gradient and Hessian in the chart coordinates `c`: the part of
+    /// the eta prior's normalizing term that depends on Omega, which the joint blocks in the
+    /// moving basis leave out ([`subject_moving_joint_blocks_at`]) and a joint penalized objective
+    /// needs.
+    ///
+    /// Without a `same` replica `ln|Omega|` is twice the sum of the logged diagonals of the
+    /// factor: the gradient is constant and the Hessian zero, at any pivot. With one, the
+    /// replica's block is `N N^T` for rows `N` of the free factor, and the Hessian is
+    /// `0.5 (tr(Omega^-1 d2Omega) - tr(Omega^-1 dOmega Omega^-1 dOmega))` from the chart
+    /// derivatives in the basis where Omega is the identity, which is a difference of terms of
+    /// order the inverse square of a collapsed pivot (issue #280).
+    #[allow(clippy::needless_range_loop)]
+    pub fn half_prior_log_determinant(&self) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+        let whitening = self.whitening()?;
+        let basis = self.moving_basis()?;
+        let q = whitening.lower.len();
+        let m = self.m;
+        let value: f64 = (0..q).map(|i| whitening.lower[i][i].ln()).sum();
+        let gradient: Vec<f64> = basis
+            .log_determinant_gradient()
+            .iter()
+            .map(|g| 0.5 * g)
+            .collect();
+        let mut hessian = vec![vec![0.0; m]; m];
+        if basis.has_replicas() {
+            let whitened = &whitening.derivatives;
+            let first: Vec<Vec<Vec<f64>>> = (0..m)
+                .map(|a| symmetric_from_lower_rows(q, |row| whitened.omega_jacobian[row][a]))
+                .collect();
+            for a in 0..m {
+                for b in 0..=a {
+                    let second =
+                        symmetric_from_lower_rows(q, |row| whitened.omega_second[row][a][b]);
+                    let mut trace = 0.0;
+                    for i in 0..q {
+                        trace += second[i][i];
+                        for j in 0..q {
+                            trace -= first[a][i][j] * first[b][j][i];
+                        }
+                    }
+                    hessian[a][b] = 0.5 * trace;
+                    hessian[b][a] = 0.5 * trace;
+                }
+            }
+        }
+        Ok((value, gradient, hessian))
+    }
+
     /// The eta basis in which this `omega` is the identity, and the chart derivatives there.
     pub fn whitening(&self) -> Result<&OmegaWhitening> {
         self.whitening.as_deref().ok_or_else(|| {
@@ -1458,6 +1519,298 @@ fn half_logdet_jet_without_omega_reads(
         cross,
         eta_hessian: eta_hessian_out,
         damping: first.damping,
+    })
+}
+
+/// [`SubjectJointBlocks`] at a carried latent vector `w`, in the basis `eta = B(c) w` that moves
+/// with Omega's chart (issues #278 and #282): the joint objective is
+/// `J(theta, c, w) = f(theta, B(c) w) + 0.5 w'w` for the observation term `f`, `eta_gradient`,
+/// `cross` and `eta_hessian` are with respect to `w`, and an Omega row is the observation term's
+/// own derivative through `B(c) w`. `theta` is `[fixed_log; residual_log; omega_log_cholesky]`.
+///
+/// [`subject_whitened_joint_blocks_at`] differentiates the same objective with the factor held
+/// where it is and `eta` the other variable. Its partial derivatives in the Omega coordinates are
+/// then of order the inverse of a collapsing pivot and its second ones of order the inverse
+/// square, which only cancel when the random effects are eliminated; a joint step is solved from
+/// the blocks as they are. Here every block is of the order of entries of `B`, entries of `w` and
+/// the observation term's derivatives, at any pivot, and a point with `w` at its stationary value
+/// stays there to first order when a pivot moves.
+///
+/// `conditional_nll` is `f + 0.5 w'w`: without the prior's normalizing term
+/// `0.5 ln|Omega(c)| + 0.5 q ln 2 pi` ([`OmegaPrecomputedDerivatives::half_prior_log_determinant`]),
+/// which the Laplace expression does not have (`0.5 ln|A + Omega^-1| + 0.5 ln|Omega|` is
+/// `0.5 ln|I + B^T A B|`, [`subject_moving_half_logdet_and_gradient_at`]). `joint_hessian` is over
+/// `[fixed; residual; c; w]`.
+pub fn subject_moving_joint_blocks_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    w: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointBlocks> {
+    let basis = precomputed.moving_basis()?;
+    let eta = basis.eta(w);
+    let blocks_of = |plan: &ExecutableModelPlan| -> Result<SubjectJointBlocks> {
+        moving_joint_blocks_from(
+            plan,
+            basis,
+            w,
+            mantra_engine::observation_nll_joint_gradient_hessian(
+                plan,
+                subject,
+                &eta,
+                generic_ode_solver,
+            )?,
+        )
+    };
+    // Issue #97, stage 3: a free `omega` cell read is a fixed coordinate of the plan the
+    // derivative is taken on, folded onto the covariance chart.
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return blocks_of(model);
+    };
+    let inner = blocks_of(&fold.plan)?;
+    Ok(SubjectJointBlocks {
+        conditional_nll: inner.conditional_nll,
+        theta_hessian: fold.fold_hessian(&inner.theta_gradient, &inner.theta_hessian)?,
+        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
+        cross: fold.fold_leading_axis(&inner.cross)?,
+        eta_gradient: inner.eta_gradient,
+        eta_hessian: inner.eta_hessian,
+        joint_hessian: inner.joint_hessian,
+    })
+}
+
+/// The observation term's joint derivative over `[fixed; residual; c; w]` at `eta = B(c) w`, and
+/// the latent block `W = I + d2f/dw2` of the conditional objective there with its inverse.
+struct MovingLogDet {
+    higher: HigherOrderDual,
+    layout: JetLayout,
+    /// `0.5 ln|W|`, from `W`'s damped-if-needed Cholesky factor.
+    value: f64,
+    w_inverse: Vec<Vec<f64>>,
+    damping: f64,
+}
+
+impl MovingLogDet {
+    /// `higher` is the engine's joint derivative of the observation term over `[fixed; residual;
+    /// eta]` at `eta = B w`, of the order and grading `policy` names.
+    #[allow(clippy::needless_range_loop)]
+    fn new(
+        model: &ExecutableModelPlan,
+        basis: &MovingBasis,
+        w: &[f64],
+        higher: &HigherOrderDual,
+        policy: GradingPolicy,
+    ) -> Result<Self> {
+        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let higher = basis.compose(higher, theta_count, w, policy, None)?;
+        let layout = JetLayout::moving_basis(model, basis.coordinates());
+        let k = w.len();
+        let at = |j: usize| layout.latent_offset + j;
+        let mut block = vec![vec![0.0; k]; k];
+        for i in 0..k {
+            for j in 0..k {
+                block[i][j] = higher.d2[at(i)][at(j)];
+            }
+            block[i][i] += 1.0;
+        }
+        let mut damping = 0.0_f64;
+        let lower = mantra_model::cholesky_with_damping_floor(&block, &mut damping)?;
+        let value: f64 = (0..k).map(|i| lower[i][i].ln()).sum();
+        let mut w_inverse = vec![vec![0.0; k]; k];
+        for a in 0..k {
+            let mut unit = vec![0.0; k];
+            unit[a] = 1.0;
+            for (row, v) in solve_cholesky(&lower, &unit)?.into_iter().enumerate() {
+                w_inverse[row][a] = v;
+            }
+        }
+        Ok(Self {
+            higher,
+            layout,
+            value,
+            w_inverse,
+            damping,
+        })
+    }
+
+    fn latent(&self) -> usize {
+        self.w_inverse.len()
+    }
+
+    /// The positions in the derivative of every coordinate the log-determinant is differentiated
+    /// in: the closure's theta coordinates, then the latent ones.
+    fn coordinates(&self) -> Vec<usize> {
+        self.layout
+            .positions
+            .iter()
+            .copied()
+            .chain((0..self.latent()).map(|j| self.layout.latent_offset + j))
+            .collect()
+    }
+
+    /// `dW/dx` for the coordinate at `position`.
+    fn block_derivative(&self, position: usize) -> Vec<Vec<f64>> {
+        let k = self.latent();
+        let at = |j: usize| self.layout.latent_offset + j;
+        (0..k)
+            .map(|i| {
+                (0..k)
+                    .map(|j| self.higher.d3[[at(i), at(j), position]])
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// `0.5 tr(W^-1 dW/dx)` over [`Self::coordinates`].
+    fn gradient(&self) -> Vec<f64> {
+        self.coordinates()
+            .into_iter()
+            .map(|position| half_trace_product(&self.w_inverse, &self.block_derivative(position)))
+            .collect()
+    }
+}
+
+/// `0.5 ln|I + B^T A B|` at a carried latent vector `w`, for the observation term's eta Hessian
+/// `A` at `eta = B(c) w`, with its exact gradient with respect to `theta` and to `w` (issue
+/// #282): the Laplace term of [`subject_moving_joint_blocks_at`]'s objective, differentiated in
+/// the same coordinates. It is [`subject_half_logdet_and_gradient_at`]'s value plus
+/// `0.5 ln|Omega|`, and an Omega coordinate is one more coordinate of the observation term's
+/// third-order derivative through `B(c) w`: there is no chart derivative of `Omega^-1` in it.
+///
+/// Returns `(value, d/d(theta), d/d(w), damping)`; `damping` is what the Cholesky factor of the
+/// latent block needed to stay positive definite (`0.0` when it was).
+pub fn subject_moving_half_logdet_and_gradient_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    w: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
+    let basis = precomputed.moving_basis()?;
+    let eta = basis.eta(w);
+    let of = |plan: &ExecutableModelPlan| -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
+        let higher = conditional_nll_joint_third_order_derivatives(
+            plan,
+            subject,
+            &eta,
+            GradingPolicy::Gradient,
+            generic_ode_solver,
+        )?;
+        let logdet = MovingLogDet::new(plan, basis, w, &higher, GradingPolicy::Gradient)?;
+        let mut gradient = logdet.gradient();
+        let latent_gradient = gradient.split_off(logdet.layout.positions.len());
+        Ok((logdet.value, gradient, latent_gradient, logdet.damping))
+    };
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return of(model);
+    };
+    let (value, theta_gradient, latent_gradient, damping) = of(&fold.plan)?;
+    Ok((
+        value,
+        fold.fold_vector(&theta_gradient)?,
+        latent_gradient,
+        damping,
+    ))
+}
+
+/// [`subject_moving_half_logdet_and_gradient_at`] with the exact Hessian blocks of the term over
+/// `(theta, w)` as well, from one Hessian-graded fourth-order pass (issue #282): with
+/// `X_x = W^-1 dW/dx`,
+///
+/// `d2/dx dy = 0.5 [ tr(W^-1 d2W/dx dy) - tr(X_x X_y) ]`
+///
+/// for any two of the coordinates, an Omega one included. The `eta_*` fields of the result are
+/// with respect to `w`.
+#[allow(clippy::needless_range_loop)]
+pub fn subject_moving_half_logdet_jet_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    w: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectLogDetJet> {
+    let basis = precomputed.moving_basis()?;
+    let eta = basis.eta(w);
+    let of = |plan: &ExecutableModelPlan| -> Result<SubjectLogDetJet> {
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            plan,
+            subject,
+            &eta,
+            GradingPolicy::Hessian,
+            generic_ode_solver,
+        )?;
+        let logdet = MovingLogDet::new(plan, basis, w, &higher, GradingPolicy::Hessian)?;
+        let coordinates = logdet.coordinates();
+        let theta_dim = logdet.layout.positions.len();
+        let k = logdet.latent();
+        let at = |j: usize| logdet.layout.latent_offset + j;
+        let gradient = logdet.gradient();
+        // X_x = W^-1 dW/dx.
+        let x: Vec<Vec<Vec<f64>>> = coordinates
+            .iter()
+            .map(|&position| {
+                let derivative = logdet.block_derivative(position);
+                (0..k)
+                    .map(|i| {
+                        (0..k)
+                            .map(|j| {
+                                (0..k)
+                                    .map(|l| logdet.w_inverse[i][l] * derivative[l][j])
+                                    .sum()
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect();
+        let n = coordinates.len();
+        let mut hessian = vec![vec![0.0; n]; n];
+        for a in 0..n {
+            for b in 0..=a {
+                let second: Vec<Vec<f64>> = (0..k)
+                    .map(|i| {
+                        (0..k)
+                            .map(|j| {
+                                logdet.higher.d4[[at(i), at(j), coordinates[a], coordinates[b]]]
+                            })
+                            .collect()
+                    })
+                    .collect();
+                let value = half_trace_product(&logdet.w_inverse, &second)
+                    - half_trace_product(&x[a], &x[b]);
+                hessian[a][b] = value;
+                hessian[b][a] = value;
+            }
+        }
+        Ok(SubjectLogDetJet {
+            value: logdet.value,
+            theta_gradient: gradient[..theta_dim].to_vec(),
+            eta_gradient: gradient[theta_dim..].to_vec(),
+            theta_hessian: (0..theta_dim)
+                .map(|a| hessian[a][..theta_dim].to_vec())
+                .collect(),
+            cross: (0..theta_dim)
+                .map(|a| hessian[a][theta_dim..].to_vec())
+                .collect(),
+            eta_hessian: (theta_dim..n)
+                .map(|a| hessian[a][theta_dim..].to_vec())
+                .collect(),
+            damping: logdet.damping,
+        })
+    };
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return of(model);
+    };
+    let inner = of(&fold.plan)?;
+    Ok(SubjectLogDetJet {
+        value: inner.value,
+        theta_hessian: fold.fold_hessian(&inner.theta_gradient, &inner.theta_hessian)?,
+        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
+        cross: fold.fold_leading_axis(&inner.cross)?,
+        eta_gradient: inner.eta_gradient,
+        eta_hessian: inner.eta_hessian,
+        damping: inner.damping,
     })
 }
 

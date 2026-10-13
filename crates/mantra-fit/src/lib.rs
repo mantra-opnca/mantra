@@ -123,7 +123,8 @@ pub use conditional_hessian_audit::{
 pub use config::COVARIANCE_PIVOT_FLOOR;
 pub use config::{
     fixed_effect_metric_is_degenerate, fixed_effect_metric_rank_diagnostic, FitConfig,
-    FixedEffectMetric, FixedEffectMetricRankDiagnostic, AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR,
+    FixedEffectMetric, FixedEffectMetricRankDiagnostic, LatentCoordinates,
+    AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR,
 };
 pub(crate) use derivatives::*;
 pub(crate) use descent::*;

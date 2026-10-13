@@ -55,7 +55,7 @@ supported"
         ));
     }
     validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
-    config.stopping.validate_for(
+    config.validate_for(
         OptimizerKind::Rbfgs.spec().family,
         OptimizerKind::Rbfgs.spec().entry_point,
     )?;

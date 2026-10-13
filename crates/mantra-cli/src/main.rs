@@ -770,6 +770,17 @@ enum Command {
         /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
         #[arg(long, default_value = "auto", value_parser = ["auto", "eta-zero", "conditional-gauss-newton"])]
         fixed_effect_metric: String,
+        /// Issue #282: the coordinates `optimizer = joint-simultaneous` carries each subject's
+        /// random effects in. `centered` (the default) carries `eta` itself, the better state
+        /// where the data inform each subject's effects. `non-centered` carries `w` with
+        /// `eta = B(theta) w`, `B B^T = Omega`, so the effects move with Omega: the state for an
+        /// optimum at or near a singular Omega, where the centered step can stall, and slower
+        /// where Omega is well inside the cone. Either stops on the gradient over `(theta, w)`,
+        /// and a non-default value is named in the result's `optimizer`. No other optimizer
+        /// carries the random effects as a state; a non-default value is rejected for them, not
+        /// silently ignored. See `validation/joint_simultaneous_step/README.md` section 3c.
+        #[arg(long, default_value = "centered", value_parser = ["centered", "non-centered"])]
+        latent_coordinates: String,
         /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
         /// Requires `laplace_gradient_backend = full-implicit-closure`. Wired for every
         /// `optimizer` except `joint-simultaneous`, which rejects it outright (not silently
@@ -3651,6 +3662,7 @@ fn run(cli: Cli) -> Result<()> {
             output,
             bundle,
             overwrite,
+            latent_coordinates,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = compile_checked(&package, &population)?;
@@ -3662,6 +3674,7 @@ fn run(cli: Cli) -> Result<()> {
             let config = fit::FitConfig {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
+                latent_coordinates: latent_coordinates.parse().map_err(anyhow::Error::msg)?,
                 stopping: stopping.policy()?,
                 conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                 covariance_pivot_floor: audit.covariance_pivot_floor,

@@ -23,6 +23,12 @@ unless a crate is named.
 
 `joint_simultaneous.rs` and `rtr_core.rs` run different state machines (random effects as
 iteration state; a manifold-generic minimizer) and share only the step primitives in `rtr.rs`.
+The joint step is the one optimizer whose state includes the random effects, so it is the one
+that reads `FitConfig::latent_coordinates` (issue #282): `centered` carries `eta`, `non-centered`
+carries `w` with `eta = B(c) w`. `FitConfig::validate_for` refuses a non-default value for every
+other family, the same way `StoppingPolicy::validate_for` refuses a rule a family never reads; a
+new optimizer that carries the random effects must decide which states it supports and stop on
+the gradient over `(theta, w)`, not on one with respect to `eta` at fixed `eta`.
 
 ## Adding an optimizer
 

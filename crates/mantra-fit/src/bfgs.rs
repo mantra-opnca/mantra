@@ -134,9 +134,7 @@ pub(crate) fn run_quasi_newton(
     history_size: usize,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
-    config
-        .stopping
-        .validate_for(OptimizerFamily::LineSearch, method.0)?;
+    config.validate_for(OptimizerFamily::LineSearch, method.0)?;
     let line_search = LineSearchPolicy::QUASI_NEWTON.declared(&config.stopping);
     let mut run = FitRunContext::start(initial, population, policy, config)?;
     let mut converged = false;
