@@ -38,6 +38,13 @@ ZERO_TR = f"{ZERO}/secant_curvature/trust_region"
 JOINT_MAP = "simultaneous/joint_penalized/modes"
 RESTART = "rtr_restarted_from_laplace_at_eta_point"
 LAPLACE_ARMS = (MODES, EXACT, SECANT, SECANT_TR, ZERO, ZERO_TR)
+# Issue #282: the four arms from the conditional modes, each also with the random effects carried
+# as `w`, `eta = B(c) w` (the non-centered state).
+FROM_MODES = ((MODES, "curvature excluded, LM"), (EXACT, "exact curvature, LM"), (SECANT, "secant, LM"), (SECANT_TR, "secant, trust region"))
+NON_CENTERED = "non_centered"
+# The run before issue #282 changed what the simultaneous step stops on: the newer end of the
+# drift bisect, and the run section 3b sets against September's.
+BEFORE_282 = "joint_simultaneous_step_spike_360e4956.json"
 OVERVIEW = ((RTR, "RTR"), (MASKED, "RTR, cross blocks masked"), (MODES, "modes"), (EXACT, "modes, exact curvature"), (SECANT, "modes, secant"), (SECANT_TR, "modes, secant, trust region"), (ZERO, "zero"), (ZERO_TR, "zero, secant, trust region"))
 CLOSED_FORM = ("issue21_six_subject_iv", "tier1_well_conditioned", "mixed_domain_chart")
 NONLINEAR = ("tier4_moderate", "near_singular_omega", "tier6_generic_ode_nonlinear")
@@ -131,7 +138,7 @@ def cost(report):
     rows = []
     for name in NONLINEAR:
         arms = arms_of(fixture_named(report, name))
-        for index, label in enumerate(LAPLACE_ARMS):
+        for index, label in enumerate((*LAPLACE_ARMS, *(f"{name}/{NON_CENTERED}" for name, _ in FROM_MODES))):
             arm = arms.get(label, {})
             if "trace" not in arm:
                 rows.append([name if index == 0 else "", f"`{label}`", convergence(arm, report["max_iterations"]) if arm else "", "", "", "", "", "", ""])
@@ -235,7 +242,9 @@ def drift(september, report):
     for fixture in report["fixtures"]:
         then_arms = arms_of(fixture_named(september, fixture["fixture"]))
         for index, now in enumerate(fixture["arms"]):
-            then = then_arms.get(now["arm"], {})
+            then = then_arms.get(now["arm"])
+            if then is None:
+                continue
             total += 1
             lead = [fixture["fixture"] if index == 0 else "", f"`{now['arm']}`"]
             side = lambda arm, cap: ([convergence(arm, cap), "", "", ""] if "marginal_objective" not in arm else [convergence(arm, cap), arm["outer_iterations"], f"{arm['marginal_objective']:.5f}", milliseconds(arm["wall_ms"])])  # noqa: E731
@@ -251,7 +260,8 @@ def drift(september, report):
             else:
                 moved = "" if "error" in then and "error" in now else "ran then" if "error" in now else "runs now"
             rows.append(lead + side(then, september["max_iterations"]) + side(now, report["max_iterations"]) + [moved])
-    header = ["fixture", "arm", "September: converged", "outer", "marginal", "wall", "now: converged", "outer", "marginal", "wall", "largest relative change of an estimate"]
+    then_label, now_label = "September", f"`{report['head'][:8]}`"
+    header = ["fixture", "arm", f"{then_label}: converged", "outer", "marginal", "wall", f"{now_label}: converged", "outer", "marginal", "wall", "largest relative change of an estimate"]
     summary = (
         f"Arms unchanged in convergence, iteration count, objective and every estimate: {unchanged} of {total}. "
         f"Same convergence and iteration count with every estimate within 1e-6 (relative) of September's: {late_digits} more. "
@@ -294,6 +304,103 @@ def drift_points(reaudit_then, reaudit_now):
     return table(header, ["---"] + ["---:"] * 8, rows)
 
 
+def same_path(then, now):
+    """Whether two runs of an arm take the same iterations for as long as both run: the merit,
+    step length and rejection of every iteration either has, to the bit."""
+    a, b = then.get("trace"), now.get("trace")
+    if a is None or b is None:
+        return None
+    return all(x["objective"] == y["objective"] and x["step"] == y["step"] and x["rejected"] == y["rejected"] for x, y in zip(a, b))
+
+
+def coordinates(before, report):
+    """Issue #282: each arm from the conditional modes before the change, with the centered state
+    now, and with the non-centered state."""
+    cap = report["max_iterations"]
+
+    def cells(arm, gradient=True):
+        if arm is None or "marginal_objective" not in arm:
+            return ["" if arm is None else convergence(arm, cap), "", ""] + ([""] if gradient else [])
+        shown = [convergence(arm, cap), arm["outer_iterations"], sci(arm["marginal_objective_gap_to_rtr"], signed=True)]
+        return shown + ([sci(final_gradient_norm(arm))] if gradient else [])
+
+    rows, identical, compared = [], 0, 0
+    for fixture in report["fixtures"]:
+        arms, before_arms = arms_of(fixture), arms_of(fixture_named(before, fixture["fixture"]))
+        for index, (name, label) in enumerate(FROM_MODES):
+            centered, moving, was = arms.get(name), arms.get(f"{name}/{NON_CENTERED}"), before_arms.get(name)
+            path = same_path(was or {}, centered or {})
+            if path is not None:
+                compared += 1
+                identical += path
+            eta_gradient = (centered or {}).get("final_eta_gradient_norm")
+            rows.append([fixture["fixture"] if index == 0 else "", label, *cells(was, gradient=False), *cells(centered), sci(eta_gradient), *cells(moving)])
+    for fixture in report["fixtures"]:
+        before_arms = arms_of(fixture_named(before, fixture["fixture"]))
+        for arm in fixture["arms"]:
+            if arm["arm"] in before_arms and arm["arm"] not in {name for name, _ in FROM_MODES}:
+                path = same_path(before_arms[arm["arm"]], arm)
+                if path is not None:
+                    compared += 1
+                    identical += path
+    header = [
+        "fixture", "curvature model, step control",
+        "before: converged", "outer", "gap to RTR",
+        "centered: converged", "outer", "gap to RTR", "gradient over (theta, w)", "largest subject gradient in eta",
+        "non-centered: converged", "outer", "gap to RTR", "gradient over (theta, w)",
+    ]
+    summary = (
+        f"Simultaneous arms of `{before['head'][:8]}` that take the same iterations in this run for as long as both run "
+        f"(merit, step length and rejection of every iteration, to the bit): {identical} of {compared}. "
+        "What differs is where each stops."
+    )
+    return summary + "\n\n" + table(header, ["---", "---", "---", "---:", "---:", "---", "---:", "---:", "---:", "---:", "---", "---:", "---:", "---:"], rows)
+
+
+def stop_test(before, report):
+    """Tier 4's exact-curvature arm: the gradient the old test read and the one the new one reads,
+    at the iterations the two runs share."""
+    name = "tier4_moderate"
+    was, now = arms_of(fixture_named(before, name))[EXACT], arms_of(fixture_named(report, name))[EXACT]
+    rows = []
+    last = len(now["trace"]) - 1
+    for index in sorted({0, 5, 10, 15, 20, 25, last} & set(range(len(now["trace"])))):
+        rows.append([
+            now["trace"][index]["iteration"],
+            f"{now['trace'][index]['objective']:.8f}",
+            sci(was["trace"][index]["gradient_norm"]),
+            sci(now["eta_gradient_norms"][index]),
+            sci(now["trace"][index]["gradient_norm"]),
+        ])
+    header = ["iteration", "merit", f"gradient over (theta, eta), which `{before['head'][:8]}` stopped on", "largest subject gradient in eta", "gradient over (theta, w), which the fit stops on"]
+    return table(header, ["---:"] * 5, rows)
+
+
+GRADIENT_TEST_ONLY = "gradient_test_only"
+
+
+def gradient_test(report):
+    """Tier 4's curvature-model arms where only the gradient tolerance can end the fit."""
+    arms = arms_of(fixture_named(report, "tier4_moderate"))
+    rows = []
+    for state, suffix in (("centered", ""), ("non-centered", f"/{NON_CENTERED}")):
+        for index, (name, label) in enumerate(FROM_MODES[1:]):
+            arm = arms[f"{name}{suffix}/{GRADIENT_TEST_ONLY}"]
+            rows.append([
+                state if index == 0 else "",
+                label,
+                convergence(arm, report["max_iterations"]),
+                arm["outer_iterations"],
+                sci(arm["marginal_objective_gap_to_rtr"], digits=2, signed=True),
+                sci(final_gradient_norm(arm)),
+                sci(arm["final_eta_gradient_norm"]),
+                sci(arm["omega_correlation_min_eigenvalue"]),
+                sci(arm["stationarity"]["marginal_gradient_norm"]),
+            ])
+    header = ["state", "curvature model, step control", "converged", "outer", "gap to RTR", "gradient over (theta, w)", "largest subject gradient in eta", "smallest eigenvalue of Omega's correlation matrix", "marginal gradient norm"]
+    return table(header, ["---", "---", "---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
 MOVES = {
     "tier4_rtr": "Tier 4 `rtr` (convergence, iterations, last rejection, objective)",
     "tier6_rtr": "Tier 6 `rtr`",
@@ -324,7 +431,7 @@ def drift_bisect(bisect):
         f"were built and run ({span['first_parent_commits']} first-parent commits in all; {len(bisect['unbuildable'])} of those tried could not be built or run).",
         "",
         f"- The build of `{span['good'][:10]}` reproduces the September report: " + ("every leaf but the wall times is identical." if controls["good_reproduces_september_report"] else f"**no**, {controls['good_differing_leaves']} leaves differ."),
-        f"- The build of `{span['bad'][:10]}` reproduces the current report: " + ("every leaf but the wall times is identical." if controls["bad_reproduces_current_report"] else f"**no**, {controls['bad_differing_leaves']} leaves differ."),
+        f"- The build of `{span['bad'][:10]}` reproduces the report computed at that revision (`reports/{BEFORE_282}`): " + ("every leaf but the wall times is identical." if controls["bad_reproduces_current_report"] else f"**no**, {controls['bad_differing_leaves']} leaves differ."),
         "- One thread gives the same numbers as the default at both ends: " + ("yes." if all(controls["single_thread_identical"].values()) else f"**no** ({controls['single_thread_identical']})."),
         "",
     ]
@@ -358,7 +465,7 @@ def drift_bisect(bisect):
                 commit = f"`{step['first_seen'][:8]}`"
                 steps.append(f"{shape(step['value'])} at {commit}" if step["resolved"] else f"{shape(step['value'])} [by {commit}]")
             arm_rows.append([fixture, f"`{arm}`", " → ".join(steps)])
-        lines.append(table(["fixture", "arm", "outer iterations, September to now ((no): did not converge)"], ["---"] * 3, arm_rows))
+        lines.append(table(["fixture", "arm", f"outer iterations, September to `{span['bad'][:8]}` ((no): did not converge)"], ["---"] * 3, arm_rows))
     walls = controls.get("end_wall_ms") or {}
     if walls.get("good") and walls.get("bad"):
         lines += ["", f"Wall time of six fits at the two ends, both rebuilt and run back to back on {bisect['recorded']}:", ""]
@@ -397,6 +504,7 @@ def blocks(root):
     load = lambda name: json.loads((layer / "reports" / name).read_text())  # noqa: E731
     report = load("joint_simultaneous_step_spike.json")
     september = load("joint_simultaneous_step_spike_b264b1da.json")
+    before = load(BEFORE_282)
     out = {
         "revision": (
             f"Computed at {evidence_provenance.describe(report)}: "
@@ -414,7 +522,10 @@ def blocks(root):
         "reaudit": (layer / "reports" / "stationarity_reaudit_68ed316c.md").read_text().strip(),
         "q2-iterations": q2_iterations(report),
         "q2-coupling": q2_coupling(report),
-        "drift": drift(september, report),
+        "drift": drift(september, before),
+        "coordinates": coordinates(before, report),
+        "stop-test": stop_test(before, report),
+        "gradient-test": gradient_test(report),
     }
     reaudit_now = load("stationarity_reaudit.json")
     out["drift-points"] = f"September's points evaluated at {evidence_provenance.describe(reaudit_now)} (`reports/stationarity_reaudit.json`):\n\n" + drift_points(load("stationarity_reaudit_68ed316c.json"), reaudit_now)

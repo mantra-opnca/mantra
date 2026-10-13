@@ -12,6 +12,9 @@ import render_joint_simultaneous_step as render  # noqa: E402
 
 ARMS = (render.RTR, render.MASKED, *render.LAPLACE_ARMS, render.JOINT_MAP)
 FIXTURES = (*render.CLOSED_FORM, *render.NONLINEAR)
+# Issue #282's arms, which a run from before it does not have.
+NON_CENTERED = tuple(f"{name}/{render.NON_CENTERED}" for name, _ in render.FROM_MODES)
+GRADIENT_TEST = tuple(f"{name}{state}/{render.GRADIENT_TEST_ONLY}" for state in ("", f"/{render.NON_CENTERED}") for name, _ in render.FROM_MODES[1:])
 
 
 def arm(name, converged=True, iterations=7, objective=-1.25, gradients=(4.0, 0.5, 3e-6), last_rejection=None):
@@ -34,15 +37,17 @@ def arm(name, converged=True, iterations=7, objective=-1.25, gradients=(4.0, 0.5
         "trace": trace,
     }
     if name.startswith("simultaneous"):
-        out |= {"trial_evaluations": iterations + 1, "mode_searches": 3, "final_damping": 0.5, "omega_diagonal_ratio_to_rtr": [1.0, 0.999], "final_eta_distance_to_modes": 4e-4, "merit_value": objective}
+        out |= {"trial_evaluations": iterations + 1, "mode_searches": 3, "final_damping": 0.5, "omega_diagonal_ratio_to_rtr": [1.0, 0.999], "final_eta_distance_to_modes": 4e-4, "merit_value": objective, "final_eta_gradient_norm": 0.25, "eta_gradient_norms": [0.5] * len(gradients)}
     return out
 
 
-def report(overrides=None, cap=200):
+def report(overrides=None, cap=200, issue_282=False):
+    """A run of the study; with `issue_282`, one that has that issue's arms as well."""
     overrides = overrides or {}
     fixtures = []
     for name in FIXTURES:
-        arms = [overrides.get((name, label)) or arm(label) for label in ARMS]
+        labels = ARMS + ((NON_CENTERED + (GRADIENT_TEST if name == "tier4_moderate" else ())) if issue_282 else ())
+        arms = [overrides.get((name, label)) or arm(label) for label in labels]
         coupling = None
         if name == "issue21_six_subject_iv":
             point = {"off_diagonal_to_block_diagonal_frobenius_ratio": 0.8, "newton_direction_cosine_full_vs_block_diagonal": 0.9, "gradient_norm": 1.0}
@@ -67,6 +72,7 @@ def layer(root, current, readme=None):
     write = lambda name, value: (directory / "reports" / name).write_text(json.dumps(value))  # noqa: E731
     write("joint_simultaneous_step_spike.json", current)
     write("joint_simultaneous_step_spike_b264b1da.json", report())
+    write(render.BEFORE_282, report())
     write("stationarity_reaudit.json", reaudit())
     write("stationarity_reaudit_68ed316c.json", reaudit())
     (directory / "reports" / "stationarity_reaudit_68ed316c.md").write_text("| arm |\n|---|\n| `rtr` |\n")
@@ -108,9 +114,48 @@ class RenderTests(unittest.TestCase):
         self.assertIn("of September's: 1 more.", text)
         self.assertIn("or by more than that: 1.", text)
 
+    def test_an_arm_of_one_run_only_is_not_counted_as_drift(self):
+        # The current run has arms September's did not; they are neither changed nor unchanged.
+        text = render.drift(report(), report(issue_282=True))
+        total = len(FIXTURES) * len(ARMS)
+        self.assertIn(f"every estimate: {total} of {total}.", text)
+        self.assertNotIn(render.NON_CENTERED, text)
+
+    def test_the_states_table_sets_the_earlier_run_beside_both_states_of_this_one(self):
+        # Three different runs of one arm; each column must come from its own.
+        centered = arm(render.SECANT_TR, converged=False, iterations=200)
+        moving = arm(f"{render.SECANT_TR}/{render.NON_CENTERED}", iterations=48)
+        was = arm(render.SECANT_TR, converged=False, iterations=199)
+        now = report({("tier4_moderate", centered["arm"]): centered, ("tier4_moderate", moving["arm"]): moving}, issue_282=True)
+        before = report({("tier4_moderate", was["arm"]): was})
+        text = render.coordinates(before, now)
+        row = cells(text.split("| tier4_moderate")[1].split("| mixed_domain_chart")[0], "|  | secant, trust region ")
+        self.assertEqual((row[2], row[3]), ("no", "199"))
+        self.assertEqual((row[5], row[6]), ("no (iteration cap)", "200"))
+        self.assertEqual((row[10], row[11]), ("yes", "48"))
+        self.assertEqual((row[8], row[9]), ("3.0e-6", "2.5e-1"))  # where it stopped, and in eta
+
+    def test_a_path_is_the_same_only_if_every_shared_iteration_is(self):
+        simultaneous = [label for label in ARMS if label not in (render.RTR, render.MASKED)]
+        compared = len(FIXTURES) * len(ARMS)
+        self.assertIn(f"{compared} of {compared}.", render.coordinates(report(), report(issue_282=True)))
+        # One step of one arm differs in its last digit; a longer or shorter run does not count.
+        stepped = arm(simultaneous[0])
+        stepped["trace"][1]["step"] = 0.1 * (1 + 1e-15)
+        longer = arm(simultaneous[1], iterations=9, gradients=(4.0, 0.5, 3e-6, 1e-6))
+        now = report({("tier1_well_conditioned", stepped["arm"]): stepped, ("tier1_well_conditioned", longer["arm"]): longer}, issue_282=True)
+        self.assertIn(f"{compared - 1} of {compared}.", render.coordinates(report(), now))
+
+    def test_the_gradient_test_table_reads_the_arms_that_can_end_only_on_the_gradient(self):
+        stalled = arm(f"{render.SECANT_TR}/{render.GRADIENT_TEST_ONLY}", converged=False, iterations=200)
+        text = render.gradient_test(report({("tier4_moderate", stalled["arm"]): stalled}, issue_282=True))
+        rows = [cells(text, start) for start in ("| centered | exact curvature, LM ", "|  | secant, trust region ", "| non-centered | exact curvature, LM ")]
+        self.assertEqual([row[2] for row in rows], ["yes", "no (iteration cap)", "yes"])
+        self.assertEqual(len(text.splitlines()), 2 + 6)
+
     def test_check_passes_on_a_rendered_page_and_fails_on_an_edited_cell(self):
         with tempfile.TemporaryDirectory() as root:
-            readme = layer(root, report())
+            readme = layer(root, report(issue_282=True))
             _, text = render.render(Path(root))
             self.assertNotEqual(readme.read_text(), text)  # the stale page does not pass
             readme.write_text(text)
@@ -123,7 +168,7 @@ class RenderTests(unittest.TestCase):
 
     def test_a_page_missing_a_block_is_refused(self):
         with tempfile.TemporaryDirectory() as root:
-            layer(root, report(), readme="# Study\n\nNo markers.\n")
+            layer(root, report(issue_282=True), readme="# Study\n\nNo markers.\n")
             with self.assertRaises(SystemExit):
                 render.render(Path(root))
 

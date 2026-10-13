@@ -6,10 +6,13 @@ cross-block-masked RTR reaches the same objective; every converging Laplace-at-e
 lands within a stated gap of RTR's marginal objective; the joint-penalized arm's Omega sits at or
 below RTR's on every diagonal; and no accepted step raises any arm's own merit.
 
-Those checks hold for any run of the study, the September one included
-(`--report validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike_b264b1da.json`).
-On the current report only, `claims` then holds every number the README's prose states outside
-its generated tables (issue #279), so the prose cannot outlive the run it describes.
+Those checks hold for any run of the study, the earlier ones included
+(`--report validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike_b264b1da.json`,
+or `..._360e4956.json`). A run from before issue #282 has none of that issue's arms (the
+non-centered state, and Tier 4's arms that can end only on their gradient tolerance); a run that
+has any has all of them. On the current report only, `claims` then holds every number the
+README's prose states outside its generated tables (issue #279), so the prose cannot outlive the
+run it describes.
 
 Usage: verify_joint_simultaneous_step.py [ROOT] [--report PATH]
 """
@@ -36,6 +39,13 @@ EXPECTED = {"rtr", "rtr_cross_blocks_masked", "simultaneous/joint_penalized/mode
 # Issue #178's Tier 4 audit: RTR restarted from the Laplace-at-eta arm's final point, plus a
 # per-arm stationarity record (marginal gradient norm, Hessian spectrum) on that fixture only.
 TIER4_EXTRA = {"rtr_restarted_from_laplace_at_eta_point"}
+# Issue #282: the four arms from the conditional modes with the random effects carried as `w`
+# (the non-centered state), and on Tier 4 the three curvature-model arms in each state with the
+# objective tolerance at 1e-14, which can end only on the gradient tolerance.
+FROM_MODES = ("simultaneous/laplace_at_eta/modes", *CURVATURE_ARMS)
+NON_CENTERED = tuple(f"{arm}/non_centered" for arm in FROM_MODES)
+GRADIENT_TEST = tuple(f"{arm}{state}/gradient_test_only" for state in ("", "/non_centered") for arm in CURVATURE_ARMS)
+BEFORE_282 = CURRENT.with_name("joint_simultaneous_step_spike_360e4956.json")
 LAPLACE_GAP_NATS = 0.05
 
 
@@ -50,7 +60,10 @@ for fixture in report["fixtures"]:
     if "rtr_error" in fixture:
         continue
     expected = EXPECTED | (TIER4_EXTRA if name == "tier4_moderate" else set())
-    check(set(arms) == expected, f"{name}: arms missing: {expected ^ set(arms)}")
+    added = set(NON_CENTERED) | (set(GRADIENT_TEST) if name == "tier4_moderate" else set())
+    if set(arms) & added or REPORT == CURRENT:
+        expected |= added
+    check(set(arms) == expected, f"{name}: arms missing or unexpected: {expected ^ set(arms)}")
     if name == "tier4_moderate":
         # Every arm on this fixture carries the stationarity audit, and no arm may report
         # `converged` at a point whose marginal Hessian is indefinite (issue #178's false plateau).
@@ -72,10 +85,16 @@ for fixture in report["fixtures"]:
         # The masked comparator reaches RTR's point or a better one (tier4 has more than one
         # stationary point, and the two paths end at different ones); it must never end worse.
         check(masked["marginal_objective"] <= rtr["marginal_objective"] + 1e-4, f"{name}: masked RTR ended worse than RTR")
-    for label in LAPLACE_ARMS:
+    for label in (*LAPLACE_ARMS, *NON_CENTERED, *GRADIENT_TEST):
         arm = arms.get(label, {})
         if rtr.get("converged") and arm.get("converged"):
             check(arm["marginal_objective_gap_to_rtr"] < LAPLACE_GAP_NATS, f"{name}/{label}: marginal objective {arm['marginal_objective_gap_to_rtr']:+.3e} nats from RTR")
+    # Issue #282: an arm that can end only on its gradient tolerance and reports convergence
+    # met that tolerance.
+    for label in GRADIENT_TEST:
+        arm = arms.get(label, {})
+        if arm.get("converged"):
+            check(arm["trace"][-1]["gradient_norm"] < 1e-4, f"{name}/{label}: converged with a gradient norm of {arm['trace'][-1]['gradient_norm']:.1e}")
     # Round 2, steps 1-2: a log-determinant curvature model (exact or secant), under the SAME
     # step control (Levenberg-Marquardt) as the curvature-free baseline, must never cost
     # iterations against it, and must reach the same fixed point (a curvature that does nothing,
@@ -100,7 +119,7 @@ for fixture in report["fixtures"]:
             check(all(b <= a + 1e-9 for a, b in zip(values, values[1:])), f"{name}/{arm['arm']}: merit rose along the trace")
     # Round 2, step 3: every trust-region arm records its radius, and a trust-region arm that
     # reports convergence must not have done so on a collapsed radius.
-    for label in TRUST_REGION_ARMS:
+    for label in (*TRUST_REGION_ARMS, *(arm for arm in (*NON_CENTERED, *GRADIENT_TEST) if "trust_region" in arm)):
         arm = arms.get(label, {})
         if "trace" not in arm:
             continue
@@ -168,10 +187,11 @@ def claims():
     state("tier4_moderate", "rtr", True, 13)
     state("tier4_moderate", "rtr_cross_blocks_masked", True, 17)
     state("tier4_moderate", modes, True, 189)
-    state("tier4_moderate", exact, False, cap)
-    state("tier4_moderate", secant, True, 92)
+    state("tier4_moderate", exact, True, 28)
+    state("tier4_moderate", secant, True, 42)
     state("tier4_moderate", secant_tr, False, cap)
-    state("tier4_moderate", zero_tr, True, 46)
+    state("tier4_moderate", zero, True, 198)
+    state("tier4_moderate", zero_tr, True, 47)
     check(all(arm["marginal_objective"] > rtr["marginal_objective"] - 5e-6 for arm in tier4.values() if "marginal_objective" in arm), "README: Tier 4 RTR is said to reach the lowest objective to 5e-6 nats")
     rtr_arms = [rtr, tier4["rtr_cross_blocks_masked"], tier4["rtr_restarted_from_laplace_at_eta_point"]]
     check(all(abs(arm["marginal_objective"] - rtr["marginal_objective"]) < 3e-6 for arm in rtr_arms), "README: the three Tier 4 RTR arms are said to end within 3e-6 nats of each other")
@@ -182,12 +202,16 @@ def claims():
     check(rtr["omega_correlation_min_eigenvalue"] < 1e-5, "README: Tier 4 RTR's Omega is said to be singular to 1e-5 of its correlation scale")
     check(len(rtr["boundary_diagnostics"]) > 0, "README: Tier 4 RTR is said to report its boundary")
     converged_laplace = [tier4[label] for label in LAPLACE_ARMS if tier4[label]["converged"]]
-    check(all(1e-4 < arm["marginal_objective_gap_to_rtr"] < 6e-3 for arm in converged_laplace), "README: the converged Tier 4 simultaneous arms are said to stop 1e-4 to 6e-3 nats above RTR")
-    check({arm["outer_iterations"] for arm in converged_laplace} <= set(range(46, 200)) and len(converged_laplace) == 4, "README: four Tier 4 simultaneous arms are said to converge, in 46 to 199 iterations")
-    check(all(4e-3 < tier4[label]["marginal_objective_gap_to_rtr"] < 6e-3 and 5e-3 < tier4[label]["omega_correlation_min_eigenvalue"] < 1e-2 and 0.1 < tier4[label]["stationarity"]["marginal_gradient_norm"] < 0.25 for label in (modes, zero)), "README: the curvature-free Tier 4 arms are said to stop 5e-3 nats up, inside the cone, with a marginal gradient norm of 0.17")
-    check(all(tier4[label]["marginal_objective_gap_to_rtr"] < 4e-4 for label in (exact, secant, zero_tr)), "README: the Tier 4 arms with a curvature model (LM, and the trust region from zero) are said to get within 4e-4 nats")
-    check(1.0e-2 < tier4[secant_tr]["marginal_objective_gap_to_rtr"] < 1.5e-2 and tier4[secant_tr]["trace"][-1]["gradient_norm"] > 1.0, "README: the Tier 4 trust region from the modes is said to end 1.2e-2 nats up with a gradient norm above one")
-    check(all(tier4[secant_tr]["marginal_objective_gap_to_rtr"] > tier4[label]["marginal_objective_gap_to_rtr"] for label in LAPLACE_ARMS if label != secant_tr), "README: the Tier 4 trust region from the modes is said to end furthest from RTR")
+    gap = lambda label: tier4[label]["marginal_objective_gap_to_rtr"]  # noqa: E731
+    check(all(3e-4 < arm["marginal_objective_gap_to_rtr"] < 6e-3 for arm in converged_laplace), "README: the converged Tier 4 simultaneous arms are said to stop 3e-4 to 6e-3 nats above RTR")
+    check({arm["outer_iterations"] for arm in converged_laplace} <= set(range(28, 199)) and len(converged_laplace) == 5, "README: five Tier 4 simultaneous arms are said to converge, in 28 to 198 iterations")
+    check(all(4e-3 < gap(label) < 6e-3 and 5e-3 < tier4[label]["omega_correlation_min_eigenvalue"] < 1e-2 for label in (modes, zero)), "README: the curvature-free Tier 4 arms are said to stop 5e-3 nats up, inside the cone")
+    check(1.4e-3 < gap(exact) < 1.6e-3 and 8.5e-4 < gap(secant) < 9.5e-4 and 3.5e-4 < gap(zero_tr) < 4.5e-4, "README: the Tier 4 Levenberg-Marquardt arms with a curvature model are said to stop 1.5e-3 and 9e-4 nats up, and the trust region from zero 4e-4 up")
+    check(1.0e-2 < gap(secant_tr) < 1.5e-2 and tier4[secant_tr]["trace"][-1]["gradient_norm"] > 1.0, "README: the Tier 4 trust region from the modes is said to end 1.2e-2 nats up with a gradient norm above one")
+    check(all(gap(secant_tr) >= gap(label) for label in (*LAPLACE_ARMS, *NON_CENTERED, *GRADIENT_TEST)), "README: the Tier 4 trust region from the modes is said to end furthest from RTR of the Laplace arms")
+    check(1e-9 < tier4[secant_tr]["omega_correlation_min_eigenvalue"] < 3e-9 < rtr["omega_correlation_min_eigenvalue"], "README: the Tier 4 trust region from the modes is said to end on an Omega collapsed further than RTR's (2e-9)")
+    converged_simultaneous = [tier4[label] for label in (*LAPLACE_ARMS, *NON_CENTERED, *GRADIENT_TEST) if tier4[label]["converged"]]
+    check(all(0.16 < arm["stationarity"]["marginal_gradient_norm"] < 0.18 for arm in converged_simultaneous), "README: every converged Tier 4 simultaneous arm is said to have a marginal gradient norm of 0.17")
     for arm in tier4.values():
         audit = arm.get("stationarity") or {}
         if "hessian_min_eigenvalue" in audit and (arm.get("marginal_objective_gap_to_rtr") or 0.0) < 1e-3:
@@ -197,13 +221,65 @@ def claims():
             check(audit["hessian_min_eigenvalue"] > 0, f"README: every converged Tier 4 arm is said to have a positive Hessian; {arm['arm']} does not")
         if "hessian_max_eigenvalue" in audit and arm["arm"] != penalized:
             check(990 < audit["hessian_max_eigenvalue"] < 1010, f"README: the largest Hessian eigenvalue on Tier 4 is said to stay at 1.0e3; {arm['arm']}")
-    rejected = sum(1 for step in tier4[exact]["trace"] if step["rejected"])
-    check(2 * rejected > tier4[exact]["trial_evaluations"] and tier4[exact]["final_damping"] >= 1e12, "README: the Tier 4 exact-curvature arm is said to have more than half its trials rejected and its damping at the ceiling")
+
+    # Issue #282, section 3c. "No path changed": every arm of the run before it takes the same
+    # iterations in this one for as long as both last.
+    before = {fixture["fixture"]: {arm["arm"]: arm for arm in fixture["arms"]} for fixture in json.loads(BEFORE_282.read_text())["fixtures"]}
+    for name, arms in by_fixture.items():
+        for label, was in before[name].items():
+            now = arms[label]
+            if "trace" not in was or "trace" not in now:
+                continue
+            check(all(a["objective"] == b["objective"] and a["step"] == b["step"] and a["rejected"] == b["rejected"] for a, b in zip(was["trace"], now["trace"])), f"README: {name}/{label} is said to take the iterations it took before issue #282 for as long as both runs last")
+            moved = now["outer_iterations"] - was["outer_iterations"]
+            if name != "tier4_moderate":
+                check(-2 <= moved <= 0 and now["converged"] == was["converged"], f"README: {name}/{label} is said to stop within two iterations of where it did, never later")
+    check(before["tier4_moderate"][zero_tr]["outer_iterations"] == 46, "README: the Tier 4 trust region from zero is said to have taken 46 iterations before issue #282")
+    was_exact, was_secant = before["tier4_moderate"][exact], before["tier4_moderate"][secant]
+    check(not was_exact["converged"] and was_exact["outer_iterations"] == cap and was_secant["converged"] and was_secant["outer_iterations"] == 92, "README: before issue #282 the Tier 4 exact arm is said to have run to the cap and the secant to 92 iterations")
+    check(all(1.3e-4 < arm["marginal_objective_gap_to_rtr"] < 1.5e-4 for arm in (was_exact, was_secant)), "README: both are said to have reached 1.4e-4 nats above RTR in that run")
+    for label, shown in ((exact, "0.6"), (secant, "0.8")):
+        check(tier4[label]["trace"][-1]["gradient_norm"] < 1e-2 and f"{tier4[label]['final_eta_gradient_norm']:.1f}" == shown, f"README: Tier 4 {label} is said to stop with its gradient over (theta, w) under 1e-2 and a largest subject gradient in eta of {shown}")
+    check(1.15e-3 < 1e-4 * (1 + abs(tier4[exact]["merit_value"])) < 1.25e-3, "README: the plateau rule's bound on Tier 4 is said to be 1.2e-3 nats")
+
+    # The non-centered state on Tier 4.
+    modes_nc, exact_nc, secant_nc, secant_tr_nc = NON_CENTERED
+    state("tier4_moderate", secant_tr_nc, True, 48)
+    state("tier4_moderate", exact_nc, True, 21)
+    state("tier4_moderate", secant_nc, True, 34)
+    state("tier4_moderate", modes_nc, False, cap)
+    check(4.5e-4 < gap(secant_tr_nc) < 5.5e-4 and 1.5e-4 < gap(exact_nc) < 2.5e-4 and 3.5e-3 < gap(secant_nc) < 4.5e-3, "README: the non-centered Tier 4 arms are said to end 5e-4 (trust region), 2e-4 (exact) and 4e-3 (secant) nats above RTR")
+    check(all(1.5e-4 < gap(label) < 8e-3 for label in NON_CENTERED), "README: the non-centered Tier 4 arms are said to end 2e-4 to 8e-3 nats up")
+    check(all(gap(exact_nc) <= gap(label) for label in (*LAPLACE_ARMS, *NON_CENTERED)), "README: the non-centered exact arm is said to be the closest to RTR of the arms under the default stopping policy on Tier 4")
+    # ... and away from the boundary.
+    tier6_nc = [tier6[label]["outer_iterations"] for label in (modes_nc, exact_nc, secant_nc)]
+    check(all(tier6[label]["converged"] for label in NON_CENTERED) and min(tier6_nc) == 32 and max(tier6_nc) == 36 and all(tier6[label]["outer_iterations"] == 11 for label in (modes, exact, secant)), "README: on Tier 6 the non-centered Levenberg-Marquardt arms are said to take 32 to 36 iterations to the centered 11")
+    state("tier6_generic_ode_nonlinear", secant_tr_nc, True, 56)
+    state("tier6_generic_ode_nonlinear", secant_tr, True, 23)
+    state("near_singular_omega", secant_nc, True, 61)
+    state("near_singular_omega", secant_tr_nc, True, 60)
+    state("near_singular_omega", secant_tr, True, 33)
+    state("near_singular_omega", modes_nc, True, 55)
+    differences = [arms[f"{label}/non_centered"]["outer_iterations"] - arms[label]["outer_iterations"] for name, arms in by_fixture.items() if name in ("issue21_six_subject_iv", "tier1_well_conditioned", "mixed_domain_chart") for label in FROM_MODES]
+    check(min(differences) == -2 and max(differences) == 10, f"README: on the closed-form fixtures the non-centered state is said to take between two fewer and ten more iterations; it is {min(differences)} to {max(differences)}")
+    for name, arms in by_fixture.items():
+        if name != "tier4_moderate":
+            check(all(arms[label]["converged"] and abs(arms[label]["marginal_objective_gap_to_rtr"]) < 5e-5 for label in NON_CENTERED), f"README: {name}: every non-centered arm is said to converge within 5e-5 nats of RTR")
+
+    # Tier 4 to the gradient tolerance alone.
+    met = [tier4[label] for label in GRADIENT_TEST if tier4[label]["converged"]]
+    check(len(met) == 5 and not tier4[f"{secant_tr}/gradient_test_only"]["converged"], "README: five of the six gradient-test-only arms are said to converge, all but the centered trust region")
+    check(min(arm["outer_iterations"] for arm in met) == 30 and max(arm["outer_iterations"] for arm in met) == 65, "README: they are said to take 30 to 65 iterations")
+    state("tier4_moderate", f"{exact}/gradient_test_only", True, 46)
+    state("tier4_moderate", f"{secant}/gradient_test_only", True, 61)
+    check(all(1.355e-4 <= arm["marginal_objective_gap_to_rtr"] <= 1.415e-4 for arm in met), "README: they are said to end between 1.36e-4 and 1.41e-4 nats above RTR")
+    check(all(1e-2 < arm["final_eta_gradient_norm"] < 1.35 for arm in met), "README: their largest subject gradient in eta is said to be between 1e-2 and 1.3")
+    check(all(6e-8 < arm["omega_correlation_min_eigenvalue"] < 8e-6 for arm in met) and 2.5e-6 < rtr["omega_correlation_min_eigenvalue"] < 3.5e-6, "README: their Omega is said to have a smallest correlation eigenvalue of 7e-6 to 7e-8, and RTR's 3e-6")
 
     # Curvature models: the tail on near_singular_omega, and the cost per trial.
     near = by_fixture["near_singular_omega"]
-    state("near_singular_omega", modes, True, 136)
-    state("near_singular_omega", exact, True, 26)
+    state("near_singular_omega", modes, True, 134)
+    state("near_singular_omega", exact, True, 25)
     state("near_singular_omega", secant, True, 26)
     check(all(sum(1 for step in near[label]["trace"] if step["rejected"]) <= 4 for label in (exact, secant)), "README: the curvature arms are said to reject at most four trials on near_singular_omega")
     for name, arms in by_fixture.items():
@@ -213,7 +289,7 @@ def claims():
     for name, arms in by_fixture.items():
         check(0.75 < per_trial(arms[secant]) / per_trial(arms[modes]) < 1.25, f"README: {name}: a secant trial is said to cost what a curvature-free trial costs")
         check(0.8 < per_trial(arms[exact]) / per_trial(arms[modes]) < 4.0, f"README: {name}: an exact-curvature trial is said to cost between about the same as a curvature-free trial and three times it")
-        if arms[exact]["converged"]:
+        if name != "tier4_moderate":
             check(abs(arms[secant]["outer_iterations"] - arms[exact]["outer_iterations"]) <= 1, f"README: {name}: the secant is said to be within one iteration of the exact model")
         # "the trust region needs more iterations on every fixture where both converge"
         if arms[secant]["converged"] and arms[secant_tr]["converged"]:

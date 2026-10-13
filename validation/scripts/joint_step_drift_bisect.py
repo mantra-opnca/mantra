@@ -3,10 +3,12 @@
 
 `validation/joint_simultaneous_step/reports/drift_bisect.json` is the recorded result of this
 script. It is history: `just validation` does not run it, and a later run answers a different
-question (its newer end moves with the current report).
+question (its newer end moves with the report it is given). The recorded run's newer end was the
+report of 12 October 2026, kept since as `joint_simultaneous_step_spike_360e4956.json`; to
+replay it from the build cache, pass that file as `--newer-report` with `--no-build`.
 
 The study (`joint_simultaneous_step_spike`) was computed in September at `b264b1da` and again at
-the revision the current report is stamped with. Between them its arms stop elsewhere. This builds
+the revision the newer report is stamped with. Between them its arms stop elsewhere. This builds
 and runs the study at commits in between, each commit's own example against its own fixtures in a
 detached worktree with its own target directory (a worktree that shares the main target directory
 serves stale artifacts), keeps every run, and narrows each named move to the pair of adjacent
@@ -28,8 +30,9 @@ exists: a change in its numbers is a change in the function at a fixed point, wi
 path in it.
 
 Controls, recorded in the report: the older end reproduces the September report in every leaf but
-the wall times; the newer end reproduces the current report likewise; both ends give the same
-numbers on one thread.
+the wall times; the newer end reproduces the newer report likewise
+(`controls.bad_reproduces_current_report`, named when that report was the current one); both ends
+give the same numbers on one thread.
 
 Wall times are not recorded for the visited commits: the builds run one after another alongside
 whatever else the machine is doing, so a visited commit's wall time says nothing about the commit.
@@ -38,7 +41,8 @@ The two ends are timed instead, rebuilt and run back to back when the search is 
 September.
 
 Usage:
-    joint_step_drift_bisect.py [ROOT] [--good REV] [--bad REV] [--anchor REV ...] [--budget N]
+    joint_step_drift_bisect.py [ROOT] [--good REV] [--bad REV] [--newer-report PATH]
+                               [--anchor REV ...] [--budget N]
 
 Builds are kept under `target/joint-step-drift/` and reused, so a rerun only renders the report.
 About four minutes per commit not yet built.
@@ -443,7 +447,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--good", default="b264b1da", help="the older end (default: where the September report was committed)")
-    parser.add_argument("--bad", help="the newer end (default: the revision the current report is stamped with)")
+    parser.add_argument("--bad", help="the newer end (default: the revision the newer report is stamped with)")
+    parser.add_argument("--newer-report", default=CURRENT, help="the stamped report the newer end must reproduce, relative to ROOT (default: the current one)")
     parser.add_argument("--anchor", action="append", default=["c741f1a6"], help="a commit to visit first (default: where issue #279 measured)")
     parser.add_argument("--budget", type=int, default=40, help="commits to build at most, cached ones included")
     parser.add_argument("--no-build", action="store_true", help="build nothing: replay the search over the cache and write the report from it")
@@ -451,7 +456,7 @@ def main():
     parser.add_argument("--time-end", choices=("good", "bad"), help="only rebuild one end and rerun it on one thread and back to back, for the controls")
     args = parser.parse_args()
     root = pathlib.Path(args.root).resolve()
-    current = json.loads((root / CURRENT).read_text())
+    current = json.loads((root / args.newer_report).read_text())
     resolve = lambda revision: sh("git", "-C", str(root), "rev-parse", f"{revision}^{{commit}}")  # noqa: E731
     good, bad = resolve(args.good), resolve(args.bad or current["head"])
     between = sh("git", "-C", str(root), "rev-list", "--first-parent", "--reverse", f"{good}..{bad}", "--", *CANDIDATE_PATHS).split()
