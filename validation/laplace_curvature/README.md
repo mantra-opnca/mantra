@@ -551,7 +551,7 @@ tree (every fitter of the `fit_characterization` example, the CLI cases, every `
 the `validation` recipe) and reads the record of every structured fit result in it.
 
 <!-- generated:block-evaluations:begin -->
-33 structured fits in the 366 cases of the two invariance gates, at `023b346b`:
+33 structured fits in the 366 cases of the two invariance gates, at `db50fbf3`:
 
 | Fitter | Fits | Converged | Blocks | Fits with a damped block evaluation | Fits with a search that stopped short | Fits with neither |
 |---|---:|---:|---:|---:|---:|---:|
@@ -597,7 +597,7 @@ unchanged; what their searches did is now in their diagnostics.
 The same statement as the table, byte for byte:
 
 <!-- generated:block-evaluation-gate:begin -->
-`just consolidation-invariance c9e10c4d` against `023b346b`: 246 of 255 cases byte-identical. The 9 that differ are the 7 fits of the table above that the gate runs (`cli/fit-occasion`, `occasion/inexact-inner`, `occasion/warm-start`, `occasion/warm-start-with-predictor`, `stopping/occasion/loose-gradient`, `stopping/occasion/plateau`, `stopping/occasion/to-convergence`) and the 2 uncertainty reports computed from one of them (`uncertainty/occasion/affine`, `uncertainty/occasion/connection-aware`), which were unqualified before for the audit's finding on the same fit and carry the new sentences beside it.
+`just consolidation-invariance c9e10c4d` against `db50fbf3`: 246 of 255 cases byte-identical. The 9 that differ are the 7 fits of the table above that the gate runs (`cli/fit-occasion`, `occasion/inexact-inner`, `occasion/warm-start`, `occasion/warm-start-with-predictor`, `stopping/occasion/loose-gradient`, `stopping/occasion/plateau`, `stopping/occasion/to-convergence`) and the 2 uncertainty reports computed from one of them (`uncertainty/occasion/affine`, `uncertainty/occasion/connection-aware`), which were unqualified before for the audit's finding on the same fit and carry the new sentences beside it.
 <!-- generated:block-evaluation-gate:end -->
 
 The change was made in stages, each a commit, and the stages before the fitters' changed no

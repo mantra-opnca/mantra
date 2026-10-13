@@ -81,7 +81,7 @@ committing first, running
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `9a46f19496` against a dirty working tree on `023b346ba5`: **319 of 349 cases identical**; 30 differ as declared.
+Baseline `9a46f19496` against `db50fbf3bf`: **319 of 349 cases identical**; 30 differ as declared.
 
 Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
 
