@@ -4,7 +4,7 @@
   271,
   276
  ],
- "head": "db50fbf3",
+ "head": "2eb23530",
  "mutations": [
   {
    "issue": 271,
@@ -403,7 +403,7 @@
   },
   {
    "issue": 276,
-   "mutation": "the arrow factor reports no damping",
+   "mutation": "the arrow factor reads a Laplace term from a shifted matrix",
    "file": "crates/mantra-engine/src/block_elimination.rs",
    "outcomes": [
     {
@@ -412,38 +412,12 @@
      "failed": true
     },
     {
-     "tests": "engine Laplace-term tests",
+     "tests": "engine refusal tests",
      "compiled": true,
      "failed": true
     },
     {
      "tests": "closure tests",
-     "compiled": true,
-     "failed": true
-    }
-   ],
-   "caught": true
-  },
-  {
-   "issue": 276,
-   "mutation": "the dense factor reports no damping",
-   "file": "crates/mantra-engine/src/occasion_execution.rs",
-   "outcomes": [
-    {
-     "tests": "arrow and dense factor tests",
-     "compiled": true,
-     "failed": true
-    }
-   ],
-   "caught": true
-  },
-  {
-   "issue": 276,
-   "mutation": "an occasion evaluation drops the damping its Laplace term reported",
-   "file": "crates/mantra-engine/src/occasion_population.rs",
-   "outcomes": [
-    {
-     "tests": "engine Laplace-term tests",
      "compiled": true,
      "failed": true
     },
@@ -457,24 +431,78 @@
   },
   {
    "issue": 276,
-   "mutation": "a closure drops the damping of its block's Laplace term",
-   "file": "crates/mantra-information/src/latent_elimination.rs",
+   "mutation": "the dense factor reads a Laplace term from a shifted matrix",
+   "file": "crates/mantra-engine/src/occasion_execution.rs",
+   "outcomes": [
+    {
+     "tests": "arrow and dense factor tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 276,
+   "mutation": "an occasion evaluation reads its Laplace term from a shifted matrix",
+   "file": "crates/mantra-engine/src/occasion_execution.rs",
+   "outcomes": [
+    {
+     "tests": "engine refusal tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "closure tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "four-fitter tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 276,
+   "mutation": "the off-mode log-determinant is read from a shifted matrix",
+   "file": "crates/mantra-engine/src/occasion_execution.rs",
+   "outcomes": [
+    {
+     "tests": "engine refusal tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 276,
+   "mutation": "a converged block search with no Laplace term is recorded as one that did not converge",
+   "file": "crates/mantra-engine/src/composed_latent_treatment.rs",
+   "outcomes": [
+    {
+     "tests": "recorded block-search tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 276,
+   "mutation": "a closure that stops on a group does not say which",
+   "file": "crates/mantra-information/src/group_population_closure.rs",
    "outcomes": [
     {
      "tests": "closure tests",
      "compiled": true,
      "failed": true
-    }
-   ],
-   "caught": true
-  },
-  {
-   "issue": 276,
-   "mutation": "a closure drops the damping of the factor it eliminates the latent vector with",
-   "file": "crates/mantra-information/src/latent_elimination.rs",
-   "outcomes": [
+    },
     {
-     "tests": "closure tests",
+     "tests": "four-fitter tests",
      "compiled": true,
      "failed": true
     }
@@ -483,11 +511,11 @@
   },
   {
    "issue": 276,
-   "mutation": "the log-determinant differences keep the last damping, not the largest",
-   "file": "crates/mantra-information/src/perturbed_plans.rs",
+   "mutation": "the occasion fitter does not say which subjects failed a trial",
+   "file": "crates/mantra-fit/src/occasion_fit.rs",
    "outcomes": [
     {
-     "tests": "log-determinant difference tests",
+     "tests": "four-fitter tests",
      "compiled": true,
      "failed": true
     }
@@ -496,7 +524,7 @@
   },
   {
    "issue": 276,
-   "mutation": "a re-solve that stopped short is not counted",
+   "mutation": "only one side of a log-determinant difference is counted when its search stops short",
    "file": "crates/mantra-information/src/perturbed_plans.rs",
    "outcomes": [
     {
@@ -514,11 +542,29 @@
   },
   {
    "issue": 276,
+   "mutation": "a closure drops the shift its elimination needed",
+   "file": "crates/mantra-information/src/latent_elimination.rs",
+   "outcomes": [
+    {
+     "tests": "elimination unit test",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 276,
    "mutation": "the collector is fed at the start only, never by a trial",
    "file": "crates/mantra-fit/src/trust_region.rs",
    "outcomes": [
     {
      "tests": "collector and report unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "four-fitter tests",
      "compiled": true,
      "failed": true
     }
@@ -538,7 +584,7 @@
     {
      "tests": "four-fitter tests",
      "compiled": true,
-     "failed": true
+     "failed": false
     }
    ],
    "caught": true

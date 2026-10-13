@@ -523,15 +523,32 @@ def block_evaluation_gate_block():
     if gate["unexpected_differences"] or not gate["passed"]:
         raise SystemExit("the kept invariance run did not pass")
     refusing = {fit["case"] for fit in report["fits"] if fit["refused_trials"]}
-    if set(differing) != refusing & set(gate["sha256"]):
-        raise SystemExit(f"the gate's changed cases {differing} are not the census's refusing "
+    moved = [entry for entry in report["uncertainty_reports"]
+             if entry["failed"] != entry["failed_before"]]
+    fits_of = sorted(name for name in differing if not name.startswith("uncertainty/"))
+    if set(fits_of) != refusing & set(gate["sha256"]):
+        raise SystemExit(f"the gate's changed fits {fits_of} are not the census's refusing "
                          f"fits {sorted(refusing & set(gate['sha256']))}; rewrite section 11")
+    if sorted(entry["case"] for entry in moved) != sorted(set(differing) - set(fits_of)):
+        raise SystemExit("the gate's changed uncertainty reports are not the ones whose failed "
+                         "draws the census counts differently; rewrite section 11")
+    if any(not entry["case"].startswith("uncertainty/occasion/")
+           or entry["failed"] <= entry["failed_before"] for entry in moved):
+        raise SystemExit("section 11 says the uncertainty reports that differ are the occasion "
+                         "fixture's, with more failed draws; rewrite it")
+    draws = "; ".join(f"`{entry['case']}`: {entry['failed']} of {entry['draws']} draws failed, "
+                      f"{entry['failed_before']} before" for entry in moved)
     return (f"`just consolidation-invariance {gate['baseline'][:8]}` against "
             f"`{gate['head'][:8]}`: {gate['identical']} of {gate['cases']} cases byte-identical. "
-            f"The {len(differing)} that differ are the fits of the table above that the gate "
-            f"runs ({', '.join(f'`{name}`' for name in differing)}), and they differ in their "
-            "traces alone: the refused trials carry `candidate-evaluation-error` and the block, "
-            "where they carried `poor-model-agreement`. No uncertainty report differs.")
+            f"The {len(differing)} that differ are the {len(fits_of)} fits of the table above "
+            f"that the gate runs ({', '.join(f'`{name}`' for name in fits_of)}), which differ in "
+            "their traces alone (the refused trials carry `candidate-evaluation-error` and the "
+            "subject, where they carried `poor-model-agreement`), and the "
+            f"{len(moved)} uncertainty reports computed at one of them. Those evaluate the "
+            "objective at drawn parameter vectors, and a draw at which a block has no Laplace "
+            "term is now a failed draw in the report's denominator where it was counted "
+            f"successful on a shifted value ({draws}). Both reports were unqualified before, for "
+            "the audit's finding on the fit, and are still.")
 
 
 def block_evaluation_units_block():

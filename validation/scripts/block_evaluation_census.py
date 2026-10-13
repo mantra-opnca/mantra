@@ -87,19 +87,43 @@ def estimates(result):
 
 
 def before():
-    """Every structured fit of the gates' cases at `BEFORE`, by case."""
-    fits = {}
+    """The gates' cases at `BEFORE`: every structured fit, and every case document, by case."""
+    fits, documents = {}, {}
     for suite in (base.SUITE, execution.SUITE):
         files = sorted((ROOT / suite["cache"]).glob(f"{BEFORE}-all*.json"))
         if len(files) != 1:
             raise SystemExit(f"no cached outputs of {BEFORE[:8]} under {suite['cache']}: run "
                              f"its gate against that revision once")
         for case, text in json.loads(files[0].read_text()).items():
+            documents[case] = json.loads(text)
             found = []
-            structured_fits(json.loads(text), found)
+            structured_fits(documents[case], found)
             if found:
                 fits[case] = found[0]
-    return fits
+    return fits, documents
+
+
+def draw_counts(document):
+    """`(successful, failed)` of an uncertainty report's objective evaluations at its draws."""
+    if isinstance(document, dict):
+        counts = document.get("counts")
+        if isinstance(counts, dict) and {"successful", "failed"} <= set(counts):
+            return counts["successful"], counts["failed"]
+        for value in document.values():
+            found = draw_counts(value)
+            if found:
+                return found
+    elif isinstance(document, list):
+        for value in document:
+            found = draw_counts(value)
+            if found:
+                return found
+    elif isinstance(document, str) and document[:1] in "{[":
+        try:
+            return draw_counts(json.loads(document))
+        except ValueError:
+            pass
+    return None
 
 
 def row(case, result, earlier):
@@ -160,7 +184,20 @@ def main():
         cases = {**base.CLI_CASES, **execution.cli_cases(ROOT, mantra)}
         print(f"running {len(cases)} CLI cases and the characterization example ...", flush=True)
         outputs = base.run_tree(ROOT, example, mantra, tmp / "census", None, cases, True, True)
-    earlier = before()
+    earlier, earlier_documents = before()
+    # The uncertainty reports of the structured fitters evaluate the objective at drawn
+    # parameter vectors: a draw at which a block has no Laplace term is a failed draw.
+    uncertainty = []
+    for case in sorted(outputs):
+        counts = draw_counts(json.loads(outputs[case])) if case.startswith("uncertainty/") \
+            and not case.startswith("uncertainty/eta-only") else None
+        if counts is None:
+            continue
+        was = draw_counts(earlier_documents[case]) if case in earlier_documents else None
+        uncertainty.append({
+            "case": case, "draws": sum(counts), "failed": counts[1],
+            "failed_before": was[1] if was else None,
+        })
     rows, without_a_fit = [], 0
     for case in sorted(outputs):
         found = []
@@ -189,6 +226,7 @@ def main():
         "cases_without_a_structured_fit": without_a_fit,
         "summary": summary,
         "fits": rows,
+        "uncertainty_reports": uncertainty,
     }, ROOT)
     REPORT.write_text(json.dumps(report, indent=1) + "\n")
     reported = [entry for entry in rows if entry["reported"]]
@@ -199,6 +237,10 @@ def main():
         print(f"  {entry['case']}: {entry['refused_trials']} refused trials of "
               f"{entry['iterations']} iterations; estimates as before: "
               f"{entry['estimates_as_before']}")
+    for entry in uncertainty:
+        if entry["failed"] != entry["failed_before"]:
+            print(f"  {entry['case']}: {entry['failed']} of {entry['draws']} draws failed, "
+                  f"{entry['failed_before']} before")
 
 
 if __name__ == "__main__":

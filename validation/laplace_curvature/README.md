@@ -575,7 +575,8 @@ warm-started and predictor-seeded fits meet trials at which a seeded search stop
 Hessian with no factor; its cold-started fit (`occasion/cold-start`), whose every search starts
 from the prior mean, meets none. Those trials used to come back with an objective read from a
 shifted matrix, and every one of them was then rejected for that number's poor agreement with
-the model: the fits end where they did. `crates/mantra-fit/tests/block_evaluations.rs` holds
+the model: the fits end where they did. The uncertainty reports computed at such a fit are a
+different matter, below: a draw has no acceptance test to reject a shifted value. `crates/mantra-fit/tests/block_evaluations.rs` holds
 the refusal on this fixture, by name, with a step adopted after it.
 
 The same statement, byte for byte:

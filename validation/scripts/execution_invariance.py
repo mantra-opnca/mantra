@@ -346,13 +346,13 @@ DECLARED_DIFFERENCES = {
     # conditional Hessian has no Cholesky factor where its mode search ended fails by name, so a
     # trial that lands on one is refused (`candidate-evaluation-error`, the subject in
     # `rejection_detail`) where it used to return an objective read from a shifted matrix.
-    # Against the commit before the change (c9e10c4d) six cases differ and the other 343 are
-    # identical: the fits of the three-subject occasion fixture that are not cold-started, each
+    # Against the commit before the change (c9e10c4d) eight cases differ and the other 341 are
+    # identical. Six are the fits of the three-subject occasion fixture that are not cold-started, each
     # of which meets two or three such trials. Every one of those trials was rejected before as
     # well, on that objective's poor agreement with the model, so the six have the same model,
     # objective and objective at every iteration; only the refused trials' reason and detail
     # differ (`validation/laplace_curvature/reports/block_evaluations.json`). No group,
-    # group-occasion, group-chain or period fit differs, and no uncertainty report.
+    # group-occasion, group-chain or period fit differs.
     **{
         pattern: "issue #276: this fit of the three-subject occasion fixture refuses by name the "
                  "trials that land on a block with no Laplace term; its estimates are identical"
@@ -365,6 +365,14 @@ DECLARED_DIFFERENCES = {
             "stopping/occasion/to-convergence",
         )
     },
+    # The two uncertainty reports computed at one of those fits evaluate the objective at drawn
+    # parameter vectors. A draw at which a subject has no Laplace term is a failed draw in the
+    # report's denominator, where it was counted successful on a value read from a shifted
+    # matrix: 6 of 16 failed for 1 (affine), 15 of 16 for 13 (connection-aware). Both were
+    # unqualified before, for the audit's finding on the fit.
+    "uncertainty/occasion/*":
+        "issue #276: draws at which a subject has no Laplace term are failed draws, where they "
+        "were counted successful on a shifted value",
 }
 
 

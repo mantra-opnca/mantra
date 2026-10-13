@@ -1,5 +1,6 @@
 {
  "issue": 276,
+ "before": "c9e10c4d477af04acd89b3667cfc101b39e49a88",
  "cases": 366,
  "cases_without_a_structured_fit": 333,
  "summary": {
@@ -9,6 +10,7 @@
    "reported": 0,
    "damped": 0,
    "unconverged": 0,
+   "refused": 0,
    "blocks": 12
   },
   "group_occasion": {
@@ -17,14 +19,16 @@
    "reported": 0,
    "damped": 0,
    "unconverged": 0,
+   "refused": 0,
    "blocks": 12
   },
   "occasion": {
    "fits": 16,
    "converged": 7,
-   "reported": 7,
-   "damped": 7,
-   "unconverged": 7,
+   "reported": 0,
+   "damped": 0,
+   "unconverged": 0,
+   "refused": 7,
    "blocks": 83
   },
   "group_chain": {
@@ -33,6 +37,7 @@
    "reported": 0,
    "damped": 0,
    "unconverged": 0,
+   "refused": 0,
    "blocks": 20
   }
  },
@@ -44,6 +49,8 @@
    "iterations": 12,
    "converged": false,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -53,6 +60,8 @@
    "iterations": 12,
    "converged": false,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -62,14 +71,9 @@
    "iterations": 12,
    "converged": false,
    "block_evaluations": 57,
-   "reported": true,
-   "damped_blocks": 3,
-   "damped_block_evaluations": 4,
-   "largest_damping": 169.55148776997058,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 3,
-   "unconverged_block_evaluations": 3,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 2,
+   "estimates_as_before": true,
+   "reported": false
   },
   {
    "case": "group-chain/fit",
@@ -78,6 +82,8 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -87,6 +93,8 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -96,6 +104,8 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -105,6 +115,8 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": 27,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -114,14 +126,9 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": 27,
-   "reported": true,
-   "damped_blocks": 3,
-   "damped_block_evaluations": 4,
-   "largest_damping": 169.55148488392965,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 3,
-   "unconverged_block_evaluations": 3,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 2,
+   "estimates_as_before": true,
+   "reported": false
   },
   {
    "case": "occasion/period",
@@ -130,6 +137,8 @@
    "iterations": 4,
    "converged": false,
    "block_evaluations": 72,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -139,14 +148,9 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": 27,
-   "reported": true,
-   "damped_blocks": 2,
-   "damped_block_evaluations": 3,
-   "largest_damping": 81.34871477039279,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 2,
-   "unconverged_block_evaluations": 4,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 2,
+   "estimates_as_before": true,
+   "reported": false
   },
   {
    "case": "occasion/warm-start-with-predictor",
@@ -155,14 +159,9 @@
    "iterations": 6,
    "converged": false,
    "block_evaluations": 27,
-   "reported": true,
-   "damped_blocks": 3,
-   "damped_block_evaluations": 4,
-   "largest_damping": 169.55148776997058,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 3,
-   "unconverged_block_evaluations": 3,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 2,
+   "estimates_as_before": true,
+   "reported": false
   },
   {
    "case": "recipe/fit-occasion/nested_random_effects.period_recovery_fit",
@@ -171,6 +170,8 @@
    "iterations": 32,
    "converged": true,
    "block_evaluations": 456,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -180,6 +181,8 @@
    "iterations": 15,
    "converged": true,
    "block_evaluations": 216,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -189,6 +192,8 @@
    "iterations": 1,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -198,6 +203,8 @@
    "iterations": 9,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -207,6 +214,8 @@
    "iterations": 16,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -216,6 +225,8 @@
    "iterations": 15,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -225,6 +236,8 @@
    "iterations": 1,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -234,6 +247,8 @@
    "iterations": 15,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -243,6 +258,8 @@
    "iterations": 58,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -252,6 +269,8 @@
    "iterations": 34,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -261,6 +280,8 @@
    "iterations": 1,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -270,6 +291,8 @@
    "iterations": 17,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -279,6 +302,8 @@
    "iterations": 59,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -288,6 +313,8 @@
    "iterations": 33,
    "converged": true,
    "block_evaluations": null,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -297,6 +324,8 @@
    "iterations": 1,
    "converged": true,
    "block_evaluations": 16,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -306,6 +335,8 @@
    "iterations": 13,
    "converged": true,
    "block_evaluations": 200,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -315,6 +346,8 @@
    "iterations": 44,
    "converged": true,
    "block_evaluations": 576,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -324,6 +357,8 @@
    "iterations": 32,
    "converged": true,
    "block_evaluations": 456,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -333,6 +368,8 @@
    "iterations": 1,
    "converged": true,
    "block_evaluations": 6,
+   "refused_trials": 0,
+   "estimates_as_before": true,
    "reported": false
   },
   {
@@ -342,14 +379,9 @@
    "iterations": 200,
    "converged": false,
    "block_evaluations": 1164,
-   "reported": true,
-   "damped_blocks": 3,
-   "damped_block_evaluations": 5,
-   "largest_damping": 169.55148776997058,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 3,
-   "unconverged_block_evaluations": 4,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 3,
+   "estimates_as_before": true,
+   "reported": false
   },
   {
    "case": "stopping/occasion/plateau",
@@ -358,14 +390,9 @@
    "iterations": 200,
    "converged": false,
    "block_evaluations": 1164,
-   "reported": true,
-   "damped_blocks": 3,
-   "damped_block_evaluations": 5,
-   "largest_damping": 169.55148776997058,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 3,
-   "unconverged_block_evaluations": 4,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 3,
+   "estimates_as_before": true,
+   "reported": false
   },
   {
    "case": "stopping/occasion/to-convergence",
@@ -374,16 +401,11 @@
    "iterations": 200,
    "converged": false,
    "block_evaluations": 1164,
-   "reported": true,
-   "damped_blocks": 3,
-   "damped_block_evaluations": 5,
-   "largest_damping": 169.55148776997058,
-   "damped_at_the_reported_point": 0,
-   "unconverged_blocks": 3,
-   "unconverged_block_evaluations": 4,
-   "unconverged_at_the_reported_point": 0
+   "refused_trials": 3,
+   "estimates_as_before": true,
+   "reported": false
   }
  ],
- "head": "db50fbf3bf573dae0e33f2196cc13ee8539f9e47",
+ "head": "2eb235306be227936720778276557185bfb3453c",
  "working_tree_dirty": false
 }
