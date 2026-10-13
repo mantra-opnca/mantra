@@ -406,6 +406,56 @@
    "reported": false
   }
  ],
- "head": "2eb235306be227936720778276557185bfb3453c",
+ "uncertainty_reports": [
+  {
+   "case": "uncertainty/group-chain/affine",
+   "draws": 16,
+   "failed": 0,
+   "failed_before": 0
+  },
+  {
+   "case": "uncertainty/group-chain/connection-aware",
+   "draws": 16,
+   "failed": 0,
+   "failed_before": 0
+  },
+  {
+   "case": "uncertainty/group-occasion/affine",
+   "draws": 16,
+   "failed": 0,
+   "failed_before": 0
+  },
+  {
+   "case": "uncertainty/group-occasion/connection-aware",
+   "draws": 16,
+   "failed": 0,
+   "failed_before": 0
+  },
+  {
+   "case": "uncertainty/group/affine",
+   "draws": 16,
+   "failed": 0,
+   "failed_before": 0
+  },
+  {
+   "case": "uncertainty/group/connection-aware",
+   "draws": 16,
+   "failed": 0,
+   "failed_before": 0
+  },
+  {
+   "case": "uncertainty/occasion/affine",
+   "draws": 16,
+   "failed": 6,
+   "failed_before": 1
+  },
+  {
+   "case": "uncertainty/occasion/connection-aware",
+   "draws": 16,
+   "failed": 15,
+   "failed_before": 13
+  }
+ ],
+ "head": "0b853a1d69a2448103e0b779078d3597e8eb2004",
  "working_tree_dirty": false
 }

@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `c9e10c4d47` against `db50fbf3bf`: **246 of 255 cases byte-identical**; declared intentional differences: 9.
+Baseline `c9e10c4d47` against `0b853a1d69`: **246 of 255 cases byte-identical**; declared intentional differences: 9.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|

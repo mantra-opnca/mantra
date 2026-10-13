@@ -50,7 +50,7 @@ directory is the evidence for what the audit measures and for where its threshol
 9. **Every block was auditable.** All 25,357 recomputed Hessians matched the log-determinant
    their fit reported, and none was indefinite.
 <!-- generated:block-evaluation-finding:begin -->
-10. **A structured fit says where it stood on a regularised block before the point it reports (issue #276, section 11).** Of the 33 committed structured fits the invariance gates run, 7 passed through a damped block and a search that stopped short, with dampings up to 170; all 7 are fits of the three-subject occasion fixture that do not converge, and none ends on a damped block. All 19 fits that converge, and all 17 group, group-occasion and group-chain fits, report nothing.
+10. **No evaluation reads a Laplace term from a shifted factor (issue #276, section 11).** A block whose Hessian has no Cholesky factor where its mode search ended has no Laplace term and fails by name, on the occasion and group carriers as on the single-level one. Of the 33 committed structured fits the invariance gates run, 7 meet a trial that lands on such a block and refuse it; all 7 are fits of the three-subject occasion fixture that do not converge. Every one of the 33 has the model, the objective and the objective at every iteration that it had before the rule, to the bit: the shifted values those trials used to return were never good enough to be accepted.
 <!-- generated:block-evaluation-finding:end -->
 
 ## 1. What is measured
@@ -568,6 +568,27 @@ the `validation` recipe), reads every structured fit result in it, and holds eac
 objective and objective trace against the same fit at the revision before the rule.
 
 <!-- generated:block-evaluations:begin -->
+33 structured fits in the 366 cases of the two invariance gates, at `0b853a1d`:
+
+| Fitter | Fits | Converged | Blocks | Fits that refused a trial for a block with no Laplace term | Fits with a record (a search stopped short, or a shifted elimination) | Fits with the estimates of `c9e10c4d` |
+|---|---:|---:|---:|---:|---:|---:|
+| occasion | 16 | 7 | 83 | 7 | 0 | 16 |
+| group | 6 | 4 | 12 | 0 | 0 | 6 |
+| group-occasion | 6 | 4 | 12 | 0 | 0 | 6 |
+| group-chain | 5 | 4 | 20 | 0 | 0 | 5 |
+| all | 33 | 19 | 127 | 7 | 0 | 33 |
+
+The 7 fits that refuse a trial:
+
+| Case | Blocks | Outer iterations | Trials refused for a block with no Laplace term | Block evaluations the fit used | Model, objective and trace as before the rule |
+|---|---:|---:|---:|---:|---|
+| `cli/fit-occasion` | 3 | 12 | 2 | 57 | identical |
+| `occasion/inexact-inner` | 3 | 6 | 2 | 27 | identical |
+| `occasion/warm-start` | 3 | 6 | 2 | 27 | identical |
+| `occasion/warm-start-with-predictor` | 3 | 6 | 2 | 27 | identical |
+| `stopping/occasion/loose-gradient` | 3 | 200 | 3 | 1164 | identical |
+| `stopping/occasion/plateau` | 3 | 200 | 3 | 1164 | identical |
+| `stopping/occasion/to-convergence` | 3 | 200 | 3 | 1164 | identical |
 <!-- generated:block-evaluations:end -->
 
 The three-subject fixture is the one whose `subject-2` the audit already flags (section 9). Its
@@ -582,6 +603,7 @@ the refusal on this fixture, by name, with a step adopted after it.
 The same statement, byte for byte:
 
 <!-- generated:block-evaluation-gate:begin -->
+`just consolidation-invariance c9e10c4d` against `0b853a1d`: 246 of 255 cases byte-identical. The 9 that differ are the 7 fits of the table above that the gate runs (`cli/fit-occasion`, `occasion/inexact-inner`, `occasion/warm-start`, `occasion/warm-start-with-predictor`, `stopping/occasion/loose-gradient`, `stopping/occasion/plateau`, `stopping/occasion/to-convergence`), which differ in their traces alone (the refused trials carry `candidate-evaluation-error` and the subject, where they carried `poor-model-agreement`), and the 2 uncertainty reports computed at one of them. Those evaluate the objective at drawn parameter vectors, and a draw at which a block has no Laplace term is now a failed draw in the report's denominator where it was counted successful on a shifted value (`uncertainty/occasion/affine`: 6 of 16 draws failed, 1 before; `uncertainty/occasion/connection-aware`: 15 of 16 draws failed, 13 before). Both reports were unqualified before, for the audit's finding on the fit, and are still.
 <!-- generated:block-evaluation-gate:end -->
 
 Committed fits outside that corpus carry a record in one place: the every-commit unit-scaling
@@ -589,6 +611,7 @@ study of `validation/positive_definiteness`, which fits two occasion cohorts wit
 effect written in five units.
 
 <!-- generated:block-evaluation-units:begin -->
+Of that study's 10 occasion fits (8 subjects, the occasion effect written in units from `2^-20` to `2^6` of its own), the 2 at `2^-20` report a search that stopped short in 74 of 176 and 44 of 176 block evaluations. Both converge, to the objective the same cohort reaches in every other unit.
 <!-- generated:block-evaluation-units:end -->
 
 That is the engine's convention showing where it was already documented to (issue #280):
@@ -604,6 +627,29 @@ it, which had fallen back to the joint carrier already, is the same number.
 ### Tests
 
 <!-- generated:block-evaluation-mutations:begin -->
+19 of 19 wrong implementations fail at least one of their tests.
+
+| Wrong implementation | Tests it was run against | Caught |
+|---|---|---|
+| the arrow factor reads a Laplace term from a shifted matrix | arrow and dense factor tests (fail), engine refusal tests (fail), closure tests (fail), four-fitter tests (fail) | yes |
+| the dense factor reads a Laplace term from a shifted matrix | arrow and dense factor tests (fail) | yes |
+| an occasion evaluation reads its Laplace term from a shifted matrix | engine refusal tests (fail), closure tests (fail), four-fitter tests (fail) | yes |
+| the off-mode log-determinant is read from a shifted matrix | engine refusal tests (fail) | yes |
+| a converged block search with no Laplace term is recorded as one that did not converge | recorded block-search tests (fail) | yes |
+| a closure that stops on a group does not say which | closure tests (fail), four-fitter tests (fail) | yes |
+| the occasion fitter does not say which subjects failed a trial | four-fitter tests (fail) | yes |
+| only one side of a log-determinant difference is counted when its search stops short | log-determinant difference tests (fail), closure tests (fail) | yes |
+| a closure drops the shift its elimination needed | elimination unit test (fail) | yes |
+| the collector is fed at the start only, never by a trial | collector and report unit tests (fail), four-fitter tests (fail) | yes |
+| the collector is not fed at the start | collector and report unit tests (fail), four-fitter tests (pass) | yes |
+| the occasion fitter counts its closures and not its objective evaluations | four-fitter tests (fail) | yes |
+| a search that stopped short is not reported | collector and report unit tests (fail), four-fitter tests (fail) | yes |
+| a search capped by the declared inexact-inner treatment is reported as stopped short | four-fitter tests (fail) | yes |
+| a block keeps its last damping, not its largest | collector and report unit tests (fail) | yes |
+| a fit with nothing to report carries a record | collector and report unit tests (fail), four-fitter tests (fail) | yes |
+| the record's sentences are left out of the boundary diagnostics | collector and report unit tests (fail), four-fitter tests (fail) | yes |
+| the record's sentences are added after the audit's finding | four-fitter tests (fail) | yes |
+| the joint simultaneous fit does not clear the collectors it reads | stale-collector test (fail) | yes |
 <!-- generated:block-evaluation-mutations:end -->
 
 | What is held | Test |
