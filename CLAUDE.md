@@ -56,8 +56,8 @@ damping is `lambda L^T L`, which is `lambda I` on eta). That is the joint step's
 as an analysis request on `FitConfig` (`latent_coordinates`, `--latent-coordinates non-centered`;
 every other optimizer refuses a non-default value by name, and the result's `optimizer` names it).
 Carried as `w` the effects move with Omega and no block grows as a pivot collapses: it converges
-at a singular-Omega optimum where the centered trust region stalls, and takes two to three times
-the iterations where Omega is well inside the cone, which is why it is not the default. Either
+at a singular-Omega optimum where the centered trust region stalls, and takes up to about three
+times the iterations where Omega is well inside the cone, which is why it is not the default. Either
 state stops on the merit's gradient over `(theta, w)`, computed under the centered state by the
 chain rule through `eta = B(c) w`: the gradient with respect to `eta` at fixed `eta` is that one
 over a pivot, and a fit to a collapsing variance never met a test in those units. The

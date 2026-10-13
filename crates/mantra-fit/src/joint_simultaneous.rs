@@ -71,8 +71,8 @@
 //! of `w` and the observation term's derivatives, at any pivot
 //! (`subject_moving_joint_blocks_at`, `subject_moving_half_logdet_and_gradient_at`,
 //! `subject_moving_half_logdet_jet_at`). It follows a fit to a singular covariance, and is the
-//! worse-conditioned problem where the data are informative: about three times the iterations
-//! there (`validation/joint_simultaneous_step/README.md`, §3c).
+//! worse-conditioned problem where the data are informative: up to about three times the
+//! iterations there (`validation/joint_simultaneous_step/README.md`, §3c).
 //!
 //! [`LatentBasis`] holds what differs between the two, each mixture class in its own basis:
 //! what a unit of the step's coordinates is in the state and in `eta`.

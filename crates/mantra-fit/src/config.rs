@@ -159,7 +159,8 @@ impl FitConfig {
 /// `0.5 w'w` with no parameter and Omega enters through the point the observation term is
 /// evaluated at. Nothing in it grows as a pivot collapses, so it follows a fit to a singular
 /// covariance; it is the worse-conditioned problem where the data are informative, and takes
-/// about three times the iterations there (`validation/joint_simultaneous_step/README.md`).
+/// up to about three times the iterations there (36 for 11 on the study's `generic_ode`
+/// fixture; `validation/joint_simultaneous_step/README.md`, section 3c).
 ///
 /// Either way the fit stops on the gradient over `(theta, w)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
