@@ -7,6 +7,11 @@ pub use agq_closure::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
     subject_agq_closure_cached, PopulationAgqGradient, SubjectAgqClosure,
 };
+pub mod block_evaluations;
+pub use block_evaluations::{
+    BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
+    EvaluatedBlock,
+};
 mod latent_elimination;
 pub use latent_elimination::BlockRegularization;
 mod moving_basis;

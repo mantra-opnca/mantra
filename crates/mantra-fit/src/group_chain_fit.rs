@@ -121,17 +121,7 @@ impl LatentClosure for GroupChainStructure<'_> {
         closure.objective
     }
     fn blocks(closure: &Self::Closure) -> Vec<crate::block_evaluations::BlockEvaluation> {
-        closure
-            .unit_closures
-            .iter()
-            .map(|block| {
-                crate::block_evaluations::BlockEvaluation::of_closure(
-                    &block.root_label,
-                    block.converged,
-                    &block.regularization,
-                )
-            })
-            .collect()
+        closure.block_evaluations()
     }
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan> {
         group_chain_model_at_theta(model, point)

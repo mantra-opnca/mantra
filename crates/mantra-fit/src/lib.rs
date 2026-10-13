@@ -59,7 +59,6 @@ pub mod uncertainty;
 mod uncertainty_pipeline;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
-pub use block_evaluations::{BlockEvaluationReport, EvaluatedBlock};
 pub use catalog::{
     AutoGradientBackend, OptimizerAlias, OptimizerFamily, OptimizerKind, OptimizerSpec,
     OptimizerStatus,
@@ -79,6 +78,7 @@ pub use group_uncertainty::{
     GROUP_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
+pub use mantra_information::block_evaluations::{BlockEvaluationReport, EvaluatedBlock};
 pub use occasion_uncertainty::{
     estimate_occasion_parameter_uncertainty, OccasionFitQualification, OccasionParameterSummary,
     OccasionParameterUncertaintyReport, OccasionParameterUncertaintyRequest,

@@ -51,39 +51,7 @@ random effects held at zero are left out of both. 1 where the data say nothing, 
 data term is not concave at the mode, 0 where H is singular; its reciprocal is the variance of \
 the approximating Gaussian along that direction in units of the prior's";
 
-/// What one Laplace block of the fit is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BlockKind {
-    /// One subject's random effects.
-    Subject,
-    /// One mixture class's term of one subject's marginal, under a `population_mixture`: each
-    /// class has its own mode, its own Hessian and, where it overrides it, its own `Omega`.
-    SubjectMixtureClass,
-    /// One subject's `[eta; kappa; period]` latent vector.
-    SubjectWithOccasions,
-    /// One group's `[kappa_g; eta..]`.
-    Group,
-    /// One group's `[kappa_g; latent..]` over occasion-aware members.
-    GroupWithOccasions,
-    /// One top-level unit of a group chain, `[hub; eta..]`.
-    GroupChainUnit,
-}
-
-impl BlockKind {
-    pub(crate) fn noun(self, count: usize) -> &'static str {
-        match (self, count == 1) {
-            (Self::Subject | Self::SubjectWithOccasions, true) => "subject",
-            (Self::Subject | Self::SubjectWithOccasions, false) => "subjects",
-            (Self::SubjectMixtureClass, true) => "subject-class term",
-            (Self::SubjectMixtureClass, false) => "subject-class terms",
-            (Self::Group | Self::GroupWithOccasions, true) => "group",
-            (Self::Group | Self::GroupWithOccasions, false) => "groups",
-            (Self::GroupChainUnit, true) => "group-chain unit",
-            (Self::GroupChainUnit, false) => "group-chain units",
-        }
-    }
-}
+pub use mantra_information::BlockKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -380,29 +348,7 @@ pub(crate) fn audit_blocks(
     })
 }
 
-/// Three significant digits, in plain notation where that is readable.
-pub(crate) fn significant(value: f64) -> String {
-    let magnitude = value.abs();
-    if !value.is_finite() || magnitude == 0.0 {
-        return format!("{value}");
-    }
-    if !(1e-4..1e6).contains(&magnitude) {
-        return format!("{value:.2e}");
-    }
-    let decimals = (2 - magnitude.log10().floor() as i32).max(0) as usize;
-    format!("{value:.decimals$}")
-}
-
-/// At most this many blocks are named in the message; the typed lists hold all of them.
-const NAMED_IN_MESSAGE: usize = 5;
-
-pub(crate) fn named<T>(items: &[T], name: impl Fn(&T) -> String) -> String {
-    let mut names: Vec<String> = items.iter().take(NAMED_IN_MESSAGE).map(name).collect();
-    if items.len() > NAMED_IN_MESSAGE {
-        names.push(format!("{} more", items.len() - NAMED_IN_MESSAGE));
-    }
-    names.join(", ")
-}
+pub(crate) use mantra_information::block_evaluations::{named, significant};
 
 fn message(
     flagged: &[FlaggedBlock],

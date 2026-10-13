@@ -47,7 +47,7 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::block_evaluations::{BlockEvaluation, BlockEvaluations};
+use crate::block_evaluations::BlockEvaluations;
 use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
 use crate::trust_region::{model_hessian, run_trust_region, sr1_update, TrustRegionProblem};
 #[cfg(test)]
@@ -56,6 +56,7 @@ use crate::{
     apply_coordinates, covariance_boundary_diagnostics, fixed_effect_metric_is_degenerate,
     read_coordinates, FitConfig, FitIteration, FixedEffectMetric, JointCoordinates,
 };
+use mantra_information::block_evaluations::of_occasion_evaluation;
 
 /// The block-diagonal `[fixed; omega; pi; rho; residual]` expected-information metric for an
 /// occasion-aware model (issue #52 Stage 4 Gate B; the Rho block added by issue #81 Stage 2a
@@ -343,26 +344,6 @@ pub(crate) fn settings_for(policy: &RuntimePolicy) -> OccasionPopulationSettings
     }
 }
 
-/// What an objective evaluation says of each subject's block (issue #276).
-fn objective_blocks(evaluation: &OccasionPopulationEvaluation) -> Vec<BlockEvaluation> {
-    evaluation
-        .subjects
-        .iter()
-        .filter_map(|outcome| match outcome {
-            mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) => {
-                Some(BlockEvaluation {
-                    block: subject.subject.0.clone(),
-                    // An objective evaluation's Laplace term is its Hessian's own, or the
-                    // subject failed and the evaluation has no value.
-                    damping: 0.0,
-                    unconverged: !subject.converged,
-                })
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 fn objective_at(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -378,7 +359,7 @@ fn objective_at(
             objective_at_in_region(model, population, policy, cache, counters)
         })??;
     // An evaluation with a value: the one a trial is adopted or refused on.
-    evaluations.record(objective_blocks(&evaluation));
+    evaluations.record(of_occasion_evaluation(&evaluation));
     Ok((objective, evaluation))
 }
 
@@ -453,12 +434,7 @@ fn derivatives_at(
     // one that stopped at its cap is the treatment and not a finding; a damped factor is one
     // under any treatment.
     let capped_by_declaration = matches!(inner, OccasionInnerTreatment::InexactInner { .. });
-    evaluations.record(closure.subjects.iter().map(|subject| {
-        let block = BlockEvaluation::of_closure(
-            &subject.subject.0,
-            subject.converged,
-            &subject.regularization,
-        );
+    evaluations.record(closure.block_evaluations().into_iter().map(|block| {
         if capped_by_declaration {
             block.with_declared_cap()
         } else {
@@ -1017,7 +993,7 @@ default; omega/pi fallback step {fallback_step:e})"
         &evaluations,
         crate::BlockKind::SubjectWithOccasions,
         current_eval.total_subjects,
-        &objective_blocks(&current_eval),
+        &of_occasion_evaluation(&current_eval),
         &mut boundary_diagnostics,
     );
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
