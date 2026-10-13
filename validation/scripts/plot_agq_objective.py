@@ -33,7 +33,7 @@ fo_before = json.loads((reports / "agq_first_order_nodes_before.json").read_text
 fo_after = json.loads((reports / "agq_first_order_nodes_after.json").read_text())
 factor = json.loads((reports / "factor_convention.json").read_text())
 factor_audit = json.loads((reports / "factor_audit.json").read_text())
-share = json.loads((reports / "agq_node_share.json").read_text())
+share = json.loads((reports / "agq_node_share_before_first_order_nodes.json").read_text())
 split = json.loads((reports / "agq_adjoint_cost_split.json").read_text())
 audit = json.loads((root / "validation/ferx/reports/agq_audit.json").read_text())["results"]
 
@@ -539,8 +539,8 @@ nothing now ends the fit under the plateau gradient bound; the row reads `conver
 The adaptive gradient is linear in the mode sensitivity `S`, so an implicit-adjoint form exists: one solve `lambda = H^-1 psi` with
 `psi_m = a_m + <G, T_m>` (`a = sum_k w_k Q_eta(eta_k)`, `T_m = dH/d eta_m`, `G = 1/2 Sigma + sym(-L P L^T)`, `P` the lower triangle with halved diagonal of
 `L^T sqrt(2) sum_k w_k Q_eta(eta_k) z_k^T`) replaces the `p` per-parameter node moves with one `q x q` accumulation. It would not remove the dominant cost. Each
-non-centre node evaluates a second-order joint block (`subject_whitened_joint_blocks_at`), and the table gives that share of the adaptive gradient (`agq_node_share.rs`, one
-thread, medians of five; regenerate with `just agq-node-share`):
+non-centre node evaluated a second-order joint block (`subject_whitened_joint_blocks_at`) when this was measured, and the table gives that share of the adaptive gradient
+(`agq_node_share.rs`, one thread, medians of five; `agq_node_share_before_first_order_nodes.json`, measured before the first-order node blocks below and not regenerated):
 
 {md(['case', 'nodes per dimension', 'adaptive gradient (ms)', 'per-node blocks', 'everything else (upper bound on what an adjoint could save)'], share_rows)}
 
@@ -553,8 +553,8 @@ per-parameter algebra (`d_h`, `dSigma`, `dL` for every parameter) and the per-no
 The two parts an adjoint replaces are each at most 0.1% of the gradient, so it cannot speed up a fit measurably; it was not built (new derivative surface for no gain),
 and it would still reject `rtr`'s matrix-free Hessian action and mixtures. The lever the table points at was the node blocks themselves: a gradient-only path needs only
 first-order `[theta; eta]` derivatives at each node. That path is now built (see "First-order node blocks" under Cost) and removed 11-52% of the adaptive gradient time across the measured cells, where the
-adjoint would have removed under 0.2%. The two tables above are the measurement *before* that change (`agq_node_share.json`, `agq_adjoint_cost_split.json`), kept because they are
-what chose the lever. `laplace_gradient_backend = implicit_adjoint` and `rtr_curvature = adaptive` remain rejected by name.
+adjoint would have removed under 0.2%. The two tables above are the measurement *before* that change (`agq_node_share_before_first_order_nodes.json`, `agq_adjoint_cost_split.json`), kept because they are
+what chose the lever; `just agq-node-share` now writes `agq_node_share.json`, the same comparison against a gradient that no longer evaluates those blocks, which this page does not read. `laplace_gradient_backend = implicit_adjoint` and `rtr_curvature = adaptive` remain rejected by name.
 
 ## Scope and non-claims
 
