@@ -263,3 +263,26 @@ fn the_linearized_mode_differences_count_no_search_of_their_own() {
     assert_eq!(names(&capped_closure.damped_subjects), ["odd"]);
     assert_eq!(names(&capped_closure.unconverged_subjects).len(), 5);
 }
+
+/// Why the record matters: a regularised block is not a small perturbation of an exact one. In
+/// the group layout the two effects have equal variances, so the Gershgorin shift is exactly
+/// what lifts the negative eigenvalue to zero and the factor the latent vector is eliminated
+/// with has an eigenvalue of the damping margin, `1e-8`. The block's `Q_tx Q_xx^-1 Q_xt` is
+/// divided by it, and the population's conditional Hessian, of order `1e5` at converged modes,
+/// is of order `1e10` with that one block in it.
+#[test]
+fn a_block_eliminated_through_a_shifted_factor_dominates_the_population_hessian() {
+    let plan = indefinite_start::plan(Layout::Group);
+    let population = indefinite_start::population(Layout::Group);
+    let largest = |steps: usize| {
+        population_group_laplace_nll_closure(&plan, &population, &capped(steps), LOGDET_STEP, None)
+            .unwrap()
+            .hessian
+            .iter()
+            .flatten()
+            .fold(0.0_f64, |largest, value| largest.max(value.abs()))
+    };
+    let (regularised, exact) = (largest(1), largest(400));
+    assert!(exact < 1e6, "{exact:e}");
+    assert!(regularised > 1e9, "{regularised:e}");
+}

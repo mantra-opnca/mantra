@@ -432,7 +432,8 @@ mod tests {
                 // converge: coordinate 0's minus side.
                 Ok(PerturbedLogdet {
                     value: at[0].exp() + 3.0 * (2.0 * at[1]).exp(),
-                    damping: 10.0 * c as f64 + if side > 0.0 { 2.0 } else { 3.0 },
+                    // The larger of a coordinate's two is its plus side, the one asked for first.
+                    damping: 10.0 * c as f64 + if side > 0.0 { 3.0 } else { 2.0 },
                     converged: (c, side) != (0, -1.0),
                 })
             };

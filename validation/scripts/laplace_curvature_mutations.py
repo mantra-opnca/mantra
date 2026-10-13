@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Issue #271: each plausible wrong implementation of the conditional-Hessian audit, applied in
-turn, against the tests meant to catch it.
+"""Issues #271 and #276: each plausible wrong implementation of the conditional-Hessian audit,
+and of the report of a block damped or stopped short on the way to it, applied in turn, against
+the tests meant to catch it.
 
 A test that still passes under the wrong implementation it targets proves nothing
 (`validation/README.md`). This script substitutes one wrong line at a time into the working tree,
@@ -8,7 +9,9 @@ runs the tests named for it, records whether any failed, and restores the file. 
 whose anchor is not found exactly once is an error, not a skipped row: the source moved and the
 mutation has to follow it.
 
-Usage: laplace_curvature_mutations.py ROOT
+Usage: laplace_curvature_mutations.py ROOT [--only SUBSTRING]
+`--only` runs the mutations whose description contains the text and writes nothing: a
+development aid, never evidence.
 Writes ROOT/validation/laplace_curvature/reports/mutations.json; rendered by
 `laplace_curvature_evidence.py`. On demand (`just laplace-curvature-mutations`): it rebuilds the
 test binaries once per mutation. Run it on a clean build tree and nothing else beside it, since
@@ -20,10 +23,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else ".").resolve()
 REPORT = ROOT / "validation/laplace_curvature/reports/mutations.json"
 ENGINE = "crates/mantra-engine/src/prior_whitened_curvature.rs"
 PRIOR = "crates/mantra-engine/src/latent_prior.rs"
+CHAIN_PRIOR = "crates/mantra-engine/src/group_chain_execution.rs"
+GROUP_PRIOR = "crates/mantra-engine/src/group_execution.rs"
 AUDIT = "crates/mantra-fit/src/conditional_hessian_audit.rs"
 TRUST_REGION = "crates/mantra-fit/src/trust_region.rs"
 RUN_CONTEXT = "crates/mantra-fit/src/run_context.rs"
@@ -32,11 +37,37 @@ KERNEL = ("mantra-engine", ("--lib", "prior_whitened"))
 SUBJECT = ("mantra-engine", ("--test", "prior_whitened_curvature"))
 LAYOUTS = ("mantra-information", ("--test", "group_chain_population_closure", "--test",
                                   "group_occasion_covariates", "whiten"))
+BLOCK_LAYOUT = ("mantra-engine", ("--test", "group_chain_execution", "--test", "group_execution"))
 FINDING = ("mantra-fit", ("--lib", "conditional_hessian_audit"))
 FITS = ("mantra-fit", ("--test", "conditional_hessian_audit", "--test",
                        "conditional_hessian_audit_structured"))
 NAMES = {KERNEL: "kernel unit tests", SUBJECT: "engine subject tests",
-         LAYOUTS: "structured layout tests", FINDING: "audit unit tests", FITS: "fit-level tests"}
+         LAYOUTS: "structured layout tests", BLOCK_LAYOUT: "engine block tests",
+         FINDING: "audit unit tests", FITS: "fit-level tests"}
+
+# Issue #276.
+ARROW = "crates/mantra-engine/src/block_elimination.rs"
+DENSE = "crates/mantra-engine/src/occasion_execution.rs"
+OCCASION_POPULATION = "crates/mantra-engine/src/occasion_population.rs"
+ELIMINATION = "crates/mantra-information/src/latent_elimination.rs"
+DIFFERENCES = "crates/mantra-information/src/perturbed_plans.rs"
+RECORD = "crates/mantra-fit/src/block_evaluations.rs"
+OCCASION_FIT = "crates/mantra-fit/src/occasion_fit.rs"
+GROUP_FIT = "crates/mantra-fit/src/group_fit.rs"
+JOINT = "crates/mantra-fit/src/joint_simultaneous.rs"
+
+FACTORS = ("mantra-engine", ("--lib", "arrow_matrix"))
+TERMS = ("mantra-engine", ("--test", "laplace_term_damping"))
+CLOSURES = ("mantra-information", ("--test", "block_regularization"))
+RESOLVES = ("mantra-information", ("--lib", "half_logdet_central_differences"))
+COLLECTOR = ("mantra-fit", ("--lib", "block_evaluations"))
+STRUCTURED_FITS = ("mantra-fit", ("--test", "block_evaluations"))
+STALE = ("mantra-fit", ("--lib", "a_joint_simultaneous_fit_does_not_report_the_fit_before_it"))
+NAMES.update({
+    FACTORS: "arrow and dense factor tests", TERMS: "engine Laplace-term tests",
+    CLOSURES: "closure tests", RESOLVES: "log-determinant difference tests",
+    COLLECTOR: "collector and report unit tests", STRUCTURED_FITS: "four-fitter tests",
+    STALE: "stale-collector test"})
 
 # (what is wrong, file, the line as it is, the line as it is wrong, the tests that must fail)
 MUTATIONS = [
@@ -62,8 +93,8 @@ MUTATIONS = [
      "                if i == j { lower[(next + i, next + j)] = (0..=i).map(|k| "
      "block.covariance_lower[i][k].powi(2)).sum::<f64>().sqrt(); }", [KERNEL, SUBJECT]),
     ("a random effect held at zero kept in the audited Hessian", ENGINE,
-     "    let hessian = reduced_matrix(&carrier.hessian, &held_zero);",
-     "    let hessian = carrier.hessian.clone();", [SUBJECT]),
+     "    let coordinates: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();",
+     "    let coordinates: Vec<usize> = (0..q).collect();", [SUBJECT]),
     ("a mixture audited at its most probable class only", ENGINE,
      "            let Some(mixture) = &subject_evaluation.mixture else {",
      "            let Some(mixture) = &subject_evaluation.mixture.as_ref().filter(|_| false) else {",
@@ -72,24 +103,28 @@ MUTATIONS = [
      "                        Ok(plan) => single_level_block(\n                            &plan,",
      "                        Ok(_plan) => single_level_block(\n                            model,",
      [FITS]),
-    ("a group chain's hub whitened tier by tier, not at each instance's own offset", ENGINE,
+    # Since issue #280 the audit and the mode search read one prior layout
+    # (`group_chain_prior_blocks`, `group_prior_blocks`), so these two are wrong layouts of the
+    # block itself and are held by the engine's tests of it as well.
+    ("a group chain's hub whitened tier by tier, not at each instance's own offset", CHAIN_PRIOR,
      "    instances.sort_unstable();",
      "    instances.sort_by_key(|(_, tier)| *tier); let mut at = 0; for instance in &mut instances "
-     "{ instance.0 = at; at += model.group_chain[instance.1].group_effect_ids.len(); }", [LAYOUTS]),
+     "{ instance.0 = at; at += model.group_chain[instance.1].group_effect_ids.len(); }",
+     [LAYOUTS, BLOCK_LAYOUT]),
     ("an occasion block whitened by `Omega` on every tier", PRIOR,
      "                covariance_lower: self.pi_lower.clone(),",
      "                covariance_lower: self.omega_lower.clone(),", [LAYOUTS]),
-    ("a group's members whitened by the group covariance", ENGINE,
-     "    let mut prior = group_tier_blocks(model, &[(0, 0)])?;\n    if q > 0 {\n"
-     "        let omega_lower = cholesky(&model.omega)?;",
-     "    let mut prior = group_tier_blocks(model, &[(0, 0)])?;\n    if q > 0 {\n"
-     "        let omega_lower = cholesky(&model.group_chain[0].sigma_group)?;", [LAYOUTS]),
+    ("a group's members whitened by the group covariance", GROUP_PRIOR,
+     "        let omega_lower = model.omega_lower()?.to_vec();\n"
+     "        for member in 0..members {\n            blocks.push(PriorBlock {\n"
+     "                offset: r + member * q,",
+     "        let omega_lower = model.sigma_group_lower(0)?.to_vec();\n"
+     "        for member in 0..members {\n            blocks.push(PriorBlock {\n"
+     "                offset: r + member * q,", [LAYOUTS, BLOCK_LAYOUT]),
     ("a structured block's log-determinant not taken from the audited matrix", ENGINE,
-     "        hessian_log_determinant: cholesky(hessian)\n            .ok()\n"
-     "            .map(|lower| logdet_from_cholesky(&lower)),\n"
-     "        coordinates: (0..hessian.len()).collect(),",
-     "        hessian_log_determinant: Some(0.0),\n"
-     "        coordinates: (0..hessian.len()).collect(),", [LAYOUTS, FITS]),
+     "        hessian_log_determinant: lower\n"
+     "            .map(|lower| logdet_from_cholesky(&lower) - whitening.prior_log_determinant()),",
+     "        hessian_log_determinant: lower.map(|_| 0.0),", [LAYOUTS, FITS]),
     ("a Hessian that is not positive definite passes the audit", AUDIT,
      "        let finding = if !positive_definite {\n            BlockFinding::NotPositiveDefinite\n"
      "        } else if",
@@ -143,6 +178,89 @@ MUTATIONS = [
 ]
 
 
+# Issue #276: the damping behind a Laplace term, what a closure carries of it, and what a
+# structured fit reports of the evaluations it used.
+BLOCK_EVALUATION_MUTATIONS = [
+    ("the arrow factor reports no damping", ARROW,
+     "        Ok((factors, damping))", "        Ok((factors, 0.0 * damping))",
+     [FACTORS, TERMS, CLOSURES]),
+    ("the dense factor reports no damping", DENSE,
+     "            inverse_quadratic_forms,\n            damping,\n        })",
+     "            inverse_quadratic_forms,\n            damping: 0.0 * damping,\n        })",
+     [FACTORS]),
+    ("an occasion evaluation drops the damping its Laplace term reported", OCCASION_POPULATION,
+     "                    hessian_damping: result.hessian_damping,\n"
+     "                    iterations: result.iterations,",
+     "                    hessian_damping: 0.0 * result.hessian_damping,\n"
+     "                    iterations: result.iterations,", [TERMS, STRUCTURED_FITS]),
+    ("a closure drops the damping of its block's Laplace term", ELIMINATION,
+     "            laplace_hessian_damping,\n            latent_hessian_damping:",
+     "            laplace_hessian_damping: 0.0 * laplace_hessian_damping,\n"
+     "            latent_hessian_damping:", [CLOSURES]),
+    ("a closure drops the damping of the factor it eliminates the latent vector with",
+     ELIMINATION,
+     "            latent_hessian_damping: elimination.damping,",
+     "            latent_hessian_damping: 0.0 * elimination.damping,", [CLOSURES]),
+    ("the log-determinant differences keep the last damping, not the largest", DIFFERENCES,
+     "        self.largest_damping = self.largest_damping.max(evaluation.damping);",
+     "        self.largest_damping = evaluation.damping;", [RESOLVES]),
+    ("a re-solve that stopped short is not counted", DIFFERENCES,
+     "        self.unconverged += usize::from(!evaluation.converged);",
+     "        self.unconverged += 0 * usize::from(!evaluation.converged);",
+     [RESOLVES, CLOSURES]),
+    ("the collector is fed at the start only, never by a trial", TRUST_REGION,
+     "        self.evaluations.record(S::blocks(&closure));\n"
+     "        Ok((model, candidate_point, closure))",
+     "        Ok((model, candidate_point, closure))", [COLLECTOR]),
+    ("the collector is not fed at the start", TRUST_REGION,
+     "        evaluations.record(S::blocks(&closure));\n"
+     "        S::record_modes(&closure, &mut cache);",
+     "        S::record_modes(&closure, &mut cache);", [COLLECTOR, STRUCTURED_FITS]),
+    ("the occasion fitter counts its closures and not its objective evaluations", OCCASION_FIT,
+     "    evaluations.record(objective_blocks(&evaluation));\n    Ok((objective, evaluation))",
+     "    Ok((objective, evaluation))", [STRUCTURED_FITS]),
+    ("a search that stopped short is not reported", RECORD,
+     "            unconverged: !converged || regularization.logdet_gradient_unconverged > 0,",
+     "            unconverged: false,", [COLLECTOR, STRUCTURED_FITS]),
+    ("a search capped by the declared inexact-inner treatment is reported as stopped short",
+     OCCASION_FIT,
+     "    let capped_by_declaration = matches!(inner, OccasionInnerTreatment::InexactInner { .. });",
+     "    let capped_by_declaration = false;", [STRUCTURED_FITS]),
+    ("a block keeps its last damping, not its largest", RECORD,
+     "                    tally.largest_damping = tally.largest_damping.max(block.damping);",
+     "                    tally.largest_damping = block.damping;", [COLLECTOR]),
+    ("a fit with nothing to report carries a record", RECORD,
+     "    if evaluations.blocks.is_empty() {\n        return None;\n    }",
+     "    if evaluations.block_evaluations == 0 {\n        return None;\n    }",
+     [COLLECTOR, STRUCTURED_FITS]),
+    ("the record's sentences are left out of the boundary diagnostics", RECORD,
+     "    boundary_diagnostics.extend(messages.iter().cloned());",
+     "    let _ = &boundary_diagnostics;", [COLLECTOR, STRUCTURED_FITS]),
+    ("the record's sentences are added after the audit's finding", GROUP_FIT,
+     "    let block_evaluations = crate::block_evaluations::report(\n"
+     "        &evaluations,\n"
+     "        crate::BlockKind::Group,\n"
+     "        current_closure.group_closures.len(),\n"
+     "        &<GroupStructure as LatentClosure>::blocks(&current_closure),\n"
+     "        &mut boundary_diagnostics,\n"
+     "    );\n"
+     "    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(",
+     "    let mut late = Vec::new();\n"
+     "    let block_evaluations = crate::block_evaluations::report(\n"
+     "        &evaluations,\n"
+     "        crate::BlockKind::Group,\n"
+     "        current_closure.group_closures.len(),\n"
+     "        &<GroupStructure as LatentClosure>::blocks(&current_closure),\n"
+     "        &mut late,\n"
+     "    );\n"
+     "    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(",
+     [STRUCTURED_FITS]),
+    ("the joint simultaneous fit does not clear the collectors it reads", JOINT,
+     "    crate::clear_closure_cache();\n    // Issue #81 axis 1:",
+     "    // Issue #81 axis 1:", [STALE]),
+]
+
+
 def run(target):
     crate, arguments = target
     done = subprocess.run(["cargo", "test", "-q", "-p", crate, *arguments], cwd=ROOT,
@@ -152,11 +270,16 @@ def run(target):
 
 
 def main():
-    for target in NAMES:
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+    listed = [(271, *mutation) for mutation in MUTATIONS]
+    listed += [(276, *mutation) for mutation in BLOCK_EVALUATION_MUTATIONS]
+    if only:
+        listed = [mutation for mutation in listed if only in mutation[1]]
+    for target in dict.fromkeys(target for mutation in listed for target in mutation[5]):
         if run(target)["failed"]:
             raise SystemExit(f"the {NAMES[target]} fail before any mutation")
     rows = []
-    for name, path, old, new, targets in MUTATIONS:
+    for issue, name, path, old, new, targets in listed:
         file = ROOT / path
         original = file.read_text()
         if original.count(old) != 1:
@@ -168,12 +291,16 @@ def main():
             file.write_text(original)
         if not all(outcome["compiled"] for outcome in outcomes):
             raise SystemExit(f"`{name}` does not compile: it is not a wrong implementation")
-        rows.append({"mutation": name, "file": path, "outcomes": outcomes,
+        rows.append({"issue": issue, "mutation": name, "file": path, "outcomes": outcomes,
                      "caught": any(outcome["failed"] for outcome in outcomes)})
         print(f"{'caught' if rows[-1]['caught'] else 'MISSED'}  {name}", file=sys.stderr)
+    if only:
+        missed = [row["mutation"] for row in rows if not row["caught"]]
+        raise SystemExit(f"partial run, nothing written; missed: {missed or 'none'}")
     head = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], capture_output=True, text=True,
                           cwd=ROOT).stdout.strip()
-    REPORT.write_text(json.dumps({"issue": 271, "head": head, "mutations": rows}, indent=1) + "\n")
+    REPORT.write_text(json.dumps({"issue": 271, "issues": [271, 276], "head": head,
+                                  "mutations": rows}, indent=1) + "\n")
     if not all(row["caught"] for row in rows):
         raise SystemExit("a wrong implementation passed its tests")
 

@@ -334,13 +334,13 @@ mod tests {
         evaluations.record([
             evaluation("a", 0.0, false),
             evaluation("b", 0.0, true),
-            evaluation("odd", 0.3, true),
+            evaluation("odd", 0.7, true),
         ]);
-        // A trial: `odd` damped by more, converged.
+        // A trial: `odd` damped by less, converged.
         evaluations.record([
             evaluation("a", 0.0, false),
             evaluation("b", 0.0, false),
-            evaluation("odd", 0.7, false),
+            evaluation("odd", 0.3, false),
         ]);
         // The reported point: `b` unconverged again, nothing damped.
         let reported = [

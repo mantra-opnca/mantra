@@ -60,6 +60,12 @@ fn check<R: Serialize>(
         "{fitter}: {}",
         silent["conditional_hessian_audit"]
     );
+    // Nor did any evaluation on the way regularise a block or stop a search short (issue #276).
+    assert!(
+        silent.get("block_evaluations").is_none(),
+        "{fitter}: {}",
+        silent["block_evaluations"]
+    );
     let mut listed = serde_json::to_value(fit(short(Some(1e300)))).unwrap();
     let audit = listed
         .as_object_mut()
