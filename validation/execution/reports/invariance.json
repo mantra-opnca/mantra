@@ -1,17 +1,60 @@
 {
  "issue": 17,
  "baseline": "9a46f19496667e13184b38d5ea9cb31b11908b12",
- "head": "9a46f19496667e13184b38d5ea9cb31b11908b12",
- "working_tree_dirty": true,
+ "head": "076bd7807f2a61091019b044c941640648875d18",
+ "working_tree_dirty": false,
  "filter": null,
  "cases": 349,
- "identical": 349,
- "expected_differences": [],
- "expected_patterns": [],
+ "identical": 327,
+ "expected_differences": [
+  "backend/joint-simultaneous/full-implicit-closure",
+  "backend/joint-simultaneous/implicit-adjoint",
+  "base/joint-simultaneous/iterations-1",
+  "base/joint-simultaneous/iterations-6",
+  "canonicalize/bfgs",
+  "canonicalize/joint-simultaneous",
+  "canonicalize/lbfgs",
+  "generic-ode/joint-simultaneous",
+  "held/joint-simultaneous",
+  "iov-lumped/joint-simultaneous",
+  "mixture/joint-simultaneous/fit-weights",
+  "mixture/joint-simultaneous/fixed-weights",
+  "stopping/euclidean/loose-gradient",
+  "stopping/euclidean/plateau",
+  "stopping/euclidean/to-convergence",
+  "stopping/joint-simultaneous/already-converged",
+  "stopping/joint-simultaneous/loose-gradient",
+  "stopping/joint-simultaneous/plateau",
+  "stopping/joint-simultaneous/to-convergence",
+  "stopping/lbfgs/loose-gradient",
+  "stopping/lbfgs/plateau",
+  "stopping/lbfgs/to-convergence"
+ ],
+ "expected_patterns": [
+  "canonicalize/bfgs",
+  "canonicalize/lbfgs",
+  "stopping/lbfgs/loose-gradient",
+  "stopping/lbfgs/plateau",
+  "stopping/lbfgs/to-convergence",
+  "stopping/euclidean/loose-gradient",
+  "stopping/euclidean/plateau",
+  "stopping/euclidean/to-convergence",
+  "*/joint-simultaneous*"
+ ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
- "declared_differences": {},
+ "declared_differences": {
+  "canonicalize/bfgs": "issue #278: the long first step that ended this fit 'converged' at 143.32 after four iterations is refused; six iterations reach 10.21",
+  "canonicalize/lbfgs": "issue #278: the long first step that ended this fit 'converged' at 143.32 after four iterations is refused; six iterations reach 2.46",
+  "stopping/lbfgs/loose-gradient": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
+  "stopping/lbfgs/plateau": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
+  "stopping/lbfgs/to-convergence": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
+  "stopping/euclidean/loose-gradient": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
+  "stopping/euclidean/plateau": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
+  "stopping/euclidean/to-convergence": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
+  "*/joint-simultaneous*": "issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is identical"
+ },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
   "baseline": "9a46f19496667e13184b38d5ea9cb31b11908b12",
@@ -247,11 +290,11 @@
   },
   "backend/joint-simultaneous/full-implicit-closure": {
    "baseline": "db499feec2ff5237f0f6c259e3ed4797a9e24c4716f9b450c261b281f2069f17",
-   "new": "db499feec2ff5237f0f6c259e3ed4797a9e24c4716f9b450c261b281f2069f17"
+   "new": "71d9406a9db056b2043d59ca7e080ed12093f18e707485ec3dd00307a82c9cd8"
   },
   "backend/joint-simultaneous/implicit-adjoint": {
    "baseline": "6740409e6ef717f6c86e4fa26ccba5386823c75b42392589a31e0d0bb3e3c22d",
-   "new": "6740409e6ef717f6c86e4fa26ccba5386823c75b42392589a31e0d0bb3e3c22d"
+   "new": "34c49f213784198beea1d43124801dcdb93e19196977ca621d5ba918e4913e44"
   },
   "backend/lbfgs/full-implicit-closure": {
    "baseline": "2562b94f044d27572da52fe3b6669113ad1d7590dda5bb9bf3c54f3baa194867",
@@ -327,11 +370,11 @@
   },
   "base/joint-simultaneous/iterations-1": {
    "baseline": "a87eb9f01be00d4c2b09969ac946a2781ad43589d719c41ca690b7a33c3ae1ea",
-   "new": "a87eb9f01be00d4c2b09969ac946a2781ad43589d719c41ca690b7a33c3ae1ea"
+   "new": "4e3a7f11850776b6497d0164806e5a706a212a76cd1f3d0cb2c649e16eea79f9"
   },
   "base/joint-simultaneous/iterations-6": {
    "baseline": "9bb9aba0b05affcacee078852b256cda3ce96cedf2a1c5a10122461c4ac689ad",
-   "new": "9bb9aba0b05affcacee078852b256cda3ce96cedf2a1c5a10122461c4ac689ad"
+   "new": "db61e1e5c70535ef4569a43c82c23fd66cabc1e99d8d9dfb74324e8882eab89c"
   },
   "base/lbfgs/iterations-0": {
    "baseline": "6ac61108b40ab187d34be28f5d897481250c804926ab86ffd46e74ebe6915b40",
@@ -395,7 +438,7 @@
   },
   "canonicalize/bfgs": {
    "baseline": "2782f896e9d7066b8f13b656c5776bb12fd252397db354317bcbc48c7fad9c42",
-   "new": "2782f896e9d7066b8f13b656c5776bb12fd252397db354317bcbc48c7fad9c42"
+   "new": "97d5795d85114caacdcc4eccc5a45d7d70902de4a97e721ed57a5bc69fd5ce3c"
   },
   "canonicalize/euclidean": {
    "baseline": "90434c15139abd045e5fcc834c434cfddced7ca973b68ee4b1603a4f0dc76f0b",
@@ -407,11 +450,11 @@
   },
   "canonicalize/joint-simultaneous": {
    "baseline": "ba6d9877ce6a7fe5c7a007aa0f01800863ffc2078327bd58be7fa1bc3296fe42",
-   "new": "ba6d9877ce6a7fe5c7a007aa0f01800863ffc2078327bd58be7fa1bc3296fe42"
+   "new": "a552940dc722df6622e1b5be17f142735c31827f7e8ab8882eb4f8e407873d73"
   },
   "canonicalize/lbfgs": {
    "baseline": "30a39aaedddf895357b05af763e79f22ea98d420b0e6638d912a4e8fc0950b26",
-   "new": "30a39aaedddf895357b05af763e79f22ea98d420b0e6638d912a4e8fc0950b26"
+   "new": "c55bf34adb9b999be3555217d16b5c19176df089f06c63a7b9705d2bb4a48bb6"
   },
   "canonicalize/natural-gradient": {
    "baseline": "d7c0c8bda7b9d26daea9aa86400d8412b5c3c6fa05806b93cfd89c52bc47cfa1",
@@ -683,7 +726,7 @@
   },
   "generic-ode/joint-simultaneous": {
    "baseline": "ee0b1eb68fe10b2e45c6f573159a8f2b4def08bbcc817b7bd0810fe07b19fe67",
-   "new": "ee0b1eb68fe10b2e45c6f573159a8f2b4def08bbcc817b7bd0810fe07b19fe67"
+   "new": "03008e72a3cc3e7613299ab4abfbb3f7d4c66fec58315e5b8cdb6dd7fd73e04d"
   },
   "generic-ode/lbfgs": {
    "baseline": "6f655d1b16f5f2599add4e1da167ad46c29009a7e7980e596e14bcda78f3628f",
@@ -727,7 +770,7 @@
   },
   "held/joint-simultaneous": {
    "baseline": "c459e7ca0e1c8aaa91cf7b157a58d167c9d24a5a323a3fdd202de24055ff47a9",
-   "new": "c459e7ca0e1c8aaa91cf7b157a58d167c9d24a5a323a3fdd202de24055ff47a9"
+   "new": "7107686e5f44bc58abfada8973fcbf96ad05f1f92fb10236f6c72e0392a0c552"
   },
   "held/lbfgs": {
    "baseline": "f80a12feb35013f41f0f76f773e18baacc67337f2a3dace2e78bd6e2f0068920",
@@ -775,7 +818,7 @@
   },
   "iov-lumped/joint-simultaneous": {
    "baseline": "d1d74a21ac0df008b65aa7679b5e3cf93e47f4f00768fd05a134c16af2900e22",
-   "new": "d1d74a21ac0df008b65aa7679b5e3cf93e47f4f00768fd05a134c16af2900e22"
+   "new": "f70e8ef1a358fcd87f7de80eeb16e011d5f42fed954b0dc64349bd7ede148147"
   },
   "iov-lumped/lbfgs": {
    "baseline": "986021b2418b98070d822d60abffbe69114b338682840416f6c77550df97ae74",
@@ -843,7 +886,7 @@
   },
   "mixture/joint-simultaneous/fit-weights": {
    "baseline": "ae527858d083f3f7ced2bdb01f67da672526ad5b44f55799ee60493c9da2ec95",
-   "new": "ae527858d083f3f7ced2bdb01f67da672526ad5b44f55799ee60493c9da2ec95"
+   "new": "44308fcdd489b41c098fd28b041e9a0b4236dc09892e2a43410bb782f1e68a37"
   },
   "mixture/joint-simultaneous/fit-weights-predictor": {
    "baseline": "c501119d1ba5e31881ad5646056bc4ae4d9a9998b500f6d635a326314c637f20",
@@ -851,7 +894,7 @@
   },
   "mixture/joint-simultaneous/fixed-weights": {
    "baseline": "2decc8b781d9e074373663b295b8b99842f3de320d20469b7f1467bfff657778",
-   "new": "2decc8b781d9e074373663b295b8b99842f3de320d20469b7f1467bfff657778"
+   "new": "9ce8a84783b2e92f77017478b5f07bd93aa8d71ea4113429010998322cd842a5"
   },
   "mixture/lbfgs/fit-weights": {
    "baseline": "67e1d104e6ff63c30c2529710d9a6b7a65e23dc70c2b4538c77e15a23392b6a8",
@@ -1347,15 +1390,15 @@
   },
   "stopping/euclidean/loose-gradient": {
    "baseline": "286f0b2f95d2c17a7d8cee1152d5d365c01031a29995d04c22044e380fa700dd",
-   "new": "286f0b2f95d2c17a7d8cee1152d5d365c01031a29995d04c22044e380fa700dd"
+   "new": "8c57c1ee3b62518b0e09a707e5ef7a342c3298dee822686fee30407911d5b6f8"
   },
   "stopping/euclidean/plateau": {
    "baseline": "bd356c8b058711e6464ef6b4f78e4ca9ac541ab65370496cd24a63f29fb48f12",
-   "new": "bd356c8b058711e6464ef6b4f78e4ca9ac541ab65370496cd24a63f29fb48f12"
+   "new": "d267ebc6b48e90fa5b20bfe8a1912d5dd998f7341e170c34b60a3e63e9f2d010"
   },
   "stopping/euclidean/to-convergence": {
    "baseline": "2a6c611d6e3417e56e6776788520adfaa66a13a3e08769304bedcb12ca9e75ae",
-   "new": "2a6c611d6e3417e56e6776788520adfaa66a13a3e08769304bedcb12ca9e75ae"
+   "new": "b693735db63df349e679fc64dd183fe9b8d7ed2e40ad18d73912f2d5d6f373a5"
   },
   "stopping/fisher/already-converged": {
    "baseline": "5912f668742f33d51eb5609f0dcb1cd3e1f17635c317b260915f40481b152e87",
@@ -1423,19 +1466,19 @@
   },
   "stopping/joint-simultaneous/already-converged": {
    "baseline": "82aa64fb88fc903f2b163f704bc18328bd761be8a95b9e52c92eb3c9d27dfb57",
-   "new": "82aa64fb88fc903f2b163f704bc18328bd761be8a95b9e52c92eb3c9d27dfb57"
+   "new": "eeafb4af0ed407489a57c94eee94c621c21982b196042b6d423529dc69973e5d"
   },
   "stopping/joint-simultaneous/loose-gradient": {
    "baseline": "43558c8ee10ad9afd794721de5e2b2e664d0c26fb8c9ac6ed567148784328bc5",
-   "new": "43558c8ee10ad9afd794721de5e2b2e664d0c26fb8c9ac6ed567148784328bc5"
+   "new": "48e26a14fa2a4498beaec047a9826665103937f1c4f15e9d58e3702e91517308"
   },
   "stopping/joint-simultaneous/plateau": {
    "baseline": "46fcd6c47954792d41da7791dca7997b4ad583a0c1aadd7888a010accdf4fff9",
-   "new": "46fcd6c47954792d41da7791dca7997b4ad583a0c1aadd7888a010accdf4fff9"
+   "new": "6f32b0ddf5ddcce781d46c76519029280a3161c427dc0996ef151a96e3cea7d5"
   },
   "stopping/joint-simultaneous/to-convergence": {
    "baseline": "0fb285c7c78e5a9812cba2e52f79d7bb629c956aa55f4e32555429f70390edd7",
-   "new": "0fb285c7c78e5a9812cba2e52f79d7bb629c956aa55f4e32555429f70390edd7"
+   "new": "a49011dcd57ce478fc964a4f7248af0850d25651e903de90c5b51ec332e5be92"
   },
   "stopping/lbfgs/already-converged": {
    "baseline": "e7c44553335751300d6677fee6f1d0cf729f7fa3a1070d1f7547a8a09e5c4337",
@@ -1443,15 +1486,15 @@
   },
   "stopping/lbfgs/loose-gradient": {
    "baseline": "21daf83d8e3387be56c7018a7ec5321cea58eb1d5ea2cc3f574e039170349935",
-   "new": "21daf83d8e3387be56c7018a7ec5321cea58eb1d5ea2cc3f574e039170349935"
+   "new": "bc14801c6d9be08fabb373daa48852e0a7a85c2353721349c75f591302bd9395"
   },
   "stopping/lbfgs/plateau": {
    "baseline": "9dccf71ab1addc2e7bcb89d32796b98de155efe1fbf448315a2743102c8c78ec",
-   "new": "9dccf71ab1addc2e7bcb89d32796b98de155efe1fbf448315a2743102c8c78ec"
+   "new": "59de55156524d6cac8ef5f939d5b6d11238a55b2cd6efa7bbb8ad34f35ddcfa1"
   },
   "stopping/lbfgs/to-convergence": {
    "baseline": "61e4d9c343adc6b592f4bdb3dd34d53fe44e3cb08413c9d4de598db31b77c9e3",
-   "new": "61e4d9c343adc6b592f4bdb3dd34d53fe44e3cb08413c9d4de598db31b77c9e3"
+   "new": "86d5e13bdb1563dc57a08e15bc8c101e00fb09bc0fc914cf3681930732146aec"
   },
   "stopping/natural-gradient/already-converged": {
    "baseline": "7de954b6193ce45542ae7a5f2c1772c42ea819c53003abfee07e22c121d9cbb3",
