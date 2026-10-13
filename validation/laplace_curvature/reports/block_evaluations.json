@@ -1,0 +1,389 @@
+{
+ "issue": 276,
+ "cases": 366,
+ "cases_without_a_structured_fit": 333,
+ "summary": {
+  "group": {
+   "fits": 6,
+   "converged": 4,
+   "reported": 0,
+   "damped": 0,
+   "unconverged": 0,
+   "blocks": 12
+  },
+  "group_occasion": {
+   "fits": 6,
+   "converged": 4,
+   "reported": 0,
+   "damped": 0,
+   "unconverged": 0,
+   "blocks": 12
+  },
+  "occasion": {
+   "fits": 16,
+   "converged": 7,
+   "reported": 7,
+   "damped": 7,
+   "unconverged": 7,
+   "blocks": 83
+  },
+  "group_chain": {
+   "fits": 5,
+   "converged": 4,
+   "reported": 0,
+   "damped": 0,
+   "unconverged": 0,
+   "blocks": 20
+  }
+ },
+ "fits": [
+  {
+   "case": "cli/fit-group",
+   "fitter": "group",
+   "blocks": 2,
+   "iterations": 12,
+   "converged": false,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "cli/fit-group-occasion",
+   "fitter": "group_occasion",
+   "blocks": 2,
+   "iterations": 12,
+   "converged": false,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "cli/fit-occasion",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 12,
+   "converged": false,
+   "block_evaluations": 57,
+   "reported": true,
+   "damped_blocks": 3,
+   "damped_block_evaluations": 4,
+   "largest_damping": 169.55148776997058,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 3,
+   "unconverged_block_evaluations": 3,
+   "unconverged_at_the_reported_point": 0
+  },
+  {
+   "case": "group-chain/fit",
+   "fitter": "group_chain",
+   "blocks": 4,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "group-occasion/fit",
+   "fitter": "group_occasion",
+   "blocks": 2,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "group/fit",
+   "fitter": "group",
+   "blocks": 2,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "occasion/cold-start",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": 27,
+   "reported": false
+  },
+  {
+   "case": "occasion/inexact-inner",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": 27,
+   "reported": true,
+   "damped_blocks": 3,
+   "damped_block_evaluations": 4,
+   "largest_damping": 169.55148488392965,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 3,
+   "unconverged_block_evaluations": 3,
+   "unconverged_at_the_reported_point": 0
+  },
+  {
+   "case": "occasion/period",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 4,
+   "converged": false,
+   "block_evaluations": 72,
+   "reported": false
+  },
+  {
+   "case": "occasion/warm-start",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": 27,
+   "reported": true,
+   "damped_blocks": 2,
+   "damped_block_evaluations": 3,
+   "largest_damping": 81.34871477039279,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 2,
+   "unconverged_block_evaluations": 4,
+   "unconverged_at_the_reported_point": 0
+  },
+  {
+   "case": "occasion/warm-start-with-predictor",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 6,
+   "converged": false,
+   "block_evaluations": 27,
+   "reported": true,
+   "damped_blocks": 3,
+   "damped_block_evaluations": 4,
+   "largest_damping": 169.55148776997058,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 3,
+   "unconverged_block_evaluations": 3,
+   "unconverged_at_the_reported_point": 0
+  },
+  {
+   "case": "recipe/fit-occasion/nested_random_effects.period_recovery_fit",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 32,
+   "converged": true,
+   "block_evaluations": 456,
+   "reported": false
+  },
+  {
+   "case": "recipe/fit-occasion/nested_random_effects.period_recovery_naive_fit",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 15,
+   "converged": true,
+   "block_evaluations": 216,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-chain/already-converged",
+   "fitter": "group_chain",
+   "blocks": 4,
+   "iterations": 1,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-chain/loose-gradient",
+   "fitter": "group_chain",
+   "blocks": 4,
+   "iterations": 9,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-chain/plateau",
+   "fitter": "group_chain",
+   "blocks": 4,
+   "iterations": 16,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-chain/to-convergence",
+   "fitter": "group_chain",
+   "blocks": 4,
+   "iterations": 15,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-occasion/already-converged",
+   "fitter": "group_occasion",
+   "blocks": 2,
+   "iterations": 1,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-occasion/loose-gradient",
+   "fitter": "group_occasion",
+   "blocks": 2,
+   "iterations": 15,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-occasion/plateau",
+   "fitter": "group_occasion",
+   "blocks": 2,
+   "iterations": 58,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group-occasion/to-convergence",
+   "fitter": "group_occasion",
+   "blocks": 2,
+   "iterations": 34,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group/already-converged",
+   "fitter": "group",
+   "blocks": 2,
+   "iterations": 1,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group/loose-gradient",
+   "fitter": "group",
+   "blocks": 2,
+   "iterations": 17,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group/plateau",
+   "fitter": "group",
+   "blocks": 2,
+   "iterations": 59,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/group/to-convergence",
+   "fitter": "group",
+   "blocks": 2,
+   "iterations": 33,
+   "converged": true,
+   "block_evaluations": null,
+   "reported": false
+  },
+  {
+   "case": "stopping/occasion-period/already-converged",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 1,
+   "converged": true,
+   "block_evaluations": 16,
+   "reported": false
+  },
+  {
+   "case": "stopping/occasion-period/loose-gradient",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 13,
+   "converged": true,
+   "block_evaluations": 200,
+   "reported": false
+  },
+  {
+   "case": "stopping/occasion-period/plateau",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 44,
+   "converged": true,
+   "block_evaluations": 576,
+   "reported": false
+  },
+  {
+   "case": "stopping/occasion-period/to-convergence",
+   "fitter": "occasion",
+   "blocks": 8,
+   "iterations": 32,
+   "converged": true,
+   "block_evaluations": 456,
+   "reported": false
+  },
+  {
+   "case": "stopping/occasion/already-converged",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 1,
+   "converged": true,
+   "block_evaluations": 6,
+   "reported": false
+  },
+  {
+   "case": "stopping/occasion/loose-gradient",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 200,
+   "converged": false,
+   "block_evaluations": 1164,
+   "reported": true,
+   "damped_blocks": 3,
+   "damped_block_evaluations": 5,
+   "largest_damping": 169.55148776997058,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 3,
+   "unconverged_block_evaluations": 4,
+   "unconverged_at_the_reported_point": 0
+  },
+  {
+   "case": "stopping/occasion/plateau",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 200,
+   "converged": false,
+   "block_evaluations": 1164,
+   "reported": true,
+   "damped_blocks": 3,
+   "damped_block_evaluations": 5,
+   "largest_damping": 169.55148776997058,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 3,
+   "unconverged_block_evaluations": 4,
+   "unconverged_at_the_reported_point": 0
+  },
+  {
+   "case": "stopping/occasion/to-convergence",
+   "fitter": "occasion",
+   "blocks": 3,
+   "iterations": 200,
+   "converged": false,
+   "block_evaluations": 1164,
+   "reported": true,
+   "damped_blocks": 3,
+   "damped_block_evaluations": 5,
+   "largest_damping": 169.55148776997058,
+   "damped_at_the_reported_point": 0,
+   "unconverged_blocks": 3,
+   "unconverged_block_evaluations": 4,
+   "unconverged_at_the_reported_point": 0
+  }
+ ],
+ "head": "023b346ba53d76bceb04522aa28f27d6f1fbb9ae",
+ "working_tree_dirty": false
+}

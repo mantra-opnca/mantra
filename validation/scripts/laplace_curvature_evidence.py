@@ -9,6 +9,7 @@ Usage: laplace_curvature_evidence.py ROOT
 """
 
 import json
+import re
 import math
 import statistics
 import sys
@@ -548,6 +549,39 @@ def block_evaluation_gate_block():
             "the audit's finding on the same fit and carry the new sentences beside it.")
 
 
+def block_evaluation_units_block():
+    """The every-commit unit-scaling study's occasion fits (`validation/positive_definiteness`),
+    which are outside the gates' corpus and the only other committed fits with a record."""
+    path = ROOT / "validation/positive_definiteness/reports/unit_scaling.json"
+    study = json.loads(path.read_text())["collapse_report"]
+    stopped = "had at least one unconverged conditional-mode search"
+    rows = []
+    for fit in study["rows"]:
+        lines = fit["boundary_diagnostics"]
+        if any("required damping to keep the joint latent Hessian" in line for line in lines):
+            raise SystemExit("section 11 says no unit-scaling fit was damped; rewrite it")
+        found = [line for line in lines if stopped in line]
+        if found:
+            counted = re.search(r"; (\d+) of (\d+) block evaluations in all", found[0])
+            rows.append((fit, int(counted.group(1)), int(counted.group(2))))
+    smallest = min(study["exponents_of_two"])
+    if not rows or any(fit["exponent_of_two"] != smallest or not fit["converged"]
+                       for fit, _, _ in rows):
+        raise SystemExit("section 11 says the unit-scaling fits with a record are the converged "
+                         "ones at the smallest unit; rewrite it")
+    objectives = {round(fit["objective"], 6) for fit in study["rows"]
+                  if fit["cohort"] == rows[0][0]["cohort"]}
+    if len(objectives) != 1:
+        raise SystemExit("section 11 says the fit is the same in every unit; rewrite it")
+    counts = " and ".join(f"{stopped_short} of {total}" for _, stopped_short, total in rows)
+    return (f"Of that study's {len(study['rows'])} occasion fits ({study['subjects']} subjects, "
+            f"the occasion effect written in units from `2^{smallest}` to "
+            f"`2^{max(study['exponents_of_two'])}` of its own), the {len(rows)} at "
+            f"`2^{smallest}` report a search that stopped short in {counts} block evaluations. "
+            "Both converge, to the objective the same cohort reaches in every other unit, and "
+            "neither was damped.")
+
+
 def block_evaluation_stages_block():
     path = HERE / "reports/invariance_stages.json"
     if not path.exists():
@@ -718,6 +752,7 @@ def main():
         "block-evaluations": block_evaluations_block(),
         "block-evaluation-gate": block_evaluation_gate_block(),
         "block-evaluation-stages": block_evaluation_stages_block(),
+        "block-evaluation-units": block_evaluation_units_block(),
         "block-evaluation-mutations": mutations_block(276),
     }
     text = README.read_text()

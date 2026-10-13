@@ -13,7 +13,8 @@
       {
         "absolute_threshold_control_says_collapsed": true,
         "boundary_diagnostics": [
-          "8 of 8 subjects' [eta; kappa] mode did not converge at the fitted point"
+          "8 of 8 subjects' [eta; kappa] mode did not converge at the fitted point",
+          "8 of 8 subjects had at least one unconverged conditional-mode search during an evaluation of the objective, gradient or Hessian while fitting: subject-00 (10 evaluations), subject-01 (10 evaluations), subject-03 (10 evaluations), subject-04 (10 evaluations), subject-06 (10 evaluations), 3 more; 74 of 176 block evaluations in all; objective values and step directions computed from those evaluations may be inexact; 8 of them are unconverged at the fitted point too"
         ],
         "cohort": "occasion-to-occasion variability in the data",
         "converged": true,
@@ -81,7 +82,8 @@
         "absolute_threshold_control_says_collapsed": true,
         "boundary_diagnostics": [
           "4 of 8 subjects' [eta; kappa] mode did not converge at the fitted point",
-          "the Pi expected-information metric block had a coordinate with negligible information in 7 of 11 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause, where the occasion-level block is at its lower boundary and its likelihood-ratio test is the 50:50 chi-square mixture; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the occasion-level effects themselves would carry if observed, an upper bound (issues #280, #278)"
+          "the Pi expected-information metric block had a coordinate with negligible information in 7 of 11 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause, where the occasion-level block is at its lower boundary and its likelihood-ratio test is the 50:50 chi-square mixture; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the occasion-level effects themselves would carry if observed, an upper bound (issues #280, #278)",
+          "8 of 8 subjects had at least one unconverged conditional-mode search during an evaluation of the objective, gradient or Hessian while fitting: subject-01 (8 evaluations), subject-05 (8 evaluations), subject-06 (8 evaluations), subject-00 (6 evaluations), subject-02 (4 evaluations), 3 more; 44 of 176 block evaluations in all; objective values and step directions computed from those evaluations may be inexact; 4 of them are unconverged at the fitted point too"
         ],
         "cohort": "none in the data",
         "converged": true,

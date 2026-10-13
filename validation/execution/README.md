@@ -81,7 +81,7 @@ committing first, running
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `9a46f19496` against `076bd7807f`: **327 of 349 cases identical**; 22 differ as declared.
+Baseline `9a46f19496` against a dirty working tree on `023b346ba5`: **319 of 349 cases identical**; 30 differ as declared.
 
 Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
 
@@ -96,6 +96,13 @@ Before comparison both builds' outputs are parsed and any declared wire change i
 | `stopping/euclidean/plateau` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
 | `stopping/euclidean/to-convergence` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
 | `*/joint-simultaneous*` | 14 | issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is identical |
+| `occasion/inexact-inner` | 1 | issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so |
+| `occasion/warm-start` | 1 | issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so |
+| `occasion/warm-start-with-predictor` | 1 | issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so |
+| `stopping/occasion/loose-gradient` | 1 | issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so |
+| `stopping/occasion/plateau` | 1 | issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so |
+| `stopping/occasion/to-convergence` | 1 | issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so |
+| `uncertainty/occasion/*` | 2 | issue #276: the fit this report is computed from carries the new sentences among the boundary diagnostics it copies; it was unqualified before, for the audit's finding |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 

@@ -1,11 +1,11 @@
 {
  "issue": 17,
  "baseline": "9a46f19496667e13184b38d5ea9cb31b11908b12",
- "head": "076bd7807f2a61091019b044c941640648875d18",
- "working_tree_dirty": false,
+ "head": "023b346ba53d76bceb04522aa28f27d6f1fbb9ae",
+ "working_tree_dirty": true,
  "filter": null,
  "cases": 349,
- "identical": 327,
+ "identical": 319,
  "expected_differences": [
   "backend/joint-simultaneous/full-implicit-closure",
   "backend/joint-simultaneous/implicit-adjoint",
@@ -19,6 +19,9 @@
   "iov-lumped/joint-simultaneous",
   "mixture/joint-simultaneous/fit-weights",
   "mixture/joint-simultaneous/fixed-weights",
+  "occasion/inexact-inner",
+  "occasion/warm-start",
+  "occasion/warm-start-with-predictor",
   "stopping/euclidean/loose-gradient",
   "stopping/euclidean/plateau",
   "stopping/euclidean/to-convergence",
@@ -28,7 +31,12 @@
   "stopping/joint-simultaneous/to-convergence",
   "stopping/lbfgs/loose-gradient",
   "stopping/lbfgs/plateau",
-  "stopping/lbfgs/to-convergence"
+  "stopping/lbfgs/to-convergence",
+  "stopping/occasion/loose-gradient",
+  "stopping/occasion/plateau",
+  "stopping/occasion/to-convergence",
+  "uncertainty/occasion/affine",
+  "uncertainty/occasion/connection-aware"
  ],
  "expected_patterns": [
   "canonicalize/bfgs",
@@ -39,7 +47,14 @@
   "stopping/euclidean/loose-gradient",
   "stopping/euclidean/plateau",
   "stopping/euclidean/to-convergence",
-  "*/joint-simultaneous*"
+  "*/joint-simultaneous*",
+  "occasion/inexact-inner",
+  "occasion/warm-start",
+  "occasion/warm-start-with-predictor",
+  "stopping/occasion/loose-gradient",
+  "stopping/occasion/plateau",
+  "stopping/occasion/to-convergence",
+  "uncertainty/occasion/*"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
@@ -53,7 +68,14 @@
   "stopping/euclidean/loose-gradient": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
   "stopping/euclidean/plateau": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
   "stopping/euclidean/to-convergence": "issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it",
-  "*/joint-simultaneous*": "issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is identical"
+  "*/joint-simultaneous*": "issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is identical",
+  "occasion/inexact-inner": "issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so",
+  "occasion/warm-start": "issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so",
+  "occasion/warm-start-with-predictor": "issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so",
+  "stopping/occasion/loose-gradient": "issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so",
+  "stopping/occasion/plateau": "issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so",
+  "stopping/occasion/to-convergence": "issue #276: this fit of the three-subject occasion fixture passed through a damped block and a search that stopped short, and says so",
+  "uncertainty/occasion/*": "issue #276: the fit this report is computed from carries the new sentences among the boundary diagnostics it copies; it was unqualified before, for the audit's finding"
  },
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
@@ -950,7 +972,7 @@
   },
   "occasion/inexact-inner": {
    "baseline": "4e8c60bf9a2b20fe237c161986c52c5a940e7fa4d821002424034286206c0cd0",
-   "new": "4e8c60bf9a2b20fe237c161986c52c5a940e7fa4d821002424034286206c0cd0"
+   "new": "7309d44c5d0f4132df82fcb9f55b583be50219d6505ee64b41156ca630c110a5"
   },
   "occasion/period": {
    "baseline": "f11d44443d0a9497b2c617a578e921d2fe160b4c5d527966ab5d4a8197f0358f",
@@ -958,11 +980,11 @@
   },
   "occasion/warm-start": {
    "baseline": "bc103502924b4a60c498a9c49e7cf13cdbccdd970e1bf212fcb3af9147f896b7",
-   "new": "bc103502924b4a60c498a9c49e7cf13cdbccdd970e1bf212fcb3af9147f896b7"
+   "new": "dc08149676713432217548e2ece940ad6f68bfe2898b628f1766d010323806f1"
   },
   "occasion/warm-start-with-predictor": {
    "baseline": "d4454c60e8eb3a05e98694fb847cb13b52f4456f03f0c2d63a39baec70be9d5b",
-   "new": "d4454c60e8eb3a05e98694fb847cb13b52f4456f03f0c2d63a39baec70be9d5b"
+   "new": "9db515e1bb37616033013dd4aa70f18e3db992913d21e12a211ce7ffb340623c"
   },
   "outputs/oral-typical@t1": {
    "baseline": "5200637562d1d5914e28d3a02f36443c09a83464ab0ae6f2302a08715350cea9",
@@ -1534,15 +1556,15 @@
   },
   "stopping/occasion/loose-gradient": {
    "baseline": "2d0e6ff8492c6187505dbee7a8a7cf2f9cc7133334edcec31a2055aa2d450d0a",
-   "new": "2d0e6ff8492c6187505dbee7a8a7cf2f9cc7133334edcec31a2055aa2d450d0a"
+   "new": "77862717069192637b969d8dc8cc77231144dfb7882add6b3ba6b9903d932670"
   },
   "stopping/occasion/plateau": {
    "baseline": "2d0e6ff8492c6187505dbee7a8a7cf2f9cc7133334edcec31a2055aa2d450d0a",
-   "new": "2d0e6ff8492c6187505dbee7a8a7cf2f9cc7133334edcec31a2055aa2d450d0a"
+   "new": "77862717069192637b969d8dc8cc77231144dfb7882add6b3ba6b9903d932670"
   },
   "stopping/occasion/to-convergence": {
    "baseline": "2d0e6ff8492c6187505dbee7a8a7cf2f9cc7133334edcec31a2055aa2d450d0a",
-   "new": "2d0e6ff8492c6187505dbee7a8a7cf2f9cc7133334edcec31a2055aa2d450d0a"
+   "new": "77862717069192637b969d8dc8cc77231144dfb7882add6b3ba6b9903d932670"
   },
   "stopping/rbfgs/already-converged": {
    "baseline": "59f067ef1c97e17d9223b4a795b18f2cd0d6b6ad6ba6059595461c3c1feac8ee",
@@ -1630,11 +1652,11 @@
   },
   "uncertainty/occasion/affine": {
    "baseline": "1ab1c25c08239d62bb9804bf8fc5b2ee5d97fb2eca678fbd00376d6357a2d5fa",
-   "new": "1ab1c25c08239d62bb9804bf8fc5b2ee5d97fb2eca678fbd00376d6357a2d5fa"
+   "new": "49bf0eb6de30a864a39437fe598d24e7137a343e73eb89104abc6e2cef987734"
   },
   "uncertainty/occasion/connection-aware": {
    "baseline": "40bd52196417141270d40e39df46067c249dd3481f847fe491d97fcf3d5660e3",
-   "new": "40bd52196417141270d40e39df46067c249dd3481f847fe491d97fcf3d5660e3"
+   "new": "efa342a49fb8659640669da8f089db0539e1d79f20a718f92be25725f6e5f7ef"
   }
  }
 }
