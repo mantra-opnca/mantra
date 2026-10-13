@@ -342,16 +342,20 @@ DECLARED_DIFFERENCES = {
     "*/joint-simultaneous*":
         "issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is "
         "identical",
-    # Issue #276: a structured fit that used an evaluation in which a block's latent Hessian was
-    # damped, or its mode search stopped short, carries `block_evaluations` and a sentence of
-    # boundary diagnostics for each. Against the commit before the fitters' change (2a2c2c16)
-    # eight cases differ and the other 341 are identical: the six fits of the three-subject
-    # occasion fixture that are not cold-started, each of which passed through three to five
-    # damped block evaluations, and the two uncertainty reports computed from one of them. No
-    # group, group-occasion, group-chain or period fit differs, and none that converges.
+    # Issue #276: no evaluation reads a Laplace term from a shifted factor. A block whose
+    # conditional Hessian has no Cholesky factor where its mode search ended fails by name, so a
+    # trial that lands on one is refused (`candidate-evaluation-error`, the subject in
+    # `rejection_detail`) where it used to return an objective read from a shifted matrix.
+    # Against the commit before the change (c9e10c4d) six cases differ and the other 343 are
+    # identical: the fits of the three-subject occasion fixture that are not cold-started, each
+    # of which meets two or three such trials. Every one of those trials was rejected before as
+    # well, on that objective's poor agreement with the model, so the six have the same model,
+    # objective and objective at every iteration; only the refused trials' reason and detail
+    # differ (`validation/laplace_curvature/reports/block_evaluations.json`). No group,
+    # group-occasion, group-chain or period fit differs, and no uncertainty report.
     **{
-        pattern: "issue #276: this fit of the three-subject occasion fixture passed through a "
-                 "damped block and a search that stopped short, and says so"
+        pattern: "issue #276: this fit of the three-subject occasion fixture refuses by name the "
+                 "trials that land on a block with no Laplace term; its estimates are identical"
         for pattern in (
             "occasion/inexact-inner",
             "occasion/warm-start",
@@ -361,9 +365,6 @@ DECLARED_DIFFERENCES = {
             "stopping/occasion/to-convergence",
         )
     },
-    "uncertainty/occasion/*":
-        "issue #276: the fit this report is computed from carries the new sentences among the "
-        "boundary diagnostics it copies; it was unqualified before, for the audit's finding",
 }
 
 

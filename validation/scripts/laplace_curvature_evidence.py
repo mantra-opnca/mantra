@@ -431,7 +431,7 @@ def mutations_block(issue=271):
     return f"{caught} of {len(rows)} wrong implementations fail at least one of their tests.\n\n{body}"
 
 
-# ---- issue #276: what a structured fit's evaluations said of their blocks ----------------------
+# ---- issue #276: a block with no Laplace term, and what a fit says of its evaluations ----------
 
 CENSUS = HERE / "reports/block_evaluations.json"
 # The byte-level gate across the whole change, kept under the baseline it was run against.
@@ -448,22 +448,19 @@ def census():
         return None
     report = json.loads(CENSUS.read_text())
     for fit in report["fits"]:
-        if fit["reported"] and fit["fitter"] != "occasion":
-            raise SystemExit(f"{fit['case']}: section 11 says no group-layout fit carries a "
-                             "record; rewrite it")
-        if fit["reported"] and fit["converged"]:
-            raise SystemExit(f"{fit['case']}: section 11 says no converged fit carries a record; "
-                             "rewrite it")
-        if fit["reported"] and fit["blocks"] != 3:
-            raise SystemExit(f"{fit['case']}: section 11 says every fit with a record is of the "
-                             "three-subject occasion fixture; rewrite it")
-        if fit["reported"] and fit["damped_at_the_reported_point"]:
-            raise SystemExit(f"{fit['case']}: section 11 says no block is still damped at a "
-                             "reported point; rewrite it")
+        said = f"{fit['case']}: section 11 says "
+        if fit["estimates_as_before"] is not True:
+            raise SystemExit(said + "every fit estimates what it did before the rule; rewrite it")
+        if fit["reported"]:
+            raise SystemExit(said + "no fit of the corpus carries a record; rewrite it")
+        if fit["refused_trials"] and (fit["fitter"] != "occasion" or fit["blocks"] != 3
+                                      or fit["converged"]):
+            raise SystemExit(said + "the fits that refuse a trial are the unconverged ones of "
+                                    "the three-subject occasion fixture; rewrite it")
     cold = [fit for fit in report["fits"] if fit["case"] == "occasion/cold-start"]
-    if len(cold) != 1 or cold[0]["reported"] or cold[0]["blocks"] != 3:
-        raise SystemExit("section 11 says the three-subject fixture's cold-started fit carries "
-                         "no record; rewrite it")
+    if len(cold) != 1 or cold[0]["refused_trials"] or cold[0]["blocks"] != 3:
+        raise SystemExit("section 11 says the three-subject fixture's cold-started fit refuses "
+                         "no trial; rewrite it")
     return report
 
 
@@ -472,18 +469,16 @@ def block_evaluation_finding():
     if report is None:
         return NOT_COUNTED
     fits = report["fits"]
-    reported = [fit for fit in fits if fit["reported"]]
-    converged = sum(fit["converged"] for fit in fits)
-    layouts = sum(fit["fitter"] != "occasion" for fit in fits)
-    largest = max((fit["largest_damping"] for fit in reported), default=0.0)
-    return ("10. **A structured fit says where it stood on a regularised block before the point "
-            "it reports (issue #276, section 11).** "
-            f"Of the {len(fits)} committed structured fits the invariance gates run, "
-            f"{len(reported)} passed through a damped block and a search that stopped short, "
-            f"with dampings up to {sig(largest)}; all {len(reported)} are fits "
-            "of the three-subject occasion fixture that do not converge, and none ends on a "
-            f"damped block. All {converged} fits that converge, and all {layouts} group, "
-            "group-occasion and group-chain fits, report nothing.")
+    refusing = [fit for fit in fits if fit["refused_trials"]]
+    return ("10. **No evaluation reads a Laplace term from a shifted factor (issue #276, section "
+            "11).** A block whose Hessian has no Cholesky factor where its mode search ended "
+            "has no Laplace term and fails by name, on the occasion and group carriers as on "
+            f"the single-level one. Of the {len(fits)} committed structured fits the invariance "
+            f"gates run, {len(refusing)} meet a trial that lands on such a block and refuse it; "
+            f"all {len(refusing)} are fits of the three-subject occasion fixture that do not "
+            f"converge. Every one of the {len(fits)} has the model, the objective and the "
+            "objective at every iteration that it had before the rule, to the bit: the shifted "
+            "values those trials used to return were never good enough to be accepted.")
 
 
 def block_evaluations_block():
@@ -496,34 +491,27 @@ def block_evaluations_block():
         of = [fit for fit in fits if fit["fitter"] == key]
         rows.append([name, len(of), sum(fit["converged"] for fit in of),
                      sum(fit["blocks"] for fit in of),
-                     sum(bool(fit.get("damped_block_evaluations")) for fit in of),
-                     sum(bool(fit.get("unconverged_block_evaluations")) for fit in of),
-                     sum(not fit["reported"] for fit in of)])
+                     sum(bool(fit["refused_trials"]) for fit in of),
+                     sum(fit["reported"] for fit in of),
+                     sum(fit["estimates_as_before"] for fit in of)])
     rows.append(["all", *(sum(row[k] for row in rows) for k in range(1, 7))])
     stamp = f"`{report['head'][:8]}`" + (" (dirty tree)" if report["working_tree_dirty"] else "")
     summary = table(
-        ["Fitter", "Fits", "Converged", "Blocks", "Fits with a damped block evaluation",
-         "Fits with a search that stopped short", "Fits with neither"],
+        ["Fitter", "Fits", "Converged", "Blocks",
+         "Fits that refused a trial for a block with no Laplace term",
+         "Fits with a record (a search stopped short, or a shifted elimination)",
+         f"Fits with the estimates of `{report['before'][:8]}`"],
         ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
-    reported = [fit for fit in fits if fit["reported"]]
+    refusing = [fit for fit in fits if fit["refused_trials"]]
     detail = table(
-        ["Case", "Blocks", "Outer iterations", "Block evaluations",
-         "Damped: blocks, evaluations", "Largest damping", "Damped at the reported point",
-         "Stopped short: blocks, evaluations", "Stopped short at the reported point"],
-        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
-        [[f"`{fit['case']}`", fit["blocks"], fit["iterations"], fit["block_evaluations"],
-          f"{fit['damped_blocks']}, {fit['damped_block_evaluations']}",
-          sig(fit["largest_damping"]), fit["damped_at_the_reported_point"],
-          f"{fit['unconverged_blocks']}, {fit['unconverged_block_evaluations']}",
-          fit["unconverged_at_the_reported_point"]] for fit in reported])
-    quiet = [fit for fit in fits if not fit["reported"] and fit["block_evaluations"]]
-    counted = sum(fit["block_evaluations"] for fit in quiet)
+        ["Case", "Blocks", "Outer iterations", "Trials refused for a block with no Laplace term",
+         "Block evaluations the fit used", "Model, objective and trace as before the rule"],
+        ["---", "---:", "---:", "---:", "---:", "---"],
+        [[f"`{fit['case']}`", fit["blocks"], fit["iterations"], fit["refused_trials"],
+          fit["block_evaluations"], "identical"] for fit in refusing])
     return (f"{len(fits)} structured fits in the {report['cases']} cases of the two invariance "
             f"gates, at {stamp}:\n\n{summary}\n\n"
-            f"The {len(reported)} fits that carry a record:\n\n{detail}\n\n"
-            f"The {len(quiet)} occasion fits with no record state their own count: "
-            f"{counted} block evaluations, none damped and none stopped short. A group fitter's "
-            "result states its count of evaluations only in the record.")
+            f"The {len(refusing)} fits that refuse a trial:\n\n{detail}")
 
 
 def block_evaluation_gate_block():
@@ -534,24 +522,21 @@ def block_evaluation_gate_block():
     differing = sorted(gate["expected_differences"] + gate["unexpected_differences"])
     if gate["unexpected_differences"] or not gate["passed"]:
         raise SystemExit("the kept invariance run did not pass")
-    carrying = {fit["case"] for fit in report["fits"] if fit["reported"]}
-    fits_of = {name for name in differing if not name.startswith("uncertainty/")}
-    if fits_of != carrying & set(gate["sha256"]):
-        raise SystemExit(f"the gate's changed fits {sorted(fits_of)} are not the census's "
-                         f"{sorted(carrying & set(gate['sha256']))}; rewrite section 11")
-    reports = [name for name in differing if name.startswith("uncertainty/")]
+    refusing = {fit["case"] for fit in report["fits"] if fit["refused_trials"]}
+    if set(differing) != refusing & set(gate["sha256"]):
+        raise SystemExit(f"the gate's changed cases {differing} are not the census's refusing "
+                         f"fits {sorted(refusing & set(gate['sha256']))}; rewrite section 11")
     return (f"`just consolidation-invariance {gate['baseline'][:8]}` against "
             f"`{gate['head'][:8]}`: {gate['identical']} of {gate['cases']} cases byte-identical. "
-            f"The {len(differing)} that differ are the {len(fits_of)} fits of the table above "
-            f"that the gate runs ({', '.join(f'`{name}`' for name in sorted(fits_of))}) and the "
-            f"{len(reports)} uncertainty reports computed from one of them "
-            f"({', '.join(f'`{name}`' for name in reports)}), which were unqualified before for "
-            "the audit's finding on the same fit and carry the new sentences beside it.")
+            f"The {len(differing)} that differ are the fits of the table above that the gate "
+            f"runs ({', '.join(f'`{name}`' for name in differing)}), and they differ in their "
+            "traces alone: the refused trials carry `candidate-evaluation-error` and the block, "
+            "where they carried `poor-model-agreement`. No uncertainty report differs.")
 
 
 def block_evaluation_units_block():
     """The every-commit unit-scaling study's occasion fits (`validation/positive_definiteness`),
-    which are outside the gates' corpus and the only other committed fits with a record."""
+    which are outside the gates' corpus and the only committed fits with a record."""
     path = ROOT / "validation/positive_definiteness/reports/unit_scaling.json"
     study = json.loads(path.read_text())["collapse_report"]
     stopped = "had at least one unconverged conditional-mode search"
@@ -559,7 +544,8 @@ def block_evaluation_units_block():
     for fit in study["rows"]:
         lines = fit["boundary_diagnostics"]
         if any("required damping to keep the joint latent Hessian" in line for line in lines):
-            raise SystemExit("section 11 says no unit-scaling fit was damped; rewrite it")
+            raise SystemExit("section 11 says no unit-scaling fit eliminated through a shifted "
+                             "factor; rewrite it")
         found = [line for line in lines if stopped in line]
         if found:
             counted = re.search(r"; (\d+) of (\d+) block evaluations in all", found[0])
@@ -578,27 +564,7 @@ def block_evaluation_units_block():
             f"the occasion effect written in units from `2^{smallest}` to "
             f"`2^{max(study['exponents_of_two'])}` of its own), the {len(rows)} at "
             f"`2^{smallest}` report a search that stopped short in {counts} block evaluations. "
-            "Both converge, to the objective the same cohort reaches in every other unit, and "
-            "neither was damped.")
-
-
-def block_evaluation_stages_block():
-    path = HERE / "reports/invariance_stages.json"
-    if not path.exists():
-        return "_Not measured yet: run `validation/scripts/invariance_between.py`._"
-    stages = json.loads(path.read_text())
-    for gate in ("consolidation", "execution"):
-        if stages[gate]["differing"]:
-            raise SystemExit(f"{gate}: section 11 says the engine's and the closures' part "
-                             "changed no case; rewrite it")
-    return (f"From `{stages['from'][:8]}` to `{stages['to'][:8]}` (the joint simultaneous fit's "
-            "stale collectors, every carrier reporting its damping from one factorization per "
-            "Laplace term where there were two, each closure carrying its blocks' "
-            f"regularization): {stages['consolidation']['identical']} of "
-            f"{stages['consolidation']['cases']} cases of `just consolidation-invariance` and "
-            f"{stages['execution']['identical']} of {stages['execution']['cases']} of "
-            "`just execution-invariance` byte-identical. The cases above differ by the fitters' "
-            "part alone.")
+            "Both converge, to the objective the same cohort reaches in every other unit.")
 
 
 # ---- figures -----------------------------------------------------------------------------------
@@ -751,7 +717,6 @@ def main():
         "block-evaluation-finding": block_evaluation_finding(),
         "block-evaluations": block_evaluations_block(),
         "block-evaluation-gate": block_evaluation_gate_block(),
-        "block-evaluation-stages": block_evaluation_stages_block(),
         "block-evaluation-units": block_evaluation_units_block(),
         "block-evaluation-mutations": mutations_block(276),
     }
