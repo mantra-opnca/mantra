@@ -43,8 +43,8 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::latent_elimination::{eliminate_latent, LatentPriorChart};
-use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
+use crate::latent_elimination::{eliminate_latent, BlockRegularization, LatentPriorChart};
+use crate::perturbed_plans::{half_logdet_central_differences, PerturbedLogdet, PerturbedPlans};
 use crate::population_conditional_nll_closure::{
     theta_parameter_names, OmegaPrecomputedDerivatives,
 };
@@ -121,6 +121,10 @@ pub struct GroupLaplaceClosure {
     /// eta_1..eta_m]`), distinct from the outer population objective's gradient norm reported in
     /// `mantra_fit::FitIteration`.
     pub gradient_norm: f64,
+    /// What the factorizations and re-solves behind this block's terms needed (issue #276);
+    /// omitted where nothing did.
+    #[serde(default, skip_serializing_if = "BlockRegularization::is_none")]
+    pub regularization: BlockRegularization,
 }
 
 /// The plans at `theta` plus and minus `logdet_step` that the log-determinant difference
@@ -192,7 +196,7 @@ fn group_laplace_closure(
     )?;
 
     let mut logdet_gradient = vec![0.0; theta_dim];
-    half_logdet_central_differences(
+    let logdet_differences = half_logdet_central_differences(
         theta_plans,
         logdet_step,
         0..theta_dim,
@@ -209,10 +213,19 @@ fn group_laplace_closure(
             // `0.5 ln|W|` is what is differenced, the block's log-determinant in the basis
             // where its priors are the identity; the priors' own part of `0.5 ln|H|` is
             // subtracted in closed form below (`LatentElimination::half_prior_logdet_gradient`).
-            Ok(result.whitened_hessian_log_determinant)
+            Ok(PerturbedLogdet {
+                value: result.whitened_hessian_log_determinant,
+                damping: result.hessian_damping,
+                converged: result.converged,
+            })
         },
     )?;
     elimination.half_logdet_gradient(&mut logdet_gradient);
+    let regularization = BlockRegularization::new(
+        mode_result.hessian_damping,
+        &elimination,
+        logdet_differences,
+    );
 
     Ok(GroupLaplaceClosure {
         group_label: group_label.to_string(),
@@ -228,6 +241,7 @@ fn group_laplace_closure(
         iterations: mode_result.iterations,
         termination: mode_result.termination,
         gradient_norm: mode_result.gradient_norm,
+        regularization,
     })
 }
 

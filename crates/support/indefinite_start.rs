@@ -9,25 +9,34 @@
 //! mod indefinite_start;
 //! ```
 //!
-//! The model is a `generic_ode` ramp, `Central' = R exp(e)`, where `e` is the sum of every random
-//! effect the layout declares, with an additive-normal residual. A block that holds one subject
-//! with one observation `y` at `t = 1` after a dose `D` has `f = D + g`, `g = R exp(e)`, and the
-//! data term `(y - f)^2 / (2 sigma^2)` has the second derivative `g (2g - (y - D)) / sigma^2` in
-//! `e`. The effects' variances sum to one in every layout, so in the basis where the block's
-//! priors are the identity its Hessian is the identity plus that number times `v v'`, with
-//! `v_k` the standard deviation of effect `k` and `|v| = 1`: one eigenvalue is
+//! The model is a one-compartment intravenous bolus, `f = (D / V) exp(-(CL / V) exp(e) t)`,
+//! where `e` is the sum of every random effect the layout declares, with an additive-normal
+//! residual. A block that holds one subject with one observation `y` at `t = 1` has, with
+//! `A = D / V` and `u = (CL / V) exp(e)`,
 //!
 //! ```text
-//! W(e) = 1 + g (2g - (y - D)) / sigma^2
+//! f = A exp(-u),   f' = -A u exp(-u),   f'' = A (u^2 - u) exp(-u)      (derivatives in e)
+//! ```
+//!
+//! and its data term `(y - f)^2 / (2 sigma^2)` has the second derivative
+//! `(f'^2 - (y - f) f'') / sigma^2` in `e`. The effects' variances sum to one in every layout, so
+//! in the basis where the block's priors are the identity its Hessian is the identity plus that
+//! number times `v v'`, with `v_k` the standard deviation of effect `k` and `|v| = 1`: one
+//! eigenvalue is
+//!
+//! ```text
+//! W(e) = 1 + (f'^2 - (y - f) f'') / sigma^2
 //! ```
 //!
 //! and the rest are one. Every prior standard deviation is below one, so a mode search's own
 //! coordinates (`PriorWhitening::for_search`) are that basis itself.
 //!
-//! With `R = 0.05`, `sigma = 1` and `y - D = 10`: `W(0) = 0.505`, the full Newton step from the
-//! prior mean lands at `e_1 = 0.9851` with a lower objective (49.15 against 49.50) and is taken,
-//! and `W(e_1) = -0.303`. `W` is negative for `e` between 0.71 and 4.59; the mode is near 5.2,
-//! where `W` is about 85.
+//! With `A = 100`, `CL / V = 5e-4`, `sigma = 1` and `y = 89.95`, ten below the prediction at the
+//! prior mean: `W(0) = 0.5030`, the full Newton step from the prior mean lands at `e_1 = 0.9935`
+//! with a lower objective (49.65 against 50.00) and is taken, and `W(e_1) = -0.3171`. `W` is
+//! negative for `e` between 0.71 and 4.60; the conditional objective has one stationary point,
+//! its mode at `e = 5.292`, where `W` is 77.2. The kernel is closed form and bounded in `e`, so a
+//! search that overshoots from the indefinite region costs nothing and fails nowhere.
 
 #![allow(dead_code)]
 
@@ -39,11 +48,12 @@ use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
-pub const RATE: f64 = 0.05;
+pub const CLEARANCE: f64 = 5e-4;
+pub const VOLUME: f64 = 1.0;
 pub const SIGMA: f64 = 1.0;
-pub const DOSE: f64 = 10.0;
-/// `y - D` of the outlying block's one observation.
-pub const EXCESS: f64 = 10.0;
+pub const DOSE: f64 = 100.0;
+/// The outlying block's one observation, at `t = 1`.
+pub const OUTLYING_OBSERVATION: f64 = 89.95;
 
 /// Which Laplace block the population is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,21 +113,33 @@ impl Layout {
     }
 }
 
-/// `g = R exp(e)` at `t = 1`.
-pub fn slope(e: f64) -> f64 {
-    RATE * e.exp()
+/// The prediction at `time` at summed effect `e`, and its first two derivatives in `e`.
+pub fn prediction(e: f64, time: f64) -> (f64, f64, f64) {
+    let amplitude = DOSE / VOLUME;
+    let u = CLEARANCE / VOLUME * e.exp() * time;
+    let decay = (-u).exp();
+    (
+        amplitude * decay,
+        -amplitude * u * decay,
+        amplitude * (u * u - u) * decay,
+    )
+}
+
+/// The first derivative in `e` of the outlying block's data term.
+fn data_gradient(e: f64) -> f64 {
+    let (f, df, _) = prediction(e, 1.0);
+    -(OUTLYING_OBSERVATION - f) * df / (SIGMA * SIGMA)
 }
 
 /// The eigenvalue of the outlying block's whitened Hessian that is not one, at summed effect `e`.
 pub fn eigenvalue(e: f64) -> f64 {
-    let g = slope(e);
-    1.0 + g * (2.0 * g - EXCESS) / (SIGMA * SIGMA)
+    let (f, df, ddf) = prediction(e, 1.0);
+    1.0 + (df * df - (OUTLYING_OBSERVATION - f) * ddf) / (SIGMA * SIGMA)
 }
 
 /// The summed effect after the one full Newton step from the prior mean.
 pub fn first_step() -> f64 {
-    let g = slope(0.0);
-    (EXCESS - g) * g / (SIGMA * SIGMA) / eigenvalue(0.0)
+    -data_gradient(0.0) / eigenvalue(0.0)
 }
 
 /// The diagonal shift that makes every Gershgorin disc of the outlying block's whitened Hessian
@@ -182,22 +204,21 @@ pub fn plan(layout: Layout) -> ExecutableModelPlan {
         "scientific_model": {
             "id": "indefinite-start",
             "parameters": [
-                {"id": "R", "value": RATE, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
-                {"id": "SIG", "value": SIGMA, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                {"id": "CL", "value": CLEARANCE, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": VOLUME, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "SIG", "value": SIGMA, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
             ],
             "random_effects": random_effects,
             "individual_parameters": [
-                {"id": "r_i", "unit": {"symbol": "1"}, "expression": {"op": "multiply", "args": [
-                    {"op": "fixed", "id": "R"},
-                    {"op": "exp", "arg": {"op": "add", "args": summed}}]}}
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": summed}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
             ],
-            "components": [{
-                "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
-                "derivatives": [{"op": "individual", "id": "r_i"}],
-                "dosing": {"mode": "direct", "dose_compartment": "Central"}
-            }],
+            "components": [{"kind": "one_compartment_linear", "id": "PK",
+                "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
             "endpoints": [
-                {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}},
+                {"id": "DV", "component": "PK", "prediction": "central_concentration",
                  "likelihood": {"kind": "additive_normal", "sigma_add": "SIG"}}
             ]
         },
@@ -267,40 +288,40 @@ fn subject(
     }
 }
 
-/// Ordinary blocks, each observed close to the ramp at the prior mean, and the outlying one
-/// (`Layout::outlying_block`): one subject, alone in its group and study, observed once at
-/// `t = 1` at `D + EXCESS`.
+/// Ordinary blocks, each observed close to the prediction at the prior mean, and the outlying
+/// one (`Layout::outlying_block`): one subject, alone in its group and study, observed once at
+/// `t = 1` at [`OUTLYING_OBSERVATION`].
 pub fn population(layout: Layout) -> SegmentedPopulation {
-    let ordinary = |factor: f64| {
+    let ordinary = |offset: f64| {
         [
-            (1.0, DOSE + RATE * factor),
-            (2.0, DOSE + 2.0 * RATE * factor),
+            (1.0, prediction(0.0, 1.0).0 + offset),
+            (2.0, prediction(0.0, 2.0).0 - offset),
         ]
     };
-    let outlier = [(1.0, DOSE + EXCESS)];
+    let outlier = [(1.0, OUTLYING_OBSERVATION)];
     // (subject, site, study, observations)
     type Row = (&'static str, &'static str, &'static str, Vec<(f64, f64)>);
     let rows: Vec<Row> = match layout {
         Layout::Occasion => vec![
-            ("s1", "", "", ordinary(0.8).to_vec()),
-            ("s2", "", "", ordinary(0.9).to_vec()),
-            ("s3", "", "", ordinary(1.1).to_vec()),
-            ("s4", "", "", ordinary(1.2).to_vec()),
+            ("s1", "", "", ordinary(-0.2).to_vec()),
+            ("s2", "", "", ordinary(-0.1).to_vec()),
+            ("s3", "", "", ordinary(0.1).to_vec()),
+            ("s4", "", "", ordinary(0.2).to_vec()),
             ("odd", "", "", outlier.to_vec()),
         ],
         Layout::Group | Layout::GroupOccasion => vec![
-            ("a1", "A", "", ordinary(0.8).to_vec()),
-            ("a2", "A", "", ordinary(0.9).to_vec()),
-            ("b1", "B", "", ordinary(1.1).to_vec()),
-            ("b2", "B", "", ordinary(1.2).to_vec()),
+            ("a1", "A", "", ordinary(-0.2).to_vec()),
+            ("a2", "A", "", ordinary(-0.1).to_vec()),
+            ("b1", "B", "", ordinary(0.1).to_vec()),
+            ("b2", "B", "", ordinary(0.2).to_vec()),
             ("odd", "ODD", "", outlier.to_vec()),
         ],
         Layout::GroupChain => vec![
-            ("a1", "T1A", "T1", ordinary(0.8).to_vec()),
-            ("a2", "T1A", "T1", ordinary(0.9).to_vec()),
-            ("b1", "T1B", "T1", ordinary(1.1).to_vec()),
-            ("c1", "T2A", "T2", ordinary(1.2).to_vec()),
-            ("c2", "T2A", "T2", ordinary(0.95).to_vec()),
+            ("a1", "T1A", "T1", ordinary(-0.2).to_vec()),
+            ("a2", "T1A", "T1", ordinary(-0.1).to_vec()),
+            ("b1", "T1B", "T1", ordinary(0.1).to_vec()),
+            ("c1", "T2A", "T2", ordinary(0.2).to_vec()),
+            ("c2", "T2A", "T2", ordinary(-0.05).to_vec()),
             ("odd", "ODDSITE", "ODD", outlier.to_vec()),
         ],
     };

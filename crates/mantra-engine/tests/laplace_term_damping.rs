@@ -2,7 +2,7 @@
 //! damping, for every layout of latent block.
 //!
 //! The population is `crates/support/indefinite_start.rs`'s: one block whose mode search, capped
-//! at one step, stops where its whitened Hessian has the eigenvalue -0.303 in closed form, and
+//! at one step, stops where its whitened Hessian has the eigenvalue -0.317 in closed form, and
 //! is positive definite at the mode. Each layout's evaluation must report the damping its
 //! factorization then needs (the Gershgorin shift of that matrix, also closed form) and report
 //! none once the search is let run.
@@ -148,9 +148,11 @@ fn evaluate(layout: Layout, steps: usize) -> Reported {
 /// not positive definite, having started where it is.
 #[test]
 fn the_constructed_block_is_indefinite_only_between_its_start_and_its_mode() {
-    assert!((eigenvalue(0.0) - 0.505).abs() < 1e-12);
-    assert!((first_step() - 0.4975 / 0.505).abs() < 1e-12);
-    assert!((eigenvalue(first_step()) + 0.3032).abs() < 1e-4);
+    // The fixture's closed form, against numbers worked out apart from it.
+    assert!((eigenvalue(0.0) - 0.502_996_689_52).abs() < 1e-10);
+    assert!((first_step() - 0.993_546_672_34).abs() < 1e-10);
+    assert!((eigenvalue(first_step()) + 0.317_127_642_86).abs() < 1e-10);
+    assert!(eigenvalue(5.292_297_107_7) > 77.0);
     for layout in LAYOUTS {
         let one_step = evaluate(layout, 1);
         // Each effect moved in proportion to its variance, the summed effect to the closed form.
@@ -196,6 +198,54 @@ fn a_search_that_reaches_its_mode_reports_no_damping() {
         let summed: f64 = converged.mode.iter().sum();
         assert!(eigenvalue(summed) > 1.0, "{layout:?}: {summed}");
     }
+}
+
+/// The log-determinant a closure differences off the mode is factored in the basis where the
+/// prior is the identity, and reports its own shift there. At the prior mean the outlying
+/// subject's whitened Hessian has the eigenvalues `{1, 0.503}` and a factor; at the first Newton
+/// step it has `{1, -0.317}`, and the value returned is the log-determinant of that matrix
+/// shifted by the amount reported.
+#[test]
+fn the_off_mode_log_determinant_reports_its_own_shift() {
+    use mantra_engine::occasion_execution::occasion_aware_whitened_hessian_logdet;
+    use mantra_engine::occasions::build_subject_schedules_with_period;
+    let plan = indefinite_start::plan(Layout::Occasion);
+    let population = indefinite_start::population(Layout::Occasion);
+    let odd = population
+        .subjects
+        .iter()
+        .find(|subject| subject.subject.0 == "odd")
+        .unwrap();
+    let (schedule, period) = build_subject_schedules_with_period(&plan, odd).unwrap();
+    let at = |summed: f64| {
+        // Each of the two effects carries half the summed effect, as its variance is half.
+        occasion_aware_whitened_hessian_logdet(
+            &plan,
+            odd,
+            &schedule,
+            period.as_ref(),
+            &[0.5 * summed, 0.5 * summed],
+            Default::default(),
+        )
+        .unwrap()
+    };
+    let start = at(0.0);
+    assert_eq!(start.damping, 0.0);
+    assert!((start.log_determinant - eigenvalue(0.0).ln()).abs() < 1e-9);
+
+    let stopped = at(first_step());
+    let expected = gershgorin_shift(Layout::Occasion, first_step()) + DAMPING_FLOOR_MARGIN;
+    assert!(
+        (stopped.damping - expected).abs() < 1e-9,
+        "{} against {expected}",
+        stopped.damping
+    );
+    let shifted = ((1.0 + stopped.damping) * (eigenvalue(first_step()) + stopped.damping)).ln();
+    assert!(
+        (stopped.log_determinant - shifted).abs() < 1e-6 * shifted.abs(),
+        "{} against {shifted}",
+        stopped.log_determinant
+    );
 }
 
 /// The damping is written where there is one and nowhere else, so an evaluation that had

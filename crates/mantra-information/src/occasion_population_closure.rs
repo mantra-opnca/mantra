@@ -53,8 +53,10 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::latent_elimination::{eliminate_latent, LatentPriorChart};
-use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
+use crate::latent_elimination::{eliminate_latent, BlockRegularization, LatentPriorChart};
+use crate::perturbed_plans::{
+    half_logdet_central_differences, LogdetDifferences, PerturbedLogdet, PerturbedPlans,
+};
 use crate::population_conditional_nll_closure::{
     theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
     PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
@@ -148,8 +150,9 @@ pub struct SubjectOccasionLaplaceClosure {
     /// "simultaneous" step, eliminated through the arrow structure). Exactly zero at a converged
     /// mode; the fit layer adds it only under an inexact-inner treatment.
     pub inexact_inner_correction: Vec<f64>,
-    /// Damping the latent Hessian's Cholesky needed (`0.0` when exactly positive definite).
-    pub latent_hessian_damping: f64,
+    /// What the factorizations and re-solves behind this subject's terms needed (issue #276):
+    /// all zero where its mode search converged to a mode.
+    pub regularization: BlockRegularization,
     pub converged: bool,
     pub iterations: usize,
 }
@@ -179,7 +182,11 @@ pub struct OccasionPopulationClosure {
     /// this closure is what a fit calls per iteration and is never a report, so it enumerates no
     /// per-record entries (issue #17).
     pub conditional_hessian: crate::SubjectLevelInformation,
+    /// Subjects whose mode search did not converge.
     pub unconverged_subjects: Vec<SubjectId>,
+    /// Subjects one of whose factorizations was shifted
+    /// ([`BlockRegularization::largest_damping`] above zero): behind the Laplace term, the
+    /// elimination or the log-determinant differences (issue #276).
     pub damped_subjects: Vec<SubjectId>,
     pub subjects: Vec<SubjectOccasionLaplaceClosure>,
 }
@@ -458,7 +465,7 @@ fn subject_occasion_laplace_closure_sharing(
     //
     // The log-determinant at a perturbed plan with the mode re-solved there, warm-started from
     // the base mode.
-    let resolved_logdet = |perturbed: &ExecutableModelPlan| -> Result<f64> {
+    let resolved_logdet = |perturbed: &ExecutableModelPlan| -> Result<PerturbedLogdet> {
         let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
             perturbed,
             subject,
@@ -469,26 +476,30 @@ fn subject_occasion_laplace_closure_sharing(
             policy.generic_ode_solver,
             Some(&mode),
         )?;
-        Ok(detailed.whitened_hessian_log_determinant)
+        Ok(PerturbedLogdet {
+            value: detailed.whitened_hessian_log_determinant,
+            damping: detailed.result.hessian_damping,
+            converged: detailed.result.converged,
+        })
     };
-    let mut logdet_gradient = match settings.logdet_gradient {
-        LogdetGradientCandidate::Excluded => vec![0.0; theta_dim],
+    let (mut logdet_gradient, logdet_differences) = match settings.logdet_gradient {
+        LogdetGradientCandidate::Excluded => (vec![0.0; theta_dim], LogdetDifferences::default()),
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
             let mut logdet_gradient = vec![0.0; theta_dim];
-            half_logdet_central_differences(
+            let differences = half_logdet_central_differences(
                 theta_plans,
                 step,
                 0..theta_dim,
                 &mut logdet_gradient,
                 |perturbed, _, _| resolved_logdet(perturbed),
             )?;
-            logdet_gradient
+            (logdet_gradient, differences)
         }
         LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => {
             let mut logdet_gradient = vec![0.0; theta_dim];
             // Total derivative along (e_c, S_c): the perturbed model's latent point is the base
             // mode moved along the IFT sensitivity, never re-solved.
-            half_logdet_central_differences(
+            let differences = half_logdet_central_differences(
                 theta_plans,
                 step,
                 0..theta_dim,
@@ -505,10 +516,15 @@ fn subject_occasion_laplace_closure_sharing(
                         &latent,
                         policy.generic_ode_solver,
                     )
-                    .map(|logdet| logdet.log_determinant)
+                    // No mode is solved for here: the latent point is given.
+                    .map(|logdet| PerturbedLogdet {
+                        value: logdet.log_determinant,
+                        damping: logdet.damping,
+                        converged: true,
+                    })
                 },
             )?;
-            logdet_gradient
+            (logdet_gradient, differences)
         }
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
             let mut logdet_gradient = vec![0.0; theta_dim];
@@ -536,22 +552,29 @@ fn subject_occasion_laplace_closure_sharing(
             // contraction (a data-term-only primitive) has nothing to contribute here; these
             // columns don't scale with K, so a plain re-solve is not the cost problem this
             // candidate targets.
-            if p + s < theta_dim {
+            let differences = if p + s < theta_dim {
                 half_logdet_central_differences(
                     theta_plans,
                     fallback_step,
                     (p + s)..theta_dim,
                     &mut logdet_gradient,
                     |perturbed, _, _| resolved_logdet(perturbed),
-                )?;
-            }
-            logdet_gradient
+                )?
+            } else {
+                LogdetDifferences::default()
+            };
+            (logdet_gradient, differences)
         }
     };
     if settings.logdet_gradient != LogdetGradientCandidate::Excluded {
         elimination.half_logdet_gradient(&mut logdet_gradient);
     }
 
+    let regularization = BlockRegularization::new(
+        detailed.result.hessian_damping,
+        &elimination,
+        logdet_differences,
+    );
     Ok(SubjectOccasionLaplaceClosure {
         subject: subject.subject.clone(),
         mode,
@@ -564,7 +587,7 @@ fn subject_occasion_laplace_closure_sharing(
         latent_theta_sensitivity: elimination.latent_theta_sensitivity,
         latent_gradient_norm,
         inexact_inner_correction,
-        latent_hessian_damping: elimination.damping,
+        regularization,
         converged: detailed.result.converged,
         iterations: detailed.result.iterations,
     })
@@ -690,7 +713,7 @@ fn assemble_occasion_population_closure(
         if !closure.converged {
             unconverged_subjects.push(closure.subject.clone());
         }
-        if closure.latent_hessian_damping > 0.0 {
+        if closure.regularization.largest_damping() > 0.0 {
             damped_subjects.push(closure.subject.clone());
         }
         gradient_subjects.push(SubjectGradientContribution {
@@ -700,7 +723,7 @@ fn assemble_occasion_population_closure(
         hessian_subjects.push(SubjectInformationContribution {
             subject: closure.subject.clone(),
             values: closure.conditional_hessian.clone(),
-            damping: closure.latent_hessian_damping,
+            damping: closure.regularization.latent_hessian_damping,
         });
     }
 

@@ -8,6 +8,7 @@ pub use agq_closure::{
     subject_agq_closure_cached, PopulationAgqGradient, SubjectAgqClosure,
 };
 mod latent_elimination;
+pub use latent_elimination::BlockRegularization;
 mod moving_basis;
 pub use moving_basis::MovingBasis;
 mod omega_cell_fold;
