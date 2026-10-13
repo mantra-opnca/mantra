@@ -5382,8 +5382,8 @@ mod tests {
     /// Issue #282: the gradient the fit stops on is the merit's over `(theta, w)`, and it is the
     /// same number whichever state the fit carries. At one off-mode point, taken as `w` under the
     /// non-centered state and as `eta = B w` under the centered one, the merit is the same and so
-    /// is the stop gradient's norm, for every merit and curvature setting, with one class and
-    /// with a mixture. Under the centered state that norm comes from the chain rule through
+    /// is the stop gradient's norm, for every merit and curvature setting, with one class, with
+    /// a mixture, and with a `same` replica in Omega. Under the centered state that norm comes from the chain rule through
     /// `eta = B(c) w` ([`ClassBasis::stop_terms`]); leaving out the theta correction, or taking
     /// the latent part with respect to `eta`, gives the norm over `(theta, eta)`, which the last
     /// assertion shows is a different number here.
@@ -5399,9 +5399,11 @@ mod tests {
             },
         );
         let mixture_population = crate::rtr::tests::mixture_truth_population();
+        let (replica, replica_population) = same_replica_fixture();
         for (name, model, population) in [
             ("one class", &single, &single_population),
             ("mixture", &mixture, &mixture_population),
+            ("a same replica", &replica, &replica_population),
         ] {
             // An off-mode point at which every subject's latent block is still positive
             // definite: each class's conditional modes, moved by a few hundredths.
@@ -5605,6 +5607,129 @@ mod tests {
             },
         )
         .unwrap();
+    }
+
+    /// A plan whose Omega has a `same` replica: one chart coordinate writes several cells of
+    /// `B` (the replica's rows are its source's, in columns of its own).
+    fn same_replica_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let model = load_model_package(
+            &std::fs::read(root.join("one_compartment_oral_iov_same.model.json")).unwrap(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = compile_events(
+            &load_event_document(
+                &std::fs::read(root.join("one_compartment_oral_iov_lumped.events.json")).unwrap(),
+            )
+            .unwrap()
+            .document
+            .records,
+        )
+        .unwrap();
+        (model, population)
+    }
+
+    /// With a `same` replica a chart coordinate moves `B w` in more than one block, so the
+    /// derivative of `eta = B(c) w` in that coordinate is not the single-cell one of a free
+    /// covariance. The merit's gradient against central differences of the merit, in either
+    /// state: the theta gradient at the fixed state and each subject's gradient with respect to
+    /// its state.
+    #[test]
+    fn evaluate_matches_finite_differences_with_a_same_replica_in_either_state() {
+        let (model, population) = same_replica_fixture();
+        let policy = RuntimePolicy::default();
+        let coordinates = read_coordinates(&model).unwrap();
+        let theta0 = coordinates.to_theta_order_vec();
+        let modes = evaluate_population(&model, &population, &policy).unwrap();
+        for latent in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            let (_, precomputed, basis) = latent_basis(&model, latent).unwrap();
+            assert!(
+                precomputed[0].moving_basis().unwrap().has_replicas(),
+                "the fixture must have a replica"
+            );
+            // Off-mode, a few hundredths from each subject's conditional mode.
+            let states: Vec<Vec<f64>> = population
+                .subjects
+                .iter()
+                .map(|subject| {
+                    let mode = modes
+                        .subjects
+                        .iter()
+                        .find(|s| s.subject == subject.subject)
+                        .unwrap();
+                    let state = match latent {
+                        LatentCoordinates::Centered => mode.eta.clone(),
+                        LatentCoordinates::NonCentered => precomputed[0]
+                            .latent_coordinates(&mode.eta, mode.eta_whitened.as_deref())
+                            .unwrap(),
+                    };
+                    state
+                        .iter()
+                        .enumerate()
+                        .map(|(k, v)| v + if k % 2 == 0 { 0.03 } else { -0.02 })
+                        .collect()
+                })
+                .collect();
+            assert_eq!(states[0].len(), basis.state_dimension());
+            for merit in [
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                SimultaneousMerit::JointPenalized,
+            ] {
+                let at = |theta: &[f64], states: &[Vec<f64>]| {
+                    let plan =
+                        apply_coordinates(&model, &theta_order_to_coordinates(&coordinates, theta))
+                            .unwrap();
+                    evaluate(
+                        &plan,
+                        &population,
+                        &policy,
+                        merit,
+                        LogDetCurvature::Excluded,
+                        latent,
+                        states,
+                    )
+                    .unwrap()
+                };
+                let base = at(&theta0, &states);
+                assert_eq!(base.logdet_damping, 0.0, "{latent:?}, {merit:?}");
+                let scale = base
+                    .theta_gradient
+                    .iter()
+                    .fold(1.0_f64, |m, g| m.max(g.abs()));
+                let h = 1e-6;
+                for c in 0..theta0.len() {
+                    let mut plus = theta0.clone();
+                    let mut minus = theta0.clone();
+                    plus[c] += h;
+                    minus[c] -= h;
+                    let fd = (at(&plus, &states).merit - at(&minus, &states).merit) / (2.0 * h);
+                    assert!(
+                        (fd - base.theta_gradient[c]).abs() < 1e-5 * scale,
+                        "{latent:?}, {merit:?}, theta {c}: finite difference {fd}, analytic {}",
+                        base.theta_gradient[c]
+                    );
+                }
+                for i in [0, population.subjects.len() - 1] {
+                    let analytic = base.state_gradient(i);
+                    for k in 0..states[i].len() {
+                        let mut plus = states.clone();
+                        let mut minus = states.clone();
+                        plus[i][k] += h;
+                        minus[i][k] -= h;
+                        let fd = (at(&theta0, &plus).merit - at(&theta0, &minus).merit) / (2.0 * h);
+                        assert!(
+                            (fd - analytic[k]).abs() < 1e-5 * scale,
+                            "{latent:?}, {merit:?}, subject {i} state {k}: finite difference {fd}, \
+                             analytic {}",
+                            analytic[k]
+                        );
+                    }
+                }
+            }
+        }
     }
 
     fn tier4() -> (ExecutableModelPlan, SegmentedPopulation) {
