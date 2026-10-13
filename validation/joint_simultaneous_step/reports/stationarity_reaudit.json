@@ -530,7 +530,7 @@
   "audit": "joint_simultaneous_stationarity_reaudit",
   "chart": "[fixed_log; residual_log; omega_log_cholesky]",
   "fixture": "tier4_moderate",
-  "head": "f9c75abf6185e417a0d5133f7681c7da4a467cd9",
+  "head": "1026cbe9b1ddff67bd8929f0fd19c9378abf4343",
   "issue": 275,
   "source_report": "validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike_b264b1da.json",
   "working_tree_dirty": false
