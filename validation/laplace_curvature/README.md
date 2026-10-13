@@ -712,8 +712,17 @@ Where every search converged, nothing of this issue's is written: no field, no d
 count. The two invariance gates are the evidence for that:
 
 <!-- generated:reader-gate:begin -->
-_Not measured yet: run both invariance gates against `638ec9ef` and keep their reports._
+`just consolidation-invariance 638ec9ef` at `aedf7485`: 254 of 255 cases byte-identical; the one that differs, declared, is `uncertainty/occasion/connection-aware`.
+
+`just execution-invariance 9a46f194` at `ecc348d4`, its own baseline: 319 of 349 cases byte-identical, as at `0b853a1d` before the issue. Of its cases, every CLI line of `just validation` at one and four threads, the 1 whose document is not the one it was before the issue is `uncertainty/occasion/connection-aware`, under the declaration its earlier difference already had, now naming this issue too.
 <!-- generated:reader-gate:end -->
+
+That one report differs by what this issue adds and by nothing else. It is the three-subject
+occasion fixture's connection-aware report, which section 11 counts 15 of 16 failed draws in. Its
+one evaluated draw was read where all three subjects' searches stopped short. That draw now names
+them in `unconverged_blocks`, `d_ofv.unconverged_draws` is 1, the record and its sentence are
+there, and the report says, as before, that it is not qualified. Every exploration, geometry and
+other uncertainty case of the gates is quiet.
 
 ### Tests
 

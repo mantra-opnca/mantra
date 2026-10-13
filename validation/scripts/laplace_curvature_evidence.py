@@ -590,47 +590,50 @@ def block_evaluation_units_block():
 
 # ---- issue #283: every reader of a Laplace evaluation ------------------------------------------
 
-# The two gates, run on the clean tree that finished the issue and kept under their baselines.
-# The consolidation gate's baseline is the tree before the issue, so every case it finds different
-# is one of the issue's; the execution gate keeps its own baseline, and the cases it finds
-# different for this issue are the ones its declarations attribute to it.
+# The two gates, run on the clean tree that finished the issue. The consolidation gate's baseline
+# is the tree before it, so every case it finds different is the issue's. The execution gate keeps
+# its own baseline; the issue's cases there are the ones whose documents differ from the run the
+# gate made against that baseline before the issue, which is kept too.
 READER_BEFORE = "638ec9ef"
-READER_GATES = [
-    (HERE / f"reports/invariance_{READER_BEFORE}.json", "just consolidation-invariance"),
-    (HERE / "reports/execution_invariance_9a46f194.json", "just execution-invariance"),
-]
+READER_CONSOLIDATION = HERE / f"reports/invariance_{READER_BEFORE}.json"
+READER_EXECUTION_BEFORE = HERE / "reports/execution_invariance_0b853a1d.json"
+READER_EXECUTION = HERE / "reports/execution_invariance_ecc348d4.json"
 
 
 def reader_gate_block():
-    if not all(path.exists() for path, _ in READER_GATES):
+    paths = [READER_CONSOLIDATION, READER_EXECUTION_BEFORE, READER_EXECUTION]
+    if not all(path.exists() for path in paths):
         return (f"_Not measured yet: run both invariance gates against `{READER_BEFORE}` and keep "
                 "their reports._")
-    sentences = []
-    for path, recipe in READER_GATES:
-        gate = json.loads(path.read_text())
+    consolidation, before, execution = (json.loads(path.read_text()) for path in paths)
+    for path, gate in zip(paths, (consolidation, before, execution)):
         if not gate["passed"] or gate["unexpected_differences"] or gate["working_tree_dirty"]:
             raise SystemExit(f"{path.name}: the kept gate run did not pass on a clean tree")
-        reasons = gate.get("declared_differences", {})
-        ours = sorted(pattern for pattern, why in reasons.items() if "issue #283" in why)
-        if "declared_differences" not in gate:
-            ours = sorted(gate["expected_patterns"])
-        differing = gate["expected_differences"]
-        mine = sorted(case for case in differing
-                      if any(fnmatch.fnmatchcase(case, pattern) for pattern in ours))
-        stamp = f"`{gate['head'][:8]}`"
-        sentence = (f"`{recipe} {gate['baseline'][:8]}` at {stamp}: {gate['identical']} of "
-                    f"{gate['cases']} cases byte-identical.")
-        if mine:
-            sentence += (f" The {len(mine)} that differ for this issue are declared: "
-                         + ", ".join(f"`{case}`" for case in mine) + ".")
-        else:
-            sentence += " None differs for this issue."
-        others = len(differing) - len(mine)
-        if others:
-            sentence += (f" The other {others} differ as the gate declared before it, against "
-                         "its own baseline.")
-        sentences.append(sentence)
-    return "\n\n".join(sentences)
+    if not consolidation["baseline"].startswith(READER_BEFORE):
+        raise SystemExit("the consolidation gate was not run against the tree before the issue")
+    if before["baseline"] != execution["baseline"] or set(before["sha256"]) != set(execution["sha256"]):
+        raise SystemExit("the two execution gate runs are not of the same cases and baseline")
+    ours = sorted(consolidation["expected_differences"])
+    moved = sorted(case for case, digest in execution["sha256"].items()
+                   if before["sha256"][case] != digest)
+    if not set(moved) <= set(ours):
+        raise SystemExit(f"the execution gate's changed cases {moved} are not among the "
+                         f"consolidation gate's {ours}; rewrite section 12")
+    def named(cases):
+        return ", ".join(f"`{case}`" for case in cases)
+    return (f"`just consolidation-invariance {consolidation['baseline'][:8]}` at "
+            f"`{consolidation['head'][:8]}`: {consolidation['identical']} of "
+            f"{consolidation['cases']} cases byte-identical; "
+            + (f"the one that differs, declared, is {named(ours)}.\n\n" if len(ours) == 1 else
+               f"the {len(ours)} that differ, declared, are {named(ours)}.\n\n")
+            +
+            f"`just execution-invariance {execution['baseline'][:8]}` at "
+            f"`{execution['head'][:8]}`, its own baseline: {execution['identical']} of "
+            f"{execution['cases']} cases byte-identical, as at `{before['head'][:8]}` before the "
+            f"issue. Of its cases, every CLI line of `just validation` at one and four threads, "
+            f"the {len(moved)} whose document is not the one it was before the issue "
+            f"{'is' if len(moved) == 1 else 'are'} {named(moved)}, under the declaration its "
+            "earlier difference already had, now naming this issue too.")
 
 
 # ---- figures -----------------------------------------------------------------------------------

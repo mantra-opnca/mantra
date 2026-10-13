@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `c9e10c4d47` against `0b853a1d69`: **246 of 255 cases byte-identical**; declared intentional differences: 9.
+Baseline `638ec9ef8d` against `aedf748521`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -46,7 +46,7 @@ Baseline `c9e10c4d47` against `0b853a1d69`: **246 of 255 cases byte-identical**;
 | `cli/fit` | 7 | 7 | 0 |
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
-| `cli/fit-occasion` | 1 | 0 | 1 |
+| `cli/fit-occasion` | 1 | 1 | 0 |
 | `cli/help` | 7 | 7 | 0 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
@@ -57,15 +57,15 @@ Baseline `c9e10c4d47` against `0b853a1d69`: **246 of 255 cases byte-identical**;
 | `held` | 8 | 8 | 0 |
 | `iov-lumped` | 8 | 8 | 0 |
 | `mixture` | 24 | 24 | 0 |
-| `occasion` | 5 | 2 | 3 |
+| `occasion` | 5 | 5 | 0 |
 | `predictor` | 16 | 16 | 0 |
 | `rejected-occasion` | 8 | 8 | 0 |
-| `stopping` | 56 | 53 | 3 |
+| `stopping` | 56 | 56 | 0 |
 | `uncertainty/eta-only` | 3 | 3 | 0 |
 | `uncertainty/group` | 2 | 2 | 0 |
 | `uncertainty/group-chain` | 2 | 2 | 0 |
 | `uncertainty/group-occasion` | 2 | 2 | 0 |
-| `uncertainty/occasion` | 2 | 0 | 2 |
+| `uncertainty/occasion` | 2 | 1 | 1 |
 <!-- invariance-table:end -->
 
 This last run is the whole of issue #231 against the commit that introduced the harness, so the
