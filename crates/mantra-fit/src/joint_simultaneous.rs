@@ -2199,6 +2199,9 @@ pub fn fit_joint_simultaneous_experimental(
 ) -> Result<JointSimultaneousResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
+    // So do the collectors `finalize_result` reads at the end (issue #276): without this the
+    // result named the unconverged, damped and failed subjects of the fit before it.
+    crate::clear_closure_cache();
     // Issue #81 axis 1: `JointSimultaneous`'s existing hub-block structure (the mixture-weight
     // simplex, issue #175) is the natural production home for a future group-level hub — see
     // `validation/nested_random_effects/README.md`'s RQ2 spike — but that fitting path does not

@@ -287,6 +287,35 @@ fn fit_result_omits_unconverged_closure_diagnostic_on_a_normal_run() {
     );
 }
 
+/// Issue #276: the collectors behind the three intermediate-evaluation diagnostics are per
+/// thread and outlive a fit. The joint simultaneous fit reads them when it finishes and used not
+/// to clear them when it starts, so it reported the subjects of whichever fit ran before it on
+/// the same thread.
+#[test]
+fn a_joint_simultaneous_fit_does_not_report_the_fit_before_it() {
+    let ghost = [mantra_types::SubjectId("subject-of-an-earlier-fit".into())];
+    record_unconverged_closure_subjects(&ghost);
+    record_damped_closure_subjects(&ghost);
+    record_failed_closure_subjects(&ghost);
+    record_damped_metric_block("Omega", 1.0);
+    let result = joint_simultaneous::fit_joint_simultaneous_experimental(
+        &perturbed_initial_model(),
+        &truth_population(),
+        &RuntimePolicy::default(),
+        &crate::dispatch::joint_simultaneous_production_config(FitConfig {
+            max_iterations: 2,
+            ..FitConfig::default()
+        }),
+    )
+    .unwrap();
+    for line in &result.fit.boundary_diagnostics {
+        assert!(
+            !line.contains("subject-of-an-earlier-fit") && !line.contains("required damping"),
+            "{line}"
+        );
+    }
+}
+
 /// Issue #143's damped Cholesky fallback (`crates/mantra-model`'s `cholesky_with_damping_floor`,
 /// exercised directly by `mantra-model`'s own unit tests) must not spuriously report damping
 /// on a normal, well-conditioned run — mirrors the unconverged-closure control test above.
