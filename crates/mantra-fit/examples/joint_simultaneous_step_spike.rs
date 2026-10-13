@@ -29,8 +29,11 @@
 //!   carrying each subject's random effects as `w` with `eta = B(c) w`
 //!   (`LatentCoordinates::NonCentered`) instead of as `eta` itself.
 //!
-//! `tier4_moderate` carries a tenth, `rtr_restarted_from_laplace_at_eta_point` (issue #178): RTR
-//! from the first simultaneous arm's final point, and a stationarity audit of every arm.
+//! `tier4_moderate` carries seven more and a stationarity audit of every arm:
+//! `rtr_restarted_from_laplace_at_eta_point` (issue #178), RTR from the first simultaneous arm's
+//! final point; and `.../gradient_test_only` (issue #282), the three curvature-model arms from the
+//! conditional modes in each state with the objective tolerance at `1e-14`, so that a fit can end
+//! only on its gradient tolerance.
 //!
 //! Every simultaneous arm reports the marginal `LaplaceContinuous` objective at its final `theta`
 //! with the modes re-converged (post hoc), the gap to RTR's objective, the fixed-effect and Omega
@@ -498,6 +501,9 @@ fn rtr_json(
     })
 }
 
+/// The suffix of an arm that can end only on its gradient tolerance.
+const GRADIENT_TEST_ONLY: &str = "gradient_test_only";
+
 fn simultaneous_json(
     label: &str,
     result: &JointSimultaneousResult,
@@ -590,23 +596,34 @@ fn main() {
         max_iterations,
         ..FitConfig::default()
     };
-    let simultaneous_config =
-        |merit, eta_initialization, logdet_curvature, step_control, latent_coordinates| {
-            JointSimultaneousConfig {
-                fit: FitConfig {
-                    max_iterations,
-                    gradient_tolerance: 1e-4,
-                    latent_coordinates,
-                    ..FitConfig::default()
+    // `gradient_test_only` asks for the gradient tolerance itself: with the objective tolerance
+    // at 1e-14 the plateau rule cannot end the fit.
+    let simultaneous_config = |merit,
+                               eta_initialization,
+                               logdet_curvature,
+                               step_control,
+                               latent_coordinates,
+                               gradient_test_only: bool| {
+        JointSimultaneousConfig {
+            fit: FitConfig {
+                max_iterations,
+                gradient_tolerance: 1e-4,
+                objective_tolerance: if gradient_test_only {
+                    1e-14
+                } else {
+                    FitConfig::default().objective_tolerance
                 },
-                merit,
-                eta_initialization,
-                logdet_curvature,
-                step_control,
-                trust_region_metric: TrustRegionMetric::BlockJacobi,
-                per_subject_safeguard: PerSubjectSafeguard::Disabled,
-            }
-        };
+                latent_coordinates,
+                ..FitConfig::default()
+            },
+            merit,
+            eta_initialization,
+            logdet_curvature,
+            step_control,
+            trust_region_metric: TrustRegionMetric::BlockJacobi,
+            per_subject_safeguard: PerSubjectSafeguard::Disabled,
+        }
+    };
     let mut fixtures_json = Vec::new();
     for fixture in build_fixtures(&root) {
         println!(
@@ -677,7 +694,7 @@ fn main() {
         use LatentCoordinates::{Centered, NonCentered};
         use LogDetCurvature::{Exact, Excluded, Secant};
         use SimultaneousMerit::{JointPenalized, LaplaceAtCurrentEta};
-        for (label, merit, init, curvature, control, latent) in [
+        let mut settings = vec![
             (
                 "simultaneous/laplace_at_eta/modes",
                 LaplaceAtCurrentEta,
@@ -766,13 +783,75 @@ fn main() {
                 TrustRegion,
                 NonCentered,
             ),
-        ] {
+        ];
+        if fixture.name == "tier4_moderate" {
+            // Issue #282: the optimum is on the boundary of the positive-definite cone. The three
+            // curvature-model arms in each state again, to the gradient tolerance itself.
+            settings.extend([
+                (
+                    "simultaneous/laplace_at_eta/modes/exact_curvature/gradient_test_only",
+                    LaplaceAtCurrentEta,
+                    ConditionalModes,
+                    Exact,
+                    LevenbergMarquardt,
+                    Centered,
+                ),
+                (
+                    "simultaneous/laplace_at_eta/modes/secant_curvature/gradient_test_only",
+                    LaplaceAtCurrentEta,
+                    ConditionalModes,
+                    Secant,
+                    LevenbergMarquardt,
+                    Centered,
+                ),
+                (
+                    "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/gradient_test_only",
+                    LaplaceAtCurrentEta,
+                    ConditionalModes,
+                    Secant,
+                    TrustRegion,
+                    Centered,
+                ),
+                (
+                    "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered/gradient_test_only",
+                    LaplaceAtCurrentEta,
+                    ConditionalModes,
+                    Exact,
+                    LevenbergMarquardt,
+                    NonCentered,
+                ),
+                (
+                    "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered/gradient_test_only",
+                    LaplaceAtCurrentEta,
+                    ConditionalModes,
+                    Secant,
+                    LevenbergMarquardt,
+                    NonCentered,
+                ),
+                (
+                    "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered/gradient_test_only",
+                    LaplaceAtCurrentEta,
+                    ConditionalModes,
+                    Secant,
+                    TrustRegion,
+                    NonCentered,
+                ),
+            ]);
+        }
+        for (label, merit, init, curvature, control, latent) in settings {
             let start = Instant::now();
             match fit_joint_simultaneous_experimental(
                 &fixture.initial,
                 &fixture.population,
                 &policy,
-                &simultaneous_config(merit, init, curvature, control, latent),
+                &simultaneous_config(
+                    merit,
+                    init,
+                    curvature,
+                    control,
+                    latent,
+                    label.ends_with(GRADIENT_TEST_ONLY),
+                ),
             ) {
                 Ok(result) => {
                     let wall = start.elapsed().as_secs_f64() * 1000.0;

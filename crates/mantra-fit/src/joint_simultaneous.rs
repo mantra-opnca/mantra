@@ -5632,6 +5632,9 @@ mod tests {
         )
     }
 
+    /// Tier 4 to the gradient tolerance itself (the objective tolerance at `1e-14`, so the
+    /// plateau rule cannot end the fit): a run that reports convergence met the tolerance on the
+    /// gradient over `(theta, w)`.
     fn run_tier4(
         curvature: LogDetCurvature,
         step_control: JointStepControl,
@@ -5646,6 +5649,7 @@ mod tests {
             &JointSimultaneousConfig {
                 fit: FitConfig {
                     max_iterations: 200,
+                    objective_tolerance: 1e-14,
                     latent_coordinates,
                     ..base.fit.clone()
                 },
@@ -5657,16 +5661,7 @@ mod tests {
         .unwrap()
     }
 
-    /// Issue #282, on `validation/optimizer_scaling`'s Tier 4, whose optimum has a singular
-    /// Omega. The step with the exact log-determinant curvature under Levenberg-Marquardt, the
-    /// state centered: each step that moves the collapsing pivot leaves the carried `eta` off a
-    /// valley of curvature `1/pivot^2`, so the gradient with respect to `eta` returned to order
-    /// one for as long as the fit ran and it never met a test in those units (200 iterations,
-    /// 119 trials rejected, damping at its ceiling). On the gradient over `(theta, w)` it stops,
-    /// within the plateau rule's resolution of the default optimizer's objective.
-    #[test]
-    #[ignore = "heavy: run with just check-heavy"]
-    fn the_centered_step_stops_at_an_optimum_on_the_boundary_of_the_positive_definite_cone() {
+    fn tier4_rtr_objective() -> f64 {
         let (initial, population) = tier4();
         let rtr = fit_rtr(
             &initial,
@@ -5679,55 +5674,64 @@ mod tests {
         )
         .unwrap();
         assert!(rtr.converged);
-        for curvature in [LogDetCurvature::Exact, LogDetCurvature::Secant] {
-            let fitted = run_tier4(
-                curvature,
-                JointStepControl::LevenbergMarquardt,
-                LatentCoordinates::Centered,
-            );
-            assert!(
-                fitted.converged,
-                "{curvature:?}: {} iterations, last {:?}",
-                fitted.iterations.len(),
-                fitted.iterations.last()
-            );
-            assert!(
-                fitted.iterations.len() < 100,
-                "{curvature:?}: {} iterations",
-                fitted.iterations.len()
-            );
-            let gap = fitted.marginal_objective_at_reconverged_modes - rtr.objective;
-            assert!(
-                (0.0..5e-3).contains(&gap),
-                "{curvature:?}: {gap} nats from the default optimizer"
-            );
-            // The eta-unit gradient is still of the order that kept the old test from passing.
-            assert!(
-                *fitted.eta_gradient_norms.last().unwrap() > 1e-2,
-                "{curvature:?}: the gradient with respect to eta is {}",
-                fitted.eta_gradient_norms.last().unwrap()
-            );
+        rtr.objective
+    }
+
+    /// Issue #282, on `validation/optimizer_scaling`'s Tier 4, whose optimum has a singular
+    /// Omega. Under Levenberg-Marquardt with a model of the log-determinant's curvature, the
+    /// step meets its gradient tolerance in either state, at one point: the Laplace-at-eta
+    /// merit's own, between 1e-4 and 2e-4 nats above the default optimizer's objective. The
+    /// gradient with respect to `eta` is still between 1e-2 and order one there. On that
+    /// gradient the centered step never met a tolerance on this fixture: each step that moves
+    /// the collapsing pivot leaves the carried `eta` off a valley of curvature `1/pivot^2`
+    /// (200 iterations, 119 trials rejected, damping at its ceiling).
+    #[test]
+    #[ignore = "heavy: run with just check-heavy"]
+    fn the_step_meets_its_gradient_tolerance_at_an_optimum_on_the_boundary_of_the_cone() {
+        let reference = tier4_rtr_objective();
+        let tolerance = config(SimultaneousMerit::LaplaceAtCurrentEta)
+            .fit
+            .gradient_tolerance;
+        for latent_coordinates in [LatentCoordinates::Centered, LatentCoordinates::NonCentered] {
+            for curvature in [LogDetCurvature::Exact, LogDetCurvature::Secant] {
+                let fitted = run_tier4(
+                    curvature,
+                    JointStepControl::LevenbergMarquardt,
+                    latent_coordinates,
+                );
+                let named = format!("{latent_coordinates:?}, {curvature:?}");
+                assert!(
+                    fitted.converged && fitted.iterations.len() < 100,
+                    "{named}: {} iterations, last {:?}",
+                    fitted.iterations.len(),
+                    fitted.iterations.last()
+                );
+                assert!(
+                    fitted.iterations.last().unwrap().gradient_norm < tolerance,
+                    "{named}: stopped on something other than the gradient"
+                );
+                let gap = fitted.marginal_objective_at_reconverged_modes - reference;
+                assert!(
+                    (1e-4..2e-4).contains(&gap),
+                    "{named}: {gap} nats from the default optimizer"
+                );
+                assert!(
+                    *fitted.eta_gradient_norms.last().unwrap() > 100.0 * tolerance,
+                    "{named}: the gradient with respect to eta is {}",
+                    fitted.eta_gradient_norms.last().unwrap()
+                );
+            }
         }
     }
 
     /// Issue #282, same fixture: under the trust region from the conditional modes, the control
-    /// `OptimizerKind::JointSimultaneous` ships, the centered step stalls short of the optimum
+    /// `OptimizerKind::JointSimultaneous` ships, the centered step does not meet the tolerance
     /// (its block-Jacobi metric does not see the cross blocks that carry the descent direction
-    /// there) and the non-centered one converges, closer to the default optimizer's objective.
+    /// at a collapsing pivot) and the non-centered one does, at the point above.
     #[test]
     #[ignore = "heavy: run with just check-heavy"]
     fn the_non_centered_trust_region_converges_at_a_singular_omega_where_the_centered_one_stalls() {
-        let (initial, population) = tier4();
-        let rtr = fit_rtr(
-            &initial,
-            &population,
-            &RuntimePolicy::default(),
-            &FitConfig {
-                max_iterations: 200,
-                ..FitConfig::default()
-            },
-        )
-        .unwrap();
+        let reference = tier4_rtr_objective();
         let run = |coordinates| {
             run_tier4(
                 LogDetCurvature::Secant,
@@ -5739,23 +5743,19 @@ mod tests {
         let non_centered = run(LatentCoordinates::NonCentered);
         assert!(!centered.converged, "{:?}", centered.iterations.last());
         assert!(
-            non_centered.converged,
+            non_centered.converged && non_centered.iterations.len() < 100,
             "{:?}",
             non_centered.iterations.last()
         );
-        let gap = |fitted: &JointSimultaneousResult| {
-            fitted.marginal_objective_at_reconverged_modes - rtr.objective
-        };
+        let gap = non_centered.marginal_objective_at_reconverged_modes - reference;
         assert!(
-            (0.0..1e-3).contains(&gap(&non_centered)),
-            "non-centered: {} nats from the default optimizer",
-            gap(&non_centered)
+            (1e-4..2e-4).contains(&gap),
+            "non-centered: {gap} nats from the default optimizer"
         );
         assert!(
-            gap(&centered) > 10.0 * gap(&non_centered),
-            "centered {} against non-centered {}",
-            gap(&centered),
-            gap(&non_centered)
+            centered.iterations.last().unwrap().gradient_norm > 0.1,
+            "centered: {:?}",
+            centered.iterations.last()
         );
     }
 }
