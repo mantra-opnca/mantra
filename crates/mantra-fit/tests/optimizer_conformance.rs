@@ -131,6 +131,28 @@ fn every_optimizer_is_bitwise_identical_across_thread_counts() {
         };
         assert_eq!(at(1), at(4), "{kind:?}");
     }
+    // The joint step's other state (issue #282) evaluates its blocks through other functions.
+    let non_centered = FitConfig {
+        latent_coordinates: mantra_fit::LatentCoordinates::NonCentered,
+        ..iterations(3)
+    };
+    let at = |threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        let result = fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &plan,
+            &population,
+            &policy,
+            &non_centered,
+        )
+        .unwrap();
+        assert!(result.optimizer.contains("latent_coordinates=non-centered"));
+        serde_json::to_string_pretty(&result).unwrap()
+    };
+    assert_eq!(at(1), at(4), "JointSimultaneous, non-centered");
 }
 
 /// Issue #264: when a trial point fails in several subjects, the subject its `rejection_detail`
