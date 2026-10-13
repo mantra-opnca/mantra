@@ -643,10 +643,10 @@ it, which had fallen back to the joint carrier already, is the same number.
 | the collector is fed at the start only, never by a trial | collector and report unit tests (fail), four-fitter tests (fail) | yes |
 | the collector is not fed at the start | collector and report unit tests (fail), four-fitter tests (pass) | yes |
 | the occasion fitter counts its closures and not its objective evaluations | four-fitter tests (fail) | yes |
-| a search that stopped short is not reported | collector and report unit tests (fail), four-fitter tests (fail) | yes |
+| a search that stopped short is not reported | shared record unit tests (fail), four-fitter tests (fail) | yes |
 | a search capped by the declared inexact-inner treatment is reported as stopped short | four-fitter tests (fail) | yes |
-| a block keeps its last damping, not its largest | collector and report unit tests (fail) | yes |
-| a fit with nothing to report carries a record | collector and report unit tests (fail), four-fitter tests (fail) | yes |
+| a block keeps its last damping, not its largest | shared record unit tests (fail) | yes |
+| a fit with nothing to report carries a record | shared record unit tests (fail), collector and report unit tests (fail), four-fitter tests (fail) | yes |
 | the record's sentences are left out of the boundary diagnostics | collector and report unit tests (fail), four-fitter tests (fail) | yes |
 | the record's sentences are added after the audit's finding | four-fitter tests (fail) | yes |
 | the joint simultaneous fit does not clear the collectors it reads | stale-collector test (fail) | yes |
@@ -732,7 +732,27 @@ single-level case is the committed `validation/geometric_uncertainty` fit, read 
 Each test's quiet twin, with searches let run, asserts that none of the new fields is written.
 
 <!-- generated:reader-mutations:begin -->
-_Not measured yet: run `just laplace-curvature-mutations`._
+17 of 17 wrong implementations fail at least one of their tests.
+
+| Wrong implementation | Tests it was run against | Caught |
+|---|---|---|
+| a draw does not name its blocks | uncertainty-draw and SIR tests (fail) | yes |
+| the dOFV summary does not count a draw read at a stopped-short search | uncertainty-draw and SIR tests (fail) | yes |
+| a report is qualified with a draw read at a stopped-short search | uncertainty-draw and SIR tests (pass), qualification unit test (fail) | yes |
+| a quiet draw writes an empty list of blocks | uncertainty-draw and SIR tests (fail) | yes |
+| the group field reads every group's search as converged | uncertainty-draw and SIR tests (fail), exploration tests (fail) | yes |
+| the occasion field drops its subjects' searches | uncertainty-draw and SIR tests (fail), exploration tests (fail) | yes |
+| a closure read for its objective reads every search as converged | uncertainty-draw and SIR tests (fail), geometry tests (fail) | yes |
+| SIR does not mark a candidate read at a stopped-short search | uncertainty-draw and SIR tests (fail) | yes |
+| the exploration keeps no evaluation's blocks | exploration tests (fail) | yes |
+| a directional profile looks its points up in its own frame | exploration tests (fail) | yes |
+| a probe branch does not name its blocks | geometry tests (fail) | yes |
+| the geometry record is left out of the diagnostics | geometry tests (fail) | yes |
+| a group-chain replicate is not recorded | Monte Carlo information tests (fail) | yes |
+| a single-level replicate's subjects are read as converged | Monte Carlo information tests (fail) | yes |
+| a fit's Monte Carlo metric record is not summed over its assemblies | Monte Carlo metric record test (fail) | yes |
+| an evaluation known by its names counts as one block | shared record unit tests (fail), exploration tests (fail), geometry tests (fail) | yes |
+| an exploration's sentence names the fitted point | shared record unit tests (fail), exploration tests (fail) | yes |
 <!-- generated:reader-mutations:end -->
 
 | What is held | Test |

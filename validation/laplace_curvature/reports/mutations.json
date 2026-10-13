@@ -2,9 +2,10 @@
  "issue": 271,
  "issues": [
   271,
-  276
+  276,
+  283
  ],
- "head": "2eb23530",
+ "head": "0e16faa7",
  "mutations": [
   {
    "issue": 271,
@@ -605,10 +606,10 @@
   {
    "issue": 276,
    "mutation": "a search that stopped short is not reported",
-   "file": "crates/mantra-fit/src/block_evaluations.rs",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
    "outcomes": [
     {
-     "tests": "collector and report unit tests",
+     "tests": "shared record unit tests",
      "compiled": true,
      "failed": true
     },
@@ -636,10 +637,10 @@
   {
    "issue": 276,
    "mutation": "a block keeps its last damping, not its largest",
-   "file": "crates/mantra-fit/src/block_evaluations.rs",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
    "outcomes": [
     {
-     "tests": "collector and report unit tests",
+     "tests": "shared record unit tests",
      "compiled": true,
      "failed": true
     }
@@ -649,8 +650,13 @@
   {
    "issue": 276,
    "mutation": "a fit with nothing to report carries a record",
-   "file": "crates/mantra-fit/src/block_evaluations.rs",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
    "outcomes": [
+    {
+     "tests": "shared record unit tests",
+     "compiled": true,
+     "failed": true
+    },
     {
      "tests": "collector and report unit tests",
      "compiled": true,
@@ -702,6 +708,262 @@
    "outcomes": [
     {
      "tests": "stale-collector test",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a draw does not name its blocks",
+   "file": "crates/mantra-fit/src/uncertainty_pipeline.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "the dOFV summary does not count a draw read at a stopped-short search",
+   "file": "crates/mantra-fit/src/uncertainty_pipeline.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a report is qualified with a draw read at a stopped-short search",
+   "file": "crates/mantra-fit/src/uncertainty_pipeline.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": false
+    },
+    {
+     "tests": "qualification unit test",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a quiet draw writes an empty list of blocks",
+   "file": "crates/mantra-fit/src/uncertainty.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "the group field reads every group's search as converged",
+   "file": "crates/mantra-fit/src/geometric_uncertainty_group.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "exploration tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "the occasion field drops its subjects' searches",
+   "file": "crates/mantra-fit/src/geometric_uncertainty_occasion.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "exploration tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a closure read for its objective reads every search as converged",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "geometry tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "SIR does not mark a candidate read at a stopped-short search",
+   "file": "crates/mantra-fit/src/sir.rs",
+   "outcomes": [
+    {
+     "tests": "uncertainty-draw and SIR tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "the exploration keeps no evaluation's blocks",
+   "file": "crates/mantra-explore/src/run.rs",
+   "outcomes": [
+    {
+     "tests": "exploration tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a directional profile looks its points up in its own frame",
+   "file": "crates/mantra-explore/src/directional.rs",
+   "outcomes": [
+    {
+     "tests": "exploration tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a probe branch does not name its blocks",
+   "file": "crates/mantra-geometry/src/lib.rs",
+   "outcomes": [
+    {
+     "tests": "geometry tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "the geometry record is left out of the diagnostics",
+   "file": "crates/mantra-geometry/src/lib.rs",
+   "outcomes": [
+    {
+     "tests": "geometry tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a group-chain replicate is not recorded",
+   "file": "crates/mantra-information/src/monte_carlo.rs",
+   "outcomes": [
+    {
+     "tests": "Monte Carlo information tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a single-level replicate's subjects are read as converged",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
+   "outcomes": [
+    {
+     "tests": "Monte Carlo information tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "a fit's Monte Carlo metric record is not summed over its assemblies",
+   "file": "crates/mantra-fit/src/metric_blocks.rs",
+   "outcomes": [
+    {
+     "tests": "Monte Carlo metric record test",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "an evaluation known by its names counts as one block",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
+   "outcomes": [
+    {
+     "tests": "shared record unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "exploration tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "geometry tests",
+     "compiled": true,
+     "failed": true
+    }
+   ],
+   "caught": true
+  },
+  {
+   "issue": 283,
+   "mutation": "an exploration's sentence names the fitted point",
+   "file": "crates/mantra-information/src/block_evaluations.rs",
+   "outcomes": [
+    {
+     "tests": "shared record unit tests",
+     "compiled": true,
+     "failed": true
+    },
+    {
+     "tests": "exploration tests",
      "compiled": true,
      "failed": true
     }
