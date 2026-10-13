@@ -342,6 +342,28 @@ DECLARED_DIFFERENCES = {
     "*/joint-simultaneous*":
         "issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is "
         "identical",
+    # Issue #276: a structured fit that used an evaluation in which a block's latent Hessian was
+    # damped, or its mode search stopped short, carries `block_evaluations` and a sentence of
+    # boundary diagnostics for each. Against the commit before the fitters' change (2a2c2c16)
+    # eight cases differ and the other 341 are identical: the six fits of the three-subject
+    # occasion fixture that are not cold-started, each of which passed through three to five
+    # damped block evaluations, and the two uncertainty reports computed from one of them. No
+    # group, group-occasion, group-chain or period fit differs, and none that converges.
+    **{
+        pattern: "issue #276: this fit of the three-subject occasion fixture passed through a "
+                 "damped block and a search that stopped short, and says so"
+        for pattern in (
+            "occasion/inexact-inner",
+            "occasion/warm-start",
+            "occasion/warm-start-with-predictor",
+            "stopping/occasion/loose-gradient",
+            "stopping/occasion/plateau",
+            "stopping/occasion/to-convergence",
+        )
+    },
+    "uncertainty/occasion/*":
+        "issue #276: the fit this report is computed from carries the new sentences among the "
+        "boundary diagnostics it copies; it was unqualified before, for the audit's finding",
 }
 
 

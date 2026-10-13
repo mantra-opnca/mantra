@@ -267,12 +267,22 @@ laplace-curvature-study:
     python3 validation/scripts/laplace_curvature_study.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
 
-# Issue #271: each plausible wrong implementation of the conditional-Hessian audit substituted
+# Issues #271 and #276: each plausible wrong implementation of the conditional-Hessian audit, and
+# of the report of a block damped or stopped short before it, substituted
 # into the working tree in turn, against the tests meant to catch it; writes
 # validation/laplace_curvature/reports/mutations.json. On demand (it rebuilds the test binaries
 # once per mutation), on an otherwise idle tree: the sources are wrong while it runs.
 laplace-curvature-mutations:
     python3 validation/scripts/laplace_curvature_mutations.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
+
+# Issue #276: how often a committed structured fit (occasion, group, group-occasion, group-chain)
+# passes through a block whose latent Hessian was damped or whose mode search stopped short: the
+# `block_evaluations` record of every such fit in the two invariance gates' own case list, run once
+# at the working tree. Writes validation/laplace_curvature/reports/block_evaluations.json, stamped
+# with the revision it ran at. On demand (a few minutes): commit the code, run it, commit the report.
+block-evaluation-census:
+    python3 validation/scripts/block_evaluation_census.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py .
 
 # Issue #17 stage 3: the fits of `execution-prepared-timing` and of two seeded pooled-design

@@ -411,11 +411,15 @@ def cost_block(report):
                  ["---", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
-def mutations_block():
+def mutations_block(issue=271):
+    """The wrong implementations of one issue; a row with no issue of its own is #271's."""
     path = HERE / "reports/mutations.json"
     if not path.exists():
         return "_Not measured yet: run `just laplace-curvature-mutations`._"
-    rows = json.loads(path.read_text())["mutations"]
+    rows = [row for row in json.loads(path.read_text())["mutations"]
+            if row.get("issue", 271) == issue]
+    if not rows:
+        return "_Not measured yet: run `just laplace-curvature-mutations`._"
     body = table(
         ["Wrong implementation", "Tests it was run against", "Caught"],
         ["---", "---", "---"],
@@ -424,6 +428,143 @@ def mutations_block():
           "yes" if row["caught"] else "**no**"] for row in rows])
     caught = sum(row["caught"] for row in rows)
     return f"{caught} of {len(rows)} wrong implementations fail at least one of their tests.\n\n{body}"
+
+
+# ---- issue #276: what a structured fit's evaluations said of their blocks ----------------------
+
+CENSUS = HERE / "reports/block_evaluations.json"
+# The byte-level gate across the whole change, kept under the baseline it was run against.
+GATE = HERE / "reports/invariance_c9e10c4d.json"
+FITTERS = {"occasion": "occasion", "group": "group", "group_occasion": "group-occasion",
+           "group_chain": "group-chain"}
+NOT_COUNTED = "_Not measured yet: run `just block-evaluation-census`._"
+
+
+def census():
+    """The census, checked against what section 11 says of it. A rerun that no longer supports
+    the prose fails here, so the page cannot describe an older run."""
+    if not CENSUS.exists():
+        return None
+    report = json.loads(CENSUS.read_text())
+    for fit in report["fits"]:
+        if fit["reported"] and fit["fitter"] != "occasion":
+            raise SystemExit(f"{fit['case']}: section 11 says no group-layout fit carries a "
+                             "record; rewrite it")
+        if fit["reported"] and fit["converged"]:
+            raise SystemExit(f"{fit['case']}: section 11 says no converged fit carries a record; "
+                             "rewrite it")
+        if fit["reported"] and fit["blocks"] != 3:
+            raise SystemExit(f"{fit['case']}: section 11 says every fit with a record is of the "
+                             "three-subject occasion fixture; rewrite it")
+        if fit["reported"] and fit["damped_at_the_reported_point"]:
+            raise SystemExit(f"{fit['case']}: section 11 says no block is still damped at a "
+                             "reported point; rewrite it")
+    cold = [fit for fit in report["fits"] if fit["case"] == "occasion/cold-start"]
+    if len(cold) != 1 or cold[0]["reported"] or cold[0]["blocks"] != 3:
+        raise SystemExit("section 11 says the three-subject fixture's cold-started fit carries "
+                         "no record; rewrite it")
+    return report
+
+
+def block_evaluation_finding():
+    report = census()
+    if report is None:
+        return NOT_COUNTED
+    fits = report["fits"]
+    reported = [fit for fit in fits if fit["reported"]]
+    converged = sum(fit["converged"] for fit in fits)
+    layouts = sum(fit["fitter"] != "occasion" for fit in fits)
+    largest = max((fit["largest_damping"] for fit in reported), default=0.0)
+    return ("10. **A structured fit says where it stood on a regularised block before the point "
+            "it reports (issue #276, section 11).** "
+            f"Of the {len(fits)} committed structured fits the invariance gates run, "
+            f"{len(reported)} passed through a damped block and a search that stopped short, "
+            f"with dampings up to {sig(largest)}; all {len(reported)} are fits "
+            "of the three-subject occasion fixture that do not converge, and none ends on a "
+            f"damped block. All {converged} fits that converge, and all {layouts} group, "
+            "group-occasion and group-chain fits, report nothing.")
+
+
+def block_evaluations_block():
+    report = census()
+    if report is None:
+        return NOT_COUNTED
+    fits = report["fits"]
+    rows = []
+    for key, name in FITTERS.items():
+        of = [fit for fit in fits if fit["fitter"] == key]
+        rows.append([name, len(of), sum(fit["converged"] for fit in of),
+                     sum(fit["blocks"] for fit in of),
+                     sum(bool(fit.get("damped_block_evaluations")) for fit in of),
+                     sum(bool(fit.get("unconverged_block_evaluations")) for fit in of),
+                     sum(not fit["reported"] for fit in of)])
+    rows.append(["all", *(sum(row[k] for row in rows) for k in range(1, 7))])
+    stamp = f"`{report['head'][:8]}`" + (" (dirty tree)" if report["working_tree_dirty"] else "")
+    summary = table(
+        ["Fitter", "Fits", "Converged", "Blocks", "Fits with a damped block evaluation",
+         "Fits with a search that stopped short", "Fits with neither"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    reported = [fit for fit in fits if fit["reported"]]
+    detail = table(
+        ["Case", "Blocks", "Outer iterations", "Block evaluations",
+         "Damped: blocks, evaluations", "Largest damping", "Damped at the reported point",
+         "Stopped short: blocks, evaluations", "Stopped short at the reported point"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
+        [[f"`{fit['case']}`", fit["blocks"], fit["iterations"], fit["block_evaluations"],
+          f"{fit['damped_blocks']}, {fit['damped_block_evaluations']}",
+          sig(fit["largest_damping"]), fit["damped_at_the_reported_point"],
+          f"{fit['unconverged_blocks']}, {fit['unconverged_block_evaluations']}",
+          fit["unconverged_at_the_reported_point"]] for fit in reported])
+    quiet = [fit for fit in fits if not fit["reported"] and fit["block_evaluations"]]
+    counted = sum(fit["block_evaluations"] for fit in quiet)
+    return (f"{len(fits)} structured fits in the {report['cases']} cases of the two invariance "
+            f"gates, at {stamp}:\n\n{summary}\n\n"
+            f"The {len(reported)} fits that carry a record:\n\n{detail}\n\n"
+            f"The {len(quiet)} occasion fits with no record state their own count: "
+            f"{counted} block evaluations, none damped and none stopped short. A group fitter's "
+            "result states its count of evaluations only in the record.")
+
+
+def block_evaluation_gate_block():
+    report = census()
+    if report is None or not GATE.exists():
+        return "_Not measured yet: run `just consolidation-invariance c9e10c4d` and keep its report._"
+    gate = json.loads(GATE.read_text())
+    differing = sorted(gate["expected_differences"] + gate["unexpected_differences"])
+    if gate["unexpected_differences"] or not gate["passed"]:
+        raise SystemExit("the kept invariance run did not pass")
+    carrying = {fit["case"] for fit in report["fits"] if fit["reported"]}
+    fits_of = {name for name in differing if not name.startswith("uncertainty/")}
+    if fits_of != carrying & set(gate["sha256"]):
+        raise SystemExit(f"the gate's changed fits {sorted(fits_of)} are not the census's "
+                         f"{sorted(carrying & set(gate['sha256']))}; rewrite section 11")
+    reports = [name for name in differing if name.startswith("uncertainty/")]
+    return (f"`just consolidation-invariance {gate['baseline'][:8]}` against "
+            f"`{gate['head'][:8]}`: {gate['identical']} of {gate['cases']} cases byte-identical. "
+            f"The {len(differing)} that differ are the {len(fits_of)} fits of the table above "
+            f"that the gate runs ({', '.join(f'`{name}`' for name in sorted(fits_of))}) and the "
+            f"{len(reports)} uncertainty reports computed from one of them "
+            f"({', '.join(f'`{name}`' for name in reports)}), which were unqualified before for "
+            "the audit's finding on the same fit and carry the new sentences beside it.")
+
+
+def block_evaluation_stages_block():
+    path = HERE / "reports/invariance_stages.json"
+    if not path.exists():
+        return "_Not measured yet: run `validation/scripts/invariance_between.py`._"
+    stages = json.loads(path.read_text())
+    for gate in ("consolidation", "execution"):
+        if stages[gate]["differing"]:
+            raise SystemExit(f"{gate}: section 11 says the engine's and the closures' part "
+                             "changed no case; rewrite it")
+    return (f"From `{stages['from'][:8]}` to `{stages['to'][:8]}` (the joint simultaneous fit's "
+            "stale collectors, every carrier reporting its damping from one factorization per "
+            "Laplace term where there were two, each closure carrying its blocks' "
+            f"regularization): {stages['consolidation']['identical']} of "
+            f"{stages['consolidation']['cases']} cases of `just consolidation-invariance` and "
+            f"{stages['execution']['identical']} of {stages['execution']['cases']} of "
+            "`just execution-invariance` byte-identical. The cases above differ by the fitters' "
+            "part alone.")
 
 
 # ---- figures -----------------------------------------------------------------------------------
@@ -573,6 +714,11 @@ def main():
         "early-stop": early_stop_block(fits), "trajectories": trajectory_block(fits),
         "scope": scope_block(fits), "cost": cost_block(report),
         "mutations": mutations_block(),
+        "block-evaluation-finding": block_evaluation_finding(),
+        "block-evaluations": block_evaluations_block(),
+        "block-evaluation-gate": block_evaluation_gate_block(),
+        "block-evaluation-stages": block_evaluation_stages_block(),
+        "block-evaluation-mutations": mutations_block(276),
     }
     text = README.read_text()
     for name, body in blocks.items():

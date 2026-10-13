@@ -9,9 +9,9 @@ runs the tests named for it, records whether any failed, and restores the file. 
 whose anchor is not found exactly once is an error, not a skipped row: the source moved and the
 mutation has to follow it.
 
-Usage: laplace_curvature_mutations.py ROOT [--only SUBSTRING]
-`--only` runs the mutations whose description contains the text and writes nothing: a
-development aid, never evidence.
+Usage: laplace_curvature_mutations.py ROOT [--only TEXT ...]
+`--only` (repeatable) runs the mutations of that issue number, or whose description contains the
+text, and writes nothing: a development aid, never evidence.
 Writes ROOT/validation/laplace_curvature/reports/mutations.json; rendered by
 `laplace_curvature_evidence.py`. On demand (`just laplace-curvature-mutations`): it rebuilds the
 test binaries once per mutation. Run it on a clean build tree and nothing else beside it, since
@@ -270,11 +270,12 @@ def run(target):
 
 
 def main():
-    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+    only = [sys.argv[k + 1] for k, argument in enumerate(sys.argv) if argument == "--only"]
     listed = [(271, *mutation) for mutation in MUTATIONS]
     listed += [(276, *mutation) for mutation in BLOCK_EVALUATION_MUTATIONS]
     if only:
-        listed = [mutation for mutation in listed if only in mutation[1]]
+        listed = [mutation for mutation in listed
+                  if any(text == str(mutation[0]) or text in mutation[1] for text in only)]
     for target in dict.fromkeys(target for mutation in listed for target in mutation[5]):
         if run(target)["failed"]:
             raise SystemExit(f"the {NAMES[target]} fail before any mutation")
