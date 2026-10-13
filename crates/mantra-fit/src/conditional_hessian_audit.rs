@@ -71,7 +71,7 @@ pub enum BlockKind {
 }
 
 impl BlockKind {
-    fn noun(self, count: usize) -> &'static str {
+    pub(crate) fn noun(self, count: usize) -> &'static str {
         match (self, count == 1) {
             (Self::Subject | Self::SubjectWithOccasions, true) => "subject",
             (Self::Subject | Self::SubjectWithOccasions, false) => "subjects",
@@ -379,7 +379,7 @@ pub(crate) fn audit_blocks(
 }
 
 /// Three significant digits, in plain notation where that is readable.
-fn significant(value: f64) -> String {
+pub(crate) fn significant(value: f64) -> String {
     let magnitude = value.abs();
     if !value.is_finite() || magnitude == 0.0 {
         return format!("{value}");
@@ -394,7 +394,7 @@ fn significant(value: f64) -> String {
 /// At most this many blocks are named in the message; the typed lists hold all of them.
 const NAMED_IN_MESSAGE: usize = 5;
 
-fn named<T>(items: &[T], name: impl Fn(&T) -> String) -> String {
+pub(crate) fn named<T>(items: &[T], name: impl Fn(&T) -> String) -> String {
     let mut names: Vec<String> = items.iter().take(NAMED_IN_MESSAGE).map(name).collect();
     if items.len() > NAMED_IN_MESSAGE {
         names.push(format!("{} more", items.len() - NAMED_IN_MESSAGE));

@@ -134,6 +134,25 @@ fit. `StoppingPolicy::conditional_hessian_stop_below` (off by default) additiona
 first point that has such a block; it saves iterations and changes no estimate. Evidence:
 `validation/laplace_curvature/README.md`.
 
+**A Laplace term read from a shifted factor says by how much, and a structured fit says where it stood on one
+(issue #276).** Where a block's Hessian has no Cholesky factor, every carrier factors `H + d I` on one schedule
+(`mantra_model::factor_with_damping_floor`) and reports the term of that matrix. The shift is on the result: every
+engine evaluation of a block carries `hessian_damping` (the joint, block-elimination, shrink, linearized-kappa,
+structural and composed occasion treatments, and the three group mode searches), read from the one function that
+computes a Laplace term (`ModeLinearAlgebra::curvature_terms`, one factorization for the log-determinant and the
+posterior variances), and each structured closure carries a `BlockRegularization` per block: the shift behind the
+Laplace term, the shift of the factor the latent vector is eliminated with, the largest shift behind the
+log-determinant differences, and how many of their re-solved searches stopped short. Each is in the coordinates of
+its own factorization, zero at a mode a search converged to, and omitted from JSON where zero. A mode search's own
+step damping is the search's device and is not reported. The occasion, group, group-occasion and group-chain fitters
+collect what every evaluation they use says of its blocks, refused trials included
+(`mantra-fit/src/block_evaluations.rs`, one collector and one reporting function), and a fit that passed through a
+damped block or a search that stopped short carries `block_evaluations` (the blocks by name, how many of how many
+block evaluations, the largest shift, and whether each is still so at the reported point) and one or two lines of
+`boundary_diagnostics`, in the wording the single-level fitters use for the same two facts. A fit with neither is
+unchanged, byte for byte. A search capped by the fit's own declared treatment (the occasion fitter's inexact-inner
+closure) is not counted as stopped short. Evidence: `validation/laplace_curvature/README.md`, section 11.
+
 **A covariance is carried by its Cholesky factor, and a fit stops following a variance down at a declared floor
 (issue #278).** A model package may declare a random-effect block by its lower Cholesky factor (`covariance_cholesky`,
 `docs/model-ir.md`); the plan holds one factor per prior block (`mantra-model/src/prior_factors.rs`: the declared one,

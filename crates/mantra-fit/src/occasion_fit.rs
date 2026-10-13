@@ -47,6 +47,7 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
+use crate::block_evaluations::{BlockEvaluation, BlockEvaluations};
 use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
 use crate::trust_region::{model_hessian, run_trust_region, sr1_update, TrustRegionProblem};
 #[cfg(test)]
@@ -309,6 +310,15 @@ pub struct OccasionFitResult {
     /// result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+    /// What the evaluations this fit used said of each subject's block on the way to the fitted
+    /// point (issue #276): each subject whose latent Hessian was damped, or whose mode search
+    /// stopped short, in an objective evaluation (the start and every trial, refused ones
+    /// included) or a gradient/Hessian closure (the start and every adopted point). A closure's
+    /// searches are not counted as stopped short under an inexact-inner treatment, which caps
+    /// them by declaration. Omitted when no evaluation had either, so such a fit's result is
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<crate::BlockEvaluationReport>,
 }
 
 struct Derivatives {
@@ -331,18 +341,41 @@ pub(crate) fn settings_for(policy: &RuntimePolicy) -> OccasionPopulationSettings
     }
 }
 
+/// What an objective evaluation says of each subject's block (issue #276).
+fn objective_blocks(evaluation: &OccasionPopulationEvaluation) -> Vec<BlockEvaluation> {
+    evaluation
+        .subjects
+        .iter()
+        .filter_map(|outcome| match outcome {
+            mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) => {
+                Some(BlockEvaluation {
+                    block: subject.subject.0.clone(),
+                    damping: subject.hessian_damping,
+                    unconverged: !subject.converged,
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 fn objective_at(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     cache: Option<&OccasionSubjectModeCache>,
     counters: &mut OccasionFitCounters,
+    evaluations: &mut BlockEvaluations,
 ) -> Result<(f64, OccasionPopulationEvaluation)> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
-    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        objective_at_in_region(model, population, policy, cache, counters)
-    })?
+    let (objective, evaluation) =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+            objective_at_in_region(model, population, policy, cache, counters)
+        })??;
+    // An evaluation with a value: the one a trial is adopted or refused on.
+    evaluations.record(objective_blocks(&evaluation));
+    Ok((objective, evaluation))
 }
 
 /// [`objective_at`], inside the region it opened.
@@ -389,6 +422,7 @@ fn derivatives_at(
     coordinates: &JointCoordinates,
     cache: Option<&OccasionSubjectModeCache>,
     counters: &mut OccasionFitCounters,
+    evaluations: &mut BlockEvaluations,
 ) -> Result<(Derivatives, OccasionPopulationClosure)> {
     let closure = population_occasion_laplace_nll_closure(
         model,
@@ -398,6 +432,22 @@ fn derivatives_at(
         cache,
     )?;
     counters.closure_evaluations += 1;
+    // Under the inexact-inner treatment the closure's searches are capped by declaration, so
+    // one that stopped at its cap is the treatment and not a finding; a damped factor is one
+    // under any treatment.
+    let capped_by_declaration = matches!(inner, OccasionInnerTreatment::InexactInner { .. });
+    evaluations.record(closure.subjects.iter().map(|subject| {
+        let block = BlockEvaluation::of_closure(
+            &subject.subject.0,
+            subject.converged,
+            &subject.regularization,
+        );
+        if capped_by_declaration {
+            block.with_declared_cap()
+        } else {
+            block
+        }
+    }));
     counters.inner_newton_iterations +=
         closure.subjects.iter().map(|s| s.iterations).sum::<usize>();
     // The closure's theta is `[fixed; residual; omega; pi; rho]`; the fit's chart keeps residual
@@ -507,6 +557,9 @@ pub(crate) struct OccasionProblem<'a> {
     metric: Vec<Vec<f64>>,
     metric_factor: Vec<Vec<f64>>,
     trace: Vec<FitIteration>,
+    /// What every evaluation the fit ran said of each subject's block (issue #276). A log of
+    /// evaluations, not part of the point: a commit that fails keeps what it logged.
+    evaluations: BlockEvaluations,
 }
 
 pub(crate) struct OccasionCandidate {
@@ -559,13 +612,20 @@ impl<'a> OccasionProblem<'a> {
         use_cache: bool,
     ) -> Result<Self> {
         let mut counters = OccasionFitCounters::default();
+        let mut evaluations = BlockEvaluations::default();
         let mut cache = OccasionSubjectModeCache::new();
         let model = initial.clone();
         let coordinates = read_coordinates(&model)?;
         let point = coordinates.to_vec();
 
-        let (objective, evaluation) =
-            objective_at(&model, population, policy, None, &mut counters)?;
+        let (objective, evaluation) = objective_at(
+            &model,
+            population,
+            policy,
+            None,
+            &mut counters,
+            &mut evaluations,
+        )?;
         if use_cache {
             cache.record_from_evaluation(&evaluation);
         }
@@ -579,6 +639,7 @@ impl<'a> OccasionProblem<'a> {
             &coordinates,
             seeds.as_ref(),
             &mut counters,
+            &mut evaluations,
         )?;
         if use_cache && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. }) {
             closure.record_modes(&mut cache);
@@ -611,6 +672,7 @@ impl<'a> OccasionProblem<'a> {
             metric,
             metric_factor,
             trace: Vec::new(),
+            evaluations,
         })
     }
 }
@@ -630,6 +692,7 @@ impl OccasionProblem<'_> {
             &self.coordinates,
             seeds.as_ref(),
             &mut self.counters,
+            &mut self.evaluations,
         )?;
         if self.use_cache
             && !matches!(
@@ -738,6 +801,7 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             self.policy,
             trial_cache.as_ref(),
             &mut self.counters,
+            &mut self.evaluations,
         )?;
         Ok(OccasionCandidate {
             model,
@@ -854,6 +918,7 @@ fn fit_trust_region_occasion_experimental_in_region(
         evaluation: current_eval,
         counters,
         trace,
+        evaluations,
         ..
     } = problem;
 
@@ -931,6 +996,13 @@ default; omega/pi fallback step {fallback_step:e})"
             )
         }
     };
+    let block_evaluations = crate::block_evaluations::report(
+        &evaluations,
+        crate::BlockKind::SubjectWithOccasions,
+        current_eval.total_subjects,
+        &objective_blocks(&current_eval),
+        &mut boundary_diagnostics,
+    );
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &mantra_engine::prior_whitened_curvature::occasion_block_curvatures(
@@ -1005,6 +1077,7 @@ default; omega/pi fallback step {fallback_step:e})"
         uncertainty: None,
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
+        block_evaluations,
     })
 }
 

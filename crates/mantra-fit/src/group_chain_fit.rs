@@ -87,6 +87,12 @@ pub struct GroupChainFitResult {
     /// result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+    /// What the closures this fit evaluated said of their blocks on the way to the fitted point
+    /// (issue #276): each top-level unit whose latent Hessian was damped, or whose mode search stopped
+    /// short, in an evaluation the fit used, a refused trial included. Omitted when none was, so
+    /// such a fit's result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<crate::BlockEvaluationReport>,
 }
 
 struct GroupChainStructure<'a> {
@@ -113,6 +119,19 @@ impl LatentClosure for GroupChainStructure<'_> {
     }
     fn objective(closure: &Self::Closure) -> f64 {
         closure.objective
+    }
+    fn blocks(closure: &Self::Closure) -> Vec<crate::block_evaluations::BlockEvaluation> {
+        closure
+            .unit_closures
+            .iter()
+            .map(|block| {
+                crate::block_evaluations::BlockEvaluation::of_closure(
+                    &block.root_label,
+                    block.converged,
+                    &block.regularization,
+                )
+            })
+            .collect()
     }
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan> {
         group_chain_model_at_theta(model, point)
@@ -200,7 +219,12 @@ fn fit_trust_region_group_chain_experimental_in_region(
         config.fit.covariance_pivot_floor()?,
     )?;
     let converged = run_trust_region(&mut problem, &config.fit)?;
-    let (model, current_closure, trace) = (problem.model, problem.closure, problem.trace);
+    let (model, current_closure, trace, evaluations) = (
+        problem.model,
+        problem.closure,
+        problem.trace,
+        problem.evaluations,
+    );
     let current_obj = current_closure.objective;
 
     let mut boundary_diagnostics = Vec::new();
@@ -265,6 +289,13 @@ point",
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.fit.covariance_pivot_floor()?,
     ));
+    let block_evaluations = crate::block_evaluations::report(
+        &evaluations,
+        crate::BlockKind::GroupChainUnit,
+        current_closure.unit_closures.len(),
+        &<GroupChainStructure as LatentClosure>::blocks(&current_closure),
+        &mut boundary_diagnostics,
+    );
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &mantra_information::group_chain_block_curvatures(
@@ -301,5 +332,6 @@ validation/nested_random_effects/README.md)"
         uncertainty: None,
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
+        block_evaluations,
     })
 }

@@ -369,6 +369,16 @@ pub fn population(layout: Layout) -> SegmentedPopulation {
     }
 }
 
+/// [`population`] without its outlying block: the ordinary blocks alone, for a control.
+pub fn ordinary_population(layout: Layout) -> SegmentedPopulation {
+    let mut population = population(layout);
+    population
+        .subjects
+        .retain(|subject| subject.subject.0 != "odd");
+    population.total_records = population.subjects.iter().map(|s| s.events.len()).sum();
+    population
+}
+
 /// A policy whose mode searches take `steps` Newton steps at most.
 pub fn capped(steps: usize) -> RuntimePolicy {
     RuntimePolicy {

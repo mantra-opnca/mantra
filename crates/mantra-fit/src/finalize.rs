@@ -1,6 +1,7 @@
 //! Turning a finished loop into a [`FitResult`]: the closing evaluation with every failed subject
 //! kept in the denominator, the boundary diagnostics, and the metric description.
 
+use crate::block_evaluations::{REGULARIZED_NOT_EXACT, REQUIRED_DAMPING, UNCONVERGED_SEARCH};
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
@@ -633,7 +634,7 @@ pub(crate) fn finalize_result(
     let closure_unconverged = closure_unconverged_subjects();
     if !closure_unconverged.is_empty() {
         boundary_diagnostics.push(format!(
-            "{} subject(s) had at least one unconverged conditional-mode solve during an \
+            "{} subject(s) {UNCONVERGED_SEARCH} solve during an \
              intermediate gradient/Hessian evaluation while fitting ({}); step directions computed \
              from those evaluations may be inexact even where the final point above converged",
             closure_unconverged.len(),
@@ -647,9 +648,9 @@ pub(crate) fn finalize_result(
     let closure_damped = closure_damped_subjects();
     if !closure_damped.is_empty() {
         boundary_diagnostics.push(format!(
-            "{} subject(s) required damping to keep the joint eta-Hessian numerically positive \
+            "{} subject(s) {REQUIRED_DAMPING} the joint eta-Hessian numerically positive \
              definite during an intermediate gradient/Hessian evaluation while fitting ({}); this \
-             subject's curvature contribution to that step was regularized rather than exact",
+             subject's curvature contribution to that step was {REGULARIZED_NOT_EXACT}",
             closure_damped.len(),
             closure_damped
                 .iter()

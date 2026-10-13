@@ -5,6 +5,7 @@
 mod acceptance;
 mod adaptive_closure;
 mod bfgs;
+mod block_evaluations;
 mod capabilities;
 mod catalog;
 mod chart;
@@ -58,6 +59,7 @@ pub mod uncertainty;
 mod uncertainty_pipeline;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
+pub use block_evaluations::{BlockEvaluationReport, EvaluatedBlock};
 pub use catalog::{
     AutoGradientBackend, OptimizerAlias, OptimizerFamily, OptimizerKind, OptimizerSpec,
     OptimizerStatus,

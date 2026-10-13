@@ -20,6 +20,7 @@ unless a crate is named.
 | Stopping policy | `stopping_policy.rs` | `StoppingPolicy`: the caller's declared plateau form, step gate, acceptance ratio, radius bounds and Armijo constants, their defaults, and the check that rejects a rule an optimizer family never reads |
 | Result | `result.rs`, `finalize.rs` | `FitResult`, `FitIteration`; the closing evaluation and diagnostics |
 | Conditional-Hessian audit | `conditional_hessian_audit.rs` | the audit of a fit's Laplace blocks at its final point (`audit_blocks`, one function for every fitter), its threshold, and the opt-in stop on a nearly singular block (`stop_detail`) |
+| Block evaluations | `block_evaluations.rs` | what every evaluation a structured fit used said of its Laplace blocks (damped, or its mode search stopped short): the per-fit collector, and `report`, one function for the four fitters |
 
 `joint_simultaneous.rs` and `rtr_core.rs` run different state machines (random effects as
 iteration state; a manifold-generic minimizer) and share only the step primitives in `rtr.rs`.
@@ -79,6 +80,26 @@ A loop must also honour the opt-in stop. `run_trust_region` does it for every
 does it for a line-search loop, and a loop of its own calls `conditional_hessian_audit::stop_detail`
 at the top of each iteration. `tests/conditional_hessian_audit.rs` runs every `OptimizerKind`
 through the stop, so a new one that skips it fails there.
+
+**What an evaluation said of its blocks (issue #276).** The audit reads the point a fit reports.
+A fit can stand on a block whose Hessian was regularised, or whose mode search stopped short, at
+an evaluation before it and end where neither is so. A fitter that returns through `run.finish`
+reports both through `finalize_result`. A fitter with its own result type must:
+
+- say what each population evaluation says of each block: a `BlockEvaluation` per block, from the
+  engine evaluation's `hessian_damping` and `converged`, or from a closure's `BlockRegularization`
+  (`BlockEvaluation::of_closure`). A fitter on `IdentityMetricProblem` implements
+  `LatentClosure::blocks` and the problem does the rest;
+- feed a `BlockEvaluations` it owns after every evaluation whose value it uses, the trials it
+  refuses included, and never from a thread-local;
+- call `block_evaluations::report` with the reported point's blocks before
+  `conditional_hessian_audit::attach`, whose finding stays the last boundary diagnostic; and
+- carry the result's `block_evaluations` field, omitted when there is nothing to report.
+
+A carrier that computes a Laplace term reads it through `ModeLinearAlgebra::curvature_terms`,
+which returns the damping with the term, and puts it on its result. `tests/block_evaluations.rs`
+holds each of the four fitters to a block built to be indefinite where the fit starts and
+positive definite where it ends.
 
 ## Adding a capability restriction
 

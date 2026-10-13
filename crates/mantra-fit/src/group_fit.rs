@@ -114,6 +114,12 @@ pub struct GroupFitResult {
     /// result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+    /// What the closures this fit evaluated said of their blocks on the way to the fitted point
+    /// (issue #276): each group whose latent Hessian was damped, or whose mode search stopped
+    /// short, in an evaluation the fit used, a refused trial included. Omitted when none was, so
+    /// such a fit's result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<crate::BlockEvaluationReport>,
 }
 
 struct GroupStructure<'a> {
@@ -142,6 +148,19 @@ impl LatentClosure for GroupStructure<'_> {
     }
     fn objective(closure: &Self::Closure) -> f64 {
         closure.objective
+    }
+    fn blocks(closure: &Self::Closure) -> Vec<crate::block_evaluations::BlockEvaluation> {
+        closure
+            .group_closures
+            .iter()
+            .map(|block| {
+                crate::block_evaluations::BlockEvaluation::of_closure(
+                    &block.group_label,
+                    block.converged,
+                    &block.regularization,
+                )
+            })
+            .collect()
     }
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan> {
         apply_coordinates(model, &self.chart.with_vec(point))
@@ -236,7 +255,12 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         config.fit.covariance_pivot_floor()?,
     )?;
     let converged = run_trust_region(&mut problem, &config.fit)?;
-    let (model, current_closure, trace) = (problem.model, problem.closure, problem.trace);
+    let (model, current_closure, trace, evaluations) = (
+        problem.model,
+        problem.closure,
+        problem.trace,
+        problem.evaluations,
+    );
     let current_obj = current_closure.objective;
 
     let mut boundary_diagnostics = Vec::new();
@@ -279,6 +303,13 @@ fitted point",
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.fit.covariance_pivot_floor()?,
     ));
+    let block_evaluations = crate::block_evaluations::report(
+        &evaluations,
+        crate::BlockKind::Group,
+        current_closure.group_closures.len(),
+        &<GroupStructure as LatentClosure>::blocks(&current_closure),
+        &mut boundary_diagnostics,
+    );
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &mantra_information::group_block_curvatures(
@@ -312,5 +343,6 @@ this phase, see module doc)"
         uncertainty: None,
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
+        block_evaluations,
     })
 }

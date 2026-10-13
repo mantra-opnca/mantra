@@ -6,6 +6,7 @@
 //! `joint_simultaneous.rs` and `rtr_core.rs` run different state machines and share only the step
 //! primitives in `rtr.rs`, not this loop.
 
+use crate::block_evaluations::{BlockEvaluation, BlockEvaluations};
 use crate::rbfgs::riemannian_inner_product;
 use crate::rtr::{
     cauchy_point_fallback, curvature_disagreement_ratio_from_product, rtr_plateau_converged,
@@ -352,6 +353,9 @@ pub(crate) trait LatentClosure {
         model: &ExecutableModelPlan,
         closure: &Self::Closure,
     ) -> Vec<BlockCurvature>;
+    /// What the closure says of each of its blocks (issue #276): whether a factorization behind
+    /// its terms was damped and whether a mode search behind them stopped short.
+    fn blocks(closure: &Self::Closure) -> Vec<BlockEvaluation>;
 }
 
 /// What a Laplace closure differentiates exactly and what it does not: the gradient is the whole
@@ -407,6 +411,9 @@ pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     /// The fit's covariance pivot floor (`FitConfig::covariance_pivot_floor`).
     covariance_pivot_floor: f64,
     pub(crate) trace: Vec<FitIteration>,
+    /// What every closure the fit evaluated said of its blocks (issue #276): the start, and each
+    /// trial that evaluated, adopted or refused.
+    pub(crate) evaluations: BlockEvaluations,
 }
 
 impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
@@ -418,6 +425,8 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
         covariance_pivot_floor: f64,
     ) -> Result<Self> {
         let closure = structure.evaluate(&model, &cache)?;
+        let mut evaluations = BlockEvaluations::default();
+        evaluations.record(S::blocks(&closure));
         S::record_modes(&closure, &mut cache);
         let derivatives = structure.derivatives(&closure);
         let d = derivatives.gradient.len();
@@ -435,6 +444,7 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
             identity,
             covariance_pivot_floor,
             trace: Vec::new(),
+            evaluations,
         })
     }
 }
@@ -468,6 +478,8 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         let model = self.structure.model_at(&self.model, &candidate_point)?;
         crate::chart::require_covariance_pivots_above_floor(&model, self.covariance_pivot_floor)?;
         let closure = self.structure.evaluate(&model, &self.cache)?;
+        // Counted whether or not the trial is then adopted: its objective is what decides.
+        self.evaluations.record(S::blocks(&closure));
         Ok((model, candidate_point, closure))
     }
     fn actual_reduction(&self, candidate: &Self::Candidate) -> Option<f64> {
