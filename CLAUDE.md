@@ -53,7 +53,18 @@ problem and one `report`), and a fit in which a block's mode search stopped shor
 latent vector through a shifted factor (rounding, as in the single-level closures), carries `block_evaluations`
 and a line of boundary diagnostics for each, worded as the single-level fitters word theirs; a fit with
 neither is byte-identical. A search capped by the fit's own declared treatment (the occasion fitter's
-inexact-inner closure) is not counted as stopped short. Section 11 of the same README is the evidence. A Laplace block's random effects are
+inexact-inner closure) is not counted as stopped short. Section 11 of the same README is the evidence.
+Every other reader of a Laplace evaluation says the same (issue #283), through one record, collector
+and wording, `mantra-information`'s `block_evaluations.rs` (`BlockReader` names the reader; the
+fitters keep a wrapper in `mantra-fit`): the uncertainty fields' `laplace_evaluation_at` returns the
+value with each block's search, so the draw reports and SIR name the blocks per draw or candidate,
+count them in the dOFV summary (`unconverged_draws`) and are not qualified while there is one; an
+exploration keeps, per coordinates, the evaluations that stopped short (`BlockMemo`) and marks each
+point and its anchor; a geometry report names the blocks among its diagnostics and marks each
+probe branch; a Monte Carlo score information carries its replicates' record, which a fit's or
+uncertainty report's Monte Carlo metric repeats. A reader of the objective alone records only the
+searches behind it, never an elimination's shift. Where every search converged, every output is
+byte-identical. Section 12 of the same README is the evidence. A Laplace block's random effects are
 handled in the basis `x = L z` where the block's prior covariance `L L^T` is the identity (issue
 #280): the same formulas on quantities contracted with `L`, never through `Omega^-1`, which lost
 the Omega-coordinate gradient as `1/lambda_min^2` and gave a search that starts where the

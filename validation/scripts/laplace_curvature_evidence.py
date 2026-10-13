@@ -2,12 +2,15 @@
 """Issue #271: the tables and figures of `validation/laplace_curvature/README.md`.
 
 Reads `validation/laplace_curvature/reports/study.json` (written by `laplace_curvature_study.py`,
-on demand) and rewrites the README's generated blocks and the figures under `assets/`. Part of
-`just validation`: it re-renders from the committed report and measures nothing.
+on demand) and the reports beside it, and rewrites the README's generated blocks and the figures
+under `assets/`. It measures nothing. `--check` writes nothing and fails if the README is not what
+the reports render to; `just validation` runs that, so a rerun of a study cannot leave the page
+describing an older one.
 
-Usage: laplace_curvature_evidence.py ROOT
+Usage: laplace_curvature_evidence.py ROOT [--check]
 """
 
+import fnmatch
 import json
 import re
 import math
@@ -15,7 +18,8 @@ import statistics
 import sys
 from pathlib import Path
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else ".").resolve()
+CHECK = "--check" in sys.argv[1:]
 sys.path.insert(0, str(ROOT / "validation/scripts"))
 from render_parallel_readmes import replace_block, table  # noqa: E402
 
@@ -584,6 +588,51 @@ def block_evaluation_units_block():
             "Both converge, to the objective the same cohort reaches in every other unit.")
 
 
+# ---- issue #283: every reader of a Laplace evaluation ------------------------------------------
+
+# The two gates, run on the clean tree that finished the issue and kept under their baselines.
+# The consolidation gate's baseline is the tree before the issue, so every case it finds different
+# is one of the issue's; the execution gate keeps its own baseline, and the cases it finds
+# different for this issue are the ones its declarations attribute to it.
+READER_BEFORE = "638ec9ef"
+READER_GATES = [
+    (HERE / f"reports/invariance_{READER_BEFORE}.json", "just consolidation-invariance"),
+    (HERE / "reports/execution_invariance_9a46f194.json", "just execution-invariance"),
+]
+
+
+def reader_gate_block():
+    if not all(path.exists() for path, _ in READER_GATES):
+        return (f"_Not measured yet: run both invariance gates against `{READER_BEFORE}` and keep "
+                "their reports._")
+    sentences = []
+    for path, recipe in READER_GATES:
+        gate = json.loads(path.read_text())
+        if not gate["passed"] or gate["unexpected_differences"] or gate["working_tree_dirty"]:
+            raise SystemExit(f"{path.name}: the kept gate run did not pass on a clean tree")
+        reasons = gate.get("declared_differences", {})
+        ours = sorted(pattern for pattern, why in reasons.items() if "issue #283" in why)
+        if "declared_differences" not in gate:
+            ours = sorted(gate["expected_patterns"])
+        differing = gate["expected_differences"]
+        mine = sorted(case for case in differing
+                      if any(fnmatch.fnmatchcase(case, pattern) for pattern in ours))
+        stamp = f"`{gate['head'][:8]}`"
+        sentence = (f"`{recipe} {gate['baseline'][:8]}` at {stamp}: {gate['identical']} of "
+                    f"{gate['cases']} cases byte-identical.")
+        if mine:
+            sentence += (f" The {len(mine)} that differ for this issue are declared: "
+                         + ", ".join(f"`{case}`" for case in mine) + ".")
+        else:
+            sentence += " None differs for this issue."
+        others = len(differing) - len(mine)
+        if others:
+            sentence += (f" The other {others} differ as the gate declared before it, against "
+                         "its own baseline.")
+        sentences.append(sentence)
+    return "\n\n".join(sentences)
+
+
 # ---- figures -----------------------------------------------------------------------------------
 
 def figures(report):
@@ -736,10 +785,18 @@ def main():
         "block-evaluation-gate": block_evaluation_gate_block(),
         "block-evaluation-units": block_evaluation_units_block(),
         "block-evaluation-mutations": mutations_block(276),
+        "reader-gate": reader_gate_block(),
+        "reader-mutations": mutations_block(283),
     }
-    text = README.read_text()
+    original = README.read_text()
+    text = original
     for name, body in blocks.items():
         text = replace_block(text, name, body, README)
+    if CHECK:
+        if text != original:
+            raise SystemExit(f"{README.relative_to(ROOT)} is not what its reports render to; "
+                             "run validation/scripts/laplace_curvature_evidence.py and commit it")
+        return
     README.write_text(text)
     figures(report)
 

@@ -661,7 +661,7 @@ it, which had fallen back to the joint carrier already, is the same number.
 | The log-determinant differences count the re-solves that stopped short, on both sides of exactly the coordinates asked for | `crates/mantra-information/src/perturbed_plans.rs` |
 | A block's record carries the shift its elimination needed, in closed form, and is not written when there is none | `crates/mantra-information/src/latent_elimination.rs` |
 | Each closure, and its batched entry, refuses the constructed block by name; counts the re-solves that stopped short on the others; reports nothing at converged modes | `crates/mantra-information/tests/block_regularization.rs` |
-| The collector and the report: counts by block, the largest shift, what is left at the reported point, the wording, the five-name cap, a quiet fit | `crates/mantra-fit/src/block_evaluations.rs` |
+| The collector and the report: counts by block, the largest shift, what is left at the reported point, the wording, the five-name cap, a quiet fit | `crates/mantra-information/src/block_evaluations.rs` (shared since issue #283, section 12), `crates/mantra-fit/src/block_evaluations.rs` |
 | The shared group problem counts the start and every trial that evaluated, refused ones included, and not a trial that failed, on a scripted closure | `crates/mantra-fit/src/tests/block_evaluations.rs` |
 | The four fitters: a fit started on a block with no Laplace term fails and names it; a trial that lands on one is refused by name and the fit goes on (the committed fixture); a search that stopped short is counted in every evaluation; a fit with neither reports nothing; the occasion fitter's count is its counters; the declared inexact-inner cap is not a finding | `crates/mantra-fit/tests/block_evaluations.rs` |
 | Healthy fits of each fitter carry no record | `crates/mantra-fit/tests/conditional_hessian_audit_structured.rs` |
@@ -680,11 +680,79 @@ it, which had fallen back to the joint carrier already, is the same number.
 - **A group fitter's result does not state its count of evaluations when it has nothing to
   report**, so that such a result is unchanged; the occasion fitter's counters already do.
 
+## 12. Every reader of a Laplace evaluation says when a search stopped short (issue #283)
+
+Section 11 left one piece open. A block whose search stopped short where its Hessian does have
+a factor still has a value: a Laplace term read away from the block's mode, biased by an amount
+nothing bounds. The four structured fitters reported it. Every other reader took the scalar and
+dropped the rest. Those readers were the uncertainty draws, SIR, explore, geometry and the Monte
+Carlo score information, on the structured models and the single-level one alike.
+
+Each of them now carries what its evaluations said of their blocks. It reports that through the
+fitters' record, collector and wording, which moved to `mantra-information`
+(`crates/mantra-information/src/block_evaluations.rs`) so that geometry, which does not depend on
+`mantra-fit`, reads the same function. A `BlockReader` names who read the evaluations and what for,
+and the wording follows from it. A fit's sentence is unchanged byte for byte.
+
+A reader of the objective alone records only the mode search behind it. An elimination's shift
+and a log-determinant re-solve change a closure's gradient and Hessian, never its objective, so
+neither enters such a reader's record.
+
+### What each reader says
+
+| Reader | Evaluations it reads | Where a stopped-short search is named | What follows |
+|---|---|---|---|
+| Uncertainty draws (the single-level report and the occasion, group, group-occasion and group-chain ones) | the report's metric field (`laplace_evaluation_at`) at the fitted point and at each draw | `unconverged_blocks` on each draw; `qualification.d_ofv.unconverged_draws`; `block_evaluations` and a `laplace_block_search_unconverged` diagnostic | The draw stays in the denominator and in the dOFV summary. The report is not qualified while one dOFV is read at such a search, at the draw or at the fitted point. |
+| SIR | the same field, at the fitted point and at each candidate | `unconverged_blocks` on each candidate and resampled draw; `candidates_unconverged` per iteration; `candidate_counts.unconverged`; `unconverged_draws` in each dOFV diagnostic; `block_evaluations` and the diagnostic | The same rule: not qualified while the final resample holds such a draw. |
+| Explore (grid, profile, radial, Sobol' and directional designs) | the field at every evaluation; an evaluation with a search that stopped short is kept by its coordinates (`BlockMemo`) | `unconverged_blocks` on each point and on the anchor; `denominators.unconverged_points`; the report's `block_evaluations` | Such a point stays in `successful`, flagged, as `profile_not_converged` does. |
+| Geometry | the population objective at the analysed point and at each probe and geodesic endpoint | `unconverged_blocks` on each probe branch; `block_evaluations` and the diagnostic | A report that was `ok` becomes `warning`. |
+| Monte Carlo score information | each simulated replicate's closure | the information's `block_evaluations` (its scores' searches and eliminations both) | A fit on a Monte Carlo metric adds the sentence to its boundary diagnostics, and an uncertainty report adds it to its diagnostics. |
+
+Where every search converged, nothing of this issue's is written: no field, no diagnostic, no
+count. The two invariance gates are the evidence for that:
+
+<!-- generated:reader-gate:begin -->
+_Not measured yet: run both invariance gates against `638ec9ef` and keep their reports._
+<!-- generated:reader-gate:end -->
+
+### Tests
+
+Each test fails if its reader is silent. The structured cases are `indefinite_start.rs`'s
+ordinary blocks, each of which keeps its factor, read under searches capped at one step. The
+single-level case is the committed `validation/geometric_uncertainty` fit, read the same way.
+Each test's quiet twin, with searches let run, asserts that none of the new fields is written.
+
+<!-- generated:reader-mutations:begin -->
+_Not measured yet: run `just laplace-curvature-mutations`._
+<!-- generated:reader-mutations:end -->
+
+| What is held | Test |
+|---|---|
+| Each reader's wording, from the same record; the Monte Carlo information states no reported point; a record of names counts as its evaluations; merged records sum | `crates/mantra-information/src/block_evaluations.rs` |
+| A report with a dOFV read at a stopped-short search is not qualified, all else qualifying | `crates/mantra-fit/src/uncertainty_pipeline.rs` |
+| The four structured uncertainty reports and the single-level one name every block at every draw, count the draws, are not qualified and carry the record; SIR marks its candidates and resampled draws | `crates/mantra-fit/tests/block_evaluation_readers.rs` |
+| A fit's Monte Carlo metric record sums every assembly and is taken once | `crates/mantra-fit/src/metric_blocks.rs` |
+| An exploration marks every point and its anchor, held or profiled, on the four structured layouts and the single level; a directional profile finds its marks through its frame | `crates/mantra-explore/tests/block_evaluations.rs` |
+| A geometry report names the blocks among its diagnostics and marks every probe branch | `crates/mantra-geometry/tests/block_evaluations.rs` |
+| Each Monte Carlo score information carries its replicates' record | `crates/mantra-information/tests/monte_carlo_block_evaluations.rs` |
+
+### What was not built
+
+- **A Monte Carlo metric does not un-qualify an uncertainty report.** Its sentence is among the
+  report's diagnostics; the qualification rule decided for this issue is the draws'.
+- **No uncertainty test builds a Monte Carlo metric.** Such a metric is for a likelihood with no
+  per-record Fisher weight. The channel that carries its record into a report is tested on its
+  own.
+- **An exploration's record counts the evaluations behind the values it reports**, the anchor's
+  and each point's, not every inner evaluation of a profile's minimizer. That keeps the record the
+  same for a run resumed from a checkpoint.
+- **No line on stderr**, as in section 11.
+
 ## Regenerating
 
 ```sh
 just laplace-curvature-study       # measures; writes reports/study.json (about an hour)
-just laplace-curvature-mutations   # sections 10 and 11; writes reports/mutations.json
+just laplace-curvature-mutations   # sections 10, 11 and 12; writes reports/mutations.json
 just block-evaluation-census       # section 11; writes reports/block_evaluations.json
 just validation                    # re-renders this README from the committed reports
 ```

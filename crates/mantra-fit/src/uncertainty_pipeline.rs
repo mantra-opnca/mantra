@@ -609,3 +609,32 @@ impl<D: Clone + DescriptorView> UncertaintyRun<D> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d_ofv(below_fitted_objective: usize, unconverged_draws: usize) -> DofvQualification {
+        DofvQualification {
+            degrees_of_freedom: 2,
+            empirical_cdf_direction: String::new(),
+            evaluated_draws: 10,
+            maximum_chi_square_cdf_excess_over_empirical: Some(0.0),
+            one_sided_dkw_allowance: Some(0.1),
+            cdf_adequate: true,
+            below_fitted_objective,
+            unconverged_draws,
+        }
+    }
+
+    /// A report whose every other condition holds is not qualified while one dOFV was read at a
+    /// conditional-mode search that stopped short (issue #283), as it is not while one draw is
+    /// below the fitted objective.
+    #[test]
+    fn a_dofv_read_at_a_stopped_short_search_unqualifies_the_report() {
+        assert!(qualified(true, None, Some(&d_ofv(0, 0))));
+        assert!(!qualified(true, None, Some(&d_ofv(0, 1))));
+        assert!(!qualified(true, None, Some(&d_ofv(1, 0))));
+        assert!(qualified(true, None, None));
+    }
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Issues #271 and #276: each plausible wrong implementation of the conditional-Hessian audit,
-and of the rule that no Laplace term is read from a shifted factor and of the report of a block
-whose search stopped short, applied in turn, against the tests meant to catch it.
+"""Issues #271, #276 and #283: each plausible wrong implementation of the conditional-Hessian
+audit, of the rule that no Laplace term is read from a shifted factor, of a fit's report of a block
+whose search stopped short, and of that report in every other reader of a Laplace evaluation,
+applied in turn, against the tests meant to catch it.
 
 A test that still passes under the wrong implementation it targets proves nothing
 (`validation/README.md`). This script substitutes one wrong line at a time into the working tree,
@@ -52,7 +53,10 @@ COMPOSED = "crates/mantra-engine/src/composed_latent_treatment.rs"
 ELIMINATION = "crates/mantra-information/src/latent_elimination.rs"
 DIFFERENCES = "crates/mantra-information/src/perturbed_plans.rs"
 GROUP_CLOSURE = "crates/mantra-information/src/group_population_closure.rs"
-RECORD = "crates/mantra-fit/src/block_evaluations.rs"
+# The record, its collector and its wording, shared by every reader since issue #283; the fitters'
+# side of it stays in mantra-fit.
+RECORD = "crates/mantra-information/src/block_evaluations.rs"
+FIT_RECORD = "crates/mantra-fit/src/block_evaluations.rs"
 OCCASION_FIT = "crates/mantra-fit/src/occasion_fit.rs"
 GROUP_FIT = "crates/mantra-fit/src/group_fit.rs"
 JOINT = "crates/mantra-fit/src/joint_simultaneous.rs"
@@ -64,6 +68,7 @@ CLOSURES = ("mantra-information", ("--test", "block_regularization"))
 RESOLVES = ("mantra-information", ("--lib", "half_logdet_central_differences"))
 ELIMINATED = ("mantra-information", ("--lib", "a_blocks_record_carries_the_shift"))
 COLLECTOR = ("mantra-fit", ("--lib", "block_evaluations"))
+SHARED_RECORD = ("mantra-information", ("--lib", "block_evaluations"))
 STRUCTURED_FITS = ("mantra-fit", ("--test", "block_evaluations"))
 STALE = ("mantra-fit", ("--lib", "a_joint_simultaneous_fit_does_not_report_the_fit_before_it"))
 NAMES.update({
@@ -71,7 +76,7 @@ NAMES.update({
     RECORDED: "recorded block-search tests", CLOSURES: "closure tests",
     RESOLVES: "log-determinant difference tests", ELIMINATED: "elimination unit test",
     COLLECTOR: "collector and report unit tests", STRUCTURED_FITS: "four-fitter tests",
-    STALE: "stale-collector test"})
+    STALE: "stale-collector test", SHARED_RECORD: "shared record unit tests"})
 
 # (what is wrong, file, the line as it is, the line as it is wrong, the tests that must fail)
 MUTATIONS = [
@@ -231,24 +236,24 @@ BLOCK_EVALUATION_MUTATIONS = [
      "        S::record_modes(&closure, &mut cache);",
      "        S::record_modes(&closure, &mut cache);", [COLLECTOR, STRUCTURED_FITS]),
     ("the occasion fitter counts its closures and not its objective evaluations", OCCASION_FIT,
-     "    evaluations.record(objective_blocks(&evaluation));\n    Ok((objective, evaluation))",
+     "    evaluations.record(of_occasion_evaluation(&evaluation));\n    Ok((objective, evaluation))",
      "    Ok((objective, evaluation))", [STRUCTURED_FITS]),
     ("a search that stopped short is not reported", RECORD,
      "            unconverged: !converged || regularization.logdet_gradient_unconverged > 0,",
-     "            unconverged: false,", [COLLECTOR, STRUCTURED_FITS]),
+     "            unconverged: false,", [SHARED_RECORD, STRUCTURED_FITS]),
     ("a search capped by the declared inexact-inner treatment is reported as stopped short",
      OCCASION_FIT,
      "    let capped_by_declaration = matches!(inner, OccasionInnerTreatment::InexactInner { .. });",
      "    let capped_by_declaration = false;", [STRUCTURED_FITS]),
     ("a block keeps its last damping, not its largest", RECORD,
      "                    tally.largest_damping = tally.largest_damping.max(block.damping);",
-     "                    tally.largest_damping = block.damping;", [COLLECTOR]),
+     "                    tally.largest_damping = block.damping;", [SHARED_RECORD]),
     ("a fit with nothing to report carries a record", RECORD,
      "    if evaluations.blocks.is_empty() {\n        return None;\n    }",
      "    if evaluations.block_evaluations == 0 {\n        return None;\n    }",
-     [COLLECTOR, STRUCTURED_FITS]),
-    ("the record's sentences are left out of the boundary diagnostics", RECORD,
-     "    boundary_diagnostics.extend(messages.iter().cloned());",
+     [SHARED_RECORD, COLLECTOR, STRUCTURED_FITS]),
+    ("the record's sentences are left out of the boundary diagnostics", FIT_RECORD,
+     "    boundary_diagnostics.extend(record.messages.iter().cloned());",
      "    let _ = &boundary_diagnostics;", [COLLECTOR, STRUCTURED_FITS]),
     ("the record's sentences are added after the audit's finding", GROUP_FIT,
      "    let block_evaluations = crate::block_evaluations::report(\n"
@@ -275,6 +280,92 @@ BLOCK_EVALUATION_MUTATIONS = [
 ]
 
 
+# Issue #283: every other reader of a Laplace evaluation names and counts a block whose search
+# stopped short, through the shared record.
+PIPELINE = "crates/mantra-fit/src/uncertainty_pipeline.rs"
+UNCERTAINTY = "crates/mantra-fit/src/uncertainty.rs"
+GROUP_FIELD = "crates/mantra-fit/src/geometric_uncertainty_group.rs"
+OCCASION_FIELD = "crates/mantra-fit/src/geometric_uncertainty_occasion.rs"
+SIR = "crates/mantra-fit/src/sir.rs"
+METRIC_BLOCKS = "crates/mantra-fit/src/metric_blocks.rs"
+EXPLORE_RUN = "crates/mantra-explore/src/run.rs"
+DIRECTIONAL = "crates/mantra-explore/src/directional.rs"
+GEOMETRY = "crates/mantra-geometry/src/lib.rs"
+MONTE_CARLO = "crates/mantra-information/src/monte_carlo.rs"
+
+DRAW_READERS = ("mantra-fit", ("--test", "block_evaluation_readers"))
+QUALIFICATION = ("mantra-fit", ("--lib", "uncertainty_pipeline"))
+CHANNEL = ("mantra-fit", ("--lib", "monte_carlo_block_tests"))
+EXPLORATIONS = ("mantra-explore", ("--test", "block_evaluations"))
+ANALYSES = ("mantra-geometry", ("--test", "block_evaluations"))
+REPLICATES = ("mantra-information", ("--test", "monte_carlo_block_evaluations"))
+NAMES.update({
+    DRAW_READERS: "uncertainty-draw and SIR tests", QUALIFICATION: "qualification unit test",
+    CHANNEL: "Monte Carlo metric record test",
+    EXPLORATIONS: "exploration tests", ANALYSES: "geometry tests",
+    REPLICATES: "Monte Carlo information tests"})
+
+READER_MUTATIONS = [
+    ("a draw does not name its blocks", PIPELINE,
+     "                    error: None,\n                    unconverged_blocks,\n",
+     "                    error: None,\n                    unconverged_blocks: Vec::new(),\n",
+     [DRAW_READERS]),
+    ("the dOFV summary does not count a draw read at a stopped-short search", PIPELINE,
+     "                    unconverged_draws +=\n"
+     "                        usize::from(base_unconverged || !unconverged_blocks.is_empty());",
+     "                    unconverged_draws += usize::from(base_unconverged && false);",
+     [DRAW_READERS]),
+    ("a report is qualified with a draw read at a stopped-short search", PIPELINE,
+     " && d_ofv.unconverged_draws == 0", "", [DRAW_READERS, QUALIFICATION]),
+    ("a quiet draw writes an empty list of blocks", UNCERTAINTY,
+     "    #[serde(default, skip_serializing_if = \"Vec::is_empty\")]\n"
+     "    pub unconverged_blocks: Vec<String>,\n}",
+     "    #[serde(default)]\n    pub unconverged_blocks: Vec<String>,\n}", [DRAW_READERS]),
+    ("the group field reads every group's search as converged", GROUP_FIELD,
+     "                label,\n                result.converged,\n",
+     "                label,\n                true || result.converged,\n",
+     [DRAW_READERS, EXPLORATIONS]),
+    ("the occasion field drops its subjects' searches", OCCASION_FIELD,
+     "            blocks: mantra_information::block_evaluations::of_occasion_evaluation(&evaluation),",
+     "            blocks: Vec::new(),", [DRAW_READERS, EXPLORATIONS]),
+    ("a closure read for its objective reads every search as converged", RECORD,
+     ".map(|$block| BlockEvaluation::of_search($label, $block.converged))",
+     ".map(|$block| BlockEvaluation::of_search($label, true || $block.converged))",
+     [DRAW_READERS, ANALYSES]),
+    ("SIR does not mark a candidate read at a stopped-short search", SIR,
+     "    record.unconverged_blocks = evaluation.unconverged_blocks();",
+     "    record.unconverged_blocks = Vec::new();", [DRAW_READERS]),
+    ("the exploration keeps no evaluation's blocks", EXPLORE_RUN,
+     "        if !unconverged.is_empty() {\n            self.stopped",
+     "        if false && !unconverged.is_empty() {\n            self.stopped", [EXPLORATIONS]),
+    ("a directional profile looks its points up in its own frame", DIRECTIONAL,
+     "            to_model: Some(&to_model),", "            to_model: None,", [EXPLORATIONS]),
+    ("a probe branch does not name its blocks", GEOMETRY,
+     "            unconverged_blocks: evaluation.unconverged_blocks(),",
+     "            unconverged_blocks: Vec::new(),", [ANALYSES]),
+    ("the geometry record is left out of the diagnostics", GEOMETRY,
+     "        diagnostics.extend(mantra_information::block_evaluations::diagnostics(record));\n"
+     "        if status == Status::Ok {",
+     "        if status == Status::Ok {", [ANALYSES]),
+    ("a group-chain replicate is not recorded", MONTE_CARLO,
+     "                failed_unit_draws += total_units;\n                continue;\n"
+     "            }\n        };\n        blocks.record(closure.block_evaluations());\n",
+     "                failed_unit_draws += total_units;\n                continue;\n"
+     "            }\n        };\n", [REPLICATES]),
+    ("a single-level replicate's subjects are read as converged", RECORD,
+     "                unconverged: !subject.converged,", "                unconverged: false,",
+     [REPLICATES]),
+    ("a fit's Monte Carlo metric record is not summed over its assemblies", METRIC_BLOCKS,
+     "            blocks.0.merge_report(record);", "            let _ = record;", [CHANNEL]),
+    ("an evaluation known by its names counts as one block", RECORD,
+     "        self.block_evaluations += blocks;", "        self.block_evaluations += 1;",
+     [SHARED_RECORD, EXPLORATIONS, ANALYSES]),
+    ("an exploration's sentence names the fitted point", RECORD,
+     "            Self::Exploration => Some(\"the anchor\"),",
+     "            Self::Exploration => Some(\"the fitted point\"),", [SHARED_RECORD, EXPLORATIONS]),
+]
+
+
 def run(target):
     crate, arguments = target
     done = subprocess.run(["cargo", "test", "-q", "-p", crate, *arguments], cwd=ROOT,
@@ -287,6 +378,7 @@ def main():
     only = [sys.argv[k + 1] for k, argument in enumerate(sys.argv) if argument == "--only"]
     listed = [(271, *mutation) for mutation in MUTATIONS]
     listed += [(276, *mutation) for mutation in BLOCK_EVALUATION_MUTATIONS]
+    listed += [(283, *mutation) for mutation in READER_MUTATIONS]
     if only:
         listed = [mutation for mutation in listed
                   if any(text == str(mutation[0]) or text in mutation[1] for text in only)]
@@ -314,7 +406,7 @@ def main():
         raise SystemExit(f"partial run, nothing written; missed: {missed or 'none'}")
     head = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], capture_output=True, text=True,
                           cwd=ROOT).stdout.strip()
-    REPORT.write_text(json.dumps({"issue": 271, "issues": [271, 276], "head": head,
+    REPORT.write_text(json.dumps({"issue": 271, "issues": [271, 276, 283], "head": head,
                                   "mutations": rows}, indent=1) + "\n")
     if not all(row["caught"] for row in rows):
         raise SystemExit("a wrong implementation passed its tests")
