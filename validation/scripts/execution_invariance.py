@@ -372,7 +372,9 @@ DECLARED_DIFFERENCES = {
     # unqualified before, for the audit's finding on the fit.
     "uncertainty/occasion/*":
         "issue #276: draws at which a subject has no Laplace term are failed draws, where they "
-        "were counted successful on a shifted value",
+        "were counted successful on a shifted value; issue #283: the connection-aware report's "
+        "one draw read where every subject's mode search stopped short names them and is "
+        "counted in the dOFV summary",
 }
 
 
