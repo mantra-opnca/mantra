@@ -44,7 +44,7 @@ use mantra_data::{
     CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
     EventRecord, MissingnessDeclaration, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
-use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -143,6 +143,11 @@ pub fn first_step() -> f64 {
 }
 
 pub fn plan(layout: Layout) -> ExecutableModelPlan {
+    package(layout).compile().unwrap()
+}
+
+/// The model package [`plan`] compiles.
+pub fn package(layout: Layout) -> ModelPackage {
     let variances = layout.variances();
     let mut next_variance = variances.iter().copied();
     let mut effect = |id: &str, level: Option<Value>| {
@@ -216,8 +221,6 @@ pub fn plan(layout: Layout) -> ExecutableModelPlan {
     load_model_package(&serde_json::to_vec(&document).unwrap())
         .unwrap()
         .package
-        .compile()
-        .unwrap()
 }
 
 fn subject(

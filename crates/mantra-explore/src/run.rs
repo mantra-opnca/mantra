@@ -28,6 +28,86 @@ pub struct Exploration {
 type Scalar<'a> = dyn Fn(&[f64]) -> Result<f64, String> + Sync + 'a;
 type Vector<'a> = dyn Fn(&[f64]) -> Result<Vec<f64>, String> + Sync + 'a;
 
+/// What the objective's Laplace evaluations said of their blocks' mode searches, kept for the
+/// points that report their values (issue #283).
+///
+/// The objective records each evaluation here by its chart coordinates. Only an evaluation with
+/// a block whose search stopped short is kept, so a run whose searches all converge keeps
+/// nothing. A point's value is the objective at exactly its reported coordinates (the start, or
+/// the minimizer's accepted iterate), so the blocks kept there are the ones behind that value.
+pub struct BlockMemo {
+    kind: mantra_information::BlockKind,
+    /// Blocks per evaluation, from the last one recorded.
+    blocks: std::sync::atomic::AtomicUsize,
+    stopped: std::sync::Mutex<StoppedBlocks>,
+}
+
+/// The blocks that stopped short, by the bits of the coordinates they were evaluated at.
+type StoppedBlocks = std::collections::HashMap<Vec<u64>, Vec<String>>;
+
+impl BlockMemo {
+    pub fn new(kind: mantra_information::BlockKind) -> Self {
+        Self {
+            kind,
+            blocks: std::sync::atomic::AtomicUsize::new(0),
+            stopped: std::sync::Mutex::new(StoppedBlocks::new()),
+        }
+    }
+
+    fn key(coordinates: &[f64]) -> Vec<u64> {
+        coordinates.iter().map(|value| value.to_bits()).collect()
+    }
+
+    /// One evaluation of the objective at `coordinates`.
+    pub fn record(
+        &self,
+        coordinates: &[f64],
+        evaluation: &mantra_information::ObjectiveEvaluation,
+    ) {
+        self.blocks.store(
+            evaluation.blocks.len(),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        let unconverged = evaluation.unconverged_blocks();
+        if !unconverged.is_empty() {
+            self.stopped
+                .lock()
+                .expect("block memo lock")
+                .insert(Self::key(coordinates), unconverged);
+        }
+    }
+
+    /// The blocks whose search stopped short in the evaluation at `coordinates`.
+    pub fn unconverged_at(&self, coordinates: &[f64]) -> Vec<String> {
+        self.stopped
+            .lock()
+            .expect("block memo lock")
+            .get(&Self::key(coordinates))
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+/// A map from one chart's coordinates to another's.
+pub type ChartMap<'a> = dyn Fn(&[f64]) -> Vec<f64> + Sync + 'a;
+
+/// A context's view of a [`BlockMemo`]: the memo is keyed in the model's chart, and `to_model`
+/// maps a point of the context's own chart there (a directional profile's rotated frame).
+#[derive(Clone, Copy)]
+pub struct SurfaceBlocks<'a> {
+    pub memo: &'a BlockMemo,
+    pub to_model: Option<&'a ChartMap<'a>>,
+}
+
+impl SurfaceBlocks<'_> {
+    fn unconverged_at(&self, coordinates: &[f64]) -> Vec<String> {
+        match self.to_model {
+            Some(to_model) => self.memo.unconverged_at(&to_model(coordinates)),
+            None => self.memo.unconverged_at(coordinates),
+        }
+    }
+}
+
 pub struct SurfaceContext<'a> {
     pub anchor_kind: String,
     pub coordinate_labels: Vec<String>,
@@ -40,6 +120,9 @@ pub struct SurfaceContext<'a> {
     pub gradient_objective: Option<String>,
     pub random_effect_treatment: String,
     pub objective: &'a Scalar<'a>,
+    /// What `objective`'s Laplace evaluations said of their blocks; `None` for a surface with no
+    /// Laplace evaluation behind its values.
+    pub blocks: Option<SurfaceBlocks<'a>>,
     pub natural: &'a Vector<'a>,
     /// Chart gradient of `objective` over *all* coordinates; needed only by `gradient_activity`.
     pub gradient: Option<&'a Vector<'a>>,
@@ -128,11 +211,14 @@ pub(crate) fn with_surface_context<R>(
     let labels = field.parameter_names().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
     let natural_names = field.natural_parameter_names().map_err(|e| e.to_string())?;
+    let memo = BlockMemo::new(field.block_kind());
     let objective = |c: &[f64]| -> Result<f64, String> {
         match evaluand.kind {
             EvaluandKind::LaplaceContinuousObservedNll
             | EvaluandKind::AdaptiveGaussHermiteObservedNll => {
-                field.laplace_nll_at(c).map_err(|e| e.to_string())
+                let evaluation = field.laplace_evaluation_at(c).map_err(|e| e.to_string())?;
+                memo.record(c, &evaluation);
+                Ok(evaluation.objective)
             }
             EvaluandKind::MetricLogDeterminant | EvaluandKind::MetricMinEigenvalue => {
                 let m = field.metric_values_at(c).map_err(|e| e.to_string())?;
@@ -295,6 +381,10 @@ pub(crate) fn with_surface_context<R>(
                 .to_string(),
         },
         objective: &objective,
+        blocks: evaluand.kind.is_nll().then_some(SurfaceBlocks {
+            memo: &memo,
+            to_model: None,
+        }),
         natural: &natural,
         // The adjoint chart gradient is built for the plain structure only; a structured plan has
         // none, so `gradient_activity` is reported as unavailable rather than computed another way.
@@ -823,6 +913,7 @@ pub fn explore_surface_with(
                         starts: Vec::new(),
                         multi_start_disagreement: None,
                         radial: plan.radial.clone(),
+                        unconverged_blocks: Vec::new(),
                     },
                     None,
                 );
@@ -999,7 +1090,8 @@ pub fn explore_surface_with(
                         gradient_max_norm,
                         iterations,
                         evaluations,
-                        failure| {
+                        failure,
+                        unconverged_blocks| {
                 PointRecord {
                     point_id: plan.point_id,
                     grid_index: plan.grid_index.clone(),
@@ -1021,6 +1113,7 @@ pub fn explore_surface_with(
                     starts: starts.clone(),
                     multi_start_disagreement,
                     radial: plan.radial.clone(),
+                    unconverged_blocks,
                 }
             };
             match outcome {
@@ -1040,6 +1133,8 @@ pub fn explore_surface_with(
                         iterations,
                         evaluations,
                         None,
+                        ctx.blocks
+                            .map_or_else(Vec::new, |blocks| blocks.unconverged_at(&x)),
                     ),
                     Some(x),
                 ),
@@ -1053,6 +1148,7 @@ pub fn explore_surface_with(
                         0,
                         0,
                         Some(failure),
+                        Vec::new(),
                     ),
                     None,
                 ),
@@ -1123,12 +1219,46 @@ pub fn explore_surface_with(
             .iter()
             .filter(|p| p.multi_start_disagreement == Some(true))
             .count(),
+        unconverged_points: points
+            .iter()
+            .filter(|p| !p.unconverged_blocks.is_empty())
+            .count(),
     };
 
     let (anchor_nll, anchor_failure) = match (ctx.objective)(&ctx.anchor) {
         Ok(v) => (Some(v), None),
         Err(e) => (None, Some(e)),
     };
+    let anchor_unconverged = match (ctx.blocks, anchor_nll) {
+        (Some(blocks), Some(_)) => blocks.unconverged_at(&ctx.anchor),
+        _ => Vec::new(),
+    };
+    // The record of the evaluations behind the reported values: the anchor's and each point's
+    // (issue #283), read from the points themselves so a resumed point counts as it was run.
+    let block_evaluations = ctx.blocks.and_then(|blocks| {
+        let per_evaluation = blocks
+            .memo
+            .blocks
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let mut evaluations = mantra_information::BlockEvaluations::default();
+        if anchor_nll.is_some() {
+            evaluations.record_unconverged(per_evaluation, &anchor_unconverged);
+        }
+        for point in points.iter().filter(|point| point.value.is_some()) {
+            evaluations.record_unconverged(per_evaluation, &point.unconverged_blocks);
+        }
+        let reported: Vec<mantra_information::BlockEvaluation> = anchor_unconverged
+            .iter()
+            .map(|block| mantra_information::BlockEvaluation::of_search(block, false))
+            .collect();
+        mantra_information::block_evaluations::report(
+            &evaluations,
+            blocks.memo.kind,
+            per_evaluation,
+            &reported,
+            mantra_information::BlockReader::Exploration,
+        )
+    });
     let mut summaries = Vec::new();
     for spec in &request.summaries {
         match spec {
@@ -1226,6 +1356,7 @@ pub fn explore_surface_with(
             natural_values: (ctx.natural)(&ctx.anchor).unwrap_or_default(),
             value: anchor_nll,
             failure: anchor_failure,
+            unconverged_blocks: anchor_unconverged,
         },
         coordinate_labels: ctx.coordinate_labels.clone(),
         natural_parameter_names: ctx.natural_parameter_names.clone(),
@@ -1257,6 +1388,7 @@ pub fn explore_surface_with(
             rows: points.len(),
             sha256: format!("{:x}", Sha256::digest(ndjson.as_bytes())),
         },
+        block_evaluations,
     };
     Ok(Exploration {
         report,

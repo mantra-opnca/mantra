@@ -117,6 +117,10 @@ pub struct DirectionalProfilePoint {
     pub chart_coordinates: Option<Vec<f64>>,
     pub gradient_max_norm: Option<f64>,
     pub failure: Option<String>,
+    /// The blocks whose conditional-mode search stopped short in the evaluation behind
+    /// `profiled_objective` (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -127,6 +131,10 @@ pub struct DirectionalProfileDenominators {
     pub profile_not_converged: usize,
     pub profile_at_bound: usize,
     pub evaluation_failed: usize,
+    /// Points whose value was read at a conditional-mode search that stopped short (issue
+    /// #283), counted in their own status as well. Absent when zero.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub unconverged_points: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -144,6 +152,10 @@ pub struct DirectionalProfile {
     pub anchor_objective: Option<f64>,
     pub points: Vec<DirectionalProfilePoint>,
     pub denominators: DirectionalProfileDenominators,
+    /// What the Laplace evaluations behind the anchor and the points said of their blocks' mode
+    /// searches (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
 }
 
 /// Orthonormal frame whose first column is the unit vector `u` (Householder reflection).
@@ -208,6 +220,7 @@ pub fn directional_profile_on(
     let anchor = ctx.anchor.clone();
     let objective = |z: &[f64]| (ctx.objective)(&apply_frame(&anchor, &q, z));
     let natural = |z: &[f64]| (ctx.natural)(&apply_frame(&anchor, &q, z));
+    let to_model = |z: &[f64]| apply_frame(&anchor, &q, z);
     let rotated = SurfaceContext {
         anchor_kind: ctx.anchor_kind.clone(),
         coordinate_labels: labels,
@@ -218,6 +231,11 @@ pub fn directional_profile_on(
         gradient_objective: ctx.gradient_objective.clone(),
         random_effect_treatment: ctx.random_effect_treatment.clone(),
         objective: &objective,
+        // The memo is keyed in the model's chart, where `objective` evaluates.
+        blocks: ctx.blocks.map(|blocks| crate::run::SurfaceBlocks {
+            memo: blocks.memo,
+            to_model: Some(&to_model),
+        }),
         natural: &natural,
         gradient: None,
         metric: None,
@@ -278,6 +296,7 @@ pub fn directional_profile_on(
         profile_not_converged: 0,
         profile_at_bound: 0,
         evaluation_failed: 0,
+        unconverged_points: exploration.report.denominators.unconverged_points,
     };
     let points = exploration
         .points
@@ -302,6 +321,7 @@ pub fn directional_profile_on(
                 chart_coordinates: p.coordinates.as_ref().map(|z| apply_frame(&anchor, &q, z)),
                 gradient_max_norm: p.gradient_max_norm,
                 failure: p.failure.clone(),
+                unconverged_blocks: p.unconverged_blocks.clone(),
             }
         })
         .collect();
@@ -319,6 +339,7 @@ pub fn directional_profile_on(
         anchor_objective: exploration.report.anchor.value,
         points,
         denominators,
+        block_evaluations: exploration.report.block_evaluations.clone(),
     })
 }
 

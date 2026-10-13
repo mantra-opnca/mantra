@@ -305,6 +305,27 @@ pub struct MonteCarloScoreInformation {
     /// record outside its support) and so are not in the average: failures stay in the report, never
     /// silently dropped.
     pub failed_subject_draws: usize,
+    /// What the replicates' evaluations said of their Laplace blocks (issue #283): a block whose
+    /// conditional-mode search stopped short, or whose latent vector was eliminated through a
+    /// shifted factor, is in the average with a score read away from its mode. Absent where
+    /// every search converged and every factor was the Hessian's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<crate::BlockEvaluationReport>,
+}
+
+/// The record of a Monte Carlo score information's replicates (issue #283).
+fn replicate_record(
+    evaluations: &crate::BlockEvaluations,
+    kind: crate::BlockKind,
+    total_blocks: usize,
+) -> Option<crate::BlockEvaluationReport> {
+    crate::block_evaluations::report(
+        evaluations,
+        kind,
+        total_blocks,
+        &[],
+        crate::BlockReader::MonteCarloInformation,
+    )
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -341,6 +362,7 @@ pub fn monte_carlo_score_information(
     let mut values = zero_matrix(dimension);
     let mut subject_draws = 0usize;
     let mut failed_subject_draws = 0usize;
+    let mut blocks = crate::BlockEvaluations::default();
     // A subject whose simulated data break its own conditional-mode search must not abort the
     // estimate: it is counted and left out, as a fit's own failure accounting does.
     let capturing = RuntimePolicy {
@@ -402,7 +424,10 @@ pub fn monte_carlo_score_information(
             )?;
         for (replicate_population, result) in replicate_populations.iter().zip(batched) {
             match result {
-                Ok(closure) => accumulate(&closure.gradient)?,
+                Ok(closure) => {
+                    blocks.record(closure.block_evaluations());
+                    accumulate(&closure.gradient)?
+                }
                 Err(_) => {
                     failed_subject_draws += replicate_population.subjects.len();
                 }
@@ -420,6 +445,7 @@ pub fn monte_carlo_score_information(
         for result in batched {
             let scores = result?;
             failed_subject_draws += scores.failed_subjects.len();
+            blocks.record(scores.block_evaluations());
             accumulate(&scores.gradient)?;
         }
     }
@@ -443,6 +469,11 @@ pub fn monte_carlo_score_information(
         seed,
         subject_draws,
         failed_subject_draws,
+        block_evaluations: replicate_record(
+            &blocks,
+            crate::BlockKind::Subject,
+            population.subjects.len(),
+        ),
     })
 }
 
@@ -485,6 +516,7 @@ pub fn monte_carlo_occasion_score_information(
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
     let (mut subject_draws, mut failed_subject_draws) = (0usize, 0usize);
+    let mut blocks = crate::BlockEvaluations::default();
     let mut schedules = Vec::with_capacity(population.subjects.len());
     for subject in &population.subjects {
         schedules.push(mantra_engine::occasions::build_subject_schedule(
@@ -520,6 +552,7 @@ pub fn monte_carlo_occasion_score_information(
     for result in batched {
         let closure = result?;
         failed_subject_draws += closure.conditional_hessian.failed_subjects.len();
+        blocks.record(closure.block_evaluations());
         for subject in &closure.gradient.subjects {
             if subject.values.len() != dimension {
                 return Err(MantraError::Numerical(format!(
@@ -554,6 +587,11 @@ pub fn monte_carlo_occasion_score_information(
         seed,
         subject_draws,
         failed_subject_draws,
+        block_evaluations: replicate_record(
+            &blocks,
+            crate::BlockKind::SubjectWithOccasions,
+            population.subjects.len(),
+        ),
     })
 }
 
@@ -648,6 +686,7 @@ pub fn monte_carlo_group_score_information(
         1e-4,
         None,
     )?;
+    let mut blocks = crate::BlockEvaluations::default();
     for result in batched {
         let closure = match result {
             Ok(closure) => closure,
@@ -656,6 +695,7 @@ pub fn monte_carlo_group_score_information(
                 continue;
             }
         };
+        blocks.record(closure.block_evaluations());
         for group in &closure.group_closures {
             if group.conditional_gradient.len() != dimension
                 || group.logdet_gradient.len() != dimension
@@ -699,6 +739,7 @@ pub fn monte_carlo_group_score_information(
         // function's own doc comment.
         subject_draws: group_draws,
         failed_subject_draws: failed_group_draws,
+        block_evaluations: replicate_record(&blocks, crate::BlockKind::Group, total_groups),
     })
 }
 
@@ -785,6 +826,7 @@ pub fn monte_carlo_group_chain_score_information(
             1e-4,
             None,
         )?;
+    let mut blocks = crate::BlockEvaluations::default();
     for result in batched {
         let closure = match result {
             Ok(closure) => closure,
@@ -793,6 +835,7 @@ pub fn monte_carlo_group_chain_score_information(
                 continue;
             }
         };
+        blocks.record(closure.block_evaluations());
         for unit in &closure.unit_closures {
             if unit.conditional_gradient.len() != dimension
                 || unit.logdet_gradient.len() != dimension
@@ -836,6 +879,7 @@ pub fn monte_carlo_group_chain_score_information(
         // this function's own doc comment.
         subject_draws: unit_draws,
         failed_subject_draws: failed_unit_draws,
+        block_evaluations: replicate_record(&blocks, crate::BlockKind::GroupChainUnit, total_units),
     })
 }
 
@@ -942,6 +986,7 @@ pub fn monte_carlo_group_occasion_score_information(
             1e-4,
             None,
         )?;
+    let mut blocks = crate::BlockEvaluations::default();
     for result in batched {
         let closure = match result {
             Ok(closure) => closure,
@@ -950,6 +995,7 @@ pub fn monte_carlo_group_occasion_score_information(
                 continue;
             }
         };
+        blocks.record(closure.block_evaluations());
         for group in &closure.group_closures {
             if group.conditional_gradient.len() != dimension
                 || group.logdet_gradient.len() != dimension
@@ -993,6 +1039,11 @@ pub fn monte_carlo_group_occasion_score_information(
         // function's own doc comment.
         subject_draws: group_draws,
         failed_subject_draws: failed_group_draws,
+        block_evaluations: replicate_record(
+            &blocks,
+            crate::BlockKind::GroupWithOccasions,
+            total_groups,
+        ),
     })
 }
 

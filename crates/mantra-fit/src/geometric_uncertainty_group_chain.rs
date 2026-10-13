@@ -428,6 +428,7 @@ impl<'a> GroupChainMetricField<'a> {
             crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
+        crate::metric_blocks::record_monte_carlo_blocks(&information);
         let p = candidate.fixed_parameter_ids.len();
         let r = candidate.residual_parameter_ids().len();
         let dimension = information.values.len();
@@ -470,6 +471,20 @@ impl<'a> GroupChainMetricField<'a> {
     /// finite-difference logdet-gradient re-solve is needed to read off the logdet value already
     /// sitting in the converged Hessian's own Cholesky factor.
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        Ok(self.laplace_evaluation_at(coordinates)?.objective)
+    }
+
+    /// What one of this field's Laplace blocks is.
+    pub fn block_kind(&self) -> mantra_information::BlockKind {
+        mantra_information::BlockKind::GroupChainUnit
+    }
+
+    /// [`Self::laplace_nll_at`] with what it says of each unit's mode search: a unit whose
+    /// search stopped short is in the value, and named (issue #283).
+    pub fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         let candidate = self.apply_coordinates(coordinates)?;
         let membership = resolve_group_membership(&candidate, self.population)?;
         let units = group_chain_units(&candidate, &membership);
@@ -480,6 +495,7 @@ impl<'a> GroupChainMetricField<'a> {
                 .map(|subject| (&subject.subject, subject))
                 .collect();
         let mut total = 0.0;
+        let mut blocks = Vec::with_capacity(units.len());
         for unit in &units {
             let members: Vec<&SubjectEvents> = unit
                 .subject_ids
@@ -501,8 +517,15 @@ impl<'a> GroupChainMetricField<'a> {
                 None,
             )?;
             total += result.laplace_nll;
+            blocks.push(mantra_information::BlockEvaluation::of_search(
+                &unit.root_label,
+                result.converged,
+            ));
         }
-        Ok(total)
+        Ok(mantra_information::ObjectiveEvaluation {
+            objective: total,
+            blocks,
+        })
     }
 
     pub fn natural_parameter_descriptors(

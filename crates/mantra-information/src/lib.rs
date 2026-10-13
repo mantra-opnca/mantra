@@ -10,7 +10,7 @@ pub use agq_closure::{
 pub mod block_evaluations;
 pub use block_evaluations::{
     BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
-    EvaluatedBlock,
+    EvaluatedBlock, ObjectiveEvaluation,
 };
 mod latent_elimination;
 pub use latent_elimination::BlockRegularization;

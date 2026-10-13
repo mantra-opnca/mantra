@@ -271,13 +271,29 @@ impl<'a> SurfaceField<'a> {
         }
     }
 
-    pub(crate) fn laplace_nll_at(&self, c: &[f64]) -> Result<f64> {
+    /// The objective at `c` and what its evaluation says of each block's mode search (issue
+    /// #283).
+    pub(crate) fn laplace_evaluation_at(
+        &self,
+        c: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         match self {
-            Self::Plain(f) => f.laplace_nll_at(c),
-            Self::Occasion(f) => f.laplace_nll_at(c),
-            Self::Group(f) => f.laplace_nll_at(c),
-            Self::GroupChain(f) => f.laplace_nll_at(c),
-            Self::GroupOccasion(f) => f.laplace_nll_at(c),
+            Self::Plain(f) => f.laplace_evaluation_at(c),
+            Self::Occasion(f) => f.laplace_evaluation_at(c),
+            Self::Group(f) => f.laplace_evaluation_at(c),
+            Self::GroupChain(f) => f.laplace_evaluation_at(c),
+            Self::GroupOccasion(f) => f.laplace_evaluation_at(c),
+        }
+    }
+
+    /// What one of the objective's Laplace blocks is.
+    pub(crate) fn block_kind(&self) -> mantra_information::BlockKind {
+        match self {
+            Self::Plain(f) => f.block_kind(),
+            Self::Occasion(f) => f.block_kind(),
+            Self::Group(f) => f.block_kind(),
+            Self::GroupChain(f) => f.block_kind(),
+            Self::GroupOccasion(f) => f.block_kind(),
         }
     }
 

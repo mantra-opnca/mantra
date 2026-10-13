@@ -792,6 +792,9 @@ pub(crate) fn finalize_result(
              simulated data); the metric is a preconditioner, so the fit itself is unaffected"
         ));
     }
+    if let Some(record) = crate::metric_blocks::take_monte_carlo_block_record() {
+        boundary_diagnostics.extend(record.messages);
+    }
     let metric = if monte_carlo_assemblies > 0 {
         format!(
             "block_diagonal: Monte Carlo score outer product ({MONTE_CARLO_METRIC_SAMPLES} \

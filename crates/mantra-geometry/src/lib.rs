@@ -15,8 +15,8 @@ use mantra_information::{
     information_decomposition, population_group_chain_laplace_nll_closure,
     population_group_laplace_nll_closure, population_group_occasion_laplace_nll_closure,
     population_laplace_nll_implicit_adjoint_gradient, population_occasion_laplace_nll_closure,
-    InformationDecomposition, InformationKind, InformationMatrix, OccasionClosureSettings,
-    RecordInformationContribution, SubjectInformationContribution,
+    InformationDecomposition, InformationKind, InformationMatrix, ObjectiveEvaluation,
+    OccasionClosureSettings, RecordInformationContribution, SubjectInformationContribution,
 };
 use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::ProbabilitySimplexPoint;
@@ -245,6 +245,10 @@ pub struct ProbeBranch {
     pub objective_change: Option<f64>,
     pub predictions: Vec<ProbePrediction>,
     pub error: Option<String>,
+    /// The blocks whose conditional-mode search stopped short in the evaluation behind
+    /// `population_objective` (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -353,6 +357,11 @@ pub struct GeometryReport {
     /// Profile-likelihood probes along the weak eigendirections (issue #47); empty unless requested.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profile_probes: Vec<profile_probes::WeakDirectionProfileProbe>,
+    /// What the population objective's evaluations, at the analysed point and at each probe and
+    /// geodesic endpoint, said of their blocks' mode searches (issue #283). Absent where every
+    /// search converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1129,25 +1138,30 @@ fn family_aware_population_objective(
     approximation: MarginalApproximation,
     logdet_step: f64,
     mode_cache: &mut GeometryModeCache,
-) -> Result<f64> {
+) -> Result<ObjectiveEvaluation> {
     let has_occasion = model.occasion_block.is_some();
     let has_group = !model.group_chain.is_empty();
     match (has_occasion, has_group) {
-        (true, false) => population_occasion_laplace_nll_closure(
-            model,
-            population,
-            policy,
-            &OccasionClosureSettings::default(),
-            None,
-        )?
-        .objective
-        .ok_or_else(|| {
-            MantraError::Numerical(
-                "population_occasion_laplace_nll_closure: at least one subject failed \
-                 evaluation, no population objective to report"
-                    .into(),
-            )
-        }),
+        (true, false) => {
+            let closure = population_occasion_laplace_nll_closure(
+                model,
+                population,
+                policy,
+                &OccasionClosureSettings::default(),
+                None,
+            )?;
+            let objective = closure.objective.ok_or_else(|| {
+                MantraError::Numerical(
+                    "population_occasion_laplace_nll_closure: at least one subject failed \
+                     evaluation, no population objective to report"
+                        .into(),
+                )
+            })?;
+            Ok(ObjectiveEvaluation {
+                objective,
+                blocks: closure.objective_block_evaluations(),
+            })
+        }
         (false, true) => {
             mantra_engine::group_membership::require_connected_group_tree(
                 model,
@@ -1170,7 +1184,10 @@ fn family_aware_population_objective(
                     Some(&*cache),
                 )?;
                 closure.record_modes(cache);
-                Ok(closure.objective)
+                Ok(ObjectiveEvaluation {
+                    objective: closure.objective,
+                    blocks: closure.objective_block_evaluations(),
+                })
             } else {
                 let cache = match mode_cache {
                     GeometryModeCache::GroupChain(cache) => cache,
@@ -1187,7 +1204,10 @@ fn family_aware_population_objective(
                     Some(&*cache),
                 )?;
                 closure.record_modes(cache);
-                Ok(closure.objective)
+                Ok(ObjectiveEvaluation {
+                    objective: closure.objective,
+                    blocks: closure.objective_block_evaluations(),
+                })
             }
         }
         (true, true) => {
@@ -1205,20 +1225,30 @@ fn family_aware_population_objective(
                 Some(&*cache),
             )?;
             closure.record_modes(cache);
-            Ok(closure.objective)
+            Ok(ObjectiveEvaluation {
+                objective: closure.objective,
+                blocks: closure.objective_block_evaluations(),
+            })
         }
         // The plain subject-level plan scores the declared marginal approximation (issue #252): the
         // same objective the information operator of this request differentiates. The occasion and
         // group families have their own joint Laplace objectives and never reach an adaptive kind.
-        (false, false) => evaluate_population_with_approximation(
-            model,
-            population,
-            policy,
-            approximation,
-            None,
-            None,
-        )?
-        .objective_value(),
+        (false, false) => {
+            let evaluation = evaluate_population_with_approximation(
+                model,
+                population,
+                policy,
+                approximation,
+                None,
+                None,
+            )?;
+            Ok(ObjectiveEvaluation {
+                objective: evaluation.objective_value()?,
+                blocks: mantra_information::block_evaluations::of_population_evaluation(
+                    &evaluation,
+                ),
+            })
+        }
     }
 }
 
@@ -1283,7 +1313,7 @@ fn branch_at_coordinates(
     labels: &[String],
     mode_cache: &mut GeometryModeCache,
 ) -> ProbeBranch {
-    let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<ClassedPrediction>)> {
+    let evaluated = (|| -> Result<(ExecutableModelPlan, ObjectiveEvaluation, Vec<ClassedPrediction>)> {
         let updated = model_at_chart_coordinates(chart, model, coordinates)?;
         let objective = family_aware_population_objective(
             &updated,
@@ -1313,13 +1343,14 @@ fn branch_at_coordinates(
         Ok((updated, objective, predictions))
     })();
     match evaluated {
-        Ok((updated, objective, predictions)) => ProbeBranch {
+        Ok((updated, evaluation, predictions)) => ProbeBranch {
             sign,
             status: Status::Ok,
             chart_delta,
             parameter_values: chart_parameter_values(chart, &updated, labels),
-            population_objective: Some(objective),
-            objective_change: Some(objective - baseline_objective),
+            population_objective: Some(evaluation.objective),
+            objective_change: Some(evaluation.objective - baseline_objective),
+            unconverged_blocks: evaluation.unconverged_blocks(),
             predictions: predictions
                 .iter()
                 .zip(baseline_predictions)
@@ -1351,6 +1382,7 @@ fn branch_at_coordinates(
             objective_change: None,
             predictions: Vec::new(),
             error: Some(error.to_string()),
+            unconverged_blocks: Vec::new(),
         },
     }
 }
@@ -1603,7 +1635,7 @@ pub fn analyze_geometry(
     // comment for why a chart perturbation never invalidates the variant chosen here).
     let mut mode_cache = GeometryModeCache::for_model(&model);
     let approximation = objective_approximation(request.information_kind);
-    let baseline_objective = family_aware_population_objective(
+    let baseline = family_aware_population_objective(
         &model,
         population,
         policy,
@@ -1611,6 +1643,7 @@ pub fn analyze_geometry(
         request.finite_difference_step,
         &mut mode_cache,
     )?;
+    let baseline_objective = baseline.objective;
     let mut weak_direction_probes = Vec::new();
     for index in &weak_indices {
         let eigenvalue = eigensystem.values[*index];
@@ -1937,6 +1970,18 @@ pub fn analyze_geometry(
             context: Default::default(),
         });
     }
+    let block_evaluations = geometry_block_evaluations(
+        &baseline,
+        block_kind(&model),
+        &weak_direction_probes,
+        geodesic_probes.as_ref(),
+    );
+    if let Some(record) = &block_evaluations {
+        diagnostics.extend(mantra_information::block_evaluations::diagnostics(record));
+        if status == Status::Ok {
+            status = Status::Warning;
+        }
+    }
     Ok(GeometryReport {
         schema_version: GEOMETRY_REPORT_SCHEMA.into(),
         status,
@@ -1985,7 +2030,55 @@ pub fn analyze_geometry(
         curvature: curvature_report,
         geodesic_probes,
         profile_probes: Vec::new(),
+        block_evaluations,
     })
+}
+
+/// What one of `model`'s Laplace blocks is, as its population objective evaluates it.
+fn block_kind(model: &ExecutableModelPlan) -> mantra_information::BlockKind {
+    use mantra_information::BlockKind;
+    match (model.occasion_block.is_some(), model.group_chain.is_empty()) {
+        (true, true) => BlockKind::SubjectWithOccasions,
+        (false, true) => BlockKind::Subject,
+        (true, false) => BlockKind::GroupWithOccasions,
+        (false, false) if model.group_chain.len() == 1 && model.group_chain[0].parent.is_none() => {
+            BlockKind::Group
+        }
+        (false, false) => BlockKind::GroupChainUnit,
+    }
+}
+
+/// The record of the population objective's evaluations behind the report (issue #283): the
+/// analysed point's, the reported point, and every probe and geodesic endpoint that has a value.
+fn geometry_block_evaluations(
+    baseline: &ObjectiveEvaluation,
+    kind: mantra_information::BlockKind,
+    weak_direction_probes: &[WeakDirectionProbe],
+    geodesic_probes: Option<&curvature::GeodesicProbesReport>,
+) -> Option<mantra_information::BlockEvaluationReport> {
+    let mut evaluations = mantra_information::BlockEvaluations::default();
+    evaluations.record(baseline.blocks.iter().cloned());
+    let total = baseline.blocks.len();
+    let branches = weak_direction_probes
+        .iter()
+        .flat_map(|probe| &probe.branches)
+        .chain(
+            geodesic_probes
+                .into_iter()
+                .flat_map(|report| &report.probes)
+                .flat_map(|probe| &probe.branches)
+                .filter_map(|branch| branch.endpoint_evaluation.as_ref()),
+        );
+    for branch in branches.filter(|branch| branch.population_objective.is_some()) {
+        evaluations.record_unconverged(total, &branch.unconverged_blocks);
+    }
+    mantra_information::block_evaluations::report(
+        &evaluations,
+        kind,
+        total,
+        &baseline.blocks,
+        mantra_information::BlockReader::Geometry,
+    )
 }
 
 #[cfg(test)]
@@ -2347,7 +2440,8 @@ mod tests {
             1e-4,
             &mut cache,
         )
-        .unwrap();
+        .unwrap()
+        .objective;
         let GeometryModeCache::Group(group_cache) = &cache else {
             unreachable!()
         };
@@ -2364,7 +2458,8 @@ mod tests {
             1e-4,
             &mut cache,
         )
-        .unwrap();
+        .unwrap()
+        .objective;
         assert!(
             (cold_objective - warm_objective).abs() < 1e-9,
             "cold={cold_objective} warm={warm_objective}"
@@ -3172,6 +3267,7 @@ mod tests {
                 cache,
             )
             .unwrap()
+            .objective
         };
         let before = objective_at(&model, &mut cache);
         let mut moved = baseline.clone();

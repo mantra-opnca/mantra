@@ -17,6 +17,10 @@ use crate::uncertainty::{
     MetricRegularizationPolicy, ScaleSummary, UncertaintyDraw, UncertaintyDrawRequest,
 };
 use mantra_data::SegmentedPopulation;
+use mantra_information::block_evaluations::{
+    BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
+    ObjectiveEvaluation,
+};
 use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
 use mantra_model::{ExecutableModelPlan, ModelPackage, ScientificModel};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
@@ -61,7 +65,10 @@ pub(crate) trait MetricFieldAdapter {
     fn coordinates(&self) -> Result<Vec<f64>>;
     fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor>;
     fn connection(&self, metric_derivative_step: f64) -> Result<LeviCivitaConnection>;
-    fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64>;
+    /// The objective at `coordinates` and what its evaluation says of each Laplace block.
+    fn laplace_evaluation_at(&self, coordinates: &[f64]) -> Result<ObjectiveEvaluation>;
+    /// What one of the field's Laplace blocks is.
+    fn block_kind(&self) -> BlockKind;
     fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint>;
     fn natural_parameter_descriptors(&self) -> Result<Vec<Self::Descriptor>>;
 }
@@ -86,8 +93,14 @@ macro_rules! impl_metric_field_adapter {
             ) -> mantra_types::Result<mantra_manifolds::LeviCivitaConnection> {
                 <$field>::connection(self, metric_derivative_step)
             }
-            fn laplace_nll_at(&self, coordinates: &[f64]) -> mantra_types::Result<f64> {
-                <$field>::laplace_nll_at(self, coordinates)
+            fn laplace_evaluation_at(
+                &self,
+                coordinates: &[f64],
+            ) -> mantra_types::Result<mantra_information::ObjectiveEvaluation> {
+                <$field>::laplace_evaluation_at(self, coordinates)
+            }
+            fn block_kind(&self) -> mantra_information::BlockKind {
+                <$field>::block_kind(self)
             }
             fn parameter_point_at(
                 &self,
@@ -110,6 +123,8 @@ pub(crate) fn escalate_ridge<F: MetricFieldAdapter>(
     regularization: &MetricRegularizationPolicy,
     mut build: impl FnMut(f64) -> Result<F>,
 ) -> Result<(F, MetricTensor, f64)> {
+    // The Monte Carlo metric's record starts with this report (issue #283).
+    crate::metric_blocks::take_monte_carlo_block_record();
     let mut ridge = regularization.initial_relative_ridge;
     let mut last_error = None;
     for _ in 0..regularization.maximum_attempts {
@@ -155,6 +170,13 @@ pub(crate) struct DrawPhase {
     pub(crate) successful_points: Vec<ParameterPoint>,
     d_ofv_values: Vec<f64>,
     below_fitted_objective: usize,
+    /// Of the dOFV values, the ones read at a mode search that stopped short, at the draw or at
+    /// the fitted point it is compared with (issue #283).
+    unconverged_draws: usize,
+    /// What every objective evaluation said of its blocks, the fitted point's included.
+    blocks: BlockEvaluations,
+    /// What the fitted point's evaluation said of them; empty where dOFV is not assessed.
+    fitted_blocks: Vec<BlockEvaluation>,
 }
 
 /// Draws from the tangent Gaussian of `metric` at `coordinates` (affine or connection-corrected),
@@ -167,9 +189,16 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
     draw_request: Option<&UncertaintyDrawRequest>,
     assess_d_ofv: bool,
 ) -> Result<DrawPhase> {
-    let base_objective = assess_d_ofv
-        .then(|| field.laplace_nll_at(coordinates))
+    let base = assess_d_ofv
+        .then(|| field.laplace_evaluation_at(coordinates))
         .transpose()?;
+    let base_objective = base.as_ref().map(|base| base.objective);
+    // A dOFV is read at a stopped-short search where either of its two objectives is.
+    let base_unconverged = base.as_ref().is_some_and(|base| !base.is_quiet());
+    let mut blocks = BlockEvaluations::default();
+    let fitted_blocks = base.map_or_else(Vec::new, |base| base.blocks);
+    blocks.record(fitted_blocks.iter().cloned());
+    let mut unconverged_draws = 0;
     let connection = match draw_request.map(|draws| draws.construction) {
         Some(DrawConstruction::ConnectionAware) => {
             Some(field.connection(draw_request.unwrap().metric_derivative_step)?)
@@ -197,19 +226,28 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
         }
         .and_then(|draw_coordinates| {
             let point = field.parameter_point_at(&draw_coordinates)?;
-            let objective = assess_d_ofv
-                .then(|| field.laplace_nll_at(&draw_coordinates))
+            let evaluation = assess_d_ofv
+                .then(|| field.laplace_evaluation_at(&draw_coordinates))
                 .transpose()?;
-            Ok((point, objective))
+            Ok((point, evaluation))
         });
         match outcome {
-            Ok((point, objective)) => {
+            Ok((point, evaluation)) => {
+                let objective = evaluation.as_ref().map(|evaluation| evaluation.objective);
+                let unconverged_blocks = evaluation
+                    .as_ref()
+                    .map_or_else(Vec::new, ObjectiveEvaluation::unconverged_blocks);
                 let delta = objective
                     .zip(base_objective)
                     .map(|(value, base)| value - base);
                 if let Some(delta) = delta {
                     below_fitted_objective += usize::from(delta < -1e-8);
+                    unconverged_draws +=
+                        usize::from(base_unconverged || !unconverged_blocks.is_empty());
                     d_ofv_values.push(2.0 * delta);
+                }
+                if let Some(evaluation) = evaluation {
+                    blocks.record(evaluation.blocks);
                 }
                 draws.push(UncertaintyDraw {
                     draw: index,
@@ -221,6 +259,7 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
                     delta_objective: delta,
                     d_ofv: delta.map(|value| 2.0 * value),
                     error: None,
+                    unconverged_blocks,
                 });
                 successful_points.push(point);
             }
@@ -234,6 +273,7 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
                 delta_objective: None,
                 d_ofv: None,
                 error: Some(error.to_string()),
+                unconverged_blocks: Vec::new(),
             }),
         }
     }
@@ -242,6 +282,9 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
         successful_points,
         d_ofv_values,
         below_fitted_objective,
+        unconverged_draws,
+        blocks,
+        fitted_blocks,
     })
 }
 
@@ -281,8 +324,21 @@ impl DrawPhase {
                 dimension,
                 policy,
                 self.below_fitted_objective,
+                self.unconverged_draws,
             )
         })
+    }
+
+    /// What the objective evaluations said of their blocks, with the fitted point as the point
+    /// reported: nothing where every search converged (issue #283).
+    pub(crate) fn block_evaluations(&self, kind: BlockKind) -> Option<BlockEvaluationReport> {
+        mantra_information::block_evaluations::report(
+            &self.blocks,
+            kind,
+            self.fitted_blocks.len(),
+            &self.fitted_blocks,
+            BlockReader::UncertaintyDraws,
+        )
     }
 }
 
@@ -308,24 +364,36 @@ pub(crate) fn qualified(
 ) -> bool {
     fit_qualified
         && draws.is_none_or(|draws| draws.failure_fraction_adequate)
-        && d_ofv.is_none_or(|d_ofv| d_ofv.cdf_adequate && d_ofv.below_fitted_objective == 0)
+        && d_ofv.is_none_or(|d_ofv| {
+            d_ofv.cdf_adequate && d_ofv.below_fitted_objective == 0 && d_ofv.unconverged_draws == 0
+        })
 }
 
-/// The warning a report that is not qualified carries.
+/// The warning a report that is not qualified carries, then the record of its blocks' searches
+/// and of the Monte Carlo metric's replicates (issue #283), which are there whether or not the
+/// report is qualified.
 pub(crate) fn unqualified_diagnostics(
     qualified: bool,
     code: &str,
     message: &str,
+    block_evaluations: Option<&BlockEvaluationReport>,
 ) -> Vec<Diagnostic> {
-    if qualified {
-        return Vec::new();
+    let mut diagnostics = Vec::new();
+    if !qualified {
+        diagnostics.push(Diagnostic {
+            code: code.into(),
+            status: Status::Warning,
+            message: message.into(),
+            context: BTreeMap::new(),
+        });
     }
-    vec![Diagnostic {
-        code: code.into(),
-        status: Status::Warning,
-        message: message.into(),
-        context: BTreeMap::new(),
-    }]
+    if let Some(record) = block_evaluations {
+        diagnostics.extend(mantra_information::block_evaluations::diagnostics(record));
+    }
+    if let Some(record) = crate::metric_blocks::take_monte_carlo_block_record() {
+        diagnostics.extend(mantra_information::block_evaluations::diagnostics(&record));
+    }
+    diagnostics
 }
 
 pub(crate) fn draw_approximation(draw_request: Option<&UncertaintyDrawRequest>) -> Option<String> {
@@ -414,6 +482,7 @@ pub(crate) struct UncertaintyRun<D> {
     pub(crate) counts: DrawCounts,
     pub(crate) draw_qualification: Option<DrawQualification>,
     pub(crate) d_ofv: Option<DofvQualification>,
+    pub(crate) block_evaluations: Option<BlockEvaluationReport>,
 }
 
 pub(crate) fn run_uncertainty<F: MetricFieldAdapter>(
@@ -442,6 +511,7 @@ pub(crate) fn run_uncertainty<F: MetricFieldAdapter>(
     let counts = draws.counts(draw_request);
     let draw_qualification = draw_qualification(&counts, draw_request);
     let d_ofv = draws.d_ofv_qualification(d_ofv_policy, coordinates.len());
+    let block_evaluations = draws.block_evaluations(field.block_kind());
     Ok(UncertaintyRun {
         fitted_point,
         parameters,
@@ -452,6 +522,7 @@ pub(crate) fn run_uncertainty<F: MetricFieldAdapter>(
         counts,
         draw_qualification,
         d_ofv,
+        block_evaluations,
     })
 }
 

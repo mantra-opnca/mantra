@@ -97,6 +97,7 @@ fn run(
         gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective,
+        blocks: None,
         natural: &natural,
         gradient: None,
         metric: None,

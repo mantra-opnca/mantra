@@ -26,6 +26,13 @@
           },
           "type": "array"
         },
+        "unconverged_blocks": {
+          "description": "The blocks whose conditional-mode search stopped short in the evaluation behind `value`\n(issue #283). Absent where every search converged.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "value": {
           "description": "The evaluand's value at the anchor, or the failure that prevented it.",
           "format": "double",
@@ -156,6 +163,103 @@
       ],
       "type": "object"
     },
+    "BlockEvaluationReport": {
+      "additionalProperties": false,
+      "description": "What a reader's evaluations said of their blocks (issues #276, #283). Present only when a\nblock was damped or its search stopped short in an evaluation the reader used; absent means\nnone was, in any of them.",
+      "properties": {
+        "block_evaluations": {
+          "description": "Blocks evaluated, summed over every population evaluation whose value the reader used.\nFor a fit: the start, every trial that evaluated (adopted or refused), and each closure\nthe fitter takes apart from its objective.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "block_kind": {
+          "$ref": "#/$defs/BlockKind"
+        },
+        "blocks": {
+          "description": "Every block either happened to, by name.",
+          "items": {
+            "$ref": "#/$defs/EvaluatedBlock"
+          },
+          "type": "array"
+        },
+        "damped_block_evaluations": {
+          "description": "Of those, the ones in which a closure eliminated the block's latent vector through a\nshifted factor, so that its conditional gradient and Hessian are the shifted block's. (A\nblock's Laplace term is never read from one: such an evaluation has no value.)",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_damping": {
+          "description": "The largest shift, in the basis where the block's priors are the identity.",
+          "format": "double",
+          "type": "number"
+        },
+        "messages": {
+          "description": "The sentences this record adds to the reader's diagnostics.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "total_blocks": {
+          "description": "Blocks the reader's population has.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconverged_block_evaluations": {
+          "description": "Of `block_evaluations`, the ones in which a mode search behind the block's terms (its\nown, or a re-solve behind its log-determinant gradient) stopped before it converged, at\na point where the block's Hessian has a factor. A search capped by a fit's own declared\ntreatment is not counted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block_kind",
+        "total_blocks",
+        "block_evaluations",
+        "damped_block_evaluations",
+        "unconverged_block_evaluations",
+        "blocks",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "BlockKind": {
+      "description": "What one Laplace block of an evaluation is.",
+      "oneOf": [
+        {
+          "const": "subject",
+          "description": "One subject's random effects.",
+          "type": "string"
+        },
+        {
+          "const": "subject_mixture_class",
+          "description": "One mixture class's term of one subject's marginal, under a `population_mixture`: each\nclass has its own mode, its own Hessian and, where it overrides it, its own `Omega`.",
+          "type": "string"
+        },
+        {
+          "const": "subject_with_occasions",
+          "description": "One subject's `[eta; kappa; period]` latent vector.",
+          "type": "string"
+        },
+        {
+          "const": "group",
+          "description": "One group's `[kappa_g; eta..]`.",
+          "type": "string"
+        },
+        {
+          "const": "group_with_occasions",
+          "description": "One group's `[kappa_g; latent..]` over occasion-aware members.",
+          "type": "string"
+        },
+        {
+          "const": "group_chain_unit",
+          "description": "One top-level unit of a group chain, `[hub; eta..]`.",
+          "type": "string"
+        }
+      ]
+    },
     "BootstrapRecord": {
       "additionalProperties": false,
       "properties": {
@@ -227,6 +331,12 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "unconverged_points": {
+          "description": "Points whose value was read at a conditional-mode search that stopped short (issue #283):\ncounted in `successful` for the value they have, flagged, never dropped. Absent when zero.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -281,6 +391,44 @@
         "id",
         "kind",
         "description"
+      ],
+      "type": "object"
+    },
+    "EvaluatedBlock": {
+      "additionalProperties": false,
+      "description": "One block of a [`BlockEvaluationReport`].",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "damped_at_the_reported_point": {
+          "description": "Whether the block is still damped at the point the reader reports.",
+          "type": "boolean"
+        },
+        "damped_evaluations": {
+          "description": "Evaluations in which a closure eliminated the block's latent vector through a shifted\nfactor.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_damping": {
+          "description": "The largest shift, in the basis where the block's priors are the identity: a multiple of\nthe prior's own curvature.",
+          "format": "double",
+          "type": "number"
+        },
+        "unconverged_at_the_reported_point": {
+          "description": "Whether the block's mode search is still unconverged at the point the reader reports.",
+          "type": "boolean"
+        },
+        "unconverged_evaluations": {
+          "description": "Evaluations in which a mode search behind the block's terms stopped short.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block"
       ],
       "type": "object"
     },
@@ -1034,6 +1182,17 @@
         "$ref": "#/$defs/ResolvedAxis"
       },
       "type": "array"
+    },
+    "block_evaluations": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BlockEvaluationReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the Laplace evaluations behind the anchor and the points said of their blocks' mode\nsearches (issue #283). Absent where every search converged."
     },
     "coordinate_labels": {
       "description": "The model's complete chart-coordinate labels, so `coordinate` names are checkable.",

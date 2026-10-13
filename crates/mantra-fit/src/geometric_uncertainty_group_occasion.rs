@@ -424,6 +424,7 @@ impl<'a> GroupOccasionMetricField<'a> {
             crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
+        crate::metric_blocks::record_monte_carlo_blocks(&information);
         let p = candidate.fixed_parameter_ids.len();
         let r = candidate.residual_parameter_ids().len();
         let dimension = information.values.len();
@@ -466,6 +467,15 @@ impl<'a> GroupOccasionMetricField<'a> {
     /// group+occasion population objective evaluator yet, so this calls the full
     /// `population_group_occasion_laplace_nll_closure` and discards the gradient/Hessian.
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        Ok(self.laplace_evaluation_at(coordinates)?.objective)
+    }
+
+    /// The objective at `coordinates` and what it says of each group's block: its mode search
+    /// alone, which is all of the closure that enters the value (issue #283).
+    pub fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         let candidate = self.apply_coordinates(coordinates)?;
         let closure = mantra_information::population_group_occasion_laplace_nll_closure(
             &candidate,
@@ -474,7 +484,15 @@ impl<'a> GroupOccasionMetricField<'a> {
             self.logdet_step,
             None,
         )?;
-        Ok(closure.objective)
+        Ok(mantra_information::ObjectiveEvaluation {
+            objective: closure.objective,
+            blocks: closure.objective_block_evaluations(),
+        })
+    }
+
+    /// What one of this field's Laplace blocks is.
+    pub fn block_kind(&self) -> mantra_information::BlockKind {
+        mantra_information::BlockKind::GroupWithOccasions
     }
 
     pub fn natural_parameter_descriptors(

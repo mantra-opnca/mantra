@@ -314,6 +314,11 @@ pub struct UncertaintyDraw {
     pub delta_objective: Option<f64>,
     pub d_ofv: Option<f64>,
     pub error: Option<String>,
+    /// The blocks whose conditional-mode search stopped short where this draw's objective was
+    /// evaluated (issue #283): its value is in `objective` and the dOFV summary, read away from
+    /// those blocks' modes. Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -335,6 +340,11 @@ pub struct DofvQualification {
     pub one_sided_dkw_allowance: Option<f64>,
     pub cdf_adequate: bool,
     pub below_fitted_objective: usize,
+    /// Of `evaluated_draws`, the ones whose dOFV was read at a conditional-mode search that
+    /// stopped short, at the draw or at the fitted point (issue #283). They stay in the summary
+    /// and the report is not qualified while there is one. Absent when zero.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub unconverged_draws: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -412,6 +422,10 @@ pub struct ParameterUncertaintyReport {
     pub draw_coordinate_matrix_summary: Option<MatrixSummary>,
     pub draw_natural_matrix_summary: Option<MatrixSummary>,
     pub qualification: UncertaintyQualification,
+    /// What the objective evaluations behind the draws said of their Laplace blocks (issue
+    /// #283). Absent where every mode search converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
 }
 
 pub(crate) fn validate_fit_structure(
@@ -839,6 +853,7 @@ pub(crate) fn d_ofv_qualification(
     dimension: usize,
     policy: &DofvQualificationPolicy,
     below_fitted_objective: usize,
+    unconverged_draws: usize,
 ) -> DofvQualification {
     let (maximum_excess, allowance, cdf_adequate) = if values.is_empty() {
         (None, None, false)
@@ -865,6 +880,7 @@ pub(crate) fn d_ofv_qualification(
         one_sided_dkw_allowance: allowance,
         cdf_adequate,
         below_fitted_objective,
+        unconverged_draws,
     }
 }
 
@@ -1133,10 +1149,12 @@ pub fn estimate_parameter_uncertainty(
         && fit_qualification.no_subject_failures
         && fit_qualification.no_boundary_diagnostics;
     let qualified = qualified(fit_qualified, draw_qualification.as_ref(), d_ofv.as_ref());
+    let block_evaluations = draw_phase.block_evaluations(field.block_kind());
     let diagnostics = unqualified_diagnostics(
         qualified,
         "parameter_uncertainty_unqualified",
         "parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+        block_evaluations.as_ref(),
     );
     let metric_provenance = field.provenance()?;
     let matrices = matrix_summaries(
@@ -1189,6 +1207,7 @@ pub fn estimate_parameter_uncertainty(
             draws: draw_qualification,
             d_ofv,
         },
+        block_evaluations,
     })
 }
 

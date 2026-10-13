@@ -140,6 +140,10 @@ pub struct ExplorationReport {
     pub denominators: Denominators,
     pub summaries: Vec<SummaryResult>,
     pub point_table: PointTableRecord,
+    /// What the Laplace evaluations behind the anchor and the points said of their blocks' mode
+    /// searches (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -151,6 +155,10 @@ pub struct AnchorRecord {
     /// The evaluand's value at the anchor, or the failure that prevented it.
     pub value: Option<f64>,
     pub failure: Option<String>,
+    /// The blocks whose conditional-mode search stopped short in the evaluation behind `value`
+    /// (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -192,6 +200,10 @@ pub struct Denominators {
     /// `successful`, flagged, never dropped.
     #[serde(default)]
     pub multi_start_disagreement: usize,
+    /// Points whose value was read at a conditional-mode search that stopped short (issue #283):
+    /// counted in `successful` for the value they have, flagged, never dropped. Absent when zero.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub unconverged_points: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -256,6 +268,11 @@ pub struct PointRecord {
     /// `fisher_radial` design only: which ray and radius this point sits on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radial: Option<RadialTag>,
+    /// The blocks whose conditional-mode search stopped short in the evaluation behind `value`
+    /// (issue #283): the value is read away from those blocks' modes. Absent where every search
+    /// converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 /// One start of a multi-start profile. `label` is `primary` or the request's start label.

@@ -148,6 +148,30 @@ impl BlockEvaluation {
     }
 }
 
+/// A population objective and what its evaluation says of each block: what a reader of the
+/// objective alone takes from an evaluation (issue #283).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectiveEvaluation {
+    pub objective: f64,
+    pub blocks: Vec<BlockEvaluation>,
+}
+
+impl ObjectiveEvaluation {
+    /// The blocks whose mode search stopped short, by name, in evaluation order.
+    pub fn unconverged_blocks(&self) -> Vec<String> {
+        self.blocks
+            .iter()
+            .filter(|block| block.unconverged)
+            .map(|block| block.block.clone())
+            .collect()
+    }
+
+    /// Every block's search converged.
+    pub fn is_quiet(&self) -> bool {
+        self.blocks.iter().all(BlockEvaluation::is_quiet)
+    }
+}
+
 /// The subjects of a single-level evaluation, read for its objective.
 pub fn of_population_evaluation(
     evaluation: &mantra_engine::PopulationEvaluation,
@@ -222,6 +246,37 @@ closure_blocks!(crate::GroupChainPopulationClosure, unit_closures, |block| {
     &block.root_label
 });
 
+impl crate::population_conditional_nll_closure::PopulationLaplaceAdjointGradient {
+    /// What this evaluation says of each subject: its mode search, and the shift its joint
+    /// Hessian block needed.
+    pub fn block_evaluations(&self) -> Vec<BlockEvaluation> {
+        self.subjects
+            .iter()
+            .map(|subject| BlockEvaluation {
+                block: subject.subject.0.clone(),
+                damping: subject.eta_hessian_damping,
+                unconverged: !subject.converged,
+            })
+            .collect()
+    }
+}
+
+impl crate::mixture_information::PopulationMixtureClosure {
+    /// What this evaluation says of each subject: whether any class's mode search stopped short,
+    /// and the shift its Hessian needed.
+    pub fn block_evaluations(&self) -> Vec<BlockEvaluation> {
+        self.hessian
+            .subjects
+            .iter()
+            .map(|subject| BlockEvaluation {
+                block: subject.subject.0.clone(),
+                damping: subject.damping,
+                unconverged: self.unconverged_subjects.contains(&subject.subject),
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Tally {
     damped_evaluations: usize,
@@ -250,6 +305,30 @@ impl BlockEvaluations {
                 }
                 tally.unconverged_evaluations += usize::from(block.unconverged);
             }
+        }
+    }
+
+    /// One evaluation known only by how many blocks it had and which of them stopped short: what
+    /// a reader that keeps the names alone, such as an exploration's point table, can record.
+    pub fn record_unconverged(&mut self, blocks: usize, unconverged: &[String]) {
+        self.block_evaluations += blocks;
+        for block in unconverged {
+            self.blocks
+                .entry(block.clone())
+                .or_default()
+                .unconverged_evaluations += 1;
+        }
+    }
+
+    /// A reader's record, as though its evaluations had been recorded here: what a caller that
+    /// reads several records (a fit's Monte Carlo metric, assembled at many iterates) sums.
+    pub fn merge_report(&mut self, record: &BlockEvaluationReport) {
+        self.block_evaluations += record.block_evaluations;
+        for block in &record.blocks {
+            let tally = self.blocks.entry(block.block.clone()).or_default();
+            tally.damped_evaluations += block.damped_evaluations;
+            tally.largest_damping = tally.largest_damping.max(block.largest_damping);
+            tally.unconverged_evaluations += block.unconverged_evaluations;
         }
     }
 
@@ -334,7 +413,7 @@ pub enum BlockReader {
     UncertaintyDraws,
     /// Sampling importance resampling: the fitted point and each candidate.
     SirCandidates,
-    /// A surface exploration: the anchor and every evaluation behind its points.
+    /// A surface exploration: the evaluation behind the anchor and behind each point.
     Exploration,
     /// A geometry analysis: the analysed point, its probes and its curvature evaluations.
     Geometry,
@@ -354,7 +433,9 @@ impl BlockReader {
             Self::SirCandidates => {
                 "an evaluation of the objective at the fitted point or a SIR candidate"
             }
-            Self::Exploration => "an evaluation of the objective while exploring the surface",
+            Self::Exploration => {
+                "the evaluation of the objective behind the anchor or a point of this exploration"
+            }
             Self::Geometry => "an evaluation of the objective in this geometry analysis",
             Self::MonteCarloInformation => {
                 "an evaluation of a simulated replicate's score for the Monte Carlo information"
@@ -376,10 +457,7 @@ impl BlockReader {
                 "objective values, dOFV and importance weights computed from those evaluations \
                  may be inexact"
             }
-            Self::Exploration => {
-                "objective values computed from those evaluations, and the points read from \
-                 them, may be inexact"
-            }
+            Self::Exploration => "the values of those points may be inexact",
             Self::Geometry => {
                 "objective values computed from those evaluations, and the probe and curvature \
                  results read from them, may be inexact"
@@ -781,7 +859,8 @@ mod tests {
             ),
             (
                 BlockReader::Exploration,
-                "during an evaluation of the objective while exploring the surface:",
+                "during the evaluation of the objective behind the anchor or a point of this \
+                 exploration:",
                 Some("at the anchor"),
             ),
             (
@@ -913,6 +992,35 @@ mod tests {
         ]);
         first.merge(&rest);
         assert_eq!(first, whole);
+    }
+
+    /// An evaluation recorded by its block count and the names that stopped short counts as the
+    /// whole evaluation would; a record merged back in counts as its evaluations would.
+    #[test]
+    fn a_record_of_names_and_a_merged_report_count_as_their_evaluations() {
+        let mut whole = BlockEvaluations::default();
+        whole.record([evaluation("a", 0.0, true), evaluation("b", 0.0, false)]);
+        whole.record([evaluation("a", 0.0, false), evaluation("b", 0.0, false)]);
+        let mut named = BlockEvaluations::default();
+        named.record_unconverged(2, &["a".to_string()]);
+        named.record_unconverged(2, &[]);
+        assert_eq!(named, whole);
+
+        let (evaluations, reported) = three_evaluations();
+        let record = report(
+            &evaluations,
+            BlockKind::Group,
+            3,
+            &reported,
+            BlockReader::MonteCarloInformation,
+        )
+        .unwrap();
+        let mut merged = BlockEvaluations::default();
+        merged.merge_report(&record);
+        merged.merge_report(&record);
+        let mut twice = evaluations.clone();
+        twice.merge(&evaluations);
+        assert_eq!(merged, twice);
     }
 
     /// The diagnostics carry the sentences in order, each with the blocks it names.

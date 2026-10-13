@@ -253,6 +253,13 @@
     "status": {
       "$ref": "#/$defs/PointStatus"
     },
+    "unconverged_blocks": {
+      "description": "The blocks whose conditional-mode search stopped short in the evaluation behind `value`\n(issue #283): the value is read away from those blocks' modes. Absent where every search\nconverged.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
     "value": {
       "format": "double",
       "type": [

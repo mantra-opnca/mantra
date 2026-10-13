@@ -128,6 +128,42 @@ thread_local! {
     /// Subject evaluations that failed on simulated data across the Monte Carlo metric assemblies of
     /// the current fit (counted, left out of the averages, and reported).
     pub(crate) static MONTE_CARLO_METRIC_FAILED_DRAWS: RefCell<usize> = const { RefCell::new(0) };
+    /// What the Monte Carlo informations read on this thread since the last
+    /// [`take_monte_carlo_block_record`] said of their replicates' Laplace blocks (issue #283),
+    /// with the block kind and count of the first.
+    static MONTE_CARLO_BLOCKS: RefCell<(
+        mantra_information::BlockEvaluations,
+        Option<(mantra_information::BlockKind, usize)>,
+    )> = RefCell::new(Default::default());
+}
+
+/// Adds a Monte Carlo information's record of its replicates' blocks to this thread's (issue #283).
+pub(crate) fn record_monte_carlo_blocks(
+    information: &mantra_information::monte_carlo::MonteCarloScoreInformation,
+) {
+    if let Some(record) = &information.block_evaluations {
+        MONTE_CARLO_BLOCKS.with(|c| {
+            let mut blocks = c.borrow_mut();
+            blocks.0.merge_report(record);
+            blocks
+                .1
+                .get_or_insert((record.block_kind, record.total_blocks));
+        });
+    }
+}
+
+/// The record of every Monte Carlo information read on this thread since the last call, worded
+/// as the information's own; the thread's record starts again empty.
+pub(crate) fn take_monte_carlo_block_record() -> Option<mantra_information::BlockEvaluationReport> {
+    let (evaluations, shape) = MONTE_CARLO_BLOCKS.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    let (kind, total_blocks) = shape?;
+    mantra_information::block_evaluations::report(
+        &evaluations,
+        kind,
+        total_blocks,
+        &[],
+        mantra_information::BlockReader::MonteCarloInformation,
+    )
 }
 
 /// `(assemblies, failed subject draws)` of the Monte Carlo metric during the current fit.
@@ -194,6 +230,7 @@ pub(crate) fn monte_carlo_metric(
     let blocks = mantra_information::monte_carlo_metric_blocks(model, &information);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() += 1);
     MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() += information.failed_subject_draws);
+    record_monte_carlo_blocks(&information);
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = Some((key, blocks.clone())));
     Ok(blocks)
 }
@@ -212,6 +249,7 @@ pub(crate) fn clear_closure_cache() {
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
     MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
+    take_monte_carlo_block_record();
     crate::chart::reset_pivot_floor_refusals();
 }
 
@@ -866,4 +904,61 @@ mixture.weights must be MixtureWeights::Fit"
         }
     }
     Ok(values)
+}
+
+#[cfg(test)]
+mod monte_carlo_block_tests {
+    use super::*;
+    use mantra_information::monte_carlo::MonteCarloScoreInformation;
+    use mantra_information::{BlockEvaluation, BlockEvaluations, BlockKind, BlockReader};
+
+    fn information(unconverged: &[&str]) -> MonteCarloScoreInformation {
+        let mut evaluations = BlockEvaluations::default();
+        evaluations.record(["s1", "s2"].map(|subject| BlockEvaluation {
+            block: subject.into(),
+            damping: 0.0,
+            unconverged: unconverged.contains(&subject),
+        }));
+        MonteCarloScoreInformation {
+            parameters: Vec::new(),
+            values: Vec::new(),
+            samples: 1,
+            seed: 0,
+            subject_draws: 2,
+            failed_subject_draws: 0,
+            block_evaluations: mantra_information::block_evaluations::report(
+                &evaluations,
+                BlockKind::Subject,
+                2,
+                &[],
+                BlockReader::MonteCarloInformation,
+            ),
+        }
+    }
+
+    /// The thread's record sums every Monte Carlo information read since it was last taken,
+    /// says it in the information's own words, and starts again empty (issue #283).
+    #[test]
+    fn the_monte_carlo_record_sums_every_assembly_and_is_taken_once() {
+        take_monte_carlo_block_record();
+        record_monte_carlo_blocks(&information(&[]));
+        assert_eq!(take_monte_carlo_block_record(), None);
+        record_monte_carlo_blocks(&information(&["s1"]));
+        record_monte_carlo_blocks(&information(&["s1", "s2"]));
+        let record = take_monte_carlo_block_record().unwrap();
+        assert_eq!(
+            (
+                record.total_blocks,
+                record.block_evaluations,
+                record.unconverged_block_evaluations
+            ),
+            (2, 4, 3)
+        );
+        assert!(record.messages[0].starts_with(
+            "2 of 2 subjects had at least one unconverged conditional-mode search during an \
+             evaluation of a simulated replicate's score for the Monte Carlo information: s1 (2 \
+             evaluations), s2 (1 evaluation); 3 of 4 block evaluations in all"
+        ));
+        assert_eq!(take_monte_carlo_block_record(), None);
+    }
 }

@@ -39,6 +39,7 @@ fn main() {
         gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective: &f,
+        blocks: None,
         natural: &natural,
         gradient: None,
         metric: None,

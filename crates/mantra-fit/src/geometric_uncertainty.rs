@@ -702,15 +702,33 @@ impl<'a> PopulationMetricField<'a> {
     /// that draw and compare objective values): for an adaptive Gauss-Hermite fit it is the AGQ
     /// objective, never the Laplace one (issue #252).
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
-        mantra_engine::evaluate_population_with_approximation(
+        Ok(self.laplace_evaluation_at(coordinates)?.objective)
+    }
+
+    /// [`Self::laplace_nll_at`] with what it says of each subject's mode search: a subject
+    /// whose search stopped short is in the value, and named (issue #283).
+    pub fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
+        let evaluation = mantra_engine::evaluate_population_with_approximation(
             &self.apply_coordinates(coordinates)?,
             self.population,
             self.policy,
             self.approximation,
             None,
             None,
-        )?
-        .objective_value()
+        )?;
+        Ok(mantra_information::ObjectiveEvaluation {
+            objective: evaluation.objective_value()?,
+            blocks: mantra_information::block_evaluations::of_population_evaluation(&evaluation),
+        })
+    }
+
+    /// What one of this field's Laplace blocks is: a subject, whose mode search under a
+    /// `population_mixture` is every class's.
+    pub fn block_kind(&self) -> mantra_information::BlockKind {
+        mantra_information::BlockKind::Subject
     }
 
     /// The marginal approximation this field's objective and observed curvature use.

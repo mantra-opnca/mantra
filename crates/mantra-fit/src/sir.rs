@@ -441,6 +441,11 @@ pub struct SirCandidate {
     /// Normalized weight over this iteration's evaluated candidates; exactly zero when failed.
     pub normalized_weight: f64,
     pub error: Option<String>,
+    /// The subjects whose conditional-mode search stopped short where this candidate's
+    /// objective was evaluated (issue #283): its dOFV and weight are read away from those
+    /// subjects' modes. Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -494,6 +499,11 @@ pub struct SirIteration {
     pub candidates_successful: usize,
     pub candidates_outside_domain: usize,
     pub candidates_evaluation_failed: usize,
+    /// Of `candidates_successful`, the ones whose dOFV was read at a conditional-mode search
+    /// that stopped short, at the candidate or at the fitted point (issue #283). Absent when
+    /// zero.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub candidates_unconverged: usize,
     pub resamples_requested: usize,
     pub distinct_resampled_candidates: usize,
     pub proposal: SirProposalRecord,
@@ -541,6 +551,10 @@ pub struct SirCandidateCounts {
     pub evaluation_failed: usize,
     pub evaluation_failure_fraction: f64,
     pub outside_domain_fraction: f64,
+    /// Of `successful`, the ones whose dOFV was read at a conditional-mode search that stopped
+    /// short, at the candidate or at the fitted point (issue #283). Absent when zero.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub unconverged: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -602,6 +616,10 @@ pub struct SirReport {
     /// candidates drawn in rejected screening attempts.
     pub candidate_counts: SirCandidateCounts,
     pub asymmetry: Vec<SirAsymmetry>,
+    /// What every objective evaluation of the run, the fitted point's and every candidate's,
+    /// said of the subjects' mode searches (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
     /// The final resample as the provider-neutral report. `counts` describe the resample (every
     /// draw successful by construction); candidate-level failure accounting is
     /// `candidate_counts`, and `qualification.draws` applies `maximum_failure_fraction` to it.
@@ -622,6 +640,11 @@ struct Evaluated {
     point: Option<ParameterPoint>,
     delta_nll: Option<f64>,
     log_weight: Option<f64>,
+    /// What the candidate's objective evaluation said of each subject; empty when it failed.
+    blocks: Vec<mantra_information::BlockEvaluation>,
+    /// The candidate's dOFV was read at a search that stopped short, its own or the fitted
+    /// point's.
+    unconverged: bool,
 }
 
 fn identity_transforms(dimension: usize) -> Vec<BoxCoxTransform> {
@@ -780,6 +803,7 @@ fn draw_and_evaluate(
     proposal: &Proposal,
     request: &SirRequest,
     base_nll: f64,
+    base_unconverged: bool,
     attempt: usize,
     z: &[f64],
 ) -> Evaluated {
@@ -796,15 +820,19 @@ fn draw_and_evaluate(
         log_weight: None,
         normalized_weight: 0.0,
         error: None,
+        unconverged_blocks: Vec::new(),
     };
     let failed = |mut record: SirCandidate, disposition, error: MantraError| {
         record.disposition = disposition;
         record.error = Some(error.to_string());
+        record.unconverged_blocks = Vec::new();
         Evaluated {
             record,
             point: None,
             delta_nll: None,
             log_weight: None,
+            blocks: Vec::new(),
+            unconverged: false,
         }
     };
     let mut transformed = proposal.center.clone();
@@ -826,14 +854,16 @@ fn draw_and_evaluate(
         }
     };
     let evaluated = field.parameter_point_at(&coordinates).and_then(|point| {
-        let nll = field.laplace_nll_at(&point.coordinates)?;
+        let evaluation = field.laplace_evaluation_at(&point.coordinates)?;
         let log_jacobian = box_cox_log_abs_jacobian(&natural, &proposal.transforms)?;
-        Ok((point, nll, log_jacobian))
+        Ok((point, evaluation, log_jacobian))
     });
-    let (point, nll, log_jacobian) = match evaluated {
+    let (point, evaluation, log_jacobian) = match evaluated {
         Ok(triple) => triple,
         Err(error) => return failed(record, SirCandidateDisposition::EvaluationFailed, error),
     };
+    let nll = evaluation.objective;
+    record.unconverged_blocks = evaluation.unconverged_blocks();
     if !nll.is_finite() {
         return failed(
             record,
@@ -865,11 +895,14 @@ fn draw_and_evaluate(
     record.log_q_natural = Some(log_q_natural);
     record.log_q_declared = Some(log_q_declared);
     record.log_weight = Some(log_weight);
+    let unconverged = base_unconverged || !record.unconverged_blocks.is_empty();
     Evaluated {
         record,
         point: Some(point),
         delta_nll: Some(delta_nll),
         log_weight: Some(log_weight),
+        blocks: evaluation.blocks,
+        unconverged,
     }
 }
 
@@ -883,6 +916,7 @@ fn dofv_diagnostic(
     dimension: usize,
     policy: &DofvQualificationPolicy,
     effective_n: f64,
+    unconverged: usize,
 ) -> SirDofvDiagnostic {
     let below = values
         .iter()
@@ -902,7 +936,7 @@ fn dofv_diagnostic(
             })
             .fold(f64::NEG_INFINITY, f64::max)
     });
-    let mut qualification = d_ofv_qualification(values, dimension, policy, below);
+    let mut qualification = d_ofv_qualification(values, dimension, policy, below, unconverged);
     if !values.is_empty() {
         let allowance = (policy.alpha.recip().ln() / (2.0 * effective_n)).sqrt();
         qualification.one_sided_dkw_allowance = Some(allowance);
@@ -1002,7 +1036,13 @@ pub fn estimate_sir_uncertainty(
     let coordinate_covariance = inverse_metric(&metric)?;
     let initial_covariance =
         delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
-    let base_nll = field.laplace_nll_at(&coordinates)?;
+    let base = field.laplace_evaluation_at(&coordinates)?;
+    let base_nll = base.objective;
+    let base_unconverged = !base.is_quiet();
+    // Every objective evaluation of the run, the fitted point's first (issue #283).
+    let mut block_evaluations = mantra_information::BlockEvaluations::default();
+    block_evaluations.record(base.blocks.iter().cloned());
+    let mut unconverged_candidates = 0usize;
     let sd_multipliers: Vec<f64> = parameters
         .iter()
         .map(|descriptor| match descriptor.kind {
@@ -1047,6 +1087,7 @@ pub fn estimate_sir_uncertainty(
     let mut final_points: Vec<ParameterPoint> = Vec::new();
     let mut final_normals: Vec<Vec<f64>> = Vec::new();
     let mut final_dofv: Vec<f64> = Vec::new();
+    let mut final_unconverged_blocks: Vec<Vec<String>> = Vec::new();
     let mut screening: Vec<SirScreeningAttempt> = Vec::new();
     let mut consecutive_adequate = 0usize;
     let mut stopped_early = false;
@@ -1074,11 +1115,16 @@ pub fn estimate_sir_uncertainty(
                         &proposal,
                         request,
                         base_nll,
+                        base_unconverged,
                         attempt,
                         &normals[attempt],
                     )
                 },
             )?;
+            for item in &evaluated {
+                block_evaluations.record(item.blocks.iter().cloned());
+                unconverged_candidates += usize::from(item.unconverged);
+            }
             let SirFirstProposalPolicy::ScreenAndInflate {
                 maximum_attempts,
                 maximum_factor,
@@ -1104,6 +1150,7 @@ pub fn estimate_sir_uncertainty(
                 dimension,
                 &request.d_ofv,
                 attempt_dofv.len().max(1) as f64,
+                evaluated.iter().filter(|item| item.unconverged).count(),
             );
             let flagged = diagnostic.significantly_below_chi_square;
             let last_attempt = attempt_number + 1 >= maximum_attempts;
@@ -1202,17 +1249,26 @@ pub fn estimate_sir_uncertainty(
             .iter()
             .map(|&attempt| 2.0 * evaluated[attempt].delta_nll.expect("successful candidate"))
             .collect();
+        let candidates_unconverged = successes
+            .iter()
+            .filter(|&&attempt| evaluated[attempt].unconverged)
+            .count();
         let proposal_diagnostic = dofv_diagnostic(
             &candidate_dofv,
             dimension,
             &request.d_ofv,
             candidate_dofv.len() as f64,
+            candidates_unconverged,
         );
         let resample_diagnostic = dofv_diagnostic(
             &resample_dofv,
             dimension,
             &request.d_ofv,
             1.0 / (1.0 / resample_dofv.len() as f64 + 1.0 / ess),
+            sources
+                .iter()
+                .filter(|&&attempt| evaluated[attempt].unconverged)
+                .count(),
         );
         // Under-dispersed means significantly *below* chi-square: the forward test alone is
         // satisfied by any narrower-than-reference sample, so it cannot be the flag.
@@ -1249,6 +1305,7 @@ pub fn estimate_sir_uncertainty(
             candidates_successful: successes.len(),
             candidates_outside_domain: outside,
             candidates_evaluation_failed: eval_failed,
+            candidates_unconverged,
             resamples_requested: stage.resamples,
             distinct_resampled_candidates: distinct.len(),
             proposal: SirProposalRecord {
@@ -1288,6 +1345,10 @@ pub fn estimate_sir_uncertainty(
         final_normals = sources
             .iter()
             .map(|&attempt| evaluated[attempt].record.standard_normal.clone())
+            .collect();
+        final_unconverged_blocks = sources
+            .iter()
+            .map(|&attempt| evaluated[attempt].record.unconverged_blocks.clone())
             .collect();
         final_dofv = resample_dofv;
 
@@ -1440,6 +1501,7 @@ pub fn estimate_sir_uncertainty(
         evaluation_failed: eval_failed,
         evaluation_failure_fraction: eval_failed as f64 / requested as f64,
         outside_domain_fraction: outside as f64 / requested as f64,
+        unconverged: unconverged_candidates,
     };
 
     // Summaries of the final resample.
@@ -1498,7 +1560,15 @@ pub fn estimate_sir_uncertainty(
         && draw_qualification.failure_fraction_adequate
         && final_adequate
         && !last.proposal_under_dispersed
-        && final_below_fitted == 0;
+        && final_below_fitted == 0
+        && last.resample_d_ofv.qualification.unconverged_draws == 0;
+    let block_record = mantra_information::block_evaluations::report(
+        &block_evaluations,
+        field.block_kind(),
+        base.blocks.len(),
+        &base.blocks,
+        mantra_information::BlockReader::SirCandidates,
+    );
     let mut diagnostics = Vec::new();
     if !qualified {
         diagnostics.push(Diagnostic {
@@ -1524,23 +1594,33 @@ pub fn estimate_sir_uncertainty(
             context: BTreeMap::new(),
         });
     }
+    if let Some(record) = &block_record {
+        diagnostics.extend(mantra_information::block_evaluations::diagnostics(record));
+    }
+    if let Some(record) = crate::metric_blocks::take_monte_carlo_block_record() {
+        diagnostics.extend(mantra_information::block_evaluations::diagnostics(&record));
+    }
 
     let draws: Vec<UncertaintyDraw> = final_points
         .iter()
         .zip(&final_normals)
         .zip(&final_dofv)
+        .zip(final_unconverged_blocks)
         .enumerate()
-        .map(|(draw, ((point, normal), d_ofv))| UncertaintyDraw {
-            draw,
-            status: Status::Ok,
-            standard_normal: normal.clone(),
-            coordinates: Some(point.coordinates.clone()),
-            natural_values: Some(point.natural_values.clone()),
-            objective: Some(base_nll + 0.5 * d_ofv),
-            delta_objective: Some(0.5 * d_ofv),
-            d_ofv: Some(*d_ofv),
-            error: None,
-        })
+        .map(
+            |(draw, (((point, normal), d_ofv), unconverged_blocks))| UncertaintyDraw {
+                draw,
+                status: Status::Ok,
+                standard_normal: normal.clone(),
+                coordinates: Some(point.coordinates.clone()),
+                natural_values: Some(point.natural_values.clone()),
+                objective: Some(base_nll + 0.5 * d_ofv),
+                delta_objective: Some(0.5 * d_ofv),
+                d_ofv: Some(*d_ofv),
+                error: None,
+                unconverged_blocks,
+            },
+        )
         .collect();
     let proposal_metric = field.provenance()?;
     let mut compatibility = Vec::new();
@@ -1632,6 +1712,7 @@ pub fn estimate_sir_uncertainty(
             draws: Some(draw_qualification),
             d_ofv: Some(last.resample_d_ofv.qualification.clone()),
         },
+        block_evaluations: block_record.clone(),
     };
     let iterations_executed = iterations.len();
     let criterion = match request.stopping {
@@ -1661,6 +1742,7 @@ pub fn estimate_sir_uncertainty(
         first_proposal_screening: screening,
         candidate_counts,
         asymmetry,
+        block_evaluations: block_record,
         uncertainty,
     })
 }

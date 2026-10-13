@@ -353,6 +353,7 @@ impl<'a> OccasionMetricField<'a> {
             MONTE_CARLO_UNCERTAINTY_SAMPLES,
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
+        crate::metric_blocks::record_monte_carlo_blocks(&information);
         let p = candidate.fixed_parameter_ids.len();
         let r = candidate.residual_parameter_ids().len();
         let dimension = information.values.len();
@@ -392,6 +393,15 @@ impl<'a> OccasionMetricField<'a> {
     }
 
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        Ok(self.laplace_evaluation_at(coordinates)?.objective)
+    }
+
+    /// The objective at `coordinates` and what its evaluation says of each subject's block: a
+    /// subject whose mode search stopped short is in the value, and named (issue #283).
+    pub fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         let candidate = self.apply_coordinates(coordinates)?;
         let settings = crate::occasion_fit::settings_for(self.policy);
         // The evaluation takes no policy: the region is opened here so it runs on the requested
@@ -399,12 +409,21 @@ impl<'a> OccasionMetricField<'a> {
         let evaluation = mantra_exec::scope(self.policy.num_threads, || {
             evaluate_population_occasion_aware(&candidate, self.population, &settings)
         })??;
-        evaluation.objective.ok_or_else(|| {
+        let objective = evaluation.objective.ok_or_else(|| {
             MantraError::Numerical(format!(
                 "{} of {} subjects failed evaluation at this point",
                 evaluation.failed_subjects, evaluation.total_subjects
             ))
+        })?;
+        Ok(mantra_information::ObjectiveEvaluation {
+            objective,
+            blocks: mantra_information::block_evaluations::of_occasion_evaluation(&evaluation),
         })
+    }
+
+    /// What one of this field's Laplace blocks is.
+    pub fn block_kind(&self) -> mantra_information::BlockKind {
+        mantra_information::BlockKind::SubjectWithOccasions
     }
 
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<OccasionNaturalParameterDescriptor>> {

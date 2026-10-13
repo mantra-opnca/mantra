@@ -178,6 +178,10 @@ pub struct GroupParameterUncertaintyReport {
     pub draw_coordinate_matrix_summary: Option<MatrixSummary>,
     pub draw_natural_matrix_summary: Option<MatrixSummary>,
     pub qualification: GroupUncertaintyQualification,
+    /// What the objective evaluations behind the draws said of their Laplace blocks (issue
+    /// #283). Absent where every mode search converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
 }
 
 fn regularized_group_field_and_metric<'a>(
@@ -269,6 +273,7 @@ fn estimate_group_parameter_uncertainty_in_region(
         qualified,
         "group_parameter_uncertainty_unqualified",
         "group-hub parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+        run.block_evaluations.as_ref(),
     );
     let metric_provenance = field.provenance()?;
     let UncertaintyRun {
@@ -281,6 +286,7 @@ fn estimate_group_parameter_uncertainty_in_region(
         counts,
         draw_qualification,
         d_ofv,
+        block_evaluations,
         ..
     } = run;
     let matrices = matrix_summaries(
@@ -336,6 +342,7 @@ fn estimate_group_parameter_uncertainty_in_region(
             draws: draw_qualification,
             d_ofv,
         },
+        block_evaluations,
     })
 }
 

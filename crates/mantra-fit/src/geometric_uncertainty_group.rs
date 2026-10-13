@@ -401,6 +401,7 @@ impl<'a> GroupMetricField<'a> {
             crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
+        crate::metric_blocks::record_monte_carlo_blocks(&information);
         let p = candidate.fixed_parameter_ids.len();
         let r = candidate.residual_parameter_ids().len();
         let dimension = information.values.len();
@@ -462,6 +463,20 @@ impl<'a> GroupMetricField<'a> {
     /// exactly as `population_group_laplace_nll_closure`'s own `objective` is, just without
     /// computing the theta-gradient this call doesn't need.
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        Ok(self.laplace_evaluation_at(coordinates)?.objective)
+    }
+
+    /// What one of this field's Laplace blocks is.
+    pub fn block_kind(&self) -> mantra_information::BlockKind {
+        mantra_information::BlockKind::Group
+    }
+
+    /// [`Self::laplace_nll_at`] with what it says of each group's mode search: a group whose
+    /// search stopped short is in the value, and named (issue #283).
+    pub fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         let candidate = self.apply_coordinates(coordinates)?;
         let membership = resolve_group_membership(&candidate, self.population)?;
         let mut groups: std::collections::BTreeMap<String, Vec<mantra_types::SubjectId>> =
@@ -479,7 +494,8 @@ impl<'a> GroupMetricField<'a> {
                 .map(|subject| (&subject.subject, subject))
                 .collect();
         let mut total = 0.0;
-        for subject_ids in groups.values() {
+        let mut blocks = Vec::with_capacity(groups.len());
+        for (label, subject_ids) in &groups {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -497,8 +513,15 @@ impl<'a> GroupMetricField<'a> {
                 None,
             )?;
             total += result.laplace_nll;
+            blocks.push(mantra_information::BlockEvaluation::of_search(
+                label,
+                result.converged,
+            ));
         }
-        Ok(total)
+        Ok(mantra_information::ObjectiveEvaluation {
+            objective: total,
+            blocks,
+        })
     }
 
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<GroupNaturalParameterDescriptor>> {
