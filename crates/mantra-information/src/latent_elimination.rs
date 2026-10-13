@@ -27,59 +27,40 @@ use crate::perturbed_plans::LogdetDifferences;
 use crate::population_conditional_nll_closure::OmegaPrecomputedDerivatives;
 use crate::zero_matrix;
 
-/// What stood between one Laplace block's closure and the exact terms it reports (issue #276):
-/// the diagonal shift each factorization behind them needed, and the log-determinant re-solves
-/// that stopped short. All zero, and not written, for a block whose searches converged to modes:
-/// there the block's Hessian is positive definite and every factor is its own.
+/// What one Laplace block's closure says of how its terms were reached (issue #276). Both are
+/// zero, and not written, for a block whose searches converged and whose Hessian the
+/// elimination factored as it stands.
 ///
-/// The three shifts are kept apart because they are of different reported quantities and in
-/// different coordinates.
+/// The block's Laplace term itself is never read from a shifted factor: a block whose Hessian
+/// has no Cholesky factor where its search ended fails its closure by name
+/// (`mantra_engine`'s `no_laplace_term`). What is left to report is the single-level closure's
+/// case (issue #143): the elimination's own factor of a Hessian the engine did factor.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct BlockRegularization {
-    /// The shift the factorization behind `laplace_nll` and `posterior_variance` needed, in the
-    /// mode search's own coordinates (`PriorWhitening::for_search`): where it is positive the
-    /// block's term of the objective is the regularisation's and not the Hessian's.
-    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
-    pub laplace_hessian_damping: f64,
     /// The shift the factorization that eliminates the latent vector needed
     /// ([`eliminate_latent`]), in the basis where the block's priors are the identity: where it
     /// is positive `conditional_gradient` and `conditional_hessian` (and an inexact-inner
     /// correction or a directional log-determinant contraction read from the same factor) are
-    /// those of the shifted block.
+    /// those of the shifted block. The engine has factored the same Hessian undamped in its
+    /// search's coordinates by then, so this is rounding at a Hessian on the edge of having a
+    /// factor, not an indefinite one.
     #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
     pub latent_hessian_damping: f64,
-    /// The largest shift behind any log-determinant `logdet_gradient` differences, each in the
-    /// coordinates of its own evaluation.
-    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
-    pub logdet_gradient_damping: f64,
-    /// How many of the mode searches re-solved for those differences did not converge.
+    /// How many of the mode searches re-solved for the log-determinant differences behind
+    /// `logdet_gradient` did not converge.
     #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
     pub logdet_gradient_unconverged: usize,
 }
 
 impl BlockRegularization {
-    pub(crate) fn new(
-        laplace_hessian_damping: f64,
-        elimination: &LatentElimination,
-        logdet_gradient: LogdetDifferences,
-    ) -> Self {
+    pub(crate) fn new(elimination: &LatentElimination, logdet_gradient: LogdetDifferences) -> Self {
         Self {
-            laplace_hessian_damping,
             latent_hessian_damping: elimination.damping,
-            logdet_gradient_damping: logdet_gradient.largest_damping,
             logdet_gradient_unconverged: logdet_gradient.unconverged,
         }
     }
 
-    /// The largest of the three shifts, each in its own coordinates; zero where no factorization
-    /// behind the block's terms was regularised.
-    pub fn largest_damping(&self) -> f64 {
-        self.laplace_hessian_damping
-            .max(self.latent_hessian_damping)
-            .max(self.logdet_gradient_damping)
-    }
-
-    /// Nothing to report: every factor was the matrix's own and every re-solve converged.
+    /// Nothing to report: the factor was the matrix's own and every re-solve converged.
     pub fn is_none(&self) -> bool {
         *self == Self::default()
     }
@@ -275,4 +256,73 @@ pub(crate) fn eliminate_latent(
         damping,
         half_prior_logdet_gradient,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_engine::prior_whitened_curvature::PriorBlock;
+
+    /// One latent coordinate with a unit prior and an observation term whose latent curvature is
+    /// `a`: `Q_zz = 1 + a`.
+    fn eliminate(a: f64) -> LatentElimination {
+        let precomputed = OmegaPrecomputedDerivatives::new(&[vec![1.0]]).unwrap();
+        let whitening = PriorWhitening::new(
+            vec![PriorBlock {
+                offset: 0,
+                covariance_lower: vec![vec![1.0]],
+            }],
+            1,
+        )
+        .unwrap();
+        eliminate_latent(
+            0,
+            precomputed.m,
+            &[0.4],
+            &[vec![a]],
+            &whitening,
+            &[0.3],
+            &[LatentPriorChart {
+                precomputed: &precomputed,
+                theta_offset: 0,
+            }],
+        )
+        .unwrap()
+    }
+
+    /// Issue #276: a block's closure carries the shift its elimination needed. With a latent
+    /// curvature of -2 the whitened Hessian is -1, the factor is of the matrix shifted to the
+    /// schedule's first rung (1, plus its margin), and the record says so beside the count of
+    /// re-solves that stopped short; with a curvature of +2 the factor is the matrix's own and
+    /// there is nothing to write.
+    #[test]
+    fn a_blocks_record_carries_the_shift_its_elimination_needed() {
+        let shifted = eliminate(-2.0);
+        assert_eq!(
+            shifted.damping,
+            1.0 + mantra_model::DAMPING_FLOOR_MARGIN,
+            "the Gershgorin floor of [[-1]]"
+        );
+        let record = BlockRegularization::new(&shifted, LogdetDifferences { unconverged: 2 });
+        assert_eq!(
+            record,
+            BlockRegularization {
+                latent_hessian_damping: shifted.damping,
+                logdet_gradient_unconverged: 2,
+            }
+        );
+        assert!(!record.is_none());
+
+        let exact = eliminate(2.0);
+        assert_eq!(exact.damping, 0.0);
+        let record = BlockRegularization::new(&exact, LogdetDifferences::default());
+        assert!(record.is_none());
+        assert_eq!(serde_json::to_string(&record).unwrap(), "{}");
+        // Either alone is written alone.
+        let stopped = BlockRegularization::new(&exact, LogdetDifferences { unconverged: 1 });
+        assert_eq!(
+            serde_json::to_string(&stopped).unwrap(),
+            r#"{"logdet_gradient_unconverged":1}"#
+        );
+    }
 }

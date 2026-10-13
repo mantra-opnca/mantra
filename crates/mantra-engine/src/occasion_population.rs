@@ -128,13 +128,6 @@ pub struct OccasionSubjectEvaluation {
     /// results written before it was reported.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hessian_log_determinant: Option<f64>,
-    /// The largest diagonal shift a factorization behind `hessian_log_determinant`, `laplace_nll`
-    /// or `posterior_variance` needed (`mantra_model::factor_with_damping_floor`), in that
-    /// factor's own coordinates, under whichever treatment was run; omitted where none did,
-    /// which is every block whose mode search converged to a mode. Where it is positive those
-    /// values are the regularisation's and not the Hessian's (issue #276).
-    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
-    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     /// The composed result in full, for the composed treatment.
@@ -233,7 +226,6 @@ fn evaluate_one(
                     conditional_nll: result.conditional_nll,
                     laplace_nll: result.laplace_nll,
                     hessian_log_determinant: Some(result.hessian_log_determinant),
-                    hessian_damping: result.hessian_damping,
                     iterations: result.iterations,
                     converged: result.converged,
                     composed: None,
@@ -274,7 +266,6 @@ fn evaluate_one(
                         conditional_nll: result.conditional_nll,
                         laplace_nll: result.laplace_nll,
                         hessian_log_determinant: result.hessian_log_determinant,
-                        hessian_damping: result.hessian_damping,
                         iterations: result.iterations,
                         converged: result.converged,
                         composed: Some(result),

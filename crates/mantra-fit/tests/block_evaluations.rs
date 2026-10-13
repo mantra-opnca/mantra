@@ -1,20 +1,24 @@
-//! Issue #276: a structured fit that passed through a block whose latent Hessian was damped, or
-//! whose mode search stopped short, says so in its result, for each of the four fitters.
+//! Issue #276: what a structured fit does with a block it could not evaluate exactly, for each of
+//! the four fitters.
 //!
-//! The population is `crates/support/indefinite_start.rs`'s: with mode searches capped at one
-//! step, one block's search stops where its Hessian has the eigenvalue -0.317 in closed form,
-//! although the Hessian is positive definite where the search starts and at the mode. A fit of
-//! no iterations reports that point, and the audit of issue #271, which reads an undamped factor
-//! of its own, says the block is not positive definite there: the construction is what it claims.
-//! A fit of thirty iterations walks the block out of the indefinite region, one capped step per
-//! evaluation, and reports a point where the same audit finds it positive definite. Nothing at
-//! that point says the fit ever stood on a regularised block; its record of evaluations does.
+//! - A block whose Hessian has no Cholesky factor where its mode search ended has no Laplace
+//!   term. A fit started on one fails and names it; a trial that lands on one is refused and
+//!   names it in the trace, and the fit carries on from where it was. No fit reads a Laplace
+//!   term from a shifted factor.
+//! - A block whose search stopped short where its Hessian does have a factor is evaluated, and
+//!   the fit says so: the block, and in how many of the evaluations it used.
+//!
+//! The constructed population is `crates/support/indefinite_start.rs`'s: with mode searches
+//! capped at one step, one block's search stops where its Hessian has the eigenvalue -0.317 in
+//! closed form, although the Hessian is positive definite where the search starts and at the
+//! mode. The refused trial is the committed three-subject occasion fixture's, whose
+//! warm-started fits meet one.
 
 #[path = "../../support/indefinite_start.rs"]
 mod indefinite_start;
 
-use indefinite_start::{capped, eigenvalue, first_step, gershgorin_shift, Layout, LAYOUTS};
-use mantra_data::SegmentedPopulation;
+use indefinite_start::{capped, Layout, LAYOUTS};
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::group_chain_fit::{fit_trust_region_group_chain_experimental, GroupChainFitConfig};
 use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
 use mantra_fit::group_occasion_fit::{
@@ -25,41 +29,25 @@ use mantra_fit::occasion_fit::{
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
-use mantra_model::{RuntimePolicy, DAMPING_FLOOR_MARGIN};
+use mantra_model::{load_model_package, RuntimePolicy};
 use serde_json::Value;
 
 const LOGDET_STEP: f64 = 1e-4;
 
-fn fit(layout: Layout, policy: &RuntimePolicy, config: FitConfig) -> Value {
-    fit_with(layout, policy, config, OccasionInnerTreatment::WarmStart)
-}
-
-/// `fit`, with the occasion fitter's inner treatment declared (the other fitters have none).
-fn fit_with(
-    layout: Layout,
-    policy: &RuntimePolicy,
-    config: FitConfig,
-    inner: OccasionInnerTreatment,
-) -> Value {
-    fit_of(
-        &indefinite_start::population(layout),
-        layout,
-        policy,
-        config,
-        inner,
-    )
-}
-
-fn fit_of(
+/// A fit of `population` by the fitter of `layout`: its result, or the error it failed with.
+fn fit(
     population: &SegmentedPopulation,
     layout: Layout,
     policy: &RuntimePolicy,
     config: FitConfig,
     inner: OccasionInnerTreatment,
-) -> Value {
+) -> Result<Value, String> {
     let plan = indefinite_start::plan(layout);
+    let value = |result: Result<Value, mantra_types::MantraError>| {
+        result.map_err(|error| error.to_string())
+    };
     match layout {
-        Layout::Occasion => serde_json::to_value(
+        Layout::Occasion => value(
             fit_trust_region_occasion_experimental(
                 &plan,
                 population,
@@ -72,9 +60,9 @@ fn fit_of(
                     },
                 },
             )
-            .unwrap(),
+            .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
-        Layout::Group => serde_json::to_value(
+        Layout::Group => value(
             fit_trust_region_group_experimental(
                 &plan,
                 population,
@@ -84,9 +72,9 @@ fn fit_of(
                     logdet_step: LOGDET_STEP,
                 },
             )
-            .unwrap(),
+            .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
-        Layout::GroupOccasion => serde_json::to_value(
+        Layout::GroupOccasion => value(
             fit_trust_region_group_occasion_experimental(
                 &plan,
                 population,
@@ -96,9 +84,9 @@ fn fit_of(
                     logdet_step: LOGDET_STEP,
                 },
             )
-            .unwrap(),
+            .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
-        Layout::GroupChain => serde_json::to_value(
+        Layout::GroupChain => value(
             fit_trust_region_group_chain_experimental(
                 &plan,
                 population,
@@ -108,197 +96,175 @@ fn fit_of(
                     logdet_step: LOGDET_STEP,
                 },
             )
-            .unwrap(),
+            .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
     }
-    .unwrap()
 }
 
-/// A fit of `iterations` that lists every block in its audit, so that each block's undamped
-/// Hessian at the reported point is in the result whatever its eigenvalue.
-fn listing(layout: Layout, policy: &RuntimePolicy, iterations: usize) -> Value {
-    fit(
-        layout,
-        policy,
-        FitConfig {
-            max_iterations: iterations,
-            conditional_hessian_flag_below: Some(1e300),
-            ..FitConfig::default()
-        },
-    )
+fn iterations(max_iterations: usize) -> FitConfig {
+    FitConfig {
+        max_iterations,
+        ..FitConfig::default()
+    }
 }
 
-fn named<'a>(list: &'a Value, block: &str) -> &'a Value {
-    list.as_array()
-        .unwrap()
-        .iter()
-        .find(|entry| entry["block"] == block)
-        .unwrap_or_else(|| panic!("no {block} in {list}"))
-}
-
-/// Where each fitter's result keeps what its last evaluation said of the outlying block.
-fn reported_block(layout: Layout, result: &Value) -> &Value {
-    let block = layout.outlying_block();
-    let (list, key) = match layout {
-        Layout::Occasion => (
-            &result["occasion_population_evaluation"]["subjects"],
-            "subject",
-        ),
-        Layout::Group | Layout::GroupOccasion => (&result["group_closures"], "group_label"),
-        Layout::GroupChain => (&result["unit_closures"], "root_label"),
-    };
-    list.as_array()
-        .unwrap()
-        .iter()
-        .find(|entry| entry[key] == block)
-        .unwrap_or_else(|| panic!("{layout:?}: no {block}"))
-}
-
-/// The test of the issue: a block that is indefinite where the fit starts and positive definite
-/// where it ends is named by the fit that left it there.
+/// A fit whose start has a block with no Laplace term has no objective to start from. It fails,
+/// whatever its budget, and the error names the block and where its search stopped.
 #[test]
-fn a_block_damped_on_the_way_is_named_by_a_fit_that_ends_where_it_is_positive_definite() {
-    let stopped_at = eigenvalue(first_step());
-    assert!(stopped_at < -0.3);
+fn a_fit_started_on_a_block_with_no_laplace_term_fails_and_names_it() {
     for layout in LAYOUTS {
-        let block = layout.outlying_block();
-        let shift = gershgorin_shift(layout, first_step()) + DAMPING_FLOOR_MARGIN;
-
-        // No iterations: the fit reports the point its first evaluation stopped at.
-        let start = listing(layout, &capped(1), 0);
-        let audited = named(&start["conditional_hessian_audit"]["flagged"], block);
-        assert_eq!(audited["finding"], "not_positive_definite", "{layout:?}");
-        let eigen = audited["smallest_prior_whitened_eigenvalue"]
-            .as_f64()
-            .unwrap();
-        assert!((eigen - stopped_at).abs() < 1e-9, "{layout:?}: {eigen}");
-        let record = &start["block_evaluations"];
-        // One closure for a group fitter; an objective and a closure for the occasion fitter.
-        let evaluations = if layout == Layout::Occasion { 2 } else { 1 };
-        assert_eq!(record["total_blocks"], layout.blocks(), "{layout:?}");
-        assert_eq!(
-            record["block_evaluations"],
-            evaluations * layout.blocks(),
-            "{layout:?}"
-        );
-        assert_eq!(record["damped_block_evaluations"], 1, "{layout:?}");
-        let entry = named(&record["blocks"], block);
-        assert_eq!(entry["damped_evaluations"], 1, "{layout:?}");
-        assert_eq!(entry["damped_at_the_reported_point"], true, "{layout:?}");
-        // At least the shift of the block's own Hessian where the search stopped; the
-        // log-determinant re-solves, a further capped step on, may have needed more.
-        let largest = entry["largest_damping"].as_f64().unwrap();
-        assert!(
-            largest >= shift - 1e-9,
-            "{layout:?}: {largest} against {shift}"
-        );
-        if layout == Layout::Occasion {
-            // The occasion fitter's objective is one factorization: exactly that shift.
-            assert!((largest - shift).abs() < 1e-9, "{largest} against {shift}");
-            let reported = reported_block(layout, &start)["hessian_damping"].as_f64();
-            assert!((reported.unwrap() - shift).abs() < 1e-9);
-        }
-
-        // Thirty iterations: the block leaves the indefinite region.
-        let end = listing(layout, &capped(1), 30);
-        assert_ne!(end["model"], start["model"], "{layout:?}: the fit moved");
-        let audited = named(&end["conditional_hessian_audit"]["flagged"], block);
-        assert_eq!(
-            audited["finding"], "nearly_singular",
-            "{layout:?}: listed, not indefinite"
-        );
-        let eigen = audited["smallest_prior_whitened_eigenvalue"]
-            .as_f64()
-            .unwrap();
-        // Positive, by a factor of its own: the eigenvalue that was -0.317 has left the
-        // indefinite region (the block's others are one).
-        assert!(eigen > 0.5, "{layout:?}: {eigen}");
-        assert!(audited["hessian_log_determinant"].is_f64(), "{layout:?}");
-        // What the result keeps of the block's last evaluation has no trace of a damping.
-        let reported = reported_block(layout, &end);
-        if layout == Layout::Occasion {
-            assert!(reported.get("hessian_damping").is_none(), "{reported}");
-        } else {
-            let regularization = &reported["regularization"];
-            for key in ["laplace_hessian_damping", "latent_hessian_damping"] {
-                assert!(
-                    regularization.get(key).is_none(),
-                    "{layout:?}: {regularization}"
-                );
-            }
-        }
-
-        // The record does.
-        let record = &end["block_evaluations"];
-        assert!(
-            !record.is_null(),
-            "{layout:?}: the fit is silent about its damped block"
-        );
-        let entry = named(&record["blocks"], block);
-        assert!(
-            entry["damped_evaluations"].as_u64().unwrap() >= 1,
-            "{layout:?}"
-        );
-        assert!(entry["largest_damping"].as_f64().unwrap() >= shift - 1e-9);
-        assert!(
-            entry.get("damped_at_the_reported_point").is_none(),
-            "{layout:?}"
-        );
-        assert!(
-            record["block_evaluations"].as_u64().unwrap()
-                > record["damped_block_evaluations"].as_u64().unwrap()
-        );
-        // No other block was damped.
-        for other in record["blocks"].as_array().unwrap() {
-            assert_eq!(
-                other.get("damped_evaluations").is_some(),
-                other["block"] == block,
-                "{layout:?}: {other}"
+        let population = indefinite_start::population(layout);
+        for budget in [0, 30] {
+            let error = fit(
+                &population,
+                layout,
+                &capped(1),
+                iterations(budget),
+                OccasionInnerTreatment::WarmStart,
+            )
+            .expect_err("a fit that read a Laplace term from a shifted factor");
+            assert!(
+                error.contains(
+                    "not positive definite where its mode search ended (IterationLimit after 1 \
+                     iterations), so the block has no Laplace term"
+                ),
+                "{layout:?}: {error}"
+            );
+            assert!(
+                error.contains(layout.outlying_block()),
+                "{layout:?}: {error}"
             );
         }
+        // The same start with its searches let run is a fit.
+        assert!(fit(
+            &population,
+            layout,
+            &capped(400),
+            iterations(0),
+            OccasionInnerTreatment::WarmStart
+        )
+        .is_ok());
+    }
+}
 
-        // And says so among the boundary diagnostics, before the audit's finding, which stays
-        // the last of them.
-        let diagnostics: Vec<&str> = end["boundary_diagnostics"]
-            .as_array()
+/// A trial that lands where a block has no Laplace term is refused by name, and the fit goes on
+/// from the point it had. The committed three-subject occasion fixture's default fit meets such
+/// trials: seeded from the last adopted modes, a subject's search stops short at a point where
+/// its Hessian has no factor. Before this issue those trials returned an objective read from a
+/// shifted matrix; they were refused then too, for that number's poor agreement with the
+/// model, and the fit ends where it did. What it says of them is new.
+#[test]
+fn a_trial_on_a_block_with_no_laplace_term_is_refused_by_name_and_the_fit_goes_on() {
+    let read = |path: &str| {
+        std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
+    };
+    let plan = load_model_package(&read(
+        "../../fixtures/one_compartment_oral_iov_formulation.model.json",
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let population = compile_event_document(
+        &load_event_document(&read("../../fixtures/one_compartment_oral_iov.events.json"))
             .unwrap()
-            .iter()
-            .map(|line| line.as_str().unwrap())
-            .collect();
-        let damped = diagnostics
-            .iter()
-            .position(|line| line.contains("required damping to keep the joint latent Hessian"))
-            .unwrap_or_else(|| panic!("{layout:?}: {diagnostics:?}"));
+            .document,
+    )
+    .unwrap();
+    let result = serde_json::to_value(
+        fit_trust_region_occasion_experimental(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &OccasionFitConfig {
+                fit: FitConfig {
+                    max_iterations: 12,
+                    // Lists every subject's block at the reported point.
+                    conditional_hessian_flag_below: Some(1e300),
+                    ..FitConfig::default()
+                },
+                inner: OccasionInnerTreatment::WarmStartWithPredictor,
+                logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                    step: LOGDET_STEP,
+                },
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+
+    let trace = result["iterations"].as_array().unwrap();
+    let refused: Vec<usize> = trace
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry["rejection_reason"] == "candidate-evaluation-error")
+        .map(|(index, _)| index)
+        .collect();
+    assert!(!refused.is_empty(), "no trial was refused: {trace:?}");
+    for &index in &refused {
+        let detail = trace[index]["rejection_detail"].as_str().unwrap();
         assert!(
-            diagnostics[damped].contains(&format!(": {block} (")),
-            "{layout:?}"
+            detail.contains("subjects failed evaluation at this point: subject-")
+                && detail.contains("not positive definite where its mode search ended"),
+            "{detail}"
         );
-        assert!(diagnostics[damped].contains("none of them is damped at the fitted point"));
-        assert_eq!(record["messages"][0], diagnostics[damped], "{layout:?}");
-        assert_eq!(
-            diagnostics.last().copied(),
-            end["conditional_hessian_audit"]["message"].as_str(),
-            "{layout:?}"
+    }
+    // The fit went on: a step was adopted after a refusal.
+    assert!(
+        trace[refused[0]..]
+            .iter()
+            .any(|entry| entry["rejection_reason"].is_null()),
+        "{trace:?}"
+    );
+    // Every block of the reported point has a factor of its own: nothing the fit reports was
+    // read from a shifted matrix.
+    let audit = &result["conditional_hessian_audit"];
+    assert_eq!(audit["total_blocks"], 3);
+    for block in audit["flagged"].as_array().unwrap() {
+        assert_eq!(block["finding"], "nearly_singular", "{block}");
+        assert!(block["hessian_log_determinant"].is_f64(), "{block}");
+    }
+    // And no sentence claims a regularised block.
+    for line in result["boundary_diagnostics"].as_array().unwrap() {
+        assert!(
+            !line.as_str().unwrap().contains("required damping"),
+            "{line}"
         );
-        assert!(damped < diagnostics.len() - 1, "{layout:?}");
     }
 }
 
 /// A search capped at one step has not converged in any evaluation, and the fit says that of
-/// every block: the ones that were never damped are named for their searches alone.
+/// every block, with the count: the ordinary blocks, none of which stops on a Hessian without
+/// a factor.
 #[test]
 fn a_search_that_stopped_short_is_counted_in_every_evaluation_it_did() {
     for layout in LAYOUTS {
-        let result = listing(layout, &capped(1), 4);
+        let population = indefinite_start::ordinary_population(layout);
+        let blocks = layout.blocks() - 1;
+        let result = fit(
+            &population,
+            layout,
+            &capped(1),
+            FitConfig {
+                // Lists every block, so the audit's finding is among the diagnostics.
+                conditional_hessian_flag_below: Some(1e300),
+                ..iterations(4)
+            },
+            OccasionInnerTreatment::WarmStart,
+        )
+        .unwrap();
         let record = &result["block_evaluations"];
+        assert_eq!(record["total_blocks"], blocks, "{layout:?}");
         assert_eq!(
             record["unconverged_block_evaluations"], record["block_evaluations"],
             "{layout:?}"
         );
-        let blocks = record["blocks"].as_array().unwrap();
-        assert_eq!(blocks.len(), layout.blocks(), "{layout:?}");
-        let each = record["block_evaluations"].as_u64().unwrap() / layout.blocks() as u64;
-        for entry in blocks {
+        assert_eq!(record["damped_block_evaluations"], 0, "{layout:?}");
+        let named = record["blocks"].as_array().unwrap();
+        assert_eq!(named.len(), blocks, "{layout:?}");
+        let each = record["block_evaluations"].as_u64().unwrap() / blocks as u64;
+        assert!(each >= 2, "{layout:?}: the start and at least one trial");
+        for entry in named {
             assert_eq!(
                 entry["unconverged_evaluations"], each,
                 "{layout:?}: {entry}"
@@ -307,43 +273,58 @@ fn a_search_that_stopped_short_is_counted_in_every_evaluation_it_did() {
                 entry["unconverged_at_the_reported_point"], true,
                 "{layout:?}"
             );
+            assert!(
+                entry.get("damped_evaluations").is_none(),
+                "{layout:?}: {entry}"
+            );
         }
-        let unconverged = result["boundary_diagnostics"]
+        // One sentence among the diagnostics, the record's own, before the audit's finding.
+        let diagnostics: Vec<&str> = result["boundary_diagnostics"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|line| {
-                line.as_str()
-                    .unwrap()
-                    .contains("had at least one unconverged conditional-mode search")
+            .map(|line| line.as_str().unwrap())
+            .collect();
+        let stopped: Vec<usize> = diagnostics
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| {
+                line.contains("had at least one unconverged conditional-mode search")
             })
-            .count();
-        assert_eq!(unconverged, 1, "{layout:?}");
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(stopped.len(), 1, "{layout:?}: {diagnostics:?}");
+        assert_eq!(record["messages"][0], diagnostics[stopped[0]], "{layout:?}");
+        let audit = &result["conditional_hessian_audit"];
+        assert_eq!(
+            diagnostics.last().copied(),
+            audit["message"].as_str(),
+            "{layout:?}: the audit's finding stays last"
+        );
+        assert!(stopped[0] < diagnostics.len() - 1, "{layout:?}");
     }
 }
 
-/// A fit none of whose evaluations was damped or stopped short has nothing to report: no record
-/// in its result and no sentence among its diagnostics. The population is the ordinary blocks
-/// alone, with searches let run; and the whole population at its start, where every search
-/// converges from the prior mean, the outlying block's included.
+/// A fit none of whose evaluations stopped short has nothing to report: no record in its result
+/// and no sentence among its diagnostics. The ordinary blocks with searches let run; and the
+/// whole population at its start, where every search converges from the prior mean, the
+/// outlying block's included.
 #[test]
 fn a_fit_whose_searches_converge_reports_nothing() {
     for layout in LAYOUTS {
         let ordinary = indefinite_start::ordinary_population(layout);
         let whole = indefinite_start::population(layout);
-        for (population, iterations) in [(&ordinary, 0), (&ordinary, 8), (&whole, 0)] {
-            let result = fit_of(
+        for (population, budget) in [(&ordinary, 0), (&ordinary, 8), (&whole, 0)] {
+            let result = fit(
                 population,
                 layout,
                 &capped(400),
-                FitConfig {
-                    max_iterations: iterations,
-                    ..FitConfig::default()
-                },
+                iterations(budget),
                 OccasionInnerTreatment::WarmStart,
-            );
+            )
+            .unwrap();
             let at = format!(
-                "{layout:?}, {} subjects, {iterations} iterations",
+                "{layout:?}, {} subjects, {budget} iterations",
                 population.subjects.len()
             );
             assert!(
@@ -366,7 +347,14 @@ fn a_fit_whose_searches_converge_reports_nothing() {
 /// each closure it evaluated, which its own counters state.
 #[test]
 fn the_occasion_fitters_count_is_its_counters() {
-    let result = listing(Layout::Occasion, &capped(1), 8);
+    let result = fit(
+        &indefinite_start::ordinary_population(Layout::Occasion),
+        Layout::Occasion,
+        &capped(1),
+        iterations(8),
+        OccasionInnerTreatment::WarmStart,
+    )
+    .unwrap();
     let counters = &result["counters"];
     let evaluations = counters["objective_evaluations"].as_u64().unwrap()
         + counters["closure_evaluations"].as_u64().unwrap();
@@ -382,18 +370,16 @@ fn the_occasion_fitters_count_is_its_counters() {
 /// ordinary blocks, where nothing else is: the fit reports nothing.
 #[test]
 fn a_search_capped_by_the_inexact_inner_treatment_is_not_reported_as_stopped_short() {
-    let result = fit_of(
+    let result = fit(
         &indefinite_start::ordinary_population(Layout::Occasion),
         Layout::Occasion,
         &capped(400),
-        FitConfig {
-            max_iterations: 8,
-            ..FitConfig::default()
-        },
+        iterations(8),
         OccasionInnerTreatment::InexactInner {
             max_inner_iterations: 1,
         },
-    );
+    )
+    .unwrap();
     assert_eq!(
         result["optimizer"],
         "trust_region_occasion_experimental[inexact_inner_1]"

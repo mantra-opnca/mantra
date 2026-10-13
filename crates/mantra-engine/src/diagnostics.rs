@@ -1887,9 +1887,6 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
                     conditional_nll: 0.0,
                     laplace_nll: 0.0,
                     hessian_log_determinant: None,
-                    // Not a placeholder: `posterior_variance` above is read from the group's
-                    // own factorization.
-                    hessian_damping: group.hessian_damping,
                     iterations: 0,
                     converged: group.converged,
                     composed: None,

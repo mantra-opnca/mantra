@@ -90,8 +90,10 @@ impl BlockKind {
 pub enum BlockFinding {
     /// Positive definite, with a prior-whitened eigenvalue below the threshold.
     NearlySingular,
-    /// Not numerically positive definite. A fitter that regularises its log-determinant has
-    /// reported a value for this block that is the regularisation's, not the Hessian's.
+    /// Not numerically positive definite. No evaluation returns a Laplace term for such a block
+    /// (issue #276), so it is not a point a fit reports; a block listed in a fit in progress,
+    /// or one whose Hessian lost its factor to rounding between the evaluation and the audit,
+    /// can be.
     NotPositiveDefinite,
 }
 
@@ -674,7 +676,7 @@ mod tests {
     }
 
     /// A Hessian with no undamped factor is the strongest finding whatever the threshold, and a
-    /// reported log-determinant (a regularised one) is not held against it.
+    /// reported log-determinant is not held against it.
     #[test]
     fn a_hessian_that_is_not_positive_definite_is_flagged_at_any_threshold() {
         let blocks = [

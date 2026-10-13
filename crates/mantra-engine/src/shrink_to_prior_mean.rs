@@ -22,11 +22,11 @@
 
 use mantra_data::SubjectEvents;
 use mantra_model::ExecutableModelPlan;
-use mantra_types::Result;
+use mantra_types::{MantraError, Result};
 
 use crate::block_elimination::{periods_nested_in_group, ArrowSchur, EstimatingEquationJacobian};
 use crate::occasion_execution::{
-    evaluate_subject_occasion_aware_laplace, laplace_nll_from, newton_mode_search,
+    evaluate_subject_occasion_aware_laplace, laplace_nll_from, newton_mode_search, no_laplace_term,
     occasion_aware_observation_gradient_hessian_and_period, occasion_prior_whitening,
     subject_occasion_aware_data_fisher_information, DenseDampedCholesky, KappaCoordinateProvenance,
     LineSearchMerit, ModeLinearAlgebra, SearchTermination, TrustRegion,
@@ -66,12 +66,6 @@ pub struct ShrinkToPriorMeanResult {
     pub full_latent_dimension: usize,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
-    /// The largest diagonal shift a factorization behind `laplace_nll` or `posterior_variance`
-    /// needed (`mantra_model::factor_with_damping_floor`), each in its own coordinates: the
-    /// full-width curvature at `mode`, whose log-determinant is the Laplace term, and the reduced
-    /// curvature the searched coordinates' variances are read from. `0.0` where both have a
-    /// factor; positive, those values are the regularisation's (issue #276).
-    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     /// Gradient norm in the searched coordinates (the convergence criterion).
@@ -455,7 +449,6 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
             full_latent_dimension: n,
             conditional_nll: full.conditional_nll,
             laplace_nll: full.laplace_nll,
-            hessian_damping: full.hessian_damping,
             iterations: full.iterations,
             converged: full.converged,
             reduced_gradient_norm: full.gradient_norm,
@@ -500,7 +493,6 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         full_latent_dimension: n,
         conditional_nll: search.conditional_nll,
         laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
-        hessian_damping: search.hessian_damping,
         iterations: search.iterations,
         converged: search.converged,
         reduced_gradient_norm: search.reduced_gradient_norm,
@@ -591,9 +583,6 @@ pub(crate) struct ShrunkModeSearch<X> {
     pub extra: X,
     /// `logdet` of the full-width curvature at `mode`, in the latent basis.
     pub logdet: f64,
-    /// The largest diagonal shift the factorizations behind `logdet` and `posterior_variance`
-    /// needed, each in its own coordinates; `0.0` where both matrices have a factor.
-    pub hessian_damping: f64,
     /// The full-width posterior-variance diagonal (issue #52 Stage 3): the reduced curvature
     /// `TᵀHT` inverted for the searched coordinates (the exact curvature the search itself used
     /// for its Newton step), and each pinned coordinate's conditional prior variance instead of a
@@ -752,9 +741,10 @@ where
     );
     let LaplaceTerms {
         posterior_variance: reduced_variance,
-        damping: reduced_damping,
         ..
-    } = searched_whitening.laplace_terms(&DenseDampedCholesky, &reduced.hessian)?;
+    } = searched_whitening
+        .laplace_terms(&DenseDampedCholesky, &reduced.hessian)?
+        .ok_or_else(|| no_laplace_term(outcome.termination, outcome.iterations))?;
     let kappa_coordinate_provenance = projection.full_provenance();
     let mut posterior_variance = vec![0.0; mode.len()];
     for (reduced_index, full_index) in projection.searched_full_indices().into_iter().enumerate() {
@@ -770,15 +760,28 @@ where
     }
     // The full-width curvature at the lifted mode, in the full prior's own whitened basis.
     let full = full_whitening.conditional_carrier(&full_whitening.coordinates(&mode)?, observation);
-    let full_terms = full_algebra.curvature_terms(&full.hessian, &[])?;
-    let logdet = full_terms.log_determinant - full_whitening.prior_log_determinant();
+    // The lifted point is a mode of the searched problem, not of the full one: where a pinned
+    // coordinate was informed, the full-width curvature there need not be positive definite,
+    // and the shrunk evaluation then has no Laplace term (issue #276).
+    let logdet = full_algebra
+        .curvature_terms(&full.hessian, &[])?
+        .ok_or_else(|| {
+            MantraError::Numerical(format!(
+                "the full-width conditional Hessian is not positive definite at the shrunk mode \
+                 ({} coordinate(s) pinned at their conditional prior mean, gradient norm {:.3e} \
+                 there), so the shrunk evaluation has no Laplace term",
+                shrunk.len(),
+                full_whitening.latent_gradient_norm(&full.gradient)
+            ))
+        })?
+        .log_determinant
+        - full_whitening.prior_log_determinant();
     let full_gradient_norm = full_whitening.latent_gradient_norm(&full.gradient);
     Ok(ShrunkModeSearch {
         mode,
         conditional_nll,
         extra,
         logdet,
-        hessian_damping: full_terms.damping.max(reduced_damping),
         posterior_variance,
         kappa_coordinate_provenance,
         reduced_latent_dimension,
@@ -959,7 +962,7 @@ mod tests {
     }
 
     #[test]
-    fn shrinking_an_informative_kappa_is_visibly_worse() {
+    fn shrinking_an_informative_kappa_leaves_no_laplace_term() {
         let (omega, pi) = (0.2, 0.3);
         let plan = iv_iov_plan(
             Kernel::Analytical,
@@ -988,15 +991,28 @@ mod tests {
             event.event = mantra_data::EventKind::Observation { value };
         }
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
-        let joint = joint(&plan, &subject, &schedule);
-        let shrunk = shrink(&plan, &subject, &schedule, f64::INFINITY);
-        assert_eq!(shrunk.shrunk_coordinates, vec![1, 2]);
-        assert!(shrunk.full_gradient_norm > 1.0, "{shrunk:?}");
+        assert!(joint(&plan, &subject, &schedule).converged);
+        // Pinning both moves the point so far off the mode that the full-width curvature there
+        // is not positive definite. It used to be shifted until it factored and its
+        // log-determinant reported, a value over a nat worse than the joint one; a shifted
+        // matrix's term is not the evaluation's, and the evaluation says it has none (issue
+        // #276).
+        let error = evaluate_subject_occasion_aware_shrink_to_prior_mean(
+            &plan,
+            &subject,
+            &schedule,
+            f64::INFINITY,
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(
-            shrunk.laplace_nll > joint.laplace_nll + 1.0,
-            "shrunk={}, joint={}",
-            shrunk.laplace_nll,
-            joint.laplace_nll
+            error.contains("not positive definite at the shrunk mode")
+                && error.contains("2 coordinate(s) pinned")
+                && error.contains("no Laplace term"),
+            "{error}"
         );
     }
 

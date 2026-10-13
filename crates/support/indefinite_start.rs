@@ -142,17 +142,6 @@ pub fn first_step() -> f64 {
     -data_gradient(0.0) / eigenvalue(0.0)
 }
 
-/// The diagonal shift that makes every Gershgorin disc of the outlying block's whitened Hessian
-/// non-negative at summed effect `e`, where its eigenvalue is negative: the first rung of
-/// `mantra_model::factor_with_damping_floor`'s schedule, less its `1e-8` margin. With
-/// `J = eigenvalue(e) - 1 < 0` row `k` of `I + J v v'` has the lower bound `1 + J v_k sum(v)`.
-pub fn gershgorin_shift(layout: Layout, e: f64) -> f64 {
-    let deviations: Vec<f64> = layout.variances().iter().map(|v| v.sqrt()).collect();
-    let sum: f64 = deviations.iter().sum();
-    let largest = deviations.iter().copied().fold(0.0, f64::max);
-    -(1.0 + (eigenvalue(e) - 1.0) * largest * sum)
-}
-
 pub fn plan(layout: Layout) -> ExecutableModelPlan {
     let variances = layout.variances();
     let mut next_variance = variances.iter().copied();

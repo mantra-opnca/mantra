@@ -2,10 +2,8 @@
 //! curvature recomputed at the reported mode (issue #271).
 //!
 //! Each group fitter's closure reports a block's mode and its Laplace value, not the joint
-//! Hessian, and the log-determinant inside that value comes from an arrow factor that falls back
-//! to a Gershgorin floor when the Hessian is not positive definite. These functions rebuild each
-//! block's members exactly as the closure that produced it does, and hand the audit the undamped
-//! Hessian's spectrum against the block's own prior
+//! Hessian. These functions rebuild each block's members exactly as the closure that produced
+//! it does, and hand the audit the Hessian's spectrum against the block's own prior
 //! (`mantra_engine::prior_whitened_curvature`). The layouts live in the engine, beside the
 //! carriers; nothing here restates one.
 

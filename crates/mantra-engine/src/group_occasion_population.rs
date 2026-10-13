@@ -47,10 +47,6 @@ pub struct GroupEvaluation {
     pub members: Vec<SubjectEvents>,
     pub mode: Vec<f64>,
     pub posterior_variance: Vec<f64>,
-    /// The diagonal shift the factorization behind `posterior_variance` (and the group's Laplace
-    /// term) needed, as the group's mode search reports it; `0.0` where the Hessian at `mode` has
-    /// a factor (issue #276).
-    pub hessian_damping: f64,
     pub converged: bool,
     pub iterations: usize,
 }
@@ -71,10 +67,6 @@ pub struct GroupOccasionEvaluation {
     pub schedules: Vec<MemberSchedule>,
     pub mode: Vec<f64>,
     pub posterior_variance: Vec<f64>,
-    /// The diagonal shift the factorization behind `posterior_variance` (and the group's Laplace
-    /// term) needed, as the group's mode search reports it; `0.0` where the Hessian at `mode` has
-    /// a factor (issue #276).
-    pub hessian_damping: f64,
     pub converged: bool,
     pub iterations: usize,
 }
@@ -154,13 +146,13 @@ pub fn evaluate_population_group_aware(
                 settings.max_iterations,
                 settings.generic_ode_solver,
                 warm_start.and_then(|cache| cache.seed_for(label.as_str())),
-            )?;
+            )
+            .map_err(|error| crate::occasion_execution::in_block("group", label, error))?;
             Ok(GroupEvaluation {
                 group_label: (*label).clone(),
                 members: members.into_iter().cloned().collect(),
                 mode: result.mode,
                 posterior_variance: result.posterior_variance,
-                hessian_damping: result.hessian_damping,
                 converged: result.converged,
                 iterations: result.iterations,
             })
@@ -229,14 +221,14 @@ pub fn evaluate_population_group_occasion_aware(
                 settings.max_iterations,
                 settings.generic_ode_solver,
                 warm_start.and_then(|cache| cache.seed_for(label.as_str())),
-            )?;
+            )
+            .map_err(|error| crate::occasion_execution::in_block("group", label, error))?;
             Ok(GroupOccasionEvaluation {
                 group_label: (*label).clone(),
                 members: members.into_iter().cloned().collect(),
                 schedules,
                 mode: result.mode,
                 posterior_variance: result.posterior_variance,
-                hessian_damping: result.hessian_damping,
                 converged: result.converged,
                 iterations: result.iterations,
             })

@@ -116,9 +116,6 @@ pub(crate) struct LaplaceTerms {
     pub log_determinant: f64,
     /// The latent posterior variances `diag(L W^-1 L^T)`.
     pub posterior_variance: Vec<f64>,
-    /// The diagonal shift the factorization of `W` needed, in `W`'s own coordinates: both terms
-    /// above are of `W + damping·I`. `0.0` where `W` itself has a factor.
-    pub damping: f64,
 }
 
 impl PriorWhitening {
@@ -491,25 +488,26 @@ impl PriorWhitening {
         }
     }
 
-    /// The Laplace terms of the whitened Hessian `W` at a mode, through `algebra`, from one
-    /// factorization of it.
+    /// The Laplace terms of the whitened Hessian `W` at the point a search ended, through
+    /// `algebra`, from one factorization of `W` itself: `None` where `W` has no Cholesky factor,
+    /// and the block then has no Laplace term (`crate::occasion_execution::no_laplace_term`).
     pub(crate) fn laplace_terms(
         &self,
         algebra: &dyn crate::occasion_execution::ModeLinearAlgebra,
         whitened_hessian: &[Vec<f64>],
-    ) -> Result<LaplaceTerms> {
-        let terms = algebra.curvature_terms(whitened_hessian, &self.rows())?;
-        Ok(LaplaceTerms {
-            log_determinant: self.latent_log_determinant(terms.log_determinant),
-            // Clamped at zero: a damped factor near a flat direction can return a form a few
-            // ulps below it, which is rounding and not a negative variance.
-            posterior_variance: terms
-                .inverse_quadratic_forms
-                .into_iter()
-                .map(|variance| variance.max(0.0))
-                .collect(),
-            damping: terms.damping,
-        })
+    ) -> Result<Option<LaplaceTerms>> {
+        Ok(algebra
+            .curvature_terms(whitened_hessian, &self.rows())?
+            .map(|terms| LaplaceTerms {
+                log_determinant: self.latent_log_determinant(terms.log_determinant),
+                // Clamped at zero: a form of a nearly singular factor can come back a few ulps
+                // below it, which is rounding and not a negative variance.
+                posterior_variance: terms
+                    .inverse_quadratic_forms
+                    .into_iter()
+                    .map(|variance| variance.max(0.0))
+                    .collect(),
+            }))
     }
 
     /// Row `i` of `L` over the whole latent index, for every `i`: `L^T e_i`.

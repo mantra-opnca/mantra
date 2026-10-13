@@ -3358,25 +3358,14 @@ pub struct OccasionAwareLaplaceResult {
     pub laplace_nll: f64,
     /// `logdet(H)` of the full-width Hessian at `mode`: the term inside `laplace_nll`.
     pub hessian_log_determinant: f64,
-    /// The diagonal shift the factorization behind `hessian_log_determinant`, `laplace_nll` and
-    /// `posterior_variance` needed (`mantra_model::factor_with_damping_floor`); `0.0` where the
-    /// Hessian at `mode` has a factor, which it has at a mode a search converged to. Where it is
-    /// positive those three are the regularisation's and not the Hessian's (issue #276).
-    ///
-    /// It is a shift of the Hessian in the search's own coordinates
-    /// ([`PriorWhitening::for_search`]), `u` with `latent = L C u`: the basis where the prior is
-    /// the identity wherever no prior standard deviation exceeds one (`C = I`), and that basis
-    /// rescaled to the latent vector's own unit along a looser direction, where the same shift
-    /// is `hessian_damping / C_jj^2` of the whitened Hessian.
-    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     pub gradient_norm: f64,
 }
 
 /// Finds the joint conditional mode over the subject's full latent vector `[eta;
-/// kappa_group_0; ...]` by plain Newton iteration with a backtracking line search and a Cholesky-
-/// damping-floor fallback for a non-positive-definite Hessian (`mantra_model::
+/// kappa_group_0; ...]` by plain Newton iteration with a backtracking line search, a step being
+/// taken from a damped factor where the Hessian has none (`mantra_model::
 /// cholesky_with_damping_floor`, the same tool the #77 identifiability/subspace-projection code
 /// already relies on) — deliberately *not* the full production damped-Newton/trust-region search
 /// (`damped_newton_eta_search`), which stays scoped to the eta-only pipeline until `joint_laplace`
@@ -3435,7 +3424,7 @@ pub fn evaluate_subject_occasion_aware_laplace_and_period(
 
 /// [`evaluate_subject_occasion_aware_laplace`]'s outcome together with everything the search
 /// computed at the mode and would otherwise drop (issue #52 Stage 4): the conditional objective's
-/// gradient and Hessian, the one damping-floored Cholesky factor the log-determinant and posterior
+/// gradient and Hessian, the one Cholesky factor the log-determinant and posterior
 /// variance were both read from, and why the search stopped. A population closure over
 /// `(theta, Omega, Pi, sigma)` factors the latent Hessian exactly once per subject, so it consumes
 /// this rather than re-deriving the mode's curvature.
@@ -3457,14 +3446,12 @@ pub struct OccasionAwareLaplaceDetailed {
     /// `d²(conditional_nll)/dz²` at the mode, `I + L^T A L` for the observation term's latent
     /// Hessian `A`, undamped. The latent-basis Hessian is `L^-T (.) L^-1` of it.
     pub whitened_hessian: Vec<Vec<f64>>,
-    /// Cholesky lower triangle the log-determinant in `result.laplace_nll` and
-    /// `result.posterior_variance` were both computed from
-    /// (`mantra_model::cholesky_with_damping_floor`), carried to the whitened basis: the factor
-    /// of `whitened_hessian` where `result.hessian_damping` is zero, and otherwise of
-    /// `whitened_hessian + result.hessian_damping · C^-2`, the shift having been applied in the
-    /// search's coordinates.
+    /// Cholesky lower triangle of `whitened_hessian`, the factor both `result.laplace_nll`'s
+    /// log-determinant and `result.posterior_variance` were computed from. It is the matrix's
+    /// own: an evaluation whose Hessian has no factor where its search ended has no Laplace term
+    /// and is an error ([`no_laplace_term`]), never a term read from a shifted matrix.
     pub whitened_hessian_lower: Vec<Vec<f64>>,
-    /// `ln|W|` of `whitened_hessian` (damped if it was): `result.hessian_log_determinant` plus
+    /// `ln|W|` of `whitened_hessian`: `result.hessian_log_determinant` plus
     /// the prior's `ln|Sigma|`. The Laplace value is `obs + 0.5 z'z + 0.5 ln|W|`; a closure that
     /// differentiates the log-determinant term by finite differences differences this, which
     /// does not carry `ln|Sigma|` of a re-factored covariance.
@@ -3558,9 +3545,8 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         &|gradient| search.latent_gradient_norm(gradient),
     )?;
     // One factorization serves both the log-determinant and the posterior variance.
-    let mut hessian_damping = 0.0;
-    let search_lower =
-        mantra_model::cholesky_with_damping_floor(&outcome.carrier.hessian, &mut hessian_damping)?;
+    let search_lower = mantra_model::cholesky(&outcome.carrier.hessian)
+        .map_err(|_| no_laplace_term(outcome.termination, outcome.iterations))?;
     // `ln|H|` of the latent-basis Hessian, from the factor in the search's coordinates.
     let search_log_determinant = crate::logdet_from_cholesky(&search_lower);
     let logdet = search.latent_log_determinant(search_log_determinant);
@@ -3575,7 +3561,6 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         result: OccasionAwareLaplaceResult {
             laplace_nll: laplace_nll_from(conditional_nll, logdet, n),
             hessian_log_determinant: logdet,
-            hessian_damping,
             mode: search.latent_from(&start, &outcome.point),
             posterior_variance,
             conditional_nll,
@@ -3609,17 +3594,17 @@ pub fn occasion_prior_whitening(
 }
 
 /// `ln|W|` of the occasion-aware latent Hessian in the basis where the prior is the identity,
-/// `W = I + L^T A L`, at a *given* latent point, with no mode search (issue #257), and the
-/// damping its factorization needed. The population closure evaluates it off the mode, along the
-/// implicit-function-theorem path, to differentiate the Laplace log-determinant without the
-/// mode-solve noise a re-solved finite difference carries.
+/// `W = I + L^T A L`, at a *given* latent point, with no mode search (issue #257). The population
+/// closure evaluates it off the mode, along the implicit-function-theorem path, to differentiate
+/// the Laplace log-determinant without the mode-solve noise a re-solved finite difference
+/// carries. A `W` with no Cholesky factor at that point has no log-determinant and is an error,
+/// as at a mode ([`no_laplace_term`]).
 ///
 /// At a converged mode it is
 /// [`evaluate_subject_occasion_aware_laplace_detailed_and_period`]'s
 /// `whitened_hessian_log_determinant`: bit for bit where no prior standard deviation exceeds
 /// one, and to rounding otherwise, that evaluation factoring the same Hessian in its search's
-/// coordinates ([`PriorWhitening::for_search`]) and this one in the whitened basis itself. The
-/// two dampings are in those two coordinates.
+/// coordinates ([`PriorWhitening::for_search`]) and this one in the whitened basis itself.
 ///
 /// `ln|H| = ln|W| - ln|Sigma|` for the latent-basis Hessian `H`. The difference is taken of
 /// `ln|W|`: the covariance of a perturbed plan is a matrix that is factored again, and once it is
@@ -3633,7 +3618,7 @@ pub fn occasion_aware_whitened_hessian_logdet(
     period_schedule: Option<&SubjectPeriodSchedule>,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<WhitenedHessianLogdet> {
+) -> Result<f64> {
     let whitening = occasion_prior_whitening(model, schedule, period_schedule)?;
     let observation = occasion_aware_observation_gradient_hessian_and_period(
         model,
@@ -3647,21 +3632,51 @@ pub fn occasion_aware_whitened_hessian_logdet(
     for (i, row) in whitened.iter_mut().enumerate() {
         row[i] += 1.0;
     }
-    let mut damping = 0.0;
-    let lower = mantra_model::cholesky_with_damping_floor(&whitened, &mut damping)?;
-    Ok(WhitenedHessianLogdet {
-        log_determinant: crate::logdet_from_cholesky(&lower),
-        damping,
-    })
+    let lower = mantra_model::cholesky(&whitened).map_err(|_| {
+        MantraError::Numerical(
+            "the block's conditional Hessian is not positive definite at the latent point its \
+             log-determinant is differenced at, so it has no log-determinant there"
+                .into(),
+        )
+    })?;
+    Ok(crate::logdet_from_cholesky(&lower))
 }
 
-/// [`occasion_aware_whitened_hessian_logdet`]'s value: `ln|W + damping·I|`, and the shift its
-/// factorization needed in the basis where the prior is the identity (`0.0` where `W` has a
-/// factor).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WhitenedHessianLogdet {
-    pub log_determinant: f64,
-    pub damping: f64,
+/// The failure of a block whose conditional Hessian has no Cholesky factor at the point its mode
+/// search ended (issue #276). A Laplace term is half the log-determinant of that Hessian. Where
+/// the Hessian is not positive definite there is no such term, and a shifted matrix's is the
+/// shift's: under the Gershgorin floor it can be twenty nats below anything the block's data
+/// support, or far above, by how tight the bound happens to be. So no carrier returns one: the
+/// evaluation fails for that block, by name, and stays in its caller's denominator, as the
+/// single-level evaluation's does (`SubjectErrorKind::NonPositiveDefiniteHessian`). A mode
+/// search's *steps* may be taken from a damped factor; that is the search's device and reaches
+/// no result.
+///
+/// The message names no block: the caller that knows which group, unit or subject it was adds
+/// that with [`in_block`].
+pub(crate) fn no_laplace_term(termination: SearchTermination, iterations: usize) -> MantraError {
+    MantraError::Numerical(format!(
+        "the block's conditional Hessian is not positive definite where its mode search ended \
+         ({termination:?} after {iterations} iterations), so the block has no Laplace term"
+    ))
+}
+
+/// `error` with the block it came from put first: `group `B`: ...`. A population evaluation that
+/// stops on its first failing block says which one it was, so a refused trial or a failed fit
+/// names it (issue #276). The error's kind is kept.
+pub fn in_block(kind: &str, label: &str, error: MantraError) -> MantraError {
+    let named = |message: String| format!("{kind} `{label}`: {message}");
+    match error {
+        MantraError::Validation(message) => MantraError::Validation(named(message)),
+        MantraError::Unsupported(message) => MantraError::Unsupported(named(message)),
+        MantraError::Numerical(message) => MantraError::Numerical(named(message)),
+        MantraError::OdeSolverFailure { kind, message } => MantraError::OdeSolverFailure {
+            kind,
+            message: named(message),
+        },
+        MantraError::Serialization(message) => MantraError::Serialization(named(message)),
+        MantraError::Io(message) => MantraError::Io(named(message)),
+    }
 }
 
 /// `conditional_nll + 0.5*logdet(H) - 0.5*n*ln(2*pi)`: the Laplace approximation of the marginal
@@ -3672,15 +3687,10 @@ pub(crate) fn laplace_nll_from(conditional_nll: f64, logdet: f64, n: usize) -> f
 
 /// What a Laplace term reads from one factorization of its curvature matrix.
 pub(crate) struct CurvatureTerms {
-    /// `ln|H + damping·I|`.
+    /// `ln|H|`.
     pub log_determinant: f64,
-    /// `v' (H + damping·I)^-1 v` for each vector asked for, in order.
+    /// `v' H^-1 v` for each vector asked for, in order.
     pub inverse_quadratic_forms: Vec<f64>,
-    /// The diagonal shift the factorization needed
-    /// (`mantra_model::factor_with_damping_floor`), in the matrix's own coordinates; `0.0` where
-    /// `H` itself has a factor. A term read from a damped factor is the regularisation's, not the
-    /// Hessian's, and whoever reports the term reports this with it (issue #276).
-    pub damping: f64,
 }
 
 /// The linear algebra a Newton mode search needs from its curvature matrix (issue #52 Stage 2):
@@ -3688,18 +3698,24 @@ pub(crate) struct CurvatureTerms {
 /// ends. `DenseDampedCholesky` is `joint_laplace`'s own dense treatment; `block_elimination`
 /// supplies an arrow-structured Schur-complement one.
 pub(crate) trait ModeLinearAlgebra {
-    /// A step of the search. Its factorization may be damped, which is the search's own device
-    /// and is not reported: only the point the search ends at enters a result.
+    /// A step of the search. Where the matrix has no Cholesky factor the step is taken from
+    /// `H + d I` on `mantra_model::factor_with_damping_floor`'s schedule: a search device, which
+    /// reaches no result.
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>>;
     /// `ln|H|` and `v' H^-1 v` for each of `vectors` (what a posterior variance in another basis
-    /// is made of, [`PriorWhitening::latent_variances`]), from one factorization of `hessian`,
-    /// with the damping that factorization needed.
-    fn curvature_terms(&self, hessian: &[Vec<f64>], vectors: &[Vec<f64>])
-        -> Result<CurvatureTerms>;
+    /// is made of, [`PriorWhitening::latent_variances`]), from one factorization of `hessian`
+    /// itself, never of a shifted matrix: `None` where `hessian` has no Cholesky factor, which
+    /// the caller reports as a block with no Laplace term ([`no_laplace_term`]).
+    fn curvature_terms(
+        &self,
+        hessian: &[Vec<f64>],
+        vectors: &[Vec<f64>],
+    ) -> Result<Option<CurvatureTerms>>;
 }
 
-/// Dense Cholesky with `mantra_model::cholesky_with_damping_floor`'s fallback for a
-/// non-positive-definite matrix, starting from zero damping on every call.
+/// Dense Cholesky. A Newton step falls back to `mantra_model::cholesky_with_damping_floor` for a
+/// matrix that is not positive definite, starting from zero damping on every call; the curvature
+/// terms do not.
 pub(crate) struct DenseDampedCholesky;
 
 impl ModeLinearAlgebra for DenseDampedCholesky {
@@ -3713,9 +3729,10 @@ impl ModeLinearAlgebra for DenseDampedCholesky {
         &self,
         hessian: &[Vec<f64>],
         vectors: &[Vec<f64>],
-    ) -> Result<CurvatureTerms> {
-        let mut damping = 0.0;
-        let lower = mantra_model::cholesky_with_damping_floor(hessian, &mut damping)?;
+    ) -> Result<Option<CurvatureTerms>> {
+        let Ok(lower) = mantra_model::cholesky(hessian) else {
+            return Ok(None);
+        };
         let inverse_quadratic_forms = vectors
             .iter()
             .map(|vector| {
@@ -3723,11 +3740,10 @@ impl ModeLinearAlgebra for DenseDampedCholesky {
                 Ok(vector.iter().zip(&solved).map(|(a, b)| a * b).sum())
             })
             .collect::<Result<_>>()?;
-        Ok(CurvatureTerms {
+        Ok(Some(CurvatureTerms {
             log_determinant: crate::logdet_from_cholesky(&lower),
             inverse_quadratic_forms,
-            damping,
-        })
+        }))
     }
 }
 
@@ -6423,11 +6439,11 @@ mod tests {
         .unwrap();
         assert!(detailed.result.converged);
         assert_eq!(detailed.termination, SearchTermination::Converged);
-        assert_eq!(detailed.result.hessian_damping, 0.0);
         let n = detailed.result.mode.len();
         let whitened_logdet = DenseDampedCholesky
             .curvature_terms(&detailed.whitened_hessian, &[])
             .unwrap()
+            .expect("positive definite at a converged mode")
             .log_determinant;
         let logdet = whitened_logdet - detailed.whitening.prior_log_determinant();
         assert_eq!(

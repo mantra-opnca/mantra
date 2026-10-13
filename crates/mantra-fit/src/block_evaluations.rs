@@ -2,17 +2,26 @@
 //! point it reports (issue #276).
 //!
 //! The occasion, group, group-occasion and group-chain fitters evaluate each block by a mode
-//! search and a factorization of the block's Hessian where the search ends. A factorization
-//! falls back to a diagonal shift where the Hessian has no factor
-//! (`mantra_model::factor_with_damping_floor`), and a search stops at its iteration limit where
-//! it has not converged; either way the evaluation returns a number and the fit carries on with
-//! it. The audit of issue #271 reads the point a fit reports. This is the record of every
-//! evaluation before it: which blocks were regularised or stopped short, in how many of the
-//! evaluations the fit used, and by how much.
+//! search and a factorization of the block's Hessian where the search ends. Three things can
+//! happen to a block short of an exact evaluation at a converged mode.
 //!
-//! Every evaluation whose value the fit used is counted, the trials it refused included: a
-//! refused trial's objective is what refused it. A search step's own damping is the search's
-//! device and is not counted; only the point a search ends at enters a result.
+//! - **Its Hessian has no Cholesky factor where the search ended.** The block then has no
+//!   Laplace term, and no carrier returns one read from a shifted matrix
+//!   (`mantra_engine`'s `no_laplace_term`): the evaluation fails by name. At the start that is
+//!   the fit's error; at a trial it is a refused trial, with the block in the trace's
+//!   `rejection_detail`. It is not an evaluation the fit used, and is not counted here.
+//! - **Its search stopped before it converged**, at a point where the Hessian does have a
+//!   factor. The evaluation returns a number and the fit uses it.
+//! - **Its elimination needed a shift.** A closure eliminates the latent vector with its own
+//!   factor of a Hessian the engine has just factored as it stands; a shift there is rounding
+//!   at a Hessian on the edge of having a factor, the single-level closures' case (issue #143).
+//!
+//! The audit of issue #271 reads the point a fit reports. This is the record of the last two
+//! over every evaluation before it: which blocks, in how many of the evaluations the fit used.
+//!
+//! Every evaluation whose value the fit used is counted, the trials it then refused on that
+//! value included: a refused trial's objective is what refused it. A search step's own damping
+//! is the search's device and is not counted; only the point a search ends at enters a result.
 //!
 //! One collector ([`BlockEvaluations`]) and one function ([`report`]) serve the four fitters.
 //! They differ only in what an evaluation is:
@@ -42,16 +51,17 @@ pub(crate) const UNCONVERGED_SEARCH: &str = "had at least one unconverged condit
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct BlockEvaluation {
     pub(crate) block: String,
-    /// The largest diagonal shift a factorization behind the block's terms needed, in that
-    /// factorization's own coordinates; `0.0` where every one was the matrix's own.
+    /// The diagonal shift the factor a closure eliminated the block's latent vector with
+    /// needed, in the basis where the block's priors are the identity; `0.0` where the factor
+    /// was the Hessian's own, and for an evaluation that eliminates nothing.
     pub(crate) damping: f64,
     /// A mode search behind the block's terms stopped before it converged.
     pub(crate) unconverged: bool,
 }
 
 impl BlockEvaluation {
-    /// A block of a closure: its mode search, and what the factorizations and the
-    /// log-determinant re-solves behind its terms needed.
+    /// A block of a closure: its mode search, the re-solves behind its log-determinant
+    /// gradient, and the shift its elimination needed.
     pub(crate) fn of_closure(
         block: &str,
         converged: bool,
@@ -59,7 +69,7 @@ impl BlockEvaluation {
     ) -> Self {
         Self {
             block: block.to_string(),
-            damping: regularization.largest_damping(),
+            damping: regularization.latent_hessian_damping,
             unconverged: !converged || regularization.logdet_gradient_unconverged > 0,
         }
     }
@@ -111,11 +121,12 @@ impl BlockEvaluations {
 #[serde(deny_unknown_fields)]
 pub struct EvaluatedBlock {
     pub block: String,
-    /// Evaluations in which a factorization behind the block's terms was shifted.
+    /// Evaluations in which a closure eliminated the block's latent vector through a shifted
+    /// factor.
     #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
     pub damped_evaluations: usize,
-    /// The largest shift, in the coordinates of its own factorization: a multiple of the prior's
-    /// curvature wherever no prior standard deviation of the block exceeds one.
+    /// The largest shift, in the basis where the block's priors are the identity: a multiple of
+    /// the prior's own curvature.
     #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
     pub largest_damping: f64,
     /// Whether the block is still damped at the point the fit reports.
@@ -142,14 +153,18 @@ pub struct BlockEvaluationReport {
     /// start, every trial that evaluated (adopted or refused), and each closure the fitter takes
     /// apart from its objective.
     pub block_evaluations: usize,
-    /// Of those, the ones in which a factorization behind the block's Laplace term, its
-    /// conditional gradient and Hessian or its log-determinant gradient needed a diagonal shift.
+    /// Of those, the ones in which a closure eliminated the block's latent vector through a
+    /// shifted factor, so that its conditional gradient and Hessian are the shifted block's. (A
+    /// block's Laplace term is never read from one: such an evaluation has no value and is a
+    /// refused trial.)
     pub damped_block_evaluations: usize,
-    /// The largest shift, in the coordinates of its own factorization.
+    /// The largest shift, in the basis where the block's priors are the identity.
     #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
     pub largest_damping: f64,
-    /// Of `block_evaluations`, the ones in which a mode search behind the block's terms stopped
-    /// before it converged. A search capped by the fit's own declared treatment is not counted.
+    /// Of `block_evaluations`, the ones in which a mode search behind the block's terms (its
+    /// own, or a re-solve behind its log-determinant gradient) stopped before it converged, at
+    /// a point where the block's Hessian has a factor. A search capped by the fit's own declared
+    /// treatment is not counted.
     pub unconverged_block_evaluations: usize,
     /// Every block either happened to, by name.
     pub blocks: Vec<EvaluatedBlock>,
@@ -224,10 +239,10 @@ pub(crate) fn report(
     if !damped.is_empty() {
         messages.push(format!(
             "{} of {total_blocks} {} {REQUIRED_DAMPING} the joint latent Hessian numerically \
-             positive definite during an evaluation of the objective, gradient or Hessian while \
-             fitting: {}; {damped_block_evaluations} of {block_evaluations} block evaluations in \
-             all, each damping in the coordinates of its own factorization; the Laplace term and \
-             the curvature of {} at those evaluations were {REGULARIZED_NOT_EXACT}; {}",
+             positive definite when a gradient/Hessian evaluation eliminated the latent vector \
+             while fitting: {}; {damped_block_evaluations} of {block_evaluations} block \
+             evaluations in all; the curvature contribution of {} to those steps was \
+             {REGULARIZED_NOT_EXACT}; {}",
             damped.len(),
             kind.noun(total_blocks),
             named(&damped, |block| format!(
@@ -396,11 +411,10 @@ mod tests {
             record.messages,
             [
                 "1 of 3 groups required damping to keep the joint latent Hessian numerically \
-                 positive definite during an evaluation of the objective, gradient or Hessian \
-                 while fitting: odd (2 evaluations, largest damping 0.700); 2 of 9 block \
-                 evaluations in all, each damping in the coordinates of its own factorization; \
-                 the Laplace term and the curvature of that block at those evaluations were \
-                 regularized rather than exact; none of them is damped at the fitted point",
+                 positive definite when a gradient/Hessian evaluation eliminated the latent \
+                 vector while fitting: odd (2 evaluations, largest damping 0.700); 2 of 9 block \
+                 evaluations in all; the curvature contribution of that block to those steps \
+                 was regularized rather than exact; none of them is damped at the fitted point",
                 "2 of 3 groups had at least one unconverged conditional-mode search during an \
                  evaluation of the objective, gradient or Hessian while fitting: b (2 \
                  evaluations), odd (1 evaluation); 3 of 9 block evaluations in all; objective \
@@ -446,18 +460,16 @@ mod tests {
              7.00), g5 (1 evaluation, largest damping 6.00), g4 (1 evaluation, largest damping \
              5.00), g3 (1 evaluation, largest damping 4.00), 3 more;"
         ));
-        assert!(sentence.contains("the curvature of those blocks"));
+        assert!(sentence.contains("the curvature contribution of those blocks"));
     }
 
     /// A closure block is unconverged when its own search or any re-solve behind its
-    /// log-determinant gradient stopped short, and its damping is the largest of the three; an
+    /// log-determinant gradient stopped short, and its damping is its elimination's; an
     /// evaluation whose cap is declared counts the damping and not the stop.
     #[test]
     fn a_closure_block_is_read_from_its_search_and_its_regularization() {
         let regularization = BlockRegularization {
-            laplace_hessian_damping: 0.2,
             latent_hessian_damping: 0.5,
-            logdet_gradient_damping: 0.1,
             logdet_gradient_unconverged: 0,
         };
         let block = BlockEvaluation::of_closure("g", true, &regularization);

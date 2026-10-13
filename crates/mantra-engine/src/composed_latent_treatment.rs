@@ -58,10 +58,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::block_elimination::{
-    direction_sensitivity_width, evaluate_subject_occasion_aware_block_elimination,
-    periods_nested_in_group, segment_groups_increase, truncated_carrier,
+    direction_sensitivity_width, periods_nested_in_group,
+    search_subject_occasion_aware_block_elimination, segment_groups_increase, truncated_carrier,
     truncated_gradient_jacobian_observation_carrier, truncated_observation_carrier,
     washout_truncated_carrier, washout_truncated_observation_carrier, BlockSearchDirection,
+    BlockSearchWithoutLaplaceTerm,
 };
 use crate::occasion_execution::{
     evaluate_subject_occasion_aware_laplace_detailed_and_period, laplace_nll_from,
@@ -393,7 +394,9 @@ pub enum FallbackReason {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BlockAttempt {
-    /// `None` when the attempt failed with an error.
+    /// `None` when the attempt failed with an error, or ended where its truncated Hessian has
+    /// no Cholesky factor and so has no Laplace value (issue #276; `error` then says so, and
+    /// the search's own outcome is still below).
     pub laplace_nll: Option<f64>,
     pub converged: bool,
     /// `None` when the attempt failed with an error.
@@ -410,12 +413,6 @@ pub struct BlockAttempt {
     /// The nats-scale check's estimate, when the policy asked for one and the block converged.
     pub carry_over_estimate: Option<CarryOverErrorEstimate>,
     pub error: Option<String>,
-    /// The largest diagonal shift a factorization behind this attempt's `laplace_nll` needed
-    /// (`mantra_model::factor_with_damping_floor`), in that factor's own coordinates; omitted
-    /// where none did. Where it is positive the value is the regularisation's and not the
-    /// Hessian's (issue #276). Not `carry_over_estimate.damping`, which is the check carrier's.
-    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
-    pub hessian_damping: f64,
 }
 
 impl BlockAttempt {
@@ -459,12 +456,6 @@ pub struct ComposedLatentTreatmentResult {
     /// problem under structural marginalization. `None` only in results written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hessian_log_determinant: Option<f64>,
-    /// The largest diagonal shift a factorization behind `hessian_log_determinant`, `laplace_nll`
-    /// or `posterior_variance` needed (`mantra_model::factor_with_damping_floor`), in that
-    /// factor's own coordinates, for the carrier that is reported; omitted where none did. Where
-    /// it is positive those values are the regularisation's and not the Hessian's (issue #276).
-    #[serde(default, skip_serializing_if = "mantra_types::omit::zero")]
-    pub hessian_damping: f64,
     pub carrier: ComposedCarrier,
     pub fallback: Option<FallbackReason>,
     pub block_attempt: Option<BlockAttempt>,
@@ -512,7 +503,6 @@ struct PathOutcome {
     conditional_nll: f64,
     laplace_nll: f64,
     hessian_log_determinant: f64,
-    hessian_damping: f64,
     shrunk: Vec<usize>,
     relative_information: Vec<f64>,
     estimated_screening_cost_nats: Vec<f64>,
@@ -632,7 +622,41 @@ pub fn evaluate_subject_occasion_aware_composed(
             max_iterations,
             generic_ode_solver,
         ) {
-            Ok(outcome) => {
+            // A search with no Laplace term is not a block result. It falls back for the
+            // reason the search gives: that it did not converge, or, where it did, that the
+            // truncated Hessian at its root has no factor.
+            Ok(Err(stopped)) => {
+                let (distance, distance_group) = max_group_prior_distance(
+                    model,
+                    schedule.group_count(),
+                    reduced_period_groups,
+                    &stopped.mode,
+                )?;
+                let error = stopped.error().to_string();
+                fallback = Some(if stopped.converged {
+                    FallbackReason::BlockFailed {
+                        error: error.clone(),
+                    }
+                } else {
+                    FallbackReason::BlockNotConverged {
+                        termination: stopped.termination,
+                    }
+                });
+                block_attempt = Some(BlockAttempt {
+                    laplace_nll: None,
+                    converged: stopped.converged,
+                    termination: Some(stopped.termination),
+                    iterations: stopped.iterations,
+                    dropped_carry_over_sensitivity: stopped.dropped_carry_over_sensitivity,
+                    normalized_dropped_carry_over_sensitivity: stopped
+                        .normalized_dropped_carry_over_sensitivity,
+                    max_group_prior_distance: distance,
+                    max_group_prior_distance_group: distance_group,
+                    carry_over_estimate: None,
+                    error: Some(error),
+                });
+            }
+            Ok(Ok(outcome)) => {
                 let (distance, distance_group) = max_group_prior_distance(
                     model,
                     schedule.group_count(),
@@ -650,7 +674,6 @@ pub fn evaluate_subject_occasion_aware_composed(
                     max_group_prior_distance_group: distance_group,
                     carry_over_estimate: None,
                     error: None,
-                    hessian_damping: outcome.hessian_damping,
                 };
                 let max_normalized = attempt.max_normalized_dropped_carry_over_sensitivity();
                 // Issue #81 Stage 2a phase 7: the recheck's period-window depth pairs with its own
@@ -727,7 +750,6 @@ pub fn evaluate_subject_occasion_aware_composed(
                     max_group_prior_distance_group: 0,
                     carry_over_estimate: None,
                     error: Some(error.to_string()),
-                    hessian_damping: 0.0,
                 });
             }
         }
@@ -800,7 +822,6 @@ pub fn evaluate_subject_occasion_aware_composed(
         conditional_nll: outcome.conditional_nll,
         laplace_nll: outcome.laplace_nll,
         hessian_log_determinant: Some(outcome.hessian_log_determinant),
-        hessian_damping: outcome.hessian_damping,
         carrier,
         fallback,
         block_attempt,
@@ -1283,7 +1304,7 @@ fn block_path(
     tolerance: f64,
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<PathOutcome> {
+) -> Result<std::result::Result<PathOutcome, BlockSearchWithoutLaplaceTerm>> {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let kappa_groups = schedule.group_count();
@@ -1319,7 +1340,7 @@ fn block_path(
         shrunk,
     } = screening;
     if shrunk.is_empty() {
-        let block = evaluate_subject_occasion_aware_block_elimination(
+        let block = match search_subject_occasion_aware_block_elimination(
             model,
             subject,
             schedule,
@@ -1328,15 +1349,17 @@ fn block_path(
             tolerance,
             max_iterations,
             generic_ode_solver,
-        )?;
-        return Ok(PathOutcome {
+        )? {
+            Ok(block) => block,
+            Err(stopped) => return Ok(Err(stopped)),
+        };
+        return Ok(Ok(PathOutcome {
             mode: block.mode,
             kappa_coordinate_provenance: vec![KappaCoordinateProvenance::Estimated; n],
             posterior_variance: block.posterior_variance,
             conditional_nll: block.conditional_nll,
             laplace_nll: block.laplace_nll,
             hessian_log_determinant: block.hessian_log_determinant,
-            hessian_damping: block.hessian_damping,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
@@ -1348,7 +1371,7 @@ fn block_path(
             full_gradient_norm: block.gradient_norm,
             dropped: block.dropped_carry_over_sensitivity,
             normalized_dropped: block.normalized_dropped_carry_over_sensitivity,
-        });
+        }));
     }
     let jacobian_search = |latent: &[f64]| {
         truncated_gradient_jacobian_observation_carrier(
@@ -1396,11 +1419,10 @@ fn block_path(
         max_iterations,
         Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
-    Ok(PathOutcome {
+    Ok(Ok(PathOutcome {
         conditional_nll: search.conditional_nll,
         laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         hessian_log_determinant: search.logdet,
-        hessian_damping: search.hessian_damping,
         mode: search.mode,
         posterior_variance: search.posterior_variance,
         kappa_coordinate_provenance: search.kappa_coordinate_provenance,
@@ -1415,7 +1437,7 @@ fn block_path(
         full_gradient_norm: search.full_gradient_norm,
         dropped: search.extra.dropped_carry_over_sensitivity,
         normalized_dropped: search.extra.normalized_dropped_carry_over_sensitivity,
-    })
+    }))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1481,7 +1503,6 @@ fn joint_path(
             conditional_nll: joint.result.conditional_nll,
             laplace_nll: joint.result.laplace_nll,
             hessian_log_determinant: joint.result.hessian_log_determinant,
-            hessian_damping: joint.result.hessian_damping,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
@@ -1534,7 +1555,6 @@ fn joint_path(
         conditional_nll: search.conditional_nll,
         laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
         hessian_log_determinant: search.logdet,
-        hessian_damping: search.hessian_damping,
         mode: search.mode,
         posterior_variance: search.posterior_variance,
         kappa_coordinate_provenance: search.kappa_coordinate_provenance,
@@ -1555,7 +1575,9 @@ fn joint_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::block_elimination::{ArrowSchur, BlockEliminationResult};
+    use crate::block_elimination::{
+        evaluate_subject_occasion_aware_block_elimination, ArrowSchur, BlockEliminationResult,
+    };
     use crate::iov_test_support::*;
     use crate::occasion_execution::{
         evaluate_subject_occasion_aware_laplace, subject_occasion_aware_data_fisher_information,
@@ -2599,14 +2621,14 @@ mod tests {
                 "arrow={arrow_step:?} dense={dense_step:?}"
             );
         }
-        let arrow_logdet = arrow
-            .curvature_terms(&hessian, &[])
-            .unwrap()
-            .log_determinant;
-        let dense_logdet = DenseDampedCholesky
-            .curvature_terms(&hessian, &[])
-            .unwrap()
-            .log_determinant;
+        let logdet = |algebra: &dyn ModeLinearAlgebra| {
+            algebra
+                .curvature_terms(&hessian, &[])
+                .unwrap()
+                .expect("positive definite")
+                .log_determinant
+        };
+        let (arrow_logdet, dense_logdet) = (logdet(&arrow), logdet(&DenseDampedCholesky));
         assert!((arrow_logdet - dense_logdet).abs() < 1e-12);
         // The shrunk KAPPA_V follows its conditional prior mean given KAPPA_CL.
         let lifted = projection.lift(&[0.05, 0.1, 0.15, -0.1]);

@@ -311,12 +311,14 @@ pub struct OccasionFitResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
     /// What the evaluations this fit used said of each subject's block on the way to the fitted
-    /// point (issue #276): each subject whose latent Hessian was damped, or whose mode search
-    /// stopped short, in an objective evaluation (the start and every trial, refused ones
-    /// included) or a gradient/Hessian closure (the start and every adopted point). A closure's
-    /// searches are not counted as stopped short under an inexact-inner treatment, which caps
-    /// them by declaration. Omitted when no evaluation had either, so such a fit's result is
-    /// unchanged.
+    /// point (issue #276): each subject whose mode search stopped short, or whose latent vector
+    /// a closure eliminated through a shifted factor, in an objective evaluation (the start and
+    /// every trial, refused ones included) or a gradient/Hessian closure (the start and every
+    /// adopted point). An evaluation with a subject whose Hessian has no Cholesky factor where
+    /// its search ended has no value: it is a refused trial, named in the trace, and is not
+    /// counted here. A closure's searches are not counted as stopped short under an
+    /// inexact-inner treatment, which caps them by declaration. Omitted when no evaluation had
+    /// either, so such a fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<crate::BlockEvaluationReport>,
 }
@@ -350,7 +352,9 @@ fn objective_blocks(evaluation: &OccasionPopulationEvaluation) -> Vec<BlockEvalu
             mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) => {
                 Some(BlockEvaluation {
                     block: subject.subject.0.clone(),
-                    damping: subject.hessian_damping,
+                    // An objective evaluation's Laplace term is its Hessian's own, or the
+                    // subject failed and the evaluation has no value.
+                    damping: 0.0,
                     unconverged: !subject.converged,
                 })
             }
@@ -404,9 +408,22 @@ fn objective_at_in_region(
         })
         .sum::<usize>();
     let objective = evaluation.objective.ok_or_else(|| {
+        // Which subjects, and why: a trial refused on this error names them in the trace.
+        let failed: Vec<String> = evaluation
+            .subjects
+            .iter()
+            .filter_map(|outcome| match outcome {
+                mantra_engine::occasion_population::OccasionSubjectOutcome::Failed(failure) => {
+                    Some(format!("{} ({})", failure.subject.0, failure.message))
+                }
+                _ => None,
+            })
+            .collect();
         MantraError::Numerical(format!(
-            "{} of {} subjects failed evaluation at this point",
-            evaluation.failed_subjects, evaluation.total_subjects
+            "{} of {} subjects failed evaluation at this point: {}",
+            evaluation.failed_subjects,
+            evaluation.total_subjects,
+            crate::conditional_hessian_audit::named(&failed, |failure| failure.clone())
         ))
     })?;
     Ok((objective, evaluation))

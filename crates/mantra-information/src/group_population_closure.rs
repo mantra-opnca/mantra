@@ -121,8 +121,8 @@ pub struct GroupLaplaceClosure {
     /// eta_1..eta_m]`), distinct from the outer population objective's gradient norm reported in
     /// `mantra_fit::FitIteration`.
     pub gradient_norm: f64,
-    /// What the factorizations and re-solves behind this block's terms needed (issue #276);
-    /// omitted where nothing did.
+    /// What this block's closure says of how its terms were reached (issue #276): a shifted
+    /// elimination factor, log-determinant re-solves that stopped short. Omitted where neither.
     #[serde(default, skip_serializing_if = "BlockRegularization::is_none")]
     pub regularization: BlockRegularization,
 }
@@ -215,17 +215,12 @@ fn group_laplace_closure(
             // subtracted in closed form below (`LatentElimination::half_prior_logdet_gradient`).
             Ok(PerturbedLogdet {
                 value: result.whitened_hessian_log_determinant,
-                damping: result.hessian_damping,
                 converged: result.converged,
             })
         },
     )?;
     elimination.half_logdet_gradient(&mut logdet_gradient);
-    let regularization = BlockRegularization::new(
-        mode_result.hessian_damping,
-        &elimination,
-        logdet_differences,
-    );
+    let regularization = BlockRegularization::new(&elimination, logdet_differences);
 
     Ok(GroupLaplaceClosure {
         group_label: group_label.to_string(),
@@ -312,6 +307,8 @@ pub fn population_group_laplace_nll_closure(
                     warm_start.and_then(|cache| cache.seed_for(label)),
                     &theta_plans,
                 )
+                // The call stops at its first failing group: say which one it was.
+                .map_err(|error| mantra_engine::occasion_execution::in_block("group", label, error))
             },
         )
     };
@@ -441,7 +438,10 @@ pub fn population_group_laplace_nll_closure_batched(
                 &sigma_group_precomputed,
                 warm_start.and_then(|cache| cache.seed_for(item.label)),
                 &theta_plans,
-            );
+            )
+            .map_err(|error| {
+                mantra_engine::occasion_execution::in_block("group", item.label, error)
+            });
             (item.p_idx, result)
         })
     };

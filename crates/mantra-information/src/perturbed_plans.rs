@@ -138,30 +138,20 @@ pub(crate) fn reciprocal_weight_derivatives(
 
 /// A log-determinant evaluated on a perturbed plan, with what its evaluation says of itself.
 pub(crate) struct PerturbedLogdet {
+    /// The log-determinant, of the matrix itself: an evaluation whose matrix has no Cholesky
+    /// factor is an error, never a value read from a shifted factor (issue #276).
     pub value: f64,
-    /// The diagonal shift the factorization behind `value` needed; `0.0` where the matrix had a
-    /// factor.
-    pub damping: f64,
     /// Whether the mode search behind `value` converged; `true` where there was no search.
     pub converged: bool,
 }
 
 /// What the evaluations behind a finite-difference log-determinant gradient said of themselves
-/// (issue #276): a difference of two regularised log-determinants, or of two taken where the
-/// search stopped short, is not a derivative of the term it stands for.
+/// (issue #276): a difference of two log-determinants taken where the search stopped short is
+/// not a derivative of the term it stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct LogdetDifferences {
-    /// The largest diagonal shift any of them needed, each in its own coordinates.
-    pub largest_damping: f64,
     /// How many of their mode searches did not converge.
     pub unconverged: usize,
-}
-
-impl LogdetDifferences {
-    fn note(&mut self, evaluation: &PerturbedLogdet) {
-        self.largest_damping = self.largest_damping.max(evaluation.damping);
-        self.unconverged += usize::from(!evaluation.converged);
-    }
 }
 
 /// Half the central difference of a log-determinant in each of `coordinates`, over shared
@@ -186,8 +176,7 @@ pub(crate) fn half_logdet_central_differences(
         let plus = logdet_at(theta_plans.plus(c, step)?, c, 1.0)?;
         let minus = logdet_at(theta_plans.minus(c, step)?, c, -1.0)?;
         gradient[c] = 0.5 * (plus.value - minus.value) / (2.0 * step);
-        differences.note(&plus);
-        differences.note(&minus);
+        differences.unconverged += usize::from(!plus.converged) + usize::from(!minus.converged);
     }
     Ok(differences)
 }
@@ -428,27 +417,19 @@ mod tests {
                     assert_eq!(value.to_bits(), (coordinates[k] + moved).to_bits());
                 }
                 asked.lock().unwrap().push((c, side));
-                // Each evaluation reports a damping of its own, and one search of the four did not
-                // converge: coordinate 0's minus side.
+                // One search of the four did not converge: coordinate 0's plus side, the one asked
+                // for first.
                 Ok(PerturbedLogdet {
                     value: at[0].exp() + 3.0 * (2.0 * at[1]).exp(),
-                    // The larger of a coordinate's two is its plus side, the one asked for first.
-                    damping: 10.0 * c as f64 + if side > 0.0 { 3.0 } else { 2.0 },
-                    converged: (c, side) != (0, -1.0),
+                    converged: (c, side) != (0, 1.0),
                 })
             };
 
         let mut gradient = vec![f64::NAN; 2];
         let all = half_logdet_central_differences(&perturbed, step, 0..2, &mut gradient, logdet_at)
             .unwrap();
-        // The largest damping is over both sides of every coordinate asked for (issue #276).
-        assert_eq!(
-            all,
-            LogdetDifferences {
-                largest_damping: 13.0,
-                unconverged: 1
-            }
-        );
+        // The count is over both sides of every coordinate asked for (issue #276).
+        assert_eq!(all, LogdetDifferences { unconverged: 1 });
         let analytic = [
             0.5 * coordinates[0].exp(),
             0.5 * 6.0 * (2.0 * coordinates[1]).exp(),
@@ -473,24 +454,12 @@ mod tests {
                 .unwrap();
         assert_eq!(partial[0], 7.0);
         assert_eq!(partial[1].to_bits(), gradient[1].to_bits());
-        // ... and reports its own evaluations alone; a range of none reports nothing.
-        assert_eq!(
-            second,
-            LogdetDifferences {
-                largest_damping: 13.0,
-                unconverged: 0
-            }
-        );
+        // ... and counts its own evaluations alone; a range of none counts nothing.
+        assert_eq!(second, LogdetDifferences { unconverged: 0 });
         let first =
             half_logdet_central_differences(&perturbed, step, 0..1, &mut partial, logdet_at)
                 .unwrap();
-        assert_eq!(
-            first,
-            LogdetDifferences {
-                largest_damping: 3.0,
-                unconverged: 1
-            }
-        );
+        assert_eq!(first, LogdetDifferences { unconverged: 1 });
         let none = half_logdet_central_differences(&perturbed, step, 0..0, &mut partial, logdet_at)
             .unwrap();
         assert_eq!(none, LogdetDifferences::default());
@@ -504,7 +473,6 @@ mod tests {
                 } else {
                     Ok(PerturbedLogdet {
                         value: 1.0,
-                        damping: 0.0,
                         converged: true,
                     })
                 }

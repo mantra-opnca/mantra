@@ -150,8 +150,9 @@ pub struct SubjectOccasionLaplaceClosure {
     /// "simultaneous" step, eliminated through the arrow structure). Exactly zero at a converged
     /// mode; the fit layer adds it only under an inexact-inner treatment.
     pub inexact_inner_correction: Vec<f64>,
-    /// What the factorizations and re-solves behind this subject's terms needed (issue #276):
-    /// all zero where its mode search converged to a mode.
+    /// What this subject's closure says of how its terms were reached (issue #276): zero where
+    /// its log-determinant re-solves converged and its elimination factored the Hessian as it
+    /// stands.
     pub regularization: BlockRegularization,
     pub converged: bool,
     pub iterations: usize,
@@ -182,11 +183,7 @@ pub struct OccasionPopulationClosure {
     /// this closure is what a fit calls per iteration and is never a report, so it enumerates no
     /// per-record entries (issue #17).
     pub conditional_hessian: crate::SubjectLevelInformation,
-    /// Subjects whose mode search did not converge.
     pub unconverged_subjects: Vec<SubjectId>,
-    /// Subjects one of whose factorizations was shifted
-    /// ([`BlockRegularization::largest_damping`] above zero): behind the Laplace term, the
-    /// elimination or the log-determinant differences (issue #276).
     pub damped_subjects: Vec<SubjectId>,
     pub subjects: Vec<SubjectOccasionLaplaceClosure>,
 }
@@ -478,7 +475,6 @@ fn subject_occasion_laplace_closure_sharing(
         )?;
         Ok(PerturbedLogdet {
             value: detailed.whitened_hessian_log_determinant,
-            damping: detailed.result.hessian_damping,
             converged: detailed.result.converged,
         })
     };
@@ -517,9 +513,8 @@ fn subject_occasion_laplace_closure_sharing(
                         policy.generic_ode_solver,
                     )
                     // No mode is solved for here: the latent point is given.
-                    .map(|logdet| PerturbedLogdet {
-                        value: logdet.log_determinant,
-                        damping: logdet.damping,
+                    .map(|value| PerturbedLogdet {
+                        value,
                         converged: true,
                     })
                 },
@@ -570,11 +565,7 @@ fn subject_occasion_laplace_closure_sharing(
         elimination.half_logdet_gradient(&mut logdet_gradient);
     }
 
-    let regularization = BlockRegularization::new(
-        detailed.result.hessian_damping,
-        &elimination,
-        logdet_differences,
-    );
+    let regularization = BlockRegularization::new(&elimination, logdet_differences);
     Ok(SubjectOccasionLaplaceClosure {
         subject: subject.subject.clone(),
         mode,
@@ -691,7 +682,8 @@ fn assemble_occasion_population_closure(
         policy,
         "occasion-aware population closure",
         population.subjects.len(),
-        |_, error| error,
+        // The call stops at its first failing subject: say which one it was.
+        |subject, error| mantra_engine::occasion_execution::in_block("subject", &subject.0, error),
     )?;
     let subjects: Vec<SubjectOccasionLaplaceClosure> =
         accepted.into_iter().map(|(_, closure)| closure).collect();
@@ -713,7 +705,7 @@ fn assemble_occasion_population_closure(
         if !closure.converged {
             unconverged_subjects.push(closure.subject.clone());
         }
-        if closure.regularization.largest_damping() > 0.0 {
+        if closure.regularization.latent_hessian_damping > 0.0 {
             damped_subjects.push(closure.subject.clone());
         }
         gradient_subjects.push(SubjectGradientContribution {

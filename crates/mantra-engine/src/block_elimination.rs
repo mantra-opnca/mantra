@@ -31,7 +31,7 @@ use mantra_types::{MantraError, Result};
 
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
-    laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass,
+    laplace_nll_from, newton_mode_search, no_laplace_term, occasion_aware_second_order_pass,
     occasion_prior_whitening, CurvatureTerms, LineSearchMerit, ModeLinearAlgebra,
     SearchTermination, TrustRegion,
 };
@@ -58,12 +58,6 @@ pub struct BlockEliminationResult {
     pub laplace_nll: f64,
     /// The arrow `logdet` of the truncated Hessian at `mode` that enters `laplace_nll`.
     pub hessian_log_determinant: f64,
-    /// The diagonal shift the arrow factorization behind `hessian_log_determinant`, `laplace_nll`
-    /// and `posterior_variance` needed (`mantra_model::factor_with_damping_floor`), in the
-    /// search's own coordinates ([`crate::prior_whitening::PriorWhitening::for_search`]); `0.0`
-    /// where the truncated Hessian at `mode` has a factor. Where it is positive those three are
-    /// the regularisation's and not the Hessian's (issue #276).
-    pub hessian_damping: f64,
     pub iterations: usize,
     pub converged: bool,
     /// Why the search stopped; a gradient-norm search can also stop on an exhausted line search.
@@ -82,6 +76,28 @@ pub struct BlockEliminationResult {
     /// The same per switch, but each compartment's dropped norm divided by that compartment's peak
     /// `|state|` over the subject: unitless, and zero under washout (`crate::ode::CarryOverTracker`).
     pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+}
+
+/// A block search that ended where its truncated Hessian has no Cholesky factor (issue #276):
+/// what the search found, without the Laplace term it does not have. A root of the truncated
+/// estimating equation is not a minimum of an objective, so this can be a search that reports
+/// `converged` as well as one that stopped short.
+#[derive(Debug, Clone)]
+pub struct BlockSearchWithoutLaplaceTerm {
+    pub mode: Vec<f64>,
+    pub iterations: usize,
+    pub converged: bool,
+    pub termination: SearchTermination,
+    pub gradient_norm: f64,
+    pub dropped_carry_over_sensitivity: Vec<f64>,
+    pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+}
+
+impl BlockSearchWithoutLaplaceTerm {
+    /// The failure of an evaluation that needed the term.
+    pub fn error(&self) -> MantraError {
+        no_laplace_term(self.termination, self.iterations)
+    }
 }
 
 /// What a washout-truncated pass reports besides its carrier (issue #52 Stage 2).
@@ -376,10 +392,21 @@ impl ArrowSchur {
     /// the one definition of it): no damping first, then the whole matrix's Gershgorin floor with
     /// ×10 backoff. Uniform damping keeps the arrow shape,
     /// and `matrix + λI` is positive definite exactly when every damped `D_g` and the resulting
-    /// Schur complement are, so the step and `logdet` equal the dense damped Cholesky's. Damping
+    /// Schur complement are, so the step equals the dense damped Cholesky's. Damping
     /// each block by its own floor instead would leave a 1×1 indefinite block at `1e-8` and blow the
-    /// step up. Returns the factors with the damping they are of.
-    fn factor(&self, matrix: &[Vec<f64>]) -> Result<(ArrowFactors, f64)> {
+    /// step up. For a Newton step only: the curvature terms are read from [`Self::factor_damped`]
+    /// with no damping, or not at all.
+    fn factor(&self, matrix: &[Vec<f64>]) -> Result<ArrowFactors> {
+        self.require_dimension(matrix)?;
+        mantra_model::factor_with_damping_floor(matrix, &mut 0.0, 1.0, |damping| {
+            self.factor_damped(matrix, damping)
+        })?
+        .ok_or_else(|| {
+            MantraError::Numerical("arrow matrix is not positive definite after damping".into())
+        })
+    }
+
+    fn require_dimension(&self, matrix: &[Vec<f64>]) -> Result<()> {
         if matrix.len() != self.dimension() {
             return Err(MantraError::Validation(format!(
                 "arrow matrix has dimension {}, expected q + Σ block sizes = {}",
@@ -387,15 +414,7 @@ impl ArrowSchur {
                 self.dimension()
             )));
         }
-        let mut damping = 0.0;
-        let factors =
-            mantra_model::factor_with_damping_floor(matrix, &mut damping, 1.0, |damping| {
-                self.factor_damped(matrix, damping)
-            })?
-            .ok_or_else(|| {
-                MantraError::Numerical("arrow matrix is not positive definite after damping".into())
-            })?;
-        Ok((factors, damping))
+        Ok(())
     }
 
     /// `None` when `matrix + damping·I` is not positive definite.
@@ -478,7 +497,7 @@ impl ModeLinearAlgebra for ArrowSchur {
     /// For every pre-phase-5b caller (contiguous leaves from [`Self::uniform`]) this is the same
     /// vector the old compact form was, bit for bit.
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
-        let (factors, _) = self.factor(hessian)?;
+        let factors = self.factor(hessian)?;
         self.solve_with(&factors, hessian, gradient)
     }
 
@@ -486,8 +505,12 @@ impl ModeLinearAlgebra for ArrowSchur {
         &self,
         hessian: &[Vec<f64>],
         vectors: &[Vec<f64>],
-    ) -> Result<CurvatureTerms> {
-        let (factors, damping) = self.factor(hessian)?;
+    ) -> Result<Option<CurvatureTerms>> {
+        self.require_dimension(hessian)?;
+        // The matrix itself, undamped: a term of a shifted matrix is not the block's.
+        let Some(factors) = self.factor_damped(hessian, 0.0)? else {
+            return Ok(None);
+        };
         let blocks: f64 = factors
             .d_lower
             .iter()
@@ -505,11 +528,10 @@ impl ModeLinearAlgebra for ArrowSchur {
                 Ok(vector.iter().zip(&solved).map(|(a, b)| a * b).sum())
             })
             .collect::<Result<_>>()?;
-        Ok(CurvatureTerms {
+        Ok(Some(CurvatureTerms {
             log_determinant: blocks + schur,
             inverse_quadratic_forms,
-            damping,
-        })
+        }))
     }
 }
 
@@ -612,6 +634,10 @@ pub(crate) fn periods_nested_in_group(
 /// falling back to `EstimatingEquationJacobian`'s dense solve rather than its block-forward-
 /// substitution fast path (`EstimatingEquationJacobian::uniform`'s own doc comment) — both solve
 /// the same system, so this is an interim cost, not correctness, limitation.
+///
+/// A search that ends where the truncated Hessian has no Cholesky factor has no Laplace value
+/// and is an error here; [`search_subject_occasion_aware_block_elimination`] returns what it
+/// found instead.
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_subject_occasion_aware_block_elimination(
     model: &ExecutableModelPlan,
@@ -623,6 +649,33 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<BlockEliminationResult> {
+    search_subject_occasion_aware_block_elimination(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        direction,
+        tolerance,
+        max_iterations,
+        generic_ode_solver,
+    )?
+    .map_err(|stopped| stopped.error())
+}
+
+/// [`evaluate_subject_occasion_aware_block_elimination`], with a search that has no Laplace
+/// term returned as what it is (its mode, why it stopped, what the truncation dropped) and not
+/// as an error: the composed treatment falls back on it for the reason the search itself gives.
+#[allow(clippy::too_many_arguments)]
+pub fn search_subject_occasion_aware_block_elimination(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    direction: BlockSearchDirection,
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<std::result::Result<BlockEliminationResult, BlockSearchWithoutLaplaceTerm>> {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let s = model.period_dimension();
@@ -701,15 +754,28 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         generic_ode_solver,
     )?;
     let carrier = whitening.conditional_carrier(&outcome.point, observation);
-    let LaplaceTerms {
+    // The truncated Hessian at a root of the truncated equation is not the Hessian of an
+    // objective at its minimum: nothing makes it positive definite there, and where it is not
+    // the block has no Laplace term.
+    let Some(LaplaceTerms {
         log_determinant: logdet,
         posterior_variance,
-        damping: hessian_damping,
-    } = whitening.laplace_terms(&arrow, &carrier.hessian)?;
-    Ok(BlockEliminationResult {
+    }) = whitening.laplace_terms(&arrow, &carrier.hessian)?
+    else {
+        return Ok(Err(BlockSearchWithoutLaplaceTerm {
+            mode,
+            iterations: outcome.iterations,
+            converged: outcome.converged,
+            termination: outcome.termination,
+            gradient_norm: outcome.gradient_norm,
+            dropped_carry_over_sensitivity: diagnostics.dropped_carry_over_sensitivity,
+            normalized_dropped_carry_over_sensitivity: diagnostics
+                .normalized_dropped_carry_over_sensitivity,
+        }));
+    };
+    Ok(Ok(BlockEliminationResult {
         laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
         hessian_log_determinant: logdet,
-        hessian_damping,
         conditional_nll: carrier.conditional_nll,
         mode,
         posterior_variance,
@@ -722,7 +788,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         dropped_carry_over_sensitivity: diagnostics.dropped_carry_over_sensitivity,
         normalized_dropped_carry_over_sensitivity: diagnostics
             .normalized_dropped_carry_over_sensitivity,
-    })
+    }))
 }
 
 /// The widest dual a block search with `direction` propagates. `s` (issue #81 Stage 2a phase 5b)
@@ -991,7 +1057,7 @@ impl ModeLinearAlgebra for EstimatingEquationJacobian {
         &self,
         _jacobian: &[Vec<f64>],
         _vectors: &[Vec<f64>],
-    ) -> Result<CurvatureTerms> {
+    ) -> Result<Option<CurvatureTerms>> {
         Err(MantraError::Validation(
             "an estimating-equation Jacobian is a search direction, not a curvature: it has no \
              Laplace logdet and no posterior variance"
@@ -1080,6 +1146,7 @@ mod tests {
             .collect();
         Ok(arrow
             .curvature_terms(hessian, &units)?
+            .expect("a positive definite test matrix")
             .inverse_quadratic_forms)
     }
 
@@ -1300,22 +1367,22 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 "arrow={arrow_step:?} dense={dense_step:?}"
             );
         }
-        let arrow_terms = arrow.curvature_terms(&matrix, &[]).unwrap();
-        let dense_terms = DenseDampedCholesky.curvature_terms(&matrix, &[]).unwrap();
+        let arrow_terms = arrow.curvature_terms(&matrix, &[]).unwrap().unwrap();
+        let dense_terms = DenseDampedCholesky
+            .curvature_terms(&matrix, &[])
+            .unwrap()
+            .unwrap();
         let (arrow_logdet, dense_logdet) =
             (arrow_terms.log_determinant, dense_terms.log_determinant);
         assert!(
             (arrow_logdet - dense_logdet).abs() < 1e-12,
             "arrow={arrow_logdet} dense={dense_logdet}"
         );
-        // A matrix with a factor is reported as factored undamped (issue #276).
-        assert_eq!(arrow_terms.damping, 0.0);
-        assert_eq!(dense_terms.damping, 0.0);
     }
 
     #[test]
     #[allow(clippy::needless_range_loop)]
-    fn an_indefinite_arrow_matrix_is_damped_like_the_dense_cholesky() {
+    fn an_indefinite_arrow_matrix_steps_like_the_dense_cholesky_and_has_no_laplace_term() {
         // The conditional-mode curvature can be indefinite away from the mode (a residual-weighted
         // second-derivative term dominating one kappa). Per-block damping would leave the 1×1
         // block at its Gershgorin floor + 1e-8 and take a ~1e10 step; uniform damping must not.
@@ -1336,23 +1403,28 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             );
         }
         assert!(arrow_step.iter().all(|x| x.abs() < 10.0), "{arrow_step:?}");
+        // Issue #276: the step is the search's and may be damped; the Laplace term is the
+        // block's and is not. Neither factorization returns a log-determinant or a quadratic
+        // form of a matrix it had to shift.
         let units: Vec<Vec<f64>> = (0..4)
             .map(|i| (0..4).map(|j| f64::from(u8::from(i == j))).collect())
             .collect();
-        let arrow_terms = arrow.curvature_terms(&matrix, &units).unwrap();
-        let dense_terms = DenseDampedCholesky
+        assert!(arrow.curvature_terms(&matrix, &units).unwrap().is_none());
+        assert!(DenseDampedCholesky
             .curvature_terms(&matrix, &units)
+            .unwrap()
+            .is_none());
+        // Lifted above its negative diagonal entry the same matrix has both, and they agree.
+        let mut lifted = matrix.clone();
+        for (i, row) in lifted.iter_mut().enumerate() {
+            row[i] += mantra_model::damping_floor(&matrix, 1.0);
+        }
+        let arrow_terms = arrow.curvature_terms(&lifted, &units).unwrap().unwrap();
+        let dense_terms = DenseDampedCholesky
+            .curvature_terms(&lifted, &units)
+            .unwrap()
             .unwrap();
         assert!((arrow_terms.log_determinant - dense_terms.log_determinant).abs() < 1e-10);
-        // Issue #276: the log-determinant and the quadratic forms are those of a shifted matrix,
-        // and both say by how much. The shift is the schedule's first, the whole matrix's
-        // Gershgorin floor, and it is above the -56.1 it has to lift.
-        assert_eq!(arrow_terms.damping, dense_terms.damping);
-        assert_eq!(
-            arrow_terms.damping,
-            mantra_model::damping_floor(&matrix, 1.0)
-        );
-        assert!(arrow_terms.damping > 56.1, "{}", arrow_terms.damping);
         for (a, d) in arrow_terms
             .inverse_quadratic_forms
             .iter()
@@ -2543,15 +2615,33 @@ nonzero under real carry-over"
         for scale in [0.2, 2.0, 5.0] {
             let subject = off_profile_iv_subject(&plan, scale);
             let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
-            let arrow = block_along(
+            // The arrow search stalls. Where it stalls on a truncated Hessian with no factor
+            // (scale 0.2) it has no Laplace value either (issue #276); the search says why it
+            // stopped in both cases.
+            let arrow_termination = match search_subject_occasion_aware_block_elimination(
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 BlockSearchDirection::TruncatedHessian,
                 1e-6,
-            );
+                100,
+                Default::default(),
+            )
+            .unwrap()
+            {
+                Ok(result) => result.termination,
+                Err(stopped) => {
+                    assert!(!stopped.converged, "scale {scale}");
+                    assert!(stopped
+                        .error()
+                        .to_string()
+                        .contains("LineSearchExhausted after"));
+                    stopped.termination
+                }
+            };
             assert_eq!(
-                arrow.termination,
+                arrow_termination,
                 SearchTermination::LineSearchExhausted,
                 "scale {scale}"
             );

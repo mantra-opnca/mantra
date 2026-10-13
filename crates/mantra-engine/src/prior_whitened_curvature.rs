@@ -369,9 +369,10 @@ fn joint_mode_curvature(
 /// `latent` (occasion-aware plans): the exact carrier `evaluate_subject_occasion_aware_laplace`
 /// searches with, against `Omega`, one `Pi` per occasion group and one `Rho` per period group.
 ///
-/// The Hessian is **not** damped here. The evaluation's own log-determinant comes from
-/// `cholesky_with_damping_floor`, which silently regularises a Hessian that is not positive
-/// definite; such a block reports `hessian_log_determinant: None` and a non-positive eigenvalue.
+/// The Hessian is **not** damped here, and neither is the evaluation's own (issue #276): a block
+/// whose Hessian has no Cholesky factor where its search ended has no Laplace term and its
+/// evaluation fails. Listed at a point that is not an evaluation's, such a block reports
+/// `hessian_log_determinant: None` and a non-positive eigenvalue.
 pub fn occasion_mode_curvature(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -399,7 +400,8 @@ pub fn occasion_mode_curvature(
 
 /// The prior-whitened curvature of a group's joint `[kappa_g; eta_1; ..; eta_m]` Hessian at
 /// `point` (one unparented group tier): `Sigma_group` for the group effects, `Omega` per member.
-/// Undamped, where the search's `ArrowSchur` factor falls back to a Gershgorin floor.
+/// Undamped, as the search's own Laplace term is; only its Newton steps fall back to a
+/// Gershgorin floor.
 pub fn group_mode_curvature(
     model: &ExecutableModelPlan,
     members: &[&SubjectEvents],

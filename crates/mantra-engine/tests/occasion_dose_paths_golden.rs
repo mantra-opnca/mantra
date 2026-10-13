@@ -14,6 +14,11 @@
 //! occasion_dose_paths_golden`. The eight `block_elimination_*` entries, which record a whole
 //! mode search and not a loop's own output, were regenerated when that search moved to the basis
 //! where the prior is the identity (issue #280); every loop entry is still the pre-#99 record.
+//! The two `generic_ode_bolus/block_elimination_*` entries were regenerated again at issue #276:
+//! that scenario is a deliberate misfit (an amount near 100 against observations near 1), its
+//! truncated Hessian has no Cholesky factor where either block search ends, and the recorded
+//! results carried a Laplace term read from a matrix shifted by over a hundred; they now record
+//! the refusal (`the_misfit_block_searches_have_no_laplace_term`). The other six are unchanged.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -221,23 +226,6 @@ fn iov_document(route: &str) -> Value {
     document
 }
 
-/// `text` with every `name: <value>, ` of a `Debug` rendering removed, `<value>` a scalar.
-fn without_field(text: &str, name: &str) -> String {
-    let needle = format!("{name}: ");
-    let mut kept = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find(&needle) {
-        kept.push_str(&rest[..start]);
-        let after = &rest[start + needle.len()..];
-        let end = after
-            .find(", ")
-            .expect("a scalar field that is not the last");
-        rest = &after[end + 2..];
-    }
-    kept.push_str(rest);
-    kept
-}
-
 fn digest(text: &str) -> String {
     // FNV-1a, 64 bit: the golden only needs a stable fingerprint of the exact text.
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
@@ -256,13 +244,8 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
         // digest valid, so agreement still proves every other field is bit-for-bit unchanged.
         // `summary` is stripped before `lag` because it is the later field: removing it first
         // restores the exact suffix the `lag` strip expects.
-        //
-        // `hessian_damping` (issue #276) says by how much a factorization behind a Laplace term
-        // was shifted. It is stripped whatever its value, so that the recorded digest still
-        // proves the term itself, damped or not, is the recorded one; what it says is held by
-        // `the_recorded_block_searches_say_which_laplace_terms_were_damped`.
         Ok(value) => digest(
-            &without_field(&format!("{value:?}"), "hessian_damping")
+            &format!("{value:?}")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
                 .replace(", summary: None }", " }")
@@ -272,10 +255,7 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
     }
 }
 
-fn occasion_scenarios(
-    out: &mut BTreeMap<String, String>,
-    dampings: &mut BTreeMap<String, (f64, bool)>,
-) {
+fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
     let solver = GenericOdeSolverPolicy::default();
     let cases = [
         (
@@ -372,16 +352,12 @@ fn occasion_scenarios(
                 BlockSearchDirection::LookaheadJacobian,
             ),
         ] {
-            let result = evaluate_subject_occasion_aware_block_elimination(
-                &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
+            put(
+                label,
+                fingerprint(evaluate_subject_occasion_aware_block_elimination(
+                    &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
+                )),
             );
-            if let Ok(result) = &result {
-                dampings.insert(
-                    format!("{name}/{label}"),
-                    (result.hessian_damping, result.converged),
-                );
-            }
-            put(label, fingerprint(result));
         }
     }
 }
@@ -453,7 +429,7 @@ fn golden_path() -> PathBuf {
 #[test]
 fn occasion_and_iov_loops_reproduce_the_recorded_results_bit_for_bit() {
     let mut actual = BTreeMap::new();
-    occasion_scenarios(&mut actual, &mut BTreeMap::new());
+    occasion_scenarios(&mut actual);
     iov_scenarios(&mut actual);
     let path = golden_path();
     if std::env::var_os("MANTRA_UPDATE_GOLDEN").is_some() {
@@ -477,27 +453,94 @@ fn occasion_and_iov_loops_reproduce_the_recorded_results_bit_for_bit() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
-/// Issue #276: the block searches recorded above include two whose Laplace term was read from a
-/// shifted factor, and until that issue nothing in their results said so. The `generic_ode`
-/// scenario predicts an amount near 100 against observations near 1, a deliberate misfit; its
-/// washout-truncated Hessian has no factor at the point either search ends, including the
-/// lookahead search, which reports `converged`: a root of the truncated estimating equation is
-/// not a minimum of an objective, so nothing makes that Hessian positive definite there. Both
-/// log-determinants are those of a matrix shifted by over a hundred prior curvatures. The
-/// analytical scenarios, which fit, report none.
+/// Issue #276: a block search whose truncated Hessian has no Cholesky factor where it ends has
+/// no Laplace term, and says so by name, whether the search stopped at its limit or reports
+/// that it converged: a root of the truncated estimating equation is not a minimum of an
+/// objective, so nothing makes that Hessian positive definite there. The analytical scenarios,
+/// which fit, return their results.
 #[test]
-fn the_recorded_block_searches_say_which_laplace_terms_were_damped() {
-    let mut dampings = BTreeMap::new();
-    occasion_scenarios(&mut BTreeMap::new(), &mut dampings);
-    assert_eq!(dampings.len(), 8);
-    for (key, (damping, converged)) in &dampings {
-        if key.starts_with("generic_ode_bolus/") {
-            assert!(*damping > 100.0, "{key}: {damping}");
-        } else {
-            assert_eq!(*damping, 0.0, "{key}");
+fn the_misfit_block_searches_have_no_laplace_term() {
+    let solver = GenericOdeSolverPolicy::default();
+    for (kernel, route, misfit) in [("analytical", "iv_bolus", false), ("ode", "iv_bolus", true)] {
+        let model = plan_of(&occasion_document(kernel, route));
+        let subject = subject(DoseAdministration::Iv, false);
+        let schedule =
+            build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let mut stopped = Vec::new();
+        for direction in [
+            BlockSearchDirection::TruncatedHessian,
+            BlockSearchDirection::LookaheadJacobian,
+        ] {
+            let result = evaluate_subject_occasion_aware_block_elimination(
+                &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
+            );
+            match result {
+                Ok(result) => assert!(!misfit, "{kernel}: {result:?}"),
+                Err(error) => {
+                    assert!(misfit, "{kernel}: {error}");
+                    let message = error.to_string();
+                    assert!(
+                        message.contains("not positive definite where its mode search ended")
+                            && message.contains("no Laplace term"),
+                        "{message}"
+                    );
+                    stopped.push(message);
+                }
+            }
         }
-        if key == "generic_ode_bolus/block_elimination_lookahead" {
-            assert!(converged, "{key}");
+        if misfit {
+            // One search ran out of iterations and the other reports convergence.
+            assert!(
+                stopped[0].contains("IterationLimit after 25"),
+                "{}",
+                stopped[0]
+            );
+            assert!(stopped[1].contains("Converged after"), "{}", stopped[1]);
+        }
+    }
+}
+
+/// The composed treatment does not keep a block result that has no Laplace term. On the misfit
+/// scenario its production block search (the lookahead direction) reports convergence at a root
+/// where the truncated Hessian has no factor: the attempt is recorded with what the search
+/// found and no value, and the treatment falls back for that reason.
+#[test]
+fn the_composed_treatment_falls_back_from_a_converged_block_search_with_no_laplace_term() {
+    use mantra_engine::composed_latent_treatment::{
+        evaluate_subject_occasion_aware_composed, ComposedLatentTreatmentPolicy, FallbackReason,
+    };
+    let model = plan_of(&occasion_document("ode", "iv_bolus"));
+    let subject = subject(DoseAdministration::Iv, false);
+    let schedule =
+        build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let outcome = evaluate_subject_occasion_aware_composed(
+        &model,
+        &subject,
+        &schedule,
+        None,
+        &ComposedLatentTreatmentPolicy::production(),
+        1e-8,
+        25,
+        GenericOdeSolverPolicy::default(),
+    );
+    match outcome {
+        // The joint carrier it falls back to evaluated: the fallback names the block's reason.
+        Ok(result) => {
+            let attempt = result.block_attempt.as_ref().expect("a block attempt");
+            assert!(attempt.converged, "{attempt:?}");
+            assert_eq!(attempt.laplace_nll, None);
+            assert!(attempt.iterations > 0);
+            let Some(FallbackReason::BlockFailed { error }) = &result.fallback else {
+                panic!("{:?}", result.fallback);
+            };
+            assert!(error.contains("(Converged after"), "{error}");
+            assert!(error.contains("no Laplace term"), "{error}");
+        }
+        // Or the joint carrier has no Laplace term on this misfit either, and says so.
+        Err(error) => {
+            let message = error.to_string();
+            assert!(message.contains("no Laplace term"), "{message}");
+            panic!("the joint fallback failed too: {message}");
         }
     }
 }

@@ -125,8 +125,7 @@ That number is 1 along a direction the data say nothing about, below 1 where the
 and 0 where `H` is singular; its reciprocal is the approximating Gaussian's variance in units of the prior's; and the
 block's Laplace term is off by about half its logarithm. A block under `FitConfig::conditional_hessian_flag_below`
 (default 0.3) is `nearly_singular`; a block whose Hessian is not positive definite is `not_positive_definite` at any
-threshold (the occasion and group fitters regularise their log-determinant there, so the value they report for such a
-block is the regularisation's); a block whose recomputed Hessian is not the one behind its reported log-determinant,
+threshold (no evaluation returns a Laplace term for one, issue #276, so it is not a point a fit reports); a block whose recomputed Hessian is not the one behind its reported log-determinant,
 or cannot be recomputed, is `not_audited` and named. The result's `conditional_hessian_audit` is present only when
 there is a finding, the finding is a line of `boundary_diagnostics` (so every uncertainty report is unqualified for
 it), and the CLI prints it to stderr. The threshold is an analysis request: it changes what is reported, never the
@@ -134,24 +133,29 @@ fit. `StoppingPolicy::conditional_hessian_stop_below` (off by default) additiona
 first point that has such a block; it saves iterations and changes no estimate. Evidence:
 `validation/laplace_curvature/README.md`.
 
-**A Laplace term read from a shifted factor says by how much, and a structured fit says where it stood on one
-(issue #276).** Where a block's Hessian has no Cholesky factor, every carrier factors `H + d I` on one schedule
-(`mantra_model::factor_with_damping_floor`) and reports the term of that matrix. The shift is on the result: every
-engine evaluation of a block carries `hessian_damping` (the joint, block-elimination, shrink, linearized-kappa,
-structural and composed occasion treatments, and the three group mode searches), read from the one function that
-computes a Laplace term (`ModeLinearAlgebra::curvature_terms`, one factorization for the log-determinant and the
-posterior variances), and each structured closure carries a `BlockRegularization` per block: the shift behind the
-Laplace term, the shift of the factor the latent vector is eliminated with, the largest shift behind the
-log-determinant differences, and how many of their re-solved searches stopped short. Each is in the coordinates of
-its own factorization, zero at a mode a search converged to, and omitted from JSON where zero. A mode search's own
-step damping is the search's device and is not reported. The occasion, group, group-occasion and group-chain fitters
-collect what every evaluation they use says of its blocks, refused trials included
-(`mantra-fit/src/block_evaluations.rs`, one collector and one reporting function), and a fit that passed through a
-damped block or a search that stopped short carries `block_evaluations` (the blocks by name, how many of how many
-block evaluations, the largest shift, and whether each is still so at the reported point) and one or two lines of
-`boundary_diagnostics`, in the wording the single-level fitters use for the same two facts. A fit with neither is
-unchanged, byte for byte. A search capped by the fit's own declared treatment (the occasion fitter's inexact-inner
-closure) is not counted as stopped short. Evidence: `validation/laplace_curvature/README.md`, section 11.
+**No evaluation reads a Laplace term from a shifted factor (issue #276).** A Laplace term is half the
+log-determinant of a block's conditional Hessian. Where the Hessian has no Cholesky factor at the point a mode search
+ended there is no such term, and a shifted matrix's is the shift's: under the Gershgorin floor it can be nats below
+anything the block's data support or far above, by how tight the bound happens to be. The single-level evaluation
+has always failed such a subject by name (`NonPositiveDefiniteHessian`). The occasion and group carriers shifted
+and returned a number; they now follow the same rule. The one function that computes a Laplace term
+(`ModeLinearAlgebra::curvature_terms`, one factorization for the log-determinant and the posterior variances)
+returns the matrix's own or `None`, and every carrier turns `None` into a named failure
+(`mantra_engine::occasion_execution::no_laplace_term`): the joint, block-elimination, shrink, linearized-kappa and
+structural occasion treatments and the three group mode searches. A mode search's *steps* may still be taken from a
+damped factor; that is the search's device and reaches no result. Consequences: a population evaluation keeps the
+block in its denominator as a failure, and one that stops at its first failing block names it; the composed
+treatment falls back from a block search that has no term, for the reason the search gives; a structured fit
+started on such a block fails and names it, and a trial that lands on one is refused with the block in the trace's
+`rejection_detail`. What a fit can still use short of an exact evaluation it reports: the occasion, group,
+group-occasion and group-chain fitters collect what every evaluation they use says of its blocks, refused trials
+included (`mantra-fit/src/block_evaluations.rs`, one collector and one reporting function), and a fit in which a
+block's mode search stopped short, or a closure eliminated its latent vector through a shifted factor (each block's
+`BlockRegularization`; rounding at a Hessian the engine did factor, as in the single-level closures), carries
+`block_evaluations` and one line of `boundary_diagnostics` for each, in the wording the single-level fitters use. A
+fit with neither is unchanged, byte for byte. A search capped by the fit's own declared treatment (the occasion
+fitter's inexact-inner closure) is not counted as stopped short. Evidence: `validation/laplace_curvature/README.md`,
+section 11.
 
 **A covariance is carried by its Cholesky factor, and a fit stops following a variance down at a declared floor
 (issue #278).** A model package may declare a random-effect block by its lower Cholesky factor (`covariance_cholesky`,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Issues #271 and #276: each plausible wrong implementation of the conditional-Hessian audit,
-and of the report of a block damped or stopped short on the way to it, applied in turn, against
-the tests meant to catch it.
+and of the rule that no Laplace term is read from a shifted factor and of the report of a block
+whose search stopped short, applied in turn, against the tests meant to catch it.
 
 A test that still passes under the wrong implementation it targets proves nothing
 (`validation/README.md`). This script substitutes one wrong line at a time into the working tree,
@@ -48,24 +48,28 @@ NAMES = {KERNEL: "kernel unit tests", SUBJECT: "engine subject tests",
 # Issue #276.
 ARROW = "crates/mantra-engine/src/block_elimination.rs"
 DENSE = "crates/mantra-engine/src/occasion_execution.rs"
-OCCASION_POPULATION = "crates/mantra-engine/src/occasion_population.rs"
+COMPOSED = "crates/mantra-engine/src/composed_latent_treatment.rs"
 ELIMINATION = "crates/mantra-information/src/latent_elimination.rs"
 DIFFERENCES = "crates/mantra-information/src/perturbed_plans.rs"
+GROUP_CLOSURE = "crates/mantra-information/src/group_population_closure.rs"
 RECORD = "crates/mantra-fit/src/block_evaluations.rs"
 OCCASION_FIT = "crates/mantra-fit/src/occasion_fit.rs"
 GROUP_FIT = "crates/mantra-fit/src/group_fit.rs"
 JOINT = "crates/mantra-fit/src/joint_simultaneous.rs"
 
 FACTORS = ("mantra-engine", ("--lib", "arrow_matrix"))
-TERMS = ("mantra-engine", ("--test", "laplace_term_damping"))
+TERMS = ("mantra-engine", ("--test", "laplace_term_refusal"))
+RECORDED = ("mantra-engine", ("--test", "occasion_dose_paths_golden"))
 CLOSURES = ("mantra-information", ("--test", "block_regularization"))
 RESOLVES = ("mantra-information", ("--lib", "half_logdet_central_differences"))
+ELIMINATED = ("mantra-information", ("--lib", "a_blocks_record_carries_the_shift"))
 COLLECTOR = ("mantra-fit", ("--lib", "block_evaluations"))
 STRUCTURED_FITS = ("mantra-fit", ("--test", "block_evaluations"))
 STALE = ("mantra-fit", ("--lib", "a_joint_simultaneous_fit_does_not_report_the_fit_before_it"))
 NAMES.update({
-    FACTORS: "arrow and dense factor tests", TERMS: "engine Laplace-term tests",
-    CLOSURES: "closure tests", RESOLVES: "log-determinant difference tests",
+    FACTORS: "arrow and dense factor tests", TERMS: "engine refusal tests",
+    RECORDED: "recorded block-search tests", CLOSURES: "closure tests",
+    RESOLVES: "log-determinant difference tests", ELIMINATED: "elimination unit test",
     COLLECTOR: "collector and report unit tests", STRUCTURED_FITS: "four-fitter tests",
     STALE: "stale-collector test"})
 
@@ -178,40 +182,50 @@ MUTATIONS = [
 ]
 
 
-# Issue #276: the damping behind a Laplace term, what a closure carries of it, and what a
+# Issue #276: no Laplace term from a shifted factor, a refused block named, and what a
 # structured fit reports of the evaluations it used.
 BLOCK_EVALUATION_MUTATIONS = [
-    ("the arrow factor reports no damping", ARROW,
-     "        Ok((factors, damping))", "        Ok((factors, 0.0 * damping))",
-     [FACTORS, TERMS, CLOSURES]),
-    ("the dense factor reports no damping", DENSE,
-     "            inverse_quadratic_forms,\n            damping,\n        })",
-     "            inverse_quadratic_forms,\n            damping: 0.0 * damping,\n        })",
+    ("the arrow factor reads a Laplace term from a shifted matrix", ARROW,
+     "        let Some(factors) = self.factor_damped(hessian, 0.0)? else {",
+     "        let Some(factors) = Some(self.factor(hessian)?) else {",
+     [FACTORS, TERMS, CLOSURES, STRUCTURED_FITS]),
+    ("the dense factor reads a Laplace term from a shifted matrix", DENSE,
+     "        let Ok(lower) = mantra_model::cholesky(hessian) else {",
+     "        let Ok(lower) = mantra_model::cholesky_with_damping_floor(hessian, &mut 0.0) else {",
      [FACTORS]),
-    ("an occasion evaluation drops the damping its Laplace term reported", OCCASION_POPULATION,
-     "                    hessian_damping: result.hessian_damping,\n"
-     "                    iterations: result.iterations,",
-     "                    hessian_damping: 0.0 * result.hessian_damping,\n"
-     "                    iterations: result.iterations,", [TERMS, STRUCTURED_FITS]),
-    ("a closure drops the damping of its block's Laplace term", ELIMINATION,
-     "            laplace_hessian_damping,\n            latent_hessian_damping:",
-     "            laplace_hessian_damping: 0.0 * laplace_hessian_damping,\n"
-     "            latent_hessian_damping:", [CLOSURES]),
-    ("a closure drops the damping of the factor it eliminates the latent vector with",
-     ELIMINATION,
+    ("an occasion evaluation reads its Laplace term from a shifted matrix", DENSE,
+     "    let search_lower = mantra_model::cholesky(&outcome.carrier.hessian)\n"
+     "        .map_err(|_| no_laplace_term(outcome.termination, outcome.iterations))?;",
+     "    let search_lower =\n"
+     "        mantra_model::cholesky_with_damping_floor(&outcome.carrier.hessian, &mut 0.0)?;",
+     [TERMS, CLOSURES, STRUCTURED_FITS]),
+    ("the off-mode log-determinant is read from a shifted matrix", DENSE,
+     "    let lower = mantra_model::cholesky(&whitened).map_err(|_| {",
+     "    let lower = mantra_model::cholesky_with_damping_floor(&whitened, &mut 0.0).map_err(|_| {",
+     [TERMS]),
+    ("a converged block search with no Laplace term is recorded as one that did not converge",
+     COMPOSED,
+     "                fallback = Some(if stopped.converged {",
+     "                fallback = Some(if false {", [RECORDED]),
+    ("a closure that stops on a group does not say which", GROUP_CLOSURE,
+     "                .map_err(|error| mantra_engine::occasion_execution::in_block("
+     "\"group\", label, error))",
+     "                .map_err(|error| error)", [CLOSURES, STRUCTURED_FITS]),
+    ("the occasion fitter does not say which subjects failed a trial", OCCASION_FIT,
+     "            crate::conditional_hessian_audit::named(&failed, |failure| failure.clone())",
+     "            failed.len()", [STRUCTURED_FITS]),
+    ("only one side of a log-determinant difference is counted when its search stops short",
+     DIFFERENCES,
+     "        differences.unconverged += usize::from(!plus.converged) + "
+     "usize::from(!minus.converged);",
+     "        differences.unconverged += usize::from(!minus.converged);", [RESOLVES, CLOSURES]),
+    ("a closure drops the shift its elimination needed", ELIMINATION,
      "            latent_hessian_damping: elimination.damping,",
-     "            latent_hessian_damping: 0.0 * elimination.damping,", [CLOSURES]),
-    ("the log-determinant differences keep the last damping, not the largest", DIFFERENCES,
-     "        self.largest_damping = self.largest_damping.max(evaluation.damping);",
-     "        self.largest_damping = evaluation.damping;", [RESOLVES]),
-    ("a re-solve that stopped short is not counted", DIFFERENCES,
-     "        self.unconverged += usize::from(!evaluation.converged);",
-     "        self.unconverged += 0 * usize::from(!evaluation.converged);",
-     [RESOLVES, CLOSURES]),
+     "            latent_hessian_damping: 0.0 * elimination.damping,", [ELIMINATED]),
     ("the collector is fed at the start only, never by a trial", TRUST_REGION,
      "        self.evaluations.record(S::blocks(&closure));\n"
      "        Ok((model, candidate_point, closure))",
-     "        Ok((model, candidate_point, closure))", [COLLECTOR]),
+     "        Ok((model, candidate_point, closure))", [COLLECTOR, STRUCTURED_FITS]),
     ("the collector is not fed at the start", TRUST_REGION,
      "        evaluations.record(S::blocks(&closure));\n"
      "        S::record_modes(&closure, &mut cache);",
