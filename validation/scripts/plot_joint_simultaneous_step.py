@@ -55,7 +55,7 @@ def arms_of(fixture):
 fixtures = [f for f in report["fixtures"] if "rtr_error" not in f]
 
 # 1. outer iterations and wall time per arm per fixture; an arm that did not converge is hatched
-fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+fig, axes = plt.subplots(1, 2, figsize=(14, 5.8))
 arm_order = list(COLORS)
 width = 0.8 / len(arm_order)
 for ai, arm_name in enumerate(arm_order):
@@ -73,8 +73,8 @@ for ax, title, ylabel in [(axes[0], "Outer iterations (hatched: did not converge
     style(ax, title, "", ylabel)
     ax.set_yscale("log")
 handles = [plt.Rectangle((0, 0), 1, 1, color=COLORS[name]) for name in arm_order]
-axes[0].legend(handles, [SHORT[name] for name in arm_order], fontsize=7)
-fig.tight_layout()
+fig.legend(handles, [SHORT[name] for name in arm_order], fontsize=8, ncol=3, loc="lower center")
+fig.tight_layout(rect=(0, 0.12, 1, 1))
 fig.savefig(ASSETS / "arms_iterations_wall.png", dpi=130)
 
 # 2. marginal-objective gap and estimate distance to RTR for the simultaneous arms
@@ -165,4 +165,41 @@ if not args.report and SEPTEMBER.exists():
     axes[0].legend(handles, [*FIXTURE_COLORS, "now converges, did not then", "converged then, does not now"], fontsize=7)
     fig.tight_layout()
     fig.savefig(ASSETS / "drift_september_vs_current.png", dpi=130)
+
+# 6. issue #279: the named results at every commit the drift bisect visited
+BISECT = LAYER / "reports" / "drift_bisect.json"
+if not args.report and BISECT.exists():
+    bisect = json.loads(BISECT.read_text())
+    commits = bisect["commits"]
+    positions = [commit["position"] for commit in commits]
+    panels = [
+        ("tier4_moderate/rtr", "Tier 4 `rtr`", "tier4_rtr"),
+        ("tier6_generic_ode_nonlinear/rtr", "Tier 6 `rtr`", "tier6_rtr"),
+        ("tier4_moderate/simultaneous/laplace_at_eta/modes/exact_curvature", "Tier 4, simultaneous, exact curvature", "tier4_exact_curvature"),
+        ("tier4_moderate/simultaneous/joint_penalized/modes", "Tier 4, simultaneous, joint-penalized merit", "tier4_joint_penalized"),
+    ]
+    boundaries = {move["id"]: move["boundaries"] for move in bisect["moves"]}
+    position_of = {commit["commit"]: commit["position"] for commit in commits}
+    fig, axes = plt.subplots(1, 4, figsize=(18, 5.0), sharex=True)
+    looks = (("converged", "o", dashboard_style.TEAL, "converged"), ("not_converged", "x", dashboard_style.ORANGE, "did not converge"), ("error", "s", dashboard_style.PINK, "error (drawn at 1)"))
+    for ax, (arm_key, title, move) in zip(axes, panels):
+        rows = [commit["arms"].get(arm_key, {"status": "absent"}) for commit in commits]
+        for status, marker, color, _ in looks:
+            points = [(x, row.get("outer_iterations") or 1.0) for x, row in zip(positions, rows) if row["status"] == status]
+            if points:
+                ax.scatter(*zip(*points), marker=marker, color=color, s=34, zorder=3)
+        named = []
+        for boundary in boundaries.get(move, []):
+            x = position_of[boundary["first_new"]["commit"]]
+            ax.axvline(x - 0.5, color=dashboard_style.TEXT_MUTED, linewidth=0.8, linestyle="--" if boundary["resolved"] else ":")
+            named.append(boundary["first_new"]["commit"][:8])
+        ax.set_yscale("log")
+        # The boundaries crowd at the right-hand end, so they are named in order under the title.
+        style(ax, f"{title}\nmoved at " + ", ".join(named), "candidate commit, oldest to newest", "outer iterations" if ax is axes[0] else "")
+        ax.title.set_fontsize(9)
+    handles = [plt.Line2D([], [], color=color, marker=marker, linestyle="") for _, marker, color, _ in looks]
+    fig.legend(handles, [name for *_, name in looks], fontsize=8, ncol=3, loc="lower center")
+    fig.suptitle(f"The study at the {len(commits)} commits the drift bisect visited, {bisect['range']['good'][:8]} to {bisect['range']['bad'][:8]} (dashed: a commit at which the result moved)", fontsize=10)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.savefig(ASSETS / "drift_bisect.png", dpi=130)
 print(f"wrote plots to {ASSETS}")

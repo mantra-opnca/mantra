@@ -22,7 +22,7 @@ from pathlib import Path
 NOISE = re.compile(
     r"(seconds|_ms$|_us$|_ns$|millis|elapsed|wall|duration|runtime|time_s$|timing|timestamp|"
     r"generated_at|date$|hostname|hardware|cpu|cores|threads_available|rustc|git_|commit|"
-    r"speedup|throughput|per_second|evaluations_per)",
+    r"speedup|throughput|per_second|evaluations_per|^head$|working_tree_dirty)",
     re.IGNORECASE,
 )
 
