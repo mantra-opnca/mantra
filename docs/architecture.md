@@ -62,7 +62,15 @@ accuracy trade measured in `validation/generic_ode_speed/README.md`). The deriva
 higher-order solves use `deriv_atol_factor x atol` as their absolute tolerance (`--generic-ode-deriv-atol-factor`,
 default `1e2`, so `1e-8`; at least 1, and 1 is the uniform `atol` of every earlier build): a relative factor, so
 the user's `atol` moves the derivative slots with it and there is no absolute floor, while value slots and `rtol`
-are untouched (issue #256, gate C, `validation/generic_ode_speed/README.md` section 5.12)). The stepper is a per-order
+are untouched (issue #256, gate C, `validation/generic_ode_speed/README.md` section 5.12)). A state may be given an
+absolute tolerance of its own (`tolerances.state_atol`, `--generic-ode-state-atol STATE=ATOL`, issue #34), in place of
+`atol` on its value slot and, times the factor, on its derivative slots, for a state whose natural size is far from the
+others' (a composite's PK amounts beside a PD response, `docs/model-composition.md`); a name that is not a state of the
+solve is an error, and the checkpointed adjoint, which runs at its own fixed tolerances, does not read it. A
+`Smooth`-imputed series is continuous with a slope that changes at each declared point, so every `generic_ode` solve
+stops at those points as it does at a dose (`covariates::generic_ode_breakpoints`, issue #34): stepped across, the
+error the integrator left there moved with the parameters at the scale of `rtol`, which a fit read as noise in its
+objective. The stepper is a per-order
 policy field (`RuntimePolicy::generic_ode_solver`): `bdf` at value-only, first and higher order and
 `auto` at second order, where `auto` runs `tsit45` and falls back to `bdf` on a typed stiffness failure
 (`StepBudgetExceeded`, `MinimumStepSizeReached`). The conditional mode's solver error enters through the
@@ -112,6 +120,19 @@ accepted nothing while every trial was a resolved evaluation and the gradient no
 (`eta_tolerance`) biases the objective along a step by more than the decrease a small gradient predicts, on every kernel,
 so whether Armijo accepts such a step decided `converged`. A search with an errored or non-finite trial, or a gradient above
 the bound, stays `converged = false`. Evidence: `validation/line_search_noise/README.md`.
+
+**Trust region at the objective's resolution (issue #34).** The trust-region loop every trust-region fitter
+shares (`run_trust_region`, the default `Rtr` among them) has the counterpart. Its base is evaluated at modes
+warm-started from the point before, so it can sit below a fresh evaluation of the same point by more than
+the decrease the model predicts near an optimum. One PPP&D stage of the sequential study sat `3e-7` low with
+`1e-8` to gain, gradient and Hessian exact, and every trial was refused until the iteration cap. Inside the plateau
+gradient bound, a refused trial that evaluated is met by evaluating the current point again from fresh
+conditional-mode searches (`TrustRegionProblem::reevaluate_cold`; `Rtr` implements it, the latent-structure
+fitters do not yet), recorded in that iteration's `rejection_detail`. The difference between the two evaluations
+measures what the objective resolves there. A later refused trial whose predicted decrease is below it, or a
+radius that collapses with every trial since the last step evaluated, ends the fit as
+`converged = true` with `stopped_at_noise_floor = true` and the diagnostic that says so. Outside the bound a
+collapse stays `converged = false` (issue #178). Evidence: `validation/model_composition/README.md` section 5.
 
 **A fit that follows a Laplace block toward a singular Hessian says so (issue #271).** A Laplace block (a subject's
 random effects; a subject's `[eta; kappa; period]`; a group's or a group-chain unit's joint latent vector) contributes

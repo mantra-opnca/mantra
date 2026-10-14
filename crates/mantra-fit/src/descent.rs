@@ -294,7 +294,11 @@ pub(crate) fn run_descent(
             break;
         }
     }
-    run.finish(method, converged, stopped_at_noise_floor)
+    run.finish(
+        method,
+        converged,
+        stopped_at_noise_floor.then_some(crate::acceptance::ResolutionStop::LineSearch),
+    )
 }
 
 /// Ridge-regularizes a dense expected-information metric and solves for the natural-gradient

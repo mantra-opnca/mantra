@@ -64,23 +64,48 @@ impl NoiseFloorStop {
     }
 }
 
-/// Stamps a finished result with the outer line-search stop (issues #254 and #268), adding the
-/// explicit boundary diagnostic that says why `converged` is `true` with the gradient still above
+/// Which search ended a fit at the objective's resolution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ResolutionStop {
+    /// The outer line search accepted no step (issues #254 and #268).
+    LineSearch,
+    /// The trust region refused every trial it could not tell apart from the objective's error,
+    /// after evaluating the current point afresh (issue #34).
+    TrustRegion,
+}
+
+/// The boundary diagnostic that says why a fit stopped at the objective's resolution is reported
+/// as converged with its gradient norm above `gradient_tolerance`.
+pub(crate) fn resolution_stop_diagnostic(stop: ResolutionStop) -> String {
+    let found = match stop {
+        ResolutionStop::LineSearch => {
+            "the outer line search found no step the objective could resolve"
+        }
+        ResolutionStop::TrustRegion => {
+            "the trust region found no step the objective could resolve, with the current point \
+             evaluated again from fresh conditional-mode searches"
+        }
+    };
+    format!(
+        "{found} (generic_ode solver tolerance, or the conditional-mode tolerance that biases the \
+         objective along a step by more than the decrease the gradient predicts): it stopped under \
+         the same plateau gradient bound an accepted step is held to, so the fit is reported as \
+         converged although the gradient norm is above gradient_tolerance"
+    )
+}
+
+/// Stamps a finished result with the stop at the objective's resolution, adding the explicit
+/// boundary diagnostic that says why `converged` is `true` with the gradient still above
 /// `gradient_tolerance`.
 pub(crate) fn with_noise_floor_stop(
     mut result: FitResult,
-    stopped_at_noise_floor: bool,
+    stop: Option<ResolutionStop>,
 ) -> Result<FitResult> {
-    if stopped_at_noise_floor {
+    if let Some(stop) = stop {
         result.stopped_at_noise_floor = true;
-        result.boundary_diagnostics.push(
-            "the outer line search found no step the objective could resolve (generic_ode solver \
-             tolerance, or the conditional-mode tolerance that biases the objective along a \
-             step by more than the decrease the gradient predicts): it stopped under the same \
-             plateau gradient bound an accepted step is held to, so the fit is reported as \
-             converged although the gradient norm is above gradient_tolerance"
-                .into(),
-        );
+        result
+            .boundary_diagnostics
+            .push(resolution_stop_diagnostic(stop));
     }
     Ok(result)
 }

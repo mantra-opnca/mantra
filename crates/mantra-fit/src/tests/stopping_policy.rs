@@ -268,8 +268,9 @@ fn plateau_objective_form_changes_when_each_family_stops() {
     }
 }
 
-/// The trust-region step gate: with the plateau otherwise the only way to stop, the gate decides
-/// whether the fit stops at all.
+/// The trust-region step gate decides when, and on which rule, a fit with an unreachable gradient
+/// tolerance stops: early on the plateau without it, on the plateau at the optimum's last small
+/// step with the historical gate, and on the gradient tolerance when no step passes it.
 #[test]
 fn plateau_step_gate_changes_when_a_trust_region_fit_stops() {
     let config = |gate| FitConfig {
@@ -284,16 +285,25 @@ fn plateau_step_gate_changes_when_a_trust_region_fit_stops() {
         ..FitConfig::default()
     };
     let result = |gate| run(OptimizerKind::Rtr, &config(gate));
-    // On this fixture every later step is rejected or longer than 1e-5, so the historical gate
-    // never lets the plateau stop the fit.
     let historical = result(PlateauStepGate::Historical);
     let disabled = result(PlateauStepGate::Disabled);
     let loose = result(PlateauStepGate::Below(1.0));
     let never = result(PlateauStepGate::Below(0.0));
-    assert!(!historical.converged && historical.iterations.len() == 60);
-    assert!(disabled.converged && disabled.iterations.len() < 60);
-    assert!(loose.converged);
-    assert!(!never.converged && never.iterations.len() == 60);
+    let last = |fit: &FitResult| fit.iterations.last().unwrap().clone();
+    // Without the gate the loose objective tolerance stops the fit early, far from the optimum.
+    assert!(disabled.converged && loose.converged);
+    assert_eq!(disabled.iterations.len(), loose.iterations.len());
+    // The historical gate lets the plateau stop the fit only on a step under `1e-5`: at the
+    // optimum, the step the fit takes once its base is evaluated afresh (issue #34; against the
+    // warm-started base every trial there was refused, and the fit ran to the iteration cap).
+    assert!(historical.converged && historical.iterations.len() > disabled.iterations.len());
+    let stop = last(&historical);
+    assert!(stop.rejection_reason.is_none() && stop.step > 0.0 && stop.step < 1e-5);
+    // A gate below every step never lets the plateau stop the fit: it ends on the gradient
+    // tolerance instead, on a refused trial.
+    assert!(never.converged);
+    let stop = last(&never);
+    assert!(stop.rejection_reason.is_some() && stop.gradient_norm < 1e-12);
 }
 
 #[test]

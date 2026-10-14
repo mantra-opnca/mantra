@@ -102,7 +102,8 @@ fn every_closure_the_fit_evaluates_is_counted_whether_or_not_its_trial_is_adopte
             ..FitConfig::default()
         },
     )
-    .unwrap();
+    .unwrap()
+    .converged;
     assert!(!converged);
     assert_eq!(structure.next.get(), 4, "the script ran to its end");
     let outcomes: Vec<Option<IterationRejectionReason>> = problem

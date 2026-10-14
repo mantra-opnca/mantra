@@ -905,7 +905,8 @@ fn fit_trust_region_occasion_experimental_in_region(
     // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction rule
     // with no step gate declared convergence at gradient norm ~0.1 against a 1e-3 tolerance,
     // stopping along the CL-Omega valley at start-dependent objectives).
-    let converged = run_trust_region(&mut problem, fit)?;
+    let outcome = run_trust_region(&mut problem, fit)?;
+    let converged = outcome.converged;
     let OccasionProblem {
         model,
         objective: current_obj,
@@ -917,6 +918,11 @@ fn fit_trust_region_occasion_experimental_in_region(
     } = problem;
 
     let mut boundary_diagnostics = Vec::new();
+    if outcome.stopped_at_noise_floor {
+        boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
+            crate::acceptance::ResolutionStop::TrustRegion,
+        ));
+    }
     if current_eval.non_converged_subjects > 0 {
         boundary_diagnostics.push(format!(
             "{} of {} subjects' [eta; kappa] mode did not converge at the fitted point",

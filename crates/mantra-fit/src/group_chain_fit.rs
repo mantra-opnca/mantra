@@ -209,7 +209,8 @@ fn fit_trust_region_group_chain_experimental_in_region(
         GroupChainModeCache::new(),
         config.fit.covariance_pivot_floor()?,
     )?;
-    let converged = run_trust_region(&mut problem, &config.fit)?;
+    let outcome = run_trust_region(&mut problem, &config.fit)?;
+    let converged = outcome.converged;
     let (model, current_closure, trace, evaluations) = (
         problem.model,
         problem.closure,
@@ -219,6 +220,11 @@ fn fit_trust_region_group_chain_experimental_in_region(
     let current_obj = current_closure.objective;
 
     let mut boundary_diagnostics = Vec::new();
+    if outcome.stopped_at_noise_floor {
+        boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
+            crate::acceptance::ResolutionStop::TrustRegion,
+        ));
+    }
     let non_converged_units = current_closure
         .unit_closures
         .iter()

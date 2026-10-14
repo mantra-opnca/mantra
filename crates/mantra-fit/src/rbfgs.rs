@@ -353,7 +353,7 @@ supported"
             "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
         ),
         converged,
-        stopped_at_noise_floor,
+        stopped_at_noise_floor.then_some(crate::acceptance::ResolutionStop::LineSearch),
     )
 }
 

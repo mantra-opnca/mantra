@@ -13,6 +13,7 @@ mod omega_conditioning;
 mod predictor;
 mod q3_gradient_fd;
 mod recovery;
+mod resolution_stop;
 mod stopping;
 mod stopping_policy;
 mod support;

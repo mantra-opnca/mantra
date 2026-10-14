@@ -228,6 +228,40 @@ impl<'a> FitRunContext<'a> {
         })
     }
 
+    /// The current point evaluated again with every conditional-mode search started afresh, as the
+    /// first evaluation of a fit is, rather than from the modes the point was reached with (issue
+    /// #34). Two such evaluations agree to the conditional-mode tolerance, which is what the
+    /// trust region's stop at the objective's resolution measures with it.
+    pub(crate) fn cold_trial(&self) -> Result<Trial> {
+        mantra_engine::eval_counts::bump_trial();
+        let evaluation = if self.config.marginal_approximation.agq_spec().is_some() {
+            mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
+                &self.model,
+                &self.active_population,
+                self.policy,
+                self.config.marginal_approximation,
+                None,
+                None,
+                None,
+            )?
+        } else {
+            evaluate_population_with_predicted_seed(
+                &self.model,
+                &self.active_population,
+                self.policy,
+                None,
+                None,
+                None,
+            )?
+        };
+        let objective = evaluation.objective_value()?;
+        Ok(Trial {
+            model: self.model.clone(),
+            evaluation,
+            objective,
+        })
+    }
+
     /// Makes an accepted trial the current point: its model, evaluation and objective, its modes
     /// as the next warm start, and its failed subjects in the report. Returns the point it
     /// replaced, which [`Self::restore`] puts back if the derivatives the optimizer needs at the
@@ -432,7 +466,7 @@ impl<'a> FitRunContext<'a> {
         self,
         method: (&str, &str),
         converged: bool,
-        stopped_at_noise_floor: bool,
+        resolution_stop: Option<crate::acceptance::ResolutionStop>,
     ) -> Result<FitResult> {
         let stopped = self.stopped_at_accepted_point;
         let mut result = with_noise_floor_stop(
@@ -448,7 +482,7 @@ impl<'a> FitRunContext<'a> {
                 Some(&self.cache),
                 Some(&self.mixture_cache),
             )?,
-            stopped_at_noise_floor,
+            resolution_stop,
         )?;
         if let Some(detail) = stopped {
             result.boundary_diagnostics.push(format!(

@@ -25,7 +25,7 @@ fn the_loop_rejects_a_step_it_cannot_adopt_and_shrinks_the_radius() {
         ..FitConfig::default()
     };
     let mut clean = Toy::new(1.0, 1.0, 50.0);
-    assert!(run_trust_region(&mut clean, &config).unwrap());
+    assert!(run_trust_region(&mut clean, &config).unwrap().converged);
     assert_eq!(clean.trace[0].rejection_reason, None);
     assert_eq!(
         clean.trace[1].trust_region_radius,
@@ -34,7 +34,7 @@ fn the_loop_rejects_a_step_it_cannot_adopt_and_shrinks_the_radius() {
 
     let mut toy = Toy::new(1.0, 1.0, 50.0);
     toy.failing_commits = 2;
-    assert!(run_trust_region(&mut toy, &config).unwrap());
+    assert!(run_trust_region(&mut toy, &config).unwrap().converged);
     for failed in 0..2 {
         let entry = &toy.trace[failed];
         assert_eq!(
@@ -136,7 +136,7 @@ fn a_failed_commit_changes_nothing<P: CommitProbe>(start: impl Fn() -> P, stage:
 fn a_fit_goes_on_past_a_failed_commit<P: CommitProbe>(start: impl Fn() -> P, config: &FitConfig) {
     let mut clean = start();
     let start_objective = clean.objective();
-    assert!(run_trust_region(&mut clean, config).unwrap());
+    assert!(run_trust_region(&mut clean, config).unwrap().converged);
     let first_accept = clean
         .trace()
         .iter()
@@ -145,7 +145,7 @@ fn a_fit_goes_on_past_a_failed_commit<P: CommitProbe>(start: impl Fn() -> P, con
 
     let mut faulted = start();
     refresh_fault::arm(Stage::Metric);
-    assert!(run_trust_region(&mut faulted, config).unwrap());
+    assert!(run_trust_region(&mut faulted, config).unwrap().converged);
     assert!(!refresh_fault::armed());
     let trace = faulted.trace();
     let entry = &trace[first_accept];

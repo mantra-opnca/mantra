@@ -299,7 +299,11 @@ pub(crate) fn run_quasi_newton(
         }
     }
 
-    run.finish(method, converged, stopped_at_noise_floor)
+    run.finish(
+        method,
+        converged,
+        stopped_at_noise_floor.then_some(crate::acceptance::ResolutionStop::LineSearch),
+    )
 }
 
 /// Fits a population model using dense Euclidean BFGS with Powell damping

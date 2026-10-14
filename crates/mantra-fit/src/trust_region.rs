@@ -57,6 +57,27 @@ pub(crate) trait TrustRegionProblem {
     /// The Laplace blocks of the current point with their prior-whitened curvature (issue #271),
     /// for the opt-in stop on a nearly singular one.
     fn block_curvatures(&self) -> Vec<BlockCurvature>;
+    /// Evaluates the current point again with every conditional-mode search started afresh, not
+    /// from the warm start the point was reached with, adopts that evaluation and refreshes the
+    /// gradient, Hessian and metric there (issue #34). `Ok(false)` for a problem that cannot. An
+    /// error leaves the problem at the point and evaluation it had.
+    fn reevaluate_cold(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+    /// What the objective cannot resolve at the current point apart from its conditional modes:
+    /// `generic_ode` solver error (issue #254). Zero unless the problem says otherwise.
+    fn objective_noise_floor(&self) -> f64 {
+        0.0
+    }
+}
+
+/// How a trust-region fit ended.
+pub(crate) struct TrustRegionOutcome {
+    pub(crate) converged: bool,
+    /// The fit ended because no step could be told apart from the objective's own error (issue
+    /// #34; the line search's counterpart is issue #268's): `converged` is then `true` with the
+    /// gradient norm above `gradient_tolerance` and inside the plateau bound.
+    pub(crate) stopped_at_noise_floor: bool,
 }
 
 fn riemannian_gradient(problem: &impl TrustRegionProblem) -> Result<(Vec<f64>, f64)> {
@@ -67,12 +88,24 @@ fn riemannian_gradient(problem: &impl TrustRegionProblem) -> Result<(Vec<f64>, f
     Ok((grad_riemann, grad_norm))
 }
 
-/// Runs the trust-region loop to convergence, radius collapse or the iteration budget; returns
-/// whether it converged.
+/// Runs the trust-region loop to convergence, radius collapse, the objective's resolution or the
+/// iteration budget.
+///
+/// The objective is evaluated at conditional modes searched to `eta_tolerance`, each search started
+/// from the modes of the point before, so two evaluations of one point can differ by more than the
+/// decrease the model predicts near an optimum (issue #34: a warm-started base sat `3e-7` below a
+/// fresh evaluation of the same point while `1e-8` was left to gain, and every trial was refused
+/// until the iteration cap). Inside the plateau gradient bound
+/// (`gradient_tolerance * plateau_gradient_multiplier`, the bound an accepted plateau step and the
+/// line search's stop are held to, issues #178 and #268), a refused trial that evaluated is met
+/// first by evaluating the current point afresh ([`TrustRegionProblem::reevaluate_cold`]). The
+/// difference between the two evaluations measures what the objective cannot resolve there. A
+/// later refused trial whose predicted decrease is below that, or a radius that collapses with
+/// every trial since the last step evaluated, ends the fit at the objective's resolution.
 pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     problem: &mut P,
     config: &FitConfig,
-) -> Result<bool> {
+) -> Result<TrustRegionOutcome> {
     config.validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
 
@@ -84,6 +117,11 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     let mut delta_before_stall = delta;
     let mut resets_since_last_accept = 0usize;
     let mut converged = grad_norm < config.gradient_tolerance;
+    let plateau_bound = config.gradient_tolerance * config.plateau_gradient_multiplier;
+    let mut base_reevaluated = false;
+    let mut resolution = problem.objective_noise_floor();
+    let mut resolved_since_step = true;
+    let mut stopped_at_noise_floor = false;
 
     for iteration in 0..config.max_iterations {
         if converged {
@@ -239,6 +277,15 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
             }
         }
 
+        let resolved_rejection = !step_accepted
+            && matches!(
+                rejection_reason,
+                Some(IterationRejectionReason::PoorModelAgreement)
+            );
+        if !step_accepted && !resolved_rejection {
+            resolved_since_step = false;
+        }
+
         let radius_update = update_trust_region_radius(
             delta,
             delta_before_stall,
@@ -257,6 +304,35 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
         }
         if radius_update.collapsed {
             rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
+        }
+
+        // The stop at the objective's resolution (see this function's doc comment). The trace
+        // entry of a refused trial records the fresh evaluation and the objective it gave.
+        let mut at_resolution = false;
+        if step_accepted {
+            base_reevaluated = false;
+            resolution = problem.objective_noise_floor();
+            resolved_since_step = true;
+        } else if resolved_rejection && grad_norm < plateau_bound {
+            if !base_reevaluated {
+                base_reevaluated = true;
+                let warm = problem.objective();
+                if matches!(problem.reevaluate_cold(), Ok(true)) {
+                    let fresh = problem.objective();
+                    resolution = resolution.max((warm - fresh).abs());
+                    (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+                    rejection_detail = Some(format!(
+                        "the current point was evaluated again from fresh conditional-mode \
+                         searches: objective {warm} -> {fresh}"
+                    ));
+                }
+            } else if pred_reduction < resolution {
+                at_resolution = true;
+                rejection_detail = Some(format!(
+                    "the predicted decrease {pred_reduction:e} is below what the objective \
+                     resolves here ({resolution:e})"
+                ));
+            }
         }
 
         problem.record(FitIteration {
@@ -279,6 +355,11 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
             ..Default::default()
         });
 
+        if at_resolution {
+            converged = true;
+            stopped_at_noise_floor = true;
+            break;
+        }
         if grad_norm < config.gradient_tolerance {
             converged = true;
             break;
@@ -301,11 +382,18 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
         }
 
         if radius_update.collapsed {
+            if resolved_since_step && grad_norm < plateau_bound {
+                converged = true;
+                stopped_at_noise_floor = true;
+            }
             break;
         }
     }
 
-    Ok(converged)
+    Ok(TrustRegionOutcome {
+        converged,
+        stopped_at_noise_floor,
+    })
 }
 
 /// Symmetric-rank-one update of `b`, the secant model of the log-determinant's curvature, from the

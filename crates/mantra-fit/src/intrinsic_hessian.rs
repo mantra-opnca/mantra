@@ -387,7 +387,7 @@ pub fn fit_rtr_intrinsic_experimental(
 
     let mut problem =
         IntrinsicProblem::start(FitRunContext::start(initial, population, policy, config)?)?;
-    let converged = run_trust_region(&mut problem, config)?;
+    let outcome = run_trust_region(&mut problem, config)?;
     let run = problem.run;
 
     run.finish(
@@ -397,8 +397,10 @@ pub fn fit_rtr_intrinsic_experimental(
              connection-corrected intrinsic Hessian (Levi-Civita of the Fisher information \
              metric) in place of the default retraction-pullback Hessian",
         ),
-        converged,
-        false,
+        outcome.converged,
+        outcome
+            .stopped_at_noise_floor
+            .then_some(crate::acceptance::ResolutionStop::TrustRegion),
     )
 }
 

@@ -1291,6 +1291,35 @@ impl TrustRegionProblem for RtrProblem<'_> {
     fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
         self.run.block_curvatures()
     }
+    fn reevaluate_cold(&mut self) -> Result<bool> {
+        let trial = self.run.cold_trial()?;
+        let previous = self.run.adopt(trial);
+        // The point is unchanged, so the curvature monitor, which judges a step, sees nothing.
+        let refreshed = self.derivatives().and_then(|(gradient, hessian_action)| {
+            let metric = self.metric_at_current_point()?;
+            Ok((gradient, hessian_action, metric))
+        });
+        match refreshed {
+            Ok((gradient, hessian_action, (metric, metric_factor))) => {
+                self.gradient = gradient;
+                self.hessian_action = hessian_action;
+                self.metric = metric;
+                self.metric_factor = metric_factor;
+                Ok(true)
+            }
+            Err(error) => {
+                self.run.restore(previous);
+                Err(error)
+            }
+        }
+    }
+    fn objective_noise_floor(&self) -> f64 {
+        mantra_engine::population_objective_noise_floor(
+            &self.run.model,
+            self.run.policy,
+            self.run.objective,
+        )
+    }
 }
 
 #[cfg(test)]
@@ -1335,7 +1364,7 @@ fn fit_rtr_with_hessian_action(
         mask_cross_block_curvature,
     )?;
     let adaptive_curvature = problem.adaptive_curvature;
-    let converged = run_trust_region(&mut problem, config)?;
+    let outcome = run_trust_region(&mut problem, config)?;
     let curvature_switched_at = problem.curvature_switched_at;
     let run = problem.run;
 
@@ -1344,8 +1373,10 @@ fn fit_rtr_with_hessian_action(
             "riemannian_trust_region_product_manifold",
             "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
         ),
-        converged,
-        false,
+        outcome.converged,
+        outcome
+            .stopped_at_noise_floor
+            .then_some(crate::acceptance::ResolutionStop::TrustRegion),
     )?;
     if adaptive_curvature {
         result.boundary_diagnostics.push(match curvature_switched_at {
