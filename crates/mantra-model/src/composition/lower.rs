@@ -520,6 +520,16 @@ fn linear_balance(
 /// The model with its structural component written as a `generic_ode` (see the module
 /// documentation), unchecked: [`lower_package`] compiles the result and compares route tables.
 pub fn lower_model(model: &ScientificModel) -> Result<(ScientificModel, Option<SemanticId>)> {
+    lower_model_except(model, &Default::default())
+}
+
+/// [`lower_model`] for a model some of whose covariates a composition replaces with linked
+/// signals (`linked`): those are no longer data, so how the closed form would have imputed them
+/// does not matter.
+pub fn lower_model_except(
+    model: &ScientificModel,
+    linked: &std::collections::BTreeSet<SemanticId>,
+) -> Result<(ScientificModel, Option<SemanticId>)> {
     let [component] = model.components.as_slice() else {
         return Err(MantraError::Unsupported(
             "a model is lowered one structural component at a time".into(),
@@ -529,11 +539,9 @@ pub fn lower_model(model: &ScientificModel) -> Result<(ScientificModel, Option<S
     if kind == "generic_ode" {
         return Ok((model.clone(), None));
     }
-    if let Some(covariate) = model
-        .covariates
-        .iter()
-        .find(|c| matches!(c.imputation, SeriesImputation::Smooth { .. }))
-    {
+    if let Some(covariate) = model.covariates.iter().find(|c| {
+        matches!(c.imputation, SeriesImputation::Smooth { .. }) && !linked.contains(&c.id)
+    }) {
         return Err(refuse(
             kind,
             &format!(
@@ -628,9 +636,18 @@ const SHAPES: [DoseShape; 4] = [
 /// The package with its structural component written as a `generic_ode`, compiled, and refused
 /// unless it accepts exactly the dose shapes the original did.
 pub fn lower_package(package: &ModelPackage) -> Result<LoweredPackage> {
+    lower_package_except(package, &Default::default())
+}
+
+/// [`lower_package`] with the covariates a composition links exempt from the smooth-imputation
+/// refusal ([`lower_model_except`]).
+pub fn lower_package_except(
+    package: &ModelPackage,
+    linked: &std::collections::BTreeSet<SemanticId>,
+) -> Result<LoweredPackage> {
     let original = package.compile()?;
     let kind = kind_of(&package.scientific_model.components[0]);
-    let (model, concentration_output) = lower_model(&package.scientific_model)?;
+    let (model, concentration_output) = lower_model_except(&package.scientific_model, linked)?;
     let mut lowered = package.clone();
     lowered.scientific_model = model;
     for requirement in &mut lowered.capability_requirements {

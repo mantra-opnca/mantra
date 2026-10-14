@@ -1,0 +1,210 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "enzyme-turnover",
+    "parameters": [
+      {
+        "id": "KENZ",
+        "value": 0.05,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "EMAX_E",
+        "value": 2.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "EC50_E",
+        "value": 2.0,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ENZ",
+        "value": 0.05,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_EC50_E"
+        ],
+        "covariance": [
+          [
+            0.08
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "EC50_E_i",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "EC50_E"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_EC50_E"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PD",
+        "compartments": [
+          "E"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KENZ"
+                },
+                {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "constant",
+                      "value": 1.0
+                    },
+                    {
+                      "op": "divide",
+                      "numerator": {
+                        "op": "multiply",
+                        "args": [
+                          {
+                            "op": "fixed",
+                            "id": "EMAX_E"
+                          },
+                          {
+                            "op": "covariate",
+                            "id": "CP"
+                          }
+                        ]
+                      },
+                      "denominator": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "individual",
+                            "id": "EC50_E_i"
+                          },
+                          {
+                            "op": "covariate",
+                            "id": "CP"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KENZ"
+                },
+                {
+                  "op": "state",
+                  "id": "E"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "E"
+          }
+        },
+        "initial_state": {
+          "E": {
+            "source": "literal",
+            "value": 1.0
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "ENZ",
+        "component": "PD",
+        "prediction": {
+          "compartment": {
+            "id": "E"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ENZ"
+        }
+      }
+    ],
+    "interface": {
+      "inputs": [
+        {
+          "id": "CP_IN",
+          "covariate": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "id": "ENZYME",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "E"
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

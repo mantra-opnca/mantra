@@ -1,0 +1,748 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "chain-four",
+    "parameters": [
+      {
+        "id": "pk.CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.V",
+        "value": 30.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.KA",
+        "value": 1.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.SIGMA_CONC",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "pd.KE0",
+        "value": 0.35,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pd.E0",
+        "value": 5.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pd.EMAX",
+        "value": 40.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pd.EC50",
+        "value": 1.2,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pd.SIGMA_EFFECT",
+        "value": 1.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "irm.KIN",
+        "value": 12.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "irm.KOUT",
+        "value": 0.4,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "irm.IMAX",
+        "value": 0.8,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "irm.IC50",
+        "value": 0.9,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "irm.SIGMA_RESP",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "marker.KIN_M",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "marker.KOUT_M",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "marker.SIGMA_MARKER",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "pk.ETA_CL",
+          "pk.ETA_V",
+          "pd.ETA_EC50",
+          "irm.ETA_IC50",
+          "marker.ETA_KOUT_M"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.03,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.03,
+            0.06,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.08,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.08
+          ]
+        ],
+        "structure": {
+          "kind": "block_diagonal",
+          "blocks": [
+            [
+              "pk.ETA_CL",
+              "pk.ETA_V"
+            ],
+            [
+              "pd.ETA_EC50"
+            ],
+            [
+              "irm.ETA_IC50"
+            ],
+            [
+              "marker.ETA_KOUT_M"
+            ]
+          ]
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "pk.CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "pk.CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "pk.ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "pk.V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "pk.V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "pk.ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "pk.KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "pk.KA"
+        }
+      },
+      {
+        "id": "pd.EC50_i",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "pd.EC50"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "pd.ETA_EC50"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "irm.IC50_i",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "irm.IC50"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "irm.ETA_IC50"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "irm.R0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "fixed",
+            "id": "irm.KIN"
+          },
+          "denominator": {
+            "op": "fixed",
+            "id": "irm.KOUT"
+          }
+        }
+      },
+      {
+        "id": "marker.KOUT_M_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "marker.KOUT_M"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "marker.ETA_KOUT_M"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "chain-four",
+        "compartments": [
+          "pk.central",
+          "pk.depot",
+          "pd.Ce",
+          "irm.R",
+          "marker.M"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "pk.KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "pk.depot"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "pk.CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "pk.V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "pk.central"
+                }
+              ]
+            }
+          },
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "pk.KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "pk.depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "pd.KE0"
+              },
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "state",
+                    "id": "pk.central"
+                  },
+                  "denominator": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "pk.V"
+                      },
+                      {
+                        "op": "exp",
+                        "arg": {
+                          "op": "random_effect",
+                          "id": "pk.ETA_V"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "right": {
+                  "op": "state",
+                  "id": "pd.Ce"
+                }
+              }
+            ]
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "irm.KIN"
+                },
+                {
+                  "op": "subtract",
+                  "left": {
+                    "op": "constant",
+                    "value": 1.0
+                  },
+                  "right": {
+                    "op": "divide",
+                    "numerator": {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "irm.IMAX"
+                        },
+                        {
+                          "op": "state",
+                          "id": "pd.Ce"
+                        }
+                      ]
+                    },
+                    "denominator": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "individual",
+                          "id": "irm.IC50_i"
+                        },
+                        {
+                          "op": "state",
+                          "id": "pd.Ce"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "irm.KOUT"
+                },
+                {
+                  "op": "state",
+                  "id": "irm.R"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "marker.KIN_M"
+                },
+                {
+                  "op": "state",
+                  "id": "irm.R"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "marker.KOUT_M_i"
+                },
+                {
+                  "op": "state",
+                  "id": "marker.M"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "extravascular": {
+            "kind": "direct",
+            "compartment": "pk.depot",
+            "shapes": {
+              "instantaneous": true,
+              "finite": false
+            }
+          }
+        },
+        "initial_state": {
+          "irm.R": {
+            "source": "individual",
+            "id": "irm.R0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "pk.CONC",
+        "component": "chain-four",
+        "prediction": {
+          "output": {
+            "id": "pk.central_concentration"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "pk.SIGMA_CONC"
+        }
+      },
+      {
+        "id": "pd.EFFECT",
+        "component": "chain-four",
+        "prediction": {
+          "output": {
+            "id": "pd.EFFECT"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "pd.SIGMA_EFFECT"
+        }
+      },
+      {
+        "id": "irm.RESP",
+        "component": "chain-four",
+        "prediction": {
+          "compartment": {
+            "id": "irm.R"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "irm.SIGMA_RESP"
+        }
+      },
+      {
+        "id": "marker.MARKER",
+        "component": "chain-four",
+        "prediction": {
+          "compartment": {
+            "id": "marker.M"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "marker.SIGMA_MARKER"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "pk.CP",
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "pk.central"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "pk.V_i"
+            }
+          }
+        },
+        {
+          "id": "pk.central_concentration",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "pk.central"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "pk.V_i"
+            }
+          }
+        },
+        {
+          "id": "pd.EFFECT",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "add",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "pd.E0"
+              },
+              {
+                "op": "divide",
+                "numerator": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "fixed",
+                      "id": "pd.EMAX"
+                    },
+                    {
+                      "op": "state",
+                      "id": "pd.Ce"
+                    }
+                  ]
+                },
+                "denominator": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "pd.EC50_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "pd.Ce"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "pd.CE",
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "expression": {
+            "op": "state",
+            "id": "pd.Ce"
+          }
+        },
+        {
+          "id": "irm.RESPONSE",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "irm.R"
+          }
+        },
+        {
+          "id": "marker.MARKER",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "marker.M"
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

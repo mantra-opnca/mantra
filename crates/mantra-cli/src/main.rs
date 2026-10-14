@@ -352,6 +352,32 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Flatten a composition (`mantra.model-composition/v1alpha1`, issue #34) over its child
+    /// packages into one ordinary model package, and write the composition record beside it.
+    /// `--child NAMESPACE=PATH` once per child. `--check` re-flattens and fails unless the
+    /// result equals the committed `--output` byte for byte.
+    Compose {
+        composition: PathBuf,
+        #[arg(long = "child", required = true)]
+        children: Vec<String>,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        record: Option<PathBuf>,
+        #[arg(long)]
+        check: bool,
+    },
+    /// Rewrite an event document's observation endpoints and reset compartments to a flattened
+    /// composition's names (issue #34): a child's own name maps to its namespaced one where
+    /// exactly one child declares it, and anything else is an error naming it.
+    ComposeRebindEvents {
+        events: PathBuf,
+        /// The flattened package `mantra compose` wrote.
+        #[arg(long)]
+        model: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Write a package's analytical structural component as the `generic_ode` it solves (issue
     /// #34): the kernel's own state names, the same route table shape for shape, and a
     /// `central_concentration` endpoint observing an output port. A component the rewrite cannot
@@ -1214,6 +1240,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "model-composition.schema.json",
+            contract_schema::<model::composition::document::ModelComposition>(
+                model::composition::document::MODEL_COMPOSITION_SCHEMA,
+                "MANTRA model composition",
+            )?,
+        ),
+        (
+            "composition-record.schema.json",
+            contract_schema::<model::composition::flatten::CompositionRecord>(
+                model::composition::flatten::COMPOSITION_RECORD_SCHEMA,
+                "MANTRA composition record",
+            )?,
+        ),
+        (
             "events.schema.json",
             contract_schema::<data::CanonicalEventDocument>(
                 data::EVENTS_SCHEMA,
@@ -1969,6 +2009,116 @@ fn run(cli: Cli) -> Result<()> {
             let package = loaded.package;
             let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms});
             write_json(&report, output.as_deref())?;
+        }
+        Command::Compose {
+            composition,
+            children,
+            output,
+            record,
+            check,
+        } => {
+            let bytes = fs::read(&composition)
+                .with_context(|| format!("read {}", composition.display()))?;
+            let document: model::composition::document::ModelComposition =
+                serde_json::from_slice(&bytes)
+                    .with_context(|| format!("parse {}", composition.display()))?;
+            let mut packages = std::collections::BTreeMap::new();
+            for child in &children {
+                let (namespace, path) = child
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--child takes NAMESPACE=PATH, got {child}"))?;
+                let bytes = fs::read(path).with_context(|| format!("read {path}"))?;
+                let package = model::load_model_package(&bytes)
+                    .map_err(anyhow::Error::msg)?
+                    .package;
+                if packages.insert(namespace.to_string(), package).is_some() {
+                    anyhow::bail!("--child names namespace {namespace} more than once");
+                }
+            }
+            let flattened = model::composition::flatten::flatten(&document, &packages)
+                .map_err(anyhow::Error::msg)?;
+            let rendered = serde_json::to_string_pretty(&flattened.package)? + "\n";
+            if check {
+                let committed = fs::read_to_string(&output)
+                    .with_context(|| format!("read {}", output.display()))?;
+                if committed != rendered {
+                    anyhow::bail!(
+                        "{} is not what the composition flattens to; rerun mantra compose",
+                        output.display()
+                    );
+                }
+            } else {
+                fs::write(&output, rendered)
+                    .with_context(|| format!("write {}", output.display()))?;
+                if let Some(path) = record {
+                    write_json(&flattened.record, Some(&path))?;
+                }
+            }
+        }
+        Command::ComposeRebindEvents {
+            events,
+            model: flattened,
+            output,
+        } => {
+            let package = model::load_model_package(
+                &fs::read(&flattened).with_context(|| format!("read {}", flattened.display()))?,
+            )
+            .map_err(anyhow::Error::msg)?
+            .package;
+            let mut document: serde_json::Value = serde_json::from_slice(
+                &fs::read(&events).with_context(|| format!("read {}", events.display()))?,
+            )?;
+            let model = &package.scientific_model;
+            let qualify = |names: Vec<String>, bare: &str, what: &str| -> anyhow::Result<String> {
+                if names.iter().any(|n| n == bare) {
+                    return Ok(bare.to_string());
+                }
+                let matches: Vec<&String> = names
+                    .iter()
+                    .filter(|n| n.split_once('.').map(|(_, id)| id) == Some(bare))
+                    .collect();
+                match matches.as_slice() {
+                    [one] => Ok((*one).clone()),
+                    [] => anyhow::bail!("{what} {bare} is declared by no child of the composition"),
+                    _ => anyhow::bail!(
+                        "{what} {bare} is declared by more than one child; write its qualified name"
+                    ),
+                }
+            };
+            let endpoints: Vec<String> = model.endpoints.iter().map(|e| e.id.0.clone()).collect();
+            let compartments: Vec<String> = match &model.components[0] {
+                model::StructuralComponent::GenericOde { compartments, .. } => {
+                    compartments.iter().map(|c| c.0.clone()).collect()
+                }
+                _ => Vec::new(),
+            };
+            for record in document["records"].as_array_mut().into_iter().flatten() {
+                if let Some(endpoint) = record.get("endpoint").and_then(|e| e.as_str()) {
+                    let rebound = qualify(endpoints.clone(), endpoint, "endpoint")?;
+                    record["endpoint"] = json!(rebound);
+                } else if record["kind"]
+                    .as_str()
+                    .is_some_and(|k| k.contains("observation"))
+                    && endpoints.len() > 1
+                {
+                    anyhow::bail!(
+                        "an observation at source row {} names no endpoint, and the composition \
+                         has {}",
+                        record["source_row"],
+                        endpoints.len()
+                    );
+                }
+                if let Some(list) = record
+                    .get_mut("compartments")
+                    .and_then(|c| c.as_array_mut())
+                {
+                    for compartment in list {
+                        let bare = compartment.as_str().unwrap_or_default().to_string();
+                        *compartment = json!(qualify(compartments.clone(), &bare, "compartment")?);
+                    }
+                }
+            }
+            write_json(&document, output.as_deref())?;
         }
         Command::LowerModel {
             model: source,

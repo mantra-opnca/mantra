@@ -1,0 +1,266 @@
+{
+  "$defs": {
+    "ChildReference": {
+      "additionalProperties": false,
+      "description": "One child: the namespace its ids take in the flattened model (`namespace.id`), and the\nsemantic hash of the package it must be.",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "semantic_hash": {
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the package was found, for a reader. Not part of the composition's identity.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "namespace",
+        "semantic_hash"
+      ],
+      "type": "object"
+    },
+    "DoseOwnership": {
+      "additionalProperties": false,
+      "properties": {
+        "child": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "child"
+      ],
+      "type": "object"
+    },
+    "JointBlock": {
+      "additionalProperties": false,
+      "description": "Children whose random effects are one block-diagonal group.",
+      "properties": {
+        "children": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "children"
+      ],
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "A signal from an output port to an input port: every read of the input's covariate in the\ntarget child becomes the source output, times `scale` where one is given.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/PortReference"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A constant conversion factor with its unit, such as `1000 ug/mg`: the source's unit times\nthis unit must be the input's unit. A pointwise function of the signal belongs to the\nsource child, as an output port; a history-dependent one to a processing node."
+        },
+        "to": {
+          "$ref": "#/$defs/PortReference"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "LinkScale": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "ParameterReference": {
+      "additionalProperties": false,
+      "properties": {
+        "child": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "child",
+        "parameter"
+      ],
+      "type": "object"
+    },
+    "PortReference": {
+      "additionalProperties": false,
+      "description": "A port of a child.",
+      "properties": {
+        "child": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "child",
+        "port"
+      ],
+      "type": "object"
+    },
+    "ProcessingNode": {
+      "description": "A history-dependent quantity of the flattened model (stage S5).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`id(t) = integral from 0 to t of from(s) ds`: a state with that derivative, starting at\nzero, exposed as the output port `id` (for example an area under a concentration curve\nthat drives a downstream model). Its unit is the source's times time.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/PortReference"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "integral",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "from",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SharedParameter": {
+      "additionalProperties": false,
+      "description": "A parameter of several children declared to be one: the flattened model has the parameter\n`id` with the given value, and every member reads it.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/ParameterReference"
+          },
+          "type": "array"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "members",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-composition/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A composition of model packages: which children, under which namespaces, connected how. It\nnames its children by semantic hash, so it is a statement about those exact models; the\npackages themselves are supplied beside it. `mantra compose` flattens it into one ordinary\nmodel package (`flatten`).",
+  "properties": {
+    "children": {
+      "items": {
+        "$ref": "#/$defs/ChildReference"
+      },
+      "type": "array"
+    },
+    "dosing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DoseOwnership"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The child that receives the subject's doses. Required when there is more than one child:\nevery `generic_ode` declares a dose route, so which child the doses are meant for is the\ncomposition's statement, never inferred."
+    },
+    "id": {
+      "description": "The flattened model's id, and its structural component's.",
+      "type": "string"
+    },
+    "joint_blocks": {
+      "description": "Children whose random effects form one group, every covariance among them estimated.\nWithout one, each child's random effects are independent of every other child's: a\nstructural zero of the flattened block-diagonal Omega.",
+      "items": {
+        "$ref": "#/$defs/JointBlock"
+      },
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/Link"
+      },
+      "type": "array"
+    },
+    "processing": {
+      "description": "History-dependent quantities computed from the children's outputs (stage S5): each becomes\na state of the flattened model and an output a link may read.",
+      "items": {
+        "$ref": "#/$defs/ProcessingNode"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-composition/v1alpha1"
+    },
+    "shared_parameters": {
+      "description": "Parameters the composition declares to be one parameter of several children. Equal names\nnever imply sharing; only this does.",
+      "items": {
+        "$ref": "#/$defs/SharedParameter"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "children"
+  ],
+  "title": "MANTRA model composition",
+  "type": "object"
+}

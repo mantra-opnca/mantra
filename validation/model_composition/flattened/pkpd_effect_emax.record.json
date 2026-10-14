@@ -1,0 +1,90 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha1",
+  "composition": "pkpd-effect-emax",
+  "composition_hash": "a164ed4da9ddd96e7ba342831943c960986a6f4d0e69bf06f2203660fd14269a",
+  "flattened_hash": "94552bf319d4ebb07da55d784d7d03a62e8a65217cd8fb11c50fff7e16f1053b",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "pd",
+      "semantic_hash": "613c5adba055bcf530b2170f3d75ca83e0d9c72c8c86877e48ea7951c5f2a577",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "Ce"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "CP_IN": "pd.CP_IN",
+        "Ce": "pd.Ce",
+        "E0": "pd.E0",
+        "EC50": "pd.EC50",
+        "EC50_i": "pd.EC50_i",
+        "EFFECT": "pd.EFFECT",
+        "EMAX": "pd.EMAX",
+        "ETA_EC50": "pd.ETA_EC50",
+        "IIV": "pd.IIV",
+        "KE0": "pd.KE0",
+        "SIGMA_EFFECT": "pd.SIGMA_EFFECT"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "to": {
+        "child": "pd",
+        "port": "CP_IN"
+      },
+      "covariate": "CP",
+      "unit_checked": true
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": []
+}

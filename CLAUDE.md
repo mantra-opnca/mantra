@@ -285,10 +285,17 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   v1alpha3 `mammillary_linear` component using the old `administration`/
   `depots`/`absorption` field trio does not migrate (issue #101 restructured
   that shape rather than extending it) and must be re-authored.
-- Lua model-structure macros (#19), multi-component composition, and arbitrary
-  user-supplied code remain explicit unsupported cases. Do not add partial
-  shortcuts: implement the full capability and derivative contract or preserve
-  the rejection.
+- Model composition (#34) is a separate document, `mantra.model-composition/v1alpha1`,
+  that `mantra compose` flattens into one ordinary single-`generic_ode` package plus a
+  record (`crates/mantra-model/src/composition/`, `docs/model-composition.md`). A child
+  is reached only through its declared `interface` ports; an analytical child is first
+  lowered to the `generic_ode` it solves, keeping its state names and route table; the
+  composite Omega is block-diagonal by child (`RandomEffectBlock.structure`). The package
+  compiler still rejects several structural components in one package: composition never
+  executes two kernels side by side. `validation/model_composition/` is the evidence.
+- Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
+  unsupported cases. Do not add partial shortcuts: implement the full capability and
+  derivative contract or preserve the rejection.
 
 ## Repo map
 

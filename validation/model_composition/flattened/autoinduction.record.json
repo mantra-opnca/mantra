@@ -1,0 +1,110 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha1",
+  "composition": "autoinduction",
+  "composition_hash": "974165b20dd010690e77e635665df024505c841a33e39cdee96bf237485f3710",
+  "flattened_hash": "86a58642954cdb5aba4356cb2d1d0bc984a4ac186708e46d1b19d136052f7673",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "ad058375492de9d104ad6bf4c463da97ebe6aa5c20b09e73a79a8fd89658f04d",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ENZ_IN": "pk.ENZ_IN",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [
+        "pk.CL_i"
+      ],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "enz",
+      "semantic_hash": "903c8e53d18b2dfeff90726f60e1bb61a35171922b66edb9439f6fd9994b43f0",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "E"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "CP_IN": "enz.CP_IN",
+        "E": "enz.E",
+        "EC50_E": "enz.EC50_E",
+        "EC50_E_i": "enz.EC50_E_i",
+        "EMAX_E": "enz.EMAX_E",
+        "ENZ": "enz.ENZ",
+        "ENZYME": "enz.ENZYME",
+        "ETA_EC50_E": "enz.ETA_EC50_E",
+        "IIV": "enz.IIV",
+        "KENZ": "enz.KENZ",
+        "SIGMA_ENZ": "enz.SIGMA_ENZ"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "to": {
+        "child": "enz",
+        "port": "CP_IN"
+      },
+      "covariate": "CP",
+      "unit_checked": true
+    },
+    {
+      "from": {
+        "child": "enz",
+        "port": "ENZYME"
+      },
+      "to": {
+        "child": "pk",
+        "port": "ENZ_IN"
+      },
+      "covariate": "ENZ",
+      "unit_checked": true
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": [
+    [
+      "pk",
+      "enz"
+    ]
+  ]
+}

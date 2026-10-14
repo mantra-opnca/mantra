@@ -1,0 +1,61 @@
+{
+  "schema_version": "mantra.model-composition/v1alpha1",
+  "id": "chain-four",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "source": "validation/model_composition/fixtures/pk_oral_concentration.model.json"
+    },
+    {
+      "namespace": "pd",
+      "semantic_hash": "515d7c3b8eaac70beb44753ed63d3cf2554ae9ecebe7474bae7428e6d2262976",
+      "source": "validation/model_composition/fixtures/pd_effect_biophase.model.json"
+    },
+    {
+      "namespace": "irm",
+      "semantic_hash": "8c266726001d7a688e70e4550623b11f4cc3eee5bf1cbb22b73a1f554bcb7d0e",
+      "source": "validation/model_composition/fixtures/pd_irm.model.json"
+    },
+    {
+      "namespace": "marker",
+      "semantic_hash": "5b0bf1b234206b91754c60647b5b08b00a50717687747a7e0a10eb99b55d937c",
+      "source": "validation/model_composition/fixtures/marker.model.json"
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "to": {
+        "child": "pd",
+        "port": "CP_IN"
+      }
+    },
+    {
+      "from": {
+        "child": "pd",
+        "port": "CE"
+      },
+      "to": {
+        "child": "irm",
+        "port": "CP_IN"
+      }
+    },
+    {
+      "from": {
+        "child": "irm",
+        "port": "RESPONSE"
+      },
+      "to": {
+        "child": "marker",
+        "port": "R_IN"
+      }
+    }
+  ],
+  "dosing": {
+    "child": "pk"
+  }
+}

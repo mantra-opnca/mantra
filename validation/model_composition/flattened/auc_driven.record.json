@@ -1,0 +1,94 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha1",
+  "composition": "auc-driven",
+  "composition_hash": "29023a7fcc546c46cee89813a7040ea9890a77de67df5facc7551bd4687c40b5",
+  "flattened_hash": "c6f2adee47c9258cc297d42b1431a9766e43d52b49ec46243dde0079e88bbba5",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "tox",
+      "semantic_hash": "0ef07c9ec70629437a47252306b0632e5d6becb2052ee595a7b05500ee877b4e",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "Y"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "AUC50": "tox.AUC50",
+        "AUC50_i": "tox.AUC50_i",
+        "AUC_IN": "tox.AUC_IN",
+        "EMAX_T": "tox.EMAX_T",
+        "ETA_AUC50": "tox.ETA_AUC50",
+        "IIV": "tox.IIV",
+        "KM": "tox.KM",
+        "SIGMA_TOX": "tox.SIGMA_TOX",
+        "TOX": "tox.TOX",
+        "Y": "tox.Y"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "AUC"
+      },
+      "to": {
+        "child": "tox",
+        "port": "AUC_IN"
+      },
+      "covariate": "AUC",
+      "unit_checked": true
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [
+    "pk"
+  ],
+  "feedback": [],
+  "processing": [
+    "processing.AUC"
+  ]
+}

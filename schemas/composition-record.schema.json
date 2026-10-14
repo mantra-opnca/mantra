@@ -1,0 +1,203 @@
+{
+  "$defs": {
+    "ChildRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "data_bindings_dropped": {
+          "description": "Data-binding profiles the child carried; a flattened package carries none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dosing_dropped": {
+          "description": "Whether the child's own dose route was dropped (it is not the dose owner).",
+          "type": "boolean"
+        },
+        "ids": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Every id of the child, by its own name, with its name in the flattened model.",
+          "type": "object"
+        },
+        "inlined_individual_parameters": {
+          "description": "Individual parameters that read a state once a link fed them, written into the\nright-hand sides and outputs that used them rather than kept as parameters.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lowering": {
+          "$ref": "#/$defs/LoweringRecord"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "semantic_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "semantic_hash",
+        "lowering",
+        "ids",
+        "inlined_individual_parameters",
+        "dosing_dropped",
+        "data_bindings_dropped"
+      ],
+      "type": "object"
+    },
+    "LinkRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "description": "The covariate the target child read, now replaced by the signal.",
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/PortReference"
+        },
+        "to": {
+          "$ref": "#/$defs/PortReference"
+        },
+        "unit_checked": {
+          "description": "Whether the units were checked (both ports declare one).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "covariate",
+        "unit_checked"
+      ],
+      "type": "object"
+    },
+    "LoweringRecord": {
+      "additionalProperties": false,
+      "description": "What a lowering did, for the composition record and the evidence.",
+      "properties": {
+        "accepted_shapes": {
+          "description": "The dose shapes accepted, before and after: equal, or the lowering is refused.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "compartments": {
+          "description": "The `generic_ode` state vector after it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "concentration_output": {
+          "description": "The output port a `central_concentration` endpoint now observes, where there was one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "The component kind before the rewrite.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "compartments",
+        "accepted_shapes"
+      ],
+      "type": "object"
+    },
+    "PortReference": {
+      "additionalProperties": false,
+      "description": "A port of a child.",
+      "properties": {
+        "child": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "child",
+        "port"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.composition-record/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What flattening a composition did, beside the flattened package: enough to map every id back\nto the child it came from and to see each decision the flattening made.",
+  "properties": {
+    "children": {
+      "items": {
+        "$ref": "#/$defs/ChildRecord"
+      },
+      "type": "array"
+    },
+    "composition": {
+      "type": "string"
+    },
+    "composition_hash": {
+      "type": "string"
+    },
+    "disconnected": {
+      "description": "Children that no link enters or leaves.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "dose_owner": {
+      "description": "The child that receives the doses; every other child's dose route is dropped.",
+      "type": "string"
+    },
+    "feedback": {
+      "description": "Cycles of children through links: feedback through a state, which is allowed.",
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "flattened_hash": {
+      "type": "string"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/LinkRecord"
+      },
+      "type": "array"
+    },
+    "processing": {
+      "description": "Processing states the composition added (stage S5).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.composition-record/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "composition",
+    "composition_hash",
+    "flattened_hash",
+    "children",
+    "links",
+    "dose_owner",
+    "disconnected",
+    "feedback"
+  ],
+  "title": "MANTRA composition record",
+  "type": "object"
+}

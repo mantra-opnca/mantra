@@ -357,14 +357,220 @@ def lowering_figures(report, plt, style):
     plt.close(fig)
 
 
+# --- Flattening: compositions against hand-written monoliths ------------------------------------
+
+FLATTENED = HERE / "flattened"
+FIXTURES = HERE / "fixtures"
+COMPOSITION_LABELS = {
+    "disconnected_pk_biomarker": "disconnected pair",
+    "pkpd_effect_emax": "PK to effect-compartment Emax",
+    "pkpd_irm": "PK to indirect response",
+    "autoinduction": "feedback: autoinduction",
+    "chain_three": "chain of three",
+    "chain_four": "chain of four",
+    "auc_driven": "processing: AUC drives a response",
+}
+
+
+def flatten_blocks(report, errors):
+    rows = []
+    for row in report["rows"]:
+        fit = row["fit"]
+        rows.append([
+            COMPOSITION_LABELS[row["composition"]],
+            len(row["children"]), len(row["links"]),
+            "yes" if row["feedback"] else "",
+            row["states"], row["parameters"],
+            f"{row['random_effects']} in {row['omega_groups']}",
+            row["endpoints"],
+            sig(row["objective"]["relative_gap"]),
+            sig(max(row["max_relative_gap"].values())),
+            sig(fit["objective_relative_gap"]) if fit else "full tier",
+            sig(fit["max_parameter_relative_gap"]) if fit else "full tier",
+            f"{fit['flattened']['iterations']} / {fit['monolith']['iterations']}" if fit else "",
+        ])
+    oracle_table = table(
+        ["composition", "children", "links", "feedback", "states", "parameters",
+         "random effects in groups", "endpoints", "objective gap", "largest NLL, gradient or Hessian gap",
+         "fitted objective gap", "largest fitted parameter gap", "fit iterations (flattened / monolith)"],
+        ["---", "---:", "---:", "---", "---:", "---:", "---", "---:", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+    record_rows = []
+    for row in report["rows"]:
+        record_rows.append([
+            COMPOSITION_LABELS[row["composition"]],
+            ", ".join(f"`{c['namespace']}` ({c['kind'].replace('_', ' ')})" for c in row["children"]),
+            "; ".join(f"`{l['from']}` to `{l['to']}`" for l in row["links"]) or "none",
+            ", ".join(f"`{p}`" for p in row["processing"]) or "",
+            f"`{row['dose_owner']}`",
+            "; ".join(", ".join(cycle) for cycle in row["feedback"]) or "",
+            ", ".join(f"`{i}`" for c in row["children"] for i in c["inlined_individual_parameters"]),
+        ])
+    record_table = table(
+        ["composition", "children (kind)", "links", "processing states", "dose owner", "feedback",
+         "inlined individual parameters"],
+        ["---", "---", "---", "---", "---", "---", "---"],
+        record_rows,
+    )
+    error_table = table(
+        ["invalid composition", "refused", "message"],
+        ["---", "---", "---"],
+        [[c["case"], "yes" if c["refused"] else "no", c["message"]] for c in errors["cases"]],
+    )
+    exact = sum(1 for r in report["rows"] if r["objective"]["relative_gap"] == 0.0
+                and max(r["max_relative_gap"].values()) == 0.0)
+    fitted = [r for r in report["rows"] if r["fit"]]
+    exact_fits = sum(1 for r in fitted if r["fit"]["objective_relative_gap"] == 0.0
+                     and r["fit"]["max_parameter_relative_gap"] == 0.0)
+    headline = (
+        f"Computed at {describe(report)} by `just model-composition-flatten-full`. "
+        f"{exact} of {len(report['rows'])} compositions agree with their monoliths exactly (a gap "
+        f"of zero) in the objective and the joint derivatives, and {exact_fits} of {len(fitted)} "
+        f"fits reach exactly the monolith's optimum, every parameter included. "
+        f"{sum(c['matched'] for c in errors['cases'])} of {len(errors['cases'])} invalid "
+        f"compositions are refused with the reason they are invalid for."
+    )
+    return {
+        "flatten-headline": headline,
+        "flatten-oracle": oracle_table,
+        "flatten-records": record_table,
+        "error-matrix": error_table,
+    }
+
+
+def composition_figure(plt, style):
+    from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+
+    names = list(COMPOSITION_LABELS)
+    half, step, row = 1.2, 4.0, 1.6
+    fig, axes = plt.subplots(len(names), 1, figsize=(13, 2.9 * len(names)))
+    for ax, name in zip(axes, names):
+        composition = json.loads((FIXTURES / f"{name}.composition.json").read_text())
+        record = json.loads((FLATTENED / f"{name}.record.json").read_text())
+        model = json.loads((FLATTENED / f"{name}.model.json").read_text())["scientific_model"]
+        children = [c["namespace"] for c in composition["children"]]
+        x_of = {child: 1.8 + step * i for i, child in enumerate(children)}
+        states = model["components"][0]["compartments"]
+        endpoints = [e["id"] for e in model["endpoints"]]
+        kinds = {c["namespace"]: c["lowering"]["kind"] for c in record["children"]}
+
+        def arrow(start, end, color, dashed=False):
+            ax.add_patch(FancyArrowPatch(start, end, arrowstyle="-|>", mutation_scale=13,
+                                         color=color, linewidth=1.5,
+                                         linestyle="--" if dashed else "-"))
+
+        for i, child in enumerate(children):
+            x, color = x_of[child], style.SERIES[i % len(style.SERIES)]
+            ax.add_patch(FancyBboxPatch((x - half, row - 0.55), 2 * half, 1.1,
+                                        boxstyle="round,pad=0.05", facecolor=style.BG_DARK,
+                                        edgecolor=color, linewidth=1.6))
+            mine = [s_.split(".", 1)[1] for s_ in states if s_.startswith(child + ".")]
+            seen = [e.split(".", 1)[1] for e in endpoints if e.startswith(child + ".")]
+            ax.text(x, row + 0.3, child, ha="center", va="center", fontsize=10, color=color,
+                    fontweight="bold")
+            ax.text(x, row + 0.05, kinds[child].replace("_", " "), ha="center", va="center",
+                    fontsize=7, color=style.TEXT_MUTED)
+            ax.text(x, row - 0.17, "states: " + ", ".join(mine), ha="center", va="center",
+                    fontsize=7, color=style.TEXT_LIGHT)
+            ax.text(x, row - 0.37, "observed: " + ", ".join(seen), ha="center", va="center",
+                    fontsize=7, color=style.TEXT_LIGHT)
+        owner = x_of[record["dose_owner"]]
+        arrow((owner - half - 1.0, row), (owner - half - 0.08, row), style.ORANGE)
+        ax.text(owner - half - 1.0, row + 0.12, "doses", fontsize=8, color=style.ORANGE)
+        feedback = [set(c) for c in record["feedback"]]
+        nodes = {}
+        for node in composition.get("processing", []):
+            source = x_of[node["from"]["child"]]
+            target = [x_of[l["to"]["child"]] for l in record["links"]
+                      if l["from"]["child"] == "processing" and l["from"]["port"] == node["id"]]
+            x = (source + (target[0] if target else source + step)) / 2
+            nodes[node["id"]] = x
+            ax.add_patch(FancyBboxPatch((x - 0.75, -0.05), 1.5, 0.45, boxstyle="round,pad=0.05",
+                                        facecolor=style.BG_DARK, edgecolor=style.TEXT_MUTED,
+                                        linestyle="--"))
+            ax.text(x, 0.17, f"integral {node['id']}", ha="center", va="center", fontsize=8,
+                    color=style.TEXT_LIGHT)
+            arrow((source + 0.4, row - 0.6), (x - 0.75, 0.25), style.TEXT_MUTED, dashed=True)
+            ax.text((source + x) / 2 - 0.3, 0.75, f"{node['from']['port']}", fontsize=7,
+                    color=style.TEXT_MUTED)
+        for link in record["links"]:
+            to = x_of[link["to"]["child"]]
+            label = f"{link['from']['port']} \u2192 {link['to']['port']}" + (
+                "  \u2713 units" if link["unit_checked"] else "")
+            if link["from"]["child"] == "processing":
+                x = nodes[link["from"]["port"]]
+                arrow((x + 0.75, 0.25), (to - 0.4, row - 0.6), style.TEAL)
+                ax.text((x + to) / 2 + 0.2, 0.55, label, fontsize=7, color=style.TEXT_LIGHT)
+                continue
+            src = x_of[link["from"]["child"]]
+            cyclic = any(link["from"]["child"] in c and link["to"]["child"] in c for c in feedback)
+            color = style.PINK if cyclic else style.TEAL
+            if src < to:
+                y = row - 0.2
+                arrow((src + half + 0.05, y), (to - half - 0.05, y), color)
+                ax.text((src + to) / 2, row - 0.85, label, ha="center", fontsize=7,
+                        color=style.TEXT_LIGHT)
+            else:
+                y = row + 0.25
+                arrow((src - half - 0.05, y), (to + half + 0.05, y), color)
+                ax.text((src + to) / 2, row + 0.75, label, ha="center", fontsize=7,
+                        color=style.TEXT_LIGHT)
+        ax.set_xlim(-0.6, max(1.8 + step * (len(children) - 1) + half + 0.6, 9.0))
+        ax.set_ylim(-0.3, 2.6)
+        ax.axis("off")
+        groups = len(model["random_effects"][0].get("structure", {}).get("blocks", [[]]))
+        ax.set_title(f"{COMPOSITION_LABELS[name]}: {len(states)} states, "
+                     f"{len(model['random_effects'][0]['effects'])} random effects in {groups} "
+                     f"independent groups" + ("; feedback in pink" if feedback else ""),
+                     fontsize=10, loc="left")
+    fig.savefig(ASSETS / "composition_graphs.png", dpi=140, bbox_inches="tight")
+    plt.close(fig)
+
+
+def flatten_fit_figure(report, plt, style):
+    rows = [r for r in report["rows"] if r["fit"]]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+    ax = axes[0]
+    for k, row in enumerate(rows):
+        values = [(p["flattened"], p["monolith"]) for p in row["fit"]["parameters"]]
+        ax.scatter([abs(m) for _, m in values], [abs(f) for f, _ in values], s=24,
+                   color=style.SERIES[k % len(style.SERIES)], marker="osD^v<>"[k % 7],
+                   label=COMPOSITION_LABELS[row["composition"]])
+    limits = [1e-3, 1e3]
+    ax.plot(limits, limits, color=style.TEXT_MUTED, linewidth=1, linestyle="--")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("fitted value, monolith written by hand (|value|)")
+    ax.set_ylabel("fitted value, flattened composition (|value|)")
+    ax.set_title("Every fitted parameter, flattened against monolith")
+    ax.legend(fontsize=7)
+    ax = axes[1]
+    labels = [COMPOSITION_LABELS[r["composition"]] for r in rows]
+    x = range(len(rows))
+    ax.bar([i - 0.2 for i in x], [r["fit"]["flattened"]["seconds"] for r in rows], width=0.4,
+           color=style.TEAL, label="flattened composition")
+    ax.bar([i + 0.2 for i in x], [r["fit"]["monolith"]["seconds"] for r in rows], width=0.4,
+           color=style.ORANGE, label="monolith", hatch="//")
+    ax.set_xticks(list(x), labels, rotation=25, ha="right", fontsize=8)
+    ax.set_ylabel("Rtr fit wall time (s)")
+    ax.set_title("The same computation: the same cost")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(ASSETS / "flatten_vs_monolith.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 # --- Driver ---------------------------------------------------------------------------------
 
 
 def main():
-    reports = {"omega": load("omega_structure.json"), "lowering": load("lowering_oracle.json")}
+    reports = {"omega": load("omega_structure.json"), "lowering": load("lowering_oracle.json"),
+               "flatten": load("flatten_oracle.json"), "errors": load("error_matrix.json")}
     blocks = {}
     blocks.update(omega_blocks(reports["omega"]))
     blocks.update(lowering_blocks(reports["lowering"]))
+    blocks.update(flatten_blocks(reports["flatten"], reports["errors"]))
     original = README.read_text()
     text = original
     for name, body in blocks.items():
@@ -383,6 +589,8 @@ def main():
     ASSETS.mkdir(parents=True, exist_ok=True)
     omega_figures(reports["omega"], plt, style)
     lowering_figures(reports["lowering"], plt, style)
+    composition_figure(plt, style)
+    flatten_fit_figure(reports["flatten"], plt, style)
 
 
 if __name__ == "__main__":

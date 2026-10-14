@@ -1,0 +1,118 @@
+{
+  "cases": [
+    {
+      "case": "a link whose units disagree",
+      "expected": [
+        "unit",
+        "scale"
+      ],
+      "matched": true,
+      "message": "validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale",
+      "refused": true
+    },
+    {
+      "case": "a link to a port that does not exist",
+      "expected": [
+        "CP_TYPO",
+        "does not declare"
+      ],
+      "matched": true,
+      "message": "validation error: a link feeds input pd.CP_TYPO, which child pd does not declare",
+      "refused": true
+    },
+    {
+      "case": "two dosed children and no dose owner",
+      "expected": [
+        "dosing.child"
+      ],
+      "matched": true,
+      "message": "validation error: a composition of more than one child must name the child that receives the doses (`dosing.child`)",
+      "refused": true
+    },
+    {
+      "case": "a namespace used twice",
+      "expected": [
+        "more than once"
+      ],
+      "matched": true,
+      "message": "validation error: the composition names child namespace `pk` more than once",
+      "refused": true
+    },
+    {
+      "case": "the reserved processing namespace",
+      "expected": [
+        "reserved"
+      ],
+      "matched": true,
+      "message": "validation error: child namespace `processing` is reserved for processing nodes",
+      "refused": true
+    },
+    {
+      "case": "an algebraic loop with no state between",
+      "expected": [
+        "algebraic loop"
+      ],
+      "matched": true,
+      "message": "validation error: the links form an algebraic loop with no state between them: pd.CP -> pd2.PASS -> pd.PASS -> pd2.PASS (a cycle must pass through a state, as feedback through a right-hand side does)",
+      "refused": true
+    },
+    {
+      "case": "an input fed by two links",
+      "expected": [
+        "more than one link"
+      ],
+      "matched": true,
+      "message": "validation error: input pd.CP_IN is fed by more than one link",
+      "refused": true
+    },
+    {
+      "case": "a child that is not the package the composition pins",
+      "expected": [
+        "pinned to semantic hash"
+      ],
+      "matched": true,
+      "message": "validation error: child pd is pinned to semantic hash 613c5adba055bcf530b2170f3d75ca83e0d9c72c8c86877e48ea7951c5f2a577 but the package supplied has 5562e7a0aa8838b622336fd25c9c906c176d873632dc42126fc8e50ea2bb8a52",
+      "refused": true
+    },
+    {
+      "case": "a child with a population mixture",
+      "expected": [
+        "population mixture"
+      ],
+      "matched": true,
+      "message": "unsupported feature: child pk declares a population mixture, which a composition does not yet carry (issue #34)",
+      "refused": true
+    },
+    {
+      "case": "a linked input read in a likelihood",
+      "expected": [
+        "likelihood"
+      ],
+      "matched": true,
+      "message": "validation error: child pd endpoint pd.EFFECT reads linked input covariate CP in its likelihood, where no state is in scope",
+      "refused": true
+    },
+    {
+      "case": "a shared parameter that is not a parameter",
+      "expected": [
+        "shares parameter",
+        "NOPE"
+      ],
+      "matched": true,
+      "message": "validation error: the composition shares parameter NOPE of child pk, which declares no such parameter",
+      "refused": true
+    },
+    {
+      "case": "a link from an undeclared processing node",
+      "expected": [
+        "processing node",
+        "AUC2"
+      ],
+      "matched": true,
+      "message": "validation error: a link reads processing node AUC2, which the composition does not declare",
+      "refused": true
+    }
+  ],
+  "description": "Invalid compositions and how flattening refuses them",
+  "issue": 34
+}

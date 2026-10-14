@@ -388,6 +388,20 @@ occasion-kappa/masked seeding already lived in kernel-agnostic, covariate-aware 
 and was left as is rather than folded into `seeding.rs`'s bare (covariate-unaware) seeders, which
 exist only to match `generic_ode`'s own covariate-handling convention.
 
+## Model composition (issue #34)
+
+A composition is compile-time graph construction, never one executor calling another:
+`mantra_model::composition::flatten` turns a `mantra.model-composition/v1alpha1` document and its
+child packages into one ordinary `ModelPackage` with a single `generic_ode` component, which then
+compiles to an `ExecutableModelPlan` like any other. Every consumer below runs on it unchanged.
+The pipeline is: verify each child's pinned semantic hash; lower an analytical component to the
+ODE it solves (`composition::lower`, held to the closed forms); namespace every id through one
+table of expression nodes (`composition::rename`, held equal to the grammar by a test); resolve
+links through output ports (refusing algebraic loops and recording feedback); concatenate states,
+endpoints and parameters; merge the random effects into one block-diagonal block; compile the
+result as a guard. The record (`mantra.composition-record/v1alpha1`) maps every id back to its
+child. See [`model-composition.md`](model-composition.md).
+
 ## Execution (issue #17)
 
 How a result is computed is separate from what is computed, and is runtime policy: it is never in

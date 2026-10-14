@@ -1,0 +1,135 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha1",
+  "composition": "chain-three",
+  "composition_hash": "d75167430e9fbf325d74266da2630c871e34eebe088121c3986c7e1ece834c01",
+  "flattened_hash": "9189211f5fa10b2b4138b264002421bc0743254bf3a62189777d240b9c5e1344",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "pd",
+      "semantic_hash": "515d7c3b8eaac70beb44753ed63d3cf2554ae9ecebe7474bae7428e6d2262976",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "Ce"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "CE": "pd.CE",
+        "CP_IN": "pd.CP_IN",
+        "Ce": "pd.Ce",
+        "E0": "pd.E0",
+        "EC50": "pd.EC50",
+        "EC50_i": "pd.EC50_i",
+        "EFFECT": "pd.EFFECT",
+        "EMAX": "pd.EMAX",
+        "ETA_EC50": "pd.ETA_EC50",
+        "IIV": "pd.IIV",
+        "KE0": "pd.KE0",
+        "SIGMA_EFFECT": "pd.SIGMA_EFFECT"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "irm",
+      "semantic_hash": "8c266726001d7a688e70e4550623b11f4cc3eee5bf1cbb22b73a1f554bcb7d0e",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "R"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "CP_IN": "irm.CP_IN",
+        "ETA_IC50": "irm.ETA_IC50",
+        "IC50": "irm.IC50",
+        "IC50_i": "irm.IC50_i",
+        "IIV": "irm.IIV",
+        "IMAX": "irm.IMAX",
+        "KIN": "irm.KIN",
+        "KOUT": "irm.KOUT",
+        "R": "irm.R",
+        "R0_i": "irm.R0_i",
+        "RESP": "irm.RESP",
+        "RESPONSE": "irm.RESPONSE",
+        "SIGMA_RESP": "irm.SIGMA_RESP"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "to": {
+        "child": "pd",
+        "port": "CP_IN"
+      },
+      "covariate": "CP",
+      "unit_checked": true
+    },
+    {
+      "from": {
+        "child": "pd",
+        "port": "CE"
+      },
+      "to": {
+        "child": "irm",
+        "port": "CP_IN"
+      },
+      "covariate": "CP",
+      "unit_checked": true
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": []
+}

@@ -26,15 +26,86 @@ compiler's own rejection of several structural components stays.
 Sequential use is an **analysis artifact**, `mantra.composition-stage/v1alpha1`, never a change to
 either child model.
 
-## What connects two models *(planned, stage S2/S4)*
+## What connects two models
 
-## What processing is allowed *(planned, stage S5)*
+**Ports, declared by each child, and links, declared by the composition.** A child reaches another
+only through these; never into its states or parameters.
+
+- **An input port** names a covariate the model reads, with its unit
+  (`"interface": {"inputs": [{"id": "CP_IN", "covariate": "CP", "unit": {"symbol": "mg/L"}}]}`).
+  This answers the issue's own example. A PD model solved on its own reads concentration from the
+  data: `CP` is an observed, time-varying covariate, and the model means exactly that standalone.
+  Composed, a link replaces every read of `CP` with the PK model's concentration, so the same
+  package now reads a signal the PK model computes.
+- **An output port** is a named expression over the child's own states and parameters
+  (`CP = central / V_i`, `EFFECT = E0 + Emax Ce / (EC50 + Ce)`). An endpoint may observe it, and a
+  link may read it.
+- **A link** runs from one output to one input:
+  `{"from": {"child": "pk", "port": "CP"}, "to": {"child": "pd", "port": "CP_IN"}}`. The units must
+  agree, or the link declares a constant conversion (`"scale": {"value": 1000, "unit": {"symbol": "ug/mg"}}`).
+  An input fed by two links, a port that does not exist and a unit mismatch are refused by name.
+- **Namespaces.** Every id of a child takes its namespace in the flattened model (`pk.CL`,
+  `pd.EC50`, `pd.Ce`). Two children that both say `F` have two parameters, unless the composition
+  declares `shared_parameters`. A covariate that stays data keeps its bare name: it is a fact about
+  the subject, read the same way by every child.
+- **Doses.** Every `generic_ode` declares a route, so the composition names the child that receives
+  the subject's doses (`"dosing": {"child": "pk"}`), and the others' routes are dropped and recorded.
+
+`mantra compose COMPOSITION --child pk=pk.json --child pd=pd.json --output flat.json --record rec.json`
+flattens a composition. `mantra compose-rebind-events` rewrites an event document's endpoints and
+reset compartments to the flattened names.
+
+## What processing is allowed
+
+Three kinds, each with one home, and no callbacks:
+
+- **A pointwise function of a signal is an output port** of the child that has the signal: an
+  unbound concentration `fu * CP`, a log, an Emax. It is an expression, differentiated exactly.
+- **A history-dependent quantity is a state.** A composition's processing node
+  `{"kind": "integral", "id": "AUC", "from": {"child": "pk", "port": "CP"}, "unit": ...}` adds the
+  state `processing.AUC` with `d(AUC)/dt = CP`, starting at zero. A link reads it like an output
+  (`{"child": "processing", "port": "AUC"}`), so cumulative exposure can drive a downstream model.
+  As a state it takes part in the solver's error control and in every derivative order.
+- **A summary reported after the fact is not part of the model.** An AUC over a dosing interval,
+  a Cmax or a time above threshold is a `mantra metrics` request (issue #64) on the flattened model,
+  like any other.
 
 ## How the solver's step size sees an analytical PK child *(planned, stages S3/S6)*
 
-## How derivatives and the likelihood see the coupling *(planned, stage S4)*
+## How derivatives and the likelihood see the coupling
 
-## Feedback, transitivity and longer chains *(planned, stage S5)*
+A flattened composition is one `generic_ode`: one right-hand side over the concatenated state, with
+each link's signal written into the right-hand sides that read it. Its sensitivities at every
+order — first, second and the higher orders the Laplace closure and the fitters use — are those of
+that one system, so the PK-to-PD and PD-to-PK paths appear through the cross blocks of its
+Jacobian. No derivative is pasted together from separately computed parts. The likelihood is the
+sum over endpoints, each conditionally independent given the random effects (issue #46). The
+`LaplaceContinuous` objective runs over the merged random-effect vector, whose Omega is
+block-diagonal by child (below), unless a joint block declares otherwise.
+
+An individual parameter that reads a linked signal reads a state once flattened, for example a
+clearance that depends on an enzyme level. A parameter of a `generic_ode` that reads a state may
+not feed its right-hand side, so the flattening writes its expression into the right-hand sides and
+outputs that use it, and records that it did. One reached from a dose value, an initial state or a
+likelihood is refused, since no state is in scope there.
+
+The evidence is section 3 of [`validation/model_composition/`](../validation/model_composition/).
+Every composition is equal to a monolith written by hand, with a gap of exactly zero in the
+objective, the joint gradient and Hessian, and the optimum of a fit.
+
+## Feedback, transitivity and longer chains
+
+A link from PD back to PK is one more edge. When the signal it carries enters a right-hand side,
+the cycle passes through a state and is **feedback**: solved as one coupled system, allowed, and
+recorded (`feedback` in the record). An example is autoinduction, where clearance is proportional
+to an enzyme the concentration induces. A cycle of links whose outputs read their inputs directly,
+with no state between, is an **algebraic loop**; it would need a DAE solver, and it is refused,
+naming the cycle.
+
+Links compose transitively: an output that reads a linked input is resolved through that link, to
+any depth. Nothing limits how many children a composition has. The evidence includes chains of
+three and four children (PK, an effect compartment, an indirect response, a downstream marker),
+each equal to its monolith.
 
 ## A frozen or simulation-only child: sequential modes *(planned, stage S7)*
 

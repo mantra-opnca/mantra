@@ -1,0 +1,7840 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "S01",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 0
+    },
+    {
+      "subject": "S01",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.6158432849363216,
+      "source_row": 1
+    },
+    {
+      "subject": "S01",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.8982653474770017,
+      "source_row": 2
+    },
+    {
+      "subject": "S01",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.382019789482351,
+      "source_row": 3
+    },
+    {
+      "subject": "S01",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0937492383630207,
+      "source_row": 4
+    },
+    {
+      "subject": "S01",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 7.082330971147868,
+      "source_row": 5
+    },
+    {
+      "subject": "S01",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0641875047293898,
+      "source_row": 6
+    },
+    {
+      "subject": "S01",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.371130337583552,
+      "source_row": 7
+    },
+    {
+      "subject": "S01",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2674989058004837,
+      "source_row": 8
+    },
+    {
+      "subject": "S01",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.08869866377014,
+      "source_row": 9
+    },
+    {
+      "subject": "S01",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.212103427512171,
+      "source_row": 10
+    },
+    {
+      "subject": "S01",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.3551100466310864,
+      "source_row": 11
+    },
+    {
+      "subject": "S01",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.378246559936177,
+      "source_row": 12
+    },
+    {
+      "subject": "S01",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.583032215635295,
+      "source_row": 13
+    },
+    {
+      "subject": "S01",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5330629952986554,
+      "source_row": 14
+    },
+    {
+      "subject": "S01",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4325175774851144,
+      "source_row": 15
+    },
+    {
+      "subject": "S01",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5481010999250449,
+      "source_row": 16
+    },
+    {
+      "subject": "S01",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0266299609575544,
+      "source_row": 17
+    },
+    {
+      "subject": "S01",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5833052253196156,
+      "source_row": 18
+    },
+    {
+      "subject": "S01",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.466250468065306,
+      "source_row": 19
+    },
+    {
+      "subject": "S01",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.58854736300329,
+      "source_row": 20
+    },
+    {
+      "subject": "S01",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.07672370612819916,
+      "source_row": 21
+    },
+    {
+      "subject": "S01",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.407664706406129,
+      "source_row": 22
+    },
+    {
+      "subject": "S01",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00807235961124732,
+      "source_row": 23
+    },
+    {
+      "subject": "S01",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2344751382464407,
+      "source_row": 24
+    },
+    {
+      "subject": "S01",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0012740955401207268,
+      "source_row": 25
+    },
+    {
+      "subject": "S01",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.163874927685126,
+      "source_row": 26
+    },
+    {
+      "subject": "S01",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.9640981011496447e-05,
+      "source_row": 27
+    },
+    {
+      "subject": "S01",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0522600888780913,
+      "source_row": 28
+    },
+    {
+      "subject": "S02",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 29
+    },
+    {
+      "subject": "S02",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.0562921584566083,
+      "source_row": 30
+    },
+    {
+      "subject": "S02",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0071537986819377,
+      "source_row": 31
+    },
+    {
+      "subject": "S02",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.4863375158997867,
+      "source_row": 32
+    },
+    {
+      "subject": "S02",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9624678627123245,
+      "source_row": 33
+    },
+    {
+      "subject": "S02",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.332673480854216,
+      "source_row": 34
+    },
+    {
+      "subject": "S02",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1466828345299414,
+      "source_row": 35
+    },
+    {
+      "subject": "S02",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.4276227669582346,
+      "source_row": 36
+    },
+    {
+      "subject": "S02",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2766750448075685,
+      "source_row": 37
+    },
+    {
+      "subject": "S02",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.3080786287133916,
+      "source_row": 38
+    },
+    {
+      "subject": "S02",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1910926378519948,
+      "source_row": 39
+    },
+    {
+      "subject": "S02",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.5418119314769605,
+      "source_row": 40
+    },
+    {
+      "subject": "S02",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2764699164849052,
+      "source_row": 41
+    },
+    {
+      "subject": "S02",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.3734868004356984,
+      "source_row": 42
+    },
+    {
+      "subject": "S02",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2720093825326027,
+      "source_row": 43
+    },
+    {
+      "subject": "S02",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.7525154245071105,
+      "source_row": 44
+    },
+    {
+      "subject": "S02",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.480603738023499,
+      "source_row": 45
+    },
+    {
+      "subject": "S02",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.47175817082925137,
+      "source_row": 46
+    },
+    {
+      "subject": "S02",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3600511825072823,
+      "source_row": 47
+    },
+    {
+      "subject": "S02",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.19706602123354847,
+      "source_row": 48
+    },
+    {
+      "subject": "S02",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3378588179742492,
+      "source_row": 49
+    },
+    {
+      "subject": "S02",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.028725351756864748,
+      "source_row": 50
+    },
+    {
+      "subject": "S02",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2293874823336743,
+      "source_row": 51
+    },
+    {
+      "subject": "S02",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.002678956779381004,
+      "source_row": 52
+    },
+    {
+      "subject": "S02",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2341729784165267,
+      "source_row": 53
+    },
+    {
+      "subject": "S02",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0002960426997980471,
+      "source_row": 54
+    },
+    {
+      "subject": "S02",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2006080598216784,
+      "source_row": 55
+    },
+    {
+      "subject": "S02",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.3821654433403316e-06,
+      "source_row": 56
+    },
+    {
+      "subject": "S02",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0350152494281688,
+      "source_row": 57
+    },
+    {
+      "subject": "S03",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 58
+    },
+    {
+      "subject": "S03",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.614939402856429,
+      "source_row": 59
+    },
+    {
+      "subject": "S03",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9921825000716528,
+      "source_row": 60
+    },
+    {
+      "subject": "S03",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.081309619703833,
+      "source_row": 61
+    },
+    {
+      "subject": "S03",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.015781764472935,
+      "source_row": 62
+    },
+    {
+      "subject": "S03",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.236283342334835,
+      "source_row": 63
+    },
+    {
+      "subject": "S03",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0875898024998025,
+      "source_row": 64
+    },
+    {
+      "subject": "S03",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.789485429186142,
+      "source_row": 65
+    },
+    {
+      "subject": "S03",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1093528501043712,
+      "source_row": 66
+    },
+    {
+      "subject": "S03",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.564681803860617,
+      "source_row": 67
+    },
+    {
+      "subject": "S03",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2445031601453074,
+      "source_row": 68
+    },
+    {
+      "subject": "S03",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.881674358049091,
+      "source_row": 69
+    },
+    {
+      "subject": "S03",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2022495209583721,
+      "source_row": 70
+    },
+    {
+      "subject": "S03",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.4507005327350173,
+      "source_row": 71
+    },
+    {
+      "subject": "S03",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4044943932141272,
+      "source_row": 72
+    },
+    {
+      "subject": "S03",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.7428459378159318,
+      "source_row": 73
+    },
+    {
+      "subject": "S03",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3858893495150344,
+      "source_row": 74
+    },
+    {
+      "subject": "S03",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.2719505049332755,
+      "source_row": 75
+    },
+    {
+      "subject": "S03",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.448015926384069,
+      "source_row": 76
+    },
+    {
+      "subject": "S03",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.6622062989720316,
+      "source_row": 77
+    },
+    {
+      "subject": "S03",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5077983328676958,
+      "source_row": 78
+    },
+    {
+      "subject": "S03",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.17592607424940668,
+      "source_row": 79
+    },
+    {
+      "subject": "S03",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3911183757926628,
+      "source_row": 80
+    },
+    {
+      "subject": "S03",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.03124850625999637,
+      "source_row": 81
+    },
+    {
+      "subject": "S03",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2598074169668427,
+      "source_row": 82
+    },
+    {
+      "subject": "S03",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.005434533765249648,
+      "source_row": 83
+    },
+    {
+      "subject": "S03",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1352446300415708,
+      "source_row": 84
+    },
+    {
+      "subject": "S03",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00034140944585124864,
+      "source_row": 85
+    },
+    {
+      "subject": "S03",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0714331926372405,
+      "source_row": 86
+    },
+    {
+      "subject": "S04",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 87
+    },
+    {
+      "subject": "S04",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.743663239889376,
+      "source_row": 88
+    },
+    {
+      "subject": "S04",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9991289060027794,
+      "source_row": 89
+    },
+    {
+      "subject": "S04",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.212222159919246,
+      "source_row": 90
+    },
+    {
+      "subject": "S04",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.05593840675908,
+      "source_row": 91
+    },
+    {
+      "subject": "S04",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.994619228523406,
+      "source_row": 92
+    },
+    {
+      "subject": "S04",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0643101878204086,
+      "source_row": 93
+    },
+    {
+      "subject": "S04",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.222877834307344,
+      "source_row": 94
+    },
+    {
+      "subject": "S04",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2324700177160282,
+      "source_row": 95
+    },
+    {
+      "subject": "S04",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.258700933535088,
+      "source_row": 96
+    },
+    {
+      "subject": "S04",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2174488574594688,
+      "source_row": 97
+    },
+    {
+      "subject": "S04",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.5449438182697355,
+      "source_row": 98
+    },
+    {
+      "subject": "S04",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4546246227336128,
+      "source_row": 99
+    },
+    {
+      "subject": "S04",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.8568466691539625,
+      "source_row": 100
+    },
+    {
+      "subject": "S04",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4334033784987128,
+      "source_row": 101
+    },
+    {
+      "subject": "S04",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.2293597525277877,
+      "source_row": 102
+    },
+    {
+      "subject": "S04",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.465508028652836,
+      "source_row": 103
+    },
+    {
+      "subject": "S04",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.631654313302431,
+      "source_row": 104
+    },
+    {
+      "subject": "S04",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5212643457065018,
+      "source_row": 105
+    },
+    {
+      "subject": "S04",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.3031015747900617,
+      "source_row": 106
+    },
+    {
+      "subject": "S04",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4849306701346503,
+      "source_row": 107
+    },
+    {
+      "subject": "S04",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.05782696886369812,
+      "source_row": 108
+    },
+    {
+      "subject": "S04",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3579601086671007,
+      "source_row": 109
+    },
+    {
+      "subject": "S04",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.005641831832357355,
+      "source_row": 110
+    },
+    {
+      "subject": "S04",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1392193983250858,
+      "source_row": 111
+    },
+    {
+      "subject": "S04",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0008636040308266313,
+      "source_row": 112
+    },
+    {
+      "subject": "S04",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2001775473328253,
+      "source_row": 113
+    },
+    {
+      "subject": "S04",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6384953870916818e-05,
+      "source_row": 114
+    },
+    {
+      "subject": "S04",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.959171740635712,
+      "source_row": 115
+    },
+    {
+      "subject": "S05",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 116
+    },
+    {
+      "subject": "S05",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.3823035574114586,
+      "source_row": 117
+    },
+    {
+      "subject": "S05",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0387741547339255,
+      "source_row": 118
+    },
+    {
+      "subject": "S05",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.012362389444681,
+      "source_row": 119
+    },
+    {
+      "subject": "S05",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0674295107431153,
+      "source_row": 120
+    },
+    {
+      "subject": "S05",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.3880184343557564,
+      "source_row": 121
+    },
+    {
+      "subject": "S05",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1883750064146765,
+      "source_row": 122
+    },
+    {
+      "subject": "S05",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.988565407087253,
+      "source_row": 123
+    },
+    {
+      "subject": "S05",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1786231464696353,
+      "source_row": 124
+    },
+    {
+      "subject": "S05",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.73823378398634,
+      "source_row": 125
+    },
+    {
+      "subject": "S05",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2546566677867392,
+      "source_row": 126
+    },
+    {
+      "subject": "S05",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.1117940734969847,
+      "source_row": 127
+    },
+    {
+      "subject": "S05",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.391240969017998,
+      "source_row": 128
+    },
+    {
+      "subject": "S05",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.374750467384557,
+      "source_row": 129
+    },
+    {
+      "subject": "S05",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4277623196626803,
+      "source_row": 130
+    },
+    {
+      "subject": "S05",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.007202376361234,
+      "source_row": 131
+    },
+    {
+      "subject": "S05",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5286688333433325,
+      "source_row": 132
+    },
+    {
+      "subject": "S05",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6120299892522403,
+      "source_row": 133
+    },
+    {
+      "subject": "S05",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5773900905224434,
+      "source_row": 134
+    },
+    {
+      "subject": "S05",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.7147090372257645,
+      "source_row": 135
+    },
+    {
+      "subject": "S05",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.62606377094675,
+      "source_row": 136
+    },
+    {
+      "subject": "S05",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.19983335007881295,
+      "source_row": 137
+    },
+    {
+      "subject": "S05",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5049691617403913,
+      "source_row": 138
+    },
+    {
+      "subject": "S05",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.03600999953502013,
+      "source_row": 139
+    },
+    {
+      "subject": "S05",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2962927182703896,
+      "source_row": 140
+    },
+    {
+      "subject": "S05",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.007886122684476898,
+      "source_row": 141
+    },
+    {
+      "subject": "S05",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1907110571884374,
+      "source_row": 142
+    },
+    {
+      "subject": "S05",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0005117597598912869,
+      "source_row": 143
+    },
+    {
+      "subject": "S05",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0087273835308532,
+      "source_row": 144
+    },
+    {
+      "subject": "S06",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 145
+    },
+    {
+      "subject": "S06",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.7527323634375223,
+      "source_row": 146
+    },
+    {
+      "subject": "S06",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.114082213480032,
+      "source_row": 147
+    },
+    {
+      "subject": "S06",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.563687504144614,
+      "source_row": 148
+    },
+    {
+      "subject": "S06",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0901281299596852,
+      "source_row": 149
+    },
+    {
+      "subject": "S06",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.781631457183769,
+      "source_row": 150
+    },
+    {
+      "subject": "S06",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0838563975942874,
+      "source_row": 151
+    },
+    {
+      "subject": "S06",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.117582157127823,
+      "source_row": 152
+    },
+    {
+      "subject": "S06",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1603700295476307,
+      "source_row": 153
+    },
+    {
+      "subject": "S06",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.881455918690988,
+      "source_row": 154
+    },
+    {
+      "subject": "S06",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2662968460361368,
+      "source_row": 155
+    },
+    {
+      "subject": "S06",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.109169131167946,
+      "source_row": 156
+    },
+    {
+      "subject": "S06",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.40022688335114,
+      "source_row": 157
+    },
+    {
+      "subject": "S06",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.677909211642388,
+      "source_row": 158
+    },
+    {
+      "subject": "S06",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3651201722510407,
+      "source_row": 159
+    },
+    {
+      "subject": "S06",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.7812346987206074,
+      "source_row": 160
+    },
+    {
+      "subject": "S06",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5046651112054206,
+      "source_row": 161
+    },
+    {
+      "subject": "S06",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.9831253714764244,
+      "source_row": 162
+    },
+    {
+      "subject": "S06",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4682164370926272,
+      "source_row": 163
+    },
+    {
+      "subject": "S06",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5919952188650691,
+      "source_row": 164
+    },
+    {
+      "subject": "S06",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.478571460152594,
+      "source_row": 165
+    },
+    {
+      "subject": "S06",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.1048636980511645,
+      "source_row": 166
+    },
+    {
+      "subject": "S06",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4456427185838223,
+      "source_row": 167
+    },
+    {
+      "subject": "S06",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.014509644263137802,
+      "source_row": 168
+    },
+    {
+      "subject": "S06",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.256199615425073,
+      "source_row": 169
+    },
+    {
+      "subject": "S06",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0031372833399839263,
+      "source_row": 170
+    },
+    {
+      "subject": "S06",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1446176661748548,
+      "source_row": 171
+    },
+    {
+      "subject": "S06",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00013629169704588014,
+      "source_row": 172
+    },
+    {
+      "subject": "S06",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.041558381821903,
+      "source_row": 173
+    },
+    {
+      "subject": "S07",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 174
+    },
+    {
+      "subject": "S07",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.078080309935598,
+      "source_row": 175
+    },
+    {
+      "subject": "S07",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9963944890120269,
+      "source_row": 176
+    },
+    {
+      "subject": "S07",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.0033417508273565,
+      "source_row": 177
+    },
+    {
+      "subject": "S07",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9614539079126084,
+      "source_row": 178
+    },
+    {
+      "subject": "S07",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.234998800874612,
+      "source_row": 179
+    },
+    {
+      "subject": "S07",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1406877982967374,
+      "source_row": 180
+    },
+    {
+      "subject": "S07",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.790756431073308,
+      "source_row": 181
+    },
+    {
+      "subject": "S07",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1070920764556926,
+      "source_row": 182
+    },
+    {
+      "subject": "S07",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.347389212606238,
+      "source_row": 183
+    },
+    {
+      "subject": "S07",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.086756435095958,
+      "source_row": 184
+    },
+    {
+      "subject": "S07",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.491524637220905,
+      "source_row": 185
+    },
+    {
+      "subject": "S07",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3439275909346005,
+      "source_row": 186
+    },
+    {
+      "subject": "S07",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6933572556881171,
+      "source_row": 187
+    },
+    {
+      "subject": "S07",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.341721676285967,
+      "source_row": 188
+    },
+    {
+      "subject": "S07",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0273950785788832,
+      "source_row": 189
+    },
+    {
+      "subject": "S07",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4595136959877857,
+      "source_row": 190
+    },
+    {
+      "subject": "S07",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5294481322094989,
+      "source_row": 191
+    },
+    {
+      "subject": "S07",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4317048189638881,
+      "source_row": 192
+    },
+    {
+      "subject": "S07",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.19489115163210233,
+      "source_row": 193
+    },
+    {
+      "subject": "S07",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.401101061533775,
+      "source_row": 194
+    },
+    {
+      "subject": "S07",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.023857323481735082,
+      "source_row": 195
+    },
+    {
+      "subject": "S07",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2880107909143694,
+      "source_row": 196
+    },
+    {
+      "subject": "S07",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.002035706558822885,
+      "source_row": 197
+    },
+    {
+      "subject": "S07",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1970844208650908,
+      "source_row": 198
+    },
+    {
+      "subject": "S07",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00014811128990217874,
+      "source_row": 199
+    },
+    {
+      "subject": "S07",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9780190211409583,
+      "source_row": 200
+    },
+    {
+      "subject": "S07",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.306695729929153e-06,
+      "source_row": 201
+    },
+    {
+      "subject": "S07",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9073307134614509,
+      "source_row": 202
+    },
+    {
+      "subject": "S08",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 203
+    },
+    {
+      "subject": "S08",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.607188035710077,
+      "source_row": 204
+    },
+    {
+      "subject": "S08",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9602874006346903,
+      "source_row": 205
+    },
+    {
+      "subject": "S08",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.156443575989289,
+      "source_row": 206
+    },
+    {
+      "subject": "S08",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1594009405834205,
+      "source_row": 207
+    },
+    {
+      "subject": "S08",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.101920397691615,
+      "source_row": 208
+    },
+    {
+      "subject": "S08",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1319524929817664,
+      "source_row": 209
+    },
+    {
+      "subject": "S08",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.503281073304382,
+      "source_row": 210
+    },
+    {
+      "subject": "S08",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2235710012068457,
+      "source_row": 211
+    },
+    {
+      "subject": "S08",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.6894260738097415,
+      "source_row": 212
+    },
+    {
+      "subject": "S08",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1515927857878554,
+      "source_row": 213
+    },
+    {
+      "subject": "S08",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.8899749787402578,
+      "source_row": 214
+    },
+    {
+      "subject": "S08",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4288863926577644,
+      "source_row": 215
+    },
+    {
+      "subject": "S08",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.2988322274734467,
+      "source_row": 216
+    },
+    {
+      "subject": "S08",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3454194931796752,
+      "source_row": 217
+    },
+    {
+      "subject": "S08",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.7843774210136965,
+      "source_row": 218
+    },
+    {
+      "subject": "S08",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.45333046706667,
+      "source_row": 219
+    },
+    {
+      "subject": "S08",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.8926386327778717,
+      "source_row": 220
+    },
+    {
+      "subject": "S08",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4268840034418235,
+      "source_row": 221
+    },
+    {
+      "subject": "S08",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.473281190747094,
+      "source_row": 222
+    },
+    {
+      "subject": "S08",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4044306014901256,
+      "source_row": 223
+    },
+    {
+      "subject": "S08",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.12002319307124981,
+      "source_row": 224
+    },
+    {
+      "subject": "S08",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3094105800401843,
+      "source_row": 225
+    },
+    {
+      "subject": "S08",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.017895992126812452,
+      "source_row": 226
+    },
+    {
+      "subject": "S08",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2375363686078131,
+      "source_row": 227
+    },
+    {
+      "subject": "S08",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.003203156389396646,
+      "source_row": 228
+    },
+    {
+      "subject": "S08",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.116360536763161,
+      "source_row": 229
+    },
+    {
+      "subject": "S08",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00014585846258422484,
+      "source_row": 230
+    },
+    {
+      "subject": "S08",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0237561116081084,
+      "source_row": 231
+    },
+    {
+      "subject": "S09",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 232
+    },
+    {
+      "subject": "S09",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.2486729783752413,
+      "source_row": 233
+    },
+    {
+      "subject": "S09",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0699990812610094,
+      "source_row": 234
+    },
+    {
+      "subject": "S09",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.5483836676703895,
+      "source_row": 235
+    },
+    {
+      "subject": "S09",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.166877950824986,
+      "source_row": 236
+    },
+    {
+      "subject": "S09",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.200278257228743,
+      "source_row": 237
+    },
+    {
+      "subject": "S09",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0962051305942162,
+      "source_row": 238
+    },
+    {
+      "subject": "S09",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.172850816113075,
+      "source_row": 239
+    },
+    {
+      "subject": "S09",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2310247187056405,
+      "source_row": 240
+    },
+    {
+      "subject": "S09",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.771236192366064,
+      "source_row": 241
+    },
+    {
+      "subject": "S09",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.246580528033825,
+      "source_row": 242
+    },
+    {
+      "subject": "S09",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.920680516353393,
+      "source_row": 243
+    },
+    {
+      "subject": "S09",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3675698540695955,
+      "source_row": 244
+    },
+    {
+      "subject": "S09",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.812539902898582,
+      "source_row": 245
+    },
+    {
+      "subject": "S09",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4254216118407514,
+      "source_row": 246
+    },
+    {
+      "subject": "S09",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0136149320709156,
+      "source_row": 247
+    },
+    {
+      "subject": "S09",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4711423980371925,
+      "source_row": 248
+    },
+    {
+      "subject": "S09",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.49777694395237587,
+      "source_row": 249
+    },
+    {
+      "subject": "S09",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4862900787889757,
+      "source_row": 250
+    },
+    {
+      "subject": "S09",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.23527677385611453,
+      "source_row": 251
+    },
+    {
+      "subject": "S09",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.447919088100948,
+      "source_row": 252
+    },
+    {
+      "subject": "S09",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.029216524659119548,
+      "source_row": 253
+    },
+    {
+      "subject": "S09",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.449620662637287,
+      "source_row": 254
+    },
+    {
+      "subject": "S09",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0019728655827272144,
+      "source_row": 255
+    },
+    {
+      "subject": "S09",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.203489188995291,
+      "source_row": 256
+    },
+    {
+      "subject": "S09",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.000241179446973998,
+      "source_row": 257
+    },
+    {
+      "subject": "S09",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1492538016883207,
+      "source_row": 258
+    },
+    {
+      "subject": "S09",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.193209277783607e-06,
+      "source_row": 259
+    },
+    {
+      "subject": "S09",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.050246539167568,
+      "source_row": 260
+    },
+    {
+      "subject": "S10",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 261
+    },
+    {
+      "subject": "S10",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.2357514131160303,
+      "source_row": 262
+    },
+    {
+      "subject": "S10",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9769035155699494,
+      "source_row": 263
+    },
+    {
+      "subject": "S10",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.763651906063736,
+      "source_row": 264
+    },
+    {
+      "subject": "S10",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.995133273946339,
+      "source_row": 265
+    },
+    {
+      "subject": "S10",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.006359828230269,
+      "source_row": 266
+    },
+    {
+      "subject": "S10",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1541712080943833,
+      "source_row": 267
+    },
+    {
+      "subject": "S10",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.777531353742577,
+      "source_row": 268
+    },
+    {
+      "subject": "S10",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.243304856509161,
+      "source_row": 269
+    },
+    {
+      "subject": "S10",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.895160987731751,
+      "source_row": 270
+    },
+    {
+      "subject": "S10",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.299939789241126,
+      "source_row": 271
+    },
+    {
+      "subject": "S10",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.60336569433958,
+      "source_row": 272
+    },
+    {
+      "subject": "S10",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4746879690401518,
+      "source_row": 273
+    },
+    {
+      "subject": "S10",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.5094903530968646,
+      "source_row": 274
+    },
+    {
+      "subject": "S10",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.412670723300495,
+      "source_row": 275
+    },
+    {
+      "subject": "S10",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.910726331859826,
+      "source_row": 276
+    },
+    {
+      "subject": "S10",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5584784150367483,
+      "source_row": 277
+    },
+    {
+      "subject": "S10",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.4999770697961331,
+      "source_row": 278
+    },
+    {
+      "subject": "S10",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5821276521340608,
+      "source_row": 279
+    },
+    {
+      "subject": "S10",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.15205166798235822,
+      "source_row": 280
+    },
+    {
+      "subject": "S10",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5289144705304971,
+      "source_row": 281
+    },
+    {
+      "subject": "S10",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.016037185438838607,
+      "source_row": 282
+    },
+    {
+      "subject": "S10",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4290184010022893,
+      "source_row": 283
+    },
+    {
+      "subject": "S10",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0009887137222293688,
+      "source_row": 284
+    },
+    {
+      "subject": "S10",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2804120561320484,
+      "source_row": 285
+    },
+    {
+      "subject": "S10",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 8.280648714443095e-05,
+      "source_row": 286
+    },
+    {
+      "subject": "S10",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.078031230630728,
+      "source_row": 287
+    },
+    {
+      "subject": "S10",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 7.940693089359362e-07,
+      "source_row": 288
+    },
+    {
+      "subject": "S10",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.054341530210027,
+      "source_row": 289
+    },
+    {
+      "subject": "S11",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 290
+    },
+    {
+      "subject": "S11",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.609130046697625,
+      "source_row": 291
+    },
+    {
+      "subject": "S11",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0858386229631891,
+      "source_row": 292
+    },
+    {
+      "subject": "S11",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.159175467582938,
+      "source_row": 293
+    },
+    {
+      "subject": "S11",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9588682607802128,
+      "source_row": 294
+    },
+    {
+      "subject": "S11",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.237577722871967,
+      "source_row": 295
+    },
+    {
+      "subject": "S11",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1554404159954539,
+      "source_row": 296
+    },
+    {
+      "subject": "S11",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.052258569473996,
+      "source_row": 297
+    },
+    {
+      "subject": "S11",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1596410908765349,
+      "source_row": 298
+    },
+    {
+      "subject": "S11",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.00929345788002,
+      "source_row": 299
+    },
+    {
+      "subject": "S11",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2588481022438158,
+      "source_row": 300
+    },
+    {
+      "subject": "S11",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.2102169188292624,
+      "source_row": 301
+    },
+    {
+      "subject": "S11",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4247009669129032,
+      "source_row": 302
+    },
+    {
+      "subject": "S11",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.3739863173019535,
+      "source_row": 303
+    },
+    {
+      "subject": "S11",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4890340146664298,
+      "source_row": 304
+    },
+    {
+      "subject": "S11",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.769827015885816,
+      "source_row": 305
+    },
+    {
+      "subject": "S11",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4495965301508864,
+      "source_row": 306
+    },
+    {
+      "subject": "S11",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0817560120910756,
+      "source_row": 307
+    },
+    {
+      "subject": "S11",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5639783011296697,
+      "source_row": 308
+    },
+    {
+      "subject": "S11",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5191975926215996,
+      "source_row": 309
+    },
+    {
+      "subject": "S11",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5191099060562743,
+      "source_row": 310
+    },
+    {
+      "subject": "S11",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.11630283998824938,
+      "source_row": 311
+    },
+    {
+      "subject": "S11",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3922648267913933,
+      "source_row": 312
+    },
+    {
+      "subject": "S11",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.013513933879827064,
+      "source_row": 313
+    },
+    {
+      "subject": "S11",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.295129590181568,
+      "source_row": 314
+    },
+    {
+      "subject": "S11",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.002507089832720768,
+      "source_row": 315
+    },
+    {
+      "subject": "S11",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0971341381803326,
+      "source_row": 316
+    },
+    {
+      "subject": "S11",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 9.072609626183729e-05,
+      "source_row": 317
+    },
+    {
+      "subject": "S11",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0736793814819214,
+      "source_row": 318
+    },
+    {
+      "subject": "S12",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 319
+    },
+    {
+      "subject": "S12",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.637607137659113,
+      "source_row": 320
+    },
+    {
+      "subject": "S12",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9848756791562909,
+      "source_row": 321
+    },
+    {
+      "subject": "S12",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.201154001524372,
+      "source_row": 322
+    },
+    {
+      "subject": "S12",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0634016593736106,
+      "source_row": 323
+    },
+    {
+      "subject": "S12",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.690232885962898,
+      "source_row": 324
+    },
+    {
+      "subject": "S12",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.217088746299985,
+      "source_row": 325
+    },
+    {
+      "subject": "S12",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.401112198273063,
+      "source_row": 326
+    },
+    {
+      "subject": "S12",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1360775511458034,
+      "source_row": 327
+    },
+    {
+      "subject": "S12",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.023257211429305,
+      "source_row": 328
+    },
+    {
+      "subject": "S12",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1838628385959935,
+      "source_row": 329
+    },
+    {
+      "subject": "S12",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.2516376202515915,
+      "source_row": 330
+    },
+    {
+      "subject": "S12",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3001610568022457,
+      "source_row": 331
+    },
+    {
+      "subject": "S12",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.6059110282256417,
+      "source_row": 332
+    },
+    {
+      "subject": "S12",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3655267219173464,
+      "source_row": 333
+    },
+    {
+      "subject": "S12",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.9853884975390317,
+      "source_row": 334
+    },
+    {
+      "subject": "S12",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5268325681545107,
+      "source_row": 335
+    },
+    {
+      "subject": "S12",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6778771054206567,
+      "source_row": 336
+    },
+    {
+      "subject": "S12",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5271689424386536,
+      "source_row": 337
+    },
+    {
+      "subject": "S12",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.9113953785227596,
+      "source_row": 338
+    },
+    {
+      "subject": "S12",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4569847987046773,
+      "source_row": 339
+    },
+    {
+      "subject": "S12",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.21849536781605786,
+      "source_row": 340
+    },
+    {
+      "subject": "S12",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5339225814629822,
+      "source_row": 341
+    },
+    {
+      "subject": "S12",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.042793254974100976,
+      "source_row": 342
+    },
+    {
+      "subject": "S12",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2816359970200784,
+      "source_row": 343
+    },
+    {
+      "subject": "S12",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.009512957718499193,
+      "source_row": 344
+    },
+    {
+      "subject": "S12",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1591861660405018,
+      "source_row": 345
+    },
+    {
+      "subject": "S12",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.000734186339632548,
+      "source_row": 346
+    },
+    {
+      "subject": "S12",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1290238483115946,
+      "source_row": 347
+    },
+    {
+      "subject": "S13",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 348
+    },
+    {
+      "subject": "S13",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.5238743246306456,
+      "source_row": 349
+    },
+    {
+      "subject": "S13",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0400069137051966,
+      "source_row": 350
+    },
+    {
+      "subject": "S13",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.6318821360391893,
+      "source_row": 351
+    },
+    {
+      "subject": "S13",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.071208431957705,
+      "source_row": 352
+    },
+    {
+      "subject": "S13",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.335860068887786,
+      "source_row": 353
+    },
+    {
+      "subject": "S13",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1549317570383661,
+      "source_row": 354
+    },
+    {
+      "subject": "S13",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.7175801249498535,
+      "source_row": 355
+    },
+    {
+      "subject": "S13",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1246590025943908,
+      "source_row": 356
+    },
+    {
+      "subject": "S13",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.9733584426100155,
+      "source_row": 357
+    },
+    {
+      "subject": "S13",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1748628252162034,
+      "source_row": 358
+    },
+    {
+      "subject": "S13",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.97655726741805,
+      "source_row": 359
+    },
+    {
+      "subject": "S13",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3790308711963573,
+      "source_row": 360
+    },
+    {
+      "subject": "S13",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.012042786706168,
+      "source_row": 361
+    },
+    {
+      "subject": "S13",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.290984592410418,
+      "source_row": 362
+    },
+    {
+      "subject": "S13",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.44022584406906057,
+      "source_row": 363
+    },
+    {
+      "subject": "S13",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.404615424185657,
+      "source_row": 364
+    },
+    {
+      "subject": "S13",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.27006644288543724,
+      "source_row": 365
+    },
+    {
+      "subject": "S13",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5024086248999848,
+      "source_row": 366
+    },
+    {
+      "subject": "S13",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.07957215215325522,
+      "source_row": 367
+    },
+    {
+      "subject": "S13",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2826077348116165,
+      "source_row": 368
+    },
+    {
+      "subject": "S13",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.010981719376509307,
+      "source_row": 369
+    },
+    {
+      "subject": "S13",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3565786687637242,
+      "source_row": 370
+    },
+    {
+      "subject": "S13",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00039502661250230065,
+      "source_row": 371
+    },
+    {
+      "subject": "S13",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.181793987976271,
+      "source_row": 372
+    },
+    {
+      "subject": "S13",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.898562883169532e-05,
+      "source_row": 373
+    },
+    {
+      "subject": "S13",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0561459721074333,
+      "source_row": 374
+    },
+    {
+      "subject": "S13",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.1392188584817855e-07,
+      "source_row": 375
+    },
+    {
+      "subject": "S13",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9855079297196072,
+      "source_row": 376
+    },
+    {
+      "subject": "S14",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 377
+    },
+    {
+      "subject": "S14",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.124067185192708,
+      "source_row": 378
+    },
+    {
+      "subject": "S14",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9874361136623843,
+      "source_row": 379
+    },
+    {
+      "subject": "S14",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.0395687783247616,
+      "source_row": 380
+    },
+    {
+      "subject": "S14",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0576969325202161,
+      "source_row": 381
+    },
+    {
+      "subject": "S14",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.721352826209102,
+      "source_row": 382
+    },
+    {
+      "subject": "S14",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1354084253975623,
+      "source_row": 383
+    },
+    {
+      "subject": "S14",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.871069318074003,
+      "source_row": 384
+    },
+    {
+      "subject": "S14",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0761810351334662,
+      "source_row": 385
+    },
+    {
+      "subject": "S14",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.796938353473974,
+      "source_row": 386
+    },
+    {
+      "subject": "S14",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2689805876404752,
+      "source_row": 387
+    },
+    {
+      "subject": "S14",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.793339897469559,
+      "source_row": 388
+    },
+    {
+      "subject": "S14",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3095127154569395,
+      "source_row": 389
+    },
+    {
+      "subject": "S14",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.053933160771517,
+      "source_row": 390
+    },
+    {
+      "subject": "S14",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.360867468343416,
+      "source_row": 391
+    },
+    {
+      "subject": "S14",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.2738213829387748,
+      "source_row": 392
+    },
+    {
+      "subject": "S14",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.503385232070716,
+      "source_row": 393
+    },
+    {
+      "subject": "S14",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.1303208117199088,
+      "source_row": 394
+    },
+    {
+      "subject": "S14",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.505766192460223,
+      "source_row": 395
+    },
+    {
+      "subject": "S14",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5096688346659581,
+      "source_row": 396
+    },
+    {
+      "subject": "S14",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4796473971525401,
+      "source_row": 397
+    },
+    {
+      "subject": "S14",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.10550729564332449,
+      "source_row": 398
+    },
+    {
+      "subject": "S14",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3546245262634646,
+      "source_row": 399
+    },
+    {
+      "subject": "S14",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.020477670320101938,
+      "source_row": 400
+    },
+    {
+      "subject": "S14",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1757491233849968,
+      "source_row": 401
+    },
+    {
+      "subject": "S14",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00353579222761997,
+      "source_row": 402
+    },
+    {
+      "subject": "S14",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.037138213829872,
+      "source_row": 403
+    },
+    {
+      "subject": "S14",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00018479684171797143,
+      "source_row": 404
+    },
+    {
+      "subject": "S14",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.044979614340719,
+      "source_row": 405
+    },
+    {
+      "subject": "S15",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 406
+    },
+    {
+      "subject": "S15",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.49471854951844,
+      "source_row": 407
+    },
+    {
+      "subject": "S15",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.8850368257228688,
+      "source_row": 408
+    },
+    {
+      "subject": "S15",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.803983106866845,
+      "source_row": 409
+    },
+    {
+      "subject": "S15",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.124029466670958,
+      "source_row": 410
+    },
+    {
+      "subject": "S15",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.849777238204657,
+      "source_row": 411
+    },
+    {
+      "subject": "S15",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1504282783266162,
+      "source_row": 412
+    },
+    {
+      "subject": "S15",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.602692337490665,
+      "source_row": 413
+    },
+    {
+      "subject": "S15",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2328345154918638,
+      "source_row": 414
+    },
+    {
+      "subject": "S15",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.208995006034144,
+      "source_row": 415
+    },
+    {
+      "subject": "S15",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2156935367284425,
+      "source_row": 416
+    },
+    {
+      "subject": "S15",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.0441716142048874,
+      "source_row": 417
+    },
+    {
+      "subject": "S15",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.372796940442152,
+      "source_row": 418
+    },
+    {
+      "subject": "S15",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.1724353881382865,
+      "source_row": 419
+    },
+    {
+      "subject": "S15",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4043471103641445,
+      "source_row": 420
+    },
+    {
+      "subject": "S15",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.5234471054053027,
+      "source_row": 421
+    },
+    {
+      "subject": "S15",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3709913539136582,
+      "source_row": 422
+    },
+    {
+      "subject": "S15",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.9251897547508652,
+      "source_row": 423
+    },
+    {
+      "subject": "S15",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.495299059615141,
+      "source_row": 424
+    },
+    {
+      "subject": "S15",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.4388701574737199,
+      "source_row": 425
+    },
+    {
+      "subject": "S15",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4960016739994326,
+      "source_row": 426
+    },
+    {
+      "subject": "S15",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.058939459465676206,
+      "source_row": 427
+    },
+    {
+      "subject": "S15",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.377592078577935,
+      "source_row": 428
+    },
+    {
+      "subject": "S15",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.005474391164520199,
+      "source_row": 429
+    },
+    {
+      "subject": "S15",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.168092413134702,
+      "source_row": 430
+    },
+    {
+      "subject": "S15",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00075452173603476,
+      "source_row": 431
+    },
+    {
+      "subject": "S15",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1371418936062976,
+      "source_row": 432
+    },
+    {
+      "subject": "S15",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4769093861577722e-05,
+      "source_row": 433
+    },
+    {
+      "subject": "S15",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.024098849972461,
+      "source_row": 434
+    },
+    {
+      "subject": "S16",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 435
+    },
+    {
+      "subject": "S16",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.193998157702846,
+      "source_row": 436
+    },
+    {
+      "subject": "S16",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0584349274636997,
+      "source_row": 437
+    },
+    {
+      "subject": "S16",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.542871084060463,
+      "source_row": 438
+    },
+    {
+      "subject": "S16",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0674681589743304,
+      "source_row": 439
+    },
+    {
+      "subject": "S16",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.3612955267644455,
+      "source_row": 440
+    },
+    {
+      "subject": "S16",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1748737641551794,
+      "source_row": 441
+    },
+    {
+      "subject": "S16",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.843664725568536,
+      "source_row": 442
+    },
+    {
+      "subject": "S16",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2431072888272632,
+      "source_row": 443
+    },
+    {
+      "subject": "S16",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.8727162135596003,
+      "source_row": 444
+    },
+    {
+      "subject": "S16",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2048822801360624,
+      "source_row": 445
+    },
+    {
+      "subject": "S16",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.0480741458991445,
+      "source_row": 446
+    },
+    {
+      "subject": "S16",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3464805162072477,
+      "source_row": 447
+    },
+    {
+      "subject": "S16",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.183432568091682,
+      "source_row": 448
+    },
+    {
+      "subject": "S16",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4179862123411728,
+      "source_row": 449
+    },
+    {
+      "subject": "S16",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.7058407095995585,
+      "source_row": 450
+    },
+    {
+      "subject": "S16",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4617687986321208,
+      "source_row": 451
+    },
+    {
+      "subject": "S16",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.2734082047160062,
+      "source_row": 452
+    },
+    {
+      "subject": "S16",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5442640536600938,
+      "source_row": 453
+    },
+    {
+      "subject": "S16",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.523016736587679,
+      "source_row": 454
+    },
+    {
+      "subject": "S16",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4594405677057105,
+      "source_row": 455
+    },
+    {
+      "subject": "S16",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.11656820440075674,
+      "source_row": 456
+    },
+    {
+      "subject": "S16",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3690741322235176,
+      "source_row": 457
+    },
+    {
+      "subject": "S16",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.013525518242963915,
+      "source_row": 458
+    },
+    {
+      "subject": "S16",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.242925334969681,
+      "source_row": 459
+    },
+    {
+      "subject": "S16",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.002859921721812811,
+      "source_row": 460
+    },
+    {
+      "subject": "S16",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1111801868957862,
+      "source_row": 461
+    },
+    {
+      "subject": "S16",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 8.403739475920293e-05,
+      "source_row": 462
+    },
+    {
+      "subject": "S16",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0442261877051657,
+      "source_row": 463
+    },
+    {
+      "subject": "S17",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 464
+    },
+    {
+      "subject": "S17",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.122109077218748,
+      "source_row": 465
+    },
+    {
+      "subject": "S17",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9751967863761254,
+      "source_row": 466
+    },
+    {
+      "subject": "S17",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.2434412865921542,
+      "source_row": 467
+    },
+    {
+      "subject": "S17",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0118508462915872,
+      "source_row": 468
+    },
+    {
+      "subject": "S17",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.620721549166891,
+      "source_row": 469
+    },
+    {
+      "subject": "S17",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1235591971109977,
+      "source_row": 470
+    },
+    {
+      "subject": "S17",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.1441387835751935,
+      "source_row": 471
+    },
+    {
+      "subject": "S17",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1316181181150216,
+      "source_row": 472
+    },
+    {
+      "subject": "S17",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.3439286787860034,
+      "source_row": 473
+    },
+    {
+      "subject": "S17",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2137323580853219,
+      "source_row": 474
+    },
+    {
+      "subject": "S17",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.760664266824323,
+      "source_row": 475
+    },
+    {
+      "subject": "S17",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3773378905492493,
+      "source_row": 476
+    },
+    {
+      "subject": "S17",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.9676682004314752,
+      "source_row": 477
+    },
+    {
+      "subject": "S17",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3965387477135995,
+      "source_row": 478
+    },
+    {
+      "subject": "S17",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4118038635338157,
+      "source_row": 479
+    },
+    {
+      "subject": "S17",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.449863374585927,
+      "source_row": 480
+    },
+    {
+      "subject": "S17",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0244541281030297,
+      "source_row": 481
+    },
+    {
+      "subject": "S17",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.6268854539613968,
+      "source_row": 482
+    },
+    {
+      "subject": "S17",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.4954746313337102,
+      "source_row": 483
+    },
+    {
+      "subject": "S17",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.542787887175421,
+      "source_row": 484
+    },
+    {
+      "subject": "S17",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.15977780797008068,
+      "source_row": 485
+    },
+    {
+      "subject": "S17",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4507291184136553,
+      "source_row": 486
+    },
+    {
+      "subject": "S17",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.024578184185568813,
+      "source_row": 487
+    },
+    {
+      "subject": "S17",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2837578967356307,
+      "source_row": 488
+    },
+    {
+      "subject": "S17",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.005613558964475122,
+      "source_row": 489
+    },
+    {
+      "subject": "S17",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1061556917013728,
+      "source_row": 490
+    },
+    {
+      "subject": "S17",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0003165945639610083,
+      "source_row": 491
+    },
+    {
+      "subject": "S17",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0591067659117908,
+      "source_row": 492
+    },
+    {
+      "subject": "S18",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 493
+    },
+    {
+      "subject": "S18",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.350963386055315,
+      "source_row": 494
+    },
+    {
+      "subject": "S18",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.095339614965049,
+      "source_row": 495
+    },
+    {
+      "subject": "S18",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.406446282059376,
+      "source_row": 496
+    },
+    {
+      "subject": "S18",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9740044481021123,
+      "source_row": 497
+    },
+    {
+      "subject": "S18",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.2570524142147645,
+      "source_row": 498
+    },
+    {
+      "subject": "S18",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1954011559881363,
+      "source_row": 499
+    },
+    {
+      "subject": "S18",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.228856613574302,
+      "source_row": 500
+    },
+    {
+      "subject": "S18",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1238909811111966,
+      "source_row": 501
+    },
+    {
+      "subject": "S18",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.9408552913307915,
+      "source_row": 502
+    },
+    {
+      "subject": "S18",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2445315435579662,
+      "source_row": 503
+    },
+    {
+      "subject": "S18",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.65137231733451,
+      "source_row": 504
+    },
+    {
+      "subject": "S18",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3419006046694502,
+      "source_row": 505
+    },
+    {
+      "subject": "S18",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.622146385153175,
+      "source_row": 506
+    },
+    {
+      "subject": "S18",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4788629845943135,
+      "source_row": 507
+    },
+    {
+      "subject": "S18",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.382993202401888,
+      "source_row": 508
+    },
+    {
+      "subject": "S18",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.449366857212655,
+      "source_row": 509
+    },
+    {
+      "subject": "S18",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6286239245829053,
+      "source_row": 510
+    },
+    {
+      "subject": "S18",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.638674917485843,
+      "source_row": 511
+    },
+    {
+      "subject": "S18",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.072142778614191,
+      "source_row": 512
+    },
+    {
+      "subject": "S18",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.6267528319242917,
+      "source_row": 513
+    },
+    {
+      "subject": "S18",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.22552335172285146,
+      "source_row": 514
+    },
+    {
+      "subject": "S18",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5507498432305469,
+      "source_row": 515
+    },
+    {
+      "subject": "S18",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.03631158102778507,
+      "source_row": 516
+    },
+    {
+      "subject": "S18",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2527646963907444,
+      "source_row": 517
+    },
+    {
+      "subject": "S18",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.007312903937884406,
+      "source_row": 518
+    },
+    {
+      "subject": "S18",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.102820350590561,
+      "source_row": 519
+    },
+    {
+      "subject": "S18",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0004292175756319361,
+      "source_row": 520
+    },
+    {
+      "subject": "S18",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0660397962565533,
+      "source_row": 521
+    },
+    {
+      "subject": "S19",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 522
+    },
+    {
+      "subject": "S19",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.424109202741473,
+      "source_row": 523
+    },
+    {
+      "subject": "S19",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0267417131890961,
+      "source_row": 524
+    },
+    {
+      "subject": "S19",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.452977184746553,
+      "source_row": 525
+    },
+    {
+      "subject": "S19",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0414527712361021,
+      "source_row": 526
+    },
+    {
+      "subject": "S19",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.9835861539768933,
+      "source_row": 527
+    },
+    {
+      "subject": "S19",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0669879679237517,
+      "source_row": 528
+    },
+    {
+      "subject": "S19",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.32621761273276,
+      "source_row": 529
+    },
+    {
+      "subject": "S19",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.152013895673794,
+      "source_row": 530
+    },
+    {
+      "subject": "S19",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.133534900440724,
+      "source_row": 531
+    },
+    {
+      "subject": "S19",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1990993112791923,
+      "source_row": 532
+    },
+    {
+      "subject": "S19",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.130931731564871,
+      "source_row": 533
+    },
+    {
+      "subject": "S19",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3711184681263635,
+      "source_row": 534
+    },
+    {
+      "subject": "S19",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.7373617084712962,
+      "source_row": 535
+    },
+    {
+      "subject": "S19",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3590259798738136,
+      "source_row": 536
+    },
+    {
+      "subject": "S19",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.167043646052595,
+      "source_row": 537
+    },
+    {
+      "subject": "S19",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4925049728111284,
+      "source_row": 538
+    },
+    {
+      "subject": "S19",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.1708224227635196,
+      "source_row": 539
+    },
+    {
+      "subject": "S19",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.529477095104244,
+      "source_row": 540
+    },
+    {
+      "subject": "S19",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6340197500699862,
+      "source_row": 541
+    },
+    {
+      "subject": "S19",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5598660475757598,
+      "source_row": 542
+    },
+    {
+      "subject": "S19",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.6037625868988042,
+      "source_row": 543
+    },
+    {
+      "subject": "S19",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5332458333743428,
+      "source_row": 544
+    },
+    {
+      "subject": "S19",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.15648190661151212,
+      "source_row": 545
+    },
+    {
+      "subject": "S19",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4683150236931028,
+      "source_row": 546
+    },
+    {
+      "subject": "S19",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.04737506444856572,
+      "source_row": 547
+    },
+    {
+      "subject": "S19",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2959545601548728,
+      "source_row": 548
+    },
+    {
+      "subject": "S19",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00809556304376306,
+      "source_row": 549
+    },
+    {
+      "subject": "S19",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0915133457905202,
+      "source_row": 550
+    },
+    {
+      "subject": "S20",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 551
+    },
+    {
+      "subject": "S20",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.422005156277483,
+      "source_row": 552
+    },
+    {
+      "subject": "S20",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9878863542548082,
+      "source_row": 553
+    },
+    {
+      "subject": "S20",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.393064781396968,
+      "source_row": 554
+    },
+    {
+      "subject": "S20",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0125048744827683,
+      "source_row": 555
+    },
+    {
+      "subject": "S20",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.6320694325498675,
+      "source_row": 556
+    },
+    {
+      "subject": "S20",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0491298849848274,
+      "source_row": 557
+    },
+    {
+      "subject": "S20",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.061080168026066,
+      "source_row": 558
+    },
+    {
+      "subject": "S20",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1482517849376435,
+      "source_row": 559
+    },
+    {
+      "subject": "S20",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.241736249113045,
+      "source_row": 560
+    },
+    {
+      "subject": "S20",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2266375341162554,
+      "source_row": 561
+    },
+    {
+      "subject": "S20",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.5426542441255755,
+      "source_row": 562
+    },
+    {
+      "subject": "S20",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2136075671689077,
+      "source_row": 563
+    },
+    {
+      "subject": "S20",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.720742297315348,
+      "source_row": 564
+    },
+    {
+      "subject": "S20",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3782440216116347,
+      "source_row": 565
+    },
+    {
+      "subject": "S20",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.3744057261865237,
+      "source_row": 566
+    },
+    {
+      "subject": "S20",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5584437630360737,
+      "source_row": 567
+    },
+    {
+      "subject": "S20",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4155437690048052,
+      "source_row": 568
+    },
+    {
+      "subject": "S20",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4534842232971241,
+      "source_row": 569
+    },
+    {
+      "subject": "S20",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.7755512356494865,
+      "source_row": 570
+    },
+    {
+      "subject": "S20",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.419156311644931,
+      "source_row": 571
+    },
+    {
+      "subject": "S20",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.1560391821834868,
+      "source_row": 572
+    },
+    {
+      "subject": "S20",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4596716653343782,
+      "source_row": 573
+    },
+    {
+      "subject": "S20",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0235136875093943,
+      "source_row": 574
+    },
+    {
+      "subject": "S20",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.233685617812896,
+      "source_row": 575
+    },
+    {
+      "subject": "S20",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.004159230426655752,
+      "source_row": 576
+    },
+    {
+      "subject": "S20",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0877002123745378,
+      "source_row": 577
+    },
+    {
+      "subject": "S20",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00015778770922241612,
+      "source_row": 578
+    },
+    {
+      "subject": "S20",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0363640324395758,
+      "source_row": 579
+    },
+    {
+      "subject": "S21",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 580
+    },
+    {
+      "subject": "S21",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.1845554248774266,
+      "source_row": 581
+    },
+    {
+      "subject": "S21",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0548646192466107,
+      "source_row": 582
+    },
+    {
+      "subject": "S21",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.130469105577343,
+      "source_row": 583
+    },
+    {
+      "subject": "S21",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.10976262176384,
+      "source_row": 584
+    },
+    {
+      "subject": "S21",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.8400991688681665,
+      "source_row": 585
+    },
+    {
+      "subject": "S21",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1042386217619555,
+      "source_row": 586
+    },
+    {
+      "subject": "S21",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.2662722023721464,
+      "source_row": 587
+    },
+    {
+      "subject": "S21",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0732774893706274,
+      "source_row": 588
+    },
+    {
+      "subject": "S21",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.5819357404507133,
+      "source_row": 589
+    },
+    {
+      "subject": "S21",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.169047386871246,
+      "source_row": 590
+    },
+    {
+      "subject": "S21",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.5492439490651448,
+      "source_row": 591
+    },
+    {
+      "subject": "S21",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3021820195406741,
+      "source_row": 592
+    },
+    {
+      "subject": "S21",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0704068489232599,
+      "source_row": 593
+    },
+    {
+      "subject": "S21",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2381396307903698,
+      "source_row": 594
+    },
+    {
+      "subject": "S21",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.7494977303227665,
+      "source_row": 595
+    },
+    {
+      "subject": "S21",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3028218038325186,
+      "source_row": 596
+    },
+    {
+      "subject": "S21",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.42499278424114995,
+      "source_row": 597
+    },
+    {
+      "subject": "S21",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3212576417841766,
+      "source_row": 598
+    },
+    {
+      "subject": "S21",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.20849583918745954,
+      "source_row": 599
+    },
+    {
+      "subject": "S21",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2892825597195523,
+      "source_row": 600
+    },
+    {
+      "subject": "S21",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.030308572245326477,
+      "source_row": 601
+    },
+    {
+      "subject": "S21",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2468844963578818,
+      "source_row": 602
+    },
+    {
+      "subject": "S21",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0023192854330456934,
+      "source_row": 603
+    },
+    {
+      "subject": "S21",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1222103931460934,
+      "source_row": 604
+    },
+    {
+      "subject": "S21",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00021220993638335447,
+      "source_row": 605
+    },
+    {
+      "subject": "S21",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1143714679742907,
+      "source_row": 606
+    },
+    {
+      "subject": "S21",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.766936500054271e-06,
+      "source_row": 607
+    },
+    {
+      "subject": "S21",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9638319884608519,
+      "source_row": 608
+    },
+    {
+      "subject": "S22",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 609
+    },
+    {
+      "subject": "S22",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.960109097605638,
+      "source_row": 610
+    },
+    {
+      "subject": "S22",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0359390730199542,
+      "source_row": 611
+    },
+    {
+      "subject": "S22",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.163564071895461,
+      "source_row": 612
+    },
+    {
+      "subject": "S22",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0568471063029206,
+      "source_row": 613
+    },
+    {
+      "subject": "S22",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.329845779606255,
+      "source_row": 614
+    },
+    {
+      "subject": "S22",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1732164281162945,
+      "source_row": 615
+    },
+    {
+      "subject": "S22",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.590717932642618,
+      "source_row": 616
+    },
+    {
+      "subject": "S22",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0746402837247904,
+      "source_row": 617
+    },
+    {
+      "subject": "S22",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.581596609076647,
+      "source_row": 618
+    },
+    {
+      "subject": "S22",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1719166060666297,
+      "source_row": 619
+    },
+    {
+      "subject": "S22",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.158534316135332,
+      "source_row": 620
+    },
+    {
+      "subject": "S22",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3719309195623546,
+      "source_row": 621
+    },
+    {
+      "subject": "S22",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.3414988516249267,
+      "source_row": 622
+    },
+    {
+      "subject": "S22",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.314744083642595,
+      "source_row": 623
+    },
+    {
+      "subject": "S22",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.096516781627624,
+      "source_row": 624
+    },
+    {
+      "subject": "S22",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4826154402164178,
+      "source_row": 625
+    },
+    {
+      "subject": "S22",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.6605141097915004,
+      "source_row": 626
+    },
+    {
+      "subject": "S22",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4480501188425043,
+      "source_row": 627
+    },
+    {
+      "subject": "S22",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4451434068899582,
+      "source_row": 628
+    },
+    {
+      "subject": "S22",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5131181390222115,
+      "source_row": 629
+    },
+    {
+      "subject": "S22",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.60857482869983,
+      "source_row": 630
+    },
+    {
+      "subject": "S22",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5752813929319593,
+      "source_row": 631
+    },
+    {
+      "subject": "S22",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.15135570058019865,
+      "source_row": 632
+    },
+    {
+      "subject": "S22",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2953458231408677,
+      "source_row": 633
+    },
+    {
+      "subject": "S22",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.04958126241498486,
+      "source_row": 634
+    },
+    {
+      "subject": "S22",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1551316823815403,
+      "source_row": 635
+    },
+    {
+      "subject": "S22",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00464984761985241,
+      "source_row": 636
+    },
+    {
+      "subject": "S22",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0890729336375364,
+      "source_row": 637
+    },
+    {
+      "subject": "S23",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 638
+    },
+    {
+      "subject": "S23",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.26649197750521,
+      "source_row": 639
+    },
+    {
+      "subject": "S23",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0055604380019656,
+      "source_row": 640
+    },
+    {
+      "subject": "S23",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.575770216940384,
+      "source_row": 641
+    },
+    {
+      "subject": "S23",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1553036569330244,
+      "source_row": 642
+    },
+    {
+      "subject": "S23",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 7.0272973964740935,
+      "source_row": 643
+    },
+    {
+      "subject": "S23",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1840534454595029,
+      "source_row": 644
+    },
+    {
+      "subject": "S23",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.9366507722350725,
+      "source_row": 645
+    },
+    {
+      "subject": "S23",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2452033364252861,
+      "source_row": 646
+    },
+    {
+      "subject": "S23",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.5330838461464005,
+      "source_row": 647
+    },
+    {
+      "subject": "S23",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.219779379681678,
+      "source_row": 648
+    },
+    {
+      "subject": "S23",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.84913240537888,
+      "source_row": 649
+    },
+    {
+      "subject": "S23",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3969299605621992,
+      "source_row": 650
+    },
+    {
+      "subject": "S23",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.8628474355627305,
+      "source_row": 651
+    },
+    {
+      "subject": "S23",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3650408501495668,
+      "source_row": 652
+    },
+    {
+      "subject": "S23",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.9379613354685162,
+      "source_row": 653
+    },
+    {
+      "subject": "S23",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4022641980871264,
+      "source_row": 654
+    },
+    {
+      "subject": "S23",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.6431315296014153,
+      "source_row": 655
+    },
+    {
+      "subject": "S23",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5111644431135338,
+      "source_row": 656
+    },
+    {
+      "subject": "S23",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.17516371062976616,
+      "source_row": 657
+    },
+    {
+      "subject": "S23",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5418504740291308,
+      "source_row": 658
+    },
+    {
+      "subject": "S23",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.021262925138565626,
+      "source_row": 659
+    },
+    {
+      "subject": "S23",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3602792215454769,
+      "source_row": 660
+    },
+    {
+      "subject": "S23",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0013716733264038336,
+      "source_row": 661
+    },
+    {
+      "subject": "S23",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1369497835569504,
+      "source_row": 662
+    },
+    {
+      "subject": "S23",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 7.806608486917505e-05,
+      "source_row": 663
+    },
+    {
+      "subject": "S23",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.047323072481208,
+      "source_row": 664
+    },
+    {
+      "subject": "S23",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.852284271941518e-07,
+      "source_row": 665
+    },
+    {
+      "subject": "S23",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9382720287433483,
+      "source_row": 666
+    },
+    {
+      "subject": "S24",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 667
+    },
+    {
+      "subject": "S24",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.7367246303860586,
+      "source_row": 668
+    },
+    {
+      "subject": "S24",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9789106295573391,
+      "source_row": 669
+    },
+    {
+      "subject": "S24",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.58828751965865,
+      "source_row": 670
+    },
+    {
+      "subject": "S24",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0791619399278802,
+      "source_row": 671
+    },
+    {
+      "subject": "S24",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.00230133997215,
+      "source_row": 672
+    },
+    {
+      "subject": "S24",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0170579917484655,
+      "source_row": 673
+    },
+    {
+      "subject": "S24",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.000201852512448,
+      "source_row": 674
+    },
+    {
+      "subject": "S24",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2053246373708577,
+      "source_row": 675
+    },
+    {
+      "subject": "S24",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.600750842164619,
+      "source_row": 676
+    },
+    {
+      "subject": "S24",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3079304930403228,
+      "source_row": 677
+    },
+    {
+      "subject": "S24",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.65737856855173,
+      "source_row": 678
+    },
+    {
+      "subject": "S24",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2447999512531067,
+      "source_row": 679
+    },
+    {
+      "subject": "S24",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.88267613111606,
+      "source_row": 680
+    },
+    {
+      "subject": "S24",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3927137531683644,
+      "source_row": 681
+    },
+    {
+      "subject": "S24",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.8028213435264613,
+      "source_row": 682
+    },
+    {
+      "subject": "S24",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.526990409567388,
+      "source_row": 683
+    },
+    {
+      "subject": "S24",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.774477938464889,
+      "source_row": 684
+    },
+    {
+      "subject": "S24",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.59860941190907,
+      "source_row": 685
+    },
+    {
+      "subject": "S24",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.9434998878211887,
+      "source_row": 686
+    },
+    {
+      "subject": "S24",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5196559855225995,
+      "source_row": 687
+    },
+    {
+      "subject": "S24",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.30217037506124717,
+      "source_row": 688
+    },
+    {
+      "subject": "S24",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.503147043222166,
+      "source_row": 689
+    },
+    {
+      "subject": "S24",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.06411670389584745,
+      "source_row": 690
+    },
+    {
+      "subject": "S24",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3642035422303882,
+      "source_row": 691
+    },
+    {
+      "subject": "S24",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.014207479436860144,
+      "source_row": 692
+    },
+    {
+      "subject": "S24",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.171690208136979,
+      "source_row": 693
+    },
+    {
+      "subject": "S24",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.001046843409645461,
+      "source_row": 694
+    },
+    {
+      "subject": "S24",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1178192796707533,
+      "source_row": 695
+    },
+    {
+      "subject": "S25",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 696
+    },
+    {
+      "subject": "S25",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.613787184720867,
+      "source_row": 697
+    },
+    {
+      "subject": "S25",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9724075087079873,
+      "source_row": 698
+    },
+    {
+      "subject": "S25",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.5173193753643246,
+      "source_row": 699
+    },
+    {
+      "subject": "S25",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0855121778536958,
+      "source_row": 700
+    },
+    {
+      "subject": "S25",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.887225130604678,
+      "source_row": 701
+    },
+    {
+      "subject": "S25",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.066763767308076,
+      "source_row": 702
+    },
+    {
+      "subject": "S25",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.7003246292544483,
+      "source_row": 703
+    },
+    {
+      "subject": "S25",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1577230337233797,
+      "source_row": 704
+    },
+    {
+      "subject": "S25",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.4768620410617452,
+      "source_row": 705
+    },
+    {
+      "subject": "S25",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2480600367122983,
+      "source_row": 706
+    },
+    {
+      "subject": "S25",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.130605599628694,
+      "source_row": 707
+    },
+    {
+      "subject": "S25",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2147908049772385,
+      "source_row": 708
+    },
+    {
+      "subject": "S25",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.1372040062658955,
+      "source_row": 709
+    },
+    {
+      "subject": "S25",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3307191087431542,
+      "source_row": 710
+    },
+    {
+      "subject": "S25",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.6021522668436194,
+      "source_row": 711
+    },
+    {
+      "subject": "S25",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4756569989003123,
+      "source_row": 712
+    },
+    {
+      "subject": "S25",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.2202880180843438,
+      "source_row": 713
+    },
+    {
+      "subject": "S25",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4937825669808704,
+      "source_row": 714
+    },
+    {
+      "subject": "S25",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.6125593285911635,
+      "source_row": 715
+    },
+    {
+      "subject": "S25",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3270339289287283,
+      "source_row": 716
+    },
+    {
+      "subject": "S25",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.12128088098379161,
+      "source_row": 717
+    },
+    {
+      "subject": "S25",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.372000001319205,
+      "source_row": 718
+    },
+    {
+      "subject": "S25",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.032352936563110876,
+      "source_row": 719
+    },
+    {
+      "subject": "S25",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2240003274989075,
+      "source_row": 720
+    },
+    {
+      "subject": "S25",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00634550168938915,
+      "source_row": 721
+    },
+    {
+      "subject": "S25",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0611696298117514,
+      "source_row": 722
+    },
+    {
+      "subject": "S25",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00038381648339883673,
+      "source_row": 723
+    },
+    {
+      "subject": "S25",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9177903569735005,
+      "source_row": 724
+    },
+    {
+      "subject": "S26",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 725
+    },
+    {
+      "subject": "S26",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.6828416981021848,
+      "source_row": 726
+    },
+    {
+      "subject": "S26",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9405691622889492,
+      "source_row": 727
+    },
+    {
+      "subject": "S26",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.5768929137365473,
+      "source_row": 728
+    },
+    {
+      "subject": "S26",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0714788507402346,
+      "source_row": 729
+    },
+    {
+      "subject": "S26",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.010977966177117,
+      "source_row": 730
+    },
+    {
+      "subject": "S26",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1564664840926644,
+      "source_row": 731
+    },
+    {
+      "subject": "S26",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.5368587522540227,
+      "source_row": 732
+    },
+    {
+      "subject": "S26",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2346471776314238,
+      "source_row": 733
+    },
+    {
+      "subject": "S26",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.797277672890804,
+      "source_row": 734
+    },
+    {
+      "subject": "S26",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2514743533655621,
+      "source_row": 735
+    },
+    {
+      "subject": "S26",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.7371287022368858,
+      "source_row": 736
+    },
+    {
+      "subject": "S26",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.265826355562198,
+      "source_row": 737
+    },
+    {
+      "subject": "S26",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.9694656955397387,
+      "source_row": 738
+    },
+    {
+      "subject": "S26",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3527922752955805,
+      "source_row": 739
+    },
+    {
+      "subject": "S26",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5178862082807921,
+      "source_row": 740
+    },
+    {
+      "subject": "S26",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2861159655110412,
+      "source_row": 741
+    },
+    {
+      "subject": "S26",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.27054074513425963,
+      "source_row": 742
+    },
+    {
+      "subject": "S26",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.320735042692679,
+      "source_row": 743
+    },
+    {
+      "subject": "S26",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.074938710374797,
+      "source_row": 744
+    },
+    {
+      "subject": "S26",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.314018373882528,
+      "source_row": 745
+    },
+    {
+      "subject": "S26",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0069133394372968325,
+      "source_row": 746
+    },
+    {
+      "subject": "S26",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.119886772491494,
+      "source_row": 747
+    },
+    {
+      "subject": "S26",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00029192928500538053,
+      "source_row": 748
+    },
+    {
+      "subject": "S26",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0504851317855892,
+      "source_row": 749
+    },
+    {
+      "subject": "S26",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4820555303669877e-05,
+      "source_row": 750
+    },
+    {
+      "subject": "S26",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.118852538467996,
+      "source_row": 751
+    },
+    {
+      "subject": "S26",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.023857440695843e-08,
+      "source_row": 752
+    },
+    {
+      "subject": "S26",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0194200737064747,
+      "source_row": 753
+    },
+    {
+      "subject": "S27",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 754
+    },
+    {
+      "subject": "S27",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.4623373992225885,
+      "source_row": 755
+    },
+    {
+      "subject": "S27",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9690381537047574,
+      "source_row": 756
+    },
+    {
+      "subject": "S27",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.000180469240582,
+      "source_row": 757
+    },
+    {
+      "subject": "S27",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9682391389800749,
+      "source_row": 758
+    },
+    {
+      "subject": "S27",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.6307387272554132,
+      "source_row": 759
+    },
+    {
+      "subject": "S27",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1281286931800318,
+      "source_row": 760
+    },
+    {
+      "subject": "S27",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.514820983114924,
+      "source_row": 761
+    },
+    {
+      "subject": "S27",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.187205688644374,
+      "source_row": 762
+    },
+    {
+      "subject": "S27",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.7289204454466782,
+      "source_row": 763
+    },
+    {
+      "subject": "S27",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1616647822453134,
+      "source_row": 764
+    },
+    {
+      "subject": "S27",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.9026586613630907,
+      "source_row": 765
+    },
+    {
+      "subject": "S27",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3325541103687337,
+      "source_row": 766
+    },
+    {
+      "subject": "S27",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.108964520637949,
+      "source_row": 767
+    },
+    {
+      "subject": "S27",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3901670473178012,
+      "source_row": 768
+    },
+    {
+      "subject": "S27",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.4658827086405013,
+      "source_row": 769
+    },
+    {
+      "subject": "S27",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4651625399091512,
+      "source_row": 770
+    },
+    {
+      "subject": "S27",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.2137626875696188,
+      "source_row": 771
+    },
+    {
+      "subject": "S27",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5250492399276516,
+      "source_row": 772
+    },
+    {
+      "subject": "S27",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5177118966278872,
+      "source_row": 773
+    },
+    {
+      "subject": "S27",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.536554072111736,
+      "source_row": 774
+    },
+    {
+      "subject": "S27",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.14754469332472034,
+      "source_row": 775
+    },
+    {
+      "subject": "S27",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3754559385421017,
+      "source_row": 776
+    },
+    {
+      "subject": "S27",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.02531635676831626,
+      "source_row": 777
+    },
+    {
+      "subject": "S27",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2657875143138455,
+      "source_row": 778
+    },
+    {
+      "subject": "S27",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0043916690382204,
+      "source_row": 779
+    },
+    {
+      "subject": "S27",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.166349532406864,
+      "source_row": 780
+    },
+    {
+      "subject": "S27",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00016727553841143494,
+      "source_row": 781
+    },
+    {
+      "subject": "S27",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.125403632471251,
+      "source_row": 782
+    },
+    {
+      "subject": "S28",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 783
+    },
+    {
+      "subject": "S28",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.072722992592451,
+      "source_row": 784
+    },
+    {
+      "subject": "S28",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9903986383868391,
+      "source_row": 785
+    },
+    {
+      "subject": "S28",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.946383635034538,
+      "source_row": 786
+    },
+    {
+      "subject": "S28",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.032404982446413,
+      "source_row": 787
+    },
+    {
+      "subject": "S28",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.864799756805312,
+      "source_row": 788
+    },
+    {
+      "subject": "S28",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2760655805688024,
+      "source_row": 789
+    },
+    {
+      "subject": "S28",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.8587639483759695,
+      "source_row": 790
+    },
+    {
+      "subject": "S28",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0959936063492663,
+      "source_row": 791
+    },
+    {
+      "subject": "S28",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.941634228118716,
+      "source_row": 792
+    },
+    {
+      "subject": "S28",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2878262045900517,
+      "source_row": 793
+    },
+    {
+      "subject": "S28",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.5212479816600597,
+      "source_row": 794
+    },
+    {
+      "subject": "S28",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3765297492574973,
+      "source_row": 795
+    },
+    {
+      "subject": "S28",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.9327492703494864,
+      "source_row": 796
+    },
+    {
+      "subject": "S28",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4058960383698322,
+      "source_row": 797
+    },
+    {
+      "subject": "S28",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.0249111697552566,
+      "source_row": 798
+    },
+    {
+      "subject": "S28",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.521914397898751,
+      "source_row": 799
+    },
+    {
+      "subject": "S28",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.6494903782726952,
+      "source_row": 800
+    },
+    {
+      "subject": "S28",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4972851974772268,
+      "source_row": 801
+    },
+    {
+      "subject": "S28",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.27533511092975,
+      "source_row": 802
+    },
+    {
+      "subject": "S28",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5489341093420044,
+      "source_row": 803
+    },
+    {
+      "subject": "S28",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.048292598264609125,
+      "source_row": 804
+    },
+    {
+      "subject": "S28",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4830737511124517,
+      "source_row": 805
+    },
+    {
+      "subject": "S28",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.004237317487631001,
+      "source_row": 806
+    },
+    {
+      "subject": "S28",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2376435605820326,
+      "source_row": 807
+    },
+    {
+      "subject": "S28",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.0003464794692011398,
+      "source_row": 808
+    },
+    {
+      "subject": "S28",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1190809027424722,
+      "source_row": 809
+    },
+    {
+      "subject": "S28",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 7.495792204031986e-06,
+      "source_row": 810
+    },
+    {
+      "subject": "S28",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.9547179686212713,
+      "source_row": 811
+    },
+    {
+      "subject": "S29",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 812
+    },
+    {
+      "subject": "S29",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.354912046085475,
+      "source_row": 813
+    },
+    {
+      "subject": "S29",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0759774464104928,
+      "source_row": 814
+    },
+    {
+      "subject": "S29",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.0589589052789945,
+      "source_row": 815
+    },
+    {
+      "subject": "S29",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0769482207138354,
+      "source_row": 816
+    },
+    {
+      "subject": "S29",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.499012619046939,
+      "source_row": 817
+    },
+    {
+      "subject": "S29",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1569593245670076,
+      "source_row": 818
+    },
+    {
+      "subject": "S29",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.9376984251327034,
+      "source_row": 819
+    },
+    {
+      "subject": "S29",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1836341537458372,
+      "source_row": 820
+    },
+    {
+      "subject": "S29",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.070866950525911,
+      "source_row": 821
+    },
+    {
+      "subject": "S29",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2338995006207265,
+      "source_row": 822
+    },
+    {
+      "subject": "S29",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 3.4171872985612732,
+      "source_row": 823
+    },
+    {
+      "subject": "S29",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4073196568189559,
+      "source_row": 824
+    },
+    {
+      "subject": "S29",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.234386749660767,
+      "source_row": 825
+    },
+    {
+      "subject": "S29",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4345564301506324,
+      "source_row": 826
+    },
+    {
+      "subject": "S29",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.5933593880856798,
+      "source_row": 827
+    },
+    {
+      "subject": "S29",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5354420690288315,
+      "source_row": 828
+    },
+    {
+      "subject": "S29",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.1307015519535066,
+      "source_row": 829
+    },
+    {
+      "subject": "S29",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.5412995817526483,
+      "source_row": 830
+    },
+    {
+      "subject": "S29",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.5539694121766017,
+      "source_row": 831
+    },
+    {
+      "subject": "S29",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.601836572891386,
+      "source_row": 832
+    },
+    {
+      "subject": "S29",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.13644574057285117,
+      "source_row": 833
+    },
+    {
+      "subject": "S29",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4314692340098631,
+      "source_row": 834
+    },
+    {
+      "subject": "S29",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.02015944892221672,
+      "source_row": 835
+    },
+    {
+      "subject": "S29",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2292216903710633,
+      "source_row": 836
+    },
+    {
+      "subject": "S29",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.003905884144884171,
+      "source_row": 837
+    },
+    {
+      "subject": "S29",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2707487873920311,
+      "source_row": 838
+    },
+    {
+      "subject": "S29",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.00016513462196472185,
+      "source_row": 839
+    },
+    {
+      "subject": "S29",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0968080966180165,
+      "source_row": 840
+    },
+    {
+      "subject": "S30",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 200.0,
+      "source_row": 841
+    },
+    {
+      "subject": "S30",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.0566812674371695,
+      "source_row": 842
+    },
+    {
+      "subject": "S30",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.047350305365103,
+      "source_row": 843
+    },
+    {
+      "subject": "S30",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.08443667915194,
+      "source_row": 844
+    },
+    {
+      "subject": "S30",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0945725555299806,
+      "source_row": 845
+    },
+    {
+      "subject": "S30",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 7.969361600193904,
+      "source_row": 846
+    },
+    {
+      "subject": "S30",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.131228154943591,
+      "source_row": 847
+    },
+    {
+      "subject": "S30",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.659658543067125,
+      "source_row": 848
+    },
+    {
+      "subject": "S30",
+      "time": 3.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.1410459952577099,
+      "source_row": 849
+    },
+    {
+      "subject": "S30",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 5.054560244579716,
+      "source_row": 850
+    },
+    {
+      "subject": "S30",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2201533926718244,
+      "source_row": 851
+    },
+    {
+      "subject": "S30",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 4.129963650028785,
+      "source_row": 852
+    },
+    {
+      "subject": "S30",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3645939422842694,
+      "source_row": 853
+    },
+    {
+      "subject": "S30",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 2.877406988930142,
+      "source_row": 854
+    },
+    {
+      "subject": "S30",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.464790668666711,
+      "source_row": 855
+    },
+    {
+      "subject": "S30",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.9707578897769509,
+      "source_row": 856
+    },
+    {
+      "subject": "S30",
+      "time": 10.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.461401879562223,
+      "source_row": 857
+    },
+    {
+      "subject": "S30",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 1.3473771280208084,
+      "source_row": 858
+    },
+    {
+      "subject": "S30",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4597576130918108,
+      "source_row": 859
+    },
+    {
+      "subject": "S30",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.6531700056048299,
+      "source_row": 860
+    },
+    {
+      "subject": "S30",
+      "time": 16.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.4576795841757986,
+      "source_row": 861
+    },
+    {
+      "subject": "S30",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.1142587509064212,
+      "source_row": 862
+    },
+    {
+      "subject": "S30",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.3434878445522787,
+      "source_row": 863
+    },
+    {
+      "subject": "S30",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.015431003309567412,
+      "source_row": 864
+    },
+    {
+      "subject": "S30",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.2570096941145976,
+      "source_row": 865
+    },
+    {
+      "subject": "S30",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 0.001832810095652073,
+      "source_row": 866
+    },
+    {
+      "subject": "S30",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 1.0880057355350607,
+      "source_row": 867
+    },
+    {
+      "subject": "S30",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "CONC",
+      "value": 6.522507835787191e-05,
+      "source_row": 868
+    },
+    {
+      "subject": "S30",
+      "time": 72.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "ENZ",
+      "value": 0.968872584878598,
+      "source_row": 869
+    }
+  ]
+}

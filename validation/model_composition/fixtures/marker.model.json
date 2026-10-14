@@ -1,0 +1,161 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "marker",
+    "parameters": [
+      {
+        "id": "KIN_M",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KOUT_M",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_MARKER",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_KOUT_M"
+        ],
+        "covariance": [
+          [
+            0.08
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "KOUT_M_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KOUT_M"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KOUT_M"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PD",
+        "compartments": [
+          "M"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KIN_M"
+                },
+                {
+                  "op": "covariate",
+                  "id": "RIN"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KOUT_M_i"
+                },
+                {
+                  "op": "state",
+                  "id": "M"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "M"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "MARKER",
+        "component": "PD",
+        "prediction": {
+          "compartment": {
+            "id": "M"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_MARKER"
+        }
+      }
+    ],
+    "interface": {
+      "inputs": [
+        {
+          "id": "R_IN",
+          "covariate": "RIN",
+          "unit": {
+            "symbol": "1"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "id": "MARKER",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "M"
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

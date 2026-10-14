@@ -1,0 +1,75 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha1",
+  "composition": "disconnected-pair",
+  "composition_hash": "9da993b31270a44c7933af5bdee98901e07a870e07615a851f021d283c5cd009",
+  "flattened_hash": "ce5225aa83e767094a710b9527d90fa87e048f09cf96a00720155caafe90f86c",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "c49526126098f0e73d9125a7363a5749f7f0f80fb598d9e2f7a635714df9ae5b",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "Depot",
+          "Central"
+        ],
+        "accepted_shapes": [
+          "extravascular instantaneous",
+          "extravascular finite-duration"
+        ]
+      },
+      "ids": {
+        "Central": "pk.Central",
+        "Depot": "pk.Depot",
+        "ETA_KA": "pk.ETA_KA",
+        "ETA_KE": "pk.ETA_KE",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "KE": "pk.KE",
+        "KE_i": "pk.KE_i",
+        "PK_AMOUNT": "pk.PK_AMOUNT",
+        "SIGMA_PK_PROP": "pk.SIGMA_PK_PROP"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "bio",
+      "semantic_hash": "13fe1de699ece0930bade5c319b4d93aa57939871a3d6592a59e651191b0cb82",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "Biomarker"
+        ],
+        "accepted_shapes": [
+          "extravascular instantaneous",
+          "extravascular finite-duration"
+        ]
+      },
+      "ids": {
+        "BIOMARKER": "bio.BIOMARKER",
+        "Biomarker": "bio.Biomarker",
+        "ETA_KIN": "bio.ETA_KIN",
+        "ETA_KOUT": "bio.ETA_KOUT",
+        "IIV": "bio.IIV",
+        "KIN": "bio.KIN",
+        "KIN_i": "bio.KIN_i",
+        "KOUT": "bio.KOUT",
+        "KOUT_i": "bio.KOUT_i",
+        "SIGMA_BIO_ADD": "bio.SIGMA_BIO_ADD"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [],
+  "dose_owner": "pk",
+  "disconnected": [
+    "pk",
+    "bio"
+  ],
+  "feedback": []
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": "mantra.model-composition/v1alpha1",
+  "id": "disconnected-pair",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "c49526126098f0e73d9125a7363a5749f7f0f80fb598d9e2f7a635714df9ae5b",
+      "source": "validation/model_composition/fixtures/pk_oral_amount.model.json"
+    },
+    {
+      "namespace": "bio",
+      "semantic_hash": "13fe1de699ece0930bade5c319b4d93aa57939871a3d6592a59e651191b0cb82",
+      "source": "validation/model_composition/fixtures/biomarker_buildup.model.json"
+    }
+  ],
+  "dosing": {
+    "child": "pk"
+  }
+}

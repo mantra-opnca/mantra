@@ -266,6 +266,19 @@ model-composition-omega-structure-full:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_composition_evidence.py .
     python3 validation/scripts/verify_model_composition.py .
 
+# Issue #34: every composition fixture flattened by `mantra compose` against a monolith written by
+# hand, through an Rtr fit of each, and the error matrix of invalid compositions. Re-flattens the
+# committed `validation/model_composition/flattened/` packages first. Writes
+# validation/model_composition/reports/flatten_oracle.json, stamped with the revision it ran at
+# (commit the code first). About two minutes in release, most of it the two chains' fits, which is
+# why it is on demand; `validation` runs the smoke slice (no chain fits) and the error matrix.
+model-composition-flatten-full:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/model_composition_compose.py .
+    cargo run -q --release -p mantra-fit --example model_composition_flatten_oracle -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_composition_evidence.py .
+    python3 validation/scripts/verify_model_composition.py .
+
 # Issue #271: what the conditional-Hessian audit of a fit measures, over fits that do and do not
 # fail. Every block's smallest prior-whitened eigenvalue for the stiff screens, issue #268's ravine,
 # issue #252's calibration data sets, the `mantra fit*` lines of `validation` and the structured
@@ -664,6 +677,8 @@ validation:
     # claims, and the README rendered from the committed on-demand reports.
     ./target/release/examples/model_composition_omega_structure --mode smoke
     ./target/release/examples/model_composition_lowering_oracle
+    python3 validation/scripts/model_composition_compose.py . --check
+    ./target/release/examples/model_composition_flatten_oracle --mode smoke
     python3 validation/scripts/verify_model_composition.py .
     python3 validation/scripts/model_composition_evidence.py . --check
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py

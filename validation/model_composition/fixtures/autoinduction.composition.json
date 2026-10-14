@@ -1,0 +1,41 @@
+{
+  "schema_version": "mantra.model-composition/v1alpha1",
+  "id": "autoinduction",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "ad058375492de9d104ad6bf4c463da97ebe6aa5c20b09e73a79a8fd89658f04d",
+      "source": "validation/model_composition/fixtures/pk_autoinduction.model.json"
+    },
+    {
+      "namespace": "enz",
+      "semantic_hash": "903c8e53d18b2dfeff90726f60e1bb61a35171922b66edb9439f6fd9994b43f0",
+      "source": "validation/model_composition/fixtures/enzyme_turnover.model.json"
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "to": {
+        "child": "enz",
+        "port": "CP_IN"
+      }
+    },
+    {
+      "from": {
+        "child": "enz",
+        "port": "ENZYME"
+      },
+      "to": {
+        "child": "pk",
+        "port": "ENZ_IN"
+      }
+    }
+  ],
+  "dosing": {
+    "child": "pk"
+  }
+}

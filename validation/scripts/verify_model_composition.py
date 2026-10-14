@@ -92,9 +92,42 @@ def lowering_claims(report, name):
           f"{name}: zero-order elimination is refused")
 
 
+def flatten_claims(report, name):
+    rows = report["rows"]
+    check(len(rows) == 7, f"{name}: seven compositions")
+    for row in rows:
+        label = f"{name}, {row['composition']}"
+        check(row["objective"]["relative_gap"] == 0.0, f"{label}: the objective equals the monolith's")
+        for key, value in row["max_relative_gap"].items():
+            check(value == 0.0, f"{label}: the {key} equals the monolith's")
+        if row["fit"]:
+            check(row["fit"]["objective_relative_gap"] == 0.0
+                  and row["fit"]["max_parameter_relative_gap"] == 0.0,
+                  f"{label}: the fit reaches exactly the monolith's optimum")
+            check(row["fit"]["flattened"]["converged"] == row["fit"]["monolith"]["converged"],
+                  f"{label}: the fits converge alike")
+    by = {r["composition"]: r for r in rows}
+    check(by["autoinduction"]["feedback"] == [["pk", "enz"]],
+          f"{name}: the autoinduction composition is recorded as feedback")
+    check(by["autoinduction"]["children"][0]["inlined_individual_parameters"] == ["pk.CL_i"],
+          f"{name}: the state-dependent clearance is inlined")
+    check(sorted(by["disconnected_pk_biomarker"]["disconnected"]) == ["bio", "pk"],
+          f"{name}: the disconnected pair is recorded as disconnected")
+    check(by["auc_driven"]["processing"] == ["processing.AUC"],
+          f"{name}: the AUC is a processing state")
+    check(by["chain_four"]["states"] == 5, f"{name}: the four-child chain has five states")
+
+
+def error_claims(report, name):
+    for case in report["cases"]:
+        check(case["refused"] and case["matched"],
+              f"{name}: '{case['case']}' is refused for its own reason")
+
+
 def main():
     found = False
-    for file, claims in [("omega_structure", omega_claims), ("lowering_oracle", lowering_claims)]:
+    for file, claims in [("omega_structure", omega_claims), ("lowering_oracle", lowering_claims),
+                         ("flatten_oracle", flatten_claims), ("error_matrix", error_claims)]:
         for suffix in ("", "_smoke"):
             path = REPORTS / f"{file}{suffix}.json"
             if path.exists():
