@@ -16,6 +16,7 @@ written stage by stage, and a section exists only once its evidence does.
 | 2 | Every analytical kernel the fixtures declare, written as the `generic_ode` it solves, reproduces its closed form through the joint Hessian, or is refused by name | `reports/lowering_oracle.json` | every commit (`just validation`) |
 | 3 | A composition flattened by `mantra compose` is exactly the monolith written by hand, through a fit, for disconnected, linked, feedback, chained and processed compositions; every invalid composition is refused by name | `reports/flatten_oracle.json`, `reports/error_matrix.json` | on demand (`just model-composition-flatten-full`); smoke and error matrix every commit |
 | 4 | One adaptive solve sets its step for the whole coupled state; the PD state adds few steps to the PK's, and the error norm's per-component tolerance holds states of very different size | `reports/step_traces.json` | every commit (`just validation`) |
+| 5 | The sequential methods (PPP&D, PPP, IPP, IPPSE, trajectory replay) against the simultaneous fit, as estimators over replicated data | `reports/sequential_recovery.json` | on demand (`just model-composition-sequential-full`); smoke every commit |
 
 ## 1. Block-diagonal Omega: one fit of two independent subsystems is two fits
 
@@ -381,3 +382,195 @@ level. The one failure in this page's evidence, section 2's time-to-event subjec
 of `1e-15`, five orders below `atol`. That is a state whose natural size is below the tolerance, and
 the remedy that exists is to choose the state's units (amounts in ng rather than mg) or to tighten
 `--generic-ode-atol`. A per-state tolerance knob was therefore not added.
+
+## 5. Sequential methods against the simultaneous fit
+
+The issue asks whether one model of a group can be treated as simulation-only, using a solution
+it already defined in a previous fit. A sequential stage is that: `mantra compose-stage` builds
+it from the composition and the upstream child's own fit
+([`docs/model-composition.md`](../../docs/model-composition.md)), and `mantra fit` fits it like any
+other model. These are the methods of Zhang, Beal and Sheiner (2003). This section measures them as
+estimators of the PD parameters.
+
+`crates/mantra-fit/examples/model_composition_sequential_recovery.rs` runs each replicate as
+follows:
+- simulate a population from the hand-written monolith (never from the flattener);
+- fit the PK child alone on its own data;
+- build and fit every mode with `Rtr`;
+- estimate each fit's parameter uncertainty.
+
+Two PK/PD systems are fitted in every mode: an effect-compartment Emax and an indirect response
+with inhibited production. A third, autoinduction (PK clearance driven by an enzyme the
+concentration induces), is fitted simultaneously only, because a sequential stage on a child that
+reads feedback is refused. Bias and RMSE are relative to the truth. Coverage is the share of 95%
+intervals (estimate ± 1.96 standard errors) that contain the truth, with a Wilson 95% band. A
+failed fit is a row with its error, never dropped.
+
+<!-- generated:sequential-provenance:begin -->
+Computed at `ce1b947d88` by `just model-composition-sequential-full`: 100 replicates of 40 subjects per system, a 200 mg oral dose, PK sampled at 0.5, 1, 2, 4, 8, 12, 24 h and PD at 1, 3, 6, 10, 16, 24, 36 h, in 49 minutes.
+<!-- generated:sequential-provenance:end -->
+
+![Relative error of each PD parameter under each mode: mean and 5th-95th percentile](assets/sequential_estimates.png)
+
+<!-- generated:sequential-estimates:begin -->
+| system | mode | parameter | bias | RMSE | 95% interval coverage (Wilson 95%) |
+|---|---|---|---:|---:|---:|
+| autoinduction (feedback) | simultaneous | `enz.EC50_E` | +1.7% | 19.9% | 93% (86-97) |
+| autoinduction (feedback) | simultaneous | `enz.EMAX_E` | +0.5% | 11.9% | 93% (86-97) |
+| autoinduction (feedback) | simultaneous | `enz.KENZ` | +0.7% | 6.2% | 95% (89-98) |
+| autoinduction (feedback) | simultaneous | `omega[enz.ETA_EC50_E]` | +2.6% | 35.4% | 89% (81-94) |
+| autoinduction (feedback) | simultaneous | `pk.CL` | +0.2% | 5.2% | 93% (86-97) |
+| autoinduction (feedback) | simultaneous | `pk.V` | +0.6% | 4.6% | 91% (84-95) |
+| effect-compartment Emax | simultaneous | `omega[pd.ETA_EC50]` | +0.6% | 26.9% | 89% (81-94) |
+| effect-compartment Emax | simultaneous | `pd.E0` | -0.5% | 6.3% | 98% (93-99) |
+| effect-compartment Emax | simultaneous | `pd.EC50` | +0.3% | 6.5% | 96% (90-98) |
+| effect-compartment Emax | simultaneous | `pd.EMAX` | +0.1% | 1.1% | 98% (93-99) |
+| effect-compartment Emax | simultaneous | `pd.KE0` | +0.2% | 2.2% | 98% (93-99) |
+| effect-compartment Emax | simultaneous | `pd.SIGMA_EFFECT` | -1.2% | 4.9% | 92% (85-96) |
+| effect-compartment Emax | PPP&D | `omega[pd.ETA_EC50]` | +0.6% | 26.9% | 89% (81-94) |
+| effect-compartment Emax | PPP&D | `pd.E0` | -0.5% | 6.3% | 98% (93-99) |
+| effect-compartment Emax | PPP&D | `pd.EC50` | +0.3% | 6.5% | 96% (90-98) |
+| effect-compartment Emax | PPP&D | `pd.EMAX` | +0.1% | 1.1% | 95% (89-98) |
+| effect-compartment Emax | PPP&D | `pd.KE0` | +0.2% | 2.2% | 96% (90-98) |
+| effect-compartment Emax | PPP&D | `pd.SIGMA_EFFECT` | -1.2% | 4.9% | 92% (85-96) |
+| effect-compartment Emax | PPP | `omega[pd.ETA_EC50]` | +2.9% | 37.7% | 91% (84-95) |
+| effect-compartment Emax | PPP | `pd.E0` | -0.3% | 7.0% | 98% (93-99) |
+| effect-compartment Emax | PPP | `pd.EC50` | +0.1% | 6.5% | 98% (93-99) |
+| effect-compartment Emax | PPP | `pd.EMAX` | +0.0% | 1.4% | 98% (93-99) |
+| effect-compartment Emax | PPP | `pd.KE0` | -0.0% | 3.7% | 100% (96-100) |
+| effect-compartment Emax | PPP | `pd.SIGMA_EFFECT` | -1.1% | 5.3% | 92% (85-96) |
+| effect-compartment Emax | IPP | `omega[pd.ETA_EC50]` | +2.8% | 27.1% | 91% (84-95) |
+| effect-compartment Emax | IPP | `pd.E0` | +0.1% | 6.2% | 97% (92-99) |
+| effect-compartment Emax | IPP | `pd.EC50` | -0.4% | 6.5% | 94% (88-97) |
+| effect-compartment Emax | IPP | `pd.EMAX` | -0.1% | 1.2% | 97% (92-99) |
+| effect-compartment Emax | IPP | `pd.KE0` | -0.3% | 2.2% | 92% (85-96) |
+| effect-compartment Emax | IPP | `pd.SIGMA_EFFECT` | +1.0% | 4.8% | 95% (89-98) |
+| effect-compartment Emax | IPPSE | `omega[pd.ETA_EC50]` | +1.1% | 27.0% | 89% (81-94) |
+| effect-compartment Emax | IPPSE | `pd.E0` | -0.1% | 6.3% | 97% (92-99) |
+| effect-compartment Emax | IPPSE | `pd.EC50` | -0.4% | 6.5% | 94% (88-97) |
+| effect-compartment Emax | IPPSE | `pd.EMAX` | -0.1% | 1.1% | 97% (92-99) |
+| effect-compartment Emax | IPPSE | `pd.KE0` | -0.4% | 2.2% | 93% (86-97) |
+| effect-compartment Emax | IPPSE | `pd.SIGMA_EFFECT` | -1.1% | 4.9% | 92% (85-96) |
+| effect-compartment Emax | replay | `omega[pd.ETA_EC50]` | +3.5% | 27.3% | 93% (86-97) |
+| effect-compartment Emax | replay | `pd.E0` | +0.1% | 6.2% | 97% (92-99) |
+| effect-compartment Emax | replay | `pd.EC50` | -1.1% | 6.5% | 94% (88-97) |
+| effect-compartment Emax | replay | `pd.EMAX` | -0.3% | 1.2% | 95% (89-98) |
+| effect-compartment Emax | replay | `pd.KE0` | +0.3% | 2.2% | 95% (89-98) |
+| effect-compartment Emax | replay | `pd.SIGMA_EFFECT` | +1.0% | 4.8% | 95% (89-98) |
+| indirect response | simultaneous | `omega[pd.ETA_IC50]` | -0.5% | 27.6% | 90% (83-94) |
+| indirect response | simultaneous | `pd.IC50` | +1.2% | 9.3% | 96% (90-98) |
+| indirect response | simultaneous | `pd.IMAX` | +0.2% | 2.1% | 97% (92-99) |
+| indirect response | simultaneous | `pd.KIN` | -0.1% | 4.0% | 92% (85-96) |
+| indirect response | simultaneous | `pd.KOUT` | -0.1% | 3.5% | 93% (86-97) |
+| indirect response | simultaneous | `pd.SIGMA_RESP` | -1.0% | 5.2% | 89% (81-94) |
+| indirect response | PPP&D | `omega[pd.ETA_IC50]` | -0.4% | 27.6% | 90% (83-94) |
+| indirect response | PPP&D | `pd.IC50` | +1.1% | 9.3% | 96% (90-98) |
+| indirect response | PPP&D | `pd.IMAX` | +0.2% | 2.1% | 97% (92-99) |
+| indirect response | PPP&D | `pd.KIN` | -0.1% | 4.0% | 92% (85-96) |
+| indirect response | PPP&D | `pd.KOUT` | -0.1% | 3.5% | 93% (86-97) |
+| indirect response | PPP&D | `pd.SIGMA_RESP` | -1.0% | 5.1% | 89% (81-94) |
+| indirect response | PPP | `omega[pd.ETA_IC50]` | +0.8% | 43.6% | 94% (88-97) |
+| indirect response | PPP | `pd.IC50` | +1.6% | 11.0% | 99% (95-100) |
+| indirect response | PPP | `pd.IMAX` | +0.3% | 2.4% | 98% (93-99) |
+| indirect response | PPP | `pd.KIN` | +0.1% | 4.3% | 95% (89-98) |
+| indirect response | PPP | `pd.KOUT` | +0.1% | 3.8% | 96% (90-98) |
+| indirect response | PPP | `pd.SIGMA_RESP` | -1.2% | 5.4% | 90% (83-94) |
+| indirect response | IPP | `omega[pd.ETA_IC50]` | +3.8% | 28.4% | 94% (88-97) |
+| indirect response | IPP | `pd.IC50` | -0.8% | 9.2% | 94% (88-97) |
+| indirect response | IPP | `pd.IMAX` | -0.2% | 2.1% | 93% (86-97) |
+| indirect response | IPP | `pd.KIN` | -0.1% | 4.0% | 92% (85-96) |
+| indirect response | IPP | `pd.KOUT` | -0.0% | 3.5% | 94% (88-97) |
+| indirect response | IPP | `pd.SIGMA_RESP` | +0.3% | 5.0% | 93% (86-97) |
+| indirect response | IPPSE | `omega[pd.ETA_IC50]` | +0.9% | 27.9% | 91% (84-95) |
+| indirect response | IPPSE | `pd.IC50` | -0.3% | 9.1% | 96% (90-98) |
+| indirect response | IPPSE | `pd.IMAX` | -0.0% | 2.1% | 95% (89-98) |
+| indirect response | IPPSE | `pd.KIN` | -0.3% | 4.0% | 92% (85-96) |
+| indirect response | IPPSE | `pd.KOUT` | -0.2% | 3.5% | 93% (86-97) |
+| indirect response | IPPSE | `pd.SIGMA_RESP` | -0.9% | 5.1% | 90% (83-94) |
+| indirect response | replay | `omega[pd.ETA_IC50]` | +4.0% | 28.5% | 94% (88-97) |
+| indirect response | replay | `pd.IC50` | -0.9% | 9.2% | 93% (86-97) |
+| indirect response | replay | `pd.IMAX` | -0.2% | 2.1% | 92% (85-96) |
+| indirect response | replay | `pd.KIN` | +0.3% | 4.0% | 91% (84-95) |
+| indirect response | replay | `pd.KOUT` | +0.3% | 3.6% | 91% (84-95) |
+| indirect response | replay | `pd.SIGMA_RESP` | +0.3% | 5.0% | 93% (86-97) |
+<!-- generated:sequential-estimates:end -->
+
+![Coverage of the 95% intervals of each parameter under each mode](assets/sequential_coverage.png)
+
+![Cost of each mode, the PK fit included for the sequential ones](assets/sequential_cost.png)
+
+<!-- generated:sequential-cost:begin -->
+| system | mode | replicates | failed | converged / fitted | median seconds (sequential modes include the PK fit) |
+|---|---|---:|---:|---:|---:|
+| autoinduction (feedback) | simultaneous | 100 | 0 | 100 / 100 | 1.99 |
+| effect-compartment Emax | simultaneous | 100 | 0 | 100 / 100 | 1.45 |
+| effect-compartment Emax | PPP&D | 100 | 0 | 100 / 100 | 1.16 |
+| effect-compartment Emax | PPP | 100 | 0 | 100 / 100 | 1.11 |
+| effect-compartment Emax | IPP | 100 | 0 | 100 / 100 | 0.47 |
+| effect-compartment Emax | IPPSE | 100 | 0 | 100 / 100 | 1.38 |
+| effect-compartment Emax | replay | 100 | 0 | 100 / 100 | 3.65 |
+| indirect response | simultaneous | 100 | 0 | 100 / 100 | 2.50 |
+| indirect response | PPP&D | 100 | 0 | 100 / 100 | 2.00 |
+| indirect response | PPP | 100 | 0 | 100 / 100 | 1.94 |
+| indirect response | IPP | 100 | 0 | 100 / 100 | 1.11 |
+| indirect response | IPPSE | 100 | 0 | 100 / 100 | 2.29 |
+| indirect response | replay | 100 | 0 | 100 / 100 | 5.22 |
+<!-- generated:sequential-cost:end -->
+
+**Convergence before and after the fixes this study turned up.** The first run (`623aeeb3`, kept
+as `reports/sequential_recovery_623aeeb3.json`) reached the same estimates, but 11% of the PPP&D
+fits and 41-48% of the replay fits ended at the iteration cap without converging. There were two
+causes, each fixed in the code this run used:
+
+- **PPP&D: the trust region against a warm-started base.** The gradient and Hessian were exact
+  (checked against finite differences) and the exact Newton step delivered its predicted `1e-8`.
+  But the base had been evaluated from warm-started conditional modes, which put it `3e-7` below a
+  fresh evaluation of the same point, so every trial was refused. The shared trust-region loop now
+  evaluates a refused base afresh inside the plateau gradient bound and stops at the objective's
+  resolution where nothing smaller can be told apart (`docs/architecture.md`, "Trust region at the
+  objective's resolution").
+- **Replay: integrating across the series' kinks.** A linearly interpolated series changes slope at
+  every point. A solve that stepped across those points left an error that moved with the
+  parameters, by about `5e-5` in the objective at `rtol = 1e-8`. At `rtol = 1e-10` the stalled fits
+  converged in four iterations. Every `generic_ode` solve now stops at a `Smooth` series' points, as
+  it does at a dose.
+
+<!-- generated:sequential-first-run:begin -->
+| system | mode | converged, first run (`623aeeb3`) | converged, this run |
+|---|---|---:|---:|
+| autoinduction (feedback) | simultaneous | 99 / 100 | 100 / 100 |
+| effect-compartment Emax | simultaneous | 100 / 100 | 100 / 100 |
+| effect-compartment Emax | PPP&D | 89 / 100 | 100 / 100 |
+| effect-compartment Emax | PPP | 99 / 100 | 100 / 100 |
+| effect-compartment Emax | IPP | 98 / 100 | 100 / 100 |
+| effect-compartment Emax | IPPSE | 100 / 100 | 100 / 100 |
+| effect-compartment Emax | replay | 52 / 100 | 100 / 100 |
+| indirect response | simultaneous | 100 / 100 | 100 / 100 |
+| indirect response | PPP&D | 89 / 100 | 100 / 100 |
+| indirect response | PPP | 98 / 100 | 100 / 100 |
+| indirect response | IPP | 100 / 100 | 100 / 100 |
+| indirect response | IPPSE | 99 / 100 | 100 / 100 |
+| indirect response | replay | 59 / 100 | 100 / 100 |
+<!-- generated:sequential-first-run:end -->
+
+**What the modes did.**
+- **Every mode estimates the PD parameters without material bias.** The largest mean error is 4%,
+  on a random-effect variance whose RMSE is near 30% in every mode.
+- **PPP&D is the simultaneous fit to the precision shown.** Its bias and RMSE match the simultaneous
+  fit's in every row, because the PK data inform the held PK parameters as they did in the PK fit.
+- **PPP drops the PK data, and it costs precision, not bias.** The PK random effects are then
+  informed only by the response. That is the largest RMSE of each system's variance (38% and 44%,
+  against 27% and 28% simultaneous). Its intervals widen with it, most on the effect-compartment
+  system, where four of six parameters are covered at 98-100%; on the indirect response coverage
+  runs from 90% to 99%.
+- **IPP's intervals cover here.** It fixes each subject's PK at its conditional mode, ignoring the
+  modes' uncertainty, yet it covers at 91-97%, as IPPSE does (89-97%). Seven PK samples per subject leave the
+  modes precise. A sparser PK design is where the two would part, and this study does not run one.
+- **Replay tracks IPP.** It drives the PD with the same per-subject PK trajectories, interpolated
+  linearly, and its estimates and coverage agree with IPP's to within a percentage point or two.
+  Its objective is conditional on the replayed path and is not comparable in value with the other
+  modes'.
+- **Cost.** IPP is the cheapest mode. Its stage carries only the PD random effects, so its
+  sensitivity system is the smallest. Replay is the most expensive. The stops at every quarter-hour
+  point of its series made it more so: on the effect-compartment system its median rose from 2.4 s
+  in the first run to 3.7 s here.

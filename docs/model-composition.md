@@ -1,9 +1,5 @@
 # Model composition (issue #34)
 
-> **Status: in progress.** This page is written as each stage lands. A section marked
-> *(planned)* describes a decided design that is not executable yet. Until its stage lands,
-> the behaviour it describes is rejected by name, never approximated.
-
 Model composition combines portable model packages:
 - **in sequence**: solve one model and feed what it produces to the next, for example a population PK
   fit whose exposure drives a PD model;
@@ -70,7 +66,31 @@ Three kinds, each with one home, and no callbacks:
   a Cmax or a time above threshold is a `mantra metrics` request (issue #64) on the flattened model,
   like any other.
 
-## How the solver's step size sees an analytical PK child *(planned, stages S3/S6)*
+## How the solver's step size sees an analytical PK child
+
+The solver does not "reach out" to the PK model. An analytical child is first written as the ODE
+system its closed form solves (`mantra lower-model`). The rewrite keeps the kernel's state names
+(`central`, `depot`, `peripheral_k`) and its route table shape for shape, and it is refused by name
+where it cannot be exact. The lowered PK states are then solved together with the PD states in one
+adaptive solve. Its error norm is taken component by component (`rtol * |y_i| + atol`), so the
+accepted step is the one the whole state allows. A fast PK phase, such as absorption right after a
+dose, shortens the step for everything, and a slow PD state alone does not. Section 4 of the
+evidence traces every accepted step: the coupled solve takes a few percent more steps than the PK
+alone, and the step collapses at each dose and grows as the dose is absorbed and eliminated.
+
+A large PK amount does not hide a small PD state. Each component is held to its own relative
+tolerance until it nears `atol`. PK amounts rescaled down to a billionth of a milligram keep the
+concentration within `2.3e-6` and the response at the solver's own `rtol` level under the default
+tolerances. A state whose natural size is orders below `atol` is the one hazard. The remedy is the
+state's units, `--generic-ode-atol`, or a tolerance of that state's own
+(`--generic-ode-state-atol pk.central=1e-20`, runtime policy like every tolerance; a name that is not a state
+of the solve is refused). Section 2 shows that hazard in a time-to-event fixture,
+whose mode drives a prediction to `1e-15`.
+
+What a lowered analytical child costs is the closed form's exactness, replaced by the ODE's error
+at `rtol`; it is measured in section 2 (predictions within `1e-8` of the closed form at the
+evidence's tolerances). The closed form is not kept beside the ODE even for a child no link
+touches: one package has one component.
 
 ## How derivatives and the likelihood see the coupling
 
@@ -130,7 +150,11 @@ like any other model. The modes are the sequential methods of Zhang, Beal and Sh
 constant with respect to the fit's coordinates. Its objective is conditional on that path and is not
 comparable in value with the other modes', only its parameters are. Its record counts the doses and
 the upstream observations it removed: its model has no route for the first and no endpoint for the
-second.
+second. The series is evaluated just before each dose, so an output that jumps at a dose is carried
+across the jump by one grid interval of interpolation. Its slope changes at every point, and the
+solve stops at each one as it does at a dose: stepped across, the integrator's error there moved with
+the parameters and stalled the trust region in about half the replay fits of the evidence's first
+run.
 
 A sequential stage is refused where the upstream child reads a downstream signal (feedback): its
 own fit is not then the model the composition describes.

@@ -9,6 +9,7 @@ Usage: verify_model_composition.py ROOT
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -136,6 +137,67 @@ def step_claims(report, name):
                   "concentration to 1e-5 and the response to 1e-6")
 
 
+def sequential_claims(report, name):
+    """Section 5's prose, from the full report and the first run it compares with."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "evidence", Path(__file__).with_name("model_composition_evidence.py"))
+    evidence = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(evidence)
+    summary = evidence.sequential_summary(report)
+
+    def stats(case, mode, pid):
+        errors = summary[(case, mode)]["errors"][pid]
+        covered = summary[(case, mode)]["covered"][pid]
+        bias = 100 * sum(errors) / len(errors)
+        rmse = 100 * math.sqrt(sum(e * e for e in errors) / len(errors))
+        return bias, rmse, 100 * sum(covered) / len(covered)
+
+    for (case, mode), entry in summary.items():
+        check(entry["failed"] == 0 and entry["converged"] == entry["fitted"],
+              f"{name}: every {mode} fit of {case} converged")
+        for pid in report["truth"][case]:
+            check(abs(stats(case, mode, pid)[0]) <= 4.5, f"{name}: {case} {mode} {pid} within 4% bias")
+    sequential = [c for c in report["truth"] if (c, "ppp") in summary]
+    for case in sequential:
+        variance = next(p for p in report["truth"][case] if p.startswith("omega"))
+        for pid in report["truth"][case]:
+            a, b = stats(case, "simultaneous", pid), stats(case, "ppp_and_d", pid)
+            check(abs(a[0] - b[0]) <= 0.5 and abs(a[1] - b[1]) <= 0.5,
+                  f"{name}: {case} PPP&D matches the simultaneous fit on {pid}")
+            ipp, replay = stats(case, "ipp", pid), stats(case, "replay", pid)
+            check(abs(ipp[0] - replay[0]) <= 2 and abs(ipp[1] - replay[1]) <= 2,
+                  f"{name}: {case} replay tracks IPP on {pid}")
+            check(91 <= ipp[2] <= 97 and 89 <= stats(case, "ippse", pid)[2] <= 97,
+                  f"{name}: {case} IPP covers {pid} at 91-97% and IPPSE at 89-97%")
+        ppp_rmse = stats(case, "ppp", variance)[1]
+        check(all(ppp_rmse > stats(case, m, variance)[1] + 5 for m in evidence.MODE_ORDER if m != "ppp"),
+              f"{name}: {case} PPP has the largest variance RMSE")
+        ppp_coverage = [stats(case, "ppp", p)[2] for p in report["truth"][case]]
+        if case == "effect-compartment Emax":
+            check(sum(c >= 98 for c in ppp_coverage) == 4,
+                  f"{name}: {case} PPP covers four of six parameters at 98-100%")
+        else:
+            check(round(min(ppp_coverage)) == 90 and round(max(ppp_coverage)) == 99,
+                  f"{name}: {case} PPP coverage runs from 90% to 99%")
+        medians = {m: sorted(summary[(case, m)]["seconds"])[50] for m in evidence.MODE_ORDER}
+        check(min(medians, key=medians.get) == "ipp" and max(medians, key=medians.get) == "replay",
+              f"{name}: {case} IPP is cheapest and replay most expensive")
+    first = REPORTS / f"sequential_recovery_{evidence.FIRST_SEQUENTIAL_RUN}.json"
+    if first.exists():
+        before = evidence.sequential_summary(json.loads(first.read_text()))
+        for case in sequential:
+            check(before[(case, "ppp_and_d")]["converged"] <= 90,
+                  f"{name}: the first run left about one PPP&D fit in ten of {case} unconverged")
+            check(before[(case, "replay")]["converged"] <= 60,
+                  f"{name}: the first run left 41-48% of the replay fits of {case} unconverged")
+        emax = "effect-compartment Emax"
+        old = sorted(before[(emax, "replay")]["seconds"])[50]
+        new = sorted(summary[(emax, "replay")]["seconds"])[50]
+        check(round(old, 1) == 2.4 and round(new, 1) == 3.7,
+              f"{name}: replay's Emax median rose from 2.4 s to 3.7 s")
+
+
 def main():
     found = False
     for file, claims in [("omega_structure", omega_claims), ("lowering_oracle", lowering_claims),
@@ -146,6 +208,9 @@ def main():
             if path.exists():
                 found = True
                 claims(json.loads(path.read_text()), path.name)
+    sequential = REPORTS / "sequential_recovery.json"
+    if sequential.exists():
+        sequential_claims(json.loads(sequential.read_text()), sequential.name)
     check(found, "no model-composition report found")
     if FAILURES:
         raise SystemExit("validation/model_composition/README.md claims what its reports do not:\n- "

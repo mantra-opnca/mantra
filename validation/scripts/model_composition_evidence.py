@@ -718,6 +718,32 @@ def sequential_blocks(report):
     return blocks
 
 
+# The run before the trust region evaluated a refused base afresh and before a `generic_ode` solve
+# stopped at a smooth series' points (issue #34); kept under its revision, as a page still reads it.
+FIRST_SEQUENTIAL_RUN = "623aeeb3"
+
+
+def sequential_convergence_comparison(first, current):
+    """Converged fits per system and mode, in the first run and in this one."""
+    def counts(report):
+        out = {}
+        for key, entry in sequential_summary(report).items():
+            out[key] = (entry["converged"], entry["fitted"] + entry["failed"])
+        return out
+    before, after = counts(first), counts(current)
+    rows = []
+    for case in current["truth"]:
+        for mode in MODE_ORDER:
+            if (case, mode) not in after:
+                continue
+            b = before.get((case, mode))
+            a = after[(case, mode)]
+            rows.append([case, MODE_LABELS[mode], f"{b[0]} / {b[1]}" if b else "n/a",
+                         f"{a[0]} / {a[1]}"])
+    return table(["system", "mode", f"converged, first run (`{FIRST_SEQUENTIAL_RUN}`)",
+                  "converged, this run"], ["---", "---", "---:", "---:"], rows)
+
+
 def sequential_figures(report, plt, style):
     summary = sequential_summary(report)
     cases = [c for c in report["truth"] if any((c, m) in summary for m in MODE_ORDER[1:])]
@@ -780,22 +806,35 @@ def sequential_figures(report, plt, style):
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(11, 4.4))
-    positions, labels, data = [], [], []
-    for i, case in enumerate(report["truth"]):
-        for k, mode in enumerate(MODE_ORDER):
+    systems = list(report["truth"])
+    width = 0.13
+    for k, mode in enumerate(MODE_ORDER):
+        positions, data = [], []
+        for i, case in enumerate(systems):
             entry = summary.get((case, mode))
             if entry and entry["seconds"]:
-                positions.append(i * 7 + k)
-                labels.append(f"{MODE_LABELS[mode]}\n{case.split(' ')[0]}")
+                positions.append(i + (k - 2.5) * width)
                 data.append(entry["seconds"])
-    parts = ax.boxplot(data, positions=positions, widths=0.7, patch_artist=True, showfliers=False)
-    for k, patch in enumerate(parts["boxes"]):
-        patch.set_facecolor(style.SERIES[k % 6 % 5])
-        patch.set_alpha(0.7)
-    ax.set_xticks(positions, labels, fontsize=6)
+        if not data:
+            continue
+        colour = style.SERIES[k % len(style.SERIES)]
+        parts = ax.boxplot(data, positions=positions, widths=0.8 * width, patch_artist=True,
+                           showfliers=False, manage_ticks=False)
+        # Six modes, five palette colours: the sixth repeats the first, hatched.
+        hatch = "///" if k >= len(style.SERIES) else None
+        for patch in parts["boxes"]:
+            patch.set_facecolor(colour)
+            patch.set_alpha(0.75)
+            patch.set_hatch(hatch)
+        for median in parts["medians"]:
+            median.set_color(style.TEXT_MUTED)
+        ax.bar([0], [0], color=colour, alpha=0.75, hatch=hatch, label=MODE_LABELS[mode], width=0)
+    ax.set_xticks(range(len(systems)), systems)
     ax.set_yscale("log")
     ax.set_ylabel("seconds per replicate (PK fit included)")
     ax.set_title("Cost of each mode")
+    ax.grid(True, axis="y")
+    ax.legend(fontsize=8, ncol=6, loc="upper left")
     fig.tight_layout()
     fig.savefig(ASSETS / "sequential_cost.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -817,6 +856,10 @@ def main():
     if sequential.exists():
         reports["sequential"] = json.loads(sequential.read_text())
         blocks.update(sequential_blocks(reports["sequential"]))
+    first = REPORTS / f"sequential_recovery_{FIRST_SEQUENTIAL_RUN}.json"
+    if first.exists() and "sequential" in reports:
+        blocks["sequential-first-run"] = sequential_convergence_comparison(
+            json.loads(first.read_text()), reports["sequential"])
     original = README.read_text()
     text = original
     for name, body in blocks.items():
