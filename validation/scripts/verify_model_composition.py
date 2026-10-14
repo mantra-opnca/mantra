@@ -62,9 +62,39 @@ def omega_claims(report, name):
                   f"{name}: unstructured {cell['parameter']} is estimated with an error")
 
 
+def lowering_claims(report, name):
+    rows = report["rows"]
+    check(len(rows) > 100, f"{name}: the oracle covers more than a hundred analytical fixtures")
+    for row in rows:
+        label = f"{name}, {row['fixture']}"
+        if row["status"] == "refused":
+            check(bool(row.get("reason")), f"{label}: a refusal states its reason")
+            continue
+        check(row["status"] in ("lowered", "lowered, not compared"), f"{label}: a known status")
+        if row["status"] != "lowered":
+            check(bool(row.get("reason")), f"{label}: an uncompared row states why")
+            continue
+        gaps = row["max_relative_gap"]
+        check(gaps["prediction"] <= 1e-7, f"{label}: predictions agree to 1e-7")
+        for key in ("conditional_nll", "gradient", "hessian"):
+            if key in gaps:
+                check(gaps[key] <= 1e-7, f"{label}: {key} agrees to 1e-7")
+        objective = row.get("laplace_objective", {})
+        resolved = row.get("smallest_prediction_at_modes", 0.0) > 1e3 * report["tolerances"]["atol"]
+        if "relative_gap" in objective and resolved:
+            check(objective["relative_gap"] <= 1e-8, f"{label}: the Laplace objective agrees to 1e-8")
+    kinds = {r["kind"] for r in rows if r["status"] == "lowered" and "hessian" in r["max_relative_gap"]}
+    for kind in ("one_compartment_linear", "mammillary_linear", "one_compartment_michaelis_menten",
+                 "transit_absorption_linear", "matrix_exponential"):
+        check(kind in kinds, f"{name}: {kind} is compared through the joint Hessian")
+    check(all(r["status"] == "refused" for r in rows
+              if r["kind"] == "one_compartment_zero_order_elimination"),
+          f"{name}: zero-order elimination is refused")
+
+
 def main():
     found = False
-    for file, claims in [("omega_structure", omega_claims)]:
+    for file, claims in [("omega_structure", omega_claims), ("lowering_oracle", lowering_claims)]:
         for suffix in ("", "_smoke"):
             path = REPORTS / f"{file}{suffix}.json"
             if path.exists():

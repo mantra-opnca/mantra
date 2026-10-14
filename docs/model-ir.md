@@ -601,6 +601,14 @@ the compartment its doses land in:
            "extravascular": {"kind": "direct", "compartment": "Depot"}}
 ```
 
+A declared compartment route (`generic_ode` and `matrix_exponential` `iv`, and a `generic_ode`
+`direct` extravascular route) may narrow the shapes it accepts with
+`"shapes": {"instantaneous": bool, "finite": bool}` (issue #34). `instantaneous` is a bolus and
+`finite` a finite-duration dose. It only removes shapes, it may not remove both, and it is omitted
+by every package that does not use it. It is how an analytical kernel written as a `generic_ode`
+(`mantra lower-model`, [`model-composition.md`](model-composition.md)) keeps the route table it
+had, shape for shape.
+
 An `iv` route and a `direct` extravascular route accept a bolus (a jump of the compartment's
 amount) and a finite-duration dose (a constant inflow into the compartment's balance) of their
 own tag, so an intravenous infusion into `Central` and an extravascular infusion into `Depot`

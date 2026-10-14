@@ -14,6 +14,7 @@ pub mod mbma;
 mod positive_zero;
 mod prior_factors;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
+pub mod composition;
 pub mod quadrature;
 pub mod routes;
 mod seeding;
@@ -1886,6 +1887,8 @@ pub enum AbsorptionModel {
 /// Exactly one mode applies — mirroring `MammillaryDosing`'s tagged union (issue #101): a tagged
 /// union makes the illegal "both direct and transit dosing" state inexpressible rather than
 /// runtime-rejected.
+// The route-set variant is the largest; a dosing declaration is built once per compile.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GenericOdeDosing {
@@ -2551,7 +2554,10 @@ pub struct InputPort {
 #[serde(deny_unknown_fields)]
 pub struct OutputPort {
     pub id: SemanticId,
-    pub unit: Unit,
+    /// The output's unit, checked against its expression and against any endpoint or link that
+    /// reads it. Optional as an endpoint's is: an output without one is reported unverified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Unit>,
     pub expression: Expression,
 }
 
@@ -15961,7 +15967,19 @@ declare exactly one"
                                 extravascular_instantaneous: extravascular_landings.0,
                                 extravascular_finite: extravascular_landings.1,
                             },
-                            RouteTable::generic_ode_declared(iv, extravascular),
+                            {
+                                routes::validate_route_shapes(
+                                    iv.as_ref().and_then(|route| route.shapes),
+                                    "intravenous",
+                                )?;
+                                if let Some(GenericOdeExtravascularRoute::Direct {
+                                    shapes, ..
+                                }) = extravascular
+                                {
+                                    routes::validate_route_shapes(*shapes, "extravascular")?;
+                                }
+                                RouteTable::generic_ode_declared(iv, extravascular)
+                            },
                         )
                     }
                 };
@@ -16370,7 +16388,20 @@ compartments were declared. Use generic_ode instead, which solves this structure
                                     .extravascular
                                     .as_ref()
                                     .map(|route| route.compartment.clone()),
-                                RouteTable::matrix_exponential_declared(routes),
+                                {
+                                    routes::validate_route_shapes(
+                                        routes.iv.as_ref().and_then(|route| route.shapes),
+                                        "intravenous",
+                                    )?;
+                                    routes::validate_route_shapes(
+                                        routes
+                                            .extravascular
+                                            .as_ref()
+                                            .and_then(|route| route.shapes),
+                                        "extravascular",
+                                    )?;
+                                    RouteTable::matrix_exponential_declared(routes)
+                                },
                             )
                         }
                         (Some(_), Some(_)) => {
@@ -16885,16 +16916,20 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                     && plan.categorical_covariate_ids().is_empty()
                     && plan.population_mixture.is_none()
                 {
+                    // The `omega` cells the model reads are fixed-map entries too (issue #97), as
+                    // every runtime seeding writes them; without them an RHS that reads one
+                    // failed to compile here as an unresolved fixed parameter (issue #34).
                     let fixed: BTreeMap<_, _> = plan
                         .model
                         .parameters
                         .iter()
-                        .map(|parameter| {
-                            (
-                                parameter.id.clone(),
-                                ForwardValue::constant(parameter.value, 0),
-                            )
-                        })
+                        .map(|parameter| (parameter.id.clone(), parameter.value))
+                        .chain(
+                            plan.omega_leaf_values
+                                .iter()
+                                .map(|(id, v)| (id.clone(), *v)),
+                        )
+                        .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
                         .collect();
                     // Includes the occasion block's kappa ids, (issue #81 Stage 2a) the period
                     // block's own kappa ids, and (issue #81 axis 1 phase 2) every group-level

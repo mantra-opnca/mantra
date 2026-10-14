@@ -90,6 +90,56 @@ pub struct CompartmentRouteDeclaration {
     /// Route-scoped dose-quantity sources (issue #259): applied only to doses of this route.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dose_values: Option<DoseValueSources>,
+    /// The dose shapes the route accepts, where fewer than all (issue #34). Narrowing only: a
+    /// route accepts its documented shapes, and `shapes` can only take some away. It lets a
+    /// `generic_ode` lowered from an analytical kernel accept exactly what the kernel accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shapes: Option<RouteShapes>,
+}
+
+/// The dose shapes a declared compartment route accepts (issue #34). For an intravenous route
+/// `instantaneous` is a bolus and `finite` a finite-duration dose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RouteShapes {
+    pub instantaneous: bool,
+    pub finite: bool,
+}
+
+/// An error where a declared `shapes` accepts no dose at all: the route would be a declaration
+/// that refuses every dose sent to it.
+pub(crate) fn validate_route_shapes(shapes: Option<RouteShapes>, route: &str) -> Result<()> {
+    match shapes {
+        Some(RouteShapes {
+            instantaneous: false,
+            finite: false,
+        }) => Err(MantraError::Validation(format!(
+            "the {route} route's `shapes` accepts no dose; omit the route instead"
+        ))),
+        _ => Ok(()),
+    }
+}
+
+fn narrowed_iv(shapes: Option<RouteShapes>) -> IvRoute {
+    let shapes = shapes.unwrap_or(RouteShapes {
+        instantaneous: true,
+        finite: true,
+    });
+    IvRoute {
+        bolus: shapes.instantaneous,
+        infusion: shapes.finite,
+    }
+}
+
+fn narrowed_extravascular(shapes: Option<RouteShapes>) -> ExtravascularRoute {
+    let shapes = shapes.unwrap_or(RouteShapes {
+        instantaneous: true,
+        finite: true,
+    });
+    ExtravascularRoute {
+        instantaneous: shapes.instantaneous,
+        finite: shapes.finite,
+    }
 }
 
 /// The dose routes a `matrix_exponential` component declares: the alternative to
@@ -116,6 +166,10 @@ pub enum GenericOdeExtravascularRoute {
         /// directly-dosed `generic_ode`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dose_values: Option<DoseValueSources>,
+        /// The dose shapes accepted, where fewer than both (issue #34; narrowing only, as
+        /// `CompartmentRouteDeclaration::shapes`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shapes: Option<RouteShapes>,
     },
     /// Doses enter through the Gamma/Erlang transit input of `GenericOdeDosing::Transit` into
     /// `target_compartment`. A transit input has no continuous-infusion form, so a
@@ -466,15 +520,11 @@ dosing, or a Direct-dosed generic_ode with its own depot compartment",
     ) -> Self {
         Self {
             kernel: GENERIC_ODE,
-            iv: iv.as_ref().map(|_| IvRoute {
-                bolus: true,
-                infusion: true,
-            }),
+            iv: iv.as_ref().map(|route| narrowed_iv(route.shapes)),
             extravascular: extravascular.as_ref().map(|route| match route {
-                GenericOdeExtravascularRoute::Direct { .. } => ExtravascularRoute {
-                    instantaneous: true,
-                    finite: true,
-                },
+                GenericOdeExtravascularRoute::Direct { shapes, .. } => {
+                    narrowed_extravascular(*shapes)
+                }
                 GenericOdeExtravascularRoute::Transit { .. } => ExtravascularRoute {
                     instantaneous: true,
                     finite: false,
@@ -514,14 +564,11 @@ impl RouteTable {
     pub(crate) fn matrix_exponential_declared(routes: &MatrixExponentialRoutes) -> Self {
         Self {
             kernel: MATRIX_EXPONENTIAL,
-            iv: routes.iv.as_ref().map(|_| IvRoute {
-                bolus: true,
-                infusion: true,
-            }),
-            extravascular: routes.extravascular.as_ref().map(|_| ExtravascularRoute {
-                instantaneous: true,
-                finite: true,
-            }),
+            iv: routes.iv.as_ref().map(|route| narrowed_iv(route.shapes)),
+            extravascular: routes
+                .extravascular
+                .as_ref()
+                .map(|route| narrowed_extravascular(route.shapes)),
             origin: RouteOrigin::Declared,
             hint: None,
         }

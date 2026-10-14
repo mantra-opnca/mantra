@@ -482,10 +482,12 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
             );
         }
         for output in &interface.outputs {
-            outputs.insert(
-                &output.id,
-                parse(&output.unit, &format!("output port {}", output.id.0))?,
-            );
+            if let Some(unit) = &output.unit {
+                outputs.insert(
+                    &output.id,
+                    parse(unit, &format!("output port {}", output.id.0))?,
+                );
+            }
         }
     }
     let mut checker = Checker {
@@ -537,7 +539,14 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     if let Some(interface) = &model.interface {
         for output in &interface.outputs {
             checker.subject = format!("output port {}", output.id.0);
-            let declared = checker.outputs[&output.id];
+            let Some(declared) = checker.outputs.get(&output.id).copied() else {
+                checker.infer(&output.expression)?;
+                checker.notes.insert(format!(
+                    "{}: declares no unit, so it is not unit-checked",
+                    checker.subject
+                ));
+                continue;
+            };
             match checker.infer(&output.expression)? {
                 Ty::Known(inferred) if !same_unit(&inferred, &declared) => {
                     return Err(checker.err(format!(

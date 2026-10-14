@@ -231,13 +231,140 @@ def omega_figures(report, plt, style):
     plt.close(fig)
 
 
+# --- Analytical kernels lowered to generic_ode -------------------------------------------------
+
+KIND_ORDER = ["one_compartment_linear", "mammillary_linear", "one_compartment_michaelis_menten",
+              "transit_absorption_linear", "matrix_exponential",
+              "one_compartment_zero_order_elimination"]
+GAP_KEYS = [("prediction", "prediction"), ("conditional_nll", "conditional NLL"),
+            ("gradient", "joint gradient"), ("hessian", "joint Hessian")]
+
+
+def lowering_blocks(report):
+    rows = report["rows"]
+    kinds = [k for k in KIND_ORDER if any(r["kind"] == k for r in rows)]
+    summary = []
+    for kind in kinds:
+        mine = [r for r in rows if r["kind"] == kind]
+        compared = [r for r in mine if r["status"] == "lowered"]
+        def worst(key):
+            values = [r["max_relative_gap"][key] for r in compared if key in r["max_relative_gap"]]
+            return sig(max(values)) if values else "n/a"
+        objective = [r["laplace_objective"]["relative_gap"] for r in compared
+                     if "relative_gap" in r.get("laplace_objective", {})]
+        summary.append([
+            f"`{kind}`", len(mine), len(compared),
+            sum(r["status"] == "lowered, not compared" for r in mine),
+            sum(r["status"] == "refused" for r in mine),
+            *[worst(key) for key, _ in GAP_KEYS],
+            sig(max(objective)) if objective else "n/a",
+        ])
+    summary_table = table(
+        ["kind", "fixtures", "lowered and compared", "lowered, not compared", "refused",
+         *[f"largest {label} gap" for _, label in GAP_KEYS], "largest Laplace objective gap"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
+        summary,
+    )
+    refused = {}
+    for r in rows:
+        if r["status"] == "refused":
+            refused.setdefault((r["kind"], r["reason"]), []).append(r["fixture"])
+    refused_table = table(
+        ["kind", "reason", "fixtures"],
+        ["---", "---", "---"],
+        [[f"`{kind}`", reason, ", ".join(f"`{Path(f).name}`" for f in files)]
+         for (kind, reason), files in sorted(refused.items())],
+    )
+    uncompared = {}
+    for r in rows:
+        reason = r.get("reason") or r.get("derivatives_not_compared")
+        if r["status"] == "lowered, not compared" or "derivatives_not_compared" in r:
+            label = reason.split(":")[0] if reason else "unknown"
+            key = (r["status"], reason[:160] if reason else "")
+            uncompared.setdefault(key, []).append(r["fixture"])
+    uncompared_table = table(
+        ["what was not compared", "why", "fixtures"],
+        ["---", "---", "---:"],
+        [["everything" if status == "lowered, not compared" else "the joint derivatives",
+          reason, len(files)] for (status, reason), files in sorted(uncompared.items())],
+    )
+    compared = [r for r in rows if r["status"] == "lowered"]
+    worst_prediction = max(r["max_relative_gap"]["prediction"] for r in compared)
+    with_derivatives = [r for r in compared if "hessian" in r["max_relative_gap"]]
+    worst_derivative = max(max(r["max_relative_gap"][k] for k in ("conditional_nll", "gradient", "hessian"))
+                           for r in with_derivatives)
+    headline = (
+        f"{len(rows)} analytical fixtures: {len(compared)} lowered and compared against their closed "
+        f"forms ({len(with_derivatives)} of them through the joint Hessian), "
+        f"{sum(r['status'] == 'lowered, not compared' for r in rows)} lowered without a comparison the "
+        f"generated design could make, {sum(r['status'] == 'refused' for r in rows)} refused by name. "
+        f"The largest prediction gap is {sig(worst_prediction)} and the largest conditional NLL, "
+        f"gradient or Hessian gap {sig(worst_derivative)}, at ODE tolerances rtol "
+        f"{sig(report['tolerances']['rtol'])}, atol {sig(report['tolerances']['atol'])}."
+    )
+    atol = report["tolerances"]["atol"]
+    dominated = [r for r in compared if r.get("smallest_prediction_at_modes", 1.0) <= 1e3 * atol]
+    atol_table = table(
+        ["fixture", "smallest prediction at the closed form's modes", "Laplace objective gap",
+         "largest gap at the fixed comparison point"],
+        ["---", "---:", "---:", "---:"],
+        [[f"`{r['fixture']}`", sig(r["smallest_prediction_at_modes"]),
+          sig(r.get("laplace_objective", {}).get("relative_gap")),
+          sig(max(r["max_relative_gap"].values()))] for r in dominated],
+    )
+    return {
+        "lowering-atol": atol_table,
+        "lowering-headline": headline,
+        "lowering-summary": summary_table,
+        "lowering-refused": refused_table,
+        "lowering-not-compared": uncompared_table,
+    }
+
+
+def lowering_figures(report, plt, style):
+    rows = [r for r in report["rows"] if r["status"] == "lowered"]
+    kinds = [k for k in KIND_ORDER if any(r["kind"] == k for r in rows)]
+    keys = GAP_KEYS + [("laplace", "Laplace objective")]
+    markers = ["o", "s", "^", "D", "v"]
+    fig, axes = plt.subplots(1, len(keys), figsize=(16, 4.8), sharey=True)
+    floor = 1e-16
+    for ax, (key, label) in zip(axes, keys):
+        for k, kind in enumerate(kinds):
+            values = []
+            for r in rows:
+                if r["kind"] != kind:
+                    continue
+                if key == "laplace":
+                    value = r.get("laplace_objective", {}).get("relative_gap")
+                else:
+                    value = r["max_relative_gap"].get(key)
+                if value is not None:
+                    values.append(max(value, floor))
+            xs = [k + 0.25 * math.sin(7.3 * i) for i in range(len(values))]
+            ax.scatter(xs, values, s=18, color=style.SERIES[k % len(style.SERIES)],
+                       marker=markers[k % len(markers)], alpha=0.8,
+                       label=kind.replace("_", " ") if key == "prediction" else None)
+        ax.axhline(report["tolerances"]["rtol"], color=style.TEXT_MUTED, linestyle="--", linewidth=1)
+        ax.set_yscale("log")
+        ax.set_xticks(range(len(kinds)), [str(k + 1) for k in range(len(kinds))])
+        ax.set_title(label, fontsize=10)
+        ax.grid(True, axis="y")
+    axes[0].set_ylabel("largest relative gap, generic_ode against closed form")
+    fig.legend(loc="lower center", ncol=len(kinds), fontsize=8, bbox_to_anchor=(0.5, -0.06))
+    fig.suptitle("Analytical kernels written as generic_ode: agreement with the closed form "
+                 "(dashed: ODE rtol; exact agreement drawn at 1e-16)", y=1.0)
+    fig.savefig(ASSETS / "lowering_oracle.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 # --- Driver ---------------------------------------------------------------------------------
 
 
 def main():
-    reports = {"omega": load("omega_structure.json")}
+    reports = {"omega": load("omega_structure.json"), "lowering": load("lowering_oracle.json")}
     blocks = {}
     blocks.update(omega_blocks(reports["omega"]))
+    blocks.update(lowering_blocks(reports["lowering"]))
     original = README.read_text()
     text = original
     for name, body in blocks.items():
@@ -255,6 +382,7 @@ def main():
     style.use()
     ASSETS.mkdir(parents=True, exist_ok=True)
     omega_figures(reports["omega"], plt, style)
+    lowering_figures(reports["lowering"], plt, style)
 
 
 if __name__ == "__main__":

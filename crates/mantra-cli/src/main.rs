@@ -352,6 +352,17 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Write a package's analytical structural component as the `generic_ode` it solves (issue
+    /// #34): the kernel's own state names, the same route table shape for shape, and a
+    /// `central_concentration` endpoint observing an output port. A component the rewrite cannot
+    /// reproduce exactly is refused by name. `--record` writes what the rewrite did.
+    LowerModel {
+        model: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        record: Option<PathBuf>,
+    },
     /// Parse a UCUM unit (and optionally compare it with a second one) under the same engine the
     /// compiler uses (issue #71): its dimension and scale in SI base units, and whether the two
     /// are commensurable and by what factor (`x [from] = factor * x [to]`). An unparseable unit is
@@ -1958,6 +1969,22 @@ fn run(cli: Cli) -> Result<()> {
             let package = loaded.package;
             let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms});
             write_json(&report, output.as_deref())?;
+        }
+        Command::LowerModel {
+            model: source,
+            output,
+            record,
+        } => {
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            let lowered =
+                model::composition::lower::lower_package(&package).map_err(anyhow::Error::msg)?;
+            if let Some(path) = record {
+                write_json(&lowered.record, Some(&path))?;
+            }
+            write_json(&lowered.package, output.as_deref())?;
         }
         Command::Units { from, to } => {
             let describe = |symbol: &str| match types::Unit::new(symbol).and_then(|u| u.signature())

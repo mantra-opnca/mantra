@@ -663,6 +663,7 @@ validation:
     # Issue #34: model composition. The block-diagonal Omega smoke slice (a few seconds), its
     # claims, and the README rendered from the committed on-demand reports.
     ./target/release/examples/model_composition_omega_structure --mode smoke
+    ./target/release/examples/model_composition_lowering_oracle
     python3 validation/scripts/verify_model_composition.py .
     python3 validation/scripts/model_composition_evidence.py . --check
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py

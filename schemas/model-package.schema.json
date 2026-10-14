@@ -368,6 +368,17 @@
             }
           ],
           "description": "Route-scoped dose-quantity sources (issue #259): applied only to doses of this route."
+        },
+        "shapes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RouteShapes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The dose shapes the route accepts, where fewer than all (issue #34). Narrowing only: a\nroute accepts its documented shapes, and `shapes` can only take some away. It lets a\n`generic_ode` lowered from an analytical kernel accept exactly what the kernel accepted."
         }
       },
       "required": [
@@ -2442,6 +2453,17 @@
             "kind": {
               "const": "direct",
               "type": "string"
+            },
+            "shapes": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RouteShapes"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The dose shapes accepted, where fewer than both (issue #34; narrowing only, as\n`CompartmentRouteDeclaration::shapes`)."
             }
           },
           "required": [
@@ -4245,12 +4267,19 @@
           "type": "string"
         },
         "unit": {
-          "$ref": "#/$defs/Unit"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The output's unit, checked against its expression and against any endpoint or link that\nreads it. Optional as an endpoint's is: an output without one is reported unverified."
         }
       },
       "required": [
         "id",
-        "unit",
         "expression"
       ],
       "type": "object"
@@ -4992,6 +5021,23 @@
         "id",
         "scale",
         "effect"
+      ],
+      "type": "object"
+    },
+    "RouteShapes": {
+      "additionalProperties": false,
+      "description": "The dose shapes a declared compartment route accepts (issue #34). For an intravenous route\n`instantaneous` is a bolus and `finite` a finite-duration dose.",
+      "properties": {
+        "finite": {
+          "type": "boolean"
+        },
+        "instantaneous": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "instantaneous",
+        "finite"
       ],
       "type": "object"
     },

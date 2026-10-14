@@ -13,6 +13,7 @@ written stage by stage, and a section exists only once its evidence does.
 | Section | Claim | Report | Tier |
 | --- | --- | --- | --- |
 | 1 | A block-diagonal Omega keeps two disconnected subsystems' random effects independent: one fit is the two separate fits | `reports/omega_structure.json` | on demand (`just model-composition-omega-structure-full`); smoke every commit |
+| 2 | Every analytical kernel the fixtures declare, written as the `generic_ode` it solves, reproduces its closed form through the joint Hessian, or is refused by name | `reports/lowering_oracle.json` | every commit (`just validation`) |
 
 ## 1. Block-diagonal Omega: one fit of two independent subsystems is two fits
 
@@ -113,3 +114,111 @@ script.
 
 **Scope.** `structure` is accepted on the subject-level block. The occasion-, group-,
 group-occasion- and group-chain-aware fitters and information operators refuse it by name.
+
+## 2. An analytical kernel written as the `generic_ode` it solves
+
+A composition flattens its children into one `generic_ode`, so a child built on a closed-form kernel
+is first rewritten as the ODE system that kernel solves (`mantra lower-model`,
+`mantra_model::composition::lower`). The rewrite keeps three things a reader of the package can see:
+- **The kernel's state names** (`central`, `depot`, `peripheral_k`, `depot_k`), so an
+  `initial_state`, a reset or an output port still names the same state.
+- **The route table, shape for shape.** A route declaration can now narrow the shapes it accepts
+  (`shapes`), so a bolus-only kernel's rewrite still refuses an infusion. The rewrite is refused
+  if any shape's acceptance changes.
+- **The concentration endpoint.** A `central_concentration` endpoint becomes an endpoint observing
+  the output port `central_concentration = central / V`.
+
+What the rewrite cannot reproduce exactly is refused by name: zero-order elimination clamped at
+zero, absorption submodels, a dose split across depots, transit dose values, a model-level lag or
+infusion source, and a smooth-imputed covariate (the closed forms resample it at events, while a
+`generic_ode` evaluates it continuously).
+
+**The oracle is the closed form itself**, computed by an algorithm that shares nothing with the
+ODE solve. `crates/mantra-fit/examples/model_composition_lowering_oracle.rs` lowers every
+`v1alpha5` fixture in the repository whose component is analytical; none is skipped. Each lowered
+package is evaluated on a design generated from its route table: one subject per dose shape the
+kernel accepts, dosed at 0 and 12 h, plus a subject whose first dose carries an event lag and
+bioavailability. Every endpoint is observed at ten times. The observations are the closed form's
+own predictions, perturbed, so each likelihood is evaluated where it is informative. At a fixed
+nonzero `eta` it compares per subject the predictions, the conditional negative log-likelihood and
+its joint gradient and Hessian over `[fixed_log; eta]`, and the population `LaplaceContinuous`
+objective.
+
+<!-- generated:lowering-headline:begin -->
+168 analytical fixtures: 114 lowered and compared against their closed forms (102 of them through the joint Hessian), 34 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 7.16e-09 and the largest conditional NLL, gradient or Hessian gap 4.27e-09, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+<!-- generated:lowering-headline:end -->
+
+<!-- generated:lowering-summary:begin -->
+| kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `one_compartment_linear` | 134 | 92 | 29 | 13 | 6.22e-09 | 3.23e-11 | 4.62e-10 | 3.05e-10 | 0.00125 |
+| `mammillary_linear` | 17 | 10 | 2 | 5 | 2.02e-09 | 7.87e-11 | 2.72e-10 | 1.10e-09 | 1.81e-10 |
+| `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.16e-12 | 4.52e-12 | 5.81e-12 | 1.07e-12 |
+| `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.98e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
+| `matrix_exponential` | 8 | 7 | 1 | 0 | 7.16e-09 | 1.18e-10 | 4.27e-09 | 1.82e-09 | 1.04e-10 |
+| `one_compartment_zero_order_elimination` | 2 | 0 | 0 | 2 | n/a | n/a | n/a | n/a | n/a |
+<!-- generated:lowering-summary:end -->
+
+![Largest relative gap of each lowered fixture against its closed form, by kind and quantity](assets/lowering_oracle.png)
+
+**Refused, by name:**
+
+<!-- generated:lowering-refused:begin -->
+| kind | reason | fixtures |
+|---|---|---|
+| `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a closed-form absorption submodel has no ODE form here (issue #34) | `mammillary_k0ka.model.json`, `mammillary_k0ka_event_lag.model.json`, `mammillary_k0ka_linked.model.json`, `mammillary_multi_route_absorption.model.json` |
+| `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a dose split across several depots has no route form (issue #34) | `mammillary_multi_depot_absorption.model.json` |
+| `one_compartment_linear` | unsupported feature: a one_compartment_linear component cannot be written as a generic_ode exactly: covariate WT is smooth-imputed, which the closed form resamples at events and a generic_ode evaluates continuously (issue #34) | `initial_covariate_smooth.model.json`, `oracle_smooth_log_one_compartment_linear.model.json`, `oracle_smooth_one_compartment_linear.model.json`, `truth_smooth.model.json` |
+| `one_compartment_linear` | validation error: the one_compartment_linear component written as a generic_ode: unsupported feature: routes.iv.dose_values.lag is not supported for a directly-dosed generic_ode: its dose jumps are instantaneous boluses (a model-sourced amount or bioavailability is supported; lag, rate and duration would change event timing or the infusion terms inside the right-hand side) | `iv_state_dependent_dose.model.json` |
+| `one_compartment_linear` | validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives | `initial_form_step_backward.model.json`, `initial_form_step_forward.model.json`, `initial_sex_categorical_ocl.model.json`, `truth_form.model.json`, `truth_sex.model.json` |
+| `one_compartment_linear` | validation error: the one_compartment_linear component written as a generic_ode: validation error: linear_algebra is not supported in generic_ode derivatives or in the individual parameters they reference | `five_by_five_marginal_initial.model.json`, `five_by_five_solve_initial.model.json`, `solve_initial.model.json` |
+| `one_compartment_zero_order_elimination` | unsupported feature: a one_compartment_zero_order_elimination component cannot be written as a generic_ode exactly: its elimination stops at zero amount, a clamp no smooth right-hand side carries (issue #34) | `one_compartment_zero_order_elimination_multi_dose.model.json`, `zero_order_occasion.model.json` |
+<!-- generated:lowering-refused:end -->
+
+**Lowered, but not compared** where the generated design cannot evaluate the model, or where the
+joint-derivative entry point refuses both models alike. Examples are a model that needs a covariate
+or occasion the generator does not write, a discrete likelihood that needs integer observations, and
+a free `omega` read (issue #97). The lowered package still compiles:
+
+<!-- generated:lowering-not-compared:begin -->
+| what was not compared | why | fixtures |
+|---|---|---:|
+| the joint derivatives | numerical failure: log expression received a non-positive value | 4 |
+| the joint derivatives | numerical failure: matrix is not numerically positive definite | 1 |
+| the joint derivatives | unsupported feature: conditional_nll_joint_gradient_hessian was given a plan that reads a free omega cell (issue #97): promote the cell to a fixed coordinate wi | 4 |
+| the joint derivatives | unsupported feature: subject ExtravascularInstantaneous source row 1 is an ordinary observed record on an endpoint whose likelihood scores aggregate (summary-st | 3 |
+| everything | unsupported feature: iov_lumped models are only implemented for the one_compartment_linear kernel (issue #183 research spike) | 3 |
+| everything | validation error: unresolved fixed parameter or covariate ADA | 2 |
+| everything | validation error: unresolved fixed parameter or covariate WT | 15 |
+| everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::COHORT::0_0 | 1 |
+| everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::SLOW | 2 |
+| everything | validation error: unresolved random effect KAPPA_CL | 7 |
+| everything | validation error: unresolved random effect KAPPA_KA | 1 |
+| everything | validation error: unresolved random effect KAPPA_KTR | 1 |
+| everything | validation error: unresolved random effect KAPPA_SITE | 1 |
+| everything | validation error: unresolved random effect KAPPA_VMAX | 1 |
+<!-- generated:lowering-not-compared:end -->
+
+**A finding for the solver's tolerances.** At a fixed `eta` every compared fixture agrees through
+the Hessian. At the conditional modes, one fixture's Laplace objective does not. A
+`weibull_ph_right_censored` subject's mode pushes clearance up about fifty-fold, so its predicted
+amounts fall below the ODE's absolute tolerance, and the closed form keeps digits there that the
+ODE does not. The time-to-event likelihood reads those vanishing predictions in relative terms, so
+the two mode searches stop at different points. This is the hazard per-state tolerances address
+(stage S6), not a property of the rewrite. The verify script holds the objective to `1e-8` only
+where the smallest prediction at the modes is above a thousand times `atol`, and this table lists
+the rows it exempts:
+
+<!-- generated:lowering-atol:begin -->
+| fixture | smallest prediction at the closed form's modes | Laplace objective gap | largest gap at the fixed comparison point |
+|---|---:|---:|---:|
+| `validation/tte/fixtures/weibull_ph_right_censored.model.json` | 2.23e-15 | 0.00125 | 1.52e-09 |
+<!-- generated:lowering-atol:end -->
+
+**Every commit.** `crates/mantra-model/tests/lowering.rs` holds state names and route tables equal
+for every kind. It fails if a bolus-only kernel's rewrite accepts an infusion, and it holds the
+refusals to their reasons. `crates/mantra-engine/tests/output_readout.rs` holds a `generic_ode`
+observed through `Central / V` to the closed form through the Hessian and the higher-order path.
+A side fix found here: a `generic_ode` whose right-hand side reads an `omega` leaf (issue #97)
+failed to compile, because the compile-time tape check did not seed the leaf. It now compiles and
+evaluates as the closed form does.
