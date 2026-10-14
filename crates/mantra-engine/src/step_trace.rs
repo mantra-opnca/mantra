@@ -138,6 +138,10 @@ pub struct StateWatch {
     /// outside a function's domain, which the closures hand the stepper as NaN.
     pub tape_evaluations: u64,
     pub domain_errors: u64,
+    /// Of `domain_errors`, those at a point with a negative amount: the stepper's trial had left
+    /// the nonnegative orthant. The rest were at an admissible point, where the right-hand side
+    /// itself is undefined (an empty compartment under `pow` or `log`), which no stepper changes.
+    pub domain_errors_at_negative: u64,
     /// The smallest amount each compartment held at any tape evaluation point: stage, Newton
     /// iterate or Jacobian point. Empty until the first evaluation.
     pub min_evaluated: Vec<f64>,
@@ -150,11 +154,15 @@ pub struct StateWatch {
 
 impl StateWatch {
     fn evaluated(&mut self, amounts: impl Iterator<Item = f64>, failed: bool) {
+        let amounts: Vec<f64> = amounts.collect();
         self.tape_evaluations += 1;
         if failed {
             self.domain_errors += 1;
+            if amounts.iter().any(|&amount| amount < 0.0) {
+                self.domain_errors_at_negative += 1;
+            }
         }
-        fold_min(&mut self.min_evaluated, amounts);
+        fold_min(&mut self.min_evaluated, amounts.into_iter());
     }
 }
 

@@ -251,18 +251,58 @@ fn generic_ode_solver_options<Eqn: OdeEquations<T = f64>>(
 }
 
 /// Issue #251: whether `error` is the typed symptom of an explicit stepper hitting stiffness, i.e.
-/// the failures `GenericOdeSolverMethod::Auto` falls back from. Anything else (a non-finite state, a
-/// validation error, a singular stage matrix of an implicit method) is not evidence that an implicit
-/// stepper would do better and propagates unchanged.
+/// the failures `GenericOdeSolverMethod::Auto` falls back from. Issue #14 adds an accepted step
+/// with a non-finite state (`NonFiniteState`): the explicit stepper's error test cannot see the NaN
+/// a stage outside the right-hand side's domain produces, where the implicit stepper's corrector
+/// fails on it and shrinks the step, so the fallback is the remedy. Anything else (a non-finite
+/// state handed to a segment from outside a step, a validation error, a singular stage matrix of
+/// an implicit method) is not evidence that an implicit stepper would do better and propagates
+/// unchanged.
 fn is_explicit_stiffness_failure(error: &MantraError) -> bool {
     matches!(
         error,
         MantraError::OdeSolverFailure {
             kind: mantra_types::OdeSolverFailureKind::StepBudgetExceeded
-                | mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
+                | mantra_types::OdeSolverFailureKind::MinimumStepSizeReached
+                | mantra_types::OdeSolverFailureKind::NonFiniteState,
             ..
         }
     )
+}
+
+/// [`require_finite_step`] for the states diffsol's own first-order loop wrote out, one column per
+/// target (it shows MANTRA no step).
+fn require_finite_dense<M: diffsol::DenseMatrix<T = f64>>(y: &M, time: f64) -> Result<()> {
+    for column in 0..y.ncols() {
+        for row in 0..y.nrows() {
+            if !y.get_index(row, column).is_finite() {
+                return Err(MantraError::OdeSolverFailure {
+                    kind: mantra_types::OdeSolverFailureKind::NonFiniteState,
+                    message: format!(
+                        "generic_ode solve failed: the stepper wrote out a non-finite state after \
+                         t={time} (a stage left the right-hand side's domain and the error test \
+                         did not see it)"
+                    ),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Refuses an accepted step whose state is not finite (issue #14): see
+/// `OdeSolverFailureKind::NonFiniteState`.
+fn require_finite_step<V: diffsol::Vector<T = f64>>(y: &V, time: f64) -> Result<()> {
+    if (0..y.len()).all(|i| y.get_index(i).is_finite()) {
+        return Ok(());
+    }
+    Err(MantraError::OdeSolverFailure {
+        kind: mantra_types::OdeSolverFailureKind::NonFiniteState,
+        message: format!(
+            "generic_ode solve failed: the stepper accepted a non-finite state at t={time} (a \
+             stage left the right-hand side's domain and the error test did not see it)"
+        ),
+    })
 }
 
 /// Resolves `GenericOdeSolverMethod::Auto` for one retry-safe solve (issue #251): runs `solve`
@@ -491,12 +531,14 @@ where
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 watch_accepted(solver.state().y, base_time + solver.state().t);
+                require_finite_step(solver.state().y, base_time + solver.state().t)?;
                 watch_output(solver.state().y, base_time + solver.state().t);
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 watch_accepted(solver.state().y, base_time + solver.state().t);
+                require_finite_step(solver.state().y, base_time + solver.state().t)?;
                 steps.take(solver.state().t, dt)?;
                 after_step(solver);
             }
@@ -564,6 +606,7 @@ where
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 watch_accepted(solver.state().y, base_time + solver.state().t);
+                require_finite_step(solver.state().y, base_time + solver.state().t)?;
                 // `last_dt` (this step's arrival time) is `>=` every remaining target by
                 // construction, so every one of them is now drainable — not just the last, as an
                 // earlier version of this loop assumed. That assumption held under BDF's
@@ -593,6 +636,7 @@ where
             diffsol::OdeSolverStopReason::InternalTimestep => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 watch_accepted(solver.state().y, base_time + solver.state().t);
+                require_finite_step(solver.state().y, base_time + solver.state().t)?;
                 steps.take(solver.state().t, last_dt)?;
                 while next_idx < remaining_targets.len()
                     && remaining_targets[next_idx] - base_time <= solver.state().t
@@ -801,7 +845,9 @@ pub(crate) fn tape_forward<T: DualNumber>(
     scratch: &mut Vec<T>,
 ) -> Result<()> {
     let result = plan.ode_tape_forward(fixed, random, state, scratch);
-    if crate::step_trace::is_watching() {
+    // A point with a non-finite input is a probe, not a trial: diffsol finds a Jacobian's
+    // sparsity by evaluating it on NaN tangents while it builds the solver.
+    if crate::step_trace::is_watching() && state.values().all(DualNumber::is_finite) {
         if let Ok(ode) = generic_ode_kernel(plan) {
             crate::step_trace::record_tape_evaluation(
                 ode.compartments
@@ -1611,6 +1657,7 @@ fn solve_ode_segment(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
+            require_finite_dense(&y_mat, state.time + dt)?;
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -1629,6 +1676,7 @@ fn solve_ode_segment(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
+            require_finite_dense(&y_mat, state.time + dt)?;
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -1647,6 +1695,7 @@ fn solve_ode_segment(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
+            require_finite_dense(&y_mat, state.time + dt)?;
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Rodas4
@@ -2180,6 +2229,7 @@ fn solve_ode_run(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
+            require_finite_dense(&y_mat, base_time)?;
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -2198,6 +2248,7 @@ fn solve_ode_run(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
+            require_finite_dense(&y_mat, base_time)?;
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -2216,6 +2267,7 @@ fn solve_ode_run(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
+            require_finite_dense(&y_mat, base_time)?;
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Rodas4 => {
@@ -3432,7 +3484,9 @@ impl<const W: usize> SensPass for FixedSensPass<W> {
         let ok = plan
             .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
             .is_ok();
-        crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i]), !ok);
+        if (0..x.len()).all(|i| x[i].is_finite()) {
+            crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i]), !ok);
+        }
         if ok {
             read_sens_pass(plan, &scratch, n, d, cache);
         }
@@ -7193,7 +7247,9 @@ impl<const N: usize> FixedWidthRhs<N> {
         let ok = plan
             .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
             .is_ok();
-        crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i * chunk_len]), !ok);
+        if (0..x.len()).all(|i| x[i].is_finite()) {
+            crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i * chunk_len]), !ok);
+        }
         for i in 0..n {
             let base = i * chunk_len;
             let derivative = if ok {
@@ -11419,6 +11475,7 @@ mod tests {
                 mantra_types::OdeSolverFailureKind::NonlinearSolverDiverged => {
                     failures.nonlinear_solver_diverged
                 }
+                mantra_types::OdeSolverFailureKind::NonFiniteState => failures.non_finite_state,
                 mantra_types::OdeSolverFailureKind::Other => failures.other,
             };
             assert_eq!(counted, 1, "{method:?}: {kind:?} {failures:?}");
@@ -11428,6 +11485,89 @@ mod tests {
             telemetry::snapshot().by_order.last().unwrap().order,
             "hessian_vector"
         );
+    }
+
+    /// Issue #14: diffsol's Runge-Kutta error norm is a `max` that drops a NaN, so an explicit step
+    /// whose stage left the right-hand side's domain passed its error test with a NaN state, and a
+    /// value-only `tsit45` solve of Hill elimination (`pow` of the amount, undefined below zero)
+    /// returned NaN predictions with no error. Such a step is now a typed `NonFiniteState`
+    /// failure, and `auto` falls back from it to `bdf`, whose corrector refuses the step.
+    #[test]
+    fn an_explicit_step_into_a_nan_state_is_a_typed_failure_and_auto_falls_back() {
+        let _guard = crate::telemetry::test_guard();
+        let state = |id: &str| serde_json::json!({"op": "state", "id": id});
+        let hill = serde_json::json!({"op": "pow", "base": state("Central"), "exponent": {"op": "fixed", "id": "H"}});
+        let rate = serde_json::json!({"op": "divide",
+            "numerator": {"op": "multiply", "args": [{"op": "individual", "id": "VMAX_i"}, hill]},
+            "denominator": {"op": "add", "args": [
+                {"op": "pow", "base": {"op": "fixed", "id": "KM"}, "exponent": {"op": "fixed", "id": "H"}}, hill]}});
+        let parameter = |id: &str, value: f64, role: &str| {
+            serde_json::json!({
+            "id": id, "value": value, "unit": {"symbol": "1"}, "domain": "positive", "role": role})
+        };
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "hill", "parameters": [parameter("VMAX", 50.0, "structural"),
+                    parameter("KM", 5.0, "structural"), parameter("H", 1.5, "structural"),
+                    parameter("SIGMA", 0.5, "residual")],
+                "random_effects": [{"id": "IIV", "effects": ["ETA_VMAX"], "covariance": [[0.09]]}],
+                "individual_parameters": [{"id": "VMAX_i", "unit": {"symbol": "1"}, "expression":
+                    {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"},
+                        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}}],
+                "components": [{"kind": "generic_ode", "id": "PK",
+                    "compartments": ["Central", "Eliminated"],
+                    "derivatives": [{"op": "negate", "arg": rate}, rate],
+                    "dosing": {"mode": "direct", "dose_compartment": "Central"}}],
+                "endpoints": [{"id": "DV", "component": "PK",
+                    "prediction": {"compartment": {"id": "Central"}},
+                    "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}]},
+            "data_bindings": [], "capability_requirements": ["pk.generic_ode"], "extensions": {}});
+        let plan = mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let subject = bolus_then_observations(100.0, &[0.25, 0.5, 1.0, 2.0, 4.0, 8.0]);
+        let policy = |method| GenericOdeSolverPolicy {
+            value_only: method,
+            tolerances: GenericOdeTolerances {
+                rtol: 1e-4,
+                atol: 1e-6,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let error = crate::simulate_subject(
+            &plan,
+            &subject,
+            &[0.0],
+            policy(GenericOdeSolverMethod::Tsit45),
+        )
+        .expect_err("an accepted NaN state is a failure, never NaN predictions");
+        assert!(
+            matches!(
+                error,
+                MantraError::OdeSolverFailure {
+                    kind: mantra_types::OdeSolverFailureKind::NonFiniteState,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        let auto = crate::simulate_subject(
+            &plan,
+            &subject,
+            &[0.0],
+            policy(GenericOdeSolverMethod::Auto),
+        )
+        .unwrap();
+        let bdf =
+            crate::simulate_subject(&plan, &subject, &[0.0], policy(GenericOdeSolverMethod::Bdf))
+                .unwrap();
+        for (a, b) in auto.iter().zip(&bdf) {
+            assert_eq!(a.prediction.to_bits(), b.prediction.to_bits());
+        }
     }
 
     /// Issue #14: a stepper must come back from a trial that leaves the right-hand side's domain.

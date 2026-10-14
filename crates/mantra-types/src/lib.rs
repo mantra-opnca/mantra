@@ -169,6 +169,11 @@ pub enum OdeSolverFailureKind {
     MinimumStepSizeReached,
     StepBudgetExceeded,
     NonlinearSolverDiverged,
+    /// The stepper accepted a step whose state is not finite (issue #14). diffsol's Runge-Kutta
+    /// error norm is a `max` that drops a NaN, so an explicit step whose stage left the
+    /// right-hand side's domain (evaluated as NaN) passes its error test with a NaN state; an
+    /// implicit corrector rejects the same step.
+    NonFiniteState,
     Other,
 }
 

@@ -789,14 +789,23 @@
     },
     "OdeSolverFailureKind": {
       "description": "Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]\n(issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by\nsubstring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`\nare the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/\n`LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and\n`OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own\ndeterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);\n`NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;\n`Other` is any further diffsol failure that doesn't fit the above but is still known to\noriginate from the ODE solver layer specifically, distinct from every other kind of numerical\nfailure `MantraError::Numerical` still covers.",
-      "enum": [
-        "singular_stage_matrix",
-        "minimum_step_size_reached",
-        "step_budget_exceeded",
-        "nonlinear_solver_diverged",
-        "other"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "singular_stage_matrix",
+            "minimum_step_size_reached",
+            "step_budget_exceeded",
+            "nonlinear_solver_diverged",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "non_finite_state",
+          "description": "The stepper accepted a step whose state is not finite (issue #14). diffsol's Runge-Kutta\nerror norm is a `max` that drops a NaN, so an explicit step whose stage left the\nright-hand side's domain (evaluated as NaN) passes its error test with a NaN state; an\nimplicit corrector rejects the same step.",
+          "type": "string"
+        }
+      ]
     },
     "ParameterChart": {
       "enum": [

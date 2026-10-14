@@ -143,7 +143,9 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             plan.ode_tape_forward_indexed(&self.fixed, &self.random, &state, scratch)
                 .is_ok()
         };
-        crate::step_trace::record_tape_evaluation(y.iter().map(DualNumber::value), !ok);
+        if y.iter().all(DualNumber::is_finite) {
+            crate::step_trace::record_tape_evaluation(y.iter().map(DualNumber::value), !ok);
+        }
         ok
     }
 }

@@ -139,7 +139,7 @@ static JACOBIAN_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COU
 static JACOBIAN_PRODUCTS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static BACK_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static FAILED_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-const FAILURE_KIND_COUNT: usize = 5;
+const FAILURE_KIND_COUNT: usize = 6;
 static FAILURES_BY_KIND: [AtomicU64; FAILURE_KIND_COUNT] = [ZERO_COUNTER; FAILURE_KIND_COUNT];
 
 fn failure_index(kind: OdeSolverFailureKind) -> usize {
@@ -149,6 +149,7 @@ fn failure_index(kind: OdeSolverFailureKind) -> usize {
         OdeSolverFailureKind::StepBudgetExceeded => 2,
         OdeSolverFailureKind::NonlinearSolverDiverged => 3,
         OdeSolverFailureKind::Other => 4,
+        OdeSolverFailureKind::NonFiniteState => 5,
     }
 }
 
@@ -713,6 +714,8 @@ pub struct SolverFailureCounts {
     pub minimum_step_size_reached: u64,
     pub step_budget_exceeded: u64,
     pub nonlinear_solver_diverged: u64,
+    #[serde(default)]
+    pub non_finite_state: u64,
     pub other: u64,
 }
 
@@ -876,6 +879,7 @@ pub fn snapshot() -> TelemetrySnapshot {
                 minimum_step_size_reached: load(OdeSolverFailureKind::MinimumStepSizeReached),
                 step_budget_exceeded: load(OdeSolverFailureKind::StepBudgetExceeded),
                 nonlinear_solver_diverged: load(OdeSolverFailureKind::NonlinearSolverDiverged),
+                non_finite_state: load(OdeSolverFailureKind::NonFiniteState),
                 other: load(OdeSolverFailureKind::Other),
             }
         },
