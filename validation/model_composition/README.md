@@ -14,6 +14,8 @@ written stage by stage, and a section exists only once its evidence does.
 | --- | --- | --- | --- |
 | 1 | A block-diagonal Omega keeps two disconnected subsystems' random effects independent: one fit is the two separate fits | `reports/omega_structure.json` | on demand (`just model-composition-omega-structure-full`); smoke every commit |
 | 2 | Every analytical kernel the fixtures declare, written as the `generic_ode` it solves, reproduces its closed form through the joint Hessian, or is refused by name | `reports/lowering_oracle.json` | every commit (`just validation`) |
+| 3 | A composition flattened by `mantra compose` is exactly the monolith written by hand, through a fit, for disconnected, linked, feedback, chained and processed compositions; every invalid composition is refused by name | `reports/flatten_oracle.json`, `reports/error_matrix.json` | on demand (`just model-composition-flatten-full`); smoke and error matrix every commit |
+| 3 | A composition flattened by `mantra compose` is exactly the monolith written by hand, through a fit, for disconnected, linked, feedback, chained and processed compositions; every invalid composition is refused by name | `reports/flatten_oracle.json`, `reports/error_matrix.json` | on demand (`just model-composition-flatten-full`); smoke and error matrix every commit |
 
 ## 1. Block-diagonal Omega: one fit of two independent subsystems is two fits
 
@@ -222,3 +224,102 @@ observed through `Central / V` to the closed form through the Hessian and the hi
 A side fix found here: a `generic_ode` whose right-hand side reads an `omega` leaf (issue #97)
 failed to compile, because the compile-time tape check did not seed the leaf. It now compiles and
 evaluates as the closed form does.
+
+## 3. A composition flattened into one model, against the same model written by hand
+
+A composition (`mantra.model-composition/v1alpha1`) names its children by semantic hash, gives each
+a namespace (`pk.CL`, `pd.EC50`; equal names never mean one parameter, only a declared
+`shared_parameters` entry does), and connects them with links. A link runs from an output port of
+one child to an input port of another. `mantra compose` flattens the composition into one ordinary
+`generic_ode` package and writes a record of what it did. The flattening:
+
+- lowers each analytical child (section 2);
+- replaces every read of a linked input's covariate with the source output, resolved through any
+  links that output itself reads;
+- writes any individual parameter that thereby reads a state into the right-hand sides that use it;
+- concatenates the children's states, endpoints and parameters;
+- gives the random effects one block-diagonal Omega with a group per child (section 1);
+- keeps the declared dose owner's route.
+
+A cycle of links with no state between its ends is an algebraic loop and is refused. A cycle
+through a state is feedback, allowed and recorded. A processing node turns a child's output into a
+history-dependent state, such as `dAUC/dt = CP`, that a link may read like any output.
+
+**The oracle is a monolith written by hand.** For each composition,
+`validation/scripts/model_composition_generate.py` also writes the same system as one
+`generic_ode` directly, with the flattened ids, never by the flattener. The data are integrated from
+the truth by scipy. `crates/mantra-fit/examples/model_composition_flatten_oracle.rs` compares, on
+those data:
+- the population `LaplaceContinuous` objective;
+- per subject at a fixed nonzero `eta`, the conditional NLL with its joint gradient and Hessian,
+  matched by id;
+- an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
+
+<!-- generated:flatten-headline:begin -->
+Computed at `bb31f7a13b` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 12 of 12 invalid compositions are refused with the reason they are invalid for.
+<!-- generated:flatten-headline:end -->
+
+![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)
+
+<!-- generated:flatten-oracle:begin -->
+| composition | children | links | feedback | states | parameters | random effects in groups | endpoints | objective gap | largest NLL, gradient or Hessian gap | fitted objective gap | largest fitted parameter gap | fit iterations (flattened / monolith) |
+|---|---:|---:|---|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| disconnected pair | 2 | 0 |  | 3 | 6 | 4 in 2 | 2 | 0 | 0 | 0 | 0 | 7 / 7 |
+| PK to effect-compartment Emax | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 6 / 6 |
+| PK to indirect response | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 6 / 6 |
+| feedback: autoinduction | 2 | 2 | yes | 3 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 30 / 30 |
+| chain of three | 3 | 2 |  | 4 | 14 | 4 in 3 | 3 | 0 | 0 | 0 | 0 | 8 / 8 |
+| chain of four | 4 | 3 |  | 5 | 17 | 5 in 4 | 4 | 0 | 0 | 0 | 0 | 11 / 11 |
+| processing: AUC drives a response | 2 | 1 |  | 4 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 9 / 9 |
+<!-- generated:flatten-oracle:end -->
+
+**A gap of exactly zero** is the claim. A flattened composition is not an approximation of the
+monolith; it is the same model, so the engine evaluates the same expressions in the same order. The
+largest gap any comparison could leave would be a reordering of floating-point sums, and none does.
+The feedback composition (autoinduction: clearance proportional to an enzyme that the
+concentration induces) does not converge within the default iteration budget in either form; it
+fails identically, which is the point here. The chains' fits run in the full tier only, since they
+take most of the run.
+
+![Every fitted parameter of every composition against its monolith, and the cost of each fit](assets/flatten_vs_monolith.png)
+
+What each flattening did, from its record (`validation/model_composition/flattened/*.record.json`):
+
+<!-- generated:flatten-records:begin -->
+| composition | children (kind) | links | processing states | dose owner | feedback | inlined individual parameters |
+|---|---|---|---|---|---|---|
+| disconnected pair | `pk` (generic ode), `bio` (generic ode) | none |  | `pk` |  |  |
+| PK to effect-compartment Emax | `pk` (one compartment linear), `pd` (generic ode) | `pk.CP` to `pd.CP_IN` |  | `pk` |  |  |
+| PK to indirect response | `pk` (one compartment linear), `pd` (generic ode) | `pk.CP` to `pd.CP_IN` |  | `pk` |  |  |
+| feedback: autoinduction | `pk` (one compartment linear), `enz` (generic ode) | `pk.CP` to `enz.CP_IN`; `enz.ENZYME` to `pk.ENZ_IN` |  | `pk` | pk, enz | `pk.CL_i` |
+| chain of three | `pk` (one compartment linear), `pd` (generic ode), `irm` (generic ode) | `pk.CP` to `pd.CP_IN`; `pd.CE` to `irm.CP_IN` |  | `pk` |  |  |
+| chain of four | `pk` (one compartment linear), `pd` (generic ode), `irm` (generic ode), `marker` (generic ode) | `pk.CP` to `pd.CP_IN`; `pd.CE` to `irm.CP_IN`; `irm.RESPONSE` to `marker.R_IN` |  | `pk` |  |  |
+| processing: AUC drives a response | `pk` (one compartment linear), `tox` (generic ode) | `processing.AUC` to `tox.AUC_IN` | `processing.AUC` | `pk` |  |  |
+<!-- generated:flatten-records:end -->
+
+**Every way a composition can be wrong is refused by name.** Each row mutates a valid composition
+into an invalid one:
+
+<!-- generated:error-matrix:begin -->
+| invalid composition | refused | message |
+|---|---|---|
+| a link whose units disagree | yes | validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale |
+| a link to a port that does not exist | yes | validation error: a link feeds input pd.CP_TYPO, which child pd does not declare |
+| two dosed children and no dose owner | yes | validation error: a composition of more than one child must name the child that receives the doses (`dosing.child`) |
+| a namespace used twice | yes | validation error: the composition names child namespace `pk` more than once |
+| the reserved processing namespace | yes | validation error: child namespace `processing` is reserved for processing nodes |
+| an algebraic loop with no state between | yes | validation error: the links form an algebraic loop with no state between them: pd.CP -> pd2.PASS -> pd.PASS -> pd2.PASS (a cycle must pass through a state, as feedback through a right-hand side does) |
+| an input fed by two links | yes | validation error: input pd.CP_IN is fed by more than one link |
+| a child that is not the package the composition pins | yes | validation error: child pd is pinned to semantic hash 613c5adba055bcf530b2170f3d75ca83e0d9c72c8c86877e48ea7951c5f2a577 but the package supplied has 5562e7a0aa8838b622336fd25c9c906c176d873632dc42126fc8e50ea2bb8a52 |
+| a child with a population mixture | yes | unsupported feature: child pk declares a population mixture, which a composition does not yet carry (issue #34) |
+| a linked input read in a likelihood | yes | validation error: child pd endpoint pd.EFFECT reads linked input covariate CP in its likelihood, where no state is in scope |
+| a shared parameter that is not a parameter | yes | validation error: the composition shares parameter NOPE of child pk, which declares no such parameter |
+| a link from an undeclared processing node | yes | validation error: a link reads processing node AUC2, which the composition does not declare |
+<!-- generated:error-matrix:end -->
+
+**Every commit.** `validation/scripts/model_composition_compose.py --check` re-flattens every
+composition and fails unless each committed flattened package is what it flattens to now. The
+smoke tier of this section runs every composition through the objective and derivative comparison
+and fits all but the chains. The error matrix runs in both tiers. `crates/mantra-model`'s
+`composition::rename` test holds the namespacing table equal to the grammar's list of expression
+nodes, so an expression node added without a namespacing rule fails there.

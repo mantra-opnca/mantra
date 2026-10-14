@@ -1,0 +1,1153 @@
+{
+  "description": "Compositions flattened by mantra compose against monoliths written by hand",
+  "head": "bb31f7a13b98afdb9aca14c976916b75813f108d",
+  "issue": 34,
+  "mode": "full",
+  "rows": [
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "bio"
+        }
+      ],
+      "composition": "disconnected_pk_biomarker",
+      "disconnected": [
+        "pk",
+        "bio"
+      ],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": {
+        "flattened": {
+          "converged": true,
+          "iterations": 7,
+          "objective": 1065.0515757885823,
+          "seconds": 1.694047083
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": true,
+          "iterations": 7,
+          "objective": 1065.0515757885823,
+          "seconds": 1.6076735
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 1.133827369213607,
+            "id": "KA",
+            "monolith": 1.133827369213607
+          },
+          {
+            "flattened": 0.14937105097062747,
+            "id": "KE",
+            "monolith": 0.14937105097062747
+          },
+          {
+            "flattened": 2.0088946380968595,
+            "id": "KIN",
+            "monolith": 2.0088946380968595
+          },
+          {
+            "flattened": 0.25884592781689614,
+            "id": "KOUT",
+            "monolith": 0.25884592781689614
+          },
+          {
+            "flattened": 0.19254934079079372,
+            "id": "SIGMA_BIO_ADD",
+            "monolith": 0.19254934079079372
+          },
+          {
+            "flattened": 0.10314458211476304,
+            "id": "SIGMA_PK_PROP",
+            "monolith": 0.10314458211476304
+          },
+          {
+            "flattened": 0.06236896729192692,
+            "id": "omega[ETA_KA,ETA_KA]",
+            "monolith": 0.06236896729192692
+          },
+          {
+            "flattened": 0.009401406095419758,
+            "id": "omega[ETA_KE,ETA_KA]",
+            "monolith": 0.009401406095419758
+          },
+          {
+            "flattened": 0.02935562632288508,
+            "id": "omega[ETA_KE,ETA_KE]",
+            "monolith": 0.02935562632288508
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[ETA_KIN,ETA_KA]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[ETA_KIN,ETA_KE]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.04179387863902681,
+            "id": "omega[ETA_KIN,ETA_KIN]",
+            "monolith": 0.04179387863902681
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[ETA_KOUT,ETA_KA]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[ETA_KOUT,ETA_KE]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": -0.012675764899883505,
+            "id": "omega[ETA_KOUT,ETA_KIN]",
+            "monolith": -0.012675764899883505
+          },
+          {
+            "flattened": 0.05623509298856292,
+            "id": "omega[ETA_KOUT,ETA_KOUT]",
+            "monolith": 0.05623509298856292
+          }
+        ]
+      },
+      "flatten_seconds": 0.001610833,
+      "links": [],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "disconnected-pk-biomarker",
+      "objective": {
+        "flattened": 1068.5231218836886,
+        "monolith": 1068.5231218836886,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 6,
+      "processing": [],
+      "random_effects": 4,
+      "states": 3,
+      "subjects": 40
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "pd"
+        }
+      ],
+      "composition": "pkpd_effect_emax",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": {
+        "flattened": {
+          "converged": true,
+          "iterations": 6,
+          "objective": 506.6189750453805,
+          "seconds": 1.077024875
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": true,
+          "iterations": 6,
+          "objective": 506.6189750453805,
+          "seconds": 0.997517125
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 0.042318299219924096,
+            "id": "omega[pd.ETA_EC50,pd.ETA_EC50]",
+            "monolith": 0.042318299219924096
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_EC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_EC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.08872071761848216,
+            "id": "omega[pk.ETA_CL,pk.ETA_CL]",
+            "monolith": 0.08872071761848216
+          },
+          {
+            "flattened": 0.029116760873125543,
+            "id": "omega[pk.ETA_V,pk.ETA_CL]",
+            "monolith": 0.029116760873125543
+          },
+          {
+            "flattened": 0.047400531669667505,
+            "id": "omega[pk.ETA_V,pk.ETA_V]",
+            "monolith": 0.047400531669667505
+          },
+          {
+            "flattened": 4.834201341610863,
+            "id": "pd.E0",
+            "monolith": 4.834201341610863
+          },
+          {
+            "flattened": 1.171959711361261,
+            "id": "pd.EC50",
+            "monolith": 1.171959711361261
+          },
+          {
+            "flattened": 40.639508998749484,
+            "id": "pd.EMAX",
+            "monolith": 40.639508998749484
+          },
+          {
+            "flattened": 0.3581395701129374,
+            "id": "pd.KE0",
+            "monolith": 0.3581395701129374
+          },
+          {
+            "flattened": 1.4293968116432958,
+            "id": "pd.SIGMA_EFFECT",
+            "monolith": 1.4293968116432958
+          },
+          {
+            "flattened": 4.0142100727065575,
+            "id": "pk.CL",
+            "monolith": 4.0142100727065575
+          },
+          {
+            "flattened": 1.121574852312283,
+            "id": "pk.KA",
+            "monolith": 1.121574852312283
+          },
+          {
+            "flattened": 0.10183866191602522,
+            "id": "pk.SIGMA_CONC",
+            "monolith": 0.10183866191602522
+          },
+          {
+            "flattened": 30.1323645053321,
+            "id": "pk.V",
+            "monolith": 30.1323645053321
+          }
+        ]
+      },
+      "flatten_seconds": 0.001388792,
+      "links": [
+        {
+          "from": "pk.CP",
+          "to": "pd.CP_IN",
+          "unit_checked": true
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "pkpd-effect-emax",
+      "objective": {
+        "flattened": 511.34276391928256,
+        "monolith": 511.34276391928256,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 9,
+      "processing": [],
+      "random_effects": 3,
+      "states": 3,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "pd"
+        }
+      ],
+      "composition": "pkpd_irm",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": {
+        "flattened": {
+          "converged": true,
+          "iterations": 6,
+          "objective": 404.33629978681853,
+          "seconds": 1.834614417
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": true,
+          "iterations": 6,
+          "objective": 404.33629978681853,
+          "seconds": 1.637879208
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 0.0634562900443537,
+            "id": "omega[pd.ETA_IC50,pd.ETA_IC50]",
+            "monolith": 0.0634562900443537
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_IC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_IC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.1143231796994778,
+            "id": "omega[pk.ETA_CL,pk.ETA_CL]",
+            "monolith": 0.1143231796994778
+          },
+          {
+            "flattened": 0.030742999469323313,
+            "id": "omega[pk.ETA_V,pk.ETA_CL]",
+            "monolith": 0.030742999469323313
+          },
+          {
+            "flattened": 0.07267728769314775,
+            "id": "omega[pk.ETA_V,pk.ETA_V]",
+            "monolith": 0.07267728769314775
+          },
+          {
+            "flattened": 0.9066563542949263,
+            "id": "pd.IC50",
+            "monolith": 0.9066563542949263
+          },
+          {
+            "flattened": 0.8142990606088769,
+            "id": "pd.IMAX",
+            "monolith": 0.8142990606088769
+          },
+          {
+            "flattened": 11.173405608734836,
+            "id": "pd.KIN",
+            "monolith": 11.173405608734836
+          },
+          {
+            "flattened": 0.3762530150025107,
+            "id": "pd.KOUT",
+            "monolith": 0.3762530150025107
+          },
+          {
+            "flattened": 0.9256837789313958,
+            "id": "pd.SIGMA_RESP",
+            "monolith": 0.9256837789313958
+          },
+          {
+            "flattened": 3.995971319869834,
+            "id": "pk.CL",
+            "monolith": 3.995971319869834
+          },
+          {
+            "flattened": 1.1309448208191655,
+            "id": "pk.KA",
+            "monolith": 1.1309448208191655
+          },
+          {
+            "flattened": 0.09394827635268253,
+            "id": "pk.SIGMA_CONC",
+            "monolith": 0.09394827635268253
+          },
+          {
+            "flattened": 30.844476011151496,
+            "id": "pk.V",
+            "monolith": 30.844476011151496
+          }
+        ]
+      },
+      "flatten_seconds": 0.001651333,
+      "links": [
+        {
+          "from": "pk.CP",
+          "to": "pd.CP_IN",
+          "unit_checked": true
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "pkpd-irm",
+      "objective": {
+        "flattened": 410.7634664890826,
+        "monolith": 410.7634664890826,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 9,
+      "processing": [],
+      "random_effects": 3,
+      "states": 3,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [
+            "pk.CL_i"
+          ],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "enz"
+        }
+      ],
+      "composition": "autoinduction",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [
+        [
+          "pk",
+          "enz"
+        ]
+      ],
+      "fit": {
+        "flattened": {
+          "converged": false,
+          "iterations": 30,
+          "objective": -1292.5818918410255,
+          "seconds": 2.119654541
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": false,
+          "iterations": 30,
+          "objective": -1292.5818918410255,
+          "seconds": 1.9375711660000001
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 1.7274718169697871,
+            "id": "enz.EC50_E",
+            "monolith": 1.7274718169697871
+          },
+          {
+            "flattened": 1.7998395731308894,
+            "id": "enz.EMAX_E",
+            "monolith": 1.7998395731308894
+          },
+          {
+            "flattened": 0.05281948020274048,
+            "id": "enz.KENZ",
+            "monolith": 0.05281948020274048
+          },
+          {
+            "flattened": 0.052273020957621506,
+            "id": "enz.SIGMA_ENZ",
+            "monolith": 0.052273020957621506
+          },
+          {
+            "flattened": 0.06606882692784308,
+            "id": "omega[enz.ETA_EC50_E,enz.ETA_EC50_E]",
+            "monolith": 0.06606882692784308
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[enz.ETA_EC50_E,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[enz.ETA_EC50_E,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.08586621313183034,
+            "id": "omega[pk.ETA_CL,pk.ETA_CL]",
+            "monolith": 0.08586621313183034
+          },
+          {
+            "flattened": 0.018616619737092756,
+            "id": "omega[pk.ETA_V,pk.ETA_CL]",
+            "monolith": 0.018616619737092756
+          },
+          {
+            "flattened": 0.03213162228794735,
+            "id": "omega[pk.ETA_V,pk.ETA_V]",
+            "monolith": 0.03213162228794735
+          },
+          {
+            "flattened": 3.8192709255257435,
+            "id": "pk.CL",
+            "monolith": 3.8192709255257435
+          },
+          {
+            "flattened": 1.0843683023494846,
+            "id": "pk.KA",
+            "monolith": 1.0843683023494846
+          },
+          {
+            "flattened": 0.09758617777984409,
+            "id": "pk.SIGMA_CONC",
+            "monolith": 0.09758617777984409
+          },
+          {
+            "flattened": 28.82662047714753,
+            "id": "pk.V",
+            "monolith": 28.82662047714753
+          }
+        ]
+      },
+      "flatten_seconds": 0.001623625,
+      "links": [
+        {
+          "from": "pk.CP",
+          "to": "enz.CP_IN",
+          "unit_checked": true
+        },
+        {
+          "from": "enz.ENZYME",
+          "to": "pk.ENZ_IN",
+          "unit_checked": true
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "autoinduction",
+      "objective": {
+        "flattened": -1287.0720621086286,
+        "monolith": -1287.0720621086286,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 8,
+      "processing": [],
+      "random_effects": 3,
+      "states": 3,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "pd"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "irm"
+        }
+      ],
+      "composition": "chain_three",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 3,
+      "feedback": [],
+      "fit": {
+        "flattened": {
+          "converged": true,
+          "iterations": 8,
+          "objective": 1041.7575599241409,
+          "seconds": 9.429891208
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": true,
+          "iterations": 8,
+          "objective": 1041.7575599241409,
+          "seconds": 9.149863708
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 0.9892516176211636,
+            "id": "irm.IC50",
+            "monolith": 0.9892516176211636
+          },
+          {
+            "flattened": 0.7947659411990299,
+            "id": "irm.IMAX",
+            "monolith": 0.7947659411990299
+          },
+          {
+            "flattened": 12.368113002066291,
+            "id": "irm.KIN",
+            "monolith": 12.368113002066291
+          },
+          {
+            "flattened": 0.4111881886584345,
+            "id": "irm.KOUT",
+            "monolith": 0.4111881886584345
+          },
+          {
+            "flattened": 1.0142645027932802,
+            "id": "irm.SIGMA_RESP",
+            "monolith": 1.0142645027932802
+          },
+          {
+            "flattened": 0.041193183408375106,
+            "id": "omega[irm.ETA_IC50,irm.ETA_IC50]",
+            "monolith": 0.041193183408375106
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[irm.ETA_IC50,pd.ETA_EC50]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[irm.ETA_IC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[irm.ETA_IC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.06385172173220867,
+            "id": "omega[pd.ETA_EC50,pd.ETA_EC50]",
+            "monolith": 0.06385172173220867
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_EC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_EC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.10571919003073933,
+            "id": "omega[pk.ETA_CL,pk.ETA_CL]",
+            "monolith": 0.10571919003073933
+          },
+          {
+            "flattened": 0.03033266360175849,
+            "id": "omega[pk.ETA_V,pk.ETA_CL]",
+            "monolith": 0.03033266360175849
+          },
+          {
+            "flattened": 0.053431072593866855,
+            "id": "omega[pk.ETA_V,pk.ETA_V]",
+            "monolith": 0.053431072593866855
+          },
+          {
+            "flattened": 4.623388192234514,
+            "id": "pd.E0",
+            "monolith": 4.623388192234514
+          },
+          {
+            "flattened": 1.1571305842651112,
+            "id": "pd.EC50",
+            "monolith": 1.1571305842651112
+          },
+          {
+            "flattened": 39.62979853578042,
+            "id": "pd.EMAX",
+            "monolith": 39.62979853578042
+          },
+          {
+            "flattened": 0.36443323266679023,
+            "id": "pd.KE0",
+            "monolith": 0.36443323266679023
+          },
+          {
+            "flattened": 1.4790011254208222,
+            "id": "pd.SIGMA_EFFECT",
+            "monolith": 1.4790011254208222
+          },
+          {
+            "flattened": 4.0229595537417335,
+            "id": "pk.CL",
+            "monolith": 4.0229595537417335
+          },
+          {
+            "flattened": 1.0605017145783793,
+            "id": "pk.KA",
+            "monolith": 1.0605017145783793
+          },
+          {
+            "flattened": 0.10089077800116528,
+            "id": "pk.SIGMA_CONC",
+            "monolith": 0.10089077800116528
+          },
+          {
+            "flattened": 31.051827750144962,
+            "id": "pk.V",
+            "monolith": 31.051827750144962
+          }
+        ]
+      },
+      "flatten_seconds": 0.002257834,
+      "links": [
+        {
+          "from": "pk.CP",
+          "to": "pd.CP_IN",
+          "unit_checked": true
+        },
+        {
+          "from": "pd.CE",
+          "to": "irm.CP_IN",
+          "unit_checked": true
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "chain-three",
+      "objective": {
+        "flattened": 1054.909932030757,
+        "monolith": 1054.909932030757,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 3,
+      "parameters": 14,
+      "processing": [],
+      "random_effects": 4,
+      "states": 4,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "pd"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "irm"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "marker"
+        }
+      ],
+      "composition": "chain_four",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 4,
+      "feedback": [],
+      "fit": {
+        "flattened": {
+          "converged": true,
+          "iterations": 11,
+          "objective": 1519.9644861228571,
+          "seconds": 35.604282417
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": true,
+          "iterations": 11,
+          "objective": 1519.9644861228571,
+          "seconds": 33.999663792
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 0.9634568290719917,
+            "id": "irm.IC50",
+            "monolith": 0.9634568290719917
+          },
+          {
+            "flattened": 0.8020346357189595,
+            "id": "irm.IMAX",
+            "monolith": 0.8020346357189595
+          },
+          {
+            "flattened": 11.94047516050821,
+            "id": "irm.KIN",
+            "monolith": 11.94047516050821
+          },
+          {
+            "flattened": 0.3970839411482998,
+            "id": "irm.KOUT",
+            "monolith": 0.3970839411482998
+          },
+          {
+            "flattened": 0.9728264210018849,
+            "id": "irm.SIGMA_RESP",
+            "monolith": 0.9728264210018849
+          },
+          {
+            "flattened": 0.19899287229411147,
+            "id": "marker.KIN_M",
+            "monolith": 0.19899287229411147
+          },
+          {
+            "flattened": 0.08739437095551052,
+            "id": "marker.KOUT_M",
+            "monolith": 0.08739437095551052
+          },
+          {
+            "flattened": 0.47516908282506004,
+            "id": "marker.SIGMA_MARKER",
+            "monolith": 0.47516908282506004
+          },
+          {
+            "flattened": 0.057043996266894055,
+            "id": "omega[irm.ETA_IC50,irm.ETA_IC50]",
+            "monolith": 0.057043996266894055
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[irm.ETA_IC50,pd.ETA_EC50]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[irm.ETA_IC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[irm.ETA_IC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[marker.ETA_KOUT_M,irm.ETA_IC50]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0607325705966629,
+            "id": "omega[marker.ETA_KOUT_M,marker.ETA_KOUT_M]",
+            "monolith": 0.0607325705966629
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[marker.ETA_KOUT_M,pd.ETA_EC50]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[marker.ETA_KOUT_M,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[marker.ETA_KOUT_M,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.09177326847997469,
+            "id": "omega[pd.ETA_EC50,pd.ETA_EC50]",
+            "monolith": 0.09177326847997469
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_EC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[pd.ETA_EC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.08598161563004043,
+            "id": "omega[pk.ETA_CL,pk.ETA_CL]",
+            "monolith": 0.08598161563004043
+          },
+          {
+            "flattened": 0.033305975778823826,
+            "id": "omega[pk.ETA_V,pk.ETA_CL]",
+            "monolith": 0.033305975778823826
+          },
+          {
+            "flattened": 0.06075777360740957,
+            "id": "omega[pk.ETA_V,pk.ETA_V]",
+            "monolith": 0.06075777360740957
+          },
+          {
+            "flattened": 5.134940011702454,
+            "id": "pd.E0",
+            "monolith": 5.134940011702454
+          },
+          {
+            "flattened": 1.1729618327188525,
+            "id": "pd.EC50",
+            "monolith": 1.1729618327188525
+          },
+          {
+            "flattened": 39.72145568630408,
+            "id": "pd.EMAX",
+            "monolith": 39.72145568630408
+          },
+          {
+            "flattened": 0.3478920164311675,
+            "id": "pd.KE0",
+            "monolith": 0.3478920164311675
+          },
+          {
+            "flattened": 1.4935659861912909,
+            "id": "pd.SIGMA_EFFECT",
+            "monolith": 1.4935659861912909
+          },
+          {
+            "flattened": 3.6195695010599387,
+            "id": "pk.CL",
+            "monolith": 3.6195695010599387
+          },
+          {
+            "flattened": 1.0810033152711438,
+            "id": "pk.KA",
+            "monolith": 1.0810033152711438
+          },
+          {
+            "flattened": 0.1033141025341439,
+            "id": "pk.SIGMA_CONC",
+            "monolith": 0.1033141025341439
+          },
+          {
+            "flattened": 28.0721827056623,
+            "id": "pk.V",
+            "monolith": 28.0721827056623
+          }
+        ]
+      },
+      "flatten_seconds": 0.002724291,
+      "links": [
+        {
+          "from": "pk.CP",
+          "to": "pd.CP_IN",
+          "unit_checked": true
+        },
+        {
+          "from": "pd.CE",
+          "to": "irm.CP_IN",
+          "unit_checked": true
+        },
+        {
+          "from": "irm.RESPONSE",
+          "to": "marker.R_IN",
+          "unit_checked": true
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "chain-four",
+      "objective": {
+        "flattened": 1531.6782457781364,
+        "monolith": 1531.6782457781364,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 4,
+      "parameters": 17,
+      "processing": [],
+      "random_effects": 5,
+      "states": 5,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "tox"
+        }
+      ],
+      "composition": "auc_driven",
+      "disconnected": [
+        "pk"
+      ],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": {
+        "flattened": {
+          "converged": true,
+          "iterations": 9,
+          "objective": -78.75706410552777,
+          "seconds": 1.983158875
+        },
+        "max_parameter_relative_gap": 0.0,
+        "monolith": {
+          "converged": true,
+          "iterations": 9,
+          "objective": -78.75706410552777,
+          "seconds": 1.981360584
+        },
+        "objective_relative_gap": 0.0,
+        "parameters": [
+          {
+            "flattened": 0.08186300904083499,
+            "id": "omega[pk.ETA_CL,pk.ETA_CL]",
+            "monolith": 0.08186300904083499
+          },
+          {
+            "flattened": 0.019489605575075418,
+            "id": "omega[pk.ETA_V,pk.ETA_CL]",
+            "monolith": 0.019489605575075418
+          },
+          {
+            "flattened": 0.05088279578621225,
+            "id": "omega[pk.ETA_V,pk.ETA_V]",
+            "monolith": 0.05088279578621225
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[tox.ETA_AUC50,pk.ETA_CL]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.0,
+            "id": "omega[tox.ETA_AUC50,pk.ETA_V]",
+            "monolith": 0.0
+          },
+          {
+            "flattened": 0.08684275251460459,
+            "id": "omega[tox.ETA_AUC50,tox.ETA_AUC50]",
+            "monolith": 0.08684275251460459
+          },
+          {
+            "flattened": 3.9807937963394284,
+            "id": "pk.CL",
+            "monolith": 3.9807937963394284
+          },
+          {
+            "flattened": 1.1161971756498206,
+            "id": "pk.KA",
+            "monolith": 1.1161971756498206
+          },
+          {
+            "flattened": 0.10262144214429944,
+            "id": "pk.SIGMA_CONC",
+            "monolith": 0.10262144214429944
+          },
+          {
+            "flattened": 28.93352798248128,
+            "id": "pk.V",
+            "monolith": 28.93352798248128
+          },
+          {
+            "flattened": 37.83367905210131,
+            "id": "tox.AUC50",
+            "monolith": 37.83367905210131
+          },
+          {
+            "flattened": 9.775063604310331,
+            "id": "tox.EMAX_T",
+            "monolith": 9.775063604310331
+          },
+          {
+            "flattened": 0.30771132187867606,
+            "id": "tox.KM",
+            "monolith": 0.30771132187867606
+          },
+          {
+            "flattened": 0.4984025297316932,
+            "id": "tox.SIGMA_TOX",
+            "monolith": 0.4984025297316932
+          }
+        ]
+      },
+      "flatten_seconds": 0.001470708,
+      "links": [
+        {
+          "from": "processing.AUC",
+          "to": "tox.AUC_IN",
+          "unit_checked": true
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "auc-driven",
+      "objective": {
+        "flattened": -76.7030627679913,
+        "monolith": -76.7030627679913,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 8,
+      "processing": [
+        "processing.AUC"
+      ],
+      "random_effects": 3,
+      "states": 4,
+      "subjects": 30
+    }
+  ],
+  "working_tree_dirty": false
+}
