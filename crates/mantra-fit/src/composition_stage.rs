@@ -810,13 +810,21 @@ fn replay_stage(
                 .filter(|r| r["subject"] == json!(subject) && r["kind"] == json!("dose"))
                 .cloned()
                 .collect();
-            let mut probe_records: Vec<Value> = doses.clone();
+            // At a dose time the series takes the value just before the dose: the probe is
+            // ordered before it. An output that jumps at a dose (an intravenous bolus) is then
+            // carried across the jump by the linear interpolation over one grid interval, which
+            // the record's objective names as a replayed path.
+            let mut probe_records: Vec<Value> = Vec::new();
+            for dose in &doses {
+                let mut dose = dose.clone();
+                dose["order"] = json!(1);
+                probe_records.push(dose);
+            }
             for t in &grid {
-                if doses.iter().any(|d| d["time"].as_f64() == Some(*t)) {
-                    continue;
-                }
-                probe_records.push(json!({"subject": subject, "time": t, "order": null,
-                                          "kind": "observation", "value": 1.0}));
+                let at_dose = doses.iter().any(|d| d["time"].as_f64() == Some(*t));
+                probe_records.push(json!({"subject": subject, "time": t,
+                    "order": if at_dose { json!(0) } else { Value::Null },
+                    "kind": "observation", "value": 1.0}));
             }
             let mut document = json!({"schema_version": events["schema_version"],
                 "units": events["units"], "records": probe_records});
@@ -832,8 +840,6 @@ fn replay_stage(
                 eta,
                 Default::default(),
             )?;
-            // The value at a dose time is the one just before it; the series is evaluated there
-            // from the right by the smooth interpolation of the neighbouring points.
             for prediction in predictions {
                 series_records.push(json!({"subject": subject, "time": prediction.time,
                     "order": null, "kind": "series_event", "series": id,

@@ -279,6 +279,18 @@ model-composition-flatten-full:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_composition_evidence.py .
     python3 validation/scripts/verify_model_composition.py .
 
+# Issue #34: the sequential methods (PPP&D, PPP, IPP, IPPSE, trajectory replay) against the
+# simultaneous fit of a composition, as estimators: 100 replicates of 40 subjects for an
+# effect-compartment Emax and an indirect-response PK/PD model, and a feedback model fitted
+# simultaneously. Each replicate fits the PK child on its own data, then every mode, with parameter
+# uncertainty. Writes validation/model_composition/reports/sequential_recovery.json, stamped with
+# the revision it ran at (commit the code first). One to two hours in release, which is why it is
+# on demand; `validation` runs a two-replicate smoke slice.
+model-composition-sequential-full:
+    cargo run -q --release -p mantra-fit --example model_composition_sequential_recovery -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_composition_evidence.py .
+    python3 validation/scripts/verify_model_composition.py .
+
 # Issue #271: what the conditional-Hessian audit of a fit measures, over fits that do and do not
 # fail. Every block's smallest prior-whitened eigenvalue for the stiff screens, issue #268's ravine,
 # issue #252's calibration data sets, the `mantra fit*` lines of `validation` and the structured
@@ -680,6 +692,7 @@ validation:
     python3 validation/scripts/model_composition_compose.py . --check
     ./target/release/examples/model_composition_flatten_oracle --mode smoke
     ./target/release/examples/model_composition_step_traces
+    ./target/release/examples/model_composition_sequential_recovery --mode smoke
     python3 validation/scripts/verify_model_composition.py .
     python3 validation/scripts/model_composition_evidence.py . --check
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py

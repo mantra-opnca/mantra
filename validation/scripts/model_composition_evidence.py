@@ -621,6 +621,186 @@ def step_figures(report, plt, style):
     plt.close(fig)
 
 
+# --- Sequential methods against the simultaneous fit -------------------------------------------
+
+MODE_ORDER = ["simultaneous", "ppp_and_d", "ppp", "ipp", "ippse", "replay"]
+MODE_LABELS = {"simultaneous": "simultaneous", "ppp_and_d": "PPP&D", "ppp": "PPP", "ipp": "IPP",
+               "ippse": "IPPSE", "replay": "replay"}
+
+
+def sequential_summary(report):
+    """Per case, mode and parameter: estimates, relative errors and interval coverage."""
+    out = {}
+    for row in report["rows"]:
+        truth = report["truth"][row["case"]]
+        for fit in row["fits"]:
+            key = (row["case"], fit["mode"])
+            entry = out.setdefault(key, {"fitted": 0, "failed": 0, "converged": 0, "seconds": [],
+                                         "errors": {}, "covered": {}, "intervals": {}})
+            if fit["status"] != "fitted":
+                entry["failed"] += 1
+                continue
+            entry["fitted"] += 1
+            entry["converged"] += bool(fit["converged"])
+            upstream = row["upstream_fit"] or {}
+            entry["seconds"].append(fit["seconds"] + (upstream.get("seconds", 0.0)
+                                                      if fit["mode"] != "simultaneous" else 0.0))
+            for pid, value in fit["parameters"].items():
+                estimate, se = value["estimate"], value["standard_error"]
+                if estimate is None:
+                    continue
+                entry["errors"].setdefault(pid, []).append((estimate - truth[pid]) / truth[pid])
+                if se is not None:
+                    covered = abs(estimate - truth[pid]) <= 1.959964 * se
+                    entry["covered"].setdefault(pid, []).append(covered)
+    return out
+
+
+def wilson(successes, n, z=1.959964):
+    if n == 0:
+        return (math.nan, math.nan)
+    p = successes / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (centre - half, centre + half)
+
+
+def sequential_blocks(report):
+    summary = sequential_summary(report)
+    cases = list(report["truth"])
+    blocks = {}
+    rows = []
+    for case in cases:
+        for mode in MODE_ORDER:
+            entry = summary.get((case, mode))
+            if not entry:
+                continue
+            for pid in report["truth"][case]:
+                errors = entry["errors"].get(pid, [])
+                covered = entry["covered"].get(pid, [])
+                if not errors:
+                    continue
+                bias = 100 * sum(errors) / len(errors)
+                rmse = 100 * math.sqrt(sum(e * e for e in errors) / len(errors))
+                if covered:
+                    low, high = wilson(sum(covered), len(covered))
+                    coverage = f"{100 * sum(covered) / len(covered):.0f}% ({100 * low:.0f}-{100 * high:.0f})"
+                else:
+                    coverage = "n/a"
+                rows.append([case, MODE_LABELS[mode], f"`{pid}`", f"{bias:+.1f}%", f"{rmse:.1f}%",
+                             coverage])
+    blocks["sequential-estimates"] = table(
+        ["system", "mode", "parameter", "bias", "RMSE", "95% interval coverage (Wilson 95%)"],
+        ["---", "---", "---", "---:", "---:", "---:"], rows)
+    cost_rows = []
+    for case in cases:
+        for mode in MODE_ORDER:
+            entry = summary.get((case, mode))
+            if not entry:
+                continue
+            seconds = sorted(entry["seconds"])
+            median = seconds[len(seconds) // 2] if seconds else math.nan
+            total = entry["fitted"] + entry["failed"]
+            cost_rows.append([case, MODE_LABELS[mode], total, entry["failed"],
+                              f"{entry['converged']} / {entry['fitted']}", f"{median:.2f}"])
+    blocks["sequential-cost"] = table(
+        ["system", "mode", "replicates", "failed", "converged / fitted",
+         "median seconds (sequential modes include the PK fit)"],
+        ["---", "---", "---:", "---:", "---:", "---:"], cost_rows)
+    design = report["design"]
+    blocks["sequential-provenance"] = (
+        f"Computed at {describe(report)} by `just model-composition-sequential-full`: "
+        f"{design['replicates']} replicates of {design['subjects']} subjects per system, a "
+        f"{design['dose']:g} mg oral dose, PK sampled at {', '.join(f'{t:g}' for t in design['pk_times'])} h "
+        f"and PD at {', '.join(f'{t:g}' for t in design['pd_times'])} h, in "
+        f"{report['seconds'] / 60:.0f} minutes."
+    )
+    return blocks
+
+
+def sequential_figures(report, plt, style):
+    summary = sequential_summary(report)
+    cases = [c for c in report["truth"] if any((c, m) in summary for m in MODE_ORDER[1:])]
+    markers = ["o", "s", "^", "D", "v", "P"]
+    fig, axes = plt.subplots(len(cases), 1, figsize=(13, 4.2 * len(cases)), squeeze=False)
+    for ax, case in zip(axes[:, 0], cases):
+        parameters = list(report["truth"][case])
+        for k, mode in enumerate(MODE_ORDER):
+            entry = summary.get((case, mode))
+            if not entry:
+                continue
+            for j, pid in enumerate(parameters):
+                errors = [100 * e for e in entry["errors"].get(pid, [])]
+                if not errors:
+                    continue
+                x = j + (k - 2.5) * 0.12
+                errors.sort()
+                q = lambda f: errors[min(len(errors) - 1, int(f * len(errors)))]  # noqa: E731
+                ax.plot([x, x], [q(0.05), q(0.95)], color=style.SERIES[k % 5], linewidth=1)
+                ax.scatter([x], [sum(errors) / len(errors)], color=style.SERIES[k % 5],
+                           marker=markers[k], s=36, label=MODE_LABELS[mode] if j == 0 else None)
+        ax.axhline(0, color=style.TEXT_MUTED, linewidth=1)
+        ax.set_xticks(range(len(parameters)), parameters, fontsize=8)
+        ax.set_ylabel("relative error (%): mean, 5th-95th percentile")
+        ax.set_title(case)
+        ax.grid(True, axis="y")
+        ax.legend(fontsize=8, ncol=6, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(ASSETS / "sequential_estimates.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    fig, axes = plt.subplots(1, len(cases), figsize=(7 * len(cases), 4.6), squeeze=False)
+    for ax, case in zip(axes[0], cases):
+        parameters = list(report["truth"][case])
+        for k, mode in enumerate(MODE_ORDER):
+            entry = summary.get((case, mode))
+            if not entry:
+                continue
+            xs, ys, lows, highs = [], [], [], []
+            for j, pid in enumerate(parameters):
+                covered = entry["covered"].get(pid, [])
+                if not covered:
+                    continue
+                low, high = wilson(sum(covered), len(covered))
+                xs.append(j + (k - 2.5) * 0.12)
+                ys.append(100 * sum(covered) / len(covered))
+                lows.append(100 * low)
+                highs.append(100 * high)
+            ax.errorbar(xs, ys, yerr=[[y - l for y, l in zip(ys, lows)], [h - y for y, h in zip(ys, highs)]],
+                        fmt=markers[k], color=style.SERIES[k % 5], label=MODE_LABELS[mode],
+                        markersize=5, capsize=2, linewidth=1)
+        ax.axhline(95, color=style.TEXT_MUTED, linestyle="--", linewidth=1)
+        ax.set_xticks(range(len(parameters)), parameters, fontsize=8, rotation=20)
+        ax.set_ylim(0, 105)
+        ax.set_ylabel("95% interval coverage (%), Wilson 95% band")
+        ax.set_title(case)
+        ax.legend(fontsize=7, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(ASSETS / "sequential_coverage.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(11, 4.4))
+    positions, labels, data = [], [], []
+    for i, case in enumerate(report["truth"]):
+        for k, mode in enumerate(MODE_ORDER):
+            entry = summary.get((case, mode))
+            if entry and entry["seconds"]:
+                positions.append(i * 7 + k)
+                labels.append(f"{MODE_LABELS[mode]}\n{case.split(' ')[0]}")
+                data.append(entry["seconds"])
+    parts = ax.boxplot(data, positions=positions, widths=0.7, patch_artist=True, showfliers=False)
+    for k, patch in enumerate(parts["boxes"]):
+        patch.set_facecolor(style.SERIES[k % 6 % 5])
+        patch.set_alpha(0.7)
+    ax.set_xticks(positions, labels, fontsize=6)
+    ax.set_yscale("log")
+    ax.set_ylabel("seconds per replicate (PK fit included)")
+    ax.set_title("Cost of each mode")
+    fig.tight_layout()
+    fig.savefig(ASSETS / "sequential_cost.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 # --- Driver ---------------------------------------------------------------------------------
 
 
@@ -633,6 +813,10 @@ def main():
     blocks.update(lowering_blocks(reports["lowering"]))
     blocks.update(flatten_blocks(reports["flatten"], reports["errors"]))
     blocks.update(step_blocks(reports["steps"]))
+    sequential = REPORTS / "sequential_recovery.json"
+    if sequential.exists():
+        reports["sequential"] = json.loads(sequential.read_text())
+        blocks.update(sequential_blocks(reports["sequential"]))
     original = README.read_text()
     text = original
     for name, body in blocks.items():
@@ -654,6 +838,8 @@ def main():
     composition_figure(plt, style)
     flatten_fit_figure(reports["flatten"], plt, style)
     step_figures(reports["steps"], plt, style)
+    if "sequential" in reports:
+        sequential_figures(reports["sequential"], plt, style)
 
 
 if __name__ == "__main__":
