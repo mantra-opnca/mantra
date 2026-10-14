@@ -131,18 +131,20 @@ impl<T: DualNumber> JetRhsLeaves<T> {
     /// Walks the tape at state `y`; the bits of [`ExecutableModelPlan::ode_tape_forward`] on the
     /// maps these leaves were resolved from.
     fn forward(&self, plan: &ExecutableModelPlan, y: &[T], scratch: &mut Vec<T>) -> bool {
-        if self.state_compartment.is_empty() {
-            return plan
-                .ode_tape_forward_indexed(&self.fixed, &self.random, y, scratch)
-                .is_ok();
-        }
-        let state: Vec<T> = self
-            .state_compartment
-            .iter()
-            .map(|&compartment| y[compartment].clone())
-            .collect();
-        plan.ode_tape_forward_indexed(&self.fixed, &self.random, &state, scratch)
-            .is_ok()
+        let ok = if self.state_compartment.is_empty() {
+            plan.ode_tape_forward_indexed(&self.fixed, &self.random, y, scratch)
+                .is_ok()
+        } else {
+            let state: Vec<T> = self
+                .state_compartment
+                .iter()
+                .map(|&compartment| y[compartment].clone())
+                .collect();
+            plan.ode_tape_forward_indexed(&self.fixed, &self.random, &state, scratch)
+                .is_ok()
+        };
+        crate::step_trace::record_tape_evaluation(y.iter().map(DualNumber::value), !ok);
+        ok
     }
 }
 
@@ -173,8 +175,7 @@ fn evaluate_jet_rhs<T: DualNumber>(
                 .zip(y)
                 .map(|(id, value)| (id.clone(), value.clone()))
                 .collect();
-            plan.ode_tape_forward(fixed, random, &state_map, scratch)
-                .is_ok()
+            crate::ode::tape_forward(plan, fixed, random, &state_map, scratch).is_ok()
         }
     };
     let mut out: Vec<T> = (0..compartments.len())
@@ -570,6 +571,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
             });
         }
         *rejected_attempts += 1;
+        crate::step_trace::record_rejected_trial(y_new.len(), |i| y_new[i].value());
         if *rejects_budget == 0 {
             return Err(MantraError::OdeSolverFailure {
                 kind: OdeSolverFailureKind::NonlinearSolverDiverged,
@@ -602,10 +604,8 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     atol: &[f64],
     solve_order: telemetry::SolveOrder,
 ) -> Result<Vec<Vec<T>>> {
-    let construction_started = std::time::Instant::now();
-    let mut results = Vec::with_capacity(targets.len());
     if targets.is_empty() {
-        return Ok(results);
+        return Ok(Vec::new());
     }
     let t_stop = *targets.last().expect("non-empty targets");
     let n = compartments.len();
@@ -613,7 +613,9 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
 
     let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random);
     let mut scratch: Vec<T> = Vec::new();
+    let mut rhs_evaluations: u64 = 0;
     let mut rhs = |y: &[T]| -> Vec<T> {
+        rhs_evaluations += 1;
         evaluate_jet_rhs(
             plan,
             compartments,
@@ -627,68 +629,79 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
         )
     };
 
-    let mut y = y0;
-    let mut t = base_time;
-    let mut next_idx = 0usize;
     let mut accepted_steps: u64 = 0;
     let mut rejected_attempts: u64 = 0;
-    let mut dt_guess = t_stop - base_time;
-    let mut covered = crate::step_trace::is_tracing().then(Vec::new);
+    let steps = || -> Result<Vec<Vec<T>>> {
+        let mut results = Vec::with_capacity(targets.len());
+        let mut y = y0;
+        let mut t = base_time;
+        let mut next_idx = 0usize;
+        let mut dt_guess = t_stop - base_time;
+        let mut covered = crate::step_trace::is_tracing().then(Vec::new);
 
-    while t < t_stop {
-        accepted_steps += 1;
-        if accepted_steps as usize > RODAS4_STEP_BUDGET {
-            return Err(MantraError::OdeSolverFailure {
-                kind: OdeSolverFailureKind::StepBudgetExceeded,
-                message: format!(
-                    "rodas4_jet solve exceeded the {RODAS4_STEP_BUDGET}-step budget without \
-                     reaching the target time"
-                ),
+        while t < t_stop {
+            accepted_steps += 1;
+            if accepted_steps as usize > RODAS4_STEP_BUDGET {
+                return Err(MantraError::OdeSolverFailure {
+                    kind: OdeSolverFailureKind::StepBudgetExceeded,
+                    message: format!(
+                        "rodas4_jet solve exceeded the {RODAS4_STEP_BUDGET}-step budget without \
+                         reaching the target time"
+                    ),
+                });
+            }
+            let mut rejects_budget = RODAS4_STEP_BUDGET;
+            let step = attempt_jet_step(
+                &mut rhs,
+                &y,
+                t,
+                dt_guess.min(t_stop - t),
+                t_stop,
+                rtol,
+                atol,
+                &mut rejects_budget,
+                &mut rejected_attempts,
+            )?;
+            dt_guess = step.next_dt;
+            t = step.t_start + step.dt;
+            crate::step_trace::record_accepted_state(t, n, |i| step.y_end[i].value());
+
+            while next_idx < targets.len() && targets[next_idx] <= t {
+                let target = targets[next_idx];
+                let value = if target == t {
+                    step.y_end.clone()
+                } else {
+                    step.interpolate(target)
+                };
+                crate::step_trace::record_output_state(target, n, |i| value[i].value());
+                results.push(value);
+                if let Some(covered) = covered.as_mut() {
+                    covered.push(accepted_steps + rejected_attempts);
+                }
+                next_idx += 1;
+            }
+            y = step.y_end;
+        }
+
+        if let Some(attempts_at_target) = covered {
+            crate::step_trace::record(crate::step_trace::RunTrace {
+                order: solve_order,
+                base_time,
+                targets: targets.to_vec(),
+                attempts_at_target,
+                accepted: accepted_steps,
+                rejected: rejected_attempts,
             });
         }
-        let mut rejects_budget = RODAS4_STEP_BUDGET;
-        let step = attempt_jet_step(
-            &mut rhs,
-            &y,
-            t,
-            dt_guess.min(t_stop - t),
-            t_stop,
-            rtol,
-            atol,
-            &mut rejects_budget,
-            &mut rejected_attempts,
-        )?;
-        dt_guess = step.next_dt;
-        t = step.t_start + step.dt;
 
-        while next_idx < targets.len() && targets[next_idx] <= t {
-            let target = targets[next_idx];
-            let value = if target == t {
-                step.y_end.clone()
-            } else {
-                step.interpolate(target)
-            };
-            results.push(value);
-            if let Some(covered) = covered.as_mut() {
-                covered.push(accepted_steps + rejected_attempts);
-            }
-            next_idx += 1;
-        }
-        y = step.y_end;
-    }
+        debug_assert_eq!(next_idx, targets.len());
+        Ok(results)
+    };
+    let result = steps();
 
-    if let Some(attempts_at_target) = covered {
-        crate::step_trace::record(crate::step_trace::RunTrace {
-            order: solve_order,
-            base_time,
-            targets: targets.to_vec(),
-            attempts_at_target,
-            accepted: accepted_steps,
-            rejected: rejected_attempts,
-        });
-    }
-
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+    // Recorded whether the run finished or failed (issue #14): one forward-differenced Jacobian,
+    // one factorization and one back-solve per stage on every attempt.
+    let attempts = accepted_steps + rejected_attempts;
     telemetry::record_segment_solve(
         solve_order,
         n,
@@ -698,15 +711,19 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
             error_test_failures: rejected_attempts,
             newton_iterations: 0,
             newton_failures: 0,
-            linear_solver_setups: accepted_steps + rejected_attempts,
+            linear_solver_setups: attempts,
             linear_solver_setups_from_convergence_fail: 0,
             linear_solver_setups_from_error_test_fail: rejected_attempts,
+            rhs_evaluations,
+            jacobian_evaluations: attempts,
+            jacobian_products: 0,
+            back_solves: attempts * STAGES as u64,
+            failure: result.as_ref().err().map(crate::ode::failure_kind),
         },
-        construction_wall_time_ns,
+        // Nothing is built: the stage matrix is part of every attempt.
+        0,
     );
-
-    debug_assert_eq!(next_idx, targets.len());
-    Ok(results)
+    result
 }
 
 #[cfg(test)]

@@ -439,6 +439,20 @@ fn ode_solver_failure(context: &str, error: diffsol::DiffsolError) -> MantraErro
     }
 }
 
+/// Shows a state watch (issue #14) an accepted step's state.
+fn watch_accepted<V: diffsol::Vector<T = f64>>(y: &V, time: f64) {
+    if crate::step_trace::is_watching() {
+        crate::step_trace::record_accepted_state(time, y.len(), |i| y.get_index(i));
+    }
+}
+
+/// Shows a state watch (issue #14) a state written out to a target time.
+fn watch_output<V: diffsol::Vector<T = f64>>(y: &V, time: f64) {
+    if crate::step_trace::is_watching() {
+        crate::step_trace::record_output_state(time, y.len(), |i| y.get_index(i));
+    }
+}
+
 /// Drives `solver` from its current state to `dt` via diffsol's manual step loop, shared across
 /// every `GenericOdeSolverMethod` whose concrete diffsol type differs (`Bdf<LS>`/`Sdirk<LS>`/
 /// `ExplicitRk`) but which all implement `OdeSolverMethod` (issue #137 phase 2). Used by the
@@ -476,10 +490,13 @@ where
         {
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                watch_accepted(solver.state().y, base_time + solver.state().t);
+                watch_output(solver.state().y, base_time + solver.state().t);
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                watch_accepted(solver.state().y, base_time + solver.state().t);
                 steps.take(solver.state().t, dt)?;
                 after_step(solver);
             }
@@ -546,6 +563,7 @@ where
         {
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                watch_accepted(solver.state().y, base_time + solver.state().t);
                 // `last_dt` (this step's arrival time) is `>=` every remaining target by
                 // construction, so every one of them is now drainable — not just the last, as an
                 // earlier version of this loop assumed. That assumption held under BDF's
@@ -558,11 +576,13 @@ where
                 while next_idx < remaining_targets.len() {
                     let dt_target = remaining_targets[next_idx] - base_time;
                     let value = if dt_target == solver.state().t {
+                        watch_output(solver.state().y, remaining_targets[next_idx]);
                         unpack(solver.state().y, remaining_targets[next_idx])
                     } else {
                         let y = solver
                             .interpolate(dt_target)
                             .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
+                        watch_output(&y, remaining_targets[next_idx]);
                         unpack(&y, remaining_targets[next_idx])
                     };
                     results.push(value);
@@ -572,17 +592,20 @@ where
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                watch_accepted(solver.state().y, base_time + solver.state().t);
                 steps.take(solver.state().t, last_dt)?;
                 while next_idx < remaining_targets.len()
                     && remaining_targets[next_idx] - base_time <= solver.state().t
                 {
                     let dt_target = remaining_targets[next_idx] - base_time;
                     let value = if dt_target == solver.state().t {
+                        watch_output(solver.state().y, remaining_targets[next_idx]);
                         unpack(solver.state().y, remaining_targets[next_idx])
                     } else {
                         let y = solver
                             .interpolate(dt_target)
                             .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
+                        watch_output(&y, remaining_targets[next_idx]);
                         unpack(&y, remaining_targets[next_idx])
                     };
                     results.push(value);
@@ -598,7 +621,8 @@ where
     Ok(results)
 }
 
-/// Hands one finished solve's diffsol-side counters to [`crate::telemetry`].
+/// Hands one solve's diffsol-side counters to [`crate::telemetry`], whether it finished or failed
+/// (issue #14: a failed solve's work was lost), and returns its result.
 ///
 /// diffsol already tracks exactly what is needed to tell apart the three candidate explanations
 /// for issue #112's "~170-230 steps per solve regardless of segment duration": Newton iterations
@@ -616,16 +640,22 @@ where
 /// order/step-size ramp below, which a `reset` cannot preserve — see
 /// `crates/mantra-engine/src/telemetry.rs`'s `CONSTRUCTION_WALL_TIME_NS` doc). Costs a handful of
 /// relaxed atomic adds, and only when telemetry is enabled.
-fn record_solve_telemetry(
+fn recorded<Eqn, R>(
+    result: Result<R>,
     order: telemetry::SolveOrder,
     augmented_state_width: usize,
     targets: usize,
     statistics: &diffsol::ode_solver::OdeSolverStatistics,
+    problem: &diffsol::OdeSolverProblem<Eqn>,
     construction_wall_time_ns: u64,
-) {
+) -> Result<R>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64>,
+{
     if !telemetry::is_enabled() {
-        return;
+        return result;
     }
+    let operator = diffsol::Op::statistics(&problem.eqn);
     telemetry::record_segment_solve(
         order,
         augmented_state_width,
@@ -643,9 +673,24 @@ fn record_solve_telemetry(
             linear_solver_setups_from_error_test_fail: statistics
                 .number_of_linear_solver_setups_from_error_test_fail
                 as u64,
+            rhs_evaluations: operator.number_of_calls as u64,
+            jacobian_evaluations: operator.number_of_matrix_evals as u64,
+            jacobian_products: operator.number_of_jac_muls as u64,
+            back_solves: 0,
+            failure: result.as_ref().err().map(failure_kind),
         },
         construction_wall_time_ns,
     );
+    result
+}
+
+/// The typed kind of a failed `generic_ode` solve, for telemetry: a solver failure's own kind,
+/// `Other` for any other error a solve returned.
+pub(crate) fn failure_kind(error: &MantraError) -> mantra_types::OdeSolverFailureKind {
+    match error {
+        MantraError::OdeSolverFailure { kind, .. } => *kind,
+        _ => mantra_types::OdeSolverFailureKind::Other,
+    }
 }
 
 /// A `GenericOde` component's boundary state at one event-record time: each compartment's value
@@ -742,6 +787,31 @@ fn require_bound_covariates<T>(
         ))),
         None => Ok(()),
     }
+}
+
+/// Walks the right-hand-side tape for a stepper. Every walk a stepper makes (right-hand side,
+/// Jacobian, sensitivity and adjoint closures) goes through here, so a state watch (issue #14,
+/// `step_trace::watched_states`) sees each evaluation point and whether it left a function's
+/// domain; with no watch it is `ode_tape_forward`.
+pub(crate) fn tape_forward<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    state: &BTreeMap<SemanticId, T>,
+    scratch: &mut Vec<T>,
+) -> Result<()> {
+    let result = plan.ode_tape_forward(fixed, random, state, scratch);
+    if crate::step_trace::is_watching() {
+        if let Ok(ode) = generic_ode_kernel(plan) {
+            crate::step_trace::record_tape_evaluation(
+                ode.compartments
+                    .iter()
+                    .map(|id| state.get(id).map_or(f64::NAN, |value| value.value())),
+                result.is_err(),
+            );
+        }
+    }
+    result
 }
 
 fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
@@ -1225,15 +1295,11 @@ fn solve_ode_segment(
         // own internal integration time, not just the segment's endpoints), unlike every other
         // entry in `fixed_map` (constant for the whole segment) — see `smooth_covariate_fixed_map`.
         let ok = if rhs_smooth.is_empty() {
-            rhs_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         } else {
             let fixed_map =
                 smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
-            rhs_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         };
         let forcing = sum_transit_forcing(
             &rhs_transit_values,
@@ -1307,15 +1373,11 @@ fn solve_ode_segment(
         }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = if jac_smooth.is_empty() {
-            jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         } else {
             let fixed_map =
                 smooth_covariate_fixed_map(&fixed_map, &jac_smooth, segment_start + t, 1);
-            jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         };
         for i in 0..n {
             y[i] = if ok {
@@ -1437,9 +1499,14 @@ fn solve_ode_segment(
         let fixed_map = sens_fixed_template.borrow();
         let random_map = sens_random_template.borrow();
         let mut scratch = sens_scratch.borrow_mut();
-        let ok = sens_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(
+            &sens_plan,
+            &fixed_map,
+            &random_map,
+            &state_map,
+            &mut scratch,
+        )
+        .is_ok();
         // Issue #93: `ktr`/`n`/`bioavailability` resolved fresh every call, unlike `rhs`'s
         // once-outside resolution: `fixed_map`/`random_map` here are a mutated-in-place
         // template whose seeded tangent genuinely changes with `v` each call (unlike `rhs`'s
@@ -1512,6 +1579,7 @@ fn solve_ode_segment(
     generic_ode_solver_options(&mut problem, method);
 
     let build_compartments = |y_mat: &M, sens_mats: &[M]| -> Vec<ForwardValue> {
+        crate::step_trace::record_output_state(state.time + dt, n, |i| y_mat.get_index(i, 0));
         (0..n)
             .map(|i| {
                 let value = y_mat.get_index(i, 0);
@@ -1532,16 +1600,17 @@ fn solve_ode_segment(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = solver
-                .solve_dense_sensitivities(&[dt])
-                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
-            record_solve_telemetry(
+            let (y_mat, sens_mats, _stop) = recorded(
+                solver
+                    .solve_dense_sensitivities(&[dt])
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -1549,16 +1618,17 @@ fn solve_ode_segment(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = solver
-                .solve_dense_sensitivities(&[dt])
-                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
-            record_solve_telemetry(
+            let (y_mat, sens_mats, _stop) = recorded(
+                solver
+                    .solve_dense_sensitivities(&[dt])
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -1566,16 +1636,17 @@ fn solve_ode_segment(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = solver
-                .solve_dense_sensitivities(&[dt])
-                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
-            record_solve_telemetry(
+            let (y_mat, sens_mats, _stop) = recorded(
+                solver
+                    .solve_dense_sensitivities(&[dt])
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Rodas4
@@ -1633,8 +1704,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                     })
                     .collect();
                 let mut scratch = rhs_aug_scratch.borrow_mut();
-                let ok = aug_plan
-                    .ode_tape_forward(&aug_fixed, &aug_random, &state_map, &mut scratch)
+                let ok = tape_forward(&aug_plan, &aug_fixed, &aug_random, &state_map, &mut scratch)
                     .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
@@ -1870,9 +1940,7 @@ fn solve_ode_run(
             set_state_leaf(&mut state_map, id, x[i], None);
         }
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -1922,9 +1990,7 @@ fn solve_ode_run(
             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
         }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = jac_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
@@ -2004,9 +2070,14 @@ fn solve_ode_run(
         let fixed_map = sens_fixed_template.borrow();
         let random_map = sens_random_template.borrow();
         let mut scratch = sens_scratch.borrow_mut();
-        let ok = sens_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(
+            &sens_plan,
+            &fixed_map,
+            &random_map,
+            &state_map,
+            &mut scratch,
+        )
+        .is_ok();
         for i in 0..n {
             y[i] = if ok {
                 sens_plan
@@ -2067,6 +2138,9 @@ fn solve_ode_run(
         dts.iter()
             .enumerate()
             .map(|(col, &dt)| {
+                crate::step_trace::record_output_state(base_time + dt, n, |i| {
+                    y_mat.get_index(i, col)
+                });
                 let compartments = (0..n)
                     .map(|i| {
                         let value = y_mat.get_index(i, col);
@@ -2095,16 +2169,17 @@ fn solve_ode_run(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = solver
-                .solve_dense_sensitivities(&dts)
-                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
-            record_solve_telemetry(
+            let (y_mat, sens_mats, _stop) = recorded(
+                solver
+                    .solve_dense_sensitivities(&dts)
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -2112,16 +2187,17 @@ fn solve_ode_run(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = solver
-                .solve_dense_sensitivities(&dts)
-                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
-            record_solve_telemetry(
+            let (y_mat, sens_mats, _stop) = recorded(
+                solver
+                    .solve_dense_sensitivities(&dts)
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -2129,16 +2205,17 @@ fn solve_ode_run(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = solver
-                .solve_dense_sensitivities(&dts)
-                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
-            record_solve_telemetry(
+            let (y_mat, sens_mats, _stop) = recorded(
+                solver
+                    .solve_dense_sensitivities(&dts)
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Rodas4 => {
@@ -2176,8 +2253,7 @@ fn solve_ode_run(
                     })
                     .collect();
                 let mut scratch = rhs_aug_scratch.borrow_mut();
-                let ok = aug_plan
-                    .ode_tape_forward(&aug_fixed, &aug_random, &state_map, &mut scratch)
+                let ok = tape_forward(&aug_plan, &aug_fixed, &aug_random, &state_map, &mut scratch)
                     .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
@@ -2352,15 +2428,11 @@ fn value_only_segment_system(
         }
         let mut scratch = rhs_scratch.borrow_mut();
         let ok = if rhs_smooth.is_empty() {
-            rhs_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         } else {
             let fixed_map =
                 smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
-            rhs_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         };
         let forcing = sum_transit_forcing(
             &rhs_transit_values,
@@ -2412,15 +2484,11 @@ fn value_only_segment_system(
         }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = if jac_smooth.is_empty() {
-            jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         } else {
             let fixed_map =
                 smooth_covariate_fixed_map(&fixed_map, &jac_smooth, segment_start + t, 1);
-            jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok()
+            tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         };
         for i in 0..n {
             y[i] = if ok {
@@ -2544,14 +2612,15 @@ fn solve_ode_segment_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -2559,14 +2628,15 @@ fn solve_ode_segment_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -2574,14 +2644,15 @@ fn solve_ode_segment_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
@@ -2848,9 +2919,7 @@ fn solve_ode_run_value_only(
             set_state_leaf(&mut state_map, id, x[i], None);
         }
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -2884,9 +2953,7 @@ fn solve_ode_run_value_only(
             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
         }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = jac_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
@@ -2953,60 +3020,45 @@ fn solve_ode_run_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Value,
                 n,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Value,
                 n,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Value,
                 n,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -3313,10 +3365,7 @@ impl SensPass for DynamicSensPass {
             set_state_leaf(&mut state, id, x[i], None);
         }
         let mut scratch = self.scratch.borrow_mut();
-        if plan
-            .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
-            .is_ok()
-        {
+        if tape_forward(plan, &self.fixed, &self.random, &state, &mut scratch).is_ok() {
             read_sens_pass(plan, &scratch, n, d, cache);
         }
     }
@@ -3380,10 +3429,11 @@ impl<const W: usize> SensPass for FixedSensPass<W> {
             leaf.value = x[compartment];
         }
         let mut scratch = self.scratch.borrow_mut();
-        if plan
+        let ok = plan
             .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
-            .is_ok()
-        {
+            .is_ok();
+        crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i]), !ok);
+        if ok {
             read_sens_pass(plan, &scratch, n, d, cache);
         }
     }
@@ -4824,9 +4874,7 @@ fn solve_ode_segment_directional(
             })
             .collect();
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&rhs_plan, &rhs_fixed, &rhs_random, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             let derivative = if ok {
                 rhs_plan.ode_tape_compartment(&scratch, i).ok()
@@ -4909,9 +4957,8 @@ fn solve_ode_segment_directional(
                 set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
             }
             let mut scratch = jac_scratch.borrow_mut();
-            let ok = jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok();
+            let ok =
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
                 y[base + slot] = if ok {
@@ -4968,14 +5015,15 @@ fn solve_ode_segment_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -4983,14 +5031,15 @@ fn solve_ode_segment_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -4998,14 +5047,15 @@ fn solve_ode_segment_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
@@ -5128,9 +5178,7 @@ fn solve_ode_run_directional(
             })
             .collect();
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&rhs_plan, &rhs_fixed, &rhs_random, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             let derivative = if ok {
                 rhs_plan.ode_tape_compartment(&scratch, i).ok()
@@ -5179,9 +5227,8 @@ fn solve_ode_run_directional(
                 set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
             }
             let mut scratch = jac_scratch.borrow_mut();
-            let ok = jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok();
+            let ok =
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
                 y[base + slot] = if ok {
@@ -5251,60 +5298,45 @@ fn solve_ode_run_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -6368,9 +6400,7 @@ compartment (no compartment names): absorption-history state cannot be partially
             boundary_epsilon,
         );
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         // A domain violation inside `transit_input_rate` propagates as NaN, matching
         // `ode_tape_forward`'s own convention just above.
         let forcing =
@@ -6415,9 +6445,7 @@ compartment (no compartment names): absorption-history state cannot be partially
             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
         }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = jac_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
@@ -6484,9 +6512,14 @@ compartment (no compartment names): absorption-history state cannot be partially
         }
         let state_map = radj_state_template.borrow();
         let mut scratch = radj_scratch.borrow_mut();
-        let ok = radj_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(
+            &radj_plan,
+            &fixed_map,
+            &random_map,
+            &state_map,
+            &mut scratch,
+        )
+        .is_ok();
         let mut acc = vec![0.0; n];
         for row in 0..n {
             let derivatives = if ok {
@@ -6597,9 +6630,14 @@ compartment (no compartment names): absorption-history state cannot be partially
         }
         let state_map = rsadj_state_template.borrow();
         let mut scratch = rsadj_scratch.borrow_mut();
-        let ok = rsadj_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = tape_forward(
+            &rsadj_plan,
+            &fixed_map,
+            &random_map,
+            &state_map,
+            &mut scratch,
+        )
+        .is_ok();
         let mut acc = vec![0.0; k_dim];
         for row in 0..n {
             let derivatives = if ok {
@@ -6800,16 +6838,16 @@ compartment (no compartment names): absorption-history state cannot be partially
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
     })?;
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-    let (checkpointer, forward_soln, _stop) = s
-        .solve_dense_with_checkpointing(&times, None)
-        .map_err(|e| ode_solver_failure("generic_ode adjoint forward solve failed", e))?;
-    record_solve_telemetry(
+    let (checkpointer, forward_soln, _stop) = recorded(
+        s.solve_dense_with_checkpointing(&times, None)
+            .map_err(|e| ode_solver_failure("generic_ode adjoint forward solve failed", e)),
         telemetry::SolveOrder::Adjoint,
         n,
         times.len(),
         s.get_statistics(),
+        s.problem(),
         construction_wall_time_ns,
-    );
+    )?;
 
     let terminal_state = terminal_column.map(|column| {
         (0..n)
@@ -7045,9 +7083,7 @@ fn evaluate_augmented_second_order_rhs(
                 }
             }
         }
-        let ok = plan
-            .ode_tape_forward(fixed, random, state_map, scratch)
-            .is_ok();
+        let ok = tape_forward(plan, fixed, random, state_map, scratch).is_ok();
         for i in 0..n {
             let base = i * chunk_len;
             let nan;
@@ -7157,6 +7193,7 @@ impl<const N: usize> FixedWidthRhs<N> {
         let ok = plan
             .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
             .is_ok();
+        crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i * chunk_len]), !ok);
         for i in 0..n {
             let base = i * chunk_len;
             let derivative = if ok {
@@ -7541,14 +7578,14 @@ fn solve_ode_segment_second_order(
             }
             {
                 let mut scratch = jac_scratch.borrow_mut();
-                let ok = jac_plan
-                    .ode_tape_forward(
-                        fixed_map_now.as_ref().unwrap_or(&fixed_map),
-                        &random_map,
-                        &state_map,
-                        &mut scratch,
-                    )
-                    .is_ok();
+                let ok = tape_forward(
+                    &jac_plan,
+                    fixed_map_now.as_ref().unwrap_or(&fixed_map),
+                    &random_map,
+                    &state_map,
+                    &mut scratch,
+                )
+                .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
                     let diagonal = if ok {
@@ -7686,14 +7723,15 @@ fn solve_ode_segment_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 order,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -7701,14 +7739,15 @@ fn solve_ode_segment_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 order,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -7716,14 +7755,15 @@ fn solve_ode_segment_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 order,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
@@ -7902,8 +7942,7 @@ fn solve_ode_run_second_order(
             }
             {
                 let mut scratch = jac_scratch.borrow_mut();
-                let ok = jac_plan
-                    .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch)
                     .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
@@ -8048,60 +8087,45 @@ fn solve_ode_run_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 order,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 order,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 order,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -10102,14 +10126,14 @@ fn solve_ode_segment_higher_order(
                     dimension,
                 ))
             };
-            let ok = rhs_plan
-                .ode_tape_forward(
-                    fixed_now.as_ref().unwrap_or(&rhs_fixed),
-                    &rhs_random,
-                    &state_map,
-                    &mut scratch,
-                )
-                .is_ok();
+            let ok = tape_forward(
+                &rhs_plan,
+                fixed_now.as_ref().unwrap_or(&rhs_fixed),
+                &rhs_random,
+                &state_map,
+                &mut scratch,
+            )
+            .is_ok();
             // Issue #93: state-independent, so never touched by the Jacobian probes below (see
             // `solve_ode_segment_second_order`'s identical reasoning); a domain violation inside
             // `transit_input_rate` propagates as NaN, matching `ode_tape_forward`'s own convention.
@@ -10210,14 +10234,14 @@ fn solve_ode_segment_higher_order(
                 set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
             }
             let mut scratch = jac_scratch.borrow_mut();
-            let ok = jac_plan
-                .ode_tape_forward(
-                    fixed_map_now.as_ref().unwrap_or(&fixed_map),
-                    &random_map,
-                    &state_map,
-                    &mut scratch,
-                )
-                .is_ok();
+            let ok = tape_forward(
+                &jac_plan,
+                fixed_map_now.as_ref().unwrap_or(&fixed_map),
+                &random_map,
+                &state_map,
+                &mut scratch,
+            )
+            .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
                 y[base + slot] = if ok {
@@ -10278,16 +10302,17 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
-                JetNewton::after_step(&watched_newton, solver.get_statistics())
-            })?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
+                    JetNewton::after_step(&watched_newton, solver.get_statistics())
+                }),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
@@ -10295,16 +10320,17 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
-                JetNewton::after_step(&watched_newton, solver.get_statistics())
-            })?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
+                    JetNewton::after_step(&watched_newton, solver.get_statistics())
+                }),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Tsit45 => {
@@ -10312,14 +10338,15 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            record_solve_telemetry(
+            recorded(
+                drive_generic_ode_segment(&mut solver, state.time, dt),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?;
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
@@ -10484,9 +10511,8 @@ fn solve_ode_run_higher_order(
                 x,
             );
             let mut scratch = rhs_scratch.borrow_mut();
-            let ok = rhs_plan
-                .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
-                .is_ok();
+            let ok =
+                tape_forward(&rhs_plan, &rhs_fixed, &rhs_random, &state_map, &mut scratch).is_ok();
             let mut packed = rhs_packed.borrow_mut();
             for i in 0..n {
                 match if ok {
@@ -10541,9 +10567,8 @@ fn solve_ode_run_higher_order(
                 set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
             }
             let mut scratch = jac_scratch.borrow_mut();
-            let ok = jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok();
+            let ok =
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
                 y[base + slot] = if ok {
@@ -10620,62 +10645,59 @@ fn solve_ode_run_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run_watched(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-                |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run_watched(
+                    &mut solver,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                    |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run_watched(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-                |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run_watched(
+                    &mut solver,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                    |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            results.extend(drive_generic_ode_run(
-                &mut solver,
-                remaining_targets,
-                base_time,
-                last_dt,
-                extract,
-            )?);
-            record_solve_telemetry(
+            results.extend(recorded(
+                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
+                solver.problem(),
                 construction_wall_time_ns,
-            );
+            )?);
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -11241,6 +11263,173 @@ mod tests {
         }
     }
 
+    /// The one-compartment `generic_ode` model with elimination `-(CL/V) sqrt(A)^powers`: with two
+    /// factors it is linear elimination whose right-hand side is undefined at a negative amount;
+    /// with one it empties at a finite time and has no right-hand side past it (issue #14).
+    fn sqrt_guarded_elimination_model(cl: f64, v: f64, powers: usize) -> ExecutableModelPlan {
+        let mut model = one_compartment_generic_ode_scientific_model(cl, v);
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut model.components[0] else {
+            unreachable!()
+        };
+        let mut args = vec![Expression::Divide {
+            numerator: Box::new(Expression::Individual {
+                id: SemanticId("CL_i".into()),
+            }),
+            denominator: Box::new(Expression::Individual {
+                id: SemanticId("V_i".into()),
+            }),
+        }];
+        for _ in 0..powers {
+            args.push(Expression::Sqrt {
+                arg: Box::new(Expression::State {
+                    id: SemanticId("Central".into()),
+                }),
+            });
+        }
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply { args }),
+        };
+        model.compile().unwrap()
+    }
+
+    /// Issue #14: a state watch records and never steers. The predictions inside one are the
+    /// predictions outside it, bit for bit, and it sees what it is there to see: the Rosenbrock
+    /// stepper's first attempt leaves the domain (a domain error, a rejected attempt, an
+    /// evaluation point below zero), and every accepted and written-out amount is the trajectory.
+    #[test]
+    fn a_state_watch_sees_the_trials_and_changes_no_result() {
+        let _guard = crate::telemetry::test_guard();
+        let (cl, v, dose) = (40.0, 1.0, 1.0e6);
+        let plan = sqrt_guarded_elimination_model(cl, v, 2);
+        let subject = bolus_then_observations(dose, &[0.1, 0.5]);
+        for (method, first) in [
+            (GenericOdeSolverMethod::Bdf, false),
+            (GenericOdeSolverMethod::Rodas4, false),
+            (GenericOdeSolverMethod::Bdf, true),
+            (GenericOdeSolverMethod::Rodas4Jet, true),
+        ] {
+            let run = || -> Vec<f64> {
+                if first {
+                    crate::simulate_subject_with_sensitivities(
+                        &plan,
+                        &subject,
+                        &[0.0],
+                        GenericOdeSolverPolicy {
+                            first_order: method,
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap()
+                    .iter()
+                    .map(|p| p.prediction.prediction)
+                    .collect()
+                } else {
+                    crate::simulate_subject(
+                        &plan,
+                        &subject,
+                        &[0.0],
+                        GenericOdeSolverPolicy {
+                            value_only: method,
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap()
+                    .iter()
+                    .map(|p| p.prediction)
+                    .collect()
+                }
+            };
+            let unwatched = run();
+            let (watched, watch) = crate::step_trace::watched_states(1, run);
+            assert_eq!(
+                unwatched.iter().map(|p| p.to_bits()).collect::<Vec<_>>(),
+                watched.iter().map(|p| p.to_bits()).collect::<Vec<_>>(),
+                "{method:?}"
+            );
+            assert!(watch.tape_evaluations > 0, "{method:?}");
+            // Two observation times written out, each the trajectory.
+            assert_eq!(watch.outputs.len(), 2, "{method:?}: {:?}", watch.outputs);
+            for (output, &p) in watch.outputs.iter().zip(&watched) {
+                assert_eq!(output.amounts, vec![p], "{method:?}");
+            }
+            if !(first && method == GenericOdeSolverMethod::Bdf) {
+                assert!(!watch.accepted.is_empty(), "{method:?}");
+                assert!(
+                    watch.accepted.iter().all(|s| s.amounts[0] > 0.0),
+                    "{method:?}"
+                );
+            }
+            if method != GenericOdeSolverMethod::Bdf {
+                assert!(watch.domain_errors > 0, "{method:?}");
+                assert!(watch.rejected_trials > 0, "{method:?}");
+                assert!(
+                    watch.min_evaluated[0] < 0.0,
+                    "{method:?}: {:?}",
+                    watch.min_evaluated
+                );
+            }
+        }
+        // Nothing is collected outside a watch.
+        assert!(!crate::step_trace::is_watching());
+    }
+
+    /// Issue #14: telemetry records a solve that failed, with the work it did and its typed kind,
+    /// where it used to record only solves that finished. `dA/dt = -k sqrt(A)` empties at
+    /// `2 sqrt(A0) / k` (5 h here) and has no right-hand side past it, so a solve to 10 h fails.
+    #[test]
+    fn telemetry_records_a_failed_solve_with_its_work_and_kind() {
+        let _guard = crate::telemetry::test_guard();
+        let plan = sqrt_guarded_elimination_model(4.0, 1.0, 1);
+        let subject = bolus_then_observations(100.0, &[10.0]);
+        for method in [GenericOdeSolverMethod::Bdf, GenericOdeSolverMethod::Rodas4] {
+            telemetry::reset();
+            telemetry::enable();
+            let error = crate::simulate_subject(
+                &plan,
+                &subject,
+                &[0.0],
+                GenericOdeSolverPolicy {
+                    value_only: method,
+                    ..Default::default()
+                },
+            )
+            .expect_err("no right-hand side past the time the amount empties");
+            telemetry::disable();
+            let MantraError::OdeSolverFailure { kind, .. } = error else {
+                panic!("{method:?}: expected a typed solver failure, got {error:?}");
+            };
+            let snapshot = telemetry::snapshot();
+            let value = &snapshot.by_order[0];
+            assert_eq!(value.order, "value");
+            assert_eq!(value.solves, 0, "{method:?}");
+            assert_eq!(value.failed_solves, 1, "{method:?}");
+            assert!(value.steps > 0, "{method:?}: {value:?}");
+            assert!(value.rhs_evaluations > 0, "{method:?}: {value:?}");
+            let failures = &snapshot.solver_failures;
+            let counted = match kind {
+                mantra_types::OdeSolverFailureKind::SingularStageMatrix => {
+                    failures.singular_stage_matrix
+                }
+                mantra_types::OdeSolverFailureKind::MinimumStepSizeReached => {
+                    failures.minimum_step_size_reached
+                }
+                mantra_types::OdeSolverFailureKind::StepBudgetExceeded => {
+                    failures.step_budget_exceeded
+                }
+                mantra_types::OdeSolverFailureKind::NonlinearSolverDiverged => {
+                    failures.nonlinear_solver_diverged
+                }
+                mantra_types::OdeSolverFailureKind::Other => failures.other,
+            };
+            assert_eq!(counted, 1, "{method:?}: {kind:?} {failures:?}");
+        }
+        // Every order has a row, `hessian_vector` included.
+        assert_eq!(
+            telemetry::snapshot().by_order.last().unwrap().order,
+            "hessian_vector"
+        );
+    }
+
     /// Issue #14: a stepper must come back from a trial that leaves the right-hand side's domain.
     /// `dA/dt = -k sqrt(A) sqrt(A)` is linear elimination written so that a negative amount is
     /// outside the right-hand side's domain (the closures answer NaN there). With `k h gamma = 5`
@@ -11251,35 +11440,7 @@ mod tests {
     fn generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain() {
         let _guard = crate::telemetry::test_guard();
         let (cl, v, dose) = (40.0, 1.0, 1.0e6);
-        let mut model = one_compartment_generic_ode_scientific_model(cl, v);
-        let StructuralComponent::GenericOde { derivatives, .. } = &mut model.components[0] else {
-            unreachable!()
-        };
-        derivatives[0] = Expression::Negate {
-            arg: Box::new(Expression::Multiply {
-                args: vec![
-                    Expression::Divide {
-                        numerator: Box::new(Expression::Individual {
-                            id: SemanticId("CL_i".into()),
-                        }),
-                        denominator: Box::new(Expression::Individual {
-                            id: SemanticId("V_i".into()),
-                        }),
-                    },
-                    Expression::Sqrt {
-                        arg: Box::new(Expression::State {
-                            id: SemanticId("Central".into()),
-                        }),
-                    },
-                    Expression::Sqrt {
-                        arg: Box::new(Expression::State {
-                            id: SemanticId("Central".into()),
-                        }),
-                    },
-                ],
-            }),
-        };
-        let plan = model.compile().unwrap();
+        let plan = sqrt_guarded_elimination_model(cl, v, 2);
         let subject = bolus_then_observations(dose, &[0.5]);
         let exact = dose * (-cl / v * 0.5).exp();
 

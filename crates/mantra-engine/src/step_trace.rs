@@ -112,6 +112,147 @@ pub(crate) fn record(run: RunTrace) {
     });
 }
 
+/// One `generic_ode` state a stepper reached or wrote out: its absolute time and each
+/// compartment's amount (the primal of every derivative carrier), in compartment order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WatchedState {
+    pub time: f64,
+    pub amounts: Vec<f64>,
+}
+
+/// What the `generic_ode` steppers on this thread reached and evaluated inside a
+/// [`watched_states`] call (issue #14). Accepted steps, written-out states and rejected trials
+/// are kept apart, because a positivity question is a different question of each: an accepted
+/// state is the trajectory, a written-out state is what a prediction reads (interpolated where
+/// a target falls inside a step), and a rejected trial or a right-hand-side evaluation point is
+/// work the stepper threw away.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StateWatch {
+    /// Every accepted step, as it ended. A first-order diffsol solve steps inside diffsol's own
+    /// `solve_dense_sensitivities`, which shows no step; its states are in `outputs` and in the
+    /// evaluation-point minima only.
+    pub accepted: Vec<WatchedState>,
+    /// Every state written out to a target time.
+    pub outputs: Vec<WatchedState>,
+    /// Right-hand-side (and Jacobian) tape evaluations, and how many of them failed: a value
+    /// outside a function's domain, which the closures hand the stepper as NaN.
+    pub tape_evaluations: u64,
+    pub domain_errors: u64,
+    /// The smallest amount each compartment held at any tape evaluation point: stage, Newton
+    /// iterate or Jacobian point. Empty until the first evaluation.
+    pub min_evaluated: Vec<f64>,
+    /// The Rosenbrock steppers' rejected attempts and the smallest amount each compartment held
+    /// at the end of one (a NaN where the attempt left the domain is not a minimum and is not
+    /// kept). diffsol's steppers show no rejected attempt.
+    pub rejected_trials: u64,
+    pub min_rejected: Vec<f64>,
+}
+
+impl StateWatch {
+    fn evaluated(&mut self, amounts: impl Iterator<Item = f64>, failed: bool) {
+        self.tape_evaluations += 1;
+        if failed {
+            self.domain_errors += 1;
+        }
+        fold_min(&mut self.min_evaluated, amounts);
+    }
+}
+
+fn fold_min(into: &mut Vec<f64>, amounts: impl Iterator<Item = f64>) {
+    for (i, amount) in amounts.enumerate() {
+        if i == into.len() {
+            into.push(f64::INFINITY);
+        }
+        if amount < into[i] {
+            into[i] = amount;
+        }
+    }
+}
+
+struct Watching {
+    compartments: usize,
+    watch: StateWatch,
+}
+
+thread_local! {
+    static WATCH: RefCell<Option<Watching>> = const { RefCell::new(None) };
+    static WATCHING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `run` and returns it with what every `generic_ode` stepper it ran on this thread reached
+/// and evaluated (issue #14). `compartments` is the model's compartment count: an augmented
+/// stepper state holds one chunk per compartment with the amount first (every derivative order's
+/// layout), so an amount is read at `i * len / compartments`. Off unless a caller turns it on; it
+/// records, never steers.
+pub fn watched_states<R>(compartments: usize, run: impl FnOnce() -> R) -> (R, StateWatch) {
+    let outer = WATCH.with(|slot| {
+        slot.borrow_mut().replace(Watching {
+            compartments,
+            watch: StateWatch::default(),
+        })
+    });
+    let was = WATCHING.replace(true);
+    let result = run();
+    WATCHING.set(was);
+    let collected = WATCH.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), outer));
+    (result, collected.map(|w| w.watch).unwrap_or_default())
+}
+
+pub(crate) fn is_watching() -> bool {
+    WATCHING.get()
+}
+
+fn with_watch(f: impl FnOnce(&mut Watching)) {
+    if !WATCHING.get() {
+        return;
+    }
+    WATCH.with(|slot| {
+        if let Some(watching) = slot.borrow_mut().as_mut() {
+            f(watching);
+        }
+    });
+}
+
+/// The amounts in an augmented stepper state `y` of length `len` (see [`watched_states`]).
+fn amounts_of(compartments: usize, len: usize, at: impl Fn(usize) -> f64) -> Vec<f64> {
+    if compartments == 0 || !len.is_multiple_of(compartments) {
+        return Vec::new();
+    }
+    let stride = len / compartments;
+    (0..compartments).map(|i| at(i * stride)).collect()
+}
+
+/// Records an accepted step that ended at absolute `time` in augmented state `y` (`len` entries
+/// read through `at`).
+pub(crate) fn record_accepted_state(time: f64, len: usize, at: impl Fn(usize) -> f64) {
+    with_watch(|w| {
+        let amounts = amounts_of(w.compartments, len, at);
+        w.watch.accepted.push(WatchedState { time, amounts });
+    });
+}
+
+/// Records a state written out to absolute target `time`.
+pub(crate) fn record_output_state(time: f64, len: usize, at: impl Fn(usize) -> f64) {
+    with_watch(|w| {
+        let amounts = amounts_of(w.compartments, len, at);
+        w.watch.outputs.push(WatchedState { time, amounts });
+    });
+}
+
+/// Records a rejected Rosenbrock attempt that ended in augmented state `y`.
+pub(crate) fn record_rejected_trial(len: usize, at: impl Fn(usize) -> f64) {
+    with_watch(|w| {
+        w.watch.rejected_trials += 1;
+        let amounts = amounts_of(w.compartments, len, at);
+        fold_min(&mut w.watch.min_rejected, amounts.into_iter());
+    });
+}
+
+/// Records one tape evaluation at `amounts` (physical, compartment order) and whether it failed.
+pub(crate) fn record_tape_evaluation(amounts: impl Iterator<Item = f64>, failed: bool) {
+    with_watch(|w| w.watch.evaluated(amounts, failed));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -28,6 +28,7 @@
 //! objective values are — a scheduling difference cannot change a step count, but a failed and
 //! retried subject can. Treat these as cost evidence, never as a correctness gate.
 
+use mantra_types::OdeSolverFailureKind;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -129,6 +130,27 @@ static SEGMENT_TARGETS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 // as opposed to the BDF order/step-size ramp, which `reset` cannot preserve — see `ode.rs`'s
 // `record_solve_telemetry` doc).
 static CONSTRUCTION_WALL_TIME_NS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+// Issue #14: the work behind a step, which the step counts alone do not show. diffsol's
+// operators count right-hand-side calls, Jacobian evaluations and Jacobian-vector products
+// (`OpStatistics`); the Rosenbrock steppers count their own, back-solves included. A solve that
+// failed is counted too, with the work it did, under `FAILED_SOLVES` rather than `SOLVES`.
+static RHS_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static JACOBIAN_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static JACOBIAN_PRODUCTS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static BACK_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static FAILED_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+const FAILURE_KIND_COUNT: usize = 5;
+static FAILURES_BY_KIND: [AtomicU64; FAILURE_KIND_COUNT] = [ZERO_COUNTER; FAILURE_KIND_COUNT];
+
+fn failure_index(kind: OdeSolverFailureKind) -> usize {
+    match kind {
+        OdeSolverFailureKind::SingularStageMatrix => 0,
+        OdeSolverFailureKind::MinimumStepSizeReached => 1,
+        OdeSolverFailureKind::StepBudgetExceeded => 2,
+        OdeSolverFailureKind::NonlinearSolverDiverged => 3,
+        OdeSolverFailureKind::Other => 4,
+    }
+}
 
 static SUBJECT_EVALUATIONS: AtomicU64 = AtomicU64::new(0);
 static SUBJECT_EVALUATIONS_UNCONVERGED: AtomicU64 = AtomicU64::new(0);
@@ -219,9 +241,17 @@ pub fn reset() {
             &AUGMENTED_STATE_WIDTH_SUM,
             &SEGMENT_TARGETS,
             &CONSTRUCTION_WALL_TIME_NS,
+            &RHS_EVALUATIONS,
+            &JACOBIAN_EVALUATIONS,
+            &JACOBIAN_PRODUCTS,
+            &BACK_SOLVES,
+            &FAILED_SOLVES,
         ] {
             counter[order].store(0, Ordering::Relaxed);
         }
+    }
+    for counter in &FAILURES_BY_KIND {
+        counter.store(0, Ordering::Relaxed);
     }
     SUBJECT_EVALUATIONS.store(0, Ordering::Relaxed);
     SUBJECT_EVALUATIONS_UNCONVERGED.store(0, Ordering::Relaxed);
@@ -543,8 +573,8 @@ pub(crate) fn record_auto_explicit_steps_discarded(steps: usize, for_its_pace: b
     }
 }
 
-/// The diffsol-side counters for one completed segment solve, as read from
-/// `OdeSolverStatistics` after the stepping loop finishes.
+/// The diffsol-side counters for one segment solve, as read from `OdeSolverStatistics` and the
+/// right-hand side's `OpStatistics` after the stepping loop finishes or fails.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SegmentSolveStatistics {
     pub steps: u64,
@@ -554,9 +584,21 @@ pub struct SegmentSolveStatistics {
     pub linear_solver_setups: u64,
     pub linear_solver_setups_from_convergence_fail: u64,
     pub linear_solver_setups_from_error_test_fail: u64,
+    /// Right-hand-side calls (a forward-differenced Jacobian's columns included).
+    pub rhs_evaluations: u64,
+    /// Jacobian matrices evaluated, by the closure or by forward differences.
+    pub jacobian_evaluations: u64,
+    /// Jacobian-vector products.
+    pub jacobian_products: u64,
+    /// Linear back-solves with a factored stage matrix, where the stepper counts them (the
+    /// Rosenbrock steppers: one per stage). diffsol does not count its own; a Newton iteration
+    /// makes one.
+    pub back_solves: u64,
+    /// How the solve failed, if it did.
+    pub failure: Option<OdeSolverFailureKind>,
 }
 
-/// Records one completed `generic_ode` segment (or batched run) solve.
+/// Records one `generic_ode` segment (or batched run) solve, completed or failed.
 ///
 /// `augmented_state_width` is the full diffsol state length, so
 /// `augmented_state_width_sum / solves` in a snapshot gives the mean augmented width actually
@@ -578,7 +620,17 @@ pub fn record_segment_solve(
         return;
     }
     let i = order.index();
-    SOLVES[i].fetch_add(1, Ordering::Relaxed);
+    match statistics.failure {
+        None => SOLVES[i].fetch_add(1, Ordering::Relaxed),
+        Some(kind) => {
+            FAILURES_BY_KIND[failure_index(kind)].fetch_add(1, Ordering::Relaxed);
+            FAILED_SOLVES[i].fetch_add(1, Ordering::Relaxed)
+        }
+    };
+    RHS_EVALUATIONS[i].fetch_add(statistics.rhs_evaluations, Ordering::Relaxed);
+    JACOBIAN_EVALUATIONS[i].fetch_add(statistics.jacobian_evaluations, Ordering::Relaxed);
+    JACOBIAN_PRODUCTS[i].fetch_add(statistics.jacobian_products, Ordering::Relaxed);
+    BACK_SOLVES[i].fetch_add(statistics.back_solves, Ordering::Relaxed);
     AUGMENTED_STATE_WIDTH_SUM[i].fetch_add(augmented_state_width as u64, Ordering::Relaxed);
     SEGMENT_TARGETS[i].fetch_add(targets as u64, Ordering::Relaxed);
     CONSTRUCTION_WALL_TIME_NS[i].fetch_add(construction_wall_time_ns, Ordering::Relaxed);
@@ -639,6 +691,29 @@ pub struct OrderTelemetry {
     pub construction_wall_time_ns: u64,
     /// Mean `OdeBuilder::build()` wall-clock nanoseconds per solve of this order.
     pub mean_construction_wall_time_ns: f64,
+    /// Issue #14: right-hand-side calls, Jacobian evaluations, Jacobian-vector products and
+    /// counted back-solves (see `SegmentSolveStatistics`), and the solves that failed. Every
+    /// other counter in this row includes the work of a failed solve; `solves` does not count it.
+    #[serde(default)]
+    pub rhs_evaluations: u64,
+    #[serde(default)]
+    pub jacobian_evaluations: u64,
+    #[serde(default)]
+    pub jacobian_products: u64,
+    #[serde(default)]
+    pub back_solves: u64,
+    #[serde(default)]
+    pub failed_solves: u64,
+}
+
+/// Failed `generic_ode` solves by their typed kind (issue #14).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct SolverFailureCounts {
+    pub singular_stage_matrix: u64,
+    pub minimum_step_size_reached: u64,
+    pub step_budget_exceeded: u64,
+    pub nonlinear_solver_diverged: u64,
+    pub other: u64,
 }
 
 /// A point-in-time read of every counter.
@@ -673,8 +748,9 @@ pub struct TelemetrySnapshot {
     pub mean_native_sens_closure_calls_per_solve: f64,
     /// `directional_jac_closure_calls / by_order[Directional].solves`.
     pub mean_directional_jac_closure_calls_per_solve: f64,
-    /// Issue #270: explicit (`tsit45`) attempts made by `auto` solves. Their steps are in no
-    /// `by_order` row unless the attempt finished.
+    /// Issue #270: explicit (`tsit45`) attempts made by `auto` solves. An attempt that fell back
+    /// is a failed solve in its `by_order` row and in `solver_failures` (issue #14), with the
+    /// steps it took.
     #[serde(default)]
     pub auto_explicit_attempts: u64,
     /// Those that fell back to `bdf`.
@@ -687,6 +763,9 @@ pub struct TelemetrySnapshot {
     /// away.
     #[serde(default)]
     pub auto_explicit_steps_discarded: u64,
+    /// Issue #14: failed solves by kind, across every order.
+    #[serde(default)]
+    pub solver_failures: SolverFailureCounts,
 }
 
 pub const TELEMETRY_SNAPSHOT_SCHEMA: &str = "mantra.solver-telemetry/v1alpha1";
@@ -713,6 +792,7 @@ pub fn snapshot() -> TelemetrySnapshot {
         SolveOrder::Directional,
         SolveOrder::Adjoint,
         SolveOrder::ConditionalModeDirectional,
+        SolveOrder::HessianVector,
     ] {
         let i = order.index();
         let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);
@@ -742,6 +822,11 @@ pub fn snapshot() -> TelemetrySnapshot {
             // also ran the corrector, so the denominator is their sum.
             mean_newton_iterations_per_step: ratio(newton_iterations, steps + error_test_failures),
             error_test_failure_rate: ratio(error_test_failures, steps + error_test_failures),
+            rhs_evaluations: load(&RHS_EVALUATIONS),
+            jacobian_evaluations: load(&JACOBIAN_EVALUATIONS),
+            jacobian_products: load(&JACOBIAN_PRODUCTS),
+            back_solves: load(&BACK_SOLVES),
+            failed_solves: load(&FAILED_SOLVES),
         });
     }
     let subject_evaluations = SUBJECT_EVALUATIONS.load(Ordering::Relaxed);
@@ -784,6 +869,16 @@ pub fn snapshot() -> TelemetrySnapshot {
         auto_explicit_fallbacks: AUTO_EXPLICIT_FALLBACKS.load(Ordering::Relaxed),
         auto_explicit_given_up_on_pace: AUTO_EXPLICIT_GIVEN_UP_ON_PACE.load(Ordering::Relaxed),
         auto_explicit_steps_discarded: AUTO_EXPLICIT_STEPS_DISCARDED.load(Ordering::Relaxed),
+        solver_failures: {
+            let load = |kind| FAILURES_BY_KIND[failure_index(kind)].load(Ordering::Relaxed);
+            SolverFailureCounts {
+                singular_stage_matrix: load(OdeSolverFailureKind::SingularStageMatrix),
+                minimum_step_size_reached: load(OdeSolverFailureKind::MinimumStepSizeReached),
+                step_budget_exceeded: load(OdeSolverFailureKind::StepBudgetExceeded),
+                nonlinear_solver_diverged: load(OdeSolverFailureKind::NonlinearSolverDiverged),
+                other: load(OdeSolverFailureKind::Other),
+            }
+        },
     }
 }
 

@@ -571,6 +571,7 @@ where
             });
         }
         *rejected_attempts += 1;
+        crate::step_trace::record_rejected_trial(n, |i| y_new.get_index(i));
         if *rejects_budget == 0 {
             return Err(MantraError::OdeSolverFailure {
                 kind: OdeSolverFailureKind::NonlinearSolverDiverged,
@@ -621,26 +622,100 @@ where
     for<'b> Rhs::M: std::ops::Add<&'b Rhs::M, Output = Rhs::M>,
     LS: LaLinearSolver<Rhs::M>,
 {
-    let construction_started = std::time::Instant::now();
-    let mut results = Vec::with_capacity(targets.len());
     if targets.is_empty() {
-        return Ok(results);
+        return Ok(Vec::new());
     }
+    let operator_before = rhs_op.statistics();
+    let mut accepted_steps: u64 = 0;
+    let mut rejected_attempts: u64 = 0;
+    let result = rodas4_steps::<Rhs, LS>(
+        rhs_op,
+        n,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        physical_stride,
+        physical_count,
+        solve_order,
+        &mut accepted_steps,
+        &mut rejected_attempts,
+    );
+
+    // Recorded whether the run finished or failed (issue #14). Every attempt, accepted or
+    // rejected, builds and factors one stage matrix and back-solves it once per stage; an
+    // augmented run forward-differences its Jacobian, which is right-hand-side calls.
+    let attempts = accepted_steps + rejected_attempts;
+    let operator = rhs_op.statistics();
+    telemetry::record_segment_solve(
+        solve_order,
+        n,
+        targets.len(),
+        telemetry::SegmentSolveStatistics {
+            steps: accepted_steps,
+            error_test_failures: rejected_attempts,
+            newton_iterations: 0,
+            newton_failures: 0,
+            // Rodas4 has no Newton corrector, so every attempt (accepted or rejected) factors the
+            // stage matrix exactly once — unlike bdf/esdirk34, where a linear-solver setup only
+            // happens on a stale-Jacobian refresh, not every Newton iteration.
+            linear_solver_setups: attempts,
+            linear_solver_setups_from_convergence_fail: 0,
+            linear_solver_setups_from_error_test_fail: rejected_attempts,
+            rhs_evaluations: (operator.number_of_calls - operator_before.number_of_calls) as u64,
+            jacobian_evaluations: if physical_stride > 1 {
+                attempts
+            } else {
+                (operator.number_of_matrix_evals - operator_before.number_of_matrix_evals) as u64
+            },
+            jacobian_products: (operator.number_of_jac_muls - operator_before.number_of_jac_muls)
+                as u64,
+            back_solves: attempts * STAGES as u64,
+            failure: result.as_ref().err().map(crate::ode::failure_kind),
+        },
+        // Nothing is built: the stage matrix is part of every attempt.
+        0,
+    );
+    result
+}
+
+/// The stepping loop of [`drive_rodas4_run`], counting its accepted steps and rejected attempts
+/// into the caller's counters so that a failed run's work is still recorded.
+#[allow(clippy::too_many_arguments)]
+fn rodas4_steps<Rhs, LS>(
+    rhs_op: &Rhs,
+    n: usize,
+    y0: Rhs::V,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    physical_stride: usize,
+    physical_count: usize,
+    solve_order: telemetry::SolveOrder,
+    accepted_steps: &mut u64,
+    rejected_attempts: &mut u64,
+) -> Result<Vec<Rhs::V>>
+where
+    Rhs: NonLinearOpJacobian<T = f64>,
+    for<'b> Rhs::M: std::ops::Add<&'b Rhs::M, Output = Rhs::M>,
+    LS: LaLinearSolver<Rhs::M>,
+{
+    let mut results = Vec::with_capacity(targets.len());
     let t_stop = *targets.last().expect("non-empty targets");
 
     let mut y = y0;
     let mut t = base_time;
     let mut next_idx = 0usize;
-    let mut accepted_steps: u64 = 0;
-    let mut rejected_attempts: u64 = 0;
     // Initial step-size guess: aim directly at the stop time, letting the controller shrink it on
     // the first rejection. Reasonable for a research spike's short, event-delimited segments.
     let mut dt_guess = t_stop - base_time;
     let mut covered = crate::step_trace::is_tracing().then(Vec::new);
 
     while t < t_stop {
-        accepted_steps += 1;
-        if accepted_steps as usize > RODAS4_STEP_BUDGET {
+        *accepted_steps += 1;
+        if *accepted_steps as usize > RODAS4_STEP_BUDGET {
             return Err(MantraError::OdeSolverFailure {
                 kind: OdeSolverFailureKind::StepBudgetExceeded,
                 message: format!(
@@ -662,10 +737,11 @@ where
             physical_stride,
             physical_count,
             &mut rejects_budget,
-            &mut rejected_attempts,
+            rejected_attempts,
         )?;
         dt_guess = step.next_dt;
         t = step.t_start + step.dt;
+        crate::step_trace::record_accepted_state(t, n, |i| step.y_end.get_index(i));
 
         while next_idx < targets.len() && targets[next_idx] <= t {
             let target = targets[next_idx];
@@ -674,9 +750,10 @@ where
             } else {
                 step.interpolate(target)
             };
+            crate::step_trace::record_output_state(target, n, |i| value.get_index(i));
             results.push(value);
             if let Some(covered) = covered.as_mut() {
-                covered.push(accepted_steps + rejected_attempts);
+                covered.push(*accepted_steps + *rejected_attempts);
             }
             next_idx += 1;
         }
@@ -689,30 +766,10 @@ where
             base_time,
             targets: targets.to_vec(),
             attempts_at_target,
-            accepted: accepted_steps,
-            rejected: rejected_attempts,
+            accepted: *accepted_steps,
+            rejected: *rejected_attempts,
         });
     }
-
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-    telemetry::record_segment_solve(
-        solve_order,
-        n,
-        targets.len(),
-        telemetry::SegmentSolveStatistics {
-            steps: accepted_steps,
-            error_test_failures: rejected_attempts,
-            newton_iterations: 0,
-            newton_failures: 0,
-            // Rodas4 has no Newton corrector, so every attempt (accepted or rejected) factors the
-            // stage matrix exactly once — unlike bdf/esdirk34, where a linear-solver setup only
-            // happens on a stale-Jacobian refresh, not every Newton iteration.
-            linear_solver_setups: accepted_steps + rejected_attempts,
-            linear_solver_setups_from_convergence_fail: 0,
-            linear_solver_setups_from_error_test_fail: rejected_attempts,
-        },
-        construction_wall_time_ns,
-    );
 
     debug_assert_eq!(next_idx, targets.len());
     Ok(results)
