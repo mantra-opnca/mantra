@@ -136,6 +136,32 @@ def from_pharmpy(
                     )
                 )
 
+    # Issue #34: several independent PharmPy distributions are one MANTRA block whose declared
+    # block-diagonal structure has a group per distribution: the cross-distribution covariances
+    # are structural zeros in both, and MANTRA has exactly one subject-level block.
+    if len(re_blocks) > 1:
+        effects_all = [eff for block in re_blocks for eff in block.effects]
+        n_all = len(effects_all)
+        merged = [[0.0] * n_all for _ in range(n_all)]
+        offset = 0
+        for block in re_blocks:
+            size = len(block.effects)
+            for r in range(size):
+                for c in range(size):
+                    merged[offset + r][offset + c] = block.covariance[r][c]
+            offset += size
+        for kind in symbol_types.values():
+            if isinstance(kind, dict) and kind.get("op") == "omega":
+                kind["block"] = "IIV"
+        re_blocks = [
+            RandomEffectBlockIR(
+                id="IIV",
+                effects=effects_all,
+                covariance=merged,
+                structure=[list(block.effects) for block in re_blocks],
+            )
+        ]
+
     # 2. Identify statements: individual parameters vs ODEs vs outputs
     indiv_params: list[IndividualParameterIR] = []
     cs_statement = None

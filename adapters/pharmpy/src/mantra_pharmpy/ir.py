@@ -38,6 +38,27 @@ class RandomEffectBlockIR:
     # it declares the matrix as well: the wire form is written back as it was read.
     covariance_cholesky: list[list[float]] | None = None
     covariance_declared: bool = True
+    # A declared block-diagonal structure (issue #34): the groups of `effects` whose cross-group
+    # covariances are structural zeros. `None` when the package declares none, and then every
+    # covariance of the block is estimated, the zero ones included.
+    structure: list[list[str]] | None = None
+
+
+# The keys of a random-effect block this adapter translates. Any other key (`same`, for one) is
+# refused by name rather than dropped, since dropping it would change what is estimated.
+RANDOM_EFFECT_BLOCK_KEYS = {"id", "effects", "covariance", "covariance_cholesky", "level", "structure"}
+
+
+def parse_covariance_structure(block: dict[str, Any]) -> list[list[str]] | None:
+    structure = block.get("structure")
+    if structure is None:
+        return None
+    if structure.get("kind") != "block_diagonal":
+        raise ValueError(
+            f"unsupported covariance structure {structure.get('kind')!r} on random-effect block "
+            f"{block['id']}"
+        )
+    return [list(group) for group in structure["blocks"]]
 
 
 def covariance_from_lower(lower: list[list[float]]) -> list[list[float]]:
@@ -180,6 +201,11 @@ def load_mantra_ir(
     # Random effects
     random_effects: list[RandomEffectBlockIR] = []
     for re in scientific_model.get("random_effects", []):
+        unknown = sorted(set(re) - RANDOM_EFFECT_BLOCK_KEYS)
+        if unknown:
+            raise ValueError(
+                f"unsupported random-effect block field(s) {', '.join(unknown)} on block {re['id']}"
+            )
         covariance = [[float(x) for x in row] for row in re.get("covariance", [])]
         factor = re.get("covariance_cholesky")
         if factor is not None:
@@ -198,6 +224,7 @@ def load_mantra_ir(
                 level=re.get("level"),
                 covariance_cholesky=factor,
                 covariance_declared=bool(covariance),
+                structure=parse_covariance_structure(re),
             )
         )
 
@@ -351,6 +378,8 @@ def dump_mantra_ir(
             block["covariance_cholesky"] = re.covariance_cholesky
         if re.level is not None:
             block["level"] = re.level
+        if re.structure is not None:
+            block["structure"] = {"kind": "block_diagonal", "blocks": re.structure}
         random_effects.append(block)
 
     individual_parameters: list[dict[str, Any]] = []

@@ -1095,3 +1095,56 @@ def test_a_covariance_factor_its_cells_cannot_hold_stops_export():
         to_pharmpy(_factor_declared(package, lower))
     with pytest.raises(ValueError):
         export_envelope(_factor_declared(package, lower))
+
+
+def _oral_package():
+    root = Path(__file__).parents[3]
+    return json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+
+
+def test_a_block_diagonal_structure_exports_one_distribution_per_group_and_round_trips():
+    """Issue #34: a declared structure's cross-group covariances are structural zeros, so the
+    PharmPy model has a distribution per group (JointNormal for CL/V, Normal for KA), and reading it
+    back gives the one MANTRA block with the same structure, not one block per distribution."""
+    package = _oral_package()
+    block = package["scientific_model"]["random_effects"][0]
+    block["structure"] = {"kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V"], ["ETA_KA"]]}
+    model, certificate = to_pharmpy(package)
+    distributions = list(model.random_variables.iiv)
+    assert [list(d.names) for d in distributions] == [["ETA_CL", "ETA_V"], ["ETA_KA"]]
+    assert isinstance(distributions[0], pmm.JointNormalDistribution)
+    assert isinstance(distributions[1], pmm.NormalDistribution)
+    classes = {e["construct"]: e["class"] for e in certificate["entries"]}
+    assert classes[f"random_effects.{block['id']}.structure"] == "exact"
+    assert f"random_effects.{block['id']}.dense" not in classes
+
+    rebuilt, _ = from_pharmpy(model)
+    blocks = rebuilt["scientific_model"]["random_effects"]
+    assert len(blocks) == 1
+    assert blocks[0]["effects"] == ["ETA_CL", "ETA_V", "ETA_KA"]
+    assert blocks[0]["structure"] == block["structure"]
+    assert blocks[0]["covariance"] == block["covariance"]
+
+
+def test_a_block_without_a_structure_is_dense_even_where_its_covariances_are_zero():
+    """Issue #34: MANTRA estimates every covariance of a block that declares no structure, the
+    zero ones included, so exporting a numerically diagonal block as independent Normals (and
+    certifying it exact) would fix covariances MANTRA estimates."""
+    package = _oral_package()
+    block = package["scientific_model"]["random_effects"][0]
+    block["covariance"] = [[0.09, 0.0, 0.0], [0.0, 0.09, 0.0], [0.0, 0.0, 0.16]]
+    model, certificate = to_pharmpy(package)
+    distributions = list(model.random_variables.iiv)
+    assert len(distributions) == 1
+    assert isinstance(distributions[0], pmm.JointNormalDistribution)
+    classes = {e["construct"]: e["class"] for e in certificate["entries"]}
+    assert classes[f"random_effects.{block['id']}.dense"] == "equivalent_rewrite"
+    assert f"random_effects.{block['id']}.diagonal" not in classes
+
+
+def test_a_random_effect_field_the_adapter_does_not_translate_is_refused():
+    package = _oral_package()
+    block = package["scientific_model"]["random_effects"][0]
+    block["same"] = [{"source": ["ETA_CL"], "replicas": [["ETA_V"]]}]
+    with pytest.raises(ValueError, match="same"):
+        to_pharmpy(package)

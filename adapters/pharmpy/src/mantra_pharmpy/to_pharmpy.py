@@ -175,59 +175,83 @@ def to_pharmpy(
             symbol_types[eff] = "random_effect"
             source_map["random_effects"][eff] = eff
 
-        # Check if block is diagonal
-        is_diagonal = True
-        for i in range(n_effects):
-            for j in range(n_effects):
-                if i != j and cov[i][j] != 0.0:
-                    is_diagonal = False
-                    break
-            if not is_diagonal:
-                break
-
-        if is_diagonal:
+        # The distributions follow the block's declared structure (issue #34): one per group, a
+        # Normal for a singleton and a JointNormal otherwise, so a cross-group covariance is a
+        # structural zero in the PharmPy model exactly as it is in MANTRA. A block that declares
+        # no structure has every covariance estimated, including any that are zero now, so it is
+        # one JointNormal whatever its numbers are.
+        groups = re_block.structure if re_block.structure is not None else [effects]
+        if re_block.structure is not None:
             certificate_entries.append(
                 {
-                    "construct": f"random_effects.{re_block.id}.diagonal",
+                    "construct": f"random_effects.{re_block.id}.structure",
                     "class": "exact",
-                    "explanation": "diagonal IIV block mapped to independent Normal random variables",
+                    "explanation": (
+                        "block-diagonal structure mapped to one distribution per group (Normal for "
+                        "a singleton, JointNormalDistribution otherwise); cross-group covariances "
+                        "are structural zeros in both"
+                    ),
                 }
             )
-            for i, eff in enumerate(effects):
-                omega_name = f"OMEGA_{eff}"
-                for j, other in enumerate(effects):
-                    omega_names[(re_block.id, eff, other)] = omega_name if i == j else None
-                param_objects.append(Parameter(name=omega_name, init=cov[i][i], lower=0.0))
-                dist = NormalDistribution.create(eff, "iiv", 0, sympy.Symbol(omega_name))
-                rv_distributions.append(dist)
-        else:
+        elif n_effects > 1:
             certificate_entries.append(
                 {
                     "construct": f"random_effects.{re_block.id}.dense",
                     "class": "equivalent_rewrite",
-                    "explanation": "dense IIV block mapped to JointNormalDistribution with covariance parameters",
+                    "explanation": (
+                        "IIV block with no declared structure mapped to JointNormalDistribution with "
+                        "a parameter for every covariance; a covariance declared zero is an initial "
+                        "value, estimated in MANTRA and in the PharmPy model alike"
+                    ),
                 }
             )
+        else:
+            certificate_entries.append(
+                {
+                    "construct": f"random_effects.{re_block.id}.diagonal",
+                    "class": "exact",
+                    "explanation": "single IIV effect mapped to a Normal random variable",
+                }
+            )
+        position = {eff: i for i, eff in enumerate(effects)}
+        group_of = {eff: g for g, group in enumerate(groups) for eff in group}
+        for eff in effects:
+            for other in effects:
+                if group_of[eff] != group_of[other]:
+                    omega_names[(re_block.id, eff, other)] = None
+        for group in groups:
+            if len(group) == 1:
+                eff = group[0]
+                omega_name = f"OMEGA_{eff}"
+                omega_names[(re_block.id, eff, eff)] = omega_name
+                param_objects.append(
+                    Parameter(name=omega_name, init=cov[position[eff]][position[eff]], lower=0.0)
+                )
+                rv_distributions.append(
+                    NormalDistribution.create(eff, "iiv", 0, sympy.Symbol(omega_name))
+                )
+                continue
             var_matrix_rows = []
-            for i in range(n_effects):
+            for i, first in enumerate(group):
                 row_symbs = []
-                for j in range(n_effects):
+                for j, second in enumerate(group):
+                    a, b = position[first], position[second]
                     if i == j:
-                        p_name = f"OMEGA_{effects[i]}"
-                        param_objects.append(Parameter(name=p_name, init=cov[i][i], lower=0.0))
+                        p_name = f"OMEGA_{first}"
+                        param_objects.append(Parameter(name=p_name, init=cov[a][a], lower=0.0))
                     elif i < j:
-                        p_name = f"OMEGA_{effects[i]}_{effects[j]}"
-                        param_objects.append(Parameter(name=p_name, init=cov[i][j]))
+                        p_name = f"OMEGA_{first}_{second}"
+                        param_objects.append(Parameter(name=p_name, init=cov[a][b]))
                     else:
-                        p_name = f"OMEGA_{effects[j]}_{effects[i]}"
-                    omega_names[(re_block.id, effects[i], effects[j])] = p_name
+                        p_name = f"OMEGA_{second}_{first}"
+                    omega_names[(re_block.id, first, second)] = p_name
                     row_symbs.append(sympy.Symbol(p_name))
                 var_matrix_rows.append(row_symbs)
-
-            joint_dist = JointNormalDistribution.create(
-                effects, "iiv", [0] * n_effects, sympy.Matrix(var_matrix_rows)
+            rv_distributions.append(
+                JointNormalDistribution.create(
+                    list(group), "iiv", [0] * len(group), sympy.Matrix(var_matrix_rows)
+                )
             )
-            rv_distributions.append(joint_dist)
 
     # 3. Individual Parameters
     statements_list = []
