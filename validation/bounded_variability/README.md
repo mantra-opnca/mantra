@@ -201,7 +201,7 @@ Truth: `V` = 20.0 on (10.0, 40.0), chart-scale `omega_V` = 0.6; 100 subjects per
 
 | model | V | omega_V | max gradient norm |
 |---|---|---|---|
-| declared `inverse_logit` | 19.316 (-3.4%) | 0.535 (-10.8%) | 1.0e-05 |
+| declared `inverse_logit` | 19.316 (-3.4%) | 0.535 (-10.8%) | 3.3e-06 |
 | log-scale control `V*exp(eta)` | 19.378 (-3.1%) | 0.049 (-91.8%) | 6.2e-06 |
 
 ![Declared bounded variability recovery](assets/declared-bounded-variability-recovery.png)

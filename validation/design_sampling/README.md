@@ -154,8 +154,8 @@ supremum rather than an interior optimum (pass; pass).
 Every report records `engine_version` 0.1.0, `os` macos, `arch` aarch64, `rustc`
 rustc 1.98.0 (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
 stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
-search 0.64 s, comparator 1.37 s, simulation-estimation
-3.00 s.
+search 0.64 s, comparator 1.40 s, simulation-estimation
+3.01 s.
 
 ## Simulation-estimation
 
@@ -167,24 +167,24 @@ and reference schedules (common random numbers). Each replicate is fitted with t
 
 | schedule | requested | converged | not converged | fit errors | simulation failures |
 |---|---|---|---|---|---|
-| baseline | 400 | 378 | 22 | 0 | 0 |
-| selected | 400 | 396 | 4 | 0 | 0 |
-| reference | 400 | 397 | 3 | 0 | 0 |
+| baseline | 400 | 400 | 0 | 0 | 0 |
+| selected | 400 | 400 | 0 | 0 | 0 |
+| reference | 400 | 400 | 0 | 0 | 0 |
 
 Statistics on the log scale over converged replicates; coverage is of the design-predicted Wald interval
 (`±z·√diag(G⁻¹)`) over **all requested** replicates, a non-converged replicate counting as a miss.
 
 | schedule | parameter | converged | bias ± MC error | empirical SD | FIM-predicted SE | SD / SE | coverage ± MC error |
 |---|---|---|---|---|---|---|---|
-| baseline (2.00, 6.00, 12.00) | CL | 378/400 | -0.0062 ± 0.0028 | 0.0547 | 0.0315 | 1.74 | 0.682 ± 0.023 |
-| baseline (2.00, 6.00, 12.00) | V | 378/400 | -0.0067 ± 0.0029 | 0.0560 | 0.0592 | 0.95 | 0.910 ± 0.014 |
-| baseline (2.00, 6.00, 12.00) | Ka | 378/400 | 0.3880 ± 0.1413 | 2.7467 | 0.2173 | 12.64 | 0.858 ± 0.017 |
-| selected (0.69, 2.76, 8.49) | CL | 396/400 | -0.0022 ± 0.0025 | 0.0499 | 0.0284 | 1.76 | 0.720 ± 0.022 |
-| selected (0.69, 2.76, 8.49) | V | 396/400 | -0.0006 ± 0.0016 | 0.0311 | 0.0315 | 0.99 | 0.945 ± 0.011 |
-| selected (0.69, 2.76, 8.49) | Ka | 396/400 | -0.0017 ± 0.0028 | 0.0559 | 0.0568 | 0.98 | 0.940 ± 0.012 |
-| reference (0.69, 2.76, 8.49) | CL | 397/400 | -0.0023 ± 0.0025 | 0.0499 | 0.0284 | 1.76 | 0.723 ± 0.022 |
-| reference (0.69, 2.76, 8.49) | V | 397/400 | -0.0006 ± 0.0016 | 0.0311 | 0.0315 | 0.99 | 0.948 ± 0.011 |
-| reference (0.69, 2.76, 8.49) | Ka | 397/400 | -0.0015 ± 0.0028 | 0.0559 | 0.0568 | 0.98 | 0.943 ± 0.012 |
+| baseline (2.00, 6.00, 12.00) | CL | 400/400 | -0.0069 ± 0.0028 | 0.0562 | 0.0315 | 1.78 | 0.718 ± 0.023 |
+| baseline (2.00, 6.00, 12.00) | V | 400/400 | -0.0062 ± 0.0028 | 0.0553 | 0.0592 | 0.93 | 0.965 ± 0.009 |
+| baseline (2.00, 6.00, 12.00) | Ka | 400/400 | 0.5249 ± 0.1589 | 3.1773 | 0.2173 | 14.62 | 0.897 ± 0.015 |
+| selected (0.69, 2.76, 8.49) | CL | 400/400 | -0.0022 ± 0.0025 | 0.0500 | 0.0284 | 1.76 | 0.725 ± 0.022 |
+| selected (0.69, 2.76, 8.49) | V | 400/400 | -0.0006 ± 0.0016 | 0.0310 | 0.0315 | 0.98 | 0.955 ± 0.010 |
+| selected (0.69, 2.76, 8.49) | Ka | 400/400 | -0.0017 ± 0.0028 | 0.0559 | 0.0568 | 0.98 | 0.950 ± 0.011 |
+| reference (0.69, 2.76, 8.49) | CL | 400/400 | -0.0022 ± 0.0025 | 0.0500 | 0.0284 | 1.76 | 0.725 ± 0.022 |
+| reference (0.69, 2.76, 8.49) | V | 400/400 | -0.0006 ± 0.0016 | 0.0310 | 0.0315 | 0.98 | 0.955 ± 0.010 |
+| reference (0.69, 2.76, 8.49) | Ka | 400/400 | -0.0017 ± 0.0028 | 0.0559 | 0.0568 | 0.98 | 0.950 ± 0.011 |
 
 ### Fit-reported standard errors
 
@@ -195,21 +195,21 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 
 | schedule | parameter | mean fit SE | SD / mean fit SE | mean interval width (log) | coverage / all requested | coverage / covariance succeeded | relative bias (mean / median) |
 |---|---|---|---|---|---|---|---|
-| baseline | CL | 0.0525 | 1.04 | 0.206 | 0.890 | 0.942 | -0.0047 / -0.0069 |
-| baseline | V | 0.0547 | 1.02 | 0.214 | 0.875 | 0.926 | -0.0052 / -0.0018 |
-| baseline | Ka | 18.4782 | 0.15 | 72.433 | 0.897 | 0.950 | 2256652569847.4517 / -0.0014 |
-| selected | CL | 0.0487 | 1.02 | 0.191 | 0.927 | 0.937 | -0.0009 / -0.0045 |
-| selected | V | 0.0310 | 1.00 | 0.122 | 0.940 | 0.949 | -0.0002 / 0.0002 |
-| selected | Ka | 0.0556 | 1.00 | 0.218 | 0.940 | 0.949 | -0.0001 / -0.0017 |
-| reference | CL | 0.0487 | 1.02 | 0.191 | 0.930 | 0.937 | -0.0010 / -0.0046 |
-| reference | V | 0.0310 | 1.00 | 0.122 | 0.943 | 0.950 | -0.0001 / 0.0003 |
-| reference | Ka | 0.0556 | 1.00 | 0.218 | 0.943 | 0.950 | 0.0000 / -0.0016 |
+| baseline | CL | 0.0525 | 1.07 | 0.206 | 0.935 | 0.935 | -0.0053 / -0.0060 |
+| baseline | V | 0.0545 | 1.02 | 0.214 | 0.925 | 0.925 | -0.0047 / -0.0016 |
+| baseline | Ka | 25.2221 | 0.13 | 98.869 | 0.953 | 0.953 | 2132537749278.9590 / 0.0008 |
+| selected | CL | 0.0487 | 1.03 | 0.191 | 0.938 | 0.938 | -0.0010 / -0.0045 |
+| selected | V | 0.0310 | 1.00 | 0.122 | 0.950 | 0.950 | -0.0001 / 0.0003 |
+| selected | Ka | 0.0557 | 1.00 | 0.218 | 0.950 | 0.950 | -0.0001 / -0.0015 |
+| reference | CL | 0.0487 | 1.03 | 0.191 | 0.938 | 0.938 | -0.0010 / -0.0045 |
+| reference | V | 0.0310 | 1.00 | 0.122 | 0.950 | 0.950 | -0.0001 / 0.0003 |
+| reference | Ka | 0.0557 | 1.00 | 0.218 | 0.950 | 0.950 | -0.0001 / -0.0015 |
 
 | schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
 |---|---|---|---|---|
-| baseline | 378 | 0 | 1.2 | 7141 |
-| selected | 396 | 0 | 0.9 | 4017 |
-| reference | 397 | 0 | 0.9 | 4016 |
+| baseline | 400 | 0 | 1.2 | 5116 |
+| selected | 400 | 0 | 0.9 | 3677 |
+| reference | 400 | 0 | 0.9 | 3677 |
 
 Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
 
@@ -222,12 +222,12 @@ the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generato
 
 | schedule | parameter | converged | bias | SD (independent data) | SD (mantra-simulated) | ratio |
 |---|---|---|---|---|---|---|
-| baseline | CL | 186/200 | -0.0051 | 0.0565 | 0.0541 | 1.04 |
-| baseline | Ka | 186/200 | +0.3947 | 2.5993 | 3.4950 | 0.74 |
-| baseline | V | 186/200 | -0.0104 | 0.0559 | 0.0540 | 1.04 |
-| optimum | CL | 196/200 | +0.0050 | 0.0477 | 0.0487 | 0.98 |
-| optimum | Ka | 196/200 | -0.0074 | 0.0568 | 0.0547 | 1.04 |
-| optimum | V | 196/200 | -0.0051 | 0.0303 | 0.0299 | 1.01 |
+| baseline | CL | 200/200 | -0.0072 | 0.0573 | 0.0570 | 1.01 |
+| baseline | Ka | 200/200 | +0.5693 | 3.1219 | 4.1185 | 0.76 |
+| baseline | V | 200/200 | -0.0093 | 0.0548 | 0.0536 | 1.02 |
+| optimum | CL | 200/200 | +0.0047 | 0.0473 | 0.0490 | 0.97 |
+| optimum | Ka | 200/200 | -0.0080 | 0.0565 | 0.0546 | 1.04 |
+| optimum | V | 200/200 | -0.0052 | 0.0300 | 0.0299 | 1.00 |
 
 ![recovery](assets/recovery_sd.png)
 ![Ka estimates](assets/ka_estimates.png)
@@ -238,8 +238,8 @@ the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generato
   baseline (2, 6, 12) has no sample before absorption is over, so the likelihood is flat as Ka → ∞. Its bulk is fine: the
   robust SD of log Ka is 0.224 against the FIM-predicted 0.217. But
   11 of 400 replicates ran away (|log error| > 1, largest Ka = 1.02e+15 /h), and
-  8 of those were reported **converged** — a convergence flag at a flat boundary is not evidence of
-  identification. Those replicates alone make the baseline's empirical SD 2.75
+  11 of those were reported **converged** — a convergence flag at a flat boundary is not evidence of
+  identification. Those replicates alone make the baseline's empirical SD 3.18
   (bulk SD without them 0.244). The selected schedule has 0 runaway replicates and SD ≈ the predicted SE with no bias.
   (An earlier draft of this note described the baseline as showing Ka/k flip-flop; the estimates contain no mass near k = 0.2 /h,
   so that description was wrong and is removed.)
@@ -248,7 +248,7 @@ the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generato
 * **What the FIM does not know.** The eta-zero information is computed without the IIV on CL. Between-subject scatter
   `ω² = 0.04` adds `ω²/N` to the variance of the population CL estimate, so the expected SD is `√(ω²/N + SE²)`, not `SE`:
   for the selected schedule that is 0.0497 against
-  an observed 0.0499, which is why CL's SD/SE is ≈ 1.76 and its predicted-interval coverage is low. V and Ka
+  an observed 0.0500, which is why CL's SD/SE is ≈ 1.76 and its predicted-interval coverage is low. V and Ka
   carry no IIV and match the prediction (SD/SE ≈ 1, coverage ≈ 0.95). The heavy test asserts the derived CL expectation. A first
   guess of "1.0–1.6 × SE" for CL was written before this was worked out and failed at 1.76; it was replaced by the derivation,
   not by a band chosen to pass.

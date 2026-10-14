@@ -10,6 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use mantra_fit::IterationRejectionReason;
 use mantra_fit::{
     fit_with_optimizer, FitConfig, FitResult, OptimizerKind, PlateauObjective, PlateauStepGate,
     StoppingPolicy,
@@ -21,8 +22,9 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// A plateau is the only way these configs can stop: the gradient tolerance is unreachable and
-/// the multiplier makes the gradient bound vacuous. The tolerance is far below rounding because a
+/// The gradient tolerance is unreachable and the multiplier makes the plateau's gradient bound
+/// vacuous, so a plateau is how these configs stop, or, where no step can pass the plateau test, the
+/// stop at the objective's resolution that shares the same bound (issue #34). The tolerance is far below rounding because a
 /// fit of this fixture does reach `5e-14`: since issue #280 it passes `1e-12`, which it never did
 /// in 60 iterations before.
 fn plateau_config(objective_tolerance: f64, stopping: StoppingPolicy) -> FitConfig {
@@ -36,7 +38,28 @@ fn plateau_config(objective_tolerance: f64, stopping: StoppingPolicy) -> FitConf
     }
 }
 
-fn row(label: &str, optimizer: &str, result: &FitResult) -> Value {
+/// What ended a fit: when it did not converge, a collapsed radius, its iteration budget, or a
+/// search that took no step before it; else the stop at the objective's resolution, the gradient
+/// tolerance or the plateau.
+fn ended_on(result: &FitResult, config: &FitConfig) -> &'static str {
+    let last = result.iterations.last();
+    if !result.converged {
+        return match last.and_then(|entry| entry.rejection_reason) {
+            Some(IterationRejectionReason::TrustRegionCollapsed) => "collapsed radius",
+            _ if result.iterations.len() >= config.max_iterations => "budget",
+            _ => "no step found",
+        };
+    }
+    if result.stopped_at_noise_floor {
+        "objective's resolution"
+    } else if last.is_some_and(|entry| entry.gradient_norm < config.gradient_tolerance) {
+        "gradient tolerance"
+    } else {
+        "plateau"
+    }
+}
+
+fn row(label: &str, optimizer: &str, result: &FitResult, config: &FitConfig) -> Value {
     let radius = result
         .iterations
         .iter()
@@ -53,6 +76,7 @@ fn row(label: &str, optimizer: &str, result: &FitResult) -> Value {
             .filter(|entry| entry.rejection_reason.is_some()).count(),
         "first_step": result.iterations.first().map(|entry| entry.step),
         "stopping_policy_recorded": result.stopping_policy.is_some(),
+        "ended_on": ended_on(result, config),
     })
 }
 
@@ -101,8 +125,9 @@ fn main() {
                 },
                 ..Default::default()
             };
-            let result = run(optimizer, &plateau_config(tolerance, stopping));
-            rows.push(row(label, name, &result));
+            let config = plateau_config(tolerance, stopping);
+            let result = run(optimizer, &config);
+            rows.push(row(label, name, &result, &config));
         }
     }
     groups.push(json!({
@@ -123,10 +148,12 @@ fn main() {
             plateau_step_gate: gate,
             ..Default::default()
         };
+        let config = plateau_config(1e-3, stopping);
         rows.push(row(
             label,
             "rtr",
-            &run(OptimizerKind::Rtr, &plateau_config(1e-3, stopping)),
+            &run(OptimizerKind::Rtr, &config),
+            &config,
         ));
     }
     groups.push(json!({
@@ -169,7 +196,12 @@ fn main() {
             stopping,
             ..base.clone()
         };
-        rows.push(row(label, "rtr", &run(OptimizerKind::Rtr, &config)));
+        rows.push(row(
+            label,
+            "rtr",
+            &run(OptimizerKind::Rtr, &config),
+            &config,
+        ));
     }
     groups.push(json!({
         "name": "trust_region",
@@ -217,7 +249,7 @@ fn main() {
                 stopping,
                 ..line_search.clone()
             };
-            rows.push(row(label, name, &run(optimizer, &config)));
+            rows.push(row(label, name, &run(optimizer, &config), &config));
         }
     }
     groups.push(json!({

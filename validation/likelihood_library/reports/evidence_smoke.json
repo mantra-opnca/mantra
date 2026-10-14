@@ -17466,14 +17466,14 @@
       "truth": 25.0
     },
     {
-      "converged": 0,
+      "converged": 2,
       "estimates": [
         12.241362772426953,
         6.329736303433541
       ],
       "family": "student_t",
       "fits": 2,
-      "max_final_gradient_norm": 0.0001255715732593344,
+      "max_final_gradient_norm": 0.00006358024746796559,
       "median": 12.241362772426953,
       "observations": 360,
       "optimizer": "Rtr",
@@ -17486,14 +17486,14 @@
       "truth": 5.0
     },
     {
-      "converged": 0,
+      "converged": 2,
       "estimates": [
         0.2970097123851846,
         0.2492896021486183
       ],
       "family": "student_t",
       "fits": 2,
-      "max_final_gradient_norm": 0.0001255715732593344,
+      "max_final_gradient_norm": 0.00006358024746796559,
       "median": 0.2970097123851846,
       "observations": 360,
       "optimizer": "Rtr",

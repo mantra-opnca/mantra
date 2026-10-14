@@ -2026,6 +2026,46 @@
     },
     {
       "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_composition/fixtures/pk_autoinduction.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate ENZ",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_composition/fixtures/pk_oral_concentration.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -8.828496550378633,
+        "generic_ode": -8.828496550354654,
+        "relative_gap": 2.4397465931999756e-12
+      },
+      "max_relative_gap": {
+        "conditional_nll": 5.520521373672658e-12,
+        "gradient": 7.578640625212211e-12,
+        "hessian": 9.548473512811234e-12,
+        "prediction": 7.429651148294256e-10
+      },
+      "smallest_prediction_at_modes": 0.14295965081422254,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
         "intravenous bolus",
         "intravenous finite-duration",
         "extravascular finite-duration"

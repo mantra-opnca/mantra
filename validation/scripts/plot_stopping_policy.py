@@ -32,11 +32,11 @@ def fmt(value, digits=4):
 
 def table(group):
     lines = [f"**{md(group['title'])}**", "",
-             "| Optimizer | Rule | Converged | Iterations | Objective | Largest radius | Rejected steps |",
-             "|---|---|---|---:|---:|---:|---:|"]
+             "| Optimizer | Rule | Converged | Ended on | Iterations | Objective | Largest radius | Rejected steps |",
+             "|---|---|---|---|---:|---:|---:|---:|"]
     for row in group["rows"]:
         lines.append("| " + " | ".join(md(c) for c in [
-            row["optimizer"], row["rule"], fmt(row["converged"]), row["iterations"],
+            row["optimizer"], row["rule"], fmt(row["converged"]), row["ended_on"], row["iterations"],
             fmt(row["objective"]), fmt(row["largest_radius"], 2), row["rejected_steps"]]) + " |")
     return "\n".join(lines)
 

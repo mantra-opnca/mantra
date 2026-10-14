@@ -31,14 +31,14 @@
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515757885823,
-          "seconds": 1.699964292
+          "seconds": 1.6402364999999999
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515757885823,
-          "seconds": 1.5842463329999998
+          "seconds": 1.6436840830000001
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -124,7 +124,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.005042708,
+      "flatten_seconds": 0.005704042,
       "links": [],
       "max_relative_gap": {
         "conditional_nll": 0.0,
@@ -169,14 +169,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 506.6189750453805,
-          "seconds": 1.072153333
+          "seconds": 1.06791675
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 506.6189750453805,
-          "seconds": 0.992771541
+          "seconds": 0.982650292
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -257,7 +257,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001467417,
+      "flatten_seconds": 0.001546833,
       "links": [
         {
           "from": "pk.CP",
@@ -308,14 +308,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 404.33629978681853,
-          "seconds": 1.7990255
+          "seconds": 1.814089834
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 404.33629978681853,
-          "seconds": 1.629889542
+          "seconds": 1.636799
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -396,7 +396,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001650166,
+      "flatten_seconds": 0.001664583,
       "links": [
         {
           "from": "pk.CP",
@@ -451,17 +451,17 @@
       ],
       "fit": {
         "flattened": {
-          "converged": false,
-          "iterations": 30,
-          "objective": -1292.5818918410255,
-          "seconds": 2.104738917
+          "converged": true,
+          "iterations": 9,
+          "objective": -1292.581891834779,
+          "seconds": 2.326346542
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
-          "converged": false,
-          "iterations": 30,
-          "objective": -1292.5818918410255,
-          "seconds": 1.879575875
+          "converged": true,
+          "iterations": 9,
+          "objective": -1292.581891834779,
+          "seconds": 2.075527959
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -537,7 +537,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001598917,
+      "flatten_seconds": 0.001601041,
       "links": [
         {
           "from": "pk.CP",
@@ -595,7 +595,7 @@
       "endpoints": 3,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002223666,
+      "flatten_seconds": 0.002244292,
       "links": [
         {
           "from": "pk.CP",
@@ -659,7 +659,7 @@
       "endpoints": 4,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002701375,
+      "flatten_seconds": 0.002745042,
       "links": [
         {
           "from": "pk.CP",
@@ -722,14 +722,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -78.75706410552777,
-          "seconds": 1.959869125
+          "seconds": 2.017453375
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -78.75706410552777,
-          "seconds": 1.975182333
+          "seconds": 2.0224115
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -805,7 +805,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001358708,
+      "flatten_seconds": 0.00141475,
       "links": [
         {
           "from": "processing.AUC",

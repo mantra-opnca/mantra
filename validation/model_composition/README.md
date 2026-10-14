@@ -148,13 +148,13 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-168 analytical fixtures: 114 lowered and compared against their closed forms (102 of them through the joint Hessian), 34 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 7.16e-09 and the largest conditional NLL, gradient or Hessian gap 4.27e-09, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+170 analytical fixtures: 115 lowered and compared against their closed forms (103 of them through the joint Hessian), 35 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 7.16e-09 and the largest conditional NLL, gradient or Hessian gap 4.27e-09, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `one_compartment_linear` | 134 | 92 | 29 | 13 | 6.22e-09 | 3.23e-11 | 4.62e-10 | 3.05e-10 | 0.00125 |
+| `one_compartment_linear` | 136 | 93 | 30 | 13 | 6.22e-09 | 3.23e-11 | 4.62e-10 | 3.05e-10 | 0.00125 |
 | `mammillary_linear` | 17 | 10 | 2 | 5 | 2.02e-09 | 7.87e-11 | 2.72e-10 | 1.10e-09 | 1.81e-10 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.16e-12 | 4.52e-12 | 5.81e-12 | 1.07e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.98e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
@@ -192,6 +192,7 @@ a free `omega` read (issue #97). The lowered package still compiles:
 | the joint derivatives | unsupported feature: subject ExtravascularInstantaneous source row 1 is an ordinary observed record on an endpoint whose likelihood scores aggregate (summary-st | 3 |
 | everything | unsupported feature: iov_lumped models are only implemented for the one_compartment_linear kernel (issue #183 research spike) | 3 |
 | everything | validation error: unresolved fixed parameter or covariate ADA | 2 |
+| everything | validation error: unresolved fixed parameter or covariate ENZ | 1 |
 | everything | validation error: unresolved fixed parameter or covariate WT | 15 |
 | everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::COHORT::0_0 | 1 |
 | everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::SLOW | 2 |
@@ -341,8 +342,8 @@ a fast one. The collector (`mantra_engine::step_trace::traced_ode_steps`) record
 <!-- generated:step-traces:begin -->
 | case | absorption rate (1/h) | accepted steps, PK alone | accepted steps, PK and PD coupled | steps the PD state adds |
 |---|---:|---:|---:|---:|
-| fixture absorption | 1.10 | 659 | 675 | 2.4% |
-| fast absorption | 20.0 | 789 | 840 | 6.5% |
+| fixture absorption | 1.10 | 697 | 712 | 2.2% |
+| fast absorption | 20.0 | 826 | 877 | 6.2% |
 <!-- generated:step-traces:end -->
 
 ![Accepted step sizes of the coupled and PK-alone solves, and the error of states of very different size under one norm](assets/step_size_traces.png)
@@ -360,18 +361,18 @@ absolute tolerance while the PD state does not. Each solve is compared with a re
 <!-- generated:step-tolerance:begin -->
 | amount scale f | peak amount (dose times f) | atol | accepted steps | largest relative error, concentration | largest relative error, response |
 |---:|---:|---:|---:|---:|---:|
-| 1.00e-09 | 2.00e-07 | 1.00e-10 | 345 | 2.33e-06 | 3.27e-07 |
-| 1.00e-09 | 2.00e-07 | 1.00e-14 | 378 | 3.95e-07 | 3.25e-07 |
-| 1.00e-07 | 2.00e-05 | 1.00e-10 | 347 | 1.64e-06 | 3.19e-07 |
-| 1.00e-07 | 2.00e-05 | 1.00e-14 | 465 | 2.02e-07 | 2.99e-07 |
-| 1.00e-05 | 0.00200 | 1.00e-10 | 378 | 3.96e-07 | 3.25e-07 |
-| 1.00e-05 | 0.00200 | 1.00e-14 | 603 | 1.07e-07 | 3.06e-07 |
-| 0.00100 | 0.200 | 1.00e-10 | 465 | 2.02e-07 | 3.00e-07 |
-| 0.00100 | 0.200 | 1.00e-14 | 746 | 2.93e-08 | 3.01e-07 |
-| 1.00 | 200 | 1.00e-10 | 675 | 6.44e-08 | 2.97e-07 |
-| 1.00 | 200 | 1.00e-14 | 941 | 2.45e-08 | 2.98e-07 |
-| 1000 | 2.00e+05 | 1.00e-10 | 882 | 2.69e-08 | 2.99e-07 |
-| 1000 | 2.00e+05 | 1.00e-14 | 1050 | 2.49e-08 | 2.97e-07 |
+| 1.00e-09 | 2.00e-07 | 1.00e-10 | 376 | 2.33e-06 | 3.27e-07 |
+| 1.00e-09 | 2.00e-07 | 1.00e-14 | 409 | 3.95e-07 | 3.25e-07 |
+| 1.00e-07 | 2.00e-05 | 1.00e-10 | 378 | 1.64e-06 | 3.19e-07 |
+| 1.00e-07 | 2.00e-05 | 1.00e-14 | 500 | 2.02e-07 | 2.99e-07 |
+| 1.00e-05 | 0.00200 | 1.00e-10 | 409 | 3.96e-07 | 3.25e-07 |
+| 1.00e-05 | 0.00200 | 1.00e-14 | 640 | 1.07e-07 | 3.06e-07 |
+| 0.00100 | 0.200 | 1.00e-10 | 500 | 2.02e-07 | 3.00e-07 |
+| 0.00100 | 0.200 | 1.00e-14 | 783 | 2.93e-08 | 3.01e-07 |
+| 1.00 | 200 | 1.00e-10 | 712 | 6.44e-08 | 2.97e-07 |
+| 1.00 | 200 | 1.00e-14 | 978 | 2.45e-08 | 2.98e-07 |
+| 1000 | 2.00e+05 | 1.00e-10 | 919 | 2.69e-08 | 2.99e-07 |
+| 1000 | 2.00e+05 | 1.00e-14 | 1096 | 2.49e-08 | 2.97e-07 |
 <!-- generated:step-tolerance:end -->
 
 Because the tolerance is per component, a state's relative accuracy is governed by `rtol` until

@@ -3360,7 +3360,7 @@
         0.8738951729062779,
         0.6190392062315571,
         0.7691331863011476,
-        0.8079226840236724,
+        0.8079226950308401,
         0.7182531016910219,
         0.6312717768287313
       ],
@@ -3409,7 +3409,7 @@
       "converged": 9,
       "estimates": [
         49.619914106472415,
-        40.02800830532832,
+        40.0281399707675,
         40.90367074935767,
         42.99399820095845,
         41.73642022573697,
@@ -3420,12 +3420,12 @@
       ],
       "family": "zero_inflated_beta",
       "fits": 9,
-      "max_final_gradient_norm": 0.00003250390645914457,
+      "max_final_gradient_norm": 5.073998929438943e-6,
       "median": 41.73642022573697,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "KAPPA",
-      "q25": 40.02800830532832,
+      "q25": 40.0281399707675,
       "q75": 42.99399820095845,
       "scenario": "zero_inflated_beta (proportions with exact zeros)",
       "start": 15.0,
@@ -3436,7 +3436,7 @@
       "converged": 9,
       "estimates": [
         -0.3708595789307461,
-        -0.48718953730500836,
+        -0.48719084562769294,
         -0.3939042854063373,
         -0.5826053061600572,
         -0.44031183943824803,
@@ -3447,7 +3447,7 @@
       ],
       "family": "zero_inflated_beta",
       "fits": 9,
-      "max_final_gradient_norm": 0.00003250390645914457,
+      "max_final_gradient_norm": 5.073998929438943e-6,
       "median": -0.4871908456319597,
       "observations": 360,
       "optimizer": "Rtr",
@@ -3460,7 +3460,7 @@
       "truth": -0.5
     },
     {
-      "converged": 8,
+      "converged": 9,
       "estimates": [
         0.4343631943974079,
         0.7539612796824938,
@@ -3474,7 +3474,7 @@
       ],
       "family": "zero_inflated_poisson_prediction_weight",
       "fits": 9,
-      "max_final_gradient_norm": 0.00001700217826083878,
+      "max_final_gradient_norm": 0.000016509761112352407,
       "median": 0.5293952545803894,
       "observations": 360,
       "optimizer": "Rtr",
@@ -3487,7 +3487,7 @@
       "truth": 0.5
     },
     {
-      "converged": 8,
+      "converged": 9,
       "estimates": [
         -0.27588468332636584,
         -0.32786465143110066,
@@ -3501,7 +3501,7 @@
       ],
       "family": "zero_inflated_poisson_prediction_weight",
       "fits": 9,
-      "max_final_gradient_norm": 0.00001700217826083878,
+      "max_final_gradient_norm": 0.000016509761112352407,
       "median": -0.32786465143110066,
       "observations": 360,
       "optimizer": "Rtr",

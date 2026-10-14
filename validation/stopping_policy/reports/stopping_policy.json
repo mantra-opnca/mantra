@@ -6,6 +6,7 @@
       "rows": [
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 5,
           "largest_radius": 4.0,
@@ -17,6 +18,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 5,
           "largest_radius": 4.0,
@@ -28,6 +30,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 3,
           "largest_radius": 4.0,
@@ -39,6 +42,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.021295202940643253,
           "iterations": 1,
           "largest_radius": 1.0,
@@ -50,6 +54,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.021295202940643253,
           "iterations": 11,
           "largest_radius": 16.0,
@@ -61,6 +66,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.021295202940643253,
           "iterations": 1,
           "largest_radius": 1.0,
@@ -72,6 +78,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.5,
           "iterations": 8,
           "largest_radius": null,
@@ -83,6 +90,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.5,
           "iterations": 46,
           "largest_radius": null,
@@ -94,6 +102,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.5,
           "iterations": 8,
           "largest_radius": null,
@@ -105,6 +114,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.015625,
           "iterations": 17,
           "largest_radius": null,
@@ -116,6 +126,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.015625,
           "iterations": 19,
           "largest_radius": null,
@@ -127,6 +138,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.015625,
           "iterations": 17,
           "largest_radius": null,
@@ -138,6 +150,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 11,
           "largest_radius": null,
@@ -149,6 +162,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 13,
           "largest_radius": null,
@@ -160,6 +174,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 11,
           "largest_radius": null,
@@ -177,6 +192,7 @@
       "rows": [
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 8,
           "largest_radius": 4.0,
@@ -188,6 +204,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 6,
           "largest_radius": 4.0,
@@ -199,6 +216,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.0,
           "iterations": 6,
           "largest_radius": 4.0,
@@ -209,13 +227,14 @@
           "stopping_policy_recorded": true
         },
         {
-          "converged": false,
+          "converged": true,
+          "ended_on": "objective's resolution",
           "first_step": 1.0,
-          "iterations": 60,
-          "largest_radius": 100.0,
-          "objective": -32.98432452015218,
+          "iterations": 10,
+          "largest_radius": 4.0,
+          "objective": -32.984324524854436,
           "optimizer": "rtr",
-          "rejected_steps": 52,
+          "rejected_steps": 2,
           "rule": "0 (never)",
           "stopping_policy_recorded": true
         }
@@ -227,6 +246,7 @@
       "rows": [
         {
           "converged": true,
+          "ended_on": "gradient tolerance",
           "first_step": 1.0,
           "iterations": 7,
           "largest_radius": 4.0,
@@ -238,6 +258,7 @@
         },
         {
           "converged": true,
+          "ended_on": "gradient tolerance",
           "first_step": 1.0,
           "iterations": 7,
           "largest_radius": 4.0,
@@ -249,6 +270,7 @@
         },
         {
           "converged": true,
+          "ended_on": "gradient tolerance",
           "first_step": 0.5,
           "iterations": 21,
           "largest_radius": 0.5,
@@ -260,6 +282,7 @@
         },
         {
           "converged": true,
+          "ended_on": "gradient tolerance",
           "first_step": 1.0,
           "iterations": 7,
           "largest_radius": 4.0,
@@ -277,6 +300,7 @@
       "rows": [
         {
           "converged": false,
+          "ended_on": "budget",
           "first_step": 0.78125,
           "iterations": 60,
           "largest_radius": null,
@@ -288,6 +312,7 @@
         },
         {
           "converged": false,
+          "ended_on": "budget",
           "first_step": 0.1953125,
           "iterations": 60,
           "largest_radius": null,
@@ -299,6 +324,7 @@
         },
         {
           "converged": false,
+          "ended_on": "no step found",
           "first_step": 0.0,
           "iterations": 1,
           "largest_radius": null,
@@ -310,6 +336,7 @@
         },
         {
           "converged": false,
+          "ended_on": "no step found",
           "first_step": 0.0,
           "iterations": 1,
           "largest_radius": null,
@@ -321,6 +348,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 0.01220703125,
           "iterations": 32,
           "largest_radius": null,
@@ -332,6 +360,7 @@
         },
         {
           "converged": false,
+          "ended_on": "budget",
           "first_step": 0.000762939453125,
           "iterations": 60,
           "largest_radius": null,
@@ -343,6 +372,7 @@
         },
         {
           "converged": false,
+          "ended_on": "no step found",
           "first_step": 0.0,
           "iterations": 1,
           "largest_radius": null,
@@ -354,6 +384,7 @@
         },
         {
           "converged": false,
+          "ended_on": "no step found",
           "first_step": 0.0,
           "iterations": 1,
           "largest_radius": null,
@@ -365,6 +396,7 @@
         },
         {
           "converged": true,
+          "ended_on": "plateau",
           "first_step": 1.5625,
           "iterations": 23,
           "largest_radius": null,
@@ -376,6 +408,7 @@
         },
         {
           "converged": false,
+          "ended_on": "budget",
           "first_step": 0.390625,
           "iterations": 60,
           "largest_radius": null,
@@ -387,6 +420,7 @@
         },
         {
           "converged": false,
+          "ended_on": "no step found",
           "first_step": 0.0,
           "iterations": 1,
           "largest_radius": null,
@@ -398,6 +432,7 @@
         },
         {
           "converged": false,
+          "ended_on": "no step found",
           "first_step": 0.0,
           "iterations": 1,
           "largest_radius": null,

@@ -165,7 +165,7 @@ A mixture has no closed-form Fisher weight, so the production likelihood declare
 
 ### Parameter recovery through the default `Rtr`
 
-Each row simulates 9 independent datasets (60 subjects, 360 observations each) from the exact sampler at the true parameters, then refits from a perturbed start with the default `Rtr` (structural parameters start 1.3x and 0.8x off). *Converged* counts fits meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of `3e-05`. The median must be within 35% of the truth.
+Each row simulates 9 independent datasets (60 subjects, 360 observations each) from the exact sampler at the true parameters, then refits from a perturbed start with the default `Rtr` (structural parameters start 1.3x and 0.8x off). *Converged* counts fits meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of `2e-05`. The median must be within 35% of the truth.
 
 | scenario | parameter | truth | start | median estimate | IQR | converged |
 |---|---|--:|--:|--:|---|:-:|
@@ -174,8 +174,8 @@ Each row simulates 9 independent datasets (60 subjects, 360 observations each) f
 | cub (shifted binomial + uniform ratings) | `LOGIT_UNIFORM` | -0.9 | 0.5 | -0.873 (+3.0%) | -1.07 to -0.676 | 9/9 |
 | zero_inflated_beta (proportions with exact zeros) | `KAPPA` | 40 | 15 | 41.7 (+4.3%) | 40 to 43 | 9/9 |
 | zero_inflated_beta (proportions with exact zeros) | `LOGIT_ZERO` | -0.5 | 0.7 | -0.487 (+2.6%) | -0.559 to -0.44 | 9/9 |
-| inflation falling with the prediction (a + b * pred) | `A` | 0.5 | -0.5 | 0.529 (+5.9%) | 0.412 to 0.754 | 8/9 |
-| inflation falling with the prediction (a + b * pred) | `B` | -0.3 | 0.1 | -0.328 (-9.3%) | -0.337 to -0.282 | 8/9 |
+| inflation falling with the prediction (a + b * pred) | `A` | 0.5 | -0.5 | 0.529 (+5.9%) | 0.412 to 0.754 | 9/9 |
+| inflation falling with the prediction (a + b * pred) | `B` | -0.3 | 0.1 | -0.328 (-9.3%) | -0.337 to -0.282 | 9/9 |
 
 ### Figures
 

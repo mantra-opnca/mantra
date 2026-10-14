@@ -225,7 +225,7 @@ Individual parameters (the null directions let a volume and its clearances drift
 | +0.50 | `joint-simultaneous` | True | 135 | 11 | 104.6665 | 0.0793 | 2.04e-06 |
 | +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.0056 | 4.02e-13 |
 | +0.75 (shipped) | `joint-simultaneous` | True | 129 | 6 | 104.6666 | 0.117 | 2.67e-06 |
-| +1.00 | `rtr` | False | 87 | 66 | 119.3904 | 9.44e-08 | 4.33e+22 |
+| +1.00 | `rtr` | False | 100 | 15 | 116.6257 | 8.63e-10 | 4.34e+22 |
 | +1.00 | `joint-simultaneous` | True | 164 | 12 | 104.6665 | 0.116 | 1.91e-06 |
 | -1.00 | `rtr` | True | 45 | 17 | 104.6662 | 0.936 | 1.18e-11 |
 | -1.00 | `joint-simultaneous` | True | 133 | 14 | 104.6664 | 0.0353 | 1.56e-06 |

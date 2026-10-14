@@ -146,8 +146,8 @@ scenario is fitted with the leaf model, a **naive control** that omits the corre
 
 | model | median K_MEAN bias | IQR | converged | max gradient norm |
 |---|---|---|---|---|
-| leaf, variance form | -2.7% | -5.9% to +7.0% | 8/8 | 1.6e-05 |
-| leaf, SD/correlation form | -2.7% | -5.9% to +7.0% | 8/8 | 1.6e-05 |
+| leaf, variance form | -2.7% | -5.9% to +7.0% | 8/8 | 4.1e-06 |
+| leaf, SD/correlation form | -2.7% | -5.9% to +7.0% | 8/8 | 4.1e-06 |
 | naive (no leaf) | -18.3% | -21.5% to -11.0% | 8/8 | 2.8e-06 |
 | wrong form | +8.2% | +3.5% to +36.6% | 8/8 | 3.2e-06 |
 
@@ -155,9 +155,9 @@ scenario is fitted with the leaf model, a **naive control** that omits the corre
 
 | model | median V bias | IQR | converged | max gradient norm |
 |---|---|---|---|---|
-| leaf, variance form | -0.1% | -1.6% to +1.9% | 7/8 | 1.6e-04 |
-| naive (no leaf) | +13.7% | +12.8% to +16.8% | 7/8 | 1.4e-04 |
-| wrong form | -11.8% | -13.2% to -10.1% | 7/8 | 1.4e-05 |
+| leaf, variance form | -0.1% | -1.6% to +1.9% | 8/8 | 3.6e-06 |
+| naive (no leaf) | +13.7% | +12.8% to +16.8% | 8/8 | 6.6e-06 |
+| wrong form | -11.8% | -13.2% to -10.1% | 8/8 | 1.4e-05 |
 
 ![Recovery](assets/recovery-smoke.png)
 
@@ -175,10 +175,10 @@ at the fitted residual, and the maximized Laplace objective is unchanged. A grad
 
 | leaf | seeds | max estimate relation error | max objective difference |
 |---|---|---|---|
-| `omega` (variance vs naive) | 8 | 7.0e-06 | 1.7e-06 |
-| `sigma` (variance vs naive) | 8 | 7.8e-06 | 5.8e-06 |
-| `omega` (variance form vs SD/correlation form) | 8 | 8.3e-15 | - |
-| `sigma` (scale form vs `V exp(-sigma/2)`) | 8 | 2.1e-06 | - |
+| `omega` (variance vs naive) | 8 | 7.3e-07 | 1.7e-06 |
+| `sigma` (variance vs naive) | 8 | 2.1e-07 | 5.8e-06 |
+| `omega` (variance form vs SD/correlation form) | 8 | 5.6e-15 | - |
+| `sigma` (scale form vs `V exp(-sigma/2)`) | 8 | 2.0e-07 | - |
 
 ![Equivalence](assets/equivalence-smoke.png)
 
