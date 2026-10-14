@@ -123,6 +123,10 @@ def error_claims(report, name):
     for case in report["cases"]:
         check(case["refused"] and case["matched"],
               f"{name}: '{case['case']}' is refused for its own reason")
+    # The README: "The first eight are units."
+    check(all("unit" in case["message"] for case in report["cases"][:8])
+          and "unit" not in report["cases"][8]["message"],
+          f"{name}: the first eight cases, and only those, are refused for their units")
 
 
 def step_claims(report, name):

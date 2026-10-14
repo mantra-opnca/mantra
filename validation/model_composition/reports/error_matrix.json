@@ -7,7 +7,75 @@
         "scale"
       ],
       "matched": true,
-      "message": "validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale",
+      "message": "validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale; from mg/L to ug/L the factor is 1000",
+      "refused": true
+    },
+    {
+      "case": "a link whose scale is not the conversion its unit states",
+      "expected": [
+        "1 ug/mg",
+        "not a unit conversion",
+        "the factor is 1000"
+      ],
+      "matched": true,
+      "message": "validation error: the link pk.CP -> pd.CP_IN: the scale 1 ug/mg is not a unit conversion, which is exactly one (`1000 ug/mg`); from mg/L to ug/L the factor is 1000",
+      "refused": true
+    },
+    {
+      "case": "a link from an output that declares no unit",
+      "expected": [
+        "declares no unit"
+      ],
+      "matched": true,
+      "message": "validation error: the link pk.CP -> pd.CP_IN: the output declares no unit, so the link cannot be unit-checked; declare the output port's unit",
+      "refused": true
+    },
+    {
+      "case": "a unit that is not UCUM",
+      "expected": [
+        "not valid UCUM",
+        "mcg"
+      ],
+      "matched": true,
+      "message": "validation error: the link pk.CP -> pd.CP_IN: validation error: unit `mcg/mg` is not valid UCUM: unknown unit atom: mcg",
+      "refused": true
+    },
+    {
+      "case": "an integral whose unit is not its source's times a time",
+      "expected": [
+        "processing node AUC_CP",
+        "times a time"
+      ],
+      "matched": true,
+      "message": "validation error: processing node AUC_CP (the integral of pk.CP): declared in mg/L, which is not its source's unit (mg/L) times a time",
+      "refused": true
+    },
+    {
+      "case": "an integral on another time axis than its source's model",
+      "expected": [
+        "one solve has one time unit"
+      ],
+      "matched": true,
+      "message": "validation error: the flattened composition auc-driven does not compile: validation error: unit check, generic_ode auc-driven: d(processing.AUC_MIN)/dt: implies a time unit of scale 6e1 s, but generic_ode auc-driven: d(pk.central)/dt implies 3.6000000000000005e3 s; one solve has one time unit",
+      "refused": true
+    },
+    {
+      "case": "two children reading one data covariate in different units",
+      "expected": [
+        "covariate WT",
+        "must agree on its unit"
+      ],
+      "matched": true,
+      "message": "validation error: covariate WT is read from the data by input ports pk.WT_IN in kg and pd.WT_IN in g, which must agree on its unit",
+      "refused": true
+    },
+    {
+      "case": "a shared parameter whose members declare different units",
+      "expected": [
+        "differ in unit (1/h against 1/min)"
+      ],
+      "matched": true,
+      "message": "validation error: shared parameter K joins members that differ in unit (1/h against 1/min)",
       "refused": true
     },
     {

@@ -44,6 +44,8 @@ A v1alpha2 profile may bind source columns to **declared event series** (`series
 **declared categorical dose tags** (`dose_tag_columns`), issue #52. Each binding carries its full
 declaration — value type (`marker`, `categorical` levels, or `numeric` unit and bounds) and an
 explicit missingness policy — and those declarations are written into the event document header.
+A `numeric` unit is a UCUM code the unit engine reads (`mL/min/{1.73_m2}`, not `mL/min/1.73m2`), so
+a model's input port can be compared with it whatever either spells it.
 
 - **Series columns are lowered, never read as running values.** For each subject, in time then
   source-row order, a `series_event` is emitted at the first row and at every change of value

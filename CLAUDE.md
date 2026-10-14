@@ -292,7 +292,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   lowered to the `generic_ode` it solves, keeping its state names and route table; the
   composite Omega is block-diagonal by child (`RandomEffectBlock.structure`). The package
   compiler still rejects several structural components in one package: composition never
-  executes two kernels side by side. `validation/model_composition/` is the evidence.
+  executes two kernels side by side. Every unit a composition names is read by the UCUM
+  engine and compared by dimension and scale, never by spelling: a link from an output with no
+  unit is refused, a link's scale must be the conversion its unit states (`1000 ug/mg`), an
+  integral is its source's unit times a time, one `generic_ode` has one time axis, and an input
+  port is checked against the unit the events declare for its covariate.
+  `validation/model_composition/` is the evidence.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

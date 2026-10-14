@@ -31,14 +31,14 @@
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515757885823,
-          "seconds": 1.6402364999999999
+          "seconds": 1.6714674170000001
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515757885823,
-          "seconds": 1.6436840830000001
+          "seconds": 1.6734473749999998
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -124,7 +124,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.005704042,
+      "flatten_seconds": 0.003551291,
       "links": [],
       "max_relative_gap": {
         "conditional_nll": 0.0,
@@ -169,14 +169,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 506.6189750453805,
-          "seconds": 1.06791675
+          "seconds": 1.11609775
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 506.6189750453805,
-          "seconds": 0.982650292
+          "seconds": 1.25879
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -257,12 +257,11 @@
           }
         ]
       },
-      "flatten_seconds": 0.001546833,
+      "flatten_seconds": 0.001488167,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         }
       ],
       "max_relative_gap": {
@@ -308,14 +307,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 404.33629978681853,
-          "seconds": 1.814089834
+          "seconds": 2.032995708
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 404.33629978681853,
-          "seconds": 1.636799
+          "seconds": 1.837521541
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -396,12 +395,11 @@
           }
         ]
       },
-      "flatten_seconds": 0.001664583,
+      "flatten_seconds": 0.001915209,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         }
       ],
       "max_relative_gap": {
@@ -454,14 +452,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -1292.581891834779,
-          "seconds": 2.326346542
+          "seconds": 2.564546167
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -1292.581891834779,
-          "seconds": 2.075527959
+          "seconds": 2.379329042
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -537,17 +535,15 @@
           }
         ]
       },
-      "flatten_seconds": 0.001601041,
+      "flatten_seconds": 0.001675334,
       "links": [
         {
           "from": "pk.CP",
-          "to": "enz.CP_IN",
-          "unit_checked": true
+          "to": "enz.CP_IN"
         },
         {
           "from": "enz.ENZYME",
-          "to": "pk.ENZ_IN",
-          "unit_checked": true
+          "to": "pk.ENZ_IN"
         }
       ],
       "max_relative_gap": {
@@ -595,17 +591,15 @@
       "endpoints": 3,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002244292,
+      "flatten_seconds": 0.002372416,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         },
         {
           "from": "pd.CE",
-          "to": "irm.CP_IN",
-          "unit_checked": true
+          "to": "irm.CP_IN"
         }
       ],
       "max_relative_gap": {
@@ -659,22 +653,19 @@
       "endpoints": 4,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002745042,
+      "flatten_seconds": 0.003511584,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         },
         {
           "from": "pd.CE",
-          "to": "irm.CP_IN",
-          "unit_checked": true
+          "to": "irm.CP_IN"
         },
         {
           "from": "irm.RESPONSE",
-          "to": "marker.R_IN",
-          "unit_checked": true
+          "to": "marker.R_IN"
         }
       ],
       "max_relative_gap": {
@@ -722,14 +713,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -78.75706410552777,
-          "seconds": 2.017453375
+          "seconds": 2.503447459
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -78.75706410552777,
-          "seconds": 2.0224115
+          "seconds": 2.329398166
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -805,12 +796,11 @@
           }
         ]
       },
-      "flatten_seconds": 0.00141475,
+      "flatten_seconds": 0.001444625,
       "links": [
         {
           "from": "processing.AUC",
-          "to": "tox.AUC_IN",
-          "unit_checked": true
+          "to": "tox.AUC_IN"
         }
       ],
       "max_relative_gap": {

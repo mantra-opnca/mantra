@@ -141,8 +141,7 @@
         "child": "pd",
         "port": "CP_IN"
       },
-      "covariate": "CP",
-      "unit_checked": true
+      "covariate": "CP"
     },
     {
       "from": {
@@ -153,8 +152,7 @@
         "child": "irm",
         "port": "CP_IN"
       },
-      "covariate": "CP",
-      "unit_checked": true
+      "covariate": "CP"
     },
     {
       "from": {
@@ -165,8 +163,7 @@
         "child": "marker",
         "port": "R_IN"
       },
-      "covariate": "RIN",
-      "unit_checked": true
+      "covariate": "RIN"
     }
   ],
   "dose_owner": "pk",

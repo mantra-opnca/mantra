@@ -15,7 +15,7 @@
 //! continuous in a `generic_ode`). The closed-form kernels are the oracle the rewrite is held to
 //! (`validation/model_composition`, the lowering oracle).
 
-use mantra_types::{MantraError, Result, SemanticId};
+use mantra_types::{MantraError, Result, SemanticId, Unit};
 use serde::{Deserialize, Serialize};
 
 use crate::routes::{
@@ -517,6 +517,55 @@ fn linear_balance(
     balance(inflow, outflow)
 }
 
+/// The amount unit a kernel's endpoints imply: a concentration endpoint's unit times the central
+/// volume's, or an amount endpoint's own. Endpoints that imply two different units are refused;
+/// a model that declares neither leaves the lowered states without one.
+fn amount_unit(
+    model: &ScientificModel,
+    volume: Option<&SemanticId>,
+    kind: &str,
+) -> Result<Option<Unit>> {
+    let volume_unit = volume.and_then(|v| {
+        model
+            .individual_parameters
+            .iter()
+            .find(|p| &p.id == v)
+            .map(|p| &p.unit)
+    });
+    let mut implied: Vec<(Unit, String)> = Vec::new();
+    for endpoint in &model.endpoints {
+        let Some(unit) = &endpoint.unit else { continue };
+        let amount = match (&endpoint.prediction, volume_unit) {
+            (PredictionSource::CentralConcentration, Some(v)) => {
+                Unit::new(format!("({}).({})", unit.symbol, v.symbol))?
+            }
+            (PredictionSource::Compartment { .. }, _) => unit.clone(),
+            _ => continue,
+        };
+        implied.push((amount, endpoint.id.0.clone()));
+    }
+    let Some((first, first_endpoint)) = implied.first().cloned() else {
+        return Ok(None);
+    };
+    let reference = first.signature()?;
+    for (amount, endpoint) in &implied[1..] {
+        let other = amount.signature()?;
+        if reference.dimension() != other.dimension()
+            || (reference.scale() / other.scale() - 1.0).abs() > 1e-12
+        {
+            return Err(refuse(
+                kind,
+                &format!(
+                    "endpoints {first_endpoint} and {endpoint} imply different amount units ({} \
+                     and {})",
+                    first.symbol, amount.symbol
+                ),
+            ));
+        }
+    }
+    Ok(Some(first))
+}
+
 /// The model with its structural component written as a `generic_ode` (see the module
 /// documentation), unchecked: [`lower_package`] compiles the result and compares route tables.
 pub fn lower_model(model: &ScientificModel) -> Result<(ScientificModel, Option<SemanticId>)> {
@@ -582,6 +631,22 @@ pub fn lower_model_except(
             )),
         }
         out.dose_values = None;
+    }
+    // The kernel's states are amounts in one unit (its rates are per time). Where the model says
+    // which, the lowered states declare it, so the unit check and the model/data boundary verify
+    // the lowered model's time and amount as they verified the kernel's.
+    if let Some(amount) = amount_unit(model, volume.as_ref(), kind)? {
+        if let StructuralComponent::GenericOde {
+            compartments,
+            state_units,
+            ..
+        } = &mut lowered
+        {
+            *state_units = compartments
+                .iter()
+                .map(|c| (c.clone(), amount.clone()))
+                .collect();
+        }
     }
     out.components = vec![lowered];
     let reads_concentration = model

@@ -4260,7 +4260,7 @@ s1,3,1,100,,,,0,0,,0\n";
         let with_missing_state = r#"{"schema_version":"mantra.events/v1alpha5",
             "covariates":[
                 {"id":"wt","value":{"type":"numeric","unit":"kg","lower":1.0,"upper":400.0},"missingness":{"policy":"forbidden"}},
-                {"id":"egfr","value":{"type":"numeric","unit":"mL/min/1.73m2","lower":0.0},"missingness":{"policy":"explicit_states","states":["not_measured"]}}
+                {"id":"egfr","value":{"type":"numeric","unit":"mL/min/{1.73_m2}","lower":0.0},"missingness":{"policy":"explicit_states","states":["not_measured"]}}
             ],
             "records":[
                 {"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt","value":70.0},

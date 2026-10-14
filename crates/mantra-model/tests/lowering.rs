@@ -105,6 +105,46 @@ fn a_concentration_endpoint_observes_the_lowered_output() {
 }
 
 #[test]
+fn the_lowered_states_are_amounts_in_the_unit_the_endpoints_imply() {
+    // Without a declared endpoint unit the model does not say what its amounts are in.
+    let unitless = lower_package(&fixture("fixtures/one_compartment_oral.model.json")).unwrap();
+    let StructuralComponent::GenericOde { state_units, .. } =
+        &unitless.package.scientific_model.components[0]
+    else {
+        panic!("lowered to a generic_ode");
+    };
+    assert!(state_units.is_empty());
+
+    // In mg/L with a volume in L, every state is in mg, so the unit check reads the time unit
+    // the kernel's rates imply (hours) from the lowered derivatives, as it did from the kernel.
+    let mut package = fixture("fixtures/one_compartment_oral.model.json");
+    package.scientific_model.endpoints[0].unit = Some(mantra_types::Unit::new("mg/L").unwrap());
+    let lowered = lower_package(&package).unwrap();
+    let StructuralComponent::GenericOde { state_units, .. } =
+        &lowered.package.scientific_model.components[0]
+    else {
+        panic!("lowered to a generic_ode");
+    };
+    let milligram = mantra_types::Unit::new("mg").unwrap().signature().unwrap();
+    for state in ["central", "depot"] {
+        let unit = state_units[&mantra_model::SemanticId(state.into())]
+            .signature()
+            .unwrap();
+        assert!(
+            unit.dimension() == milligram.dimension()
+                && (unit.scale() / milligram.scale() - 1.0).abs() < 1e-12,
+            "{state}: {unit:?}"
+        );
+    }
+    let plan = lowered.package.compile().unwrap();
+    let implied = &plan.unit_report.implied_time_units;
+    assert_eq!(implied.len(), 2, "{:?}", plan.unit_report);
+    assert!(implied
+        .iter()
+        .all(|(_, time)| (time.scale() - 3600.0).abs() < 1e-9));
+}
+
+#[test]
 fn a_narrowed_route_refuses_the_dose_shape_the_kernel_refused() {
     // A legacy `iv_bolus` one-compartment model accepts a bolus only; its lowering must refuse an
     // infusion, where an unnarrowed generic_ode intravenous route would accept it.

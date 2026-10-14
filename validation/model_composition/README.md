@@ -258,7 +258,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `c60eed4249` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 12 of 12 invalid compositions are refused with the reason they are invalid for.
+Computed at `c60eed4249` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 19 of 19 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)
@@ -300,12 +300,28 @@ What each flattening did, from its record (`validation/model_composition/flatten
 <!-- generated:flatten-records:end -->
 
 **Every way a composition can be wrong is refused by name.** Each row mutates a valid composition
-into an invalid one:
+into an invalid one. The first eight are units. Every unit a composition names is a UCUM code
+read by the unit engine (issue #71) and compared by dimension and scale, never by spelling:
+- `mg/L` against `ug/mL` agrees;
+- a link's scale must be the conversion its unit states;
+- an integral is its source's unit times a time, on the one time axis of the solve;
+- an output a link reads must declare its unit.
+
+Where the flattened model meets events, each input port still read from the data is also compared
+with the unit the events declare for its covariate
+(`mantra_engine::unit_boundary::validate_input_ports_against_declarations`).
 
 <!-- generated:error-matrix:begin -->
 | invalid composition | refused | message |
 |---|---|---|
-| a link whose units disagree | yes | validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale |
+| a link whose units disagree | yes | validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale; from mg/L to ug/L the factor is 1000 |
+| a link whose scale is not the conversion its unit states | yes | validation error: the link pk.CP -> pd.CP_IN: the scale 1 ug/mg is not a unit conversion, which is exactly one (`1000 ug/mg`); from mg/L to ug/L the factor is 1000 |
+| a link from an output that declares no unit | yes | validation error: the link pk.CP -> pd.CP_IN: the output declares no unit, so the link cannot be unit-checked; declare the output port's unit |
+| a unit that is not UCUM | yes | validation error: the link pk.CP -> pd.CP_IN: validation error: unit `mcg/mg` is not valid UCUM: unknown unit atom: mcg |
+| an integral whose unit is not its source's times a time | yes | validation error: processing node AUC_CP (the integral of pk.CP): declared in mg/L, which is not its source's unit (mg/L) times a time |
+| an integral on another time axis than its source's model | yes | validation error: the flattened composition auc-driven does not compile: validation error: unit check, generic_ode auc-driven: d(processing.AUC_MIN)/dt: implies a time unit of scale 6e1 s, but generic_ode auc-driven: d(pk.central)/dt implies 3.6000000000000005e3 s; one solve has one time unit |
+| two children reading one data covariate in different units | yes | validation error: covariate WT is read from the data by input ports pk.WT_IN in kg and pd.WT_IN in g, which must agree on its unit |
+| a shared parameter whose members declare different units | yes | validation error: shared parameter K joins members that differ in unit (1/h against 1/min) |
 | a link to a port that does not exist | yes | validation error: a link feeds input pd.CP_TYPO, which child pd does not declare |
 | two dosed children and no dose owner | yes | validation error: a composition of more than one child must name the child that receives the doses (`dosing.child`) |
 | a namespace used twice | yes | validation error: the composition names child namespace `pk` more than once |

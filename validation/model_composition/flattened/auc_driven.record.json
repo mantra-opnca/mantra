@@ -2,7 +2,7 @@
   "schema_version": "mantra.composition-record/v1alpha1",
   "composition": "auc-driven",
   "composition_hash": "29023a7fcc546c46cee89813a7040ea9890a77de67df5facc7551bd4687c40b5",
-  "flattened_hash": "c6f2adee47c9258cc297d42b1431a9766e43d52b49ec46243dde0079e88bbba5",
+  "flattened_hash": "7c79db8aca80b59e670065b4d9051c943a1e2c391e54d0c045220f0518c0ddef",
   "children": [
     {
       "namespace": "pk",
@@ -79,8 +79,7 @@
         "child": "tox",
         "port": "AUC_IN"
       },
-      "covariate": "AUC",
-      "unit_checked": true
+      "covariate": "AUC"
     }
   ],
   "dose_owner": "pk",

@@ -40,6 +40,17 @@ only through these; never into its states or parameters.
   `{"from": {"child": "pk", "port": "CP"}, "to": {"child": "pd", "port": "CP_IN"}}`. The units must
   agree, or the link declares a constant conversion (`"scale": {"value": 1000, "unit": {"symbol": "ug/mg"}}`).
   An input fed by two links, a port that does not exist and a unit mismatch are refused by name.
+- **Units.** Every unit is a UCUM code, read by the unit engine (issue #71). Two units agree when
+  they have the same dimension and scale, whatever their spelling: `mg/L` and `ug/mL` are one unit.
+  - A linked output declares its unit, or the link is refused: a link is never left unchecked.
+  - A scale is a conversion, so its value is checked against its unit. `1000 ug/mg` is exactly one,
+    and the source's unit times `ug/mg` must be the input's. `1 ug/mg` and a bare `1000` are
+    refused, and the error gives the factor the two units need.
+  - Members of a shared parameter, and children that read one covariate from the data through
+    their own ports, must agree on its unit.
+  - Composed, the input port of a covariate still read from the data is compared with the unit
+    the event document declares for that covariate or series. A value recorded in another unit is
+    converted by the data binding, never by the model.
 - **Namespaces.** Every id of a child takes its namespace in the flattened model (`pk.CL`,
   `pd.EC50`, `pd.Ce`). Two children that both say `F` have two parameters, unless the composition
   declares `shared_parameters`. A covariate that stays data keeps its bare name: it is a fact about
@@ -62,6 +73,11 @@ Three kinds, each with one home, and no callbacks:
   state `processing.AUC` with `d(AUC)/dt = CP`, starting at zero. A link reads it like an output
   (`{"child": "processing", "port": "AUC"}`), so cumulative exposure can drive a downstream model.
   As a state it takes part in the solver's error control and in every derivative order.
+  - **Its unit** is its source's unit times a time (`mg.h/L` for a concentration in `mg/L`), or
+    it is refused. The state carries that unit.
+  - **Which time unit** is the model's to say. One solve has one time axis, so where the source's
+    unit is known, an integral in minutes over a model whose rates are per hour is refused. The
+    time unit is then also compared with the events'.
 - **A summary reported after the fact is not part of the model.** An AUC over a dosing interval,
   a Cmax or a time above threshold is a `mantra metrics` request (issue #64) on the flattened model,
   like any other.
@@ -71,7 +87,12 @@ Three kinds, each with one home, and no callbacks:
 The solver does not "reach out" to the PK model. An analytical child is first written as the ODE
 system its closed form solves (`mantra lower-model`). The rewrite keeps the kernel's state names
 (`central`, `depot`, `peripheral_k`) and its route table shape for shape, and it is refused by name
-where it cannot be exact. The lowered PK states are then solved together with the PD states in one
+where it cannot be exact.
+
+The rewrite keeps the kernel's units too. Its states are amounts in the unit its endpoints imply: a
+concentration endpoint's unit times the central volume's, or an amount endpoint's own. Endpoints
+that imply two units are refused. The unit check and the model/data boundary then read the time
+unit from the rewritten derivatives, as they read it from the kernel's rates. The lowered PK states are then solved together with the PD states in one
 adaptive solve. Its error norm is taken component by component (`rtol * |y_i| + atol`), so the
 accepted step is the one the whole state allows. A fast PK phase, such as absorption right after a
 dose, shortens the step for everything, and a slow PD state alone does not. Section 4 of the

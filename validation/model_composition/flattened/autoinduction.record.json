@@ -83,8 +83,7 @@
         "child": "enz",
         "port": "CP_IN"
       },
-      "covariate": "CP",
-      "unit_checked": true
+      "covariate": "CP"
     },
     {
       "from": {
@@ -95,8 +94,7 @@
         "child": "pk",
         "port": "ENZ_IN"
       },
-      "covariate": "ENZ",
-      "unit_checked": true
+      "covariate": "ENZ"
     }
   ],
   "dose_owner": "pk",

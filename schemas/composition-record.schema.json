@@ -52,7 +52,7 @@
       "additionalProperties": false,
       "properties": {
         "covariate": {
-          "description": "The covariate the target child read, now replaced by the signal.",
+          "description": "The covariate the target child read, now replaced by the signal. Its unit was checked\nagainst the output's by the unit engine: a link that could not be is refused.",
           "type": "string"
         },
         "from": {
@@ -60,17 +60,12 @@
         },
         "to": {
           "$ref": "#/$defs/PortReference"
-        },
-        "unit_checked": {
-          "description": "Whether the units were checked (both ports declare one).",
-          "type": "boolean"
         }
       },
       "required": [
         "from",
         "to",
-        "covariate",
-        "unit_checked"
+        "covariate"
       ],
       "type": "object"
     },

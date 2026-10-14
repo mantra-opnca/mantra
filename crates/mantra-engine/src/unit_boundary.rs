@@ -18,7 +18,7 @@
 //!
 //! Anything the model does not declare is listed in the report rather than passed silently.
 
-use mantra_data::CanonicalEventUnits;
+use mantra_data::{CanonicalEventDocument, CanonicalEventUnits, DeclaredValueType};
 use mantra_model::{ExecutableModelPlan, PredictionSource, StructuralComponent};
 use mantra_types::units::{engine, UnitSignature};
 use mantra_types::{MantraError, Result, SemanticId, Unit};
@@ -364,6 +364,62 @@ pub fn validate_plan_against_units(
     Ok(boundary.report)
 }
 
+/// Compare the unit each of `plan`'s input ports declares for its covariate (issue #34) with the
+/// unit the event document declares for that covariate or series, through the unit engine.
+///
+/// A port names the unit its model reads the value in, so a value recorded in another unit is an
+/// error, converted by the data binding and never here; equal units spelled differently agree. A
+/// port on a categorical value is an error. A covariate the events do not declare is not this
+/// check's to judge: binding the plan to the population refuses it.
+pub fn validate_input_ports_against_declarations(
+    plan: &ExecutableModelPlan,
+    document: &CanonicalEventDocument,
+) -> Result<UnitBoundaryReport> {
+    let mut report = UnitBoundaryReport::default();
+    let Some(interface) = &plan.model.interface else {
+        return Ok(report);
+    };
+    for port in &interface.inputs {
+        let declared = document
+            .covariates
+            .iter()
+            .find(|d| d.id == port.covariate.0)
+            .map(|d| &d.value)
+            .or_else(|| {
+                document
+                    .series
+                    .iter()
+                    .find(|d| d.id == port.covariate.0)
+                    .map(|d| &d.value)
+            });
+        let Some(declared) = declared else {
+            continue;
+        };
+        let DeclaredValueType::Numeric { unit, .. } = declared else {
+            return Err(MantraError::Validation(format!(
+                "input port {} reads covariate {} in `{}`, but the events declare it as a \
+                 non-numeric value",
+                port.id.0, port.covariate.0, port.unit.symbol
+            )));
+        };
+        let reads = Unit::signature(&port.unit)
+            .map_err(|e| MantraError::Validation(format!("input port {} unit: {e}", port.id.0)))?;
+        let recorded = signature(unit, &format!("covariate {}", port.covariate.0))?;
+        if !same(&reads, &recorded) {
+            return Err(MantraError::Validation(format!(
+                "input port {} reads covariate {} in `{}` but the events declare it in `{unit}`; \
+                 convert it in the data binding",
+                port.id.0, port.covariate.0, port.unit.symbol
+            )));
+        }
+        report.verified.push(format!(
+            "input port {}: `{}` agrees with the events' `{unit}`",
+            port.id.0, port.unit.symbol
+        ));
+    }
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,5 +555,40 @@ mod tests {
                 .any(|u| u.contains("generic_ode PK")),
             "{report:?}"
         );
+    }
+
+    #[test]
+    fn an_input_port_reads_its_covariate_in_the_unit_the_events_declare() {
+        // Issue #34: a PD model reads concentration from the data through the port `CP_IN`, in
+        // mg/L.
+        let p = plan(include_bytes!(
+            "../../../validation/model_composition/fixtures/pd_effect_emax.model.json"
+        ));
+        let events = |value: serde_json::Value| -> CanonicalEventDocument {
+            serde_json::from_value(serde_json::json!({
+                "schema_version": mantra_data::EVENTS_SCHEMA,
+                "series": [{"id": "CP", "value": value, "missingness": {"policy": "forbidden"}}],
+                "records": []}))
+            .unwrap()
+        };
+        let numeric = |unit: &str| serde_json::json!({"type": "numeric", "unit": unit});
+        // The same unit spelt another way agrees.
+        let report =
+            validate_input_ports_against_declarations(&p, &events(numeric("ug/mL"))).unwrap();
+        assert!(
+            report.verified.iter().any(|v| v.contains("CP_IN")),
+            "{report:?}"
+        );
+        let scale = validate_input_ports_against_declarations(&p, &events(numeric("ug/L")))
+            .unwrap_err()
+            .to_string();
+        assert!(scale.contains("events declare it in `ug/L`"), "{scale}");
+        let categorical = validate_input_ports_against_declarations(
+            &p,
+            &events(serde_json::json!({"type": "categorical", "levels": ["low", "high"]})),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(categorical.contains("non-numeric"), "{categorical}");
     }
 }

@@ -323,6 +323,11 @@
               "finite": false
             }
           }
+        },
+        "state_units": {
+          "processing.AUC": {
+            "symbol": "mg.h/L"
+          }
         }
       }
     ],

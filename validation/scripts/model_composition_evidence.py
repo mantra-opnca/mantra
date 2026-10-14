@@ -496,8 +496,8 @@ def composition_figure(plt, style):
                     color=style.TEXT_MUTED)
         for link in record["links"]:
             to = x_of[link["to"]["child"]]
-            label = f"{link['from']['port']} \u2192 {link['to']['port']}" + (
-                "  \u2713 units" if link["unit_checked"] else "")
+            # A link whose units the unit engine could not check is refused, so each is checked.
+            label = f"{link['from']['port']} \u2192 {link['to']['port']}  \u2713 units"
             if link["from"]["child"] == "processing":
                 x = nodes[link["from"]["port"]]
                 arrow((x + 0.75, 0.25), (to - 0.4, row - 0.6), style.TEAL)

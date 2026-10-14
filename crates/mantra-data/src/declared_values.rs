@@ -200,6 +200,11 @@ fn validate_numeric_declaration(
             "{context} numeric unit cannot be empty"
         )));
     }
+    // The unit is a UCUM code the unit engine reads, so the model/data boundary can compare it
+    // with what a model declares for the value, whatever either spells it.
+    mantra_types::units::engine()
+        .signature(unit)
+        .map_err(|e| MantraError::Validation(format!("{context} numeric unit: {e}")))?;
     for bound in [lower, upper].into_iter().flatten() {
         if !bound.is_finite() {
             return Err(MantraError::Validation(format!(
@@ -721,5 +726,27 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("requires a string level"), "{error}");
+    }
+
+    #[test]
+    fn a_numeric_unit_is_a_ucum_code_the_unit_engine_reads() {
+        let declare = |unit: &str| EventDeclarations {
+            covariates: vec![CovariateDeclaration {
+                id: "egfr".into(),
+                value: DeclaredValueType::Numeric {
+                    unit: unit.into(),
+                    lower: None,
+                    upper: None,
+                },
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..Default::default()
+        };
+        declare("mL/min/{1.73_m2}").validate().unwrap();
+        let error = declare("mL/min/1.73m2").validate().unwrap_err().to_string();
+        assert!(
+            error.contains("numeric unit") && error.contains("UCUM"),
+            "{error}"
+        );
     }
 }

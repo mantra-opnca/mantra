@@ -13,11 +13,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use mantra_types::units::UnitSignature;
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::document::{ModelComposition, PortReference, ProcessingNode, PROCESSING_NAMESPACE};
+use super::document::{
+    LinkScale, ModelComposition, PortReference, ProcessingNode, PROCESSING_NAMESPACE,
+};
 use super::lower::{lower_package_except, LoweringRecord};
 use super::rename::{
     inline_individuals, reads, rename_declaration, rename_expression, substitute_covariates, Namer,
@@ -77,10 +80,9 @@ pub struct ChildRecord {
 pub struct LinkRecord {
     pub from: PortReference,
     pub to: PortReference,
-    /// The covariate the target child read, now replaced by the signal.
+    /// The covariate the target child read, now replaced by the signal. Its unit was checked
+    /// against the output's by the unit engine: a link that could not be is refused.
     pub covariate: SemanticId,
-    /// Whether the units were checked (both ports declare one).
-    pub unit_checked: bool,
 }
 
 /// A flattened composition and its record.
@@ -528,33 +530,92 @@ fn prepare_child(
     })
 }
 
-/// The unit check of one link: the source's unit times the scale's must be the input's.
+/// Two units are one where the unit engine gives them the same dimension and scale, whatever
+/// their spelling (`mg/L` and `ug/mL`).
+fn same_unit(a: &UnitSignature, b: &UnitSignature) -> bool {
+    a.dimension() == b.dimension() && (a.scale() / b.scale() - 1.0).abs() <= 1e-12
+}
+
+fn signature(unit: &Unit, label: &str) -> Result<UnitSignature> {
+    unit.signature().map_err(|e| error(format!("{label}: {e}")))
+}
+
+/// The unit check of one link, through the unit engine. The source's unit must be the input's,
+/// or the link's scale must be the conversion between them: the quantity `value unit` is exactly
+/// one (`1000 ug/mg`) and the source's unit times the scale's is the input's. A linked output
+/// declares its unit; without one the link could not be checked.
 fn check_link_units(
     source: Option<&Unit>,
-    scale: Option<&Unit>,
+    scale: Option<&LinkScale>,
     target: &Unit,
     label: &str,
-) -> Result<bool> {
-    let Some(source) = source else {
-        return Ok(false);
+) -> Result<()> {
+    let source = source.ok_or_else(|| {
+        error(format!(
+            "{label}: the output declares no unit, so the link cannot be unit-checked; declare \
+             the output port's unit"
+        ))
+    })?;
+    let from = signature(source, label)?;
+    let to = signature(target, label)?;
+    let conversion = || match from.factor_to(&to) {
+        Ok(factor) => format!(
+            "; from {} to {} the factor is {factor}",
+            source.symbol, target.symbol
+        ),
+        Err(_) => String::new(),
     };
-    let mut signature = source.signature()?;
-    if let Some(scale) = scale {
-        signature = signature
-            .mul(&scale.signature()?)
-            .map_err(|e| error(format!("{label}: {e}")))?;
-    }
-    let expected = target.signature()?;
-    if signature.dimension() != expected.dimension()
-        || (signature.scale() / expected.scale() - 1.0).abs() > 1e-12
-    {
+    let arrives = match scale {
+        None => from,
+        Some(scale) => {
+            let unit = signature(&scale.unit, label)?;
+            let quantity = scale.value * unit.scale();
+            if !unit.is_dimensionless() || (quantity - 1.0).abs() > 1e-12 {
+                return Err(error(format!(
+                    "{label}: the scale {} {} is not a unit conversion, which is exactly one \
+                     (`1000 ug/mg`){}",
+                    scale.value,
+                    scale.unit.symbol,
+                    conversion()
+                )));
+            }
+            from.mul(&unit)
+                .map_err(|e| error(format!("{label}: {e}")))?
+        }
+    };
+    if !same_unit(&arrives, &to) {
         return Err(error(format!(
             "{label}: the signal arrives in a unit that is not the input's ({} against {}); give \
-             the link a scale",
-            source.symbol, target.symbol
+             the link a scale{}",
+            source.symbol,
+            target.symbol,
+            conversion()
         )));
     }
-    Ok(true)
+    Ok(())
+}
+
+/// The unit check of an integral: its unit is its source's times a time. Which time unit is the
+/// events' to say; the flattened model gives the state this unit, so the model/data boundary
+/// compares the time unit it implies with theirs wherever the source's unit is known.
+fn check_integral_unit(label: &str, source: Option<&Unit>, unit: &Unit) -> Result<()> {
+    let source = source.ok_or_else(|| {
+        error(format!(
+            "{label}: the output declares no unit, so the integral cannot be unit-checked; \
+             declare the output port's unit"
+        ))
+    })?;
+    let per = signature(unit, label)?
+        .div(&signature(source, label)?)
+        .map_err(|e| error(format!("{label}: {e}")))?;
+    let time = signature(&Unit { symbol: "s".into() }, label)?;
+    if !per.is_commensurable(&time) {
+        return Err(error(format!(
+            "{label}: declared in {}, which is not its source's unit ({}) times a time",
+            unit.symbol, source.symbol
+        )));
+    }
+    Ok(())
 }
 
 /// Flattens `composition` over `packages` (by namespace) into one model package.
@@ -634,9 +695,9 @@ pub fn flatten(
             "the link {}.{} -> {}.{}",
             link.from.child, link.from.port.0, link.to.child, link.to.port.0
         );
-        let unit_checked = check_link_units(
+        check_link_units(
             source_unit.as_ref(),
-            link.scale.as_ref().map(|s| &s.unit),
+            link.scale.as_ref(),
             &input.unit,
             &label,
         )?;
@@ -657,7 +718,6 @@ pub fn flatten(
             from: link.from.clone(),
             to: link.to.clone(),
             covariate: input.covariate.clone(),
-            unit_checked,
         });
     }
 
@@ -843,7 +903,7 @@ pub fn flatten(
         let ProcessingNode::Integral { id, from, unit } = node;
         let source = index[&from.child];
         let port = qualified(from);
-        let signal = children[source]
+        let output = children[source]
             .outputs
             .iter()
             .find(|o| o.id == port)
@@ -852,14 +912,21 @@ pub fn flatten(
                     "processing node {} integrates output {}.{}, which child {} does not declare",
                     id.0, from.child, from.port.0, from.child
                 ))
-            })?
-            .expression
-            .clone();
+            })?;
+        check_integral_unit(
+            &format!(
+                "processing node {} (the integral of {}.{})",
+                id.0, from.child, from.port.0
+            ),
+            output.unit.as_ref(),
+            unit,
+        )?;
+        let signal = output.expression.clone();
         let state = match processing_state(id) {
             Expression::State { id } => id,
             _ => unreachable!("a processing node is a state"),
         };
-        processing_states.push((state.clone(), signal));
+        processing_states.push((state.clone(), signal, unit.clone()));
         processing_outputs.push(OutputPort {
             id: state.clone(),
             unit: Some(unit.clone()),
@@ -975,17 +1042,30 @@ pub fn flatten(
                 })?;
             match &definition {
                 None => definition = Some(found.clone()),
-                Some(first)
-                    if first.unit != found.unit
-                        || first.domain != found.domain
-                        || first.role != found.role =>
-                {
-                    return Err(error(format!(
-                        "shared parameter {} joins members that differ in unit, domain or role",
-                        shared.id.0
-                    )));
+                Some(first) => {
+                    // Units are compared by the unit engine, not by spelling.
+                    let label = format!("shared parameter {}", shared.id.0);
+                    let differs = if !same_unit(
+                        &signature(&first.unit, &label)?,
+                        &signature(&found.unit, &label)?,
+                    ) {
+                        Some(format!(
+                            "unit ({} against {})",
+                            first.unit.symbol, found.unit.symbol
+                        ))
+                    } else if first.domain != found.domain {
+                        Some("domain".to_string())
+                    } else if first.role != found.role {
+                        Some("role".to_string())
+                    } else {
+                        None
+                    };
+                    if let Some(differs) = differs {
+                        return Err(error(format!(
+                            "{label} joins members that differ in {differs}"
+                        )));
+                    }
                 }
-                _ => {}
             }
         }
         let mut definition = definition.expect("a shared parameter has members");
@@ -1034,24 +1114,42 @@ pub fn flatten(
         initial_state.extend(child.initial_state.clone());
         state_units.extend(child.state_units.clone());
     }
-    for (state, signal) in &processing_states {
+    for (state, signal, unit) in &processing_states {
         compartments.push(state.clone());
         derivatives.push(signal.clone());
+        // The state's unit lets the flattened model's unit check read the time unit its
+        // derivative implies, which the model/data boundary compares with the events'.
+        state_units.insert(state.clone(), unit.clone());
     }
     let owner_child = &children[index[&owner]];
     let mut outputs: Vec<OutputPort> = children.iter().flat_map(|c| c.outputs.clone()).collect();
     outputs.extend(processing_outputs);
-    let inputs: Vec<InputPort> = children
-        .iter()
-        .enumerate()
-        .flat_map(|(i, c)| {
-            c.inputs
-                .iter()
-                .filter(|port| !signals[i].contains_key(&port.covariate))
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    // An input no link feeds stays a covariate read from the data. Several children may read
+    // one covariate: the flattened model has one port for it, in a unit they all agree on.
+    let mut inputs: Vec<InputPort> = Vec::new();
+    for (i, child) in children.iter().enumerate() {
+        for port in &child.inputs {
+            if signals[i].contains_key(&port.covariate) {
+                continue;
+            }
+            match inputs.iter().find(|p| p.covariate == port.covariate) {
+                None => inputs.push(port.clone()),
+                Some(first) => {
+                    let label = format!("covariate {}", port.covariate.0);
+                    if !same_unit(
+                        &signature(&first.unit, &label)?,
+                        &signature(&port.unit, &label)?,
+                    ) {
+                        return Err(error(format!(
+                            "{label} is read from the data by input ports {} in {} and {} in \
+                             {}, which must agree on its unit",
+                            first.id.0, first.unit.symbol, port.id.0, port.unit.symbol
+                        )));
+                    }
+                }
+            }
+        }
+    }
     let mut capability_requirements: BTreeSet<String> = children
         .iter()
         .flat_map(|c| c.capability_requirements.clone())
@@ -1133,7 +1231,10 @@ pub fn flatten(
         dose_owner: owner,
         disconnected,
         feedback,
-        processing: processing_states.iter().map(|(s, _)| s.0.clone()).collect(),
+        processing: processing_states
+            .iter()
+            .map(|(s, _, _)| s.0.clone())
+            .collect(),
     };
     Ok(FlattenedComposition { package, record })
 }

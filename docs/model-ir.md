@@ -1637,7 +1637,10 @@ semantic hash are unchanged.
   refused. Standalone, the model reads the covariate from the subject's data exactly as without the
   port, so a PD model fitted to observed concentrations means the same thing on its own. Composed,
   a link replaces every read of the covariate with the linked signal. The unit is the port's
-  contract, and the model's own unit check takes the covariate in that unit.
+  contract, and the model's own unit check takes the covariate in that unit. Where the model meets
+  an event document, the port's unit is compared, by the unit engine, with the unit the events
+  declare for that covariate or series; a value recorded in another unit is refused, and the data
+  binding converts it.
 - **Output port.** An expression over the component's own states (a `generic_ode`'s compartments;
   an analytical kernel's fixed state names `central`, `depot`, `peripheral_k`), the individual and
   fixed parameters, the random effects and covariates. It may not use a node that needs a
@@ -1781,7 +1784,8 @@ state types the `state` leaf, and each `derivatives[i]` must then infer to `stat
 `initial_state` from an individual parameter must be in the state's unit, and `transit` dosing needs a
 `1/time` rate and a dimensionless bioavailability. The time unit the derivatives imply is recorded in
 `unit_report.implied_time_units`, and the model/data boundary compares it with the event document's
-time unit and the dosed compartment's state unit with its amount unit. A compartment with no declared
+time unit and the dosed compartment's state unit with its amount unit. One solve has one time axis:
+derivatives that imply different time units are an error. A compartment with no declared
 unit is unverified, never assumed. A zero-order elimination rate must be an amount per time.
 
 `dose_values` slots sourced from an individual parameter must have the dimension of what they supply

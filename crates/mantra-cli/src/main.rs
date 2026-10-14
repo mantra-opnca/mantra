@@ -1893,15 +1893,18 @@ fn load(
 /// with the unit contract the compiled model implies, so `L/h` clearance against events recorded
 /// in minutes is an error rather than a silently wrong scale. `load` is the one place every
 /// command that combines a model with events funnels through, so the check runs once here.
-/// A document that declares no units has nothing to compare and is passed through.
+/// A document that declares no canonical units has nothing to compare them with; the units its
+/// covariates declare are still compared with the model's input ports (issue #34).
 fn check_event_units(
     package: &model::ModelPackage,
     document: &data::CanonicalEventDocument,
 ) -> Result<()> {
+    let plan = package.compile().map_err(anyhow::Error::msg)?;
+    engine::unit_boundary::validate_input_ports_against_declarations(&plan, document)
+        .map_err(anyhow::Error::msg)?;
     let Some(units) = document.units.as_ref() else {
         return Ok(());
     };
-    let plan = package.compile().map_err(anyhow::Error::msg)?;
     engine::unit_boundary::validate_plan_against_units(&plan, units)
         .map(drop)
         .map_err(anyhow::Error::msg)

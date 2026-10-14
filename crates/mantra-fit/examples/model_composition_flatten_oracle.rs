@@ -280,7 +280,6 @@ fn row(name: &str, monolith: &str, strip: bool, fit_it: bool) -> Value {
         "links": record.links.iter().map(|l| json!({
             "from": format!("{}.{}", l.from.child, l.from.port.0),
             "to": format!("{}.{}", l.to.child, l.to.port.0),
-            "unit_checked": l.unit_checked,
         })).collect::<Vec<_>>(),
         "processing": record.processing,
         "feedback": record.feedback,
@@ -361,6 +360,94 @@ fn errors() -> Vec<Value> {
             |_, c| {
                 c.get_mut("pd").unwrap()["scientific_model"]["interface"]["inputs"][0]["unit"] =
                     json!({"symbol": "ug/L"});
+            },
+        ),
+        error_case(
+            "a link whose scale is not the conversion its unit states",
+            &["1 ug/mg", "not a unit conversion", "the factor is 1000"],
+            "pkpd_effect_emax",
+            |d, c| {
+                c.get_mut("pd").unwrap()["scientific_model"]["interface"]["inputs"][0]["unit"] =
+                    json!({"symbol": "ug/L"});
+                d["links"][0]["scale"] = json!({"value": 1.0, "unit": {"symbol": "ug/mg"}});
+            },
+        ),
+        error_case(
+            "a link from an output that declares no unit",
+            &["declares no unit"],
+            "pkpd_effect_emax",
+            |_, c| {
+                c.get_mut("pk").unwrap()["scientific_model"]["interface"]["outputs"][0]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("unit");
+            },
+        ),
+        error_case(
+            "a unit that is not UCUM",
+            &["not valid UCUM", "mcg"],
+            "pkpd_effect_emax",
+            |d, _| {
+                d["links"][0]["scale"] = json!({"value": 1.0, "unit": {"symbol": "mcg/mg"}});
+            },
+        ),
+        error_case(
+            "an integral whose unit is not its source's times a time",
+            &["processing node AUC_CP", "times a time"],
+            "auc_driven",
+            |d, _| {
+                d["processing"].as_array_mut().unwrap().push(
+                    json!({"kind": "integral", "id": "AUC_CP",
+                           "from": {"child": "pk", "port": "CP"},
+                           "unit": {"symbol": "mg/L"}}),
+                );
+            },
+        ),
+        error_case(
+            "an integral on another time axis than its source's model",
+            &["one solve has one time unit"],
+            "auc_driven",
+            |d, c| {
+                c.get_mut("pk").unwrap()["scientific_model"]["endpoints"][0]["unit"] =
+                    json!({"symbol": "mg/L"});
+                d["processing"].as_array_mut().unwrap().push(
+                    json!({"kind": "integral", "id": "AUC_MIN",
+                                 "from": {"child": "pk", "port": "CP"},
+                                 "unit": {"symbol": "mg.min/L"}}),
+                );
+            },
+        ),
+        error_case(
+            "two children reading one data covariate in different units",
+            &["covariate WT", "must agree on its unit"],
+            "pkpd_effect_emax",
+            |_, c| {
+                for (child, unit) in [("pk", "kg"), ("pd", "g")] {
+                    let model = &mut c.get_mut(child).unwrap()["scientific_model"];
+                    let parameter = &mut model["individual_parameters"][0];
+                    let expression = parameter["expression"].take();
+                    parameter["expression"] = json!({"op": "multiply", "args": [expression,
+                        {"op": "pow", "base": {"op": "divide",
+                            "numerator": {"op": "covariate", "id": "WT"},
+                            "denominator": {"op": "constant", "value": 70.0}},
+                         "exponent": {"op": "constant", "value": 0.75}}]});
+                    let port = json!({"id": "WT_IN", "covariate": "WT", "unit": {"symbol": unit}});
+                    match model["interface"]["inputs"].as_array_mut() {
+                        Some(inputs) => inputs.push(port),
+                        None => model["interface"]["inputs"] = json!([port]),
+                    }
+                }
+            },
+        ),
+        error_case(
+            "a shared parameter whose members declare different units",
+            &["differ in unit (1/h against 1/min)"],
+            "pkpd_effect_emax",
+            |d, c| {
+                d["shared_parameters"] = json!([{"id": "K", "value": 0.4, "members": [
+                {"child": "pk", "parameter": "KA"}, {"child": "pd", "parameter": "KE0"}]}]);
+                c.get_mut("pd").unwrap()["scientific_model"]["parameters"][0]["unit"] =
+                    json!({"symbol": "1/min"});
             },
         ),
         error_case(

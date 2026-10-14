@@ -680,6 +680,22 @@ fn check_generic_ode(
                         Checker::describe(&ty)
                     )));
                 }
+                // One solve has one time axis: every derivative must imply the same time unit.
+                let prefix = format!("generic_ode {}:", id.0);
+                if let Some((other, time)) = c
+                    .implied_times
+                    .iter()
+                    .find(|(label, _)| label.starts_with(&prefix))
+                {
+                    if !same_unit(time, &implied) {
+                        return Err(c.err(format!(
+                            "implies a time unit of scale {:e} s, but {other} implies {:e} s; one \
+                             solve has one time unit",
+                            implied.scale(),
+                            time.scale()
+                        )));
+                    }
+                }
                 c.implied_times.push((c.subject.clone(), implied));
             }
             (Some(_), _) => {

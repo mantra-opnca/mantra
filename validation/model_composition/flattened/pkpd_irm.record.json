@@ -82,8 +82,7 @@
         "child": "pd",
         "port": "CP_IN"
       },
-      "covariate": "CP",
-      "unit_checked": true
+      "covariate": "CP"
     }
   ],
   "dose_owner": "pk",

@@ -151,7 +151,7 @@
   "validation/model_composition/fixtures/pk_oral_concentration.model.json": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
   "validation/model_composition/fixtures/pkpd_effect_emax_monolith.model.json": "016de73feb0ead243eca232c2879b9ad74e24a4f5300cd40ee6a39c7dfac7493",
   "validation/model_composition/fixtures/pkpd_irm_monolith.model.json": "a10431f30d992c7461b3fd049b4d4117b55564938a03ad2f89ab8d2b551a6ff9",
-  "validation/model_composition/flattened/auc_driven.model.json": "c6f2adee47c9258cc297d42b1431a9766e43d52b49ec46243dde0079e88bbba5",
+  "validation/model_composition/flattened/auc_driven.model.json": "7c79db8aca80b59e670065b4d9051c943a1e2c391e54d0c045220f0518c0ddef",
   "validation/model_composition/flattened/autoinduction.model.json": "86a58642954cdb5aba4356cb2d1d0bc984a4ac186708e46d1b19d136052f7673",
   "validation/model_composition/flattened/chain_four.model.json": "83a50e8dabcad33289f9c34ad1e8dc307f4e8b89aa8e140605573605a0933a5e",
   "validation/model_composition/flattened/chain_three.model.json": "9189211f5fa10b2b4138b264002421bc0743254bf3a62189777d240b9c5e1344",
