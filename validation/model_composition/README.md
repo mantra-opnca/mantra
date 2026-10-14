@@ -15,7 +15,7 @@ written stage by stage, and a section exists only once its evidence does.
 | 1 | A block-diagonal Omega keeps two disconnected subsystems' random effects independent: one fit is the two separate fits | `reports/omega_structure.json` | on demand (`just model-composition-omega-structure-full`); smoke every commit |
 | 2 | Every analytical kernel the fixtures declare, written as the `generic_ode` it solves, reproduces its closed form through the joint Hessian, or is refused by name | `reports/lowering_oracle.json` | every commit (`just validation`) |
 | 3 | A composition flattened by `mantra compose` is exactly the monolith written by hand, through a fit, for disconnected, linked, feedback, chained and processed compositions; every invalid composition is refused by name | `reports/flatten_oracle.json`, `reports/error_matrix.json` | on demand (`just model-composition-flatten-full`); smoke and error matrix every commit |
-| 3 | A composition flattened by `mantra compose` is exactly the monolith written by hand, through a fit, for disconnected, linked, feedback, chained and processed compositions; every invalid composition is refused by name | `reports/flatten_oracle.json`, `reports/error_matrix.json` | on demand (`just model-composition-flatten-full`); smoke and error matrix every commit |
+| 4 | One adaptive solve sets its step for the whole coupled state; the PD state adds few steps to the PK's, and the error norm's per-component tolerance holds states of very different size | `reports/step_traces.json` | every commit (`just validation`) |
 
 ## 1. Block-diagonal Omega: one fit of two independent subsystems is two fits
 
@@ -323,3 +323,61 @@ smoke tier of this section runs every composition through the objective and deri
 and fits all but the chains. The error matrix runs in both tiers. `crates/mantra-model`'s
 `composition::rename` test holds the namespacing table equal to the grammar's list of expression
 nodes, so an expression node added without a namespacing rule fails there.
+
+## 4. The step size of a coupled solve
+
+The issue asks how the step size accounts for changes in an analytical PK model attached to an
+ODE PD model, and whether the solver "reaches out" to the PK part. Nothing reaches out. The
+analytical PK is lowered to the ODE it solves (section 2), and its states are solved with the PD
+state in **one** adaptive solve. That solve has one error norm, taken component by component as
+`rtol * |y_i| + atol`, and the step it accepts is the one the whole state allows. A fast PK phase
+(absorption after a dose) shortens the step for everything; a slow PD state alone does not.
+`crates/mantra-engine/examples/model_composition_step_traces.rs` records every accepted step of a
+typical subject of the PK-to-indirect-response composition (section 3), dosed at 0 and 24 h. It
+compares the coupled solve with the PK child solved alone, at the fixture's absorption rate and at
+a fast one. The collector (`mantra_engine::step_trace::traced_ode_steps`) records and never steers.
+
+<!-- generated:step-traces:begin -->
+| case | absorption rate (1/h) | accepted steps, PK alone | accepted steps, PK and PD coupled | steps the PD state adds |
+|---|---:|---:|---:|---:|
+| fixture absorption | 1.10 | 659 | 675 | 2.4% |
+| fast absorption | 20.0 | 789 | 840 | 6.5% |
+<!-- generated:step-traces:end -->
+
+![Accepted step sizes of the coupled and PK-alone solves, and the error of states of very different size under one norm](assets/step_size_traces.png)
+
+The step follows the PK: it collapses at each dose, where BDF restarts, grows through absorption
+and elimination, and the PD state adds only a few percent more steps.
+
+**One norm, states of very different size.** The plan for this issue proposed per-state absolute
+tolerances, so that a large PK amount could not hide a small PD state. The evidence says what the
+norm already does. The PK amounts were scaled by `f`, with dose, clearance and volume all times
+`f`, so the concentration and the response are unchanged. The PK states then shrink toward the
+absolute tolerance while the PD state does not. Each solve is compared with a reference at
+`rtol 1e-12, atol 1e-24`:
+
+<!-- generated:step-tolerance:begin -->
+| amount scale f | peak amount (dose times f) | atol | accepted steps | largest relative error, concentration | largest relative error, response |
+|---:|---:|---:|---:|---:|---:|
+| 1.00e-09 | 2.00e-07 | 1.00e-10 | 345 | 2.33e-06 | 3.27e-07 |
+| 1.00e-09 | 2.00e-07 | 1.00e-14 | 378 | 3.95e-07 | 3.25e-07 |
+| 1.00e-07 | 2.00e-05 | 1.00e-10 | 347 | 1.64e-06 | 3.19e-07 |
+| 1.00e-07 | 2.00e-05 | 1.00e-14 | 465 | 2.02e-07 | 2.99e-07 |
+| 1.00e-05 | 0.00200 | 1.00e-10 | 378 | 3.96e-07 | 3.25e-07 |
+| 1.00e-05 | 0.00200 | 1.00e-14 | 603 | 1.07e-07 | 3.06e-07 |
+| 0.00100 | 0.200 | 1.00e-10 | 465 | 2.02e-07 | 3.00e-07 |
+| 0.00100 | 0.200 | 1.00e-14 | 746 | 2.93e-08 | 3.01e-07 |
+| 1.00 | 200 | 1.00e-10 | 675 | 6.44e-08 | 2.97e-07 |
+| 1.00 | 200 | 1.00e-14 | 941 | 2.45e-08 | 2.98e-07 |
+| 1000 | 2.00e+05 | 1.00e-10 | 882 | 2.69e-08 | 2.99e-07 |
+| 1000 | 2.00e+05 | 1.00e-14 | 1050 | 2.49e-08 | 2.97e-07 |
+<!-- generated:step-tolerance:end -->
+
+Because the tolerance is per component, a state's relative accuracy is governed by `rtol` until
+that state approaches `atol`. Then it stops limiting the step, and fewer steps are taken. It does
+not corrupt the other states. With the default `atol` of `1e-10`, amounts down to a billionth of a
+milligram keep the concentration within `2.3e-6` and the response at the solver's own `rtol`
+level. The one failure in this page's evidence, section 2's time-to-event subject, read predictions
+of `1e-15`, five orders below `atol`. That is a state whose natural size is below the tolerance, and
+the remedy that exists is to choose the state's units (amounts in ng rather than mg) or to tighten
+`--generic-ode-atol`. A per-state tolerance knob was therefore not added.

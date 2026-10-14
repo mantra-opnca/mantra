@@ -34,10 +34,38 @@ pub struct RunTrace {
 
 type SharedError = Box<dyn FnMut(f64) -> f64>;
 
+/// One accepted step of a diffsol-driven `generic_ode` solve (issue #34): the absolute time it
+/// reached and the step size it took to reach it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OdeStep {
+    pub time: f64,
+    pub step: f64,
+}
+
 thread_local! {
+    static ODE_STEPS: RefCell<Option<Vec<OdeStep>>> = const { RefCell::new(None) };
     static RUNS: RefCell<Option<Vec<RunTrace>>> = const { RefCell::new(None) };
     static SHARED: RefCell<Option<SharedError>> = const { RefCell::new(None) };
     static SHARING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `run` and returns it with every accepted step of every diffsol-driven `generic_ode` solve
+/// it made on this thread, in order (issue #34: how the step size of one coupled solve answers to
+/// each of the systems it holds). Off unless a caller turns it on; it records, never steers.
+pub fn traced_ode_steps<R>(run: impl FnOnce() -> R) -> (R, Vec<OdeStep>) {
+    let outer = ODE_STEPS.with(|steps| steps.borrow_mut().replace(Vec::new()));
+    let result = run();
+    let collected = ODE_STEPS.with(|steps| std::mem::replace(&mut *steps.borrow_mut(), outer));
+    (result, collected.unwrap_or_default())
+}
+
+/// Records one accepted step where [`traced_ode_steps`] is collecting.
+pub(crate) fn record_ode_step(time: f64, step: f64) {
+    ODE_STEPS.with(|steps| {
+        if let Some(steps) = steps.borrow_mut().as_mut() {
+            steps.push(OdeStep { time, step });
+        }
+    });
 }
 
 /// Runs `run` and returns it with every stepper run it made on this thread, in order.

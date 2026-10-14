@@ -679,6 +679,7 @@ validation:
     ./target/release/examples/model_composition_lowering_oracle
     python3 validation/scripts/model_composition_compose.py . --check
     ./target/release/examples/model_composition_flatten_oracle --mode smoke
+    ./target/release/examples/model_composition_step_traces
     python3 validation/scripts/verify_model_composition.py .
     python3 validation/scripts/model_composition_evidence.py . --check
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py

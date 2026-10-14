@@ -124,10 +124,23 @@ def error_claims(report, name):
               f"{name}: '{case['case']}' is refused for its own reason")
 
 
+def step_claims(report, name):
+    for trace in report["traces"]:
+        check(len(trace["coupled"]) <= 1.1 * len(trace["pk_alone"]),
+              f"{name}, {trace['case']}: the coupled solve takes at most 10% more steps than the PK alone")
+    for row in report["tolerance"]:
+        if row["atol"] == report["defaults"]["atol"]:
+            errors = row["max_relative_error"]
+            check(errors["pk.CONC"] <= 1e-5 and errors["pd.RESP"] <= 1e-6,
+                  f"{name}: at amount scale {row['amount_scale']} the default tolerances keep the "
+                  "concentration to 1e-5 and the response to 1e-6")
+
+
 def main():
     found = False
     for file, claims in [("omega_structure", omega_claims), ("lowering_oracle", lowering_claims),
-                         ("flatten_oracle", flatten_claims), ("error_matrix", error_claims)]:
+                         ("flatten_oracle", flatten_claims), ("error_matrix", error_claims),
+                         ("step_traces", step_claims)]:
         for suffix in ("", "_smoke"):
             path = REPORTS / f"{file}{suffix}.json"
             if path.exists():

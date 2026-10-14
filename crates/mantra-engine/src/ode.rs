@@ -539,6 +539,7 @@ where
             .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?
         {
             diffsol::OdeSolverStopReason::TstopReached => {
+                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 // `last_dt` (this step's arrival time) is `>=` every remaining target by
                 // construction, so every one of them is now drainable — not just the last, as an
                 // earlier version of this loop assumed. That assumption held under BDF's
@@ -564,6 +565,7 @@ where
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
+                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 steps.take(solver.state().t, last_dt)?;
                 while next_idx < remaining_targets.len()
                     && remaining_targets[next_idx] - base_time <= solver.state().t

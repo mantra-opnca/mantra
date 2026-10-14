@@ -561,16 +561,78 @@ def flatten_fit_figure(report, plt, style):
     plt.close(fig)
 
 
+# --- Step size of a coupled solve --------------------------------------------------------------
+
+
+def step_blocks(report):
+    trace_rows = []
+    for t in report["traces"]:
+        trace_rows.append([t["case"], sig(t["ka"]), len(t["pk_alone"]), len(t["coupled"]),
+                           f"{100 * (len(t['coupled']) / len(t['pk_alone']) - 1):.1f}%"])
+    trace_table = table(
+        ["case", "absorption rate (1/h)", "accepted steps, PK alone", "accepted steps, PK and PD coupled",
+         "steps the PD state adds"],
+        ["---", "---:", "---:", "---:", "---:"], trace_rows)
+    tolerance_rows = []
+    for row in report["tolerance"]:
+        errors = row["max_relative_error"]
+        tolerance_rows.append([sig(row["amount_scale"]), sig(row["peak_amount"]), sig(row["atol"]),
+                               row["steps"], sig(errors["pk.CONC"]), sig(errors["pd.RESP"])])
+    tolerance_table = table(
+        ["amount scale f", "peak amount (dose times f)", "atol", "accepted steps",
+         "largest relative error, concentration", "largest relative error, response"],
+        ["---:", "---:", "---:", "---:", "---:", "---:"], tolerance_rows)
+    return {"step-traces": trace_table, "step-tolerance": tolerance_table}
+
+
+def step_figures(report, plt, style):
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+    for ax, t in zip(axes[:2], report["traces"]):
+        for key, color, marker, label in [("pk_alone", style.ORANGE, "o", "PK alone"),
+                                          ("coupled", style.TEAL, "s", "PK and PD coupled")]:
+            steps = t[key]
+            ax.scatter([x["time"] for x in steps], [x["step"] for x in steps], s=7, color=color,
+                       marker=marker, alpha=0.7, label=f"{label} ({len(steps)} steps)")
+        for dose in (0.0, 24.0):
+            ax.axvline(dose, color=style.TEXT_MUTED, linestyle=":", linewidth=1)
+        ax.set_yscale("log")
+        ax.set_xlabel("time (h); dotted: doses")
+        ax.set_ylabel("accepted step size (h)")
+        ax.set_title(f"{t['case']} (ka = {t['ka']} 1/h)")
+        ax.legend(fontsize=8, loc="lower right")
+        ax.grid(True, axis="y")
+    ax = axes[2]
+    for k, atol in enumerate(sorted({r["atol"] for r in report["tolerance"]}, reverse=True)):
+        rows = [r for r in report["tolerance"] if r["atol"] == atol]
+        xs = [r["peak_amount"] for r in rows]
+        ax.plot(xs, [r["max_relative_error"]["pk.CONC"] for r in rows], marker="o",
+                color=style.SERIES[2 * k], label=f"concentration, atol {atol:g}")
+        ax.plot(xs, [r["max_relative_error"]["pd.RESP"] for r in rows], marker="s", linestyle="--",
+                color=style.SERIES[2 * k + 1], label=f"response, atol {atol:g}")
+    ax.axhline(1e-8, color=style.TEXT_MUTED, linestyle=":", linewidth=1)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("peak PK amount (concentration and response unchanged)")
+    ax.set_ylabel("largest relative error against a tight reference")
+    ax.set_title("One error norm, states of very different size (dotted: rtol)")
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(ASSETS / "step_size_traces.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 # --- Driver ---------------------------------------------------------------------------------
 
 
 def main():
     reports = {"omega": load("omega_structure.json"), "lowering": load("lowering_oracle.json"),
-               "flatten": load("flatten_oracle.json"), "errors": load("error_matrix.json")}
+               "flatten": load("flatten_oracle.json"), "errors": load("error_matrix.json"),
+               "steps": load("step_traces.json")}
     blocks = {}
     blocks.update(omega_blocks(reports["omega"]))
     blocks.update(lowering_blocks(reports["lowering"]))
     blocks.update(flatten_blocks(reports["flatten"], reports["errors"]))
+    blocks.update(step_blocks(reports["steps"]))
     original = README.read_text()
     text = original
     for name, body in blocks.items():
@@ -591,6 +653,7 @@ def main():
     lowering_figures(reports["lowering"], plt, style)
     composition_figure(plt, style)
     flatten_fit_figure(reports["flatten"], plt, style)
+    step_figures(reports["steps"], plt, style)
 
 
 if __name__ == "__main__":
