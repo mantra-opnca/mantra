@@ -167,6 +167,14 @@
           "default": 1e-8,
           "format": "double",
           "type": "number"
+        },
+        "state_atol": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Absolute tolerances of named states, in place of `atol` for those states (issue #34): a\nstate whose natural size is orders of magnitude from the others' (a composite's PK amounts\nbeside a PD response) can be held to a tolerance of its own. A derivative slot of a named\nstate takes the state's own value times `deriv_atol_factor`. A name that is not a state of\nthe solve is an error when the solve starts. Empty by default, and omitted then, so every\nexisting policy solves as before.",
+          "type": "object"
         }
       },
       "type": "object"

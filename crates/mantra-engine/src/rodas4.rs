@@ -404,7 +404,7 @@ fn rodas4_stages<Rhs, LS>(
     t: f64,
     dt: f64,
     rtol: f64,
-    atol: f64,
+    atol: &[f64],
     physical_stride: usize,
     physical_count: usize,
 ) -> Result<(Rhs::V, Vec<Rhs::V>, f64)>
@@ -485,9 +485,9 @@ where
     y_new.axpy(1.0, &stages[STAGES - 1], 1.0);
 
     let mut sum_sq = 0.0;
-    for c in 0..physical_count {
+    for (c, state_atol) in atol.iter().enumerate().take(physical_count) {
         let i = c * physical_stride;
-        let scale = atol + rtol * y.get_index(i).abs().max(y_new.get_index(i).abs());
+        let scale = state_atol + rtol * y.get_index(i).abs().max(y_new.get_index(i).abs());
         let e = stages[STAGES - 1].get_index(i) / scale;
         sum_sq += e * e;
     }
@@ -509,7 +509,7 @@ fn attempt_step<Rhs, LS>(
     dt_guess: f64,
     t_stop: f64,
     rtol: f64,
-    atol: f64,
+    atol: &[f64],
     physical_stride: usize,
     physical_count: usize,
     rejects_budget: &mut usize,
@@ -606,7 +606,7 @@ pub(crate) fn drive_rodas4_run<Rhs, LS>(
     base_time: f64,
     targets: &[f64],
     rtol: f64,
-    atol: f64,
+    atol: &[f64],
     physical_stride: usize,
     physical_count: usize,
     solve_order: telemetry::SolveOrder,

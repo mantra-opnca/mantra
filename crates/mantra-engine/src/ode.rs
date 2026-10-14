@@ -445,17 +445,19 @@ fn ode_solver_failure(context: &str, error: diffsol::DiffsolError) -> MantraErro
 /// single-target `solve_ode_segment*` functions, which only need the final state once `dt` is
 /// reached — no interpolation. See `solve_ode_run_higher_order`'s doc comment for why this project
 /// drives diffsol manually instead of using its own `solve_dense`.
-fn drive_generic_ode_segment<'a, Eqn, S>(solver: &mut S, dt: f64) -> Result<()>
+/// `base_time` is the absolute time the segment starts at, which only the step trace reads.
+fn drive_generic_ode_segment<'a, Eqn, S>(solver: &mut S, base_time: f64, dt: f64) -> Result<()>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
     S: diffsol::OdeSolverMethod<'a, Eqn>,
 {
-    drive_generic_ode_segment_watched(solver, dt, |_| {})
+    drive_generic_ode_segment_watched(solver, base_time, dt, |_| {})
 }
 
 /// [`drive_generic_ode_segment`], with `after_step` shown the solver after every internal step.
 fn drive_generic_ode_segment_watched<'a, Eqn, S>(
     solver: &mut S,
+    base_time: f64,
     dt: f64,
     mut after_step: impl FnMut(&S),
 ) -> Result<()>
@@ -472,8 +474,12 @@ where
             .step()
             .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?
         {
-            diffsol::OdeSolverStopReason::TstopReached => break,
+            diffsol::OdeSolverStopReason::TstopReached => {
+                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                break;
+            }
             diffsol::OdeSolverStopReason::InternalTimestep => {
+                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 steps.take(solver.state().t, dt)?;
                 after_step(solver);
             }
@@ -705,6 +711,37 @@ pub(crate) fn seed_fixed_and_random_directional(
     BTreeMap<SemanticId, ForwardValue>,
 ) {
     model.seed_fixed_and_random_directional(eta, directions)
+}
+
+/// Every time-invariant covariate a `generic_ode` right-hand side reads is in the `fixed` map a
+/// solve starts from (issue #34). The right-hand side runs inside the integrator's closures, which
+/// cannot return an error, so a covariate missing from that map surfaced as a nonlinear solver
+/// failure at `t = 0` instead of as itself. It is missing exactly when the plan was not bound to
+/// the subject's covariates ([`crate::covariates::bind_subject_covariates`]), which
+/// `simulate_subject_predictions` does itself and the derivative entry points leave to their
+/// callers. A series-backed covariate is not checked: it reaches the solve through its
+/// breakpoints or its interpolator, not through this map.
+fn require_bound_covariates<T>(
+    model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, T>,
+) -> Result<()> {
+    let Some((leaves, _, _)) = model.ode_tape_leaf_ids() else {
+        return Ok(());
+    };
+    let covariates = model.covariate_ids();
+    match leaves.iter().find(|id| {
+        covariates.contains(*id)
+            && !model.series_backed_covariates.contains_key(*id)
+            && !model.has_covariate_occurred_series.contains_key(*id)
+            && !fixed.contains_key(*id)
+    }) {
+        Some(id) => Err(MantraError::Validation(format!(
+            "unresolved covariate {} in the generic_ode right-hand side: the plan is not bound \
+             to this subject's covariates (covariates::bind_subject_covariates)",
+            id.0
+        ))),
+        None => Ok(()),
+    }
 }
 
 fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
@@ -1459,16 +1496,15 @@ fn solve_ode_segment(
     // (errors around 1e-8-1e-9 against the independent oracle at this tolerance across every
     // fixture shape tested there).
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
-        .atol(vec![atol; n])
+        .atol(tolerances.atol_for_states(&ode.compartments)?)
         .sens_rtol(rtol)
-        .sens_atol(vec![atol; n])
+        .sens_atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_sens_implicit(rhs, jac, sens)
         .init_sens(init, init_sens, n)
         .build()
@@ -1635,7 +1671,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
             };
             let aug_problem = OdeBuilder::<M>::new()
                 .rtol(rtol)
-                .atol(vec![atol; augmented_len])
+                .atol(tolerances.atol_for_packed_states(&ode.compartments, chunk_len, 1.0)?)
                 .rhs_implicit(rhs_aug, jac_aug)
                 .init(init_aug, augmented_len)
                 .build()
@@ -1655,7 +1691,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 telemetry::SolveOrder::First,
@@ -1681,7 +1717,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::First,
             )?;
             results
@@ -2001,16 +2037,15 @@ fn solve_ode_run(
     };
 
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
-        .atol(vec![atol; n])
+        .atol(tolerances.atol_for_states(&ode.compartments)?)
         .sens_rtol(rtol)
-        .sens_atol(vec![atol; n])
+        .sens_atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_sens_implicit(rhs, jac, sens)
         .init_sens(init, init_sens, n)
         .build()
@@ -2174,7 +2209,7 @@ fn solve_ode_run(
             };
             let aug_problem = OdeBuilder::<M>::new()
                 .rtol(rtol)
-                .atol(vec![atol; augmented_len])
+                .atol(tolerances.atol_for_packed_states(&ode.compartments, chunk_len, 1.0)?)
                 .rhs_implicit(rhs_aug, jac_aug)
                 .init(init_aug, augmented_len)
                 .build()
@@ -2195,7 +2230,7 @@ fn solve_ode_run(
                 base_time,
                 &abs_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 telemetry::SolveOrder::First,
@@ -2232,7 +2267,7 @@ fn solve_ode_run(
                 base_time,
                 &abs_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::First,
             )?;
             raw.into_iter()
@@ -2481,7 +2516,6 @@ fn solve_ode_segment_value_only(
 
     // Same tolerance choice as `solve_ode_segment`.
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let dimension = fixed
         .values()
@@ -2496,7 +2530,7 @@ fn solve_ode_segment_value_only(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(vec![atol; n])
+        .atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .build()
@@ -2510,7 +2544,7 @@ fn solve_ode_segment_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Value,
                 n,
@@ -2525,7 +2559,7 @@ fn solve_ode_segment_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Value,
                 n,
@@ -2540,7 +2574,7 @@ fn solve_ode_segment_value_only(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Value,
                 n,
@@ -2564,7 +2598,7 @@ fn solve_ode_segment_value_only(
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 1,
                 n,
                 telemetry::SolveOrder::Value,
@@ -2664,7 +2698,7 @@ fn solve_ode_segment_output_integral(
     // Same state tolerances as `solve_ode_segment_value_only`.
     let mut problem = OdeBuilder::<M>::new()
         .rtol(tolerances.rtol)
-        .atol(vec![tolerances.atol; n])
+        .atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .out_implicit(out, out_jac, 1)
@@ -2680,7 +2714,7 @@ fn solve_ode_segment_output_integral(
             let mut solver = $solver.map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             (extract(solver.state().y), solver.state().g[0])
         }};
     }
@@ -2874,7 +2908,6 @@ fn solve_ode_run_value_only(
 
     // Same tolerance choice as `solve_ode_segment`.
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let dimension = fixed
         .values()
@@ -2906,7 +2939,7 @@ fn solve_ode_run_value_only(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(vec![atol; n])
+        .atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .build()
@@ -2989,7 +3022,7 @@ fn solve_ode_run_value_only(
                 base_time,
                 remaining_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 1,
                 n,
                 telemetry::SolveOrder::Value,
@@ -3624,7 +3657,9 @@ fn apply_due_series_breakpoints(
 ) {
     while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
         let bp = breakpoints.remove(0);
-        fixed.insert(bp.id, ForwardValue::constant(bp.value, dimension));
+        if !bp.stop_only {
+            fixed.insert(bp.id, ForwardValue::constant(bp.value, dimension));
+        }
     }
 }
 
@@ -3637,7 +3672,9 @@ fn apply_due_series_breakpoints_second_order(
 ) {
     while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
         let bp = breakpoints.remove(0);
-        fixed.insert(bp.id, SecondOrderDual::constant(bp.value, width));
+        if !bp.stop_only {
+            fixed.insert(bp.id, SecondOrderDual::constant(bp.value, width));
+        }
     }
 }
 
@@ -3754,6 +3791,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         ));
     }
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     // Issue #93: `Transit` dosing's forcing term is a genuine function of *continuous* time
     // (like a `Smooth`-imputed covariate), so the observation-run batching optimization below
     // (which assumes the RHS is constant across a run's targets) cannot apply — every record
@@ -3788,7 +3826,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     // parameter or covariate" error — `ExecutableModelPlan::series_scoped_parameters_for` already
     // guarantees only a structural kernel parameter can read it, never a context outside this loop.
     let mut fixed = fixed.clone();
-    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
     // Issue #60, Stage 3: every `Smooth`-imputed covariate the model reads, resolved once per
     // subject — a provable no-op (`resolve_subject_smooth_covariates` returns an empty map) unless
@@ -4135,7 +4173,8 @@ per occasion group, not per (occasion, period) pair"
     // continuous across it. `smooth` covariates are continuous functions of integration time and
     // are read inside the segment solve instead.
     model.extend_fixed_with_covariates(&mut fixed);
-    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    require_bound_covariates(model, &fixed)?;
+    let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, 0);
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
@@ -4620,21 +4659,18 @@ fn unpack_first_order(chunk: &[f64], dimension: usize) -> ForwardValue {
 /// `pack_second_order` and `HigherOrderDual::pack_into` lay it out) keeps `tolerances.atol`, every
 /// derivative slot gets `tolerances.deriv_atol()`. With a factor of 1 this is the uniform vector
 /// every solve used before the factor existed.
+/// A state named in `tolerances.state_atol` (issue #34) takes its own value in place of `atol`,
+/// on its value slot and, times the factor, on its derivative slots.
 fn augmented_atol(
     tolerances: GenericOdeTolerances,
+    compartments: &[SemanticId],
     augmented_len: usize,
     chunk_len: usize,
-) -> Vec<f64> {
-    let deriv_atol = tolerances.deriv_atol();
-    (0..augmented_len)
-        .map(|i| {
-            if i % chunk_len == 0 {
-                tolerances.atol
-            } else {
-                deriv_atol
-            }
-        })
-        .collect()
+) -> Result<Vec<f64>> {
+    let atol =
+        tolerances.atol_for_packed_states(compartments, chunk_len, tolerances.deriv_atol_factor)?;
+    debug_assert_eq!(atol.len(), augmented_len);
+    Ok(atol)
 }
 
 /// Number of scalars one compartment's `ForwardValue` occupies in the packed augmented state:
@@ -4898,7 +4934,6 @@ fn solve_ode_segment_directional(
     };
 
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let extract = |y: &V| -> Vec<ForwardValue> {
         (0..n)
@@ -4913,7 +4948,7 @@ fn solve_ode_segment_directional(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(vec![atol; augmented_len])
+        .atol(tolerances.atol_for_packed_states(&ode.compartments, chunk_len, 1.0)?)
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -4933,7 +4968,7 @@ fn solve_ode_segment_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Directional,
                 augmented_len,
@@ -4948,7 +4983,7 @@ fn solve_ode_segment_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Directional,
                 augmented_len,
@@ -4963,7 +4998,7 @@ fn solve_ode_segment_directional(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Directional,
                 augmented_len,
@@ -4987,7 +5022,7 @@ fn solve_ode_segment_directional(
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Directional,
@@ -5169,7 +5204,6 @@ fn solve_ode_run_directional(
     };
 
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let extract = |y: &V, time: f64| -> OdeState {
         let mut compartments = Vec::with_capacity(n);
@@ -5200,7 +5234,7 @@ fn solve_ode_run_directional(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(vec![atol; augmented_len])
+        .atol(tolerances.atol_for_packed_states(&ode.compartments, chunk_len, 1.0)?)
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -5286,7 +5320,7 @@ fn solve_ode_run_directional(
                 base_time,
                 remaining_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Directional,
@@ -5319,6 +5353,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
     crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_directional")?;
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     let dimension = fixed
         .values()
         .next()
@@ -5456,6 +5491,7 @@ pub(crate) fn simulate_subject_ode_decision_probes(
     probes: &mut Vec<crate::derived_metrics::probe::TrajectoryPoint>,
 ) -> Result<()> {
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     if !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()
     {
@@ -5761,6 +5797,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         .transpose()?;
     let events = &lowered.events;
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     // Issue #261: a bolus after t = 0 is also a split point. Its state jump is `y+ = y- + amount`
     // (all compartments survive), i.e. a partial reset that keeps everything, so the chunk chain
     // below carries the end state across it exactly as for a reset. Handing the jump to diffsol as
@@ -6022,6 +6059,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
         "simulate_subject_ode_forward_adjoint_chunk",
     )?;
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     if solver.first_order != GenericOdeSolverMethod::Bdf {
         return Err(MantraError::Unsupported(format!(
             "checkpointed adjoint (issue #129 round 1) supports only the bdf generic_ode solver method, not {:?}",
@@ -7609,7 +7647,6 @@ fn solve_ode_segment_second_order(
     // Same tolerance choice as `solve_ode_segment` (mid-range of the tolerance sweep validated in
     // `validation/solver-spike/README.md`).
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let extract = |y: &V| -> Vec<SecondOrderDual> {
         (0..n)
@@ -7624,7 +7661,12 @@ fn solve_ode_segment_second_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
+        .atol(augmented_atol(
+            tolerances,
+            &ode.compartments,
+            augmented_len,
+            chunk_len,
+        )?)
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -7644,7 +7686,7 @@ fn solve_ode_segment_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 order,
                 augmented_len,
@@ -7659,7 +7701,7 @@ fn solve_ode_segment_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 order,
                 augmented_len,
@@ -7674,7 +7716,7 @@ fn solve_ode_segment_second_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 order,
                 augmented_len,
@@ -7698,7 +7740,7 @@ fn solve_ode_segment_second_order(
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 order,
@@ -7716,7 +7758,7 @@ fn solve_ode_segment_second_order(
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 order,
             )?;
             results
@@ -7951,7 +7993,6 @@ fn solve_ode_run_second_order(
     };
 
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let extract = |y: &V, time: f64| -> OdeStateSecondOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -7982,7 +8023,12 @@ fn solve_ode_run_second_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
+        .atol(augmented_atol(
+            tolerances,
+            &ode.compartments,
+            augmented_len,
+            chunk_len,
+        )?)
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -8071,7 +8117,7 @@ fn solve_ode_run_second_order(
                 base_time,
                 remaining_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 order,
@@ -8093,7 +8139,7 @@ fn solve_ode_run_second_order(
                 base_time,
                 remaining_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 order,
             )?;
             results.extend(
@@ -8197,6 +8243,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
     // genuine function of continuous time, so it disables the run-batching optimization below.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
@@ -8221,13 +8268,15 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
     // reasoning — a provable no-op when `model.series_backed_covariates` is empty.
     let mut fixed = fixed.clone();
-    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     let apply_due = |breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
                      fixed: &mut BTreeMap<SemanticId, SecondOrderDual>,
                      at_time: f64| {
         while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
             let bp = breakpoints.remove(0);
-            fixed.insert(bp.id, SecondOrderDual::constant(bp.value, dimension));
+            if !bp.stop_only {
+                fixed.insert(bp.id, SecondOrderDual::constant(bp.value, dimension));
+            }
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
@@ -8883,7 +8932,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     // then the series-backed ones as breakpoints that reseed the pair in force (issue #245). A
     // covariate value is data, so it adds no derivative slot at any scope.
     model.extend_fixed_with_covariates(&mut fixed);
-    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    require_bound_covariates(model, &fixed)?;
+    let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     apply_due_series_breakpoints_second_order(&mut breakpoints, &mut fixed, 0.0, width);
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
@@ -10190,7 +10240,6 @@ fn solve_ode_segment_higher_order(
     };
 
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let extract = |y: &HigherOrderV| -> Vec<HigherOrderDual> {
         (0..n)
@@ -10205,7 +10254,12 @@ fn solve_ode_segment_higher_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
-        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
+        .atol(augmented_atol(
+            tolerances,
+            &ode.compartments,
+            augmented_len,
+            chunk_len,
+        )?)
         .rhs_implicit(
             move |x: &HigherOrderV, p: &HigherOrderV, t: f64, y: &mut HigherOrderV| rhs(x, p, t, y),
             jac,
@@ -10224,7 +10278,7 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment_watched(&mut solver, dt, |solver| {
+            drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
                 JetNewton::after_step(&watched_newton, solver.get_statistics())
             })?;
             record_solve_telemetry(
@@ -10241,7 +10295,7 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment_watched(&mut solver, dt, |solver| {
+            drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
                 JetNewton::after_step(&watched_newton, solver.get_statistics())
             })?;
             record_solve_telemetry(
@@ -10258,7 +10312,7 @@ fn solve_ode_segment_higher_order(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            drive_generic_ode_segment(&mut solver, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt)?;
             record_solve_telemetry(
                 telemetry::SolveOrder::Higher,
                 augmented_len,
@@ -10282,7 +10336,7 @@ fn solve_ode_segment_higher_order(
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Higher,
@@ -10300,7 +10354,7 @@ fn solve_ode_segment_higher_order(
                 state.time,
                 &[target],
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::Higher,
             )?;
             results
@@ -10512,7 +10566,6 @@ fn solve_ode_run_higher_order(
     };
 
     let rtol = tolerances.rtol;
-    let atol = tolerances.atol;
 
     let extract = |y: &HigherOrderV, time: f64| -> OdeStateHigherOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -10543,7 +10596,12 @@ fn solve_ode_run_higher_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
-        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
+        .atol(augmented_atol(
+            tolerances,
+            &ode.compartments,
+            augmented_len,
+            chunk_len,
+        )?)
         .rhs_implicit(
             move |x: &HigherOrderV, p: &HigherOrderV, t: f64, y: &mut HigherOrderV| rhs(x, p, t, y),
             jac,
@@ -10633,7 +10691,7 @@ fn solve_ode_run_higher_order(
                 base_time,
                 remaining_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Higher,
@@ -10655,7 +10713,7 @@ fn solve_ode_run_higher_order(
                 base_time,
                 remaining_targets,
                 rtol,
-                atol,
+                &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::Higher,
             )?;
             results.extend(
@@ -10703,6 +10761,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, HigherOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
+    require_bound_covariates(model, fixed)?;
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
     // genuine function of continuous time, so it disables the run-batching optimization below.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
@@ -10738,13 +10797,15 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     // non-Dense grading shares that pre-existing gap rather than introducing a new one; every
     // production caller of this function uses Dense grading.
     let mut fixed = fixed.clone();
-    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     let apply_due = |breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
                      fixed: &mut BTreeMap<SemanticId, HigherOrderDual>,
                      at_time: f64| {
         while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
             let bp = breakpoints.remove(0);
-            fixed.insert(bp.id, HigherOrderDual::constant(bp.value, dimension));
+            if !bp.stop_only {
+                fixed.insert(bp.id, HigherOrderDual::constant(bp.value, dimension));
+            }
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
@@ -14848,7 +14909,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 0.0,
                 &targets,
                 rtol,
-                atol,
+                &vec![atol; ode.compartments.len()],
                 crate::telemetry::SolveOrder::Higher,
             )
             .unwrap();
@@ -14930,7 +14991,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             0.0,
             &targets,
             1e-10,
-            1e-12,
+            &vec![1e-12; ode.compartments.len()],
             crate::telemetry::SolveOrder::Higher,
         )
         .unwrap();
@@ -15453,9 +15514,15 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             rtol: 1e-8,
             atol: 1e-10,
             deriv_atol_factor: 1e3,
+            state_atol: mantra_model::StateAtol::default(),
         };
-        let (chunk_len, compartments) = (6, 3);
-        let atol = augmented_atol(tolerances, chunk_len * compartments, chunk_len);
+        let states: Vec<SemanticId> = ["a", "b", "c"]
+            .iter()
+            .map(|id| SemanticId(id.to_string()))
+            .collect();
+        let (chunk_len, compartments) = (6, states.len());
+        let atol =
+            augmented_atol(tolerances, &states, chunk_len * compartments, chunk_len).unwrap();
         assert_eq!(atol.len(), chunk_len * compartments);
         for (i, &a) in atol.iter().enumerate() {
             if i % chunk_len == 0 {
@@ -15469,9 +15536,11 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 deriv_atol_factor: 1.0,
                 ..tolerances
             },
+            &states,
             chunk_len * compartments,
             chunk_len,
-        );
+        )
+        .unwrap();
         assert!(uniform.iter().all(|&a| a == 1e-10));
         // Tightening atol moves the derivative slots with it: no absolute floor.
         let tight = augmented_atol(
@@ -15479,10 +15548,41 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 atol: 1e-13,
                 ..tolerances
             },
+            &states[..1],
             chunk_len,
             chunk_len,
-        );
+        )
+        .unwrap();
         assert_eq!(tight[1], 1e-13 * 1e3);
+        // Issue #34: a state's own tolerance covers its chunk only, value and derivative slots.
+        let own = augmented_atol(
+            GenericOdeTolerances {
+                state_atol: mantra_model::StateAtol::new(&[("b".to_string(), 1e-6)].into()),
+                ..tolerances
+            },
+            &states,
+            chunk_len * compartments,
+            chunk_len,
+        )
+        .unwrap();
+        for (i, &a) in own.iter().enumerate() {
+            let state_atol = if i / chunk_len == 1 { 1e-6 } else { 1e-10 };
+            let expected = if i % chunk_len == 0 {
+                state_atol
+            } else {
+                state_atol * 1e3
+            };
+            assert_eq!(a, expected, "slot {i}");
+        }
+        // A name that is not a state of the solve is refused, not left at the shared tolerance.
+        let misspelt = GenericOdeTolerances {
+            state_atol: mantra_model::StateAtol::new(&[("B".to_string(), 1e-6)].into()),
+            ..tolerances
+        };
+        let error = augmented_atol(misspelt, &states, chunk_len * compartments, chunk_len)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("names 'B', which is not a state"), "{error}");
     }
 
     /// Issue #256, gate D stage 4: the dense Jacobian serves a unit direction with the width-1 pass's bits, any other finite
@@ -16154,7 +16254,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
         let as_diffsol_ships = problem();
         let mut solver = as_diffsol_ships.bdf::<LS>().unwrap();
-        let stopped = drive_generic_ode_segment(&mut solver, 2.0).unwrap_err();
+        let stopped = drive_generic_ode_segment(&mut solver, 0.0, 2.0).unwrap_err();
         assert!(
             stopped
                 .to_string()
@@ -16165,7 +16265,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let mut as_solved_here = problem();
         generic_ode_solver_options(&mut as_solved_here, GenericOdeSolverMethod::Bdf);
         let mut solver = as_solved_here.bdf::<LS>().unwrap();
-        drive_generic_ode_segment(&mut solver, 2.0).unwrap();
+        drive_generic_ode_segment(&mut solver, 0.0, 2.0).unwrap();
         let statistics = solver.get_statistics();
         assert!(
             statistics.number_of_nonlinear_solver_fails > 50,

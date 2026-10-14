@@ -461,7 +461,7 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>
     y: &[T],
     dt: f64,
     rtol: f64,
-    atol: f64,
+    atol: &[f64],
 ) -> Result<(Vec<T>, Vec<Vec<T>>, f64)> {
     let n = y.len();
     let jacobian = build_jet_fd_jacobian(rhs, y, n);
@@ -510,7 +510,7 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>
 
     let mut sum_sq = 0.0;
     for i in 0..n {
-        let scale = atol + rtol * y[i].value().abs().max(y_new[i].value().abs());
+        let scale = atol[i] + rtol * y[i].value().abs().max(y_new[i].value().abs());
         let e = stages[STAGES - 1][i].value() / scale;
         sum_sq += e * e;
     }
@@ -529,7 +529,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
     dt_guess: f64,
     t_stop: f64,
     rtol: f64,
-    atol: f64,
+    atol: &[f64],
     rejects_budget: &mut usize,
     rejected_attempts: &mut u64,
 ) -> Result<AcceptedJetStep<T>> {
@@ -595,7 +595,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     base_time: f64,
     targets: &[f64],
     rtol: f64,
-    atol: f64,
+    atol: &[f64],
     solve_order: telemetry::SolveOrder,
 ) -> Result<Vec<Vec<T>>> {
     let construction_started = std::time::Instant::now();
@@ -1004,7 +1004,7 @@ mod tests {
             1.0,
             1.0,
             1e-8,
-            1e-10,
+            &[1e-10],
             &mut rejects_budget,
             &mut rejected_attempts,
         )

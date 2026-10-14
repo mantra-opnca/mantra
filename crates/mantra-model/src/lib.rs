@@ -24139,6 +24139,95 @@ pub struct GenericOdeTolerances {
     pub atol: f64,
     #[serde(default = "default_generic_ode_deriv_atol_factor")]
     pub deriv_atol_factor: f64,
+    /// Absolute tolerances of named states, in place of `atol` for those states (issue #34): a
+    /// state whose natural size is orders of magnitude from the others' (a composite's PK amounts
+    /// beside a PD response) can be held to a tolerance of its own. A derivative slot of a named
+    /// state takes the state's own value times `deriv_atol_factor`. A name that is not a state of
+    /// the solve is an error when the solve starts. Empty by default, and omitted then, so every
+    /// existing policy solves as before.
+    #[serde(default, skip_serializing_if = "StateAtol::is_empty")]
+    #[schemars(with = "BTreeMap<String, f64>")]
+    pub state_atol: StateAtol,
+}
+
+/// The per-state absolute tolerances of [`GenericOdeTolerances::state_atol`], sorted by state id.
+/// Held as an interned slice so the solver policy stays `Copy` (it is passed by value through
+/// every solve): each distinct set is allocated once for the process, and a run makes a handful.
+#[derive(Clone, Copy, PartialEq, Default)]
+pub struct StateAtol(Option<&'static [(&'static str, f64)]>);
+
+static INTERNED_STATE_ATOL: std::sync::Mutex<Vec<&'static [(&'static str, f64)]>> =
+    std::sync::Mutex::new(Vec::new());
+
+impl StateAtol {
+    pub fn new(tolerances: &BTreeMap<String, f64>) -> Self {
+        if tolerances.is_empty() {
+            return Self(None);
+        }
+        let mut interned = INTERNED_STATE_ATOL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let same = |entries: &&&'static [(&'static str, f64)]| {
+            entries.len() == tolerances.len()
+                && entries
+                    .iter()
+                    .zip(tolerances)
+                    .all(|((id, value), (want, wanted))| {
+                        id == want && value.to_bits() == wanted.to_bits()
+                    })
+        };
+        if let Some(entries) = interned.iter().find(same) {
+            return Self(Some(*entries));
+        }
+        let entries: &'static [(&'static str, f64)] = Box::leak(
+            tolerances
+                .iter()
+                .map(|(id, value)| (&*Box::leak(id.clone().into_boxed_str()), *value))
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
+        );
+        interned.push(entries);
+        Self(Some(entries))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_none()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, f64)> {
+        self.0.unwrap_or(&[]).iter().copied()
+    }
+
+    pub fn get(&self, id: &str) -> Option<f64> {
+        self.iter()
+            .find(|(name, _)| *name == id)
+            .map(|(_, value)| value)
+    }
+}
+
+impl std::fmt::Debug for StateAtol {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_map().entries(self.iter()).finish()
+    }
+}
+
+impl Serialize for StateAtol {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.collect_map(self.iter())
+    }
+}
+
+impl<'de> Deserialize<'de> for StateAtol {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        Ok(Self::new(&BTreeMap::<String, f64>::deserialize(
+            deserializer,
+        )?))
+    }
 }
 
 pub const DEFAULT_GENERIC_ODE_RTOL: f64 = 1e-8;
@@ -24163,6 +24252,7 @@ impl Default for GenericOdeTolerances {
             rtol: DEFAULT_GENERIC_ODE_RTOL,
             atol: DEFAULT_GENERIC_ODE_ATOL,
             deriv_atol_factor: DEFAULT_GENERIC_ODE_DERIV_ATOL_FACTOR,
+            state_atol: StateAtol::default(),
         }
     }
 }
@@ -24197,12 +24287,70 @@ are never tolerated more tightly than value slots), got {}",
                 self.deriv_atol_factor
             )));
         }
+        for (state, atol) in self.state_atol.iter() {
+            if !(atol.is_finite() && atol > 0.0) {
+                return Err(MantraError::Validation(format!(
+                    "generic_ode state_atol of state '{state}' must be finite and positive, got \
+{atol}"
+                )));
+            }
+        }
         Ok(())
     }
 
     /// Absolute tolerance of a derivative slot of the second- and higher-order augmented state.
     pub fn deriv_atol(&self) -> f64 {
         self.atol * self.deriv_atol_factor
+    }
+
+    /// The absolute tolerance of each state of a solve, in `states`' order: its own where
+    /// [`Self::state_atol`] names it, else `atol`. A name that is none of `states` is an error,
+    /// so a misspelt state is refused rather than left at the shared tolerance.
+    pub fn atol_for_states(&self, states: &[SemanticId]) -> Result<Vec<f64>> {
+        if let Some((unknown, _)) = self
+            .state_atol
+            .iter()
+            .find(|(name, _)| !states.iter().any(|state| state.0 == *name))
+        {
+            return Err(MantraError::Validation(format!(
+                "generic_ode state_atol names '{unknown}', which is not a state of this solve \
+(states: {})",
+                states
+                    .iter()
+                    .map(|s| s.0.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
+        Ok(states
+            .iter()
+            .map(|state| self.state_atol.get(&state.0).unwrap_or(self.atol))
+            .collect())
+    }
+
+    /// The absolute tolerance of each entry of an augmented state packed by state in chunks of
+    /// `chunk_len` (the value at offset 0, then its derivatives): a state's own tolerance on its
+    /// value, and that times `derivative_factor` on each derivative slot. A factor of one is the
+    /// uniform chunk the first-order and directional solves use.
+    pub fn atol_for_packed_states(
+        &self,
+        states: &[SemanticId],
+        chunk_len: usize,
+        derivative_factor: f64,
+    ) -> Result<Vec<f64>> {
+        let per_state = self.atol_for_states(states)?;
+        Ok(per_state
+            .iter()
+            .flat_map(|atol| {
+                (0..chunk_len).map(move |slot| {
+                    if slot == 0 {
+                        *atol
+                    } else {
+                        atol * derivative_factor
+                    }
+                })
+            })
+            .collect())
     }
 }
 

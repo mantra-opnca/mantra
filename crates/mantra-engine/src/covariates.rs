@@ -528,7 +528,10 @@ strictly positive; `smooth` imputation's `log` curve requires every declared poi
 }
 
 /// One resolved series-covariate breakpoint in a subject's compiled record order (issue #60,
-/// Stage 2): at `(time, order, source_row)`, covariate `id` changes to `value`.
+/// Stage 2): at `(time, order, source_row)`, covariate `id` changes to `value`. A `stop_only`
+/// breakpoint changes nothing: it is a declared point of a `Smooth`-imputed series, where a
+/// `generic_ode` solve stops so that its integrator never steps across a change of the
+/// interpolated slope ([`generic_ode_breakpoints`], issue #34). Only that queue holds one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeriesCovariateBreakpoint {
     pub time: f64,
@@ -536,6 +539,7 @@ pub struct SeriesCovariateBreakpoint {
     pub source_row: usize,
     pub id: SemanticId,
     pub value: f64,
+    pub stop_only: bool,
 }
 
 fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
@@ -546,6 +550,42 @@ fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
             .then(a.order.cmp(&b.order))
             .then(a.source_row.cmp(&b.source_row))
     });
+}
+
+/// The breakpoint queue of a `generic_ode` solve: [`merged_series_breakpoints`], plus every
+/// declared point of every `Smooth`-imputed series `plan` reads as a `stop_only` breakpoint
+/// (issue #34). An interpolated covariate is continuous but its slope changes at each declared
+/// point, so the right-hand side it enters is not smooth there. An adaptive integrator that steps
+/// across such a point controls its error on a step the point lies inside, and the error it
+/// leaves then changes with the parameters at the scale of `rtol`; a fit sees that as noise in
+/// its objective (a trajectory replayed every quarter hour stalled the trust region in half its
+/// fits, `validation/model_composition` section 5). Stopping at the point leaves each segment
+/// smooth, as a dose time does. Nothing changes value at a stop.
+pub fn generic_ode_breakpoints(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<SeriesCovariateBreakpoint>> {
+    let mut breakpoints = merged_series_breakpoints(plan, subject)?;
+    let before = breakpoints.len();
+    for (id, binding) in &plan.series_backed_covariates {
+        if !matches!(binding.imputation, SeriesImputation::Smooth { .. }) {
+            continue;
+        }
+        for change in resolve_subject_series_covariate(subject, &binding.series)? {
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: change.time,
+                order: change.order,
+                source_row: change.source_row,
+                id: id.clone(),
+                value: change.value,
+                stop_only: true,
+            });
+        }
+    }
+    if breakpoints.len() > before {
+        sort_breakpoints(&mut breakpoints);
+    }
+    Ok(breakpoints)
 }
 
 /// True when `plan` reads any `Smooth`-imputed series-backed covariate (issue #60, Stage 3) — used
@@ -635,6 +675,7 @@ pub fn merged_series_breakpoints(
                 source_row: change.source_row,
                 id: id.clone(),
                 value: change.value,
+                stop_only: false,
             });
         }
     }
@@ -646,6 +687,7 @@ pub fn merged_series_breakpoints(
                 source_row: change.source_row,
                 id: id.clone(),
                 value: change.value,
+                stop_only: false,
             });
         }
     }
@@ -667,6 +709,7 @@ pub fn merged_series_breakpoints(
                         source_row: change.source_row,
                         id: synthetic.clone(),
                         value: if change.value == literal { 1.0 } else { 0.0 },
+                        stop_only: false,
                     });
                 }
             }
@@ -725,6 +768,7 @@ pub fn merged_series_breakpoints_with_smooth_resampling(
                     source_row: record.source_row,
                     id: id.clone(),
                     value: interpolator.value_at(record.time),
+                    stop_only: false,
                 }),
         );
     }

@@ -59,6 +59,18 @@ struct Cli {
     /// behaviour bit for bit. Must be at least 1.
     #[arg(long, global = true, value_name = "FACTOR")]
     generic_ode_deriv_atol_factor: Option<f64>,
+    /// Absolute tolerance of one named state of every `generic_ode` solve, in place of
+    /// `--generic-ode-atol` for that state (issue #34), as `STATE=ATOL`; repeat for several. Its
+    /// derivative slots take that times `--generic-ode-deriv-atol-factor`. A name that is not a
+    /// state of the solved model is an error. For a state whose natural size is far from the
+    /// others', such as a composite's PK amounts beside a PD response
+    /// (`docs/model-composition.md`).
+    #[arg(
+        long = "generic-ode-state-atol",
+        global = true,
+        value_name = "STATE=ATOL"
+    )]
+    generic_ode_state_atol: Vec<String>,
 }
 
 // The declared stopping and step-acceptance rules of a fit (issue #263), shared by every `fit*`
@@ -294,6 +306,23 @@ fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolve
     }
 }
 
+/// Parses `--generic-ode-state-atol STATE=ATOL` values; a state named twice is an error.
+fn parse_state_atol(values: &[String]) -> Result<std::collections::BTreeMap<String, f64>> {
+    let mut tolerances = std::collections::BTreeMap::new();
+    for value in values {
+        let (state, atol) = value.split_once('=').ok_or_else(|| {
+            anyhow::anyhow!("--generic-ode-state-atol takes STATE=ATOL, got '{value}'")
+        })?;
+        let atol: f64 = atol.trim().parse().map_err(|_| {
+            anyhow::anyhow!("--generic-ode-state-atol '{value}': '{atol}' is not a number")
+        })?;
+        if tolerances.insert(state.trim().to_string(), atol).is_some() {
+            anyhow::bail!("--generic-ode-state-atol names state '{state}' twice");
+        }
+    }
+    Ok(tolerances)
+}
+
 /// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
 /// `--generic-ode-solver-*` overrides; an order with no flag keeps the policy default for that order
 /// (`bdf`, except `auto` at second order, issue #251).
@@ -321,6 +350,7 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
                 deriv_atol_factor: cli
                     .generic_ode_deriv_atol_factor
                     .unwrap_or(defaults.deriv_atol_factor),
+                state_atol: model::StateAtol::new(&parse_state_atol(&cli.generic_ode_state_atol)?),
             };
             tolerances.validate().map_err(anyhow::Error::msg)?;
             tolerances
