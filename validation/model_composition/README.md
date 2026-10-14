@@ -258,7 +258,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `c60eed4249` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 19 of 19 invalid compositions are refused with the reason they are invalid for.
+Computed at `6a0ab15687` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 19 of 19 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)

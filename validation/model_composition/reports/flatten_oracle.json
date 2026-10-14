@@ -1,6 +1,6 @@
 {
   "description": "Compositions flattened by mantra compose against monoliths written by hand",
-  "head": "c60eed424909589565b413d26849c85176258955",
+  "head": "6a0ab15687135c3e48f0e20f9f8077bd18d95269",
   "issue": 34,
   "mode": "full",
   "rows": [
@@ -32,14 +32,14 @@
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515757885823,
-          "seconds": 1.6870188750000001
+          "seconds": 1.7519161250000002
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515757885823,
-          "seconds": 1.607323292
+          "seconds": 1.724890958
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -125,7 +125,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001944875,
+      "flatten_seconds": 0.002213583,
       "links": [],
       "max_relative_gap": {
         "conditional_nll": 0.0,
@@ -170,14 +170,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 506.6189750453805,
-          "seconds": 1.078120083
+          "seconds": 1.086407167
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 506.6189750453805,
-          "seconds": 0.989533125
+          "seconds": 1.029099542
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -258,12 +258,11 @@
           }
         ]
       },
-      "flatten_seconds": 0.001513667,
+      "flatten_seconds": 0.001530292,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         }
       ],
       "max_relative_gap": {
@@ -309,14 +308,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 404.33629978681853,
-          "seconds": 1.841840667
+          "seconds": 1.914882125
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 404.33629978681853,
-          "seconds": 1.6479252500000001
+          "seconds": 1.747155666
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -397,12 +396,11 @@
           }
         ]
       },
-      "flatten_seconds": 0.001691958,
+      "flatten_seconds": 0.001714542,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         }
       ],
       "max_relative_gap": {
@@ -455,14 +453,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -1292.581891834779,
-          "seconds": 2.272288708
+          "seconds": 2.452040833
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -1292.581891834779,
-          "seconds": 2.096222209
+          "seconds": 2.266747417
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -538,17 +536,15 @@
           }
         ]
       },
-      "flatten_seconds": 0.001643458,
+      "flatten_seconds": 0.001710167,
       "links": [
         {
           "from": "pk.CP",
-          "to": "enz.CP_IN",
-          "unit_checked": true
+          "to": "enz.CP_IN"
         },
         {
           "from": "enz.ENZYME",
-          "to": "pk.ENZ_IN",
-          "unit_checked": true
+          "to": "pk.ENZ_IN"
         }
       ],
       "max_relative_gap": {
@@ -600,14 +596,14 @@
           "converged": true,
           "iterations": 8,
           "objective": 1041.7575599241409,
-          "seconds": 9.647063750000001
+          "seconds": 11.023674666
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 8,
           "objective": 1041.7575599241409,
-          "seconds": 9.255550583
+          "seconds": 10.319529666
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -733,17 +729,15 @@
           }
         ]
       },
-      "flatten_seconds": 0.002290459,
+      "flatten_seconds": 0.002430542,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         },
         {
           "from": "pd.CE",
-          "to": "irm.CP_IN",
-          "unit_checked": true
+          "to": "irm.CP_IN"
         }
       ],
       "max_relative_gap": {
@@ -801,14 +795,14 @@
           "converged": true,
           "iterations": 11,
           "objective": 1519.9644861228571,
-          "seconds": 36.917838541
+          "seconds": 40.227919
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 11,
           "objective": 1519.9644861228571,
-          "seconds": 35.331392833
+          "seconds": 38.281337459
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -974,22 +968,19 @@
           }
         ]
       },
-      "flatten_seconds": 0.002728,
+      "flatten_seconds": 0.002862875,
       "links": [
         {
           "from": "pk.CP",
-          "to": "pd.CP_IN",
-          "unit_checked": true
+          "to": "pd.CP_IN"
         },
         {
           "from": "pd.CE",
-          "to": "irm.CP_IN",
-          "unit_checked": true
+          "to": "irm.CP_IN"
         },
         {
           "from": "irm.RESPONSE",
-          "to": "marker.R_IN",
-          "unit_checked": true
+          "to": "marker.R_IN"
         }
       ],
       "max_relative_gap": {
@@ -1037,14 +1028,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -78.75706410552777,
-          "seconds": 1.999151625
+          "seconds": 2.222097208
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -78.75706410552777,
-          "seconds": 1.999015625
+          "seconds": 2.086759417
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -1120,12 +1111,11 @@
           }
         ]
       },
-      "flatten_seconds": 0.001469041,
+      "flatten_seconds": 0.001656083,
       "links": [
         {
           "from": "processing.AUC",
-          "to": "tox.AUC_IN",
-          "unit_checked": true
+          "to": "tox.AUC_IN"
         }
       ],
       "max_relative_gap": {
