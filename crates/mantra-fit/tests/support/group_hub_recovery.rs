@@ -242,6 +242,7 @@ fn individual_model(
         level: RandomEffectLevel::Subject,
         same: Vec::new(),
         covariance_cholesky: None,
+        structure: None,
     }];
     let mut cl_terms = vec![Expression::RandomEffect {
         id: SemanticId("ETA_CL".into()),
@@ -257,6 +258,7 @@ fn individual_model(
             },
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         });
         cl_terms.push(Expression::RandomEffect {
             id: SemanticId("KAPPA_STUDY".into()),

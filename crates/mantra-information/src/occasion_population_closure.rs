@@ -234,6 +234,7 @@ pub fn occasion_model_at_theta(
             p + s + m + m_pi + m_rho
         )));
     }
+    model.reject_structured_omega("occasion_population_closure")?;
     let omega_free =
         SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
     let mut candidate = model

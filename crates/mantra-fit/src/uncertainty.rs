@@ -1328,6 +1328,7 @@ mod tests {
                     replicas: vec![vec![SemanticId("ETA_KA".into())]],
                 }],
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

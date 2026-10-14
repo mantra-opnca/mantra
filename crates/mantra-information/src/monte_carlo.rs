@@ -1307,6 +1307,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -1318,6 +1319,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![
@@ -1506,6 +1508,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -1517,6 +1520,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_STUDY".into()),
@@ -1528,6 +1532,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![
@@ -1853,6 +1858,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOV_CL".into()),
@@ -1870,6 +1876,7 @@ mod tests {
                     }),
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -1881,6 +1888,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![

@@ -134,12 +134,14 @@ impl MovingBasis {
     pub fn of_factor(lower: &[Vec<f64>]) -> Self {
         let q = lower.len();
         let free: Vec<usize> = (0..q).collect();
-        Self::from_structure(q, &free, lower, &[], &[], lower)
+        Self::from_structure(q, &free, lower, &[], &[], lower, None)
             .expect("a factor with no replica has no sub-block to factor")
     }
 
     /// The basis of the plan's Omega: its free block's factor, each `same` replica's rows and
-    /// each held group's own factor.
+    /// each held group's own factor. Under a declared block-diagonal structure (issue #34) the
+    /// chart coordinates are the free block's within-group entries only
+    /// (`ExecutableModelPlan::omega_free_coordinate_entries`).
     pub fn for_omega(model: &ExecutableModelPlan) -> Result<Self> {
         let free = model.omega_free_indices();
         let replicas: Vec<(Vec<usize>, Vec<usize>)> = model
@@ -169,6 +171,13 @@ impl MovingBasis {
                 "a covariance replica's source is not a free effect".into(),
             ));
         }
+        let kept: Option<Vec<usize>> = model.free_omega_structure().map(|_| {
+            model
+                .omega_free_coordinate_entries()
+                .into_iter()
+                .map(|(i, j)| i * (i + 1) / 2 + j)
+                .collect()
+        });
         Self::from_structure(
             model.eta_dimension(),
             &free,
@@ -176,9 +185,13 @@ impl MovingBasis {
             &replicas,
             &held,
             model.omega_lower()?,
+            kept.as_deref(),
         )
     }
 
+    /// `kept`, where given, names the dense row-major positions of the free block's lower
+    /// triangle that are chart coordinates (issue #34); every other entry of that factor is a
+    /// structural zero, written into `B` as zero and never a coordinate.
     fn from_structure(
         q: usize,
         free: &[usize],
@@ -186,6 +199,7 @@ impl MovingBasis {
         replicas: &[(Vec<usize>, Vec<usize>)],
         held: &[(Vec<usize>, Vec<Vec<f64>>)],
         plan_lower: &[Vec<f64>],
+        kept: Option<&[usize]>,
     ) -> Result<Self> {
         let free_dimension = free.len();
         let coordinate = |i: usize, j: usize| i * (i + 1) / 2 + j;
@@ -282,6 +296,26 @@ impl MovingBasis {
         let same = latent == q
             && plan_lower.len() == q
             && (0..q).all(|i| (0..q).all(|j| factor[i][j] == plan_lower[i][j]));
+        let (cells, rate, logged, log_determinant_gradient) = match kept {
+            None => (cells, rate, logged, log_determinant_gradient),
+            Some(kept) => {
+                for (position, cell) in cells.iter().enumerate() {
+                    if !kept.contains(&position)
+                        && cell.iter().any(|&(row, column)| factor[row][column] != 0.0)
+                    {
+                        return Err(MantraError::Validation(
+                            "a structural zero of the Omega factor is not zero".into(),
+                        ));
+                    }
+                }
+                (
+                    kept.iter().map(|&k| cells[k].clone()).collect(),
+                    kept.iter().map(|&k| rate[k]).collect(),
+                    kept.iter().map(|&k| logged[k]).collect(),
+                    kept.iter().map(|&k| log_determinant_gradient[k]).collect(),
+                )
+            }
+        };
         Ok(Self {
             factor,
             latent,
@@ -1053,9 +1087,16 @@ mod tests {
             vec![0.0, 0.0, replica_sd, 0.0],
             vec![0.0, 0.0, 0.0, 0.8],
         ];
-        let basis =
-            MovingBasis::from_structure(4, &[0, 1], &free_lower, &replicas, &held, &plan_lower)
-                .unwrap();
+        let basis = MovingBasis::from_structure(
+            4,
+            &[0, 1],
+            &free_lower,
+            &replicas,
+            &held,
+            &plan_lower,
+            None,
+        )
+        .unwrap();
         assert_eq!(basis.latent_dimension(), 5);
         // ln|Omega| = 2 ln l00 + 2 ln l11 + ln(l10^2 + l11^2) + const, in the coordinates
         // (ln l00, l10, ln l11).

@@ -80,6 +80,7 @@ pub fn group_model_at_theta(
             p + s + m + m_group
         )));
     }
+    model.reject_structured_omega("group_population_closure")?;
     let omega_free =
         SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
     let candidate = model
@@ -536,6 +537,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: SemanticId("IOG_SITE".into()),
@@ -547,6 +549,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![

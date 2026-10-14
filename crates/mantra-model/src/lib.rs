@@ -389,6 +389,26 @@ pub struct RandomEffectBlock {
     /// block explicitly (issue #186 scope).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub same: Vec<CovarianceReplicationGroup>,
+    /// A declared structure of `covariance` (issue #34): which of its cells are structural zeros
+    /// that estimation keeps at zero, rather than covariances that happen to be zero now and are
+    /// estimated like any other. Omitted, every cell of the block is estimated, as it always has
+    /// been, so a block declared with zero off-diagonals and no structure still has them free.
+    /// Subject level only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure: Option<CovarianceStructure>,
+}
+
+/// The structure of a random-effect block's covariance (issue #34).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CovarianceStructure {
+    /// The block's effects fall into `blocks`, a partition of its `effects` (a group need not be
+    /// contiguous in `effects`), and the covariance between effects in different groups is a
+    /// structural zero: declared exactly `0` in `covariance` and in `covariance_cholesky`, and
+    /// never estimated. Within a group the covariance is estimated in full. Singleton groups
+    /// declare a structurally diagonal covariance. This is what keeps the random effects of
+    /// composed models independent unless a joint block says otherwise.
+    BlockDiagonal { blocks: Vec<Vec<SemanticId>> },
 }
 
 /// A "same"-style covariance replication (issue #98, landed for #183 in issue #186): declares that
@@ -4492,6 +4512,10 @@ pub struct PlanBody {
     /// `expand_omega_like` below instead of `eta_dimension()`/the raw `omega` matrix directly, or a
     /// replicated model's tied coordinates will silently stay free.
     pub omega_replicas: Vec<CompiledCovarianceReplica>,
+    /// The group of each Omega effect under a declared block-diagonal structure (issue #34),
+    /// indexed like `eta_ids`; `None` for a block with no `structure`, every block before #34
+    /// included. The chart consumers read it through [`Self::free_omega_structure`].
+    pub omega_structure: Option<Vec<usize>>,
     /// Lumped-eta IOV declarations (issue #183): empty for every model without them, including
     /// every pre-existing fixture. Execution that masks/re-evaluates per occasion segment (see
     /// `mantra_engine::iov_lumped`) must check this; every other consumer treats the tagged etas
@@ -5095,8 +5119,56 @@ was supplied to resolve it against",
     /// this method is a provable no-op on every model without replication/holding (issues
     /// #98/#186/#199).
     pub fn omega_coordinate_dimension(&self) -> usize {
-        let n = self.omega_free_dimension();
-        n * (n + 1) / 2
+        match self.free_omega_structure() {
+            Some(groups) => groups
+                .iter()
+                .map(|group| group.len() * (group.len() + 1) / 2)
+                .sum(),
+            None => {
+                let n = self.omega_free_dimension();
+                n * (n + 1) / 2
+            }
+        }
+    }
+
+    /// The lower entries `(a, b)`, `b <= a`, of Omega's free sub-block that are log-Cholesky
+    /// coordinates, in coordinate order (row-major): every entry where the sub-block is dense, and
+    /// under a declared block-diagonal structure only the entries within a group (issue #34). The
+    /// one list every consumer enumerating Omega's chart coordinates reads; its length is
+    /// [`Self::omega_coordinate_dimension`].
+    pub fn omega_free_coordinate_entries(&self) -> Vec<(usize, usize)> {
+        let d = self.omega_free_dimension();
+        let mut group_of = vec![0; d];
+        if let Some(groups) = self.free_omega_structure() {
+            for (group, members) in groups.iter().enumerate() {
+                for &position in members {
+                    group_of[position] = group;
+                }
+            }
+        }
+        (0..d)
+            .flat_map(|a| (0..=a).map(move |b| (a, b)))
+            .filter(|&(a, b)| group_of[a] == group_of[b])
+            .collect()
+    }
+
+    /// The block-diagonal groups of Omega's free sub-block (issue #34), as positions within
+    /// [`Self::omega_free_indices`], in order of first appearance: the structure the Omega
+    /// log-Cholesky chart keeps. `None` where that sub-block is dense: no declared structure, or
+    /// one whose free effects all fall in one group.
+    pub fn free_omega_structure(&self) -> Option<Vec<Vec<usize>>> {
+        let group_of = self.omega_structure.as_ref()?;
+        let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+        for (position, index) in self.omega_free_indices().into_iter().enumerate() {
+            match groups
+                .iter_mut()
+                .find(|(group, _)| *group == group_of[index])
+            {
+                Some((_, members)) => members.push(position),
+                None => groups.push((group_of[index], vec![position])),
+            }
+        }
+        (groups.len() > 1).then(|| groups.into_iter().map(|(_, members)| members).collect())
     }
 
     /// Scatters a `omega_free_dimension()`-square matrix of **natural values** back to the full
@@ -15364,6 +15436,17 @@ the endpoint's structural prediction would never enter the likelihood"
         let omega_leaf_values = omega_leaf_values_for(self, block)?;
         fixed.extend(omega_leaf_values.iter().map(|(id, v)| (id.clone(), *v)));
         let omega_replicas = resolve_covariance_replication(block)?;
+        let omega_structure = resolve_covariance_structure(block)?;
+        if let Some(structured) = self
+            .random_effects
+            .iter()
+            .find(|candidate| !candidate.level.is_subject() && candidate.structure.is_some())
+        {
+            return Err(MantraError::Unsupported(format!(
+                "random-effect block {} declares a covariance structure, which is supported on                  the subject-level block only (issue #34)",
+                structured.id.0
+            )));
+        }
         // The occasion block's own id/effects are registered for global uniqueness here (issue
         // #52 Stage 2); `occasion_block()` already validated its rule, covariance, and likelihood
         // non-reachability, so this is the only check left to `compile()` itself.
@@ -16549,6 +16632,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             eta_ids: block.effects.clone(),
             omega: block.covariance.clone(),
             omega_replicas,
+            omega_structure,
             iov_lumped,
             // Resolved by the outer `compile()` wrapper against the ORIGINAL (undesugared)
             // model, once this desugared plan's `eta_ids` are known (issue #110).
@@ -23231,6 +23315,74 @@ to group eta {}, which is a `same` source — either tie every group eta via `sa
 /// Validates and compiles a `RandomEffectBlock`'s `same` declarations into index-space
 /// `CompiledCovarianceReplica` entries (issues #98/#186). Called after `validate_covariance` has
 /// already confirmed `block.covariance` is a well-formed, symmetric, positive-definite matrix.
+/// The group of each of `block`'s effects under its declared structure (issue #34), or `None`
+/// where it declares none. The groups must partition the effects, and every cross-group cell of
+/// the declared covariance and of its declared factor must be exactly zero: a structure that
+/// disagreed with the numbers would have estimation start from a point it can never reach.
+fn resolve_covariance_structure(block: &RandomEffectBlock) -> Result<Option<Vec<usize>>> {
+    let Some(structure) = &block.structure else {
+        return Ok(None);
+    };
+    let CovarianceStructure::BlockDiagonal { blocks } = structure;
+    let dimension = block.effects.len();
+    let mut group_of = vec![usize::MAX; dimension];
+    for (group, members) in blocks.iter().enumerate() {
+        if members.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "random-effect block {} declares an empty block-diagonal group",
+                block.id.0
+            )));
+        }
+        for id in members {
+            let index = block
+                .effects
+                .iter()
+                .position(|effect| effect == id)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "block-diagonal group of random-effect block {} names {}, which is not                          one of its effects",
+                        block.id.0, id.0
+                    ))
+                })?;
+            if group_of[index] != usize::MAX {
+                return Err(MantraError::Validation(format!(
+                    "block-diagonal groups of random-effect block {} name {} more than once",
+                    block.id.0, id.0
+                )));
+            }
+            group_of[index] = group;
+        }
+    }
+    if let Some(missing) = group_of.iter().position(|&group| group == usize::MAX) {
+        return Err(MantraError::Validation(format!(
+            "block-diagonal groups of random-effect block {} do not name its effect {}",
+            block.id.0, block.effects[missing].0
+        )));
+    }
+    let declared = [
+        (
+            "covariance",
+            Some(&block.covariance).filter(|m| !m.is_empty()),
+        ),
+        ("covariance_cholesky", block.covariance_cholesky.as_ref()),
+    ];
+    for (what, matrix) in declared {
+        let Some(matrix) = matrix else { continue };
+        for i in 0..dimension {
+            for j in 0..i {
+                let cell = [matrix[i][j], matrix[j].get(i).copied().unwrap_or(0.0)];
+                if group_of[i] != group_of[j] && cell.iter().any(|value| *value != 0.0) {
+                    return Err(MantraError::Validation(format!(
+                        "random-effect block {} declares {} between {} and {} in different                          block-diagonal groups; a structural zero must be declared exactly 0",
+                        block.id.0, what, block.effects[i].0, block.effects[j].0
+                    )));
+                }
+            }
+        }
+    }
+    Ok(Some(group_of))
+}
+
 fn resolve_covariance_replication(
     block: &RandomEffectBlock,
 ) -> Result<Vec<CompiledCovarianceReplica>> {
@@ -24273,6 +24425,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
                 covariance: parameters.omega,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: individuals,
             components: vec![StructuralComponent::OneCompartmentLinear {
@@ -27003,6 +27156,7 @@ got {a1}"
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -27159,6 +27313,7 @@ got {a1}"
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("KA_i".into()),
@@ -28062,6 +28217,7 @@ got {a1}"
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("CL_i".into()),
@@ -28287,6 +28443,7 @@ got {a1}"
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("CL_i".into()),
@@ -30627,6 +30784,7 @@ got {a1}"
                 level: Default::default(),
                 same,
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -30788,6 +30946,7 @@ got {a1}"
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         });
         let error = model.compile().unwrap_err();
         assert!(
@@ -30985,6 +31144,7 @@ got {a1}"
             level: RandomEffectLevel::Occasion(every_dose_rule()),
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         });
         let error = model.compile().unwrap_err();
         assert!(
@@ -34478,6 +34638,7 @@ but the order-{} entry is {}",
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

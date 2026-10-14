@@ -240,6 +240,25 @@ impl ExecutableModelPlan {
     /// log-Cholesky chart arrives at, with the factor carried (issue #278). The matrix analogue
     /// is `with_omega(&expand_omega_like(free))`, which has the plan factor the product again.
     pub fn with_free_omega_factor(&self, free_lower: &[Vec<f64>]) -> Result<Self> {
+        if let Some(groups) = self.free_omega_structure() {
+            let mut group_of = vec![0; free_lower.len()];
+            for (group, members) in groups.iter().enumerate() {
+                for &position in members {
+                    if let Some(slot) = group_of.get_mut(position) {
+                        *slot = group;
+                    }
+                }
+            }
+            for (i, row) in free_lower.iter().enumerate() {
+                for (j, value) in row.iter().enumerate().take(i) {
+                    if group_of.get(j) != group_of.get(i) && *value != 0.0 {
+                        return Err(MantraError::Validation(format!(
+                            "the Omega factor's entry ({i}, {j}) is {value}, but Omega's declared                              block-diagonal structure makes it a structural zero (issue #34)"
+                        )));
+                    }
+                }
+            }
+        }
         let lower = Self::whole_factor_from_free(
             self.eta_dimension(),
             &self.omega_free_indices(),

@@ -459,7 +459,7 @@ pub(crate) fn omega_expected_information_metric(
     // empirical-score-outer-product fallback, through the same chooser.
     // Issue #278: a strict-lower coordinate is in the units of its row's random effect, and the
     // block's entries are compared in chart units.
-    let units = crate::chart_units::covariance_chart_units(&model.free_omega_matrix());
+    let units = crate::chart_units::omega_chart_units(model);
     let mut values =
         expected_block_or_empirical_repair(info.values, &units, &OMEGA_METRIC_ASSEMBLIES, || {
             empirical_score_omega_metric(model, population, policy, approximation, step, cache)

@@ -98,6 +98,7 @@ fn group_model(
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -109,6 +110,7 @@ fn group_model(
                 },
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
         ],
         individual_parameters: vec![

@@ -2831,6 +2831,7 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

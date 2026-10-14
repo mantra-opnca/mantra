@@ -884,15 +884,15 @@ fn chart_parameter_values(
     }
 }
 
-/// The free Omega matrix's lower triangle, `(i, j)` order, zipped against `labels`.
+/// The free Omega matrix's lower triangle, `(i, j)` order, at the chart's coordinate cells (a
+/// declared structure's zeros left out, issue #34), zipped against `labels`.
 fn omega_named_values(model: &ExecutableModelPlan, labels: &[String]) -> Vec<NamedValue> {
     let matrix = model.free_omega_matrix();
-    let mut values = Vec::with_capacity(labels.len());
-    for (i, row) in matrix.iter().enumerate() {
-        for value in row.iter().take(i + 1) {
-            values.push(*value);
-        }
-    }
+    let values: Vec<f64> = model
+        .omega_free_coordinate_entries()
+        .into_iter()
+        .map(|(i, j)| matrix[i][j])
+        .collect();
     labels
         .iter()
         .zip(values)

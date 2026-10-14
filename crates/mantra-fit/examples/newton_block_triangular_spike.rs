@@ -190,6 +190,7 @@ fn linear_twin_fixture() -> Fixture {
             covariance: vec![vec![0.09]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),
@@ -288,6 +289,7 @@ fn mm_stiff_fixture() -> Fixture {
             covariance: vec![vec![0.04]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![
             IndividualParameter {
@@ -420,6 +422,7 @@ fn wide_carrier_fixture() -> Fixture {
             covariance: vec![vec![0.09]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),
@@ -581,6 +584,7 @@ fn mammillary_carrier_fixture() -> Fixture {
             covariance: vec![vec![0.09]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

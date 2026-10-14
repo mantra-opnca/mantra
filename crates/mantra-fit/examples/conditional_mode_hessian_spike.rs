@@ -92,6 +92,7 @@ fn mm_stiff_model() -> ScientificModel {
             covariance: vec![vec![0.04]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

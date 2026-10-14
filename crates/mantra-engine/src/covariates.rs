@@ -1220,6 +1220,7 @@ mod tests {
                 covariance: vec![vec![0.09]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

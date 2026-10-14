@@ -1553,6 +1553,7 @@ mod tests {
                 covariance: vec![vec![0.09, 0.0], vec![0.0, 0.16]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1721,6 +1722,7 @@ mod tests {
                 covariance: vec![vec![0.01, 0.0], vec![0.0, 0.01]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -2668,6 +2670,7 @@ mod tests {
                 },
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             });
             let plan = source
                 .compile()

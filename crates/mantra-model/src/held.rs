@@ -608,6 +608,20 @@ impl ExecutableModelPlan {
         )))
     }
 
+    /// An explicit error naming `context` where Omega declares a block-diagonal structure (issue
+    /// #34): for the consumers that build Omega's chart themselves and have not learnt its
+    /// structural zeros (the occasion-, group-, group-occasion- and group-chain-aware paths). A
+    /// dense chart there would estimate the covariances the structure declares zero.
+    pub fn reject_structured_omega(&self, context: &str) -> Result<()> {
+        if self.free_omega_structure().is_none() {
+            return Ok(());
+        }
+        Err(MantraError::Unsupported(format!(
+            "{context} does not support a block-diagonal Omega structure; the single-level \
+             fitters, information and uncertainty do (issue #34)"
+        )))
+    }
+
     /// Reconstructs the [`HeldParameterRequest`] that, resolved and applied via
     /// [`Self::with_held_parameters`], produced this plan's own held annotations (issue #199) —
     /// translating indices back to [`SemanticId`]s. Lets a caller downstream of fitting
@@ -771,6 +785,7 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1122,6 +1137,7 @@ mod tests {
             level: crate::RandomEffectLevel::Subject,
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         });
         model
     }
@@ -1165,6 +1181,7 @@ mod tests {
             }),
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         });
         model
     }

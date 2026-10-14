@@ -45,7 +45,7 @@ use mantra_engine::{
     eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject_seeded,
     solve_cholesky, SubjectModeCache,
 };
-use mantra_manifolds::SpdPoint;
+use mantra_manifolds::{CovarianceChart, SpdPoint};
 use mantra_model::{
     cholesky, ExecutableModelPlan, GradingPolicy, HigherOrderDual, LogDetHessianModel,
     RuntimePolicy,
@@ -175,11 +175,8 @@ pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> 
     // output always agree on both length and position.
     let mut names = model.free_fixed_coordinate_labels();
     names.extend(model.free_residual_coordinate_labels());
-    let d = model.omega_free_dimension();
-    for a in 0..d {
-        for b in 0..=a {
-            names.push(format!("omega_log_cholesky_{a}_{b}"));
-        }
+    for (a, b) in model.omega_free_coordinate_entries() {
+        names.push(format!("omega_log_cholesky_{a}_{b}"));
     }
     let r = model.kappa_dimension();
     for a in 0..r {
@@ -492,10 +489,9 @@ impl OmegaPrecomputedDerivatives {
         )?;
         // The factors the plan carries (issue #278): those Omega was declared by where it was,
         // and those of the matrices otherwise.
-        let free_point = SpdPoint::from_matrix_and_lower(
-            model.free_omega_matrix(),
-            model.free_omega_lower()?.to_vec(),
-        )?;
+        // On the chart of Omega's declared structure (issue #34): its coordinates, and so the
+        // columns of every derivative below, are the free ones only.
+        let free_point = model.free_omega_chart_point()?;
         Self::new_with_free_chart(
             &model.omega,
             model.omega_lower()?,
@@ -3581,6 +3577,7 @@ mod tests {
                 covariance: vec![vec![0.09, 0.0], vec![0.0, 0.09]],
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -4673,6 +4670,7 @@ mod tests {
                     replicas: vec![vec![SemanticId("ETA_CL_2".into())]],
                 }],
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

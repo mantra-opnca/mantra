@@ -309,6 +309,7 @@ pub(super) fn generic_ode_iv_model(
             covariance: vec![vec![omega]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![
             IndividualParameter {
@@ -435,6 +436,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
             covariance: vec![vec![omega]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![
             IndividualParameter {

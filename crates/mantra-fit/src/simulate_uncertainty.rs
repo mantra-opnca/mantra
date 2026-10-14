@@ -19,7 +19,7 @@ use mantra_engine::{
     solve_cholesky_transpose_back_substitution, KeyedRng, SimulationConfig, SimulationReport,
 };
 use mantra_information::population_observed_hessian_decomposition;
-use mantra_manifolds::SpdPoint;
+use mantra_manifolds::CovarianceChart;
 use mantra_model::MarginalApproximation;
 use mantra_model::{cholesky, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, Status};
@@ -85,11 +85,9 @@ fn apply_uncertainty_coordinates(
     let with_fixed = base.with_fixed_log_coordinates(&coordinates[..fixed_count])?;
     let with_residual = with_fixed
         .with_residual_log_coordinates(&coordinates[fixed_count..fixed_count + residual_count])?;
-    let omega = SpdPoint::from_coordinates(
-        base.eta_dimension(),
-        &coordinates[fixed_count + residual_count..],
-    )?;
-    with_residual.with_omega_factor(omega.lower())
+    // On Omega's free chart, as the count above is (issue #34: a declared structure's zeros are
+    // not coordinates).
+    with_residual.with_free_omega_coordinates(&coordinates[fixed_count + residual_count..])
 }
 
 /// The outer parameter-draw axis of a derived-metrics `parameter_uncertainty` request (issue #64

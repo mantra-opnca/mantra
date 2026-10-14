@@ -513,6 +513,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
 ) -> Result<GroupChainExpectedInformationBlocks> {
     require_group_chain_hub_scope(model, "group_chain_expected_information_blocks_cached")?;
 
+    model.reject_structured_omega("group_chain_information")?;
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
     let residual_coordinates = model.residual_log_coordinates();
@@ -764,6 +765,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_SITE".into()),
@@ -775,6 +777,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![
@@ -1115,6 +1118,7 @@ mod tests {
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1205,6 +1209,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_SITE".into()),
@@ -1216,6 +1221,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_STUDY".into()),
@@ -1227,6 +1233,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![

@@ -531,6 +531,7 @@ fn group_expected_information_blocks_cached_in_region(
     require_group_hub_scope(model, "group_expected_information_blocks_cached")?;
     let r = model.group_dimension();
 
+    model.reject_structured_omega("group_information")?;
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
     let m_sigma_group = r * (r + 1) / 2;
@@ -791,6 +792,7 @@ mod tests {
                     level: RandomEffectLevel::Subject,
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
                 RandomEffectBlock {
                     id: ModelSemanticId("IOG_SITE".into()),
@@ -802,6 +804,7 @@ mod tests {
                     },
                     same: Vec::new(),
                     covariance_cholesky: None,
+                    structure: None,
                 },
             ],
             individual_parameters: vec![
@@ -903,6 +906,7 @@ mod tests {
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

@@ -67,6 +67,40 @@ by factor the same way, in `random_effect_covariance_cholesky_overrides`. The se
 with every declared factor's product written out, so a package that gives the factor alone and the
 same model with both fields are one model.
 
+A subject-level block may declare a **block-diagonal structure** (issue #34; an additive v1alpha5
+field, absent from every package that declares none, whose canonical form and semantic hash are
+unchanged):
+
+```json
+"structure": {"kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V"], ["ETA_KA"]]}
+```
+
+- `blocks` partitions the block's `effects`. A group need not be contiguous in `effects`, and a
+  singleton group is an effect uncorrelated with every other.
+- The covariance between effects in different groups is a **structural zero**. It must be declared
+  exactly `0` in `covariance` and in `covariance_cholesky`, or the package is refused naming the
+  cell. Estimation keeps it at zero, and an uncertainty report lists it as `fixed_zero` with no
+  coordinate and no standard error.
+- Within a group every covariance is estimated.
+- **Without `structure` every covariance of the block is estimated, including one declared `0`.** A
+  zero off-diagonal in `covariance` is an initial value, not a constraint. That has always been the
+  meaning; `structure` is how a model says otherwise.
+
+A structured covariance's factor is exactly zero between groups too (by induction on the Cholesky
+recursion, under any ordering of the effects). So its log-Cholesky chart is the dense chart with the
+cross-group strict-lower coordinates removed, and the chart's derivatives are the dense ones
+restricted to the coordinates that remain. The plan exposes the free coordinate cells as
+`ExecutableModelPlan::omega_free_coordinate_entries`, and the chart point carries the pattern
+(`mantra_manifolds::CholeskyPattern`, `CovarianceChart::free_omega_chart_point`).
+
+A held group (below) composes with a structure: holding removes effects from the chart, and the
+structure of what remains free is kept. `structure` is accepted on the subject-level block only. The
+single-level fitters, information operators, uncertainty and simulation support it. The occasion-,
+group-, group-occasion- and group-chain-aware fitters and their information operators refuse a
+structured Omega by name (`reject_structured_omega`). The PharmPy adapter translates a structure
+exactly, as one PharmPy distribution per group, and exports a block with no structure as one joint
+distribution whatever its numbers.
+
 Each parameter declares a domain, which also fixes the unconstrained chart its estimation
 coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounded": {"lower": L,
 "upper": U}}` (scaled logit `ln((p-L)/(U-p))`), `greater_than` `{"greater_than": {"lower": L}}`

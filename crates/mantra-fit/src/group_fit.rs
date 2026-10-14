@@ -224,6 +224,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         ));
     }
     initial.reject_any_held("fit_trust_region_group_experimental")?;
+    initial.reject_structured_omega("fit_trust_region_group_experimental")?;
     // Issue #81 axis 3 phase 9d: no guard needed any more. This fitter uses an identity metric
     // (see the module doc) with gradient/Hessian from `population_group_laplace_nll_closure`,
     // already confirmed to need zero changes for a Subject- or Group-level residual-effect binding

@@ -112,6 +112,24 @@ pub fn covariance_chart_units(covariance: &[Vec<f64>]) -> Vec<ChartUnit> {
     units
 }
 
+/// The units of Omega's chart coordinates ([`covariance_chart_units`] of its free sub-block),
+/// restricted to the cells its declared structure leaves free (issue #34).
+pub fn omega_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
+    let free = plan.free_omega_matrix();
+    plan.omega_free_coordinate_entries()
+        .into_iter()
+        .map(|(i, j)| {
+            if i == j {
+                ChartUnit::ONE
+            } else {
+                ChartUnit::Scale {
+                    squared: free[i][i],
+                }
+            }
+        })
+        .collect()
+}
+
 /// One block of a chart, for [`chart_units_in`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChartBlock {
@@ -133,7 +151,7 @@ pub(crate) fn chart_units_in(
     for block in blocks {
         match *block {
             ChartBlock::Fixed => units.extend(fixed_chart_units(plan)),
-            ChartBlock::Omega => units.extend(covariance_chart_units(&plan.free_omega_matrix())),
+            ChartBlock::Omega => units.extend(omega_chart_units(plan)),
             ChartBlock::Pi => units.extend(covariance_chart_units(&plan.free_pi_matrix())),
             ChartBlock::Rho => units.extend(covariance_chart_units(&plan.free_rho_matrix())),
             ChartBlock::GroupSigma { tier } => {

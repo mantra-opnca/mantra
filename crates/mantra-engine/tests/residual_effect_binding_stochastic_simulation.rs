@@ -125,6 +125,7 @@ fn subject_level_model() -> ExecutableModelPlan {
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![
             IndividualParameter {
@@ -307,6 +308,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -318,6 +320,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
                 },
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
         ],
         individual_parameters: vec![
@@ -512,6 +515,7 @@ fn an_occasion_level_residual_effect_binding_is_still_rejected_by_name() {
         }),
         same: Vec::new(),
         covariance_cholesky: None,
+        structure: None,
     });
     model.individual_parameters[0].expression = Expression::Multiply {
         args: vec![

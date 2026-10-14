@@ -551,6 +551,7 @@ pub fn occasion_expected_information_blocks_cached(
     // Omega chart is built on the free (non-replica) sub-matrix so a "same"-tied coordinate never
     // gets its own free information coordinate; each free-dimension derivative slice is expanded
     // back to the full q×q shape before entering the sandwich formula below.
+    model.reject_structured_omega("occasion_information")?;
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
     let m_pi = r * (r + 1) / 2;

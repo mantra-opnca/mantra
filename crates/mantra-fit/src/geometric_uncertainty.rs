@@ -69,7 +69,8 @@ pub enum ParameterDerivation {
     /// exact function of `source_parameter` via a declared `same` covariance replication.
     TiedTo { source_parameter: String },
     /// A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with
-    /// its own source, a sibling replica, or an unrelated effect) — never independently estimated,
+    /// its own source, a sibling replica, or an unrelated effect), or a cross-group entry of a
+    /// declared block-diagonal structure (issue #34) — never independently estimated,
     /// and not "tied" to a single other parameter's value either, since it is a structural
     /// constant rather than a copy.
     FixedZero,
@@ -382,11 +383,8 @@ impl<'a> PopulationMetricField<'a> {
     pub fn parameter_names(&self) -> Result<Vec<String>> {
         let mut names = self.model.free_fixed_coordinate_labels();
         names.extend(self.model.free_residual_coordinate_labels());
-        let free = self.model.omega_free_dimension();
-        for a in 0..free {
-            for b in 0..=a {
-                names.push(format!("omega_log_cholesky_{a}_{b}"));
-            }
+        for (a, b) in self.model.omega_free_coordinate_entries() {
+            names.push(format!("omega_log_cholesky_{a}_{b}"));
         }
         if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
             for a in 0..point.coordinate_dimension() {
@@ -965,11 +963,19 @@ impl<'a> PopulationMetricField<'a> {
                         false,
                     )
                 };
+                let structural_zero = self
+                    .model
+                    .omega_structure
+                    .as_ref()
+                    .is_some_and(|group_of| group_of[i] != group_of[j]);
                 let derivation =
                     if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
                         ParameterDerivation::HeldFixed {
                             declared_value: self.model.omega[i][j],
                         }
+                    } else if structural_zero {
+                        // Issue #34: a cross-group cell of a declared block-diagonal structure.
+                        ParameterDerivation::FixedZero
                     } else {
                         match (replica_position(i), replica_position(j)) {
                             (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
@@ -1140,9 +1146,19 @@ impl<'a> PopulationMetricField<'a> {
         let free_omega = candidate.free_omega_chart_point()?;
         let (_, free_natural_jacobian) =
             free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        for (i, row) in free_natural_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                square_jacobian[omega_coord_offset + i][omega_coord_offset + j] = *value;
+        // The square block's rows are the natural entries that own a coordinate: every free
+        // lower entry, or under a declared block-diagonal structure the within-group ones only
+        // (issue #34), whose natural row has the coordinate's own row-major position.
+        for (k, (a, b)) in candidate
+            .omega_free_coordinate_entries()
+            .into_iter()
+            .enumerate()
+        {
+            for (j, value) in free_natural_jacobian[a * (a + 1) / 2 + b]
+                .iter()
+                .enumerate()
+            {
+                square_jacobian[omega_coord_offset + k][omega_coord_offset + j] = *value;
             }
         }
         for c in 0..omega_coordinate_dim {
@@ -1300,11 +1316,27 @@ impl<'a> PopulationMetricField<'a> {
         // replica/cross-block entries the caller supplied (e.g. from an independently perturbed
         // uncertainty-simulation draw) are silently corrected rather than fed through as if valid.
         let free_indices = self.model.omega_free_indices();
-        let free_omega: Vec<Vec<f64>> = free_indices
+        let mut free_omega: Vec<Vec<f64>> = free_indices
             .iter()
             .map(|&i| free_indices.iter().map(|&j| omega[i][j]).collect())
             .collect();
-        coordinates.extend(SpdPoint::new(free_omega)?.coordinates()?);
+        // Issue #34: a declared structural zero is corrected the same way, never fed through.
+        let pattern = mantra_manifolds::covariance_chart::free_omega_pattern(self.model)?;
+        if let Some(pattern) = &pattern {
+            for (i, row) in free_omega.iter_mut().enumerate() {
+                for (j, value) in row.iter_mut().enumerate() {
+                    if !pattern.contains(i, j) {
+                        *value = 0.0;
+                    }
+                }
+            }
+        }
+        let point = SpdPoint::new(free_omega)?;
+        let point = match pattern {
+            Some(pattern) => point.with_pattern(pattern)?,
+            None => point,
+        };
+        coordinates.extend(point.coordinates()?);
         if k > 0 {
             let weights = natural_values[p + r + o..p + r + o + k].to_vec();
             coordinates
@@ -2266,6 +2298,7 @@ mod tests {
                     ],
                 }],
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {

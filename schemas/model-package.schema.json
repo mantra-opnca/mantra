@@ -403,6 +403,35 @@
       ],
       "type": "object"
     },
+    "CovarianceStructure": {
+      "description": "The structure of a random-effect block's covariance (issue #34).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The block's effects fall into `blocks`, a partition of its `effects` (a group need not be\ncontiguous in `effects`), and the covariance between effects in different groups is a\nstructural zero: declared exactly `0` in `covariance` and in `covariance_cholesky`, and\nnever estimated. Within a group the covariance is estimated in full. Singleton groups\ndeclare a structurally diagonal covariance. This is what keeps the random effects of\ncomposed models independent unless a joint block says otherwise.",
+          "properties": {
+            "blocks": {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "block_diagonal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "blocks"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CovariateDeclaration": {
       "additionalProperties": false,
       "description": "One covariate id's declared imputation method (issue #60, Stage 2/3) — meaningful only when\n`id` ends up resolving against a series-backed (time-varying) declaration at binding time;\ninert (ignored, not an error) if `id` resolves against a time-invariant one instead, since a\ntime-invariant value has nothing to interpolate between. An id the model never actually reads\nthrough `Expression::Covariate` is legal but pointless; a `covariate` read whose id never\nappears here simply defaults to `SeriesImputation::StepForward` (see its own doc comment). The\nsame id appearing twice — necessarily with two different declared methods, since a repeat with\nthe same method would just be redundant — is rejected by `compile()`: no implicit \"last one\nwins\" tie-break.",
@@ -4637,6 +4666,17 @@
             "$ref": "#/$defs/CovarianceReplicationGroup"
           },
           "type": "array"
+        },
+        "structure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovarianceStructure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A declared structure of `covariance` (issue #34): which of its cells are structural zeros\nthat estimation keeps at zero, rather than covariances that happen to be zero now and are\nestimated like any other. Omitted, every cell of the block is estimated, as it always has\nbeen, so a block declared with zero off-diagonals and no structure still has them free.\nSubject level only."
         }
       },
       "required": [

@@ -1087,6 +1087,7 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -1287,6 +1288,7 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
             RandomEffectBlock {
                 id: SemanticId("PI".into()),
@@ -1295,6 +1297,7 @@ mod tests {
                 level: RandomEffectLevel::Occasion(every_dose_rule()),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
         ];
         occasion.individual_parameters[0].expression = Expression::Multiply {

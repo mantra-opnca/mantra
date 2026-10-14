@@ -208,6 +208,7 @@ block; use mantra fit-group for a group-only plan"
         ));
     }
     initial.reject_any_held("fit_trust_region_group_occasion_experimental")?;
+    initial.reject_structured_omega("fit_trust_region_group_occasion_experimental")?;
     // Issue #81 axis 3 phase 10: no guard needed any more — `conditional_nll_occasion_aware_with_
     // group_joint_gradient_hessian` resolves a Subject/Occasion/Period/Group-level residual-effect
     // binding correctly, and this identity-metric MVP fitter needs no fitter-layer expected-

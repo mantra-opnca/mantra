@@ -76,6 +76,7 @@ pub fn group_chain_model(
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         },
         RandomEffectBlock {
             id: SemanticId("IOG_SITE".into()),
@@ -87,6 +88,7 @@ pub fn group_chain_model(
             },
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         },
     ];
     let mut cl_args = vec![
@@ -108,6 +110,7 @@ pub fn group_chain_model(
             },
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         });
         cl_args.push(Expression::RandomEffect {
             id: SemanticId("KAPPA_STUDY".into()),

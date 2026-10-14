@@ -712,6 +712,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     let r = model.kappa_dimension();
     let s = model.period_dimension();
 
+    model.reject_structured_omega("group_occasion_information")?;
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
     let m_pi = r * (r + 1) / 2;

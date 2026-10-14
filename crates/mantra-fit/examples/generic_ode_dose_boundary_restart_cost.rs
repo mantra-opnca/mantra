@@ -109,6 +109,7 @@ fn base_model() -> ScientificModel {
             covariance: vec![vec![TRUTH_OMEGA]],
             same: Vec::new(),
             covariance_cholesky: None,
+            structure: None,
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),

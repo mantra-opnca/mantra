@@ -7,16 +7,61 @@
 //! factor of the matrix otherwise. A point made from the matrix alone would factor it again, and
 //! for a covariance with a small pivot that is a different factor, or none.
 
+use std::sync::Arc;
+
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
 
-use crate::SpdPoint;
+use crate::{CholeskyPattern, SpdPoint};
+
+/// The chart structure of Omega's free sub-block under a declared block-diagonal structure
+/// (issue #34); `None` where that sub-block is dense.
+pub fn free_omega_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<CholeskyPattern>>> {
+    plan.free_omega_structure()
+        .map(|groups| {
+            CholeskyPattern::block_diagonal(plan.omega_free_dimension(), &groups).map(Arc::new)
+        })
+        .transpose()
+}
+
+/// The chart structure of the whole of Omega (issue #34); `None` where Omega is dense.
+pub fn omega_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<CholeskyPattern>>> {
+    let Some(group_of) = plan.omega_structure.as_ref() else {
+        return Ok(None);
+    };
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut labels: Vec<usize> = Vec::new();
+    for (index, group) in group_of.iter().enumerate() {
+        match labels.iter().position(|label| label == group) {
+            Some(position) => groups[position].push(index),
+            None => {
+                labels.push(*group);
+                groups.push(vec![index]);
+            }
+        }
+    }
+    if groups.len() < 2 {
+        return Ok(None);
+    }
+    CholeskyPattern::block_diagonal(group_of.len(), &groups)
+        .map(Arc::new)
+        .map(Some)
+}
+
+fn patterned(point: SpdPoint, pattern: Option<Arc<CholeskyPattern>>) -> Result<SpdPoint> {
+    match pattern {
+        Some(pattern) => point.with_pattern(pattern),
+        None => Ok(point),
+    }
+}
 
 /// The chart points of a plan's prior covariances.
 pub trait CovarianceChart {
-    /// Omega, whole.
+    /// Omega, whole, on the chart of its declared structure (issue #34).
     fn omega_chart_point(&self) -> Result<SpdPoint>;
-    /// Omega's free sub-block (`free_omega_matrix`): the chart the fitters move on.
+    /// Omega's free sub-block (`free_omega_matrix`): the chart the fitters move on. Under a
+    /// declared block-diagonal structure the point carries its pattern (issue #34), so its
+    /// coordinates are the free ones only.
     fn free_omega_chart_point(&self) -> Result<SpdPoint>;
     /// The occasion block's Pi, whole; an error for a plan with no occasion block.
     fn pi_chart_point(&self) -> Result<SpdPoint>;
@@ -47,11 +92,20 @@ pub trait CovarianceChart {
 
 impl CovarianceChart for ExecutableModelPlan {
     fn omega_chart_point(&self) -> Result<SpdPoint> {
-        SpdPoint::from_matrix_and_lower(self.omega.clone(), self.omega_lower()?.to_vec())
+        patterned(
+            SpdPoint::from_matrix_and_lower(self.omega.clone(), self.omega_lower()?.to_vec())?,
+            omega_pattern(self)?,
+        )
     }
 
     fn free_omega_chart_point(&self) -> Result<SpdPoint> {
-        SpdPoint::from_matrix_and_lower(self.free_omega_matrix(), self.free_omega_lower()?.to_vec())
+        patterned(
+            SpdPoint::from_matrix_and_lower(
+                self.free_omega_matrix(),
+                self.free_omega_lower()?.to_vec(),
+            )?,
+            free_omega_pattern(self)?,
+        )
     }
 
     fn pi_chart_point(&self) -> Result<SpdPoint> {
@@ -86,7 +140,10 @@ impl CovarianceChart for ExecutableModelPlan {
     }
 
     fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        let point = SpdPoint::from_coordinates(self.omega_free_dimension(), coordinates)?;
+        let point = match free_omega_pattern(self)? {
+            Some(pattern) => SpdPoint::from_pattern_coordinates(&pattern, coordinates)?,
+            None => SpdPoint::from_coordinates(self.omega_free_dimension(), coordinates)?,
+        };
         self.with_free_omega_factor(point.lower())
     }
 

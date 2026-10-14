@@ -830,7 +830,7 @@
           "type": "object"
         },
         {
-          "description": "A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with\nits own source, a sibling replica, or an unrelated effect) — never independently estimated,\nand not \"tied\" to a single other parameter's value either, since it is a structural\nconstant rather than a copy.",
+          "description": "A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with\nits own source, a sibling replica, or an unrelated effect), or a cross-group entry of a\ndeclared block-diagonal structure (issue #34) — never independently estimated,\nand not \"tied\" to a single other parameter's value either, since it is a structural\nconstant rather than a copy.",
           "properties": {
             "kind": {
               "const": "fixed_zero",

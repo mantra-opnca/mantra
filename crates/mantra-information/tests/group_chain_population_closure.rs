@@ -56,6 +56,7 @@ fn two_tier_model() -> ExecutableModelPlan {
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -67,6 +68,7 @@ fn two_tier_model() -> ExecutableModelPlan {
                 },
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_STUDY".into()),
@@ -78,6 +80,7 @@ fn two_tier_model() -> ExecutableModelPlan {
                 },
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
         ],
         individual_parameters: vec![
@@ -289,6 +292,7 @@ fn single_tier_model() -> ExecutableModelPlan {
                 level: RandomEffectLevel::Subject,
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
             RandomEffectBlock {
                 id: SemanticId("IOG_SITE".into()),
@@ -300,6 +304,7 @@ fn single_tier_model() -> ExecutableModelPlan {
                 },
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             },
         ],
         individual_parameters: vec![

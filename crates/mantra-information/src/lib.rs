@@ -1312,19 +1312,19 @@ pub fn subject_score_outer_product(
 /// Names every Omega log-Cholesky coordinate in the exact row-major lower-triangular order
 /// `SpdPoint::coordinates` produces, from the model's own `eta_ids` rather than a positional
 /// index (mirrors `mantra-fit`'s `omega_coordinate_labels`, kept independent per-crate since
-/// this one only needs the name, not the diagonal/off-diagonal distinction).
-fn omega_coordinate_names(eta_ids: &[SemanticId]) -> Vec<String> {
+/// this one only needs the name, not the diagonal/off-diagonal distinction). `entries` are the
+/// chart's coordinate cells (`ExecutableModelPlan::omega_free_coordinate_entries`), which leave
+/// out a declared structure's zeros (issue #34).
+fn omega_coordinate_names(eta_ids: &[SemanticId], entries: &[(usize, usize)]) -> Vec<String> {
     let mut names = Vec::new();
-    for i in 0..eta_ids.len() {
-        for j in 0..=i {
-            if i == j {
-                names.push(format!("omega_cholesky_log_diag[{}]", eta_ids[i].0));
-            } else {
-                names.push(format!(
-                    "omega_cholesky_offdiag[{},{}]",
-                    eta_ids[i].0, eta_ids[j].0
-                ));
-            }
+    for &(i, j) in entries {
+        if i == j {
+            names.push(format!("omega_cholesky_log_diag[{}]", eta_ids[i].0));
+        } else {
+            names.push(format!(
+                "omega_cholesky_offdiag[{},{}]",
+                eta_ids[i].0, eta_ids[j].0
+            ));
         }
     }
     names
@@ -1678,7 +1678,10 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
     Ok(SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::OmegaExpectedInformationLogCholesky,
-            parameters: omega_coordinate_names(&free_eta_ids),
+            parameters: omega_coordinate_names(
+                &free_eta_ids,
+                &model.omega_free_coordinate_entries(),
+            ),
             chart: "log-cholesky".into(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
@@ -5082,6 +5085,7 @@ mod tests {
                     replicas: vec![vec![SemanticId("ETA_CL_2".into())]],
                 }],
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -5863,6 +5867,7 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
+                structure: None,
             }],
             individual_parameters: vec![
                 IndividualParameter {
