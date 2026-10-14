@@ -16960,27 +16960,58 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                             )
                             .map(|id| (id, ForwardValue::constant(0.0, 0)))
                             .collect();
-                    let state: BTreeMap<_, _> = ode
-                        .compartments
-                        .iter()
-                        .cloned()
-                        .map(|id| (id, ForwardValue::constant(0.0, 0)))
-                        .collect();
-                    let mut scratch = Vec::new();
-                    plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)?;
-                    for index in 0..ode.compartments.len() {
-                        let tree_walk =
-                            plan.ode_derivative_forward(index, &fixed, &random, &state)?;
-                        let tape = plan.ode_tape_compartment(&scratch, index)?;
-                        if tree_walk.value != tape.value
-                            || tree_walk.derivatives != tape.derivatives
+                    // The two evaluators must agree where the right-hand side is defined, and both
+                    // refuse where it is not. Empty compartments come first; a right-hand side
+                    // undefined there (`pow` or `log` of an amount, issue #14: every such model
+                    // failed to compile) is checked at a unit amount instead, and a model defined
+                    // at neither compiles unchecked, the two evaluators having agreed it is not.
+                    let disagreement = |index: usize| {
+                        MantraError::Validation(format!(
+                            "generic_ode tape evaluator disagrees with the reference tree-walk \
+                             evaluator at compartment {index} of component {} — this indicates \
+                             a tape lowering/execution bug, not a model authoring error",
+                            ode.id.0
+                        ))
+                    };
+                    for amount in [0.0, 1.0] {
+                        let state: BTreeMap<_, _> = ode
+                            .compartments
+                            .iter()
+                            .cloned()
+                            .map(|id| (id, ForwardValue::constant(amount, 0)))
+                            .collect();
+                        let mut scratch = Vec::new();
+                        let tape_ok = plan
+                            .ode_tape_forward(&fixed, &random, &state, &mut scratch)
+                            .is_ok();
+                        let mut defined = true;
+                        for index in 0..ode.compartments.len() {
+                            let tree_walk =
+                                plan.ode_derivative_forward(index, &fixed, &random, &state);
+                            match (tree_walk, tape_ok) {
+                                (Ok(tree_walk), true) => {
+                                    let tape = plan.ode_tape_compartment(&scratch, index)?;
+                                    if tree_walk.value != tape.value
+                                        || tree_walk.derivatives != tape.derivatives
+                                    {
+                                        return Err(disagreement(index));
+                                    }
+                                }
+                                (Err(_), true) => return Err(disagreement(index)),
+                                (_, false) => defined = false,
+                            }
+                        }
+                        // The tape refused: the tree walk must refuse at least one compartment.
+                        if !tape_ok
+                            && (0..ode.compartments.len()).all(|index| {
+                                plan.ode_derivative_forward(index, &fixed, &random, &state)
+                                    .is_ok()
+                            })
                         {
-                            return Err(MantraError::Validation(format!(
-                                "generic_ode tape evaluator disagrees with the reference tree-walk \
-                                 evaluator at compartment {index} of component {} — this indicates \
-                                 a tape lowering/execution bug, not a model authoring error",
-                                ode.id.0
-                            )));
+                            return Err(disagreement(0));
+                        }
+                        if defined {
+                            break;
                         }
                     }
                 }
@@ -29366,6 +29397,53 @@ got {a1}"
             None,
             None,
         ));
+    }
+
+    /// Issue #14: a right-hand side undefined at an empty compartment (`pow` of an amount, `log`
+    /// of an amount) compiles: the compile-time cross-check of the tape against the tree walk
+    /// used to evaluate both at every amount zero and fail the compile on the domain error. The
+    /// check still runs, at a unit amount, and still catches a disagreement there.
+    #[test]
+    fn a_generic_ode_undefined_at_an_empty_compartment_compiles() {
+        let document: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+        ))
+        .unwrap();
+        let central = serde_json::json!({"op": "state", "id": "Central"});
+        for derivative in [
+            serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+                {"op": "individual", "id": "Vmax_i"},
+                {"op": "pow", "base": central, "exponent": {"op": "constant", "value": 1.5}}]}}),
+            serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+                {"op": "individual", "id": "Vmax_i"},
+                {"op": "log", "arg": {"op": "add", "args": [central, {"op": "constant", "value": 1.0}]}},
+                {"op": "log", "arg": central}]}}),
+        ] {
+            let mut document = document.clone();
+            document["scientific_model"]["components"][0]["derivatives"] =
+                serde_json::json!([derivative]);
+            let plan = load_model_package(serde_json::to_vec(&document).unwrap().as_slice())
+                .unwrap()
+                .package
+                .compile()
+                .unwrap_or_else(|e| panic!("{derivative}: {e}"));
+            // The model is still undefined at zero, which is its own business at run time.
+            let (fixed, random) = plan.seed_fixed_and_random(&[0.0]);
+            let width = fixed.values().next().unwrap().derivatives.len();
+            let at = |amount: f64| -> BTreeMap<SemanticId, ForwardValue> {
+                [(
+                    SemanticId("Central".into()),
+                    ForwardValue::constant(amount, width),
+                )]
+                .into()
+            };
+            let mut scratch = Vec::new();
+            assert!(plan
+                .ode_tape_forward(&fixed, &random, &at(0.0), &mut scratch)
+                .is_err());
+            plan.ode_tape_forward(&fixed, &random, &at(3.0), &mut scratch)
+                .unwrap();
+        }
     }
 
     /// The lowered `generic_ode` tape has no matrix operation, so a derivative that reaches a
