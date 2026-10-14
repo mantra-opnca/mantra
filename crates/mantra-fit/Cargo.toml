@@ -29,3 +29,10 @@ rayon.workspace = true
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-reference = { path = "../mantra-reference" }
 pprof = { version = "0.15.0", features = ["flamegraph"] }
+
+# Issue #14: the prototypes' algebraic claims (positivity, conservation, quadrature weights) are
+# unit tests of this example, run by `cargo test --workspace`.
+[[example]]
+name = "generic_ode_admissibility"
+path = "examples/generic_ode_admissibility/main.rs"
+test = true
