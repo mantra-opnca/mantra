@@ -548,8 +548,12 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
         let (y_new, stages, err_norm) = rodas4_jet_stages(rhs, y, dt, rtol, atol)?;
         let err_norm = crate::step_trace::error_norm(err_norm);
 
+        // A non-finite norm is a rejection at the controller's largest shrink, as in `rodas4.rs`'s
+        // `attempt_step` (issue #14).
         let safety = 0.9;
-        let fac = if err_norm == 0.0 {
+        let fac = if !err_norm.is_finite() {
+            0.1
+        } else if err_norm == 0.0 {
             6.0
         } else {
             (safety * err_norm.powf(-RODAS4.err_exp)).clamp(0.1, 6.0)
@@ -978,18 +982,13 @@ mod tests {
         }
     }
 
-    /// Issue #145 phase 3B.1: a right-hand side that always returns a non-finite (NaN) trial
-    /// state must terminate through the bounded rejected-step budget (`NonlinearSolverDiverged`),
-    /// not hang or panic. Traced through by hand before writing this test: a NaN trial makes
-    /// `err_norm` NaN, `err_norm <= 1.0` is false (NaN comparisons are always false) so the step
-    /// is rejected, but `fac` is also NaN so `dt *= fac` leaves `dt` NaN — `dt < min_dt` is
-    /// *also* false for NaN, so the clean underflow path never fires; only `rejects_budget`
-    /// reaching zero terminates the loop. This is inherited from `rodas4.rs`'s own original
-    /// design (same structure, same NaN-propagation characteristic), not a defect introduced
-    /// here — this test exists to confirm the *jet-valued* path terminates the same way, not to
-    /// change the behavior.
+    /// Issue #145 phase 3B.1, revised by issue #14: a right-hand side that always returns a
+    /// non-finite (NaN) trial state must terminate, not hang or panic, and it terminates where a
+    /// step that never passes should, at the minimum step size, with reject budget to spare.
+    /// Before issue #14 a NaN norm made the step factor NaN, `dt` NaN, slipped past `dt < min_dt`
+    /// and spent the whole budget (`NonlinearSolverDiverged`); a NaN norm now shrinks by 10x.
     #[test]
-    fn attempt_jet_step_terminates_through_the_reject_budget_on_persistent_non_finite_trials() {
+    fn attempt_jet_step_terminates_at_the_minimum_step_on_persistent_non_finite_trials() {
         let dim = 1;
         let y = vec![HigherOrderDual::constant(1.0, dim)];
         let mut rhs = |_y: &[HigherOrderDual]| -> Vec<HigherOrderDual> {
@@ -1011,11 +1010,47 @@ mod tests {
         .expect_err("persistently non-finite trial state should fail, not hang or panic");
         match err {
             MantraError::OdeSolverFailure { kind, .. } => {
-                assert_eq!(kind, OdeSolverFailureKind::NonlinearSolverDiverged);
+                assert_eq!(kind, OdeSolverFailureKind::MinimumStepSizeReached);
             }
             other => panic!("expected OdeSolverFailure, got {other:?}"),
         }
-        assert_eq!(rejects_budget, 0);
-        assert!(rejected_attempts > 0);
+        // 1 -> 1e-13 < 1e-12 * span in thirteen 10x shrinks.
+        assert_eq!(rejected_attempts, 13);
+        assert_eq!(rejects_budget, 50 - 13);
+    }
+
+    /// Issue #14: one attempt whose trial left the right-hand side's domain is rejected and the
+    /// next, shorter one is taken; the step is not lost to a NaN step size.
+    #[test]
+    fn attempt_jet_step_recovers_from_a_transient_non_finite_trial() {
+        let dim = 1;
+        let y = vec![HigherOrderDual::constant(1.0, dim)];
+        let mut calls = 0usize;
+        let mut rhs = |y: &[HigherOrderDual]| -> Vec<HigherOrderDual> {
+            calls += 1;
+            if calls <= 3 {
+                vec![HigherOrderDual::constant(f64::NAN, dim)]
+            } else {
+                vec![y[0].scale(-1.0)]
+            }
+        };
+        let mut rejects_budget = 50usize;
+        let mut rejected_attempts = 0u64;
+        let step = attempt_jet_step(
+            &mut rhs,
+            &y,
+            0.0,
+            1.0,
+            1.0,
+            1e-6,
+            &[1e-10],
+            &mut rejects_budget,
+            &mut rejected_attempts,
+        )
+        .expect("a transient non-finite trial is a rejection, not a failure");
+        assert!(rejected_attempts >= 1);
+        assert!(step.dt <= 0.1, "dt = {}", step.dt);
+        let exact = (-step.dt).exp();
+        assert!((step.y_end[0].value() - exact).abs() < 1e-6);
     }
 }

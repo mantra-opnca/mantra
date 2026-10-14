@@ -11118,7 +11118,15 @@ mod tests {
     /// `fixtures/one_compartment_iv_bolus`-style analytical fixtures, so the diffsol-backed
     /// prediction has a known closed form (`Dose * exp(-(CL/V) * t)`) to check against.
     fn one_compartment_generic_ode_model(cl: f64, v: f64) -> ExecutableModelPlan {
-        let model = ScientificModel {
+        one_compartment_generic_ode_scientific_model(cl, v)
+            .compile()
+            .unwrap()
+    }
+
+    /// The source of [`one_compartment_generic_ode_model`], for a test that changes its
+    /// derivative before compiling.
+    fn one_compartment_generic_ode_scientific_model(cl: f64, v: f64) -> ScientificModel {
+        ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -11230,8 +11238,89 @@ mod tests {
                 },
             }],
             interface: None,
+        }
+    }
+
+    /// Issue #14: a stepper must come back from a trial that leaves the right-hand side's domain.
+    /// `dA/dt = -k sqrt(A) sqrt(A)` is linear elimination written so that a negative amount is
+    /// outside the right-hand side's domain (the closures answer NaN there). With `k h gamma = 5`
+    /// a first Rosenbrock attempt over the whole span puts its second stage at about `-0.5 A`.
+    /// The Rosenbrock steppers turned that NaN into a NaN step size and spent their reject
+    /// budget; every method must instead shrink, recover and land on `A0 exp(-k t)`.
+    #[test]
+    fn generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain() {
+        let _guard = crate::telemetry::test_guard();
+        let (cl, v, dose) = (40.0, 1.0, 1.0e6);
+        let mut model = one_compartment_generic_ode_scientific_model(cl, v);
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut model.components[0] else {
+            unreachable!()
         };
-        model.compile().unwrap()
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        denominator: Box::new(Expression::Individual {
+                            id: SemanticId("V_i".into()),
+                        }),
+                    },
+                    Expression::Sqrt {
+                        arg: Box::new(Expression::State {
+                            id: SemanticId("Central".into()),
+                        }),
+                    },
+                    Expression::Sqrt {
+                        arg: Box::new(Expression::State {
+                            id: SemanticId("Central".into()),
+                        }),
+                    },
+                ],
+            }),
+        };
+        let plan = model.compile().unwrap();
+        let subject = bolus_then_observations(dose, &[0.5]);
+        let exact = dose * (-cl / v * 0.5).exp();
+
+        for method in [GenericOdeSolverMethod::Bdf, GenericOdeSolverMethod::Rodas4] {
+            let predictions = crate::simulate_subject(
+                &plan,
+                &subject,
+                &[0.0],
+                GenericOdeSolverPolicy {
+                    value_only: method,
+                    ..Default::default()
+                },
+            )
+            .unwrap_or_else(|e| panic!("{method:?}: {e}"));
+            let p = predictions[0].prediction;
+            assert!(
+                (p - exact).abs() / exact < 1e-4,
+                "{method:?}: {p} vs {exact}"
+            );
+        }
+        for method in [
+            GenericOdeSolverMethod::Bdf,
+            GenericOdeSolverMethod::Rodas4,
+            GenericOdeSolverMethod::Rodas4Jet,
+        ] {
+            let predictions = crate::simulate_subject_with_sensitivities(
+                &plan,
+                &subject,
+                &[0.0],
+                GenericOdeSolverPolicy {
+                    first_order: method,
+                    ..Default::default()
+                },
+            )
+            .unwrap_or_else(|e| panic!("{method:?}: {e}"));
+            let p = predictions[0].prediction.prediction;
+            assert!(
+                (p - exact).abs() / exact < 1e-4,
+                "{method:?}: {p} vs {exact}"
+            );
+        }
     }
 
     /// Issue #93: a one-compartment `generic_ode` model dosed via `GenericOdeDosing::Transit`

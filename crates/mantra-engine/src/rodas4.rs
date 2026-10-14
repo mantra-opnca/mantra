@@ -547,9 +547,14 @@ where
 
         // Standard I-controller step-size update (Hairer & Wanner II.4), safety-factored and
         // clamped so one lucky/unlucky error estimate can't swing the next attempt by more than
-        // 6x growth or 10x shrinkage.
+        // 6x growth or 10x shrinkage. A non-finite norm (a trial stage left the right-hand side's
+        // domain, which the closures report as NaN) is a rejection that shrinks by the most the
+        // controller allows (issue #14): `NaN.clamp` is NaN, which made `dt` NaN, slipped past the
+        // `dt < min_dt` test and spent the whole reject budget on attempts that could never pass.
         let safety = 0.9;
-        let fac = if err_norm == 0.0 {
+        let fac = if !err_norm.is_finite() {
+            0.1
+        } else if err_norm == 0.0 {
             6.0
         } else {
             (safety * err_norm.powf(-RODAS4.err_exp)).clamp(0.1, 6.0)
