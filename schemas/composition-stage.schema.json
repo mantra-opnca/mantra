@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "SequentialMode": {
+      "enum": [
+        "simultaneous",
+        "ppp_and_d",
+        "ppp",
+        "ipp",
+        "ippse",
+        "replay"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.composition-stage/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The stage document, `mantra.composition-stage/v1alpha1`.",
+  "properties": {
+    "mode": {
+      "$ref": "#/$defs/SequentialMode"
+    },
+    "replay_every": {
+      "description": "The replayed trajectory's grid spacing, in the events' time unit (`replay` only).",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.composition-stage/v1alpha1"
+    },
+    "upstream": {
+      "description": "The child fitted first, whose fit the stage freezes or replays. Not used by\n`simultaneous`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode"
+  ],
+  "title": "MANTRA composition stage request",
+  "type": "object"
+}

@@ -107,7 +107,33 @@ any depth. Nothing limits how many children a composition has. The evidence incl
 three and four children (PK, an effect compartment, an indirect response, a downstream marker),
 each equal to its monolith.
 
-## A frozen or simulation-only child: sequential modes *(planned, stage S7)*
+## A frozen or simulation-only child: sequential modes
+
+The issue asks whether one model of a composition can be treated as simulation-only, using a
+solution it already defined in a previous fit. The answer is a sequential stage, an analysis
+artifact (`mantra.composition-stage/v1alpha1`) that never changes either child. `mantra
+compose-stage` builds it from the composition, its children, the events and the upstream child's
+own fit (a `mantra fit` result on that child's data), and writes an ordinary package, a held-
+parameter request (issue #199), an event document and a stage record. `mantra fit` then fits it
+like any other model. The modes are the sequential methods of Zhang, Beal and Sheiner (2003):
+
+| mode | the upstream child | its random effects | its data | objective |
+|---|---|---|---|---|
+| `simultaneous` | estimated | estimated | used | the flattened composition |
+| `ppp_and_d` | population parameters held at its fit | estimated, from both endpoints | used | the flattened composition, upstream population held |
+| `ppp` | held | integrated over their held prior, informed by the downstream data | marked excluded, never dropped | the downstream endpoints |
+| `ipp` | held | fixed at its fit's modes, carried as subject covariates (`ipp.*`) | excluded | the downstream endpoints, conditional on those modes |
+| `ippse` | held | `eta = eta_hat + L z`, `L L^T` the inverse conditional Hessian at the mode, `z ~ N(0, I)` held at the identity | excluded | as `ipp`, with each mode's uncertainty integrated (Gaussian in the effects' chart) |
+| `replay` | not in the model | — | not in the model | the downstream child alone, its input a linearly interpolated series of the upstream output at its fit's modes |
+
+`replay` is the "solution space it has already defined" case taken literally: a stored trajectory,
+constant with respect to the fit's coordinates. Its objective is conditional on that path and is not
+comparable in value with the other modes', only its parameters are. Its record counts the doses and
+the upstream observations it removed: its model has no route for the first and no endpoint for the
+second.
+
+A sequential stage is refused where the upstream child reads a downstream signal (feedback): its
+own fit is not then the model the composition describes.
 
 ## Random effects of composed children: block-diagonal Omega
 

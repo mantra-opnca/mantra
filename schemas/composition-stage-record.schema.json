@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "SequentialMode": {
+      "enum": [
+        "simultaneous",
+        "ppp_and_d",
+        "ppp",
+        "ipp",
+        "ippse",
+        "replay"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.composition-stage/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a stage is, beside its package, held request and events.",
+  "properties": {
+    "covariates_added": {
+      "description": "Subject covariates the stage adds (`ipp`, `ippse`) or series it adds (`replay`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "doses_removed": {
+      "description": "Dose records the stage's model does not receive (`replay`: the downstream child is not\ndosed), removed from its events and counted here.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "excluded_observations": {
+      "description": "Observation records marked excluded, never dropped.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "held": {
+      "description": "The parameters and random-effect groups the stage holds at the upstream fit.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mode": {
+      "$ref": "#/$defs/SequentialMode"
+    },
+    "objective": {
+      "description": "What the stage's objective is: the population objective it fits, and conditional on what.",
+      "type": "string"
+    },
+    "observations_removed": {
+      "description": "Observations of a child the stage's model does not contain (`replay`: the upstream's),\nremoved from its events and counted here.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "replay_points": {
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.composition-stage/v1alpha1"
+    },
+    "upstream": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "upstream_fit": {
+      "description": "The upstream fit's objective, converged flag and the semantic hash of its fitted model."
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "objective",
+    "held",
+    "excluded_observations",
+    "doses_removed",
+    "observations_removed",
+    "covariates_added"
+  ],
+  "title": "MANTRA composition stage record",
+  "type": "object"
+}

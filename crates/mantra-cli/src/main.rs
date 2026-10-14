@@ -367,6 +367,24 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Build a sequential stage of a composition (`mantra.composition-stage/v1alpha1`, issue
+    /// #34): `simultaneous`, `ppp_and_d`, `ppp`, `ipp`, `ippse` or `replay`, from the upstream
+    /// child's own fit (`--upstream-fit`, a `mantra fit` result). Writes `model.json`,
+    /// `events.json`, `held.json` (where the stage holds parameters) and `stage.json` into
+    /// `--out-dir`; fit the stage with `mantra fit model.json events.json --held-request held.json`.
+    ComposeStage {
+        request: PathBuf,
+        #[arg(long)]
+        composition: PathBuf,
+        #[arg(long = "child", required = true)]
+        children: Vec<String>,
+        #[arg(long)]
+        events: PathBuf,
+        #[arg(long)]
+        upstream_fit: Option<PathBuf>,
+        #[arg(long)]
+        out_dir: PathBuf,
+    },
     /// Rewrite an event document's observation endpoints and reset compartments to a flattened
     /// composition's names (issue #34): a child's own name maps to its namespaced one where
     /// exactly one child declares it, and anything else is an error naming it.
@@ -1247,6 +1265,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "composition-stage.schema.json",
+            contract_schema::<fit::composition_stage::CompositionStageRequest>(
+                fit::composition_stage::COMPOSITION_STAGE_SCHEMA,
+                "MANTRA composition stage request",
+            )?,
+        ),
+        (
+            "composition-stage-record.schema.json",
+            contract_schema::<fit::composition_stage::StageRecord>(
+                fit::composition_stage::COMPOSITION_STAGE_SCHEMA,
+                "MANTRA composition stage record",
+            )?,
+        ),
+        (
             "composition-record.schema.json",
             contract_schema::<model::composition::flatten::CompositionRecord>(
                 model::composition::flatten::COMPOSITION_RECORD_SCHEMA,
@@ -2054,6 +2086,54 @@ fn run(cli: Cli) -> Result<()> {
                     write_json(&flattened.record, Some(&path))?;
                 }
             }
+        }
+        Command::ComposeStage {
+            request,
+            composition,
+            children,
+            events,
+            upstream_fit,
+            out_dir,
+        } => {
+            let request: fit::composition_stage::CompositionStageRequest =
+                serde_json::from_slice(&fs::read(&request)?)
+                    .with_context(|| format!("parse {}", request.display()))?;
+            let document: model::composition::document::ModelComposition =
+                serde_json::from_slice(&fs::read(&composition)?)
+                    .with_context(|| format!("parse {}", composition.display()))?;
+            let mut packages = std::collections::BTreeMap::new();
+            for child in &children {
+                let (namespace, path) = child
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--child takes NAMESPACE=PATH, got {child}"))?;
+                let package = model::load_model_package(&fs::read(path)?)
+                    .map_err(anyhow::Error::msg)?
+                    .package;
+                packages.insert(namespace.to_string(), package);
+            }
+            let events: Value = serde_json::from_slice(&fs::read(&events)?)?;
+            let upstream: Option<fit::FitResult> = match upstream_fit {
+                Some(path) => Some(
+                    serde_json::from_slice(&fs::read(&path)?)
+                        .with_context(|| format!("parse {}", path.display()))?,
+                ),
+                None => None,
+            };
+            let stage = fit::composition_stage::build_stage(
+                &request,
+                &document,
+                &packages,
+                &events,
+                upstream.as_ref(),
+            )
+            .map_err(anyhow::Error::msg)?;
+            fs::create_dir_all(&out_dir)?;
+            write_json(&stage.package, Some(&out_dir.join("model.json")))?;
+            write_json(&stage.events, Some(&out_dir.join("events.json")))?;
+            if let Some(held) = &stage.held {
+                write_json(held, Some(&out_dir.join("held.json")))?;
+            }
+            write_json(&stage.record, Some(&out_dir.join("stage.json")))?;
         }
         Command::ComposeRebindEvents {
             events,
