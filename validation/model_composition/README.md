@@ -37,7 +37,7 @@ The **unstructured control** is the same package with `structure` removed: the s
 covariance estimated.
 
 <!-- generated:omega-provenance:begin -->
-Computed at `e7128b1f88` by `just model-composition-omega-structure-full` (40 subjects).
+Computed at `c60eed4249` by `just model-composition-omega-structure-full` (40 subjects).
 <!-- generated:omega-provenance:end -->
 
 At the declared point the joint objective is the sum of the two separate objectives. The two
@@ -258,7 +258,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `bb31f7a13b` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 12 of 12 invalid compositions are refused with the reason they are invalid for.
+Computed at `c60eed4249` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 12 of 12 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)
@@ -269,7 +269,7 @@ Computed at `bb31f7a13b` by `just model-composition-flatten-full`. 7 of 7 compos
 | disconnected pair | 2 | 0 |  | 3 | 6 | 4 in 2 | 2 | 0 | 0 | 0 | 0 | 7 / 7 |
 | PK to effect-compartment Emax | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 6 / 6 |
 | PK to indirect response | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 6 / 6 |
-| feedback: autoinduction | 2 | 2 | yes | 3 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 30 / 30 |
+| feedback: autoinduction | 2 | 2 | yes | 3 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 9 / 9 |
 | chain of three | 3 | 2 |  | 4 | 14 | 4 in 3 | 3 | 0 | 0 | 0 | 0 | 8 / 8 |
 | chain of four | 4 | 3 |  | 5 | 17 | 5 in 4 | 4 | 0 | 0 | 0 | 0 | 11 / 11 |
 | processing: AUC drives a response | 2 | 1 |  | 4 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 9 / 9 |

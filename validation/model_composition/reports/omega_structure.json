@@ -67,11 +67,11 @@
       }
     ],
     "optimizer": "Rtr",
-    "seconds": 1.5887128750000001,
+    "seconds": 1.626163,
     "separate_objective": 1065.051575673676
   },
   "description": "Disconnected PK and biomarker subsystems fitted as one model with a block-diagonal Omega, and separately",
-  "head": "e7128b1f8823b8c47315576c9c33a55075f01f8a",
+  "head": "c60eed424909589565b413d26849c85176258955",
   "initial_objective": {
     "biomarker": 118.31797778325021,
     "joint": 1068.5231218836886,
@@ -145,7 +145,7 @@
           "SIGMA_BIO_ADD": 0.19254934079079372,
           "SIGMA_PK_PROP": 0.10314458211476304
         },
-        "seconds": 1.599113792
+        "seconds": 1.697774167
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 3.730929175474915e-7,
@@ -196,7 +196,7 @@
           "SIGMA_BIO_ADD": 0.19254934088613088,
           "SIGMA_PK_PROP": 0.10314458425865435
         },
-        "seconds": 0.350248042
+        "seconds": 0.359855791
       }
     },
     {
@@ -264,7 +264,7 @@
           "SIGMA_BIO_ADD": 0.1925490457255845,
           "SIGMA_PK_PROP": 0.10314500969129321
         },
-        "seconds": 2.016194916
+        "seconds": 2.177420583
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 0.00010711612024950875,
@@ -315,7 +315,7 @@
           "SIGMA_BIO_ADD": 0.19254866264957607,
           "SIGMA_PK_PROP": 0.10314482472227113
         },
-        "seconds": 0.518498333
+        "seconds": 0.53279875
       }
     },
     {
@@ -383,7 +383,7 @@
           "SIGMA_BIO_ADD": 0.19254857601428044,
           "SIGMA_PK_PROP": 0.10314928400959482
         },
-        "seconds": 5.679676667
+        "seconds": 5.807003875
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 5.463736086237075e-7,
@@ -434,7 +434,7 @@
           "SIGMA_BIO_ADD": 0.19254857626848648,
           "SIGMA_PK_PROP": 0.10314928614318326
         },
-        "seconds": 1.357718458
+        "seconds": 1.5876856249999998
       }
     },
     {
@@ -502,7 +502,7 @@
           "SIGMA_BIO_ADD": 0.19254858389811796,
           "SIGMA_PK_PROP": 0.10314928219105847
         },
-        "seconds": 5.192905
+        "seconds": 5.356500208
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 5.456274693559649e-7,
@@ -553,7 +553,7 @@
           "SIGMA_BIO_ADD": 0.19254858415144865,
           "SIGMA_PK_PROP": 0.10314928432471962
         },
-        "seconds": 1.0939358339999998
+        "seconds": 1.127398417
       }
     },
     {
@@ -621,7 +621,7 @@
           "SIGMA_BIO_ADD": 0.19254934484522598,
           "SIGMA_PK_PROP": 0.10314458386417873
         },
-        "seconds": 5.997488959
+        "seconds": 6.03748875
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 5.665090495887704e-6,
@@ -672,7 +672,7 @@
           "SIGMA_BIO_ADD": 0.19254934175517327,
           "SIGMA_PK_PROP": 0.10314458988505353
         },
-        "seconds": 0.980776833
+        "seconds": 0.992874708
       }
     },
     {
@@ -740,7 +740,7 @@
           "SIGMA_BIO_ADD": 0.19254878086973953,
           "SIGMA_PK_PROP": 0.10314518194116884
         },
-        "seconds": 3.4053076669999998
+        "seconds": 3.421818708
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 0.00008267449721562203,
@@ -791,7 +791,7 @@
           "SIGMA_BIO_ADD": 0.19254947086879123,
           "SIGMA_PK_PROP": 0.10314458533941809
         },
-        "seconds": 0.579171459
+        "seconds": 0.573527626
       }
     },
     {
@@ -859,7 +859,7 @@
           "SIGMA_BIO_ADD": 0.19255705384285934,
           "SIGMA_PK_PROP": 0.10332908332716899
         },
-        "seconds": 0.718899542
+        "seconds": 0.727913166
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 9.635723889500535e-7,
@@ -910,7 +910,7 @@
           "SIGMA_BIO_ADD": 0.19255705328801825,
           "SIGMA_PK_PROP": 0.10332909392538982
         },
-        "seconds": 0.167099875
+        "seconds": 0.169084125
       }
     },
     {
@@ -978,7 +978,7 @@
           "SIGMA_BIO_ADD": 0.19255704809794746,
           "SIGMA_PK_PROP": 0.10332908254652097
         },
-        "seconds": 1.072778125
+        "seconds": 1.093345667
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 2.000910270497568e-6,
@@ -1029,7 +1029,7 @@
           "SIGMA_BIO_ADD": 0.19255705091469147,
           "SIGMA_PK_PROP": 0.10332907514472571
         },
-        "seconds": 0.280522583
+        "seconds": 0.285257958
       }
     }
   ],
