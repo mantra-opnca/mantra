@@ -1,0 +1,4078 @@
+{
+ "records": [
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 0,
+   "subject": "S01",
+   "time": 0.25,
+   "value": 1.3498407230508258
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 1,
+   "subject": "S01",
+   "time": 0.5,
+   "value": 2.3440667865274323
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 2,
+   "subject": "S01",
+   "time": 0.75,
+   "value": 3.06820853035079
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 3,
+   "subject": "S01",
+   "time": 1.0,
+   "value": 23.58565747347962
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 4,
+   "subject": "S01",
+   "time": 1.0,
+   "value": 3.5874121844342874
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 5,
+   "subject": "S01",
+   "time": 1.25,
+   "value": 3.9512930923959773
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 6,
+   "subject": "S01",
+   "time": 1.5,
+   "value": 4.197633750105563
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 7,
+   "subject": "S01",
+   "time": 1.75,
+   "value": 4.355201419264477
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 8,
+   "subject": "S01",
+   "time": 2.0,
+   "value": 4.445894824819774
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 9,
+   "subject": "S01",
+   "time": 2.25,
+   "value": 4.486379883069085
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 10,
+   "subject": "S01",
+   "time": 2.5,
+   "value": 4.489335952527421
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 11,
+   "subject": "S01",
+   "time": 2.75,
+   "value": 4.464405399469441
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 12,
+   "subject": "S01",
+   "time": 3.0,
+   "value": 16.10660714020804
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 13,
+   "subject": "S01",
+   "time": 3.0,
+   "value": 4.41891707271596
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 14,
+   "subject": "S01",
+   "time": 3.25,
+   "value": 4.3584375402115585
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 15,
+   "subject": "S01",
+   "time": 3.5,
+   "value": 4.287191076726054
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 16,
+   "subject": "S01",
+   "time": 3.75,
+   "value": 4.20837965499153
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 17,
+   "subject": "S01",
+   "time": 4.0,
+   "value": 4.12442674755549
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 18,
+   "subject": "S01",
+   "time": 4.25,
+   "value": 4.037163073497445
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 19,
+   "subject": "S01",
+   "time": 4.5,
+   "value": 3.947968117071916
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 20,
+   "subject": "S01",
+   "time": 4.75,
+   "value": 3.8578779423366054
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 21,
+   "subject": "S01",
+   "time": 5.0,
+   "value": 3.767667332694275
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 22,
+   "subject": "S01",
+   "time": 5.25,
+   "value": 3.6779123643428835
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 23,
+   "subject": "S01",
+   "time": 5.5,
+   "value": 3.58903807435634
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 24,
+   "subject": "S01",
+   "time": 5.75,
+   "value": 3.501354771023946
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 25,
+   "subject": "S01",
+   "time": 6.0,
+   "value": 10.726673578836092
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 26,
+   "subject": "S01",
+   "time": 6.0,
+   "value": 3.415085690787663
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 27,
+   "subject": "S01",
+   "time": 6.25,
+   "value": 3.330388062437624
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 28,
+   "subject": "S01",
+   "time": 6.5,
+   "value": 3.2473691477849487
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 29,
+   "subject": "S01",
+   "time": 6.75,
+   "value": 3.1660984555351765
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 30,
+   "subject": "S01",
+   "time": 7.0,
+   "value": 3.0866170391231296
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 31,
+   "subject": "S01",
+   "time": 7.25,
+   "value": 3.0089445732982365
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 32,
+   "subject": "S01",
+   "time": 7.5,
+   "value": 2.933084738247502
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 33,
+   "subject": "S01",
+   "time": 7.75,
+   "value": 2.859029314471079
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 34,
+   "subject": "S01",
+   "time": 8.0,
+   "value": 2.7867612955221093
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 35,
+   "subject": "S01",
+   "time": 8.25,
+   "value": 2.716257252569697
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 36,
+   "subject": "S01",
+   "time": 8.5,
+   "value": 2.647489129144912
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 37,
+   "subject": "S01",
+   "time": 8.75,
+   "value": 2.5804256018345813
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 38,
+   "subject": "S01",
+   "time": 9.0,
+   "value": 2.51503311049248
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 39,
+   "subject": "S01",
+   "time": 9.25,
+   "value": 2.4512766367770658
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 40,
+   "subject": "S01",
+   "time": 9.5,
+   "value": 2.389120291070341
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 41,
+   "subject": "S01",
+   "time": 9.75,
+   "value": 2.3285277536140647
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 42,
+   "subject": "S01",
+   "time": 10.0,
+   "value": 9.524804763341063
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 43,
+   "subject": "S01",
+   "time": 10.0,
+   "value": 2.269462604679433
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 44,
+   "subject": "S01",
+   "time": 10.25,
+   "value": 2.2118885703718143
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 45,
+   "subject": "S01",
+   "time": 10.5,
+   "value": 2.155769704255018
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 46,
+   "subject": "S01",
+   "time": 10.75,
+   "value": 2.101070520256966
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 47,
+   "subject": "S01",
+   "time": 11.0,
+   "value": 2.047756088597794
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 48,
+   "subject": "S01",
+   "time": 11.25,
+   "value": 1.995792103637761
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 49,
+   "subject": "S01",
+   "time": 11.5,
+   "value": 1.945144930506392
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 50,
+   "subject": "S01",
+   "time": 11.75,
+   "value": 1.895781635679758
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 51,
+   "subject": "S01",
+   "time": 12.0,
+   "value": 1.8476700054306687
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 52,
+   "subject": "S01",
+   "time": 12.25,
+   "value": 1.8007785551946214
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 53,
+   "subject": "S01",
+   "time": 12.5,
+   "value": 1.7550765321233437
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 54,
+   "subject": "S01",
+   "time": 12.75,
+   "value": 1.710533912541466
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 55,
+   "subject": "S01",
+   "time": 13.0,
+   "value": 1.6671213956715614
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 56,
+   "subject": "S01",
+   "time": 13.25,
+   "value": 1.6248103945935948
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 57,
+   "subject": "S01",
+   "time": 13.5,
+   "value": 1.5835730252211462
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 58,
+   "subject": "S01",
+   "time": 13.75,
+   "value": 1.5433820938744875
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 59,
+   "subject": "S01",
+   "time": 14.0,
+   "value": 1.5042110838733094
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 60,
+   "subject": "S01",
+   "time": 14.25,
+   "value": 1.4660341414913332
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 61,
+   "subject": "S01",
+   "time": 14.5,
+   "value": 1.428826061526422
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 62,
+   "subject": "S01",
+   "time": 14.75,
+   "value": 1.392562272658766
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 63,
+   "subject": "S01",
+   "time": 15.0,
+   "value": 1.3572188227519817
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 64,
+   "subject": "S01",
+   "time": 15.25,
+   "value": 1.3227723641960096
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 65,
+   "subject": "S01",
+   "time": 15.5,
+   "value": 1.289200139369725
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 66,
+   "subject": "S01",
+   "time": 15.75,
+   "value": 1.2564799662821327
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 67,
+   "subject": "S01",
+   "time": 16.0,
+   "value": 14.142397861917733
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 68,
+   "subject": "S01",
+   "time": 16.0,
+   "value": 1.2245902244311218
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 69,
+   "subject": "S01",
+   "time": 16.25,
+   "value": 1.1935098409042588
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 70,
+   "subject": "S01",
+   "time": 16.5,
+   "value": 1.163218276755551
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 71,
+   "subject": "S01",
+   "time": 16.75,
+   "value": 1.1336955136613749
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 72,
+   "subject": "S01",
+   "time": 17.0,
+   "value": 1.1049220408751517
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 73,
+   "subject": "S01",
+   "time": 17.25,
+   "value": 1.076878842439647
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 74,
+   "subject": "S01",
+   "time": 17.5,
+   "value": 1.049547384730614
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 75,
+   "subject": "S01",
+   "time": 17.75,
+   "value": 1.0229096042941874
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 76,
+   "subject": "S01",
+   "time": 18.0,
+   "value": 0.9969478959650613
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 77,
+   "subject": "S01",
+   "time": 18.25,
+   "value": 0.9716451012960654
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 78,
+   "subject": "S01",
+   "time": 18.5,
+   "value": 0.9469844971985503
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 79,
+   "subject": "S01",
+   "time": 18.75,
+   "value": 0.9229497849321636
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 80,
+   "subject": "S01",
+   "time": 19.0,
+   "value": 0.8995250793701823
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 81,
+   "subject": "S01",
+   "time": 19.25,
+   "value": 0.8766948985237558
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 82,
+   "subject": "S01",
+   "time": 19.5,
+   "value": 0.8544441533107835
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 83,
+   "subject": "S01",
+   "time": 19.75,
+   "value": 0.8327581376284446
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 84,
+   "subject": "S01",
+   "time": 20.0,
+   "value": 0.8116225185509487
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 85,
+   "subject": "S01",
+   "time": 20.25,
+   "value": 0.7910233269557645
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 86,
+   "subject": "S01",
+   "time": 20.5,
+   "value": 0.7709469481398434
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 87,
+   "subject": "S01",
+   "time": 20.75,
+   "value": 0.7513801129505514
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 88,
+   "subject": "S01",
+   "time": 21.0,
+   "value": 0.7323098890809637
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 89,
+   "subject": "S01",
+   "time": 21.25,
+   "value": 0.7137236724708037
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 90,
+   "subject": "S01",
+   "time": 21.5,
+   "value": 0.695609178844346
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 91,
+   "subject": "S01",
+   "time": 21.75,
+   "value": 0.6779544358601703
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 92,
+   "subject": "S01",
+   "time": 22.0,
+   "value": 0.6607477752167199
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 93,
+   "subject": "S01",
+   "time": 22.25,
+   "value": 0.6439778241067584
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 94,
+   "subject": "S01",
+   "time": 22.5,
+   "value": 0.627633499172456
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 95,
+   "subject": "S01",
+   "time": 22.75,
+   "value": 0.6117039972676914
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 96,
+   "subject": "S01",
+   "time": 23.0,
+   "value": 0.5961787905663248
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 97,
+   "subject": "S01",
+   "time": 23.25,
+   "value": 0.5810476173688315
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 98,
+   "subject": "S01",
+   "time": 23.5,
+   "value": 0.5663004774298331
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 99,
+   "subject": "S01",
+   "time": 23.75,
+   "value": 0.5519276235467836
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 100,
+   "subject": "S01",
+   "time": 24.0,
+   "value": 16.911236042493456
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 101,
+   "subject": "S01",
+   "time": 24.0,
+   "value": 0.5379195565247712
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 102,
+   "subject": "S01",
+   "time": 24.25,
+   "value": 0.5242670178388606
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 103,
+   "subject": "S01",
+   "time": 24.5,
+   "value": 0.5109609841914131
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 104,
+   "subject": "S01",
+   "time": 24.75,
+   "value": 0.4979926617572743
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 105,
+   "subject": "S01",
+   "time": 25.0,
+   "value": 0.48535347927035294
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 106,
+   "subject": "S01",
+   "time": 25.25,
+   "value": 0.4730350821531906
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 107,
+   "subject": "S01",
+   "time": 25.5,
+   "value": 0.4610293305600894
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 108,
+   "subject": "S01",
+   "time": 25.75,
+   "value": 0.44932828717874446
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 109,
+   "subject": "S01",
+   "time": 26.0,
+   "value": 0.43792422006922965
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 110,
+   "subject": "S01",
+   "time": 26.25,
+   "value": 0.4268095911241984
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 111,
+   "subject": "S01",
+   "time": 26.5,
+   "value": 0.4159770534761879
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 112,
+   "subject": "S01",
+   "time": 26.75,
+   "value": 0.40541944924836676
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 113,
+   "subject": "S01",
+   "time": 27.0,
+   "value": 0.39512979865527265
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 114,
+   "subject": "S01",
+   "time": 27.25,
+   "value": 0.3851013028746797
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 115,
+   "subject": "S01",
+   "time": 27.5,
+   "value": 0.37532733261586515
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 116,
+   "subject": "S01",
+   "time": 27.75,
+   "value": 0.3658014278931618
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 117,
+   "subject": "S01",
+   "time": 28.0,
+   "value": 0.3565172937736527
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 118,
+   "subject": "S01",
+   "time": 28.25,
+   "value": 0.3474687925179181
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 119,
+   "subject": "S01",
+   "time": 28.5,
+   "value": 0.33864994556120526
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 120,
+   "subject": "S01",
+   "time": 28.75,
+   "value": 0.33005492280998056
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 121,
+   "subject": "S01",
+   "time": 29.0,
+   "value": 0.3216780437850843
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 122,
+   "subject": "S01",
+   "time": 29.25,
+   "value": 0.3135137725769182
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 123,
+   "subject": "S01",
+   "time": 29.5,
+   "value": 0.3055567118963713
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 124,
+   "subject": "S01",
+   "time": 29.75,
+   "value": 0.2978016042495765
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 125,
+   "subject": "S01",
+   "time": 30.0,
+   "value": 0.29024332274874665
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 126,
+   "subject": "S01",
+   "time": 30.25,
+   "value": 0.2828768724287722
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 127,
+   "subject": "S01",
+   "time": 30.5,
+   "value": 0.2756973847647424
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 128,
+   "subject": "S01",
+   "time": 30.75,
+   "value": 0.2687001137883099
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 129,
+   "subject": "S01",
+   "time": 31.0,
+   "value": 0.26188043601923683
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 130,
+   "subject": "S01",
+   "time": 31.25,
+   "value": 0.25523384292643336
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 131,
+   "subject": "S01",
+   "time": 31.5,
+   "value": 0.24875594236587595
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 132,
+   "subject": "S01",
+   "time": 31.75,
+   "value": 0.24244245266435166
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 133,
+   "subject": "S01",
+   "time": 32.0,
+   "value": 0.23628920053704455
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 134,
+   "subject": "S01",
+   "time": 32.25,
+   "value": 0.2302921200720059
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 135,
+   "subject": "S01",
+   "time": 32.5,
+   "value": 0.22444724649801112
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 136,
+   "subject": "S01",
+   "time": 32.75,
+   "value": 0.2187507177818216
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 137,
+   "subject": "S01",
+   "time": 33.0,
+   "value": 0.21319876832341447
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 138,
+   "subject": "S01",
+   "time": 33.25,
+   "value": 0.20778772850117797
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 139,
+   "subject": "S01",
+   "time": 33.5,
+   "value": 0.2025140226689005
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 140,
+   "subject": "S01",
+   "time": 33.75,
+   "value": 0.1973741643249485
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 141,
+   "subject": "S01",
+   "time": 34.0,
+   "value": 0.19236475744771286
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 142,
+   "subject": "S01",
+   "time": 34.25,
+   "value": 0.18748249039432338
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 143,
+   "subject": "S01",
+   "time": 34.5,
+   "value": 0.1827241364071278
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 144,
+   "subject": "S01",
+   "time": 34.75,
+   "value": 0.17808655095951598
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 145,
+   "subject": "S01",
+   "time": 35.0,
+   "value": 0.17356666819149355
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 146,
+   "subject": "S01",
+   "time": 35.25,
+   "value": 0.16916150167502497
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 147,
+   "subject": "S01",
+   "time": 35.5,
+   "value": 0.16486813917200543
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 148,
+   "subject": "S01",
+   "time": 35.75,
+   "value": 0.1606837428977835
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 149,
+   "subject": "S01",
+   "time": 36.0,
+   "value": 25.685188915613494
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 150,
+   "subject": "S01",
+   "time": 36.0,
+   "value": 0.1566055433896376
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 151,
+   "subject": "S02",
+   "time": 0.25,
+   "value": 1.7422754761590276
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 152,
+   "subject": "S02",
+   "time": 0.5,
+   "value": 3.0235013888119635
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 153,
+   "subject": "S02",
+   "time": 0.75,
+   "value": 3.9546680276781134
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 154,
+   "subject": "S02",
+   "time": 1.0,
+   "value": 24.09845033051027
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 155,
+   "subject": "S02",
+   "time": 1.0,
+   "value": 4.6203098112646215
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 156,
+   "subject": "S02",
+   "time": 1.25,
+   "value": 5.08480426729824
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 157,
+   "subject": "S02",
+   "time": 1.5,
+   "value": 5.397171699459975
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 158,
+   "subject": "S02",
+   "time": 1.75,
+   "value": 5.594732145688137
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 159,
+   "subject": "S02",
+   "time": 2.0,
+   "value": 5.705891561942531
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 160,
+   "subject": "S02",
+   "time": 2.25,
+   "value": 5.752264812413182
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 161,
+   "subject": "S02",
+   "time": 2.5,
+   "value": 5.750293162259962
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 162,
+   "subject": "S02",
+   "time": 2.75,
+   "value": 5.712476700456877
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 163,
+   "subject": "S02",
+   "time": 3.0,
+   "value": 17.430616242729194
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 164,
+   "subject": "S02",
+   "time": 3.0,
+   "value": 5.6483133200336235
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 165,
+   "subject": "S02",
+   "time": 3.25,
+   "value": 5.5650141529498836
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 166,
+   "subject": "S02",
+   "time": 3.5,
+   "value": 5.468048653838336
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 167,
+   "subject": "S02",
+   "time": 3.75,
+   "value": 5.361559902203864
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 168,
+   "subject": "S02",
+   "time": 4.0,
+   "value": 5.248681016540948
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 169,
+   "subject": "S02",
+   "time": 4.25,
+   "value": 5.131776220624053
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 170,
+   "subject": "S02",
+   "time": 4.5,
+   "value": 5.01262450577787
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 171,
+   "subject": "S02",
+   "time": 4.75,
+   "value": 4.892559549591635
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 172,
+   "subject": "S02",
+   "time": 5.0,
+   "value": 4.772576311186829
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 173,
+   "subject": "S02",
+   "time": 5.25,
+   "value": 4.653412232038818
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 174,
+   "subject": "S02",
+   "time": 5.5,
+   "value": 4.535609091766005
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 175,
+   "subject": "S02",
+   "time": 5.75,
+   "value": 4.419560122750593
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 176,
+   "subject": "S02",
+   "time": 6.0,
+   "value": 12.19666918961253
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 177,
+   "subject": "S02",
+   "time": 6.0,
+   "value": 4.3055458942249
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 178,
+   "subject": "S02",
+   "time": 6.25,
+   "value": 4.193761639793222
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 179,
+   "subject": "S02",
+   "time": 6.5,
+   "value": 4.084338065418508
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 180,
+   "subject": "S02",
+   "time": 6.75,
+   "value": 3.977357190896423
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 181,
+   "subject": "S02",
+   "time": 7.0,
+   "value": 3.872864406961483
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 182,
+   "subject": "S02",
+   "time": 7.25,
+   "value": 3.7708776498077974
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 183,
+   "subject": "S02",
+   "time": 7.5,
+   "value": 3.671394379215172
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 184,
+   "subject": "S02",
+   "time": 7.75,
+   "value": 3.5743968837486833
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 185,
+   "subject": "S02",
+   "time": 8.0,
+   "value": 3.479856311499019
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 186,
+   "subject": "S02",
+   "time": 8.25,
+   "value": 3.3877357300919324
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 187,
+   "subject": "S02",
+   "time": 8.5,
+   "value": 3.2979924474014597
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 188,
+   "subject": "S02",
+   "time": 8.75,
+   "value": 3.2105797691950304
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 189,
+   "subject": "S02",
+   "time": 9.0,
+   "value": 3.125448328112533
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 190,
+   "subject": "S02",
+   "time": 9.25,
+   "value": 3.0425470862575477
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 191,
+   "subject": "S02",
+   "time": 9.5,
+   "value": 2.9618240893447205
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 192,
+   "subject": "S02",
+   "time": 9.75,
+   "value": 2.8832270318787687
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 193,
+   "subject": "S02",
+   "time": 10.0,
+   "value": 11.984408454972622
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 194,
+   "subject": "S02",
+   "time": 10.0,
+   "value": 2.806703678548895
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 195,
+   "subject": "S02",
+   "time": 10.25,
+   "value": 2.7322021763577418
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 196,
+   "subject": "S02",
+   "time": 10.5,
+   "value": 2.6596712836713166
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 197,
+   "subject": "S02",
+   "time": 10.75,
+   "value": 2.589060536258368
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 198,
+   "subject": "S02",
+   "time": 11.0,
+   "value": 2.5203203655416813
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 199,
+   "subject": "S02",
+   "time": 11.25,
+   "value": 2.4534021806113837
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 200,
+   "subject": "S02",
+   "time": 11.5,
+   "value": 2.388258422892929
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 201,
+   "subject": "S02",
+   "time": 11.75,
+   "value": 2.324842600173453
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 202,
+   "subject": "S02",
+   "time": 12.0,
+   "value": 2.263109305073073
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 203,
+   "subject": "S02",
+   "time": 12.25,
+   "value": 2.2030142219053666
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 204,
+   "subject": "S02",
+   "time": 12.5,
+   "value": 2.144514124867996
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 205,
+   "subject": "S02",
+   "time": 12.75,
+   "value": 2.0875668697887626
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 206,
+   "subject": "S02",
+   "time": 13.0,
+   "value": 2.0321313811890165
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 207,
+   "subject": "S02",
+   "time": 13.25,
+   "value": 1.9781676359156075
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 208,
+   "subject": "S02",
+   "time": 13.5,
+   "value": 1.925636644353012
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 209,
+   "subject": "S02",
+   "time": 13.75,
+   "value": 1.8745004299604253
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 210,
+   "subject": "S02",
+   "time": 14.0,
+   "value": 1.8247220076811248
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 211,
+   "subject": "S02",
+   "time": 14.25,
+   "value": 1.77626536166175
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 212,
+   "subject": "S02",
+   "time": 14.5,
+   "value": 1.7290954226063224
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 213,
+   "subject": "S02",
+   "time": 14.75,
+   "value": 1.6831780449862914
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 214,
+   "subject": "S02",
+   "time": 15.0,
+   "value": 1.6384799843031232
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 215,
+   "subject": "S02",
+   "time": 15.25,
+   "value": 1.5949688745244621
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 216,
+   "subject": "S02",
+   "time": 15.5,
+   "value": 1.5526132057965032
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 217,
+   "subject": "S02",
+   "time": 15.75,
+   "value": 1.5113823025031194
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 218,
+   "subject": "S02",
+   "time": 16.0,
+   "value": 15.512360397270218
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 219,
+   "subject": "S02",
+   "time": 16.0,
+   "value": 1.4712463017132404
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 220,
+   "subject": "S02",
+   "time": 16.25,
+   "value": 1.4321761320560231
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 221,
+   "subject": "S02",
+   "time": 16.5,
+   "value": 1.3941434930501948
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 222,
+   "subject": "S02",
+   "time": 16.75,
+   "value": 1.3571208349090997
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 223,
+   "subject": "S02",
+   "time": 17.0,
+   "value": 1.321081338818087
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 224,
+   "subject": "S02",
+   "time": 17.25,
+   "value": 1.2859988976403554
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 225,
+   "subject": "S02",
+   "time": 17.5,
+   "value": 1.2518480971535044
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 226,
+   "subject": "S02",
+   "time": 17.75,
+   "value": 1.2186041977528044
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 227,
+   "subject": "S02",
+   "time": 18.0,
+   "value": 1.1862431166003784
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 228,
+   "subject": "S02",
+   "time": 18.25,
+   "value": 1.1547414102717335
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 229,
+   "subject": "S02",
+   "time": 18.5,
+   "value": 1.124076257726289
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 230,
+   "subject": "S02",
+   "time": 18.75,
+   "value": 1.0942254438389247
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 231,
+   "subject": "S02",
+   "time": 19.0,
+   "value": 1.0651673433614528
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 232,
+   "subject": "S02",
+   "time": 19.25,
+   "value": 1.0368809052873247
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 233,
+   "subject": "S02",
+   "time": 19.5,
+   "value": 1.009345637598912
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 234,
+   "subject": "S02",
+   "time": 19.75,
+   "value": 0.9825415925014374
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 235,
+   "subject": "S02",
+   "time": 20.0,
+   "value": 0.9564493518056844
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 236,
+   "subject": "S02",
+   "time": 20.25,
+   "value": 0.9310500130232081
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 237,
+   "subject": "S02",
+   "time": 20.5,
+   "value": 0.9063251755572965
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 238,
+   "subject": "S02",
+   "time": 20.75,
+   "value": 0.8822569273374744
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 239,
+   "subject": "S02",
+   "time": 21.0,
+   "value": 0.8588278321407357
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 240,
+   "subject": "S02",
+   "time": 21.25,
+   "value": 0.8360209167949537
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 241,
+   "subject": "S02",
+   "time": 21.5,
+   "value": 0.8138196587475255
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 242,
+   "subject": "S02",
+   "time": 21.75,
+   "value": 0.7922079744241148
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 243,
+   "subject": "S02",
+   "time": 22.0,
+   "value": 0.7711702075157978
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 244,
+   "subject": "S02",
+   "time": 22.25,
+   "value": 0.7506911167658695
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 245,
+   "subject": "S02",
+   "time": 22.5,
+   "value": 0.730755866454654
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 246,
+   "subject": "S02",
+   "time": 22.75,
+   "value": 0.711350013779741
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 247,
+   "subject": "S02",
+   "time": 23.0,
+   "value": 0.6924595004908304
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 248,
+   "subject": "S02",
+   "time": 23.25,
+   "value": 0.6740706408602841
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 249,
+   "subject": "S02",
+   "time": 23.5,
+   "value": 0.6561701132440788
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 250,
+   "subject": "S02",
+   "time": 23.75,
+   "value": 0.6387449495335656
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 251,
+   "subject": "S02",
+   "time": 24.0,
+   "value": 19.296196874826848
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 252,
+   "subject": "S02",
+   "time": 24.0,
+   "value": 0.62178252595467
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 253,
+   "subject": "S02",
+   "time": 24.25,
+   "value": 0.6052705543778358
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 254,
+   "subject": "S02",
+   "time": 24.5,
+   "value": 0.5891970722075337
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 255,
+   "subject": "S02",
+   "time": 24.75,
+   "value": 0.573550436543855
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 256,
+   "subject": "S02",
+   "time": 25.0,
+   "value": 0.5583193108580828
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 257,
+   "subject": "S02",
+   "time": 25.25,
+   "value": 0.5434926610354667
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 258,
+   "subject": "S02",
+   "time": 25.5,
+   "value": 0.5290597467508895
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 259,
+   "subject": "S02",
+   "time": 25.75,
+   "value": 0.5150101097593248
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 260,
+   "subject": "S02",
+   "time": 26.0,
+   "value": 0.501333574447244
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 261,
+   "subject": "S02",
+   "time": 26.25,
+   "value": 0.48802022992376204
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 262,
+   "subject": "S02",
+   "time": 26.5,
+   "value": 0.47506043352376787
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 263,
+   "subject": "S02",
+   "time": 26.75,
+   "value": 0.4624447952765021
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 264,
+   "subject": "S02",
+   "time": 27.0,
+   "value": 0.4501641756672359
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 265,
+   "subject": "S02",
+   "time": 27.25,
+   "value": 0.43820967911831665
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 266,
+   "subject": "S02",
+   "time": 27.5,
+   "value": 0.4265726435837956
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 267,
+   "subject": "S02",
+   "time": 27.75,
+   "value": 0.41524464065227434
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 268,
+   "subject": "S02",
+   "time": 28.0,
+   "value": 0.40421746171325096
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 269,
+   "subject": "S02",
+   "time": 28.25,
+   "value": 0.393483119748832
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 270,
+   "subject": "S02",
+   "time": 28.5,
+   "value": 0.38303383734390584
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 271,
+   "subject": "S02",
+   "time": 28.75,
+   "value": 0.3728620442146107
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 272,
+   "subject": "S02",
+   "time": 29.0,
+   "value": 0.3629603724494251
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 273,
+   "subject": "S02",
+   "time": 29.25,
+   "value": 0.3533216471817614
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 274,
+   "subject": "S02",
+   "time": 29.5,
+   "value": 0.3439388874587406
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 275,
+   "subject": "S02",
+   "time": 29.75,
+   "value": 0.33480529424043803
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 276,
+   "subject": "S02",
+   "time": 30.0,
+   "value": 0.32591425189603723
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 277,
+   "subject": "S02",
+   "time": 30.25,
+   "value": 0.3172593187724688
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 278,
+   "subject": "S02",
+   "time": 30.5,
+   "value": 0.30883422448691344
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 279,
+   "subject": "S02",
+   "time": 30.75,
+   "value": 0.30063286639293096
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 280,
+   "subject": "S02",
+   "time": 31.0,
+   "value": 0.2926493016936473
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 281,
+   "subject": "S02",
+   "time": 31.25,
+   "value": 0.2848777482156904
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 282,
+   "subject": "S02",
+   "time": 31.5,
+   "value": 0.27731257444534985
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 283,
+   "subject": "S02",
+   "time": 31.75,
+   "value": 0.2699483006956374
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 284,
+   "subject": "S02",
+   "time": 32.0,
+   "value": 0.262779591573459
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 285,
+   "subject": "S02",
+   "time": 32.25,
+   "value": 0.25580125333604437
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 286,
+   "subject": "S02",
+   "time": 32.5,
+   "value": 0.24900823135768643
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 287,
+   "subject": "S02",
+   "time": 32.75,
+   "value": 0.24239560329674173
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 288,
+   "subject": "S02",
+   "time": 33.0,
+   "value": 0.23595857990988414
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 289,
+   "subject": "S02",
+   "time": 33.25,
+   "value": 0.2296924967655335
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 290,
+   "subject": "S02",
+   "time": 33.5,
+   "value": 0.2235928150631912
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 291,
+   "subject": "S02",
+   "time": 33.75,
+   "value": 0.217655115704653
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 292,
+   "subject": "S02",
+   "time": 34.0,
+   "value": 0.21187509674935756
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 293,
+   "subject": "S02",
+   "time": 34.25,
+   "value": 0.20624857159588128
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 294,
+   "subject": "S02",
+   "time": 34.5,
+   "value": 0.20077146313010347
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 295,
+   "subject": "S02",
+   "time": 34.75,
+   "value": 0.1954398045368888
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 296,
+   "subject": "S02",
+   "time": 35.0,
+   "value": 0.19024973236811651
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 297,
+   "subject": "S02",
+   "time": 35.25,
+   "value": 0.18519748716094128
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 298,
+   "subject": "S02",
+   "time": 35.5,
+   "value": 0.1802794087430215
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 299,
+   "subject": "S02",
+   "time": 35.75,
+   "value": 0.17549193350680248
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 300,
+   "subject": "S02",
+   "time": 36.0,
+   "value": 24.939416983774304
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 301,
+   "subject": "S02",
+   "time": 36.0,
+   "value": 0.17083159017209143
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 302,
+   "subject": "S03",
+   "time": 0.25,
+   "value": 2.2119760552255148
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 303,
+   "subject": "S03",
+   "time": 0.5,
+   "value": 3.8212811845728534
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 304,
+   "subject": "S03",
+   "time": 0.75,
+   "value": 4.974008559040661
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 305,
+   "subject": "S03",
+   "time": 1.0,
+   "value": 22.94109199797812
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 306,
+   "subject": "S03",
+   "time": 1.0,
+   "value": 5.781381271597508
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 307,
+   "subject": "S03",
+   "time": 1.25,
+   "value": 6.328056620543569
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 308,
+   "subject": "S03",
+   "time": 1.5,
+   "value": 6.678453811485238
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 309,
+   "subject": "S03",
+   "time": 1.75,
+   "value": 6.881574815777436
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 310,
+   "subject": "S03",
+   "time": 2.0,
+   "value": 6.974677530787165
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 311,
+   "subject": "S03",
+   "time": 2.25,
+   "value": 6.9860743871519695
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 312,
+   "subject": "S03",
+   "time": 2.5,
+   "value": 6.937264576910946
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 313,
+   "subject": "S03",
+   "time": 2.75,
+   "value": 6.844558590556156
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 314,
+   "subject": "S03",
+   "time": 3.0,
+   "value": 15.747805725772626
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 315,
+   "subject": "S03",
+   "time": 3.0,
+   "value": 6.720315900086272
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 316,
+   "subject": "S03",
+   "time": 3.25,
+   "value": 6.573887919020668
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 317,
+   "subject": "S03",
+   "time": 3.5,
+   "value": 6.412336380043163
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 318,
+   "subject": "S03",
+   "time": 3.75,
+   "value": 6.240980622022399
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 319,
+   "subject": "S03",
+   "time": 4.0,
+   "value": 6.063814501330534
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 320,
+   "subject": "S03",
+   "time": 4.25,
+   "value": 5.8838239840078455
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 321,
+   "subject": "S03",
+   "time": 4.5,
+   "value": 5.703229053672094
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 322,
+   "subject": "S03",
+   "time": 4.75,
+   "value": 5.523667965499303
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 323,
+   "subject": "S03",
+   "time": 5.0,
+   "value": 5.346337566430499
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 324,
+   "subject": "S03",
+   "time": 5.25,
+   "value": 5.172100149206053
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 325,
+   "subject": "S03",
+   "time": 5.5,
+   "value": 5.001564804973165
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 326,
+   "subject": "S03",
+   "time": 5.75,
+   "value": 4.835149351132065
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 327,
+   "subject": "S03",
+   "time": 6.0,
+   "value": 11.011516893333555
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 328,
+   "subject": "S03",
+   "time": 6.0,
+   "value": 4.673127458434646
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 329,
+   "subject": "S03",
+   "time": 6.25,
+   "value": 4.515664504456591
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 330,
+   "subject": "S03",
+   "time": 6.5,
+   "value": 4.3628448383128156
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 331,
+   "subject": "S03",
+   "time": 6.75,
+   "value": 4.214692503615608
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 332,
+   "subject": "S03",
+   "time": 7.0,
+   "value": 4.071186978631685
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 333,
+   "subject": "S03",
+   "time": 7.25,
+   "value": 3.9322751216094654
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 334,
+   "subject": "S03",
+   "time": 7.5,
+   "value": 3.7978802264052036
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 335,
+   "subject": "S03",
+   "time": 7.75,
+   "value": 3.667908877833096
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 336,
+   "subject": "S03",
+   "time": 8.0,
+   "value": 3.5422561321995647
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 337,
+   "subject": "S03",
+   "time": 8.25,
+   "value": 3.4208094231002226
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 338,
+   "subject": "S03",
+   "time": 8.5,
+   "value": 3.303451497482679
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 339,
+   "subject": "S03",
+   "time": 8.75,
+   "value": 3.190062614115056
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 340,
+   "subject": "S03",
+   "time": 9.0,
+   "value": 3.080522181480878
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 341,
+   "subject": "S03",
+   "time": 9.25,
+   "value": 2.974709969772069
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 342,
+   "subject": "S03",
+   "time": 9.5,
+   "value": 2.8725069995880865
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 343,
+   "subject": "S03",
+   "time": 9.75,
+   "value": 2.773796185584767
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 344,
+   "subject": "S03",
+   "time": 10.0,
+   "value": 10.484951396322117
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 345,
+   "subject": "S03",
+   "time": 10.0,
+   "value": 2.6784627944957036
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 346,
+   "subject": "S03",
+   "time": 10.25,
+   "value": 2.586394762893182
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 347,
+   "subject": "S03",
+   "time": 10.5,
+   "value": 2.4974829090552984
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 348,
+   "subject": "S03",
+   "time": 10.75,
+   "value": 2.411621065290983
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 349,
+   "subject": "S03",
+   "time": 11.0,
+   "value": 2.3287061506226965
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 350,
+   "subject": "S03",
+   "time": 11.25,
+   "value": 2.248638198964033
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 351,
+   "subject": "S03",
+   "time": 11.5,
+   "value": 2.1713203543656108
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 352,
+   "subject": "S03",
+   "time": 11.75,
+   "value": 2.096658842065643
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 353,
+   "subject": "S03",
+   "time": 12.0,
+   "value": 2.0245629219352734
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 354,
+   "subject": "S03",
+   "time": 12.25,
+   "value": 1.9549448294063116
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 355,
+   "subject": "S03",
+   "time": 12.5,
+   "value": 1.8877197076509584
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 356,
+   "subject": "S03",
+   "time": 12.75,
+   "value": 1.822805533856319
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 357,
+   "subject": "S03",
+   "time": 13.0,
+   "value": 1.760123041807234
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 358,
+   "subject": "S03",
+   "time": 13.25,
+   "value": 1.699595642337784
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 359,
+   "subject": "S03",
+   "time": 13.5,
+   "value": 1.6411493429031103
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 360,
+   "subject": "S03",
+   "time": 13.75,
+   "value": 1.584712667141577
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 361,
+   "subject": "S03",
+   "time": 14.0,
+   "value": 1.5302165750949008
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 362,
+   "subject": "S03",
+   "time": 14.25,
+   "value": 1.4775943845680484
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 363,
+   "subject": "S03",
+   "time": 14.5,
+   "value": 1.4267816939585052
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 364,
+   "subject": "S03",
+   "time": 14.75,
+   "value": 1.3777163068207874
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 365,
+   "subject": "S03",
+   "time": 15.0,
+   "value": 1.3303381583180038
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 366,
+   "subject": "S03",
+   "time": 15.25,
+   "value": 1.284589243621918
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 367,
+   "subject": "S03",
+   "time": 15.5,
+   "value": 1.24041354841562
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 368,
+   "subject": "S03",
+   "time": 15.75,
+   "value": 1.1977569814617866
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 369,
+   "subject": "S03",
+   "time": 16.0,
+   "value": 14.651633424953225
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 370,
+   "subject": "S03",
+   "time": 16.0,
+   "value": 1.1565673092063355
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 371,
+   "subject": "S03",
+   "time": 16.25,
+   "value": 1.1167940924756716
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 372,
+   "subject": "S03",
+   "time": 16.5,
+   "value": 1.0783886252092167
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 373,
+   "subject": "S03",
+   "time": 16.75,
+   "value": 1.0413038752742432
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 374,
+   "subject": "S03",
+   "time": 17.0,
+   "value": 1.0054944271142805
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 375,
+   "subject": "S03",
+   "time": 17.25,
+   "value": 0.9709164262645157
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 376,
+   "subject": "S03",
+   "time": 17.5,
+   "value": 0.9375275258872477
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 377,
+   "subject": "S03",
+   "time": 17.75,
+   "value": 0.9052868350874014
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 378,
+   "subject": "S03",
+   "time": 18.0,
+   "value": 0.874154868945992
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 379,
+   "subject": "S03",
+   "time": 18.25,
+   "value": 0.844093500211934
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 380,
+   "subject": "S03",
+   "time": 18.5,
+   "value": 0.8150659125369679
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 381,
+   "subject": "S03",
+   "time": 18.75,
+   "value": 0.7870365554532155
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 382,
+   "subject": "S03",
+   "time": 19.0,
+   "value": 0.7599711010002126
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 383,
+   "subject": "S03",
+   "time": 19.25,
+   "value": 0.7338364016841431
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 384,
+   "subject": "S03",
+   "time": 19.5,
+   "value": 0.7086004499002908
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 385,
+   "subject": "S03",
+   "time": 19.75,
+   "value": 0.6842323390530065
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 386,
+   "subject": "S03",
+   "time": 20.0,
+   "value": 0.6607022248047563
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 387,
+   "subject": "S03",
+   "time": 20.25,
+   "value": 0.6379812892456324
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 388,
+   "subject": "S03",
+   "time": 20.5,
+   "value": 0.6160417056498845
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 389,
+   "subject": "S03",
+   "time": 20.75,
+   "value": 0.5948566036607027
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 390,
+   "subject": "S03",
+   "time": 21.0,
+   "value": 0.574400037393721
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 391,
+   "subject": "S03",
+   "time": 21.25,
+   "value": 0.5546469533426908
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 392,
+   "subject": "S03",
+   "time": 21.5,
+   "value": 0.5355731596774342
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 393,
+   "subject": "S03",
+   "time": 21.75,
+   "value": 0.5171552966700248
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 394,
+   "subject": "S03",
+   "time": 22.0,
+   "value": 0.49937080698888286
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 395,
+   "subject": "S03",
+   "time": 22.25,
+   "value": 0.4821979109666664
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 396,
+   "subject": "S03",
+   "time": 22.5,
+   "value": 0.46561557403640064
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 397,
+   "subject": "S03",
+   "time": 22.75,
+   "value": 0.44960348931860633
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 398,
+   "subject": "S03",
+   "time": 23.0,
+   "value": 0.43414204425543834
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 399,
+   "subject": "S03",
+   "time": 23.25,
+   "value": 0.4192123042582373
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 400,
+   "subject": "S03",
+   "time": 23.5,
+   "value": 0.40479598387069865
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 401,
+   "subject": "S03",
+   "time": 23.75,
+   "value": 0.3908754268322167
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 402,
+   "subject": "S03",
+   "time": 24.0,
+   "value": 18.138115524556046
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 403,
+   "subject": "S03",
+   "time": 24.0,
+   "value": 0.3774335856954328
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 404,
+   "subject": "S03",
+   "time": 24.25,
+   "value": 0.36445399623185404
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 405,
+   "subject": "S03",
+   "time": 24.5,
+   "value": 0.35192076355541724
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 406,
+   "subject": "S03",
+   "time": 24.75,
+   "value": 0.3398185364972647
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 407,
+   "subject": "S03",
+   "time": 25.0,
+   "value": 0.32813249399776573
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 408,
+   "subject": "S03",
+   "time": 25.25,
+   "value": 0.31684832346410685
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 409,
+   "subject": "S03",
+   "time": 25.5,
+   "value": 0.30595220471371526
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 410,
+   "subject": "S03",
+   "time": 25.75,
+   "value": 0.29543079400343053
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 411,
+   "subject": "S03",
+   "time": 26.0,
+   "value": 0.2852712041788957
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 412,
+   "subject": "S03",
+   "time": 26.25,
+   "value": 0.27546099370560245
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 413,
+   "subject": "S03",
+   "time": 26.5,
+   "value": 0.2659881467625549
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 414,
+   "subject": "S03",
+   "time": 26.75,
+   "value": 0.2568410624322775
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 415,
+   "subject": "S03",
+   "time": 27.0,
+   "value": 0.24800853783475552
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 416,
+   "subject": "S03",
+   "time": 27.25,
+   "value": 0.23947975523605664
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 417,
+   "subject": "S03",
+   "time": 27.5,
+   "value": 0.2312442700445753
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 418,
+   "subject": "S03",
+   "time": 27.75,
+   "value": 0.22329199495292756
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 419,
+   "subject": "S03",
+   "time": 28.0,
+   "value": 0.2156131916078489
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 420,
+   "subject": "S03",
+   "time": 28.25,
+   "value": 0.20819845486596544
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 421,
+   "subject": "S03",
+   "time": 28.5,
+   "value": 0.20103870414414446
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 422,
+   "subject": "S03",
+   "time": 28.75,
+   "value": 0.19412517062559678
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 423,
+   "subject": "S03",
+   "time": 29.0,
+   "value": 0.18744938678825915
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 424,
+   "subject": "S03",
+   "time": 29.25,
+   "value": 0.18100317735750407
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 425,
+   "subject": "S03",
+   "time": 29.5,
+   "value": 0.17477864669054652
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 426,
+   "subject": "S03",
+   "time": 29.75,
+   "value": 0.16876817214348322
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 427,
+   "subject": "S03",
+   "time": 30.0,
+   "value": 0.1629643919914896
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 428,
+   "subject": "S03",
+   "time": 30.25,
+   "value": 0.1573601984749527
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 429,
+   "subject": "S03",
+   "time": 30.5,
+   "value": 0.15194872800377707
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 430,
+   "subject": "S03",
+   "time": 30.75,
+   "value": 0.14672335276672274
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 431,
+   "subject": "S03",
+   "time": 31.0,
+   "value": 0.14167767364495593
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 432,
+   "subject": "S03",
+   "time": 31.25,
+   "value": 0.13680551043420835
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 433,
+   "subject": "S03",
+   "time": 31.5,
+   "value": 0.1321008965915114
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 434,
+   "subject": "S03",
+   "time": 31.75,
+   "value": 0.1275580698469218
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 435,
+   "subject": "S03",
+   "time": 32.0,
+   "value": 0.12317146672884174
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 436,
+   "subject": "S03",
+   "time": 32.25,
+   "value": 0.11893571489225065
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 437,
+   "subject": "S03",
+   "time": 32.5,
+   "value": 0.11484562644064845
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 438,
+   "subject": "S03",
+   "time": 32.75,
+   "value": 0.11089619256602684
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 439,
+   "subject": "S03",
+   "time": 33.0,
+   "value": 0.1070825757884508
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 440,
+   "subject": "S03",
+   "time": 33.25,
+   "value": 0.10340010591567926
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 441,
+   "subject": "S03",
+   "time": 33.5,
+   "value": 0.09984427264545787
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 442,
+   "subject": "S03",
+   "time": 33.75,
+   "value": 0.09641072118011086
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 443,
+   "subject": "S03",
+   "time": 34.0,
+   "value": 0.09309524643375483
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 444,
+   "subject": "S03",
+   "time": 34.25,
+   "value": 0.08989378760303483
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 445,
+   "subject": "S03",
+   "time": 34.5,
+   "value": 0.08680242415540197
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 446,
+   "subject": "S03",
+   "time": 34.75,
+   "value": 0.08381736965062347
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 447,
+   "subject": "S03",
+   "time": 35.0,
+   "value": 0.08093496851656803
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 448,
+   "subject": "S03",
+   "time": 35.25,
+   "value": 0.07815169039366139
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 449,
+   "subject": "S03",
+   "time": 35.5,
+   "value": 0.0754641265894746
+  },
+  {
+   "kind": "series_event",
+   "order": null,
+   "series": "CP",
+   "source_row": 450,
+   "subject": "S03",
+   "time": 35.75,
+   "value": 0.07286898567989675
+  },
+  {
+   "kind": "observation",
+   "order": 1,
+   "source_row": 451,
+   "subject": "S03",
+   "time": 36.0,
+   "value": 26.426866057134248
+  },
+  {
+   "kind": "series_event",
+   "order": 0,
+   "series": "CP",
+   "source_row": 452,
+   "subject": "S03",
+   "time": 36.0,
+   "value": 0.0703630890418073
+  }
+ ],
+ "schema_version": "mantra.events/v1alpha5",
+ "series": [
+  {
+   "id": "CP",
+   "missingness": {
+    "policy": "forbidden"
+   },
+   "value": {
+    "type": "numeric",
+    "unit": "mg/L"
+   }
+  }
+ ],
+ "units": {
+  "amount": "mg",
+  "concentration": "mg/L",
+  "time": "h"
+ }
+}

@@ -65,6 +65,24 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     policy.generic_ode_solver.tolerances.validate()?;
+    // A covariate the plan reads that the population declares as an event series is read as that
+    // series only once the plan is bound to the declarations (issue #60). The CLI and the
+    // uncertainty paths bind before they fit; a library caller that did not had the covariate
+    // misread as time-invariant, and its fit failed far from the cause (found under issue #34).
+    // Binding here makes the two the same; a plan already bound is not bound again.
+    let bound;
+    let initial = if initial.covariate_ids().iter().any(|id| {
+        population.declarations.series(&id.0).is_some()
+            && !initial.series_backed_covariates.contains_key(id)
+    }) {
+        bound = mantra_engine::covariates::bind_series_backed_covariates(
+            initial.clone(),
+            &population.declarations,
+        )?;
+        &bound
+    } else {
+        initial
+    };
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
     // path (the only one with real Subject-level-binding support) can reach it; every other
     // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails
