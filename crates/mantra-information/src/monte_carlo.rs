@@ -1380,6 +1380,7 @@ mod tests {
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
+            interface: None,
         };
         let plan = model.compile().expect("a group-bearing model compiles");
 
@@ -1596,6 +1597,7 @@ mod tests {
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
+            interface: None,
         };
         let plan = model
             .compile()
@@ -1952,6 +1954,7 @@ mod tests {
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
+            interface: None,
         };
         let plan = model
             .compile()

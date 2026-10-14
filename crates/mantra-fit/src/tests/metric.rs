@@ -176,6 +176,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     }
     .compile()
     .unwrap();

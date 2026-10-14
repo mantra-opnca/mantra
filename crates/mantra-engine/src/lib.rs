@@ -10446,6 +10446,7 @@ mod tests {
                     sigma_add: SemanticId("sigma_add".into()),
                 },
             }],
+            interface: None,
         }
         .compile()
         .unwrap();
@@ -15325,6 +15326,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         let plan = model.compile().unwrap();
         plan.with_series_backed_covariates(&BTreeMap::from([(
@@ -15480,6 +15482,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         let plan = model.compile().unwrap();
         plan.with_series_backed_covariates(&BTreeMap::from([(

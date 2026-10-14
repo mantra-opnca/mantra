@@ -345,6 +345,7 @@ fn individual_model(
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     }
 }
 

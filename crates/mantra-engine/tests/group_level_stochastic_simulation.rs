@@ -164,6 +164,7 @@ fn group_only_model() -> ExecutableModelPlan {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     };
     model
         .compile()

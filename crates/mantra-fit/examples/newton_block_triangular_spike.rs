@@ -240,6 +240,7 @@ fn linear_twin_fixture() -> Fixture {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     let mut fixture = one_subject(model, 100.0, &[0.5, 1.0, 2.0, 4.0, 8.0], vec![0.1]);
     fixture.description = "n=1, linear elimination, joint dimension 2 (control)";
@@ -360,6 +361,7 @@ fn mm_stiff_fixture() -> Fixture {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     let times = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0];
     let mut fixture = one_subject(model, 100.0, &times, vec![0.1]);
@@ -472,6 +474,7 @@ fn wide_carrier_fixture() -> Fixture {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     let mut fixture = one_subject(model, 100.0, &[0.5, 1.0, 2.0, 4.0, 8.0], vec![0.1]);
     fixture.description =
@@ -686,6 +689,7 @@ fn mammillary_carrier_fixture() -> Fixture {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     let mut fixture = one_subject(model, 100.0, &[0.5, 1.0, 2.0, 4.0, 8.0], vec![0.1]);
     fixture.description =

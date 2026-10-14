@@ -1309,6 +1309,7 @@ mod tests {
                     sigma_add: sid("SIGMA_ADD"),
                 },
             }],
+            interface: None,
         };
         model
             .compile()

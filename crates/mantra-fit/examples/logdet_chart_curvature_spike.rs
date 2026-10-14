@@ -194,6 +194,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     let plan = model.compile().expect("wide_carrier fixture compiles");
     let mut row = 0usize;

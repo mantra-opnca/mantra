@@ -3640,6 +3640,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         let plan = model.compile().unwrap();
 
@@ -4722,6 +4723,7 @@ mod tests {
                     sigma_prop: SemanticId("SIGMA_PROP".into()),
                 },
             }],
+            interface: None,
         };
         let package = ModelPackage {
             schema_version: MODEL_PACKAGE_SCHEMA.into(),

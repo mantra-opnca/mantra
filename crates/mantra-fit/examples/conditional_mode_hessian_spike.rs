@@ -163,6 +163,7 @@ fn mm_stiff_model() -> ScientificModel {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     }
 }
 

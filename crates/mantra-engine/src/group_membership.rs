@@ -442,6 +442,7 @@ mod tests {
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
+            interface: None,
         };
         // SIGMA is read by the endpoint but not declared as a parameter above deliberately would
         // fail compile(); declare it too.

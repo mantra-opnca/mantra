@@ -1607,6 +1607,7 @@ mod tests {
                     sigma_add: SemanticId("sigma_add".into()),
                 },
             }],
+            interface: None,
         };
         let package = mantra_model::ModelPackage {
             schema_version: mantra_model::MODEL_PACKAGE_SCHEMA.into(),
@@ -1782,6 +1783,7 @@ mod tests {
                     sigma_add: SemanticId("sigma_add".into()),
                 },
             }],
+            interface: None,
         };
         let package = mantra_model::ModelPackage {
             schema_version: mantra_model::MODEL_PACKAGE_SCHEMA.into(),

@@ -243,6 +243,7 @@ fn build_model(group_blocks: Vec<RandomEffectBlock>) -> ExecutableModelPlan {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     };
     model
         .compile()

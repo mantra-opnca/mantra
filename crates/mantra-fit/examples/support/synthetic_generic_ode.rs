@@ -387,6 +387,7 @@ pub fn synthetic_chain_model_with_residual(
                 }
             },
         }],
+        interface: None,
     };
     model.compile().expect("synthetic chain model compiles")
 }

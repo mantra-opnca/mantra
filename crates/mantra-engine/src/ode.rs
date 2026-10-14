@@ -3004,31 +3004,77 @@ fn solve_ode_run_value_only(
     Ok(results)
 }
 
-/// Observed-compartment index of every endpoint, in declared order. A `generic_ode` endpoint must
-/// read a named compartment (issue #46); `central_concentration` is a property of the analytical
-/// kernels and is rejected here before any solve.
-fn endpoint_compartments(model: &ExecutableModelPlan) -> Result<Vec<usize>> {
-    model
-        .endpoints
-        .iter()
-        .map(|endpoint| {
-            endpoint.compartment_index.ok_or_else(|| {
-                MantraError::Unsupported(
-                    "central_concentration prediction requires a one_compartment_linear component"
-                        .into(),
-                )
-            })
-        })
+fn central_concentration_unsupported() -> MantraError {
+    MantraError::Unsupported(
+        "central_concentration prediction requires a one_compartment_linear component".into(),
+    )
+}
+
+/// Checks before any solve that every endpoint has a `generic_ode` readout: a named compartment
+/// (issue #46) or a declared output (issue #34). `central_concentration` is a property of the
+/// analytical kernels and is rejected here.
+fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()> {
+    for endpoint in &model.endpoints {
+        if endpoint.compartment_index.is_none() && endpoint.output.is_none() {
+            return Err(central_concentration_unsupported());
+        }
+    }
+    Ok(())
+}
+
+/// Observed-compartment index of every endpoint, for a path whose output is linear in the state
+/// (the checkpointed adjoint's output rows): an endpoint that observes a declared output, a
+/// nonlinear function of the state (issue #34), is refused by name with `context`.
+fn linear_endpoint_compartments(model: &ExecutableModelPlan, context: &str) -> Result<Vec<usize>> {
+    (0..model.endpoints.len())
+        .map(|endpoint| linear_endpoint_compartment(model, endpoint, context))
         .collect()
 }
 
-/// The observed compartment of endpoint `endpoint` (an index into `model.endpoints`).
-fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<usize> {
-    model.endpoints[endpoint].compartment_index.ok_or_else(|| {
-        MantraError::Unsupported(
-            "central_concentration prediction requires a one_compartment_linear component".into(),
-        )
-    })
+/// The observed compartment of endpoint `endpoint`, for a path that reads the state linearly.
+fn linear_endpoint_compartment(
+    model: &ExecutableModelPlan,
+    endpoint: usize,
+    context: &str,
+) -> Result<usize> {
+    let compiled = &model.endpoints[endpoint];
+    if compiled.output.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{context} reads an endpoint's compartment directly; endpoint {} observes a declared \
+             output, which it does not evaluate (issue #34)",
+            compiled.id.0
+        )));
+    }
+    compiled
+        .compartment_index
+        .ok_or_else(central_concentration_unsupported)
+}
+
+/// What endpoint `endpoint` (an index into `model.endpoints`) observes at the current state, at
+/// the derivative order `T` carries: the compartment's own jet for a `compartment` endpoint, and
+/// the declared output evaluated on the state's jets for an `output` endpoint (issue #34), so its
+/// derivatives are the chain rule through the state's sensitivities.
+fn endpoint_prediction<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    endpoint: usize,
+    compartments: &[T],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<T> {
+    let compiled = &model.endpoints[endpoint];
+    if let Some(index) = compiled.compartment_index {
+        return Ok(compartments[index].clone());
+    }
+    let Some(output) = compiled.output else {
+        return Err(central_concentration_unsupported());
+    };
+    let state: BTreeMap<SemanticId, T> = generic_ode_kernel(model)?
+        .compartments
+        .iter()
+        .cloned()
+        .zip(compartments.iter().cloned())
+        .collect();
+    model.evaluate_output_with_state(output, fixed, random, &state)
 }
 
 /// The `GenericOde` analogue of `crate::simulate_subject_forward`: iterates `subject.events`,
@@ -3617,7 +3663,7 @@ fn solve_value_only_segment_or_window_integral(
         method,
         tolerances,
         smooth,
-        endpoint_compartment(model, window.endpoint)?,
+        linear_endpoint_compartment(model, window.endpoint, "a generic_ode output integral")?,
         window.absolute_tolerance,
         window.relative_tolerance,
     )?;
@@ -3696,7 +3742,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         .next()
         .map_or(0, |value| value.derivatives.len());
     let n = ode.compartments.len();
-    endpoint_compartments(model)?;
+    check_endpoint_readouts(model)?;
 
     let plan = Rc::new(model.clone());
     let coordinate_of = coordinate_index(model);
@@ -3783,6 +3829,8 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                         record,
                         &state,
                         model,
+                        &fixed,
+                        random,
                     )?;
                 }
                 continue;
@@ -3838,6 +3886,8 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 record,
                 &state,
                 model,
+                &fixed,
+                random,
             )?;
             i += 1;
         }
@@ -3891,6 +3941,8 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     record,
                     &state,
                     model,
+                    &fixed,
+                    random,
                 )?;
             }
             continue;
@@ -3951,6 +4003,8 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             record,
             &state,
             model,
+            &fixed,
+            random,
         )?;
         i += 1;
     }
@@ -4221,6 +4275,8 @@ per occasion group, not per (occasion, period) pair"
                     record,
                     &state,
                     model,
+                    &fixed,
+                    &random,
                 )?;
             }
             continue;
@@ -4264,6 +4320,8 @@ per occasion group, not per (occasion, period) pair"
                 record,
                 &state,
                 model,
+                &fixed,
+                &random,
             )?;
         }
         i += 1;
@@ -4398,6 +4456,7 @@ transit_absorption_linear's own rule)"
 /// Routes a value-only observation-like record: an `EventKind::AnalysisProbe` (issue #64) pushes
 /// an internal `TrajectoryPoint` reading the endpoint's compartment exactly as an observation of
 /// that endpoint would, never a `Prediction`; every other record takes the ordinary path.
+#[allow(clippy::too_many_arguments)]
 fn push_value_prediction_or_probe(
     predictions: &mut Vec<(Prediction, ForwardValue)>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
@@ -4405,18 +4464,20 @@ fn push_value_prediction_or_probe(
     record: &mantra_data::EventRecord,
     state: &OdeState,
     model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
 ) -> Result<()> {
     if let EventKind::AnalysisProbe { side } = &record.event {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
         if let Some(sink) = probes {
+            let observed =
+                endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
             sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                 time: record.time,
                 amounts: None,
                 endpoint,
-                value: state.compartments[endpoint_compartment(model, endpoint)?].value,
-                gradient: state.compartments[endpoint_compartment(model, endpoint)?]
-                    .derivatives
-                    .clone(),
+                value: observed.value,
+                gradient: observed.derivatives,
                 side: *side,
                 state: (!matches!(
                     generic_ode_kernel(model)?.dosing,
@@ -4427,7 +4488,7 @@ fn push_value_prediction_or_probe(
         }
         return Ok(());
     }
-    push_forward_value_prediction(predictions, subject, record, state, model)
+    push_forward_value_prediction(predictions, subject, record, state, model, fixed, random)
 }
 
 /// Shared prediction-push logic for every observation-like `EventKind`, the `ForwardValue` sibling
@@ -4441,6 +4502,8 @@ fn push_forward_value_prediction(
     record: &mantra_data::EventRecord,
     state: &OdeState,
     model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
 ) -> Result<()> {
     let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => (
@@ -4485,7 +4548,7 @@ fn push_forward_value_prediction(
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual = state.compartments[endpoint_compartment(model, endpoint)?].clone();
+    let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
     predictions.push((
         Prediction {
             subject: subject.subject.clone(),
@@ -5238,7 +5301,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         .next()
         .map_or(0, |value| value.derivatives.len());
     let n = ode.compartments.len();
-    endpoint_compartments(model)?;
+    check_endpoint_readouts(model)?;
 
     let plan = Rc::new(model.clone());
     // Declared baseline (issue #105); a reset event reseeds from the same values.
@@ -5275,7 +5338,15 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
+                push_forward_value_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    &state,
+                    model,
+                    fixed,
+                    random,
+                )?;
             }
             continue;
         }
@@ -5506,6 +5577,8 @@ compartment (no compartment names): absorption-history state cannot be partially
                         record,
                         &state,
                         model,
+                        fixed,
+                        random,
                     )?;
                 }
                 _ => {}
@@ -5936,7 +6009,8 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
     // One output row per endpoint (issue #46): row `e` reads endpoint `e`'s compartment, so each
     // record's prediction and its `dL/dy` seed sit in its own endpoint's row.
-    let endpoint_compartments = endpoint_compartments(model)?;
+    let endpoint_compartments =
+        linear_endpoint_compartments(model, "the checkpointed generic_ode adjoint")?;
     let endpoint_count = endpoint_compartments.len();
     let transit_index = transit_target_index(ode);
     // Issue #93: unlike bolus/infusion, a transit-routed dose never jumps `y0` — it enters
@@ -8109,7 +8183,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
         .next()
         .map_or(0, |value| value.gradient.len());
     let n = ode.compartments.len();
-    endpoint_compartments(model)?;
+    check_endpoint_readouts(model)?;
 
     let plan = Rc::new(model.clone());
     let initial = model.initial_state_forward(fixed, random, dimension)?;
@@ -8191,6 +8265,8 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                     record,
                     &state,
                     model,
+                    &fixed,
+                    random,
                 )?;
             }
             continue;
@@ -8320,6 +8396,8 @@ compartment (no compartment names): absorption-history state cannot be partially
                     record,
                     &state,
                     model,
+                    &fixed,
+                    random,
                 )?;
             }
         }
@@ -9070,6 +9148,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     record,
                     &state,
                     model,
+                    &fixed,
+                    &random,
                 )? {
                     continue;
                 }
@@ -9179,6 +9259,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     record,
                     &state,
                     model,
+                    &fixed,
+                    &random,
                 )? {
                     prediction_live_groups.push(
                         live.as_ref()
@@ -9286,6 +9368,7 @@ pub(crate) fn zero_trailing_derivatives(dual: &mut SecondOrderDual, keep: usize)
 /// pushes a `TrajectoryPoint` carrying the endpoint compartment's joint gradient and returns
 /// `false` (no prediction was pushed); every other record takes the ordinary path and returns
 /// `true`.
+#[allow(clippy::too_many_arguments)]
 fn push_second_order_prediction_or_probe(
     predictions: &mut Vec<(Prediction, SecondOrderDual)>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
@@ -9293,11 +9376,13 @@ fn push_second_order_prediction_or_probe(
     record: &mantra_data::EventRecord,
     state: &OdeStateSecondOrder,
     model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
 ) -> Result<bool> {
     if let EventKind::AnalysisProbe { side } = &record.event {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
         if let Some(sink) = probes {
-            let dual = &state.compartments[endpoint_compartment(model, endpoint)?];
+            let dual = &endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
             sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                 time: record.time,
                 amounts: None,
@@ -9314,7 +9399,7 @@ fn push_second_order_prediction_or_probe(
         }
         return Ok(false);
     }
-    push_second_order_prediction(predictions, subject, record, state, model)?;
+    push_second_order_prediction(predictions, subject, record, state, model, fixed, random)?;
     Ok(true)
 }
 
@@ -9327,6 +9412,8 @@ fn push_second_order_prediction(
     record: &mantra_data::EventRecord,
     state: &OdeStateSecondOrder,
     model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
 ) -> Result<()> {
     let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => (
@@ -9355,7 +9442,7 @@ fn push_second_order_prediction(
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual = state.compartments[endpoint_compartment(model, endpoint)?].clone();
+    let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
     predictions.push((
         Prediction {
             subject: subject.subject.clone(),
@@ -10609,7 +10696,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let table = model.kernel.route_table();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let n = ode.compartments.len();
-    endpoint_compartments(model)?;
+    check_endpoint_readouts(model)?;
 
     let plan = Rc::new(model.clone());
     // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
@@ -10703,6 +10790,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     record,
                     model,
                     &state.compartments,
+                    &fixed,
+                    random,
                 )?;
             }
             continue;
@@ -10831,6 +10920,8 @@ compartment (no compartment names): absorption-history state cannot be partially
                     record,
                     model,
                     &state.compartments,
+                    &fixed,
+                    random,
                 )?;
             }
         }
@@ -10869,6 +10960,8 @@ fn push_observation_prediction(
     record: &mantra_data::EventRecord,
     model: &ExecutableModelPlan,
     compartments: &[HigherOrderDual],
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
 ) -> Result<()> {
     let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => (
@@ -10897,7 +10990,7 @@ fn push_observation_prediction(
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual = &compartments[endpoint_compartment(model, endpoint)?];
+    let dual = &endpoint_prediction(model, endpoint, compartments, fixed, random)?;
     predictions.push((
         Prediction {
             subject: subject.subject.clone(),
@@ -11064,6 +11157,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -11214,6 +11308,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -11345,6 +11440,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -11919,6 +12015,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         let plan = model.compile().unwrap();
         plan.with_series_backed_covariates(&BTreeMap::from([(
@@ -12218,6 +12315,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -12434,6 +12532,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -13199,6 +13298,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -13314,6 +13414,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -13417,6 +13518,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -13943,6 +14045,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -14169,6 +14272,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }

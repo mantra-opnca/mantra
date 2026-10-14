@@ -144,6 +144,7 @@ fn two_tier_model() -> ExecutableModelPlan {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     };
     model
         .compile()
@@ -365,6 +366,7 @@ fn single_tier_model() -> ExecutableModelPlan {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     };
     model
         .compile()

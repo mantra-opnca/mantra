@@ -5146,6 +5146,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         let package = ModelPackage {
             schema_version: MODEL_PACKAGE_SCHEMA.into(),
@@ -5919,6 +5920,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }

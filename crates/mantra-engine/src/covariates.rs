@@ -1268,6 +1268,7 @@ mod tests {
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }

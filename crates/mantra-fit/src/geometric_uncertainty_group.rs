@@ -962,6 +962,7 @@ mod tests {
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
+            interface: None,
         };
         model.compile().expect("a group-bearing model compiles")
     }

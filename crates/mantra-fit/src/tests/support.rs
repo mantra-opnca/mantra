@@ -373,6 +373,7 @@ pub(super) fn generic_ode_iv_model(
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     model.compile().unwrap()
 }
@@ -500,6 +501,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     };
     model.compile().unwrap()
 }

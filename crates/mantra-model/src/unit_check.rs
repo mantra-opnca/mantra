@@ -56,6 +56,10 @@ struct Checker<'a> {
     notes: BTreeSet<String>,
     /// Declared `generic_ode` state units by compartment id (issue #71).
     states: BTreeMap<&'a SemanticId, UnitSignature>,
+    /// The units of covariates the model's interface names as input ports (issue #34).
+    covariates: BTreeMap<&'a SemanticId, UnitSignature>,
+    /// The declared units of the model's output ports (issue #34).
+    outputs: BTreeMap<&'a SemanticId, UnitSignature>,
     /// The endpoint unit bound to the `prediction`/`observation`/`lloq`/`uloq` leaves while a
     /// likelihood expression is checked; `Free` outside a likelihood.
     endpoint_unit: Ty,
@@ -173,6 +177,9 @@ impl Checker<'_> {
             E::State { id } => self.states.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
             // The previous observed value of the same endpoint is in the endpoint's unit.
             E::Prediction | E::Observation | E::Lloq | E::Uloq | E::Lag => self.endpoint_unit,
+            E::Covariate { id } if self.covariates.contains_key(id) => {
+                Ty::Known(self.covariates[id])
+            }
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(
@@ -465,12 +472,30 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
             }
         }
     }
+    let mut covariates = BTreeMap::new();
+    let mut outputs = BTreeMap::new();
+    if let Some(interface) = &model.interface {
+        for input in &interface.inputs {
+            covariates.insert(
+                &input.covariate,
+                parse(&input.unit, &format!("input port {}", input.id.0))?,
+            );
+        }
+        for output in &interface.outputs {
+            outputs.insert(
+                &output.id,
+                parse(&output.unit, &format!("output port {}", output.id.0))?,
+            );
+        }
+    }
     let mut checker = Checker {
         fixed,
         individual,
         subject: String::new(),
         notes: BTreeSet::new(),
         states,
+        covariates,
+        outputs,
         endpoint_unit: Ty::Free,
         in_likelihood: false,
         implied_times: Vec::new(),
@@ -508,6 +533,28 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     }
     for component in &model.components {
         check_component(&mut checker, component)?;
+    }
+    if let Some(interface) = &model.interface {
+        for output in &interface.outputs {
+            checker.subject = format!("output port {}", output.id.0);
+            let declared = checker.outputs[&output.id];
+            match checker.infer(&output.expression)? {
+                Ty::Known(inferred) if !same_unit(&inferred, &declared) => {
+                    return Err(checker.err(format!(
+                        "declared {} but the expression has {}",
+                        Checker::describe(&Ty::Known(declared)),
+                        Checker::describe(&Ty::Known(inferred))
+                    )));
+                }
+                Ty::Free => {
+                    checker.notes.insert(format!(
+                        "{}: declared unit not verified (expression depends on undeclared units)",
+                        checker.subject
+                    ));
+                }
+                _ => {}
+            }
+        }
     }
     for (route, sources) in model.dose_value_blocks() {
         let label = match route {
@@ -726,6 +773,18 @@ fn check_endpoint(c: &mut Checker<'_>, endpoint: &Endpoint) -> Result<()> {
             "{}: declares no unit, so its likelihood is not unit-checked",
             c.subject
         ));
+    }
+    if let (PredictionSource::Output { id }, Some(u)) = (&endpoint.prediction, unit) {
+        if let Some(port) = c.outputs.get(id) {
+            if !same_unit(port, &u) {
+                return Err(c.err(format!(
+                    "observes output `{}` with {} but declares the unit {}",
+                    id.0,
+                    Checker::describe(&Ty::Known(*port)),
+                    Checker::describe(&Ty::Known(u))
+                )));
+            }
+        }
     }
     if let (PredictionSource::Compartment { id }, Some(u)) = (&endpoint.prediction, unit) {
         if let Some(state) = c.states.get(id) {

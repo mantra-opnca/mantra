@@ -310,6 +310,9 @@ events' amount unit `{}`",
                         }
                     }
                 }
+                // An output's unit is its own declaration, checked against the endpoint's unit
+                // by the model's unit check (issue #34); it is not an events unit.
+                PredictionSource::Output { .. } => {}
                 PredictionSource::Compartment { .. } => {
                     if !same(&sig, &self.amount) {
                         return Err(self.model_err(format!(

@@ -2699,6 +2699,27 @@
         }
       ]
     },
+    "InputPort": {
+      "additionalProperties": false,
+      "description": "An input port: a covariate the model reads, named as a place a composition may connect a\nsignal (issue #34). Standalone, the model reads the covariate from the subject's data exactly\nas it would without the port, so a PD model fitted to observed concentrations means the same\nthing on its own; composed, a link replaces every read of the covariate with the linked\noutput. The unit is the port's contract: a link must deliver it, and the model's own unit check\ntakes the covariate in it.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "covariate",
+        "unit"
+      ],
+      "type": "object"
+    },
     "IovLumpedDeclaration": {
       "additionalProperties": false,
       "description": "A lighter-weight alternative to an occasion-level (kappa/Pi) block for small, known occasion\ncounts (issue #183): declares that a fixed set of `max_groups` etas already present in a\nsubject-level `RandomEffectBlock` each represent one occasion group's contribution to\n`parameter`, with occasion boundaries determined by the same event-triggered `rule` the\noccasion-level path uses (`crates/mantra-engine/src/occasions.rs`), reused here purely for\nboundary detection. Execution masks every eta except the active segment's to zero and\nre-evaluates `parameter`'s expression per occasion segment — see\n`mantra_engine::iov_lumped`. This does not, by itself, make the tagged etas share a variance;\npair with `RandomEffectBlock.same` for that (issue #186), which `compile()` cross-checks when\nboth are present.",
@@ -3385,6 +3406,25 @@
           "type": "object"
         }
       ]
+    },
+    "ModelInterface": {
+      "additionalProperties": false,
+      "description": "A model package's interface (issue #34): what a composition (`mantra.model-composition`) may\nconnect, and nothing else. A composition reaches a child only through these ports, never into\nits states or parameters directly, so a child keeps its meaning whatever it is composed with.",
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/InputPort"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/OutputPort"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "NBinding": {
       "description": "How a `sample_size_scaled` (MBMA, issue #188) likelihood's sample size `n` is obtained: by\nnaming a declared summary statistic that each aggregate record reports (issue #206).\n\nThe `constant` binding this started as is withdrawn. A literal `n` inside the model package is\ndataset-bound data living in the model artifact, which breaks the model/data-binding\nseparation the project's invariants require — the same rule that forbids reading a per-subject\ncovariate out of whatever column happens to sit at an event time. The model may name a\nstatistic; the events supply its value. A tagged enum rather than a bare `SemanticId` so\nanother binding source stays an additive wire change.",
@@ -4194,6 +4234,27 @@
       },
       "type": "object"
     },
+    "OutputPort": {
+      "additionalProperties": false,
+      "description": "An output port: a named quantity of the model, an expression over its own states, individual\nand fixed parameters, random effects and covariates (issue #34). An endpoint may observe it\n(`PredictionSource::Output`), and a composition may link it to another model's input. Its\nderivatives at every order are the chain rule through the state's own sensitivities.",
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression"
+        },
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "expression"
+      ],
+      "type": "object"
+    },
     "ParallelAbsorptionPathway": {
       "oneOf": [
         {
@@ -4600,6 +4661,27 @@
             "compartment"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared output port (`ScientificModel::interface`) evaluated at the observation time\n(issue #34): for a quantity that is a function of the state rather than a state, such as a\nconcentration `amount / volume` or a direct effect `Emax C / (EC50 + C)`. `generic_ode`\nonly.",
+          "properties": {
+            "output": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "output"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4972,6 +5054,17 @@
             "$ref": "#/$defs/IndividualParameter"
           },
           "type": "array"
+        },
+        "interface": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelInterface"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The ports another model connects to (issue #34): inputs that a composition may feed and\noutputs it may read. Omitted by every package that declares none, whose canonical form and\nsemantic hash are unchanged."
         },
         "iov_lumped": {
           "description": "Lumped-eta IOV declarations (issue #183): empty for every model that doesn't use it,\nincluding every pre-existing fixture, so `random_effects`-only code paths and the\nsemantic hash are unaffected — same zero-cost-when-unused precedent as\n`RandomEffectBlock.same`.",

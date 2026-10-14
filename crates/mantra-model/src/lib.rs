@@ -2119,6 +2119,13 @@ pub enum PredictionSource {
     Compartment {
         id: SemanticId,
     },
+    /// A declared output port (`ScientificModel::interface`) evaluated at the observation time
+    /// (issue #34): for a quantity that is a function of the state rather than a state, such as a
+    /// concentration `amount / volume` or a direct effect `Emax C / (EC50 + C)`. `generic_ode`
+    /// only.
+    Output {
+        id: SemanticId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2503,6 +2510,49 @@ pub struct ScientificModel {
     /// evaluator or derivative code sees it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bounded_variability: Vec<BoundedVariabilityDeclaration>,
+    /// The ports another model connects to (issue #34): inputs that a composition may feed and
+    /// outputs it may read. Omitted by every package that declares none, whose canonical form and
+    /// semantic hash are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface: Option<ModelInterface>,
+}
+
+/// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
+/// connect, and nothing else. A composition reaches a child only through these ports, never into
+/// its states or parameters directly, so a child keeps its meaning whatever it is composed with.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelInterface {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<InputPort>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outputs: Vec<OutputPort>,
+}
+
+/// An input port: a covariate the model reads, named as a place a composition may connect a
+/// signal (issue #34). Standalone, the model reads the covariate from the subject's data exactly
+/// as it would without the port, so a PD model fitted to observed concentrations means the same
+/// thing on its own; composed, a link replaces every read of the covariate with the linked
+/// output. The unit is the port's contract: a link must deliver it, and the model's own unit check
+/// takes the covariate in it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InputPort {
+    pub id: SemanticId,
+    pub covariate: SemanticId,
+    pub unit: Unit,
+}
+
+/// An output port: a named quantity of the model, an expression over its own states, individual
+/// and fixed parameters, random effects and covariates (issue #34). An endpoint may observe it
+/// (`PredictionSource::Output`), and a composition may link it to another model's input. Its
+/// derivatives at every order are the chain rule through the state's own sensitivities.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OutputPort {
+    pub id: SemanticId,
+    pub unit: Unit,
+    pub expression: Expression,
 }
 
 /// Declares that the random effects `effects` (subject-level etas and/or occasion-level kappas)
@@ -4435,13 +4485,24 @@ pub struct CompiledRandomEffectTransform {
     pub transform: RandomEffectTransform,
 }
 
+/// A declared output port resolved against the compiled component (issue #34): its expression,
+/// whose references were checked against the component's states and the model's parameters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOutput {
+    pub id: SemanticId,
+    pub expression: Expression,
+}
+
 /// One endpoint resolved against the compiled component (issue #46).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledEndpoint {
     pub id: SemanticId,
     /// Observed compartment index for a `compartment` prediction; `None` for the analytical
-    /// kernels' `central_concentration` readout.
+    /// kernels' `central_concentration` readout and for an `output` prediction.
     pub compartment_index: Option<usize>,
+    /// The observed output port, an index into `ExecutableModelPlan::outputs`, for an `output`
+    /// prediction (issue #34); `None` otherwise.
+    pub output: Option<usize>,
     pub residual: ResidualError,
     /// This endpoint's slice of `ExecutableModelPlan::residual_parameter_ids()`; endpoints own
     /// disjoint residual parameters, laid out in declared endpoint order.
@@ -4580,6 +4641,9 @@ pub struct PlanBody {
     /// these; the likelihood factorizes as a sum over records of that record's own endpoint
     /// error model, so endpoints are conditionally independent given the random effects.
     pub endpoints: Vec<CompiledEndpoint>,
+    /// The model's declared output ports (issue #34), in declared order; empty for a model with no
+    /// `interface`.
+    pub outputs: Vec<CompiledOutput>,
     pub fixed_parameter_ids: Vec<SemanticId>,
     /// Issue #146 round 2: an optional diagonal affine chart-scale vector over
     /// `[fixed_log; residual_log]` (length `fixed_parameter_ids.len() +
@@ -6599,6 +6663,32 @@ fitter never touches"
             state,
             &mut BTreeMap::new(),
             &mut BTreeSet::new(),
+        )
+    }
+
+    /// Evaluates output port `index` (`self.outputs`, issue #34) with the current compartment
+    /// amounts in scope: `state` maps each addressable compartment name to its amount, carrying
+    /// the same derivative type as `fixed` and `random`, so the output's derivatives are the chain
+    /// rule through the state's own sensitivities at every order.
+    pub fn evaluate_output_with_state<T: DualNumber>(
+        &self,
+        index: usize,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+    ) -> Result<T> {
+        let output = self.outputs.get(index).ok_or_else(|| {
+            MantraError::Validation(format!("the plan has no output port {index}"))
+        })?;
+        evaluate_expression_forward(
+            &output.expression,
+            &self.individual_parameter_definitions,
+            fixed,
+            random,
+            state,
+            &mut BTreeMap::new(),
+            &mut BTreeSet::new(),
+            None,
         )
     }
 
@@ -15068,15 +15158,36 @@ likelihood",
         &self,
         endpoint: &Endpoint,
         kernel: &CompiledComponent,
+        outputs: &[CompiledOutput],
         definitions: &BTreeMap<SemanticId, &Expression>,
         fixed: &BTreeMap<SemanticId, f64>,
-    ) -> Result<(Option<usize>, ResidualError)> {
+    ) -> Result<(Option<usize>, Option<usize>, ResidualError)> {
         if endpoint.component != *kernel.id() {
             return Err(MantraError::Validation(
                 "endpoint references an unresolved component".into(),
             ));
         }
+        let mut output = None;
         let compartment_index = match (&endpoint.prediction, kernel) {
+            (PredictionSource::Output { id }, CompiledComponent::GenericOde(_)) => {
+                output = Some(outputs.iter().position(|o| o.id == *id).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "endpoint {} observes output {}, which the model's interface does not \
+                         declare",
+                        endpoint.id.0, id.0
+                    ))
+                })?);
+                None
+            }
+            (PredictionSource::Output { id }, _) => {
+                return Err(MantraError::Unsupported(format!(
+                    "endpoint {} observes output {}: an output prediction is executed for a \
+                     generic_ode component only (issue #34); this model compiles a {} kernel",
+                    endpoint.id.0,
+                    id.0,
+                    kernel_kind_name(kernel)
+                )));
+            }
             (
                 PredictionSource::CentralConcentration,
                 CompiledComponent::OneCompartmentLinear(_)
@@ -15364,7 +15475,7 @@ the endpoint's structural prediction would never enter the likelihood"
             _ => {}
         }
         let residual = resolve_likelihood(&endpoint.likelihood, fixed)?;
-        Ok((compartment_index, residual))
+        Ok((compartment_index, output, residual))
     }
 
     /// Compiles an already-desugared model (issue #110): every declared `random_effect_
@@ -15443,7 +15554,8 @@ the endpoint's structural prediction would never enter the likelihood"
             .find(|candidate| !candidate.level.is_subject() && candidate.structure.is_some())
         {
             return Err(MantraError::Unsupported(format!(
-                "random-effect block {} declares a covariance structure, which is supported on                  the subject-level block only (issue #34)",
+                "random-effect block {} declares a covariance structure, which is supported on \
+                 the subject-level block only (issue #34)",
                 structured.id.0
             )));
         }
@@ -15532,6 +15644,7 @@ the endpoint's structural prediction would never enter the likelihood"
             &state_scope,
             &event_scoped_parameters,
         )?;
+        let outputs = compile_interface(self, &definitions, &fixed, &random_set, &state_scope)?;
         let unit_report = unit_check::check_model_units(self)?;
         let iov_lumped =
             resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
@@ -16392,8 +16505,8 @@ longer chain cannot provide (issue #100)"
         let mut residual_offset = 0;
         for endpoint in &self.endpoints {
             require_unique(&mut identifiers, &endpoint.id, "endpoint")?;
-            let (compartment_index, residual) =
-                self.compile_endpoint(endpoint, &kernel, &definitions, &fixed)?;
+            let (compartment_index, output, residual) =
+                self.compile_endpoint(endpoint, &kernel, &outputs, &definitions, &fixed)?;
             let residual_ids = likelihood_residual_parameter_ids(&endpoint.likelihood);
             for id in &residual_ids {
                 if let Some(owner) = residual_owner.insert(id.clone(), endpoint.id.clone()) {
@@ -16407,6 +16520,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
             compiled_endpoints.push(CompiledEndpoint {
                 id: endpoint.id.clone(),
                 compartment_index,
+                output,
                 residual,
                 residual_range: residual_offset..residual_offset + residual_ids.len(),
                 reads_observed_lag: likelihood_reads_observed_lag(&endpoint.likelihood),
@@ -16644,6 +16758,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             population_mixture: self.population_mixture.clone(),
             initial_state,
             endpoints: compiled_endpoints,
+            outputs,
             fixed_parameter_ids,
             chart_scale: None,
             individual_parameter_definitions,
@@ -23315,6 +23430,128 @@ to group eta {}, which is a `same` source — either tie every group eta via `sa
 /// Validates and compiles a `RandomEffectBlock`'s `same` declarations into index-space
 /// `CompiledCovarianceReplica` entries (issues #98/#186). Called after `validate_covariance` has
 /// already confirmed `block.covariance` is a well-formed, symmetric, positive-definite matrix.
+/// The expression nodes an output port may not use (issue #34): each needs a desugaring pass that
+/// runs over the model's own expressions, never over its interface, or reads the model's covariance
+/// as data. An output that needs one reads an individual parameter that uses it.
+const OUTPUT_UNSUPPORTED_NODES: [&str; 9] = [
+    "omega",
+    "sigma",
+    "condition",
+    "categorical_select",
+    "categorical_condition",
+    "mixture_select",
+    "mixture_condition",
+    "mixture_class_equals",
+    "transformed_random_effect",
+];
+
+fn first_unsupported_output_node(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::Object(map) => {
+            if let Some(serde_json::Value::String(op)) = map.get("op") {
+                if OUTPUT_UNSUPPORTED_NODES.contains(&op.as_str()) {
+                    return Some(op.clone());
+                }
+            }
+            map.values().find_map(first_unsupported_output_node)
+        }
+        serde_json::Value::Array(items) => items.iter().find_map(first_unsupported_output_node),
+        _ => None,
+    }
+}
+
+fn reads_covariate(value: &serde_json::Value, id: &str) -> bool {
+    match value {
+        serde_json::Value::Object(map) => {
+            (map.get("op").and_then(|op| op.as_str()) == Some("covariate")
+                && map.get("id").and_then(|v| v.as_str()) == Some(id))
+                || map.values().any(|v| reads_covariate(v, id))
+        }
+        serde_json::Value::Array(items) => items.iter().any(|v| reads_covariate(v, id)),
+        _ => false,
+    }
+}
+
+/// The model's declared interface (issue #34), checked: port ids unique among the ports; an input
+/// port names a covariate the model reads (a port nothing reads would connect a signal to
+/// nothing); an output's expression resolves against the component's states and the model's
+/// parameters, random effects and covariates, and uses no node that needs desugaring.
+fn compile_interface(
+    model: &ScientificModel,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeSet<SemanticId>,
+    states: &BTreeSet<SemanticId>,
+) -> Result<Vec<CompiledOutput>> {
+    let Some(interface) = &model.interface else {
+        return Ok(Vec::new());
+    };
+    let mut ports = BTreeSet::new();
+    for id in interface
+        .inputs
+        .iter()
+        .map(|p| &p.id)
+        .chain(interface.outputs.iter().map(|p| &p.id))
+    {
+        if !ports.insert(id.clone()) {
+            return Err(MantraError::Validation(format!(
+                "the model's interface declares port {} more than once",
+                id.0
+            )));
+        }
+    }
+    let mut covariates = BTreeSet::new();
+    for input in &interface.inputs {
+        if !covariates.insert(input.covariate.clone()) {
+            return Err(MantraError::Validation(format!(
+                "input ports name covariate {} more than once",
+                input.covariate.0
+            )));
+        }
+        let read = model.individual_parameters.iter().any(|p| {
+            serde_json::to_value(&p.expression)
+                .is_ok_and(|v| reads_covariate(&v, &input.covariate.0))
+        }) || model.components.iter().any(|c| {
+            serde_json::to_value(c).is_ok_and(|v| reads_covariate(&v, &input.covariate.0))
+        });
+        if !read {
+            return Err(MantraError::Validation(format!(
+                "input port {} names covariate {}, which no individual parameter or component \
+                 reads",
+                input.id.0, input.covariate.0
+            )));
+        }
+    }
+    let mut outputs = Vec::with_capacity(interface.outputs.len());
+    for output in &interface.outputs {
+        let json = serde_json::to_value(&output.expression)
+            .map_err(|e| MantraError::Validation(e.to_string()))?;
+        if let Some(node) = first_unsupported_output_node(&json) {
+            return Err(MantraError::Unsupported(format!(
+                "output port {} uses a `{node}` node; an output reads an individual parameter that \
+                 uses it instead (issue #34)",
+                output.id.0
+            )));
+        }
+        visit_expression_references(
+            &output.expression,
+            definitions,
+            fixed,
+            random,
+            Some(states),
+            false,
+        )
+        .map_err(|error| {
+            MantraError::Validation(format!("output port {}: {error}", output.id.0))
+        })?;
+        outputs.push(CompiledOutput {
+            id: output.id.clone(),
+            expression: output.expression.clone(),
+        });
+    }
+    Ok(outputs)
+}
+
 /// The group of each of `block`'s effects under its declared structure (issue #34), or `None`
 /// where it declares none. The groups must partition the effects, and every cross-group cell of
 /// the declared covariance and of its declared factor must be exactly zero: a structure that
@@ -24444,6 +24681,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
                 prediction: PredictionSource::CentralConcentration,
                 likelihood,
             }],
+            interface: None,
         },
         data_bindings: legacy.data_bindings,
         capability_requirements: legacy.capability_requirements,
@@ -27245,6 +27483,7 @@ got {a1}"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -27360,6 +27599,7 @@ got {a1}"
                     sigma_add: SemanticId("KA".into()),
                 },
             }],
+            interface: None,
         };
         let plan = model.compile().unwrap();
 
@@ -28264,6 +28504,7 @@ got {a1}"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         let generic_plan = generic_model.compile().unwrap();
         let generic_bound = generic_plan
@@ -28490,6 +28731,7 @@ got {a1}"
                     sigma_add: SemanticId("SIGMA_ADD".into()),
                 },
             }],
+            interface: None,
         };
         model.compile().unwrap()
     }
@@ -30836,6 +31078,7 @@ got {a1}"
                     sigma_prop: SemanticId("SIGMA_PROP".into()),
                 },
             }],
+            interface: None,
         }
     }
 
@@ -34684,6 +34927,7 @@ but the order-{} entry is {}",
                     sigma_prop: SemanticId("SIGMA_PROP".into()),
                 },
             }],
+            interface: None,
         }
     }
 

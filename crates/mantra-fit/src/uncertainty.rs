@@ -1398,6 +1398,7 @@ mod tests {
                     sigma_prop: SemanticId("SIGMA_PROP".into()),
                 },
             }],
+            interface: None,
         };
         mantra_model::ModelPackage {
             schema_version: MODEL_PACKAGE_SCHEMA.into(),

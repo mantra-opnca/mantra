@@ -182,6 +182,7 @@ fn subject_level_model() -> ExecutableModelPlan {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     };
     model
         .compile()
@@ -378,6 +379,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
+        interface: None,
     };
     model
         .compile()

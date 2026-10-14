@@ -1611,6 +1611,46 @@ second-/third-/fourth-order closure `DampedNewton`/`LaplaceContinuous` and
 population-level fitting/information need, matching the analytical kernel's
 capability (see `docs/architecture.md`'s capability-boundary note).
 
+**Interface: input and output ports (issue #34).** A model may declare an `interface`: the ports a
+composition ([`model-composition.md`](model-composition.md)) may connect, and nothing else. It is an
+additive v1alpha5 field, absent from every package that declares none, whose canonical form and
+semantic hash are unchanged.
+
+```json
+"interface": {
+  "inputs":  [{"id": "CE_IN", "covariate": "CE", "unit": {"symbol": "mg/L"}}],
+  "outputs": [{"id": "CONC", "unit": {"symbol": "mg/L"},
+               "expression": {"op": "divide", "numerator": {"op": "state", "id": "Central"},
+                              "denominator": {"op": "individual", "id": "V_i"}}}]
+}
+```
+
+- **Input port.** Names a covariate the model reads; the model must read it, or the port is
+  refused. Standalone, the model reads the covariate from the subject's data exactly as without the
+  port, so a PD model fitted to observed concentrations means the same thing on its own. Composed,
+  a link replaces every read of the covariate with the linked signal. The unit is the port's
+  contract, and the model's own unit check takes the covariate in that unit.
+- **Output port.** An expression over the component's own states (a `generic_ode`'s compartments;
+  an analytical kernel's fixed state names `central`, `depot`, `peripheral_k`), the individual and
+  fixed parameters, the random effects and covariates. It may not use a node that needs a
+  desugaring pass (`omega`, `sigma`, the condition and categorical sugar, the mixture leaves); an
+  output that needs one reads an individual parameter that uses it. Its expression is unit-checked
+  against its declared unit.
+- **Uniqueness.** Port ids are unique across inputs and outputs, and a covariate is named by at
+  most one input.
+
+An endpoint may observe an output: `"prediction": {"output": {"id": "CONC"}}`. This is executed for
+`generic_ode` only, and an analytical kernel observing an output is refused by name (declaring
+outputs on one is legal, and is what a composition reads after lowering it). The output is evaluated
+on the state's jets at the observation time, at every derivative order the state carries, so its
+derivatives are the chain rule through the state's own sensitivities. An endpoint that declares a
+unit must declare the output's. The checkpointed adjoint and the `generic_ode` output integral read
+a compartment linearly and refuse an output endpoint by name.
+`crates/mantra-engine/tests/output_readout.rs` holds a `generic_ode` observed through
+`Central / V_i` to `one_compartment_linear`'s closed-form `central_concentration` in the
+conditional negative log-likelihood and its joint gradient and Hessian, and through the
+higher-order path.
+
 The existing `mantra.model-package/v1alpha1` one-compartment representation and
 v1alpha2/v1alpha3/v1alpha4 graphs are supported read-only migration inputs. Loading them
 constructs the equivalent v1alpha5 graph, reports zero dropped records and zero

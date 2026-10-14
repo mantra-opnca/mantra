@@ -159,6 +159,7 @@ fn base_model() -> ScientificModel {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     }
 }
 

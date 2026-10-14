@@ -831,6 +831,7 @@ mod tests {
                     sigma_prop: SemanticId("SIGMA_PROP".into()),
                 },
             }],
+            interface: None,
         }
     }
 

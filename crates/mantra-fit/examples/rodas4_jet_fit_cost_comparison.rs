@@ -154,6 +154,7 @@ fn wide_carrier_model() -> ScientificModel {
                 sigma_add: SemanticId("SIGMA_ADD".into()),
             },
         }],
+        interface: None,
     }
 }
 
