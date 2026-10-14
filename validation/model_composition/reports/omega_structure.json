@@ -1,0 +1,1224 @@
+{
+  "chart": {
+    "structured": {
+      "omega_cells": 10,
+      "omega_coordinates": 6
+    },
+    "unstructured": {
+      "omega_cells": 10,
+      "omega_coordinates": 10
+    }
+  },
+  "control": {
+    "converged": true,
+    "max_omega_correlation_gap": 0.27917469482527363,
+    "max_parameter_relative_gap": 0.00036207414317508506,
+    "objective": 1062.819169234528,
+    "omega": [
+      {
+        "column": "ETA_KA",
+        "row": "ETA_KA",
+        "value": 0.06246323628968786
+      },
+      {
+        "column": "ETA_KA",
+        "row": "ETA_KE",
+        "value": 0.00934606088741163
+      },
+      {
+        "column": "ETA_KE",
+        "row": "ETA_KE",
+        "value": 0.029347892445312836
+      },
+      {
+        "column": "ETA_KA",
+        "row": "ETA_KIN",
+        "value": -0.007331591624532622
+      },
+      {
+        "column": "ETA_KE",
+        "row": "ETA_KIN",
+        "value": 0.009778631966471251
+      },
+      {
+        "column": "ETA_KIN",
+        "row": "ETA_KIN",
+        "value": 0.04219924934725352
+      },
+      {
+        "column": "ETA_KA",
+        "row": "ETA_KOUT",
+        "value": -0.0016526721610275953
+      },
+      {
+        "column": "ETA_KE",
+        "row": "ETA_KOUT",
+        "value": 0.0003159615142585129
+      },
+      {
+        "column": "ETA_KIN",
+        "row": "ETA_KOUT",
+        "value": -0.012617441429981339
+      },
+      {
+        "column": "ETA_KOUT",
+        "row": "ETA_KOUT",
+        "value": 0.05591521857951873
+      }
+    ],
+    "optimizer": "Rtr",
+    "seconds": 1.5887128750000001,
+    "separate_objective": 1065.051575673676
+  },
+  "description": "Disconnected PK and biomarker subsystems fitted as one model with a block-diagonal Omega, and separately",
+  "head": "e7128b1f8823b8c47315576c9c33a55075f01f8a",
+  "initial_objective": {
+    "biomarker": 118.31797778325021,
+    "joint": 1068.5231218836886,
+    "pk": 950.2051434958557
+  },
+  "issue": 34,
+  "mode": "full",
+  "optimizers": [
+    {
+      "joint": {
+        "converged": true,
+        "iterations": 7,
+        "objective": 1065.0515757885823,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06236896729192692
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009401406095419758
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.02935562632288508
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179387863902681
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012675764899883505
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05623509298856292
+          }
+        ],
+        "parameters": {
+          "KA": 1.133827369213607,
+          "KE": 0.14937105097062747,
+          "KIN": 2.0088946380968595,
+          "KOUT": 0.25884592781689614,
+          "SIGMA_BIO_ADD": 0.19254934079079372,
+          "SIGMA_PK_PROP": 0.10314458211476304
+        },
+        "seconds": 1.599113792
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 3.730929175474915e-7,
+      "max_parameter_relative_gap": 7.895800214047073e-8,
+      "objective_gap": 1.1490624274301808e-7,
+      "optimizer": "Rtr",
+      "separate": {
+        "converged": true,
+        "iterations": 11,
+        "objective": 1065.051575673676,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.062368970966178584
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009401421263672686
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029355620401081344
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179389419248531
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012675782987326543
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05623510420168186
+          }
+        ],
+        "parameters": {
+          "KA": 1.13382738068195,
+          "KE": 0.14937105506750561,
+          "KIN": 2.008894493565312,
+          "KOUT": 0.2588459482548551,
+          "SIGMA_BIO_ADD": 0.19254934088613088,
+          "SIGMA_PK_PROP": 0.10314458425865435
+        },
+        "seconds": 0.350248042
+      }
+    },
+    {
+      "joint": {
+        "converged": true,
+        "iterations": 26,
+        "objective": 1065.0515771999744,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.062365601158841086
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009400620368835228
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029354443084998863
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179583600108663
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.01267841920133731
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05623849954500737
+          }
+        ],
+        "parameters": {
+          "KA": 1.133835250793784,
+          "KE": 0.1493730334897961,
+          "KIN": 2.0088151358028314,
+          "KOUT": 0.2588580297055822,
+          "SIGMA_BIO_ADD": 0.1925490457255845,
+          "SIGMA_PK_PROP": 0.10314500969129321
+        },
+        "seconds": 2.016194916
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 0.00010711612024950875,
+      "max_parameter_relative_gap": 0.00004029706341878054,
+      "objective_gap": 1.3718999980483204e-6,
+      "optimizer": "Rbfgs",
+      "separate": {
+        "converged": true,
+        "iterations": 30,
+        "objective": 1065.0515758280744,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.062367257846977706
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009401324608808199
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.02935564523325465
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.041793801915580464
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012677234567356277
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.056232476140331195
+          }
+        ],
+        "parameters": {
+          "KA": 1.1338263374981112,
+          "KE": 0.14936990099958253,
+          "KIN": 2.008867859555704,
+          "KOUT": 0.2588475989074732,
+          "SIGMA_BIO_ADD": 0.19254866264957607,
+          "SIGMA_PK_PROP": 0.10314482472227113
+        },
+        "seconds": 0.518498333
+      }
+    },
+    {
+      "joint": {
+        "converged": false,
+        "iterations": 30,
+        "objective": 1065.189327298881,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06240162969160514
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009411513857395552
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029366066954441963
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.041949014347511915
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012858689692253386
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05645818466152931
+          }
+        ],
+        "parameters": {
+          "KA": 1.1366733402742926,
+          "KE": 0.15007136472890767,
+          "KIN": 2.0339613405515595,
+          "KOUT": 0.2549457636718692,
+          "SIGMA_BIO_ADD": 0.19254857601428044,
+          "SIGMA_PK_PROP": 0.10314928400959482
+        },
+        "seconds": 5.679676667
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 5.463736086237075e-7,
+      "max_parameter_relative_gap": 2.068447126087217e-8,
+      "objective_gap": 5.632045940728858e-8,
+      "optimizer": "Fisher",
+      "separate": {
+        "converged": false,
+        "iterations": 60,
+        "objective": 1065.1893272425605,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06240163381453244
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009411530001436772
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.02936606226458854
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04194903677294881
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012858716282001796
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05645820106208946
+          }
+        ],
+        "parameters": {
+          "KA": 1.1366733472496937,
+          "KE": 0.15007136658341008,
+          "KIN": 2.033961348181028,
+          "KOUT": 0.2549457660904227,
+          "SIGMA_BIO_ADD": 0.19254857626848648,
+          "SIGMA_PK_PROP": 0.10314928614318326
+        },
+        "seconds": 1.357718458
+      }
+    },
+    {
+      "joint": {
+        "converged": false,
+        "iterations": 30,
+        "objective": 1065.1893206859165,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06240171506609267
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009411571696836174
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029366032784005913
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.041949054271705075
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012858839537737869
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05645824042877316
+          }
+        ],
+        "parameters": {
+          "KA": 1.1366723092274988,
+          "KE": 0.1500711705969805,
+          "KIN": 2.033962257711294,
+          "KOUT": 0.25494583382222963,
+          "SIGMA_BIO_ADD": 0.19254858389811796,
+          "SIGMA_PK_PROP": 0.10314928219105847
+        },
+        "seconds": 5.192905
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 5.456274693559649e-7,
+      "max_parameter_relative_gap": 2.0685176484808144e-8,
+      "objective_gap": 5.756055543315597e-8,
+      "optimizer": "NaturalGradient",
+      "separate": {
+        "converged": false,
+        "iterations": 60,
+        "objective": 1065.189320628356,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.062401719195897765
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009411587840620973
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.02936602808955671
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.041949076687357055
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012858866091200506
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.0564582568230541
+          }
+        ],
+        "parameters": {
+          "KA": 1.136672316089841,
+          "KE": 0.15007117242128826,
+          "KIN": 2.0339622652802296,
+          "KOUT": 0.25494583623354816,
+          "SIGMA_BIO_ADD": 0.19254858415144865,
+          "SIGMA_PK_PROP": 0.10314928432471962
+        },
+        "seconds": 1.0939358339999998
+      }
+    },
+    {
+      "joint": {
+        "converged": true,
+        "iterations": 18,
+        "objective": 1065.0515757646224,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.062369065566005556
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009401689898473961
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029355907053997904
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179395533096582
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012675871298943627
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.056235255507659565
+          }
+        ],
+        "parameters": {
+          "KA": 1.1338280682287265,
+          "KE": 0.14937127465262656,
+          "KIN": 2.008896285382719,
+          "KOUT": 0.2588456689059235,
+          "SIGMA_BIO_ADD": 0.19254934484522598,
+          "SIGMA_PK_PROP": 0.10314458386417873
+        },
+        "seconds": 5.997488959
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 5.665090495887704e-6,
+      "max_parameter_relative_gap": 1.6442683366239293e-6,
+      "objective_gap": 1.0386406756879296e-7,
+      "optimizer": "Bfgs",
+      "separate": {
+        "converged": true,
+        "iterations": 24,
+        "objective": 1065.0515756607583,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06236900895667981
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009401544251513285
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029355740751069975
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.041794097987410524
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012676015298623772
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05623539280242485
+          }
+        ],
+        "parameters": {
+          "KA": 1.133827605392201,
+          "KE": 0.14937114066730536,
+          "KIN": 2.008898988898386,
+          "KOUT": 0.25884524329488584,
+          "SIGMA_BIO_ADD": 0.19254934175517327,
+          "SIGMA_PK_PROP": 0.10314458988505353
+        },
+        "seconds": 0.980776833
+      }
+    },
+    {
+      "joint": {
+        "converged": true,
+        "iterations": 17,
+        "objective": 1065.051575880336,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.0623683928880761
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009399980856309746
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029355389715007507
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179068650569991
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012675426686078944
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.056232137100384126
+          }
+        ],
+        "parameters": {
+          "KA": 1.1338279951875798,
+          "KE": 0.14937076319238587,
+          "KIN": 2.0089023027737407,
+          "KOUT": 0.25884508409558143,
+          "SIGMA_BIO_ADD": 0.19254878086973953,
+          "SIGMA_PK_PROP": 0.10314518194116884
+        },
+        "seconds": 3.4053076669999998
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 0.00008267449721562203,
+      "max_parameter_relative_gap": 5.784130585126659e-6,
+      "objective_gap": 2.188946837122785e-7,
+      "optimizer": "Lbfgs",
+      "separate": {
+        "converged": true,
+        "iterations": 29,
+        "objective": 1065.0515756614413,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.0623690082946791
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009401555075095666
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029355744324084297
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.041794141815361056
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012676025160719074
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05623546230283767
+          }
+        ],
+        "parameters": {
+          "KA": 1.133827635450227,
+          "KE": 0.1493711427289262,
+          "KIN": 2.0088993455165154,
+          "KOUT": 0.2588453072066807,
+          "SIGMA_BIO_ADD": 0.19254947086879123,
+          "SIGMA_PK_PROP": 0.10314458533941809
+        },
+        "seconds": 0.579171459
+      }
+    },
+    {
+      "joint": {
+        "converged": true,
+        "iterations": 13,
+        "objective": 1065.0541966615795,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.0632191155173056
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009322160232896138
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029400807710923602
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179662595098588
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012671875803699042
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05624075082774583
+          }
+        ],
+        "parameters": {
+          "KA": 1.1344140664752718,
+          "KE": 0.14935911547000993,
+          "KIN": 2.008900167942235,
+          "KOUT": 0.25884680524757736,
+          "SIGMA_BIO_ADD": 0.19255705384285934,
+          "SIGMA_PK_PROP": 0.10332908332716899
+        },
+        "seconds": 0.718899542
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 9.635723889500535e-7,
+      "max_parameter_relative_gap": 7.163322083460294e-7,
+      "objective_gap": 2.6521001927903853e-7,
+      "optimizer": "JointSimultaneous",
+      "separate": {
+        "converged": true,
+        "iterations": 13,
+        "objective": 1065.0541963963694,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06321905460117012
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.00932216549557444
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029400807320724608
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.0417966269879218
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012671881749559539
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05624074938352574
+          }
+        ],
+        "parameters": {
+          "KA": 1.1344137149779219,
+          "KE": 0.14935900847934155,
+          "KIN": 2.0089003042629736,
+          "KOUT": 0.2588467790261027,
+          "SIGMA_BIO_ADD": 0.19255705328801825,
+          "SIGMA_PK_PROP": 0.10332909392538982
+        },
+        "seconds": 0.167099875
+      }
+    },
+    {
+      "joint": {
+        "converged": true,
+        "iterations": 22,
+        "objective": 1065.0541966153273,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06321911054244689
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009322166834279206
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.029400807529526937
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KIN",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179663381891088
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KOUT",
+            "value": 0.0
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012671878320430454
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.05624075064835947
+          }
+        ],
+        "parameters": {
+          "KA": 1.1344140815995152,
+          "KE": 0.14935911487216408,
+          "KIN": 2.008900284789004,
+          "KOUT": 0.25884677670047307,
+          "SIGMA_BIO_ADD": 0.19255704809794746,
+          "SIGMA_PK_PROP": 0.10332908254652097
+        },
+        "seconds": 1.072778125
+      },
+      "max_abs_cross_covariance": 0.0,
+      "max_omega_correlation_gap": 2.000910270497568e-6,
+      "max_parameter_relative_gap": 1.8212035579813994e-7,
+      "objective_gap": 2.9764464670734014e-7,
+      "optimizer": "JointSimultaneous (non-centered)",
+      "separate": {
+        "converged": true,
+        "iterations": 30,
+        "objective": 1065.0541963176827,
+        "omega": [
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KA",
+            "value": 0.06321918851405271
+          },
+          {
+            "column": "ETA_KA",
+            "row": "ETA_KE",
+            "value": 0.009322227896821984
+          },
+          {
+            "column": "ETA_KE",
+            "row": "ETA_KE",
+            "value": 0.02940076647742775
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KIN",
+            "value": 0.04179662802701656
+          },
+          {
+            "column": "ETA_KIN",
+            "row": "ETA_KOUT",
+            "value": -0.012671872220584565
+          },
+          {
+            "column": "ETA_KOUT",
+            "row": "ETA_KOUT",
+            "value": 0.056240638115889044
+          }
+        ],
+        "parameters": {
+          "KA": 1.1344139499488541,
+          "KE": 0.1493590876708339,
+          "KIN": 2.0089001982504486,
+          "KOUT": 0.2588467759363205,
+          "SIGMA_BIO_ADD": 0.19255705091469147,
+          "SIGMA_PK_PROP": 0.10332907514472571
+        },
+        "seconds": 0.280522583
+      }
+    }
+  ],
+  "subjects": 40,
+  "uncertainty": {
+    "structured": [
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.06236896729192692,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KA]",
+        "standard_deviation": 0.016896359205661942
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.009401406095419758,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KE,ETA_KA]",
+        "standard_deviation": 0.007609146995300944
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.02935562632288508,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KE]",
+        "standard_deviation": 0.006749932402035398
+      },
+      {
+        "derivation": {
+          "kind": "fixed_zero"
+        },
+        "estimate": 0.0,
+        "has_coordinate": false,
+        "parameter": "omega_covariance[ETA_KIN,ETA_KA]",
+        "standard_deviation": 0.0
+      },
+      {
+        "derivation": {
+          "kind": "fixed_zero"
+        },
+        "estimate": 0.0,
+        "has_coordinate": false,
+        "parameter": "omega_covariance[ETA_KIN,ETA_KE]",
+        "standard_deviation": 0.0
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.04179387863902681,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KIN]",
+        "standard_deviation": 0.010228171225812694
+      },
+      {
+        "derivation": {
+          "kind": "fixed_zero"
+        },
+        "estimate": 0.0,
+        "has_coordinate": false,
+        "parameter": "omega_covariance[ETA_KOUT,ETA_KA]",
+        "standard_deviation": 0.0
+      },
+      {
+        "derivation": {
+          "kind": "fixed_zero"
+        },
+        "estimate": 0.0,
+        "has_coordinate": false,
+        "parameter": "omega_covariance[ETA_KOUT,ETA_KE]",
+        "standard_deviation": 0.0
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": -0.012675764899883505,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KOUT,ETA_KIN]",
+        "standard_deviation": 0.008385849424181083
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.05623509298856292,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KOUT]",
+        "standard_deviation": 0.014173843714317888
+      }
+    ],
+    "unstructured": [
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.06246323628968786,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KA]",
+        "standard_deviation": 0.016944865208550774
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.00934606088741163,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KE,ETA_KA]",
+        "standard_deviation": 0.007611067457552827
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.029347892445312836,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KE]",
+        "standard_deviation": 0.006747961258499758
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": -0.007331591624532622,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KIN,ETA_KA]",
+        "standard_deviation": 0.00931470970322846
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.009778631966471251,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KIN,ETA_KE]",
+        "standard_deviation": 0.006064722132329045
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.04219924934725352,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KIN]",
+        "standard_deviation": 0.01033356778071381
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": -0.0016526721610275953,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KOUT,ETA_KA]",
+        "standard_deviation": 0.010619342636318472
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.0003159615142585129,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KOUT,ETA_KE]",
+        "standard_deviation": 0.006723914877913569
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": -0.012617441429981339,
+        "has_coordinate": true,
+        "parameter": "omega_covariance[ETA_KOUT,ETA_KIN]",
+        "standard_deviation": 0.008386250351815124
+      },
+      {
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.05591521857951873,
+        "has_coordinate": true,
+        "parameter": "omega_variance[ETA_KOUT]",
+        "standard_deviation": 0.014051132879709933
+      }
+    ]
+  },
+  "working_tree_dirty": false
+}

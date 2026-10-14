@@ -135,7 +135,20 @@ def omega_blocks(report):
         ["---", "---", "---:", "---:", "---", "---:", "---:"],
         uncertainty_rows,
     )
+    largest_gap = max(abs(r["objective_gap"]) for r in report["optimizers"])
+    worst_relative = max(abs(r["objective_gap"]) / r["separate"]["objective"]
+                         for r in report["optimizers"])
+    headline = (
+        f"Over {len(report['optimizers'])} optimizer configurations the largest objective gap is "
+        f"{sig(largest_gap)} ({sig(worst_relative)} of the objective), every cross-subsystem "
+        f"covariance is exactly zero, and the largest Omega disagreement is "
+        f"{sig(max(r['max_omega_correlation_gap'] for r in report['optimizers']))} correlation "
+        f"units. The unstructured control lands {sig(control['separate_objective'] - control['objective'])} "
+        f"below the separate fits' objective with a cross-subsystem correlation of up to "
+        f"{sig(control['max_omega_correlation_gap'])}."
+    )
     return {
+        "omega-headline": headline,
         "omega-provenance": provenance,
         "omega-initial": initial_table,
         "omega-chart": chart_table,
@@ -192,7 +205,7 @@ def omega_figures(report, plt, style):
     rows = report["optimizers"]
     names = [r["optimizer"].replace(" (non-centered)", "\n(non-centered)") for r in rows]
     series = [
-        ("objective gap", [abs(r["objective_gap"]) / r["separate"]["objective"] for r in rows],
+        ("objective gap (relative)", [abs(r["objective_gap"]) / r["separate"]["objective"] for r in rows],
          abs(report["control"]["objective"] - report["control"]["separate_objective"])
          / report["control"]["separate_objective"], "o"),
         ("parameter gap (relative)", [r["max_parameter_relative_gap"] for r in rows],
@@ -200,7 +213,7 @@ def omega_figures(report, plt, style):
         ("Omega gap (correlation units)", [r["max_omega_correlation_gap"] for r in rows],
          report["control"]["max_omega_correlation_gap"], "^"),
     ]
-    fig, ax = plt.subplots(figsize=(12, 4.8))
+    fig, ax = plt.subplots(figsize=(12, 5.6))
     x = list(range(len(rows)))
     for k, (label, values, control, marker) in enumerate(series):
         color = style.SERIES[k]
@@ -212,7 +225,7 @@ def omega_figures(report, plt, style):
     ax.set_xticks(x, names, fontsize=9)
     ax.set_ylabel("disagreement with the separate fits")
     ax.grid(True, axis="y")
-    ax.legend(fontsize=8, ncol=2, loc="center right")
+    ax.legend(fontsize=8, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.16))
     ax.set_title("One fit with a block-diagonal Omega against the two separate fits")
     fig.savefig(ASSETS / "omega_structure_optimizers.png", dpi=150, bbox_inches="tight")
     plt.close(fig)

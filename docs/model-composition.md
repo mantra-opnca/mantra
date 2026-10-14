@@ -38,7 +38,26 @@ either child model.
 
 ## A frozen or simulation-only child: sequential modes *(planned, stage S7)*
 
-## Random effects of composed children: block-diagonal Omega *(planned, stage S1)*
+## Random effects of composed children: block-diagonal Omega
+
+Each child brings its own random effects and their covariance. MANTRA executes one subject-level
+block, and before issue #34 a fit estimated every covariance of that block. Merging two children's
+blocks would therefore have estimated covariances between, say, a PK clearance effect and a PD
+potency effect, which neither child declared. A fit of the composite would then mean something
+different from fitting the children one after the other.
+
+A block declares `structure: {"kind": "block_diagonal", "blocks": [...]}`
+([`model-ir.md`](model-ir.md)). Its cross-group covariances are structural zeros. They are not
+coordinates of the chart, the metric or the trust region, a fit writes them back as exactly `0.0`,
+and an uncertainty report lists them as `fixed_zero` without a standard error. `mantra compose`
+gives the flattened package one group per child's block. A composition that wants PK-PD correlation
+declares a joint block, which merges those children's groups.
+
+The evidence is section 1 of [`validation/model_composition/`](../validation/model_composition/):
+- **The optimum.** Two disconnected subsystems fitted as one model with a block-diagonal Omega
+  reach the optimum of the two separate fits under every production optimizer.
+- **The control.** The same model without the structure estimates correlations the data do not
+  have.
 
 ## Evidence
 
