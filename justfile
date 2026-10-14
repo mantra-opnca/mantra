@@ -254,6 +254,18 @@ execution-stiff-fixture:
     python3 validation/scripts/execution_stiff_fixture.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #34: a block-diagonal Omega keeps two disconnected subsystems' random effects independent.
+# Fits validation/model_composition/fixtures/disconnected_pk_biomarker under every production
+# optimizer, and the two subsystems' own packages separately, plus an unstructured control.
+# Writes validation/model_composition/reports/omega_structure.json, stamped with the revision it ran
+# at (commit the code first). About a minute of fitting in release. On demand because it fits under
+# all eight optimizer configurations; `validation` runs its smoke slice (Rtr and JointSimultaneous)
+# and re-renders the README from the committed report.
+model-composition-omega-structure-full:
+    cargo run -q --release -p mantra-fit --example model_composition_omega_structure -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_composition_evidence.py .
+    python3 validation/scripts/verify_model_composition.py .
+
 # Issue #271: what the conditional-Hessian audit of a fit measures, over fits that do and do not
 # fail. Every block's smallest prior-whitened eigenvalue for the stiff screens, issue #268's ravine,
 # issue #252's calibration data sets, the `mantra fit*` lines of `validation` and the structured
@@ -648,6 +660,11 @@ validation:
     ./target/release/examples/multi_route_recovery_evidence
     MANTRA_MULTI_ROUTE_TABLE_DIR=$PWD/validation/multi_route/reports cargo test -q --release -p mantra-identifiability --test design_ablations
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_multi_route.py .
+    # Issue #34: model composition. The block-diagonal Omega smoke slice (a few seconds), its
+    # claims, and the README rendered from the committed on-demand reports.
+    ./target/release/examples/model_composition_omega_structure --mode smoke
+    python3 validation/scripts/verify_model_composition.py .
+    python3 validation/scripts/model_composition_evidence.py . --check
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     ./target/release/examples/ift_tensor_contraction_benchmark
     ./target/release/examples/higher_order_dual_scaling

@@ -1,0 +1,321 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "disconnected-pk-biomarker",
+    "parameters": [
+      {
+        "id": "KA",
+        "value": 1.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KE",
+        "value": 0.15,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_PK_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "KIN",
+        "value": 2.0,
+        "unit": {
+          "symbol": "U/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KOUT",
+        "value": 0.25,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_BIO_ADD",
+        "value": 0.2,
+        "unit": {
+          "symbol": "U"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_KA",
+          "ETA_KE",
+          "ETA_KIN",
+          "ETA_KOUT"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.02,
+            0.0,
+            0.0
+          ],
+          [
+            0.02,
+            0.04,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.05,
+            -0.01
+          ],
+          [
+            0.0,
+            0.0,
+            -0.01,
+            0.06
+          ]
+        ],
+        "structure": {
+          "kind": "block_diagonal",
+          "blocks": [
+            [
+              "ETA_KA",
+              "ETA_KE"
+            ],
+            [
+              "ETA_KIN",
+              "ETA_KOUT"
+            ]
+          ]
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KE_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KE"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KE"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KIN_i",
+        "unit": {
+          "symbol": "U/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KIN"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KIN"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KOUT_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KOUT"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KOUT"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "ODE",
+        "compartments": [
+          "Depot",
+          "Central",
+          "Biomarker"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Depot"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KE_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Central"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "individual",
+              "id": "KIN_i"
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KOUT_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Biomarker"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "extravascular": {
+            "kind": "direct",
+            "compartment": "Depot"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "PK_AMOUNT",
+        "component": "ODE",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIGMA_PK_PROP"
+        }
+      },
+      {
+        "id": "BIOMARKER",
+        "component": "ODE",
+        "prediction": {
+          "compartment": {
+            "id": "Biomarker"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_BIO_ADD"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

@@ -1,0 +1,5410 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "S01",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 0
+    },
+    {
+      "subject": "S01",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 49.45108725252809,
+      "source_row": 1
+    },
+    {
+      "subject": "S01",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 66.4529769129636,
+      "source_row": 2
+    },
+    {
+      "subject": "S01",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 78.88184107063563,
+      "source_row": 3
+    },
+    {
+      "subject": "S01",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 1.9828988139652484,
+      "source_row": 4
+    },
+    {
+      "subject": "S01",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 69.49583169310672,
+      "source_row": 5
+    },
+    {
+      "subject": "S01",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 54.19065542382784,
+      "source_row": 6
+    },
+    {
+      "subject": "S01",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9723875027640267,
+      "source_row": 7
+    },
+    {
+      "subject": "S01",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.18206957552539,
+      "source_row": 8
+    },
+    {
+      "subject": "S01",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 27.25285470195385,
+      "source_row": 9
+    },
+    {
+      "subject": "S01",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.134054050656435,
+      "source_row": 10
+    },
+    {
+      "subject": "S01",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 6.274026311908266,
+      "source_row": 11
+    },
+    {
+      "subject": "S01",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.1211089139610664,
+      "source_row": 12
+    },
+    {
+      "subject": "S01",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.3780897930314637,
+      "source_row": 13
+    },
+    {
+      "subject": "S01",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.2525828626216424,
+      "source_row": 14
+    },
+    {
+      "subject": "S02",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 15
+    },
+    {
+      "subject": "S02",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.39058281302232,
+      "source_row": 16
+    },
+    {
+      "subject": "S02",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 64.4670455130422,
+      "source_row": 17
+    },
+    {
+      "subject": "S02",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 74.90686616110483,
+      "source_row": 18
+    },
+    {
+      "subject": "S02",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9558022001150066,
+      "source_row": 19
+    },
+    {
+      "subject": "S02",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 74.13585974676315,
+      "source_row": 20
+    },
+    {
+      "subject": "S02",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.83656751922784,
+      "source_row": 21
+    },
+    {
+      "subject": "S02",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.0109629461221346,
+      "source_row": 22
+    },
+    {
+      "subject": "S02",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.44888205232842,
+      "source_row": 23
+    },
+    {
+      "subject": "S02",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 26.312916252604328,
+      "source_row": 24
+    },
+    {
+      "subject": "S02",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.125351307845155,
+      "source_row": 25
+    },
+    {
+      "subject": "S02",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 6.85707871598481,
+      "source_row": 26
+    },
+    {
+      "subject": "S02",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.153937557668736,
+      "source_row": 27
+    },
+    {
+      "subject": "S02",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.101921391417717,
+      "source_row": 28
+    },
+    {
+      "subject": "S02",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.0860701480495205,
+      "source_row": 29
+    },
+    {
+      "subject": "S03",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 30
+    },
+    {
+      "subject": "S03",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 52.046122266288116,
+      "source_row": 31
+    },
+    {
+      "subject": "S03",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 75.02317422399629,
+      "source_row": 32
+    },
+    {
+      "subject": "S03",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 73.34092343800694,
+      "source_row": 33
+    },
+    {
+      "subject": "S03",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.014802449123462,
+      "source_row": 34
+    },
+    {
+      "subject": "S03",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 62.39672308551922,
+      "source_row": 35
+    },
+    {
+      "subject": "S03",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 38.84355570790893,
+      "source_row": 36
+    },
+    {
+      "subject": "S03",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.814160874543642,
+      "source_row": 37
+    },
+    {
+      "subject": "S03",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 32.829577782084364,
+      "source_row": 38
+    },
+    {
+      "subject": "S03",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.44120654665062,
+      "source_row": 39
+    },
+    {
+      "subject": "S03",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.617991372855238,
+      "source_row": 40
+    },
+    {
+      "subject": "S03",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.4509173900663,
+      "source_row": 41
+    },
+    {
+      "subject": "S03",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.180579311567858,
+      "source_row": 42
+    },
+    {
+      "subject": "S03",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.915342096871823,
+      "source_row": 43
+    },
+    {
+      "subject": "S03",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.970724453807128,
+      "source_row": 44
+    },
+    {
+      "subject": "S04",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 45
+    },
+    {
+      "subject": "S04",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 36.87256105289947,
+      "source_row": 46
+    },
+    {
+      "subject": "S04",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 62.554003676623964,
+      "source_row": 47
+    },
+    {
+      "subject": "S04",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 83.92480979763879,
+      "source_row": 48
+    },
+    {
+      "subject": "S04",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.6916180144821844,
+      "source_row": 49
+    },
+    {
+      "subject": "S04",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 66.65103576324225,
+      "source_row": 50
+    },
+    {
+      "subject": "S04",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 60.28415791876705,
+      "source_row": 51
+    },
+    {
+      "subject": "S04",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.857831159552921,
+      "source_row": 52
+    },
+    {
+      "subject": "S04",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 45.21732160957784,
+      "source_row": 53
+    },
+    {
+      "subject": "S04",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 23.50329769234442,
+      "source_row": 54
+    },
+    {
+      "subject": "S04",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.427623122193112,
+      "source_row": 55
+    },
+    {
+      "subject": "S04",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 5.355985693644993,
+      "source_row": 56
+    },
+    {
+      "subject": "S04",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.983745761252142,
+      "source_row": 57
+    },
+    {
+      "subject": "S04",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.425335370542974,
+      "source_row": 58
+    },
+    {
+      "subject": "S04",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.870428117442403,
+      "source_row": 59
+    },
+    {
+      "subject": "S05",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 60
+    },
+    {
+      "subject": "S05",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 45.187131435028,
+      "source_row": 61
+    },
+    {
+      "subject": "S05",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 58.82984602105704,
+      "source_row": 62
+    },
+    {
+      "subject": "S05",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 81.93237685148053,
+      "source_row": 63
+    },
+    {
+      "subject": "S05",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.0995719454013027,
+      "source_row": 64
+    },
+    {
+      "subject": "S05",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 54.09653914779098,
+      "source_row": 65
+    },
+    {
+      "subject": "S05",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 48.58895478640196,
+      "source_row": 66
+    },
+    {
+      "subject": "S05",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.329153491746232,
+      "source_row": 67
+    },
+    {
+      "subject": "S05",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.433578135702994,
+      "source_row": 68
+    },
+    {
+      "subject": "S05",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.241711945991547,
+      "source_row": 69
+    },
+    {
+      "subject": "S05",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.440017819560717,
+      "source_row": 70
+    },
+    {
+      "subject": "S05",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.310258941428452,
+      "source_row": 71
+    },
+    {
+      "subject": "S05",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.571872160671724,
+      "source_row": 72
+    },
+    {
+      "subject": "S05",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.959879023119992,
+      "source_row": 73
+    },
+    {
+      "subject": "S05",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.843630727477695,
+      "source_row": 74
+    },
+    {
+      "subject": "S06",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 75
+    },
+    {
+      "subject": "S06",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 28.540683007922013,
+      "source_row": 76
+    },
+    {
+      "subject": "S06",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 43.232549473944324,
+      "source_row": 77
+    },
+    {
+      "subject": "S06",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 67.5847530692404,
+      "source_row": 78
+    },
+    {
+      "subject": "S06",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.1993349026372764,
+      "source_row": 79
+    },
+    {
+      "subject": "S06",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 68.74881346408236,
+      "source_row": 80
+    },
+    {
+      "subject": "S06",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 54.93221837148848,
+      "source_row": 81
+    },
+    {
+      "subject": "S06",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.452035956036184,
+      "source_row": 82
+    },
+    {
+      "subject": "S06",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 48.53275679783576,
+      "source_row": 83
+    },
+    {
+      "subject": "S06",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 27.22212952388527,
+      "source_row": 84
+    },
+    {
+      "subject": "S06",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.29932577686782,
+      "source_row": 85
+    },
+    {
+      "subject": "S06",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 10.694675241615066,
+      "source_row": 86
+    },
+    {
+      "subject": "S06",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.691432229577025,
+      "source_row": 87
+    },
+    {
+      "subject": "S06",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.674676082966434,
+      "source_row": 88
+    },
+    {
+      "subject": "S06",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.697701013610395,
+      "source_row": 89
+    },
+    {
+      "subject": "S07",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 90
+    },
+    {
+      "subject": "S07",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 58.74808078087544,
+      "source_row": 91
+    },
+    {
+      "subject": "S07",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 74.64519607783635,
+      "source_row": 92
+    },
+    {
+      "subject": "S07",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 91.45949778083204,
+      "source_row": 93
+    },
+    {
+      "subject": "S07",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.486882713209476,
+      "source_row": 94
+    },
+    {
+      "subject": "S07",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 57.299807059749035,
+      "source_row": 95
+    },
+    {
+      "subject": "S07",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 41.745126220923694,
+      "source_row": 96
+    },
+    {
+      "subject": "S07",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.48239720154457,
+      "source_row": 97
+    },
+    {
+      "subject": "S07",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 31.23864196467832,
+      "source_row": 98
+    },
+    {
+      "subject": "S07",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 14.334124245442043,
+      "source_row": 99
+    },
+    {
+      "subject": "S07",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.2326919965416465,
+      "source_row": 100
+    },
+    {
+      "subject": "S07",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.256497918535042,
+      "source_row": 101
+    },
+    {
+      "subject": "S07",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.550560794233129,
+      "source_row": 102
+    },
+    {
+      "subject": "S07",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.189857316414685,
+      "source_row": 103
+    },
+    {
+      "subject": "S07",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.437630581864679,
+      "source_row": 104
+    },
+    {
+      "subject": "S08",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 105
+    },
+    {
+      "subject": "S08",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.59333506498468,
+      "source_row": 106
+    },
+    {
+      "subject": "S08",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.661310839680475,
+      "source_row": 107
+    },
+    {
+      "subject": "S08",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 68.66114238397233,
+      "source_row": 108
+    },
+    {
+      "subject": "S08",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.6393805007743945,
+      "source_row": 109
+    },
+    {
+      "subject": "S08",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 60.03602192612249,
+      "source_row": 110
+    },
+    {
+      "subject": "S08",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.51260737685346,
+      "source_row": 111
+    },
+    {
+      "subject": "S08",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.728386519559886,
+      "source_row": 112
+    },
+    {
+      "subject": "S08",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.85126406440171,
+      "source_row": 113
+    },
+    {
+      "subject": "S08",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.326275156875678,
+      "source_row": 114
+    },
+    {
+      "subject": "S08",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.852532936979727,
+      "source_row": 115
+    },
+    {
+      "subject": "S08",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.1959447212916037,
+      "source_row": 116
+    },
+    {
+      "subject": "S08",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.745514806845299,
+      "source_row": 117
+    },
+    {
+      "subject": "S08",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.865220704718121,
+      "source_row": 118
+    },
+    {
+      "subject": "S08",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.1480149929076,
+      "source_row": 119
+    },
+    {
+      "subject": "S09",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 120
+    },
+    {
+      "subject": "S09",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 38.65695887992046,
+      "source_row": 121
+    },
+    {
+      "subject": "S09",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 68.03215914070883,
+      "source_row": 122
+    },
+    {
+      "subject": "S09",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 72.25645259160349,
+      "source_row": 123
+    },
+    {
+      "subject": "S09",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.479875221492383,
+      "source_row": 124
+    },
+    {
+      "subject": "S09",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 60.90092103807058,
+      "source_row": 125
+    },
+    {
+      "subject": "S09",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.99491093446907,
+      "source_row": 126
+    },
+    {
+      "subject": "S09",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.459709640847287,
+      "source_row": 127
+    },
+    {
+      "subject": "S09",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 22.78035359077578,
+      "source_row": 128
+    },
+    {
+      "subject": "S09",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.343066154252817,
+      "source_row": 129
+    },
+    {
+      "subject": "S09",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.662575961119249,
+      "source_row": 130
+    },
+    {
+      "subject": "S09",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.1384374256562295,
+      "source_row": 131
+    },
+    {
+      "subject": "S09",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.063344568927878,
+      "source_row": 132
+    },
+    {
+      "subject": "S09",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.912369766961645,
+      "source_row": 133
+    },
+    {
+      "subject": "S09",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.691600504100299,
+      "source_row": 134
+    },
+    {
+      "subject": "S10",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 135
+    },
+    {
+      "subject": "S10",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 47.26599685878059,
+      "source_row": 136
+    },
+    {
+      "subject": "S10",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 79.07328991527177,
+      "source_row": 137
+    },
+    {
+      "subject": "S10",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 79.41760801299888,
+      "source_row": 138
+    },
+    {
+      "subject": "S10",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.7743452008452185,
+      "source_row": 139
+    },
+    {
+      "subject": "S10",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 68.30832942055852,
+      "source_row": 140
+    },
+    {
+      "subject": "S10",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.84379560397209,
+      "source_row": 141
+    },
+    {
+      "subject": "S10",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.18222738020513,
+      "source_row": 142
+    },
+    {
+      "subject": "S10",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.900076880974886,
+      "source_row": 143
+    },
+    {
+      "subject": "S10",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 27.545614566396814,
+      "source_row": 144
+    },
+    {
+      "subject": "S10",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.86000674979343,
+      "source_row": 145
+    },
+    {
+      "subject": "S10",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 5.083009964167317,
+      "source_row": 146
+    },
+    {
+      "subject": "S10",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.52024190217079,
+      "source_row": 147
+    },
+    {
+      "subject": "S10",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.708096099221526,
+      "source_row": 148
+    },
+    {
+      "subject": "S10",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.599139982091891,
+      "source_row": 149
+    },
+    {
+      "subject": "S11",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 150
+    },
+    {
+      "subject": "S11",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 63.28409339719564,
+      "source_row": 151
+    },
+    {
+      "subject": "S11",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 72.14153168744862,
+      "source_row": 152
+    },
+    {
+      "subject": "S11",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 82.76777344217564,
+      "source_row": 153
+    },
+    {
+      "subject": "S11",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.89759609116344,
+      "source_row": 154
+    },
+    {
+      "subject": "S11",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 44.58833475928722,
+      "source_row": 155
+    },
+    {
+      "subject": "S11",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.36736852680409,
+      "source_row": 156
+    },
+    {
+      "subject": "S11",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.855936197133069,
+      "source_row": 157
+    },
+    {
+      "subject": "S11",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 29.46359610740329,
+      "source_row": 158
+    },
+    {
+      "subject": "S11",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.90787621501111,
+      "source_row": 159
+    },
+    {
+      "subject": "S11",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.304668948942835,
+      "source_row": 160
+    },
+    {
+      "subject": "S11",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.557108879172692,
+      "source_row": 161
+    },
+    {
+      "subject": "S11",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.217422372972706,
+      "source_row": 162
+    },
+    {
+      "subject": "S11",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.06585493980021,
+      "source_row": 163
+    },
+    {
+      "subject": "S11",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.136449568883684,
+      "source_row": 164
+    },
+    {
+      "subject": "S12",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 165
+    },
+    {
+      "subject": "S12",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 45.179240264905395,
+      "source_row": 166
+    },
+    {
+      "subject": "S12",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 62.211160193654045,
+      "source_row": 167
+    },
+    {
+      "subject": "S12",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 70.90488732791,
+      "source_row": 168
+    },
+    {
+      "subject": "S12",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.499785669550466,
+      "source_row": 169
+    },
+    {
+      "subject": "S12",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 62.56272368505179,
+      "source_row": 170
+    },
+    {
+      "subject": "S12",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.78379634997026,
+      "source_row": 171
+    },
+    {
+      "subject": "S12",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.048412908434745,
+      "source_row": 172
+    },
+    {
+      "subject": "S12",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.355288777750246,
+      "source_row": 173
+    },
+    {
+      "subject": "S12",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.744699472257324,
+      "source_row": 174
+    },
+    {
+      "subject": "S12",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.900597722279029,
+      "source_row": 175
+    },
+    {
+      "subject": "S12",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.812531951694621,
+      "source_row": 176
+    },
+    {
+      "subject": "S12",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.3286535198707,
+      "source_row": 177
+    },
+    {
+      "subject": "S12",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.508576757275597,
+      "source_row": 178
+    },
+    {
+      "subject": "S12",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.214867595335603,
+      "source_row": 179
+    },
+    {
+      "subject": "S13",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 180
+    },
+    {
+      "subject": "S13",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 32.26280745131249,
+      "source_row": 181
+    },
+    {
+      "subject": "S13",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 43.59573623734259,
+      "source_row": 182
+    },
+    {
+      "subject": "S13",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 62.322218457670694,
+      "source_row": 183
+    },
+    {
+      "subject": "S13",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.6474384199245207,
+      "source_row": 184
+    },
+    {
+      "subject": "S13",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 60.70079697724489,
+      "source_row": 185
+    },
+    {
+      "subject": "S13",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.50528286404326,
+      "source_row": 186
+    },
+    {
+      "subject": "S13",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.743673005809442,
+      "source_row": 187
+    },
+    {
+      "subject": "S13",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 31.83433021479362,
+      "source_row": 188
+    },
+    {
+      "subject": "S13",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 22.107028379413123,
+      "source_row": 189
+    },
+    {
+      "subject": "S13",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.480274111061485,
+      "source_row": 190
+    },
+    {
+      "subject": "S13",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.263238737826804,
+      "source_row": 191
+    },
+    {
+      "subject": "S13",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.438701400799235,
+      "source_row": 192
+    },
+    {
+      "subject": "S13",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.363054106231511,
+      "source_row": 193
+    },
+    {
+      "subject": "S13",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.50701464761363,
+      "source_row": 194
+    },
+    {
+      "subject": "S14",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 195
+    },
+    {
+      "subject": "S14",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.60096305815651,
+      "source_row": 196
+    },
+    {
+      "subject": "S14",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 64.52646304681313,
+      "source_row": 197
+    },
+    {
+      "subject": "S14",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 71.17840712509238,
+      "source_row": 198
+    },
+    {
+      "subject": "S14",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.3520090952746076,
+      "source_row": 199
+    },
+    {
+      "subject": "S14",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 76.26079880217159,
+      "source_row": 200
+    },
+    {
+      "subject": "S14",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 49.60034309965583,
+      "source_row": 201
+    },
+    {
+      "subject": "S14",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.464117920775803,
+      "source_row": 202
+    },
+    {
+      "subject": "S14",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 34.63430098441253,
+      "source_row": 203
+    },
+    {
+      "subject": "S14",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 34.32048236383715,
+      "source_row": 204
+    },
+    {
+      "subject": "S14",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.711000300823448,
+      "source_row": 205
+    },
+    {
+      "subject": "S14",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 7.280191619189219,
+      "source_row": 206
+    },
+    {
+      "subject": "S14",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.77437366439123,
+      "source_row": 207
+    },
+    {
+      "subject": "S14",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.328568691566395,
+      "source_row": 208
+    },
+    {
+      "subject": "S14",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.305109219422523,
+      "source_row": 209
+    },
+    {
+      "subject": "S15",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 210
+    },
+    {
+      "subject": "S15",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 45.083455784167676,
+      "source_row": 211
+    },
+    {
+      "subject": "S15",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 69.830655160004,
+      "source_row": 212
+    },
+    {
+      "subject": "S15",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 85.47663885046241,
+      "source_row": 213
+    },
+    {
+      "subject": "S15",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.4363454572354595,
+      "source_row": 214
+    },
+    {
+      "subject": "S15",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 64.24257699984906,
+      "source_row": 215
+    },
+    {
+      "subject": "S15",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 65.86465446633532,
+      "source_row": 216
+    },
+    {
+      "subject": "S15",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.128848026158245,
+      "source_row": 217
+    },
+    {
+      "subject": "S15",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.011046183634676,
+      "source_row": 218
+    },
+    {
+      "subject": "S15",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 29.815994527093178,
+      "source_row": 219
+    },
+    {
+      "subject": "S15",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.54446858630126,
+      "source_row": 220
+    },
+    {
+      "subject": "S15",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 8.05643267941448,
+      "source_row": 221
+    },
+    {
+      "subject": "S15",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.027594603845304,
+      "source_row": 222
+    },
+    {
+      "subject": "S15",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.5018758607114355,
+      "source_row": 223
+    },
+    {
+      "subject": "S15",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.296626409754318,
+      "source_row": 224
+    },
+    {
+      "subject": "S16",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 225
+    },
+    {
+      "subject": "S16",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 33.193240525299956,
+      "source_row": 226
+    },
+    {
+      "subject": "S16",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 52.98149769732656,
+      "source_row": 227
+    },
+    {
+      "subject": "S16",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 51.582582854508104,
+      "source_row": 228
+    },
+    {
+      "subject": "S16",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.683959606305118,
+      "source_row": 229
+    },
+    {
+      "subject": "S16",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 57.87867645884128,
+      "source_row": 230
+    },
+    {
+      "subject": "S16",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 51.839780901973164,
+      "source_row": 231
+    },
+    {
+      "subject": "S16",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.796790238419632,
+      "source_row": 232
+    },
+    {
+      "subject": "S16",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.70514803007225,
+      "source_row": 233
+    },
+    {
+      "subject": "S16",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.577855772810793,
+      "source_row": 234
+    },
+    {
+      "subject": "S16",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.90720995888114,
+      "source_row": 235
+    },
+    {
+      "subject": "S16",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.2773712406913735,
+      "source_row": 236
+    },
+    {
+      "subject": "S16",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.194758386642394,
+      "source_row": 237
+    },
+    {
+      "subject": "S16",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.4196744750097,
+      "source_row": 238
+    },
+    {
+      "subject": "S16",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.332977226593938,
+      "source_row": 239
+    },
+    {
+      "subject": "S17",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 240
+    },
+    {
+      "subject": "S17",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 34.46584951491164,
+      "source_row": 241
+    },
+    {
+      "subject": "S17",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 56.64366407877239,
+      "source_row": 242
+    },
+    {
+      "subject": "S17",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 71.08605359479832,
+      "source_row": 243
+    },
+    {
+      "subject": "S17",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.567926852249536,
+      "source_row": 244
+    },
+    {
+      "subject": "S17",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 72.52521884204042,
+      "source_row": 245
+    },
+    {
+      "subject": "S17",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 55.12189566501376,
+      "source_row": 246
+    },
+    {
+      "subject": "S17",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.260080721782957,
+      "source_row": 247
+    },
+    {
+      "subject": "S17",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 41.00004685899926,
+      "source_row": 248
+    },
+    {
+      "subject": "S17",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 27.008095740773587,
+      "source_row": 249
+    },
+    {
+      "subject": "S17",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.290035195983438,
+      "source_row": 250
+    },
+    {
+      "subject": "S17",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 5.672163179500608,
+      "source_row": 251
+    },
+    {
+      "subject": "S17",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.72722907138956,
+      "source_row": 252
+    },
+    {
+      "subject": "S17",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.851530111311871,
+      "source_row": 253
+    },
+    {
+      "subject": "S17",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.122130682753263,
+      "source_row": 254
+    },
+    {
+      "subject": "S18",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 255
+    },
+    {
+      "subject": "S18",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.049253053502106,
+      "source_row": 256
+    },
+    {
+      "subject": "S18",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 53.97000338975411,
+      "source_row": 257
+    },
+    {
+      "subject": "S18",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 66.07153395002636,
+      "source_row": 258
+    },
+    {
+      "subject": "S18",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.2446364746469407,
+      "source_row": 259
+    },
+    {
+      "subject": "S18",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 50.91664900924548,
+      "source_row": 260
+    },
+    {
+      "subject": "S18",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.21658022274285,
+      "source_row": 261
+    },
+    {
+      "subject": "S18",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.8228696847597785,
+      "source_row": 262
+    },
+    {
+      "subject": "S18",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.233870309117286,
+      "source_row": 263
+    },
+    {
+      "subject": "S18",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 12.773364325878882,
+      "source_row": 264
+    },
+    {
+      "subject": "S18",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.880787178112346,
+      "source_row": 265
+    },
+    {
+      "subject": "S18",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.778950692961573,
+      "source_row": 266
+    },
+    {
+      "subject": "S18",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.090348490498291,
+      "source_row": 267
+    },
+    {
+      "subject": "S18",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.233559261570833,
+      "source_row": 268
+    },
+    {
+      "subject": "S18",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.407139175609346,
+      "source_row": 269
+    },
+    {
+      "subject": "S19",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 270
+    },
+    {
+      "subject": "S19",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.47684700507426,
+      "source_row": 271
+    },
+    {
+      "subject": "S19",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 52.44633982750617,
+      "source_row": 272
+    },
+    {
+      "subject": "S19",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 81.28943052774572,
+      "source_row": 273
+    },
+    {
+      "subject": "S19",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.052341808166403,
+      "source_row": 274
+    },
+    {
+      "subject": "S19",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 69.12881667480525,
+      "source_row": 275
+    },
+    {
+      "subject": "S19",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 58.4293231221537,
+      "source_row": 276
+    },
+    {
+      "subject": "S19",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.66539762573349,
+      "source_row": 277
+    },
+    {
+      "subject": "S19",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 37.582475742152845,
+      "source_row": 278
+    },
+    {
+      "subject": "S19",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 22.28308765552045,
+      "source_row": 279
+    },
+    {
+      "subject": "S19",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.804804409766049,
+      "source_row": 280
+    },
+    {
+      "subject": "S19",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 4.697888815968757,
+      "source_row": 281
+    },
+    {
+      "subject": "S19",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.918084922461235,
+      "source_row": 282
+    },
+    {
+      "subject": "S19",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.121768601545982,
+      "source_row": 283
+    },
+    {
+      "subject": "S19",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.774632099267135,
+      "source_row": 284
+    },
+    {
+      "subject": "S20",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 285
+    },
+    {
+      "subject": "S20",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 37.974480185556544,
+      "source_row": 286
+    },
+    {
+      "subject": "S20",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 50.75827056463177,
+      "source_row": 287
+    },
+    {
+      "subject": "S20",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 69.94566648866457,
+      "source_row": 288
+    },
+    {
+      "subject": "S20",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.9141387240996885,
+      "source_row": 289
+    },
+    {
+      "subject": "S20",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 62.68193735471657,
+      "source_row": 290
+    },
+    {
+      "subject": "S20",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.24327106030814,
+      "source_row": 291
+    },
+    {
+      "subject": "S20",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.603359019276642,
+      "source_row": 292
+    },
+    {
+      "subject": "S20",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.53220389183206,
+      "source_row": 293
+    },
+    {
+      "subject": "S20",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.569492883800653,
+      "source_row": 294
+    },
+    {
+      "subject": "S20",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 13.378805328510122,
+      "source_row": 295
+    },
+    {
+      "subject": "S20",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.247349320438099,
+      "source_row": 296
+    },
+    {
+      "subject": "S20",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 15.25492817436376,
+      "source_row": 297
+    },
+    {
+      "subject": "S20",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 15.807538372891615,
+      "source_row": 298
+    },
+    {
+      "subject": "S20",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 15.333255210954658,
+      "source_row": 299
+    },
+    {
+      "subject": "S21",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 300
+    },
+    {
+      "subject": "S21",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 24.382213883399476,
+      "source_row": 301
+    },
+    {
+      "subject": "S21",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 57.317905046708084,
+      "source_row": 302
+    },
+    {
+      "subject": "S21",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 60.49477873089409,
+      "source_row": 303
+    },
+    {
+      "subject": "S21",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.384891047312669,
+      "source_row": 304
+    },
+    {
+      "subject": "S21",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 57.11387061368804,
+      "source_row": 305
+    },
+    {
+      "subject": "S21",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.389235150201294,
+      "source_row": 306
+    },
+    {
+      "subject": "S21",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.474077436522043,
+      "source_row": 307
+    },
+    {
+      "subject": "S21",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 31.980524521184126,
+      "source_row": 308
+    },
+    {
+      "subject": "S21",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.502474085062943,
+      "source_row": 309
+    },
+    {
+      "subject": "S21",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.347596810646255,
+      "source_row": 310
+    },
+    {
+      "subject": "S21",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.5376501619847476,
+      "source_row": 311
+    },
+    {
+      "subject": "S21",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.68742646950822,
+      "source_row": 312
+    },
+    {
+      "subject": "S21",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.907563403603032,
+      "source_row": 313
+    },
+    {
+      "subject": "S21",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.326786892150631,
+      "source_row": 314
+    },
+    {
+      "subject": "S22",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 315
+    },
+    {
+      "subject": "S22",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 28.93978553692614,
+      "source_row": 316
+    },
+    {
+      "subject": "S22",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 45.46898051382516,
+      "source_row": 317
+    },
+    {
+      "subject": "S22",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 75.61902705543733,
+      "source_row": 318
+    },
+    {
+      "subject": "S22",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.262765952778462,
+      "source_row": 319
+    },
+    {
+      "subject": "S22",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 67.26724164504216,
+      "source_row": 320
+    },
+    {
+      "subject": "S22",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 57.880508354095,
+      "source_row": 321
+    },
+    {
+      "subject": "S22",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.522206448928705,
+      "source_row": 322
+    },
+    {
+      "subject": "S22",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 47.92666923884395,
+      "source_row": 323
+    },
+    {
+      "subject": "S22",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 26.264442795635457,
+      "source_row": 324
+    },
+    {
+      "subject": "S22",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.111184624689578,
+      "source_row": 325
+    },
+    {
+      "subject": "S22",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 5.151861165277689,
+      "source_row": 326
+    },
+    {
+      "subject": "S22",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.303192292404788,
+      "source_row": 327
+    },
+    {
+      "subject": "S22",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.855029954658107,
+      "source_row": 328
+    },
+    {
+      "subject": "S22",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.923860296525243,
+      "source_row": 329
+    },
+    {
+      "subject": "S23",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 330
+    },
+    {
+      "subject": "S23",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.153880840270304,
+      "source_row": 331
+    },
+    {
+      "subject": "S23",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.327046928595415,
+      "source_row": 332
+    },
+    {
+      "subject": "S23",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 78.15392156179759,
+      "source_row": 333
+    },
+    {
+      "subject": "S23",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.6066019712066986,
+      "source_row": 334
+    },
+    {
+      "subject": "S23",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 59.93019136914027,
+      "source_row": 335
+    },
+    {
+      "subject": "S23",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 47.11315385137935,
+      "source_row": 336
+    },
+    {
+      "subject": "S23",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.736523483378032,
+      "source_row": 337
+    },
+    {
+      "subject": "S23",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 40.06680170145481,
+      "source_row": 338
+    },
+    {
+      "subject": "S23",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.348947305307398,
+      "source_row": 339
+    },
+    {
+      "subject": "S23",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.367493713425569,
+      "source_row": 340
+    },
+    {
+      "subject": "S23",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.771364740100589,
+      "source_row": 341
+    },
+    {
+      "subject": "S23",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.175188392761791,
+      "source_row": 342
+    },
+    {
+      "subject": "S23",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.080571860368886,
+      "source_row": 343
+    },
+    {
+      "subject": "S23",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.989073981186175,
+      "source_row": 344
+    },
+    {
+      "subject": "S24",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 345
+    },
+    {
+      "subject": "S24",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 45.68114759180814,
+      "source_row": 346
+    },
+    {
+      "subject": "S24",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 68.49388459616983,
+      "source_row": 347
+    },
+    {
+      "subject": "S24",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 86.40504914664325,
+      "source_row": 348
+    },
+    {
+      "subject": "S24",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.099703330005563,
+      "source_row": 349
+    },
+    {
+      "subject": "S24",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 50.79746558576379,
+      "source_row": 350
+    },
+    {
+      "subject": "S24",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 43.15162618317688,
+      "source_row": 351
+    },
+    {
+      "subject": "S24",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.989360222013502,
+      "source_row": 352
+    },
+    {
+      "subject": "S24",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 28.01343092772707,
+      "source_row": 353
+    },
+    {
+      "subject": "S24",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 10.232924674713669,
+      "source_row": 354
+    },
+    {
+      "subject": "S24",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.335339366527768,
+      "source_row": 355
+    },
+    {
+      "subject": "S24",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.0460647704243957,
+      "source_row": 356
+    },
+    {
+      "subject": "S24",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.126980729413159,
+      "source_row": 357
+    },
+    {
+      "subject": "S24",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.894288279766203,
+      "source_row": 358
+    },
+    {
+      "subject": "S24",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.015803051117762,
+      "source_row": 359
+    },
+    {
+      "subject": "S25",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 360
+    },
+    {
+      "subject": "S25",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.60720872024092,
+      "source_row": 361
+    },
+    {
+      "subject": "S25",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 63.39035526364961,
+      "source_row": 362
+    },
+    {
+      "subject": "S25",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 78.28743779087458,
+      "source_row": 363
+    },
+    {
+      "subject": "S25",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.050817213837098,
+      "source_row": 364
+    },
+    {
+      "subject": "S25",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 52.11415924472186,
+      "source_row": 365
+    },
+    {
+      "subject": "S25",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.324108792859615,
+      "source_row": 366
+    },
+    {
+      "subject": "S25",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.391061510694446,
+      "source_row": 367
+    },
+    {
+      "subject": "S25",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.930660246961054,
+      "source_row": 368
+    },
+    {
+      "subject": "S25",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 7.521031726014283,
+      "source_row": 369
+    },
+    {
+      "subject": "S25",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.233893542205784,
+      "source_row": 370
+    },
+    {
+      "subject": "S25",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 0.81450761484372,
+      "source_row": 371
+    },
+    {
+      "subject": "S25",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.043410621898284,
+      "source_row": 372
+    },
+    {
+      "subject": "S25",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.172627464546737,
+      "source_row": 373
+    },
+    {
+      "subject": "S25",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.541344999746695,
+      "source_row": 374
+    },
+    {
+      "subject": "S26",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 375
+    },
+    {
+      "subject": "S26",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 38.03238667021658,
+      "source_row": 376
+    },
+    {
+      "subject": "S26",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 64.52964079027392,
+      "source_row": 377
+    },
+    {
+      "subject": "S26",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 71.33961089783294,
+      "source_row": 378
+    },
+    {
+      "subject": "S26",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.6057835165276346,
+      "source_row": 379
+    },
+    {
+      "subject": "S26",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 55.986535910973295,
+      "source_row": 380
+    },
+    {
+      "subject": "S26",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 44.8977090972424,
+      "source_row": 381
+    },
+    {
+      "subject": "S26",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.202729190860707,
+      "source_row": 382
+    },
+    {
+      "subject": "S26",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.0868122662551,
+      "source_row": 383
+    },
+    {
+      "subject": "S26",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 11.298019855937682,
+      "source_row": 384
+    },
+    {
+      "subject": "S26",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.323505318104581,
+      "source_row": 385
+    },
+    {
+      "subject": "S26",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.0124864704317824,
+      "source_row": 386
+    },
+    {
+      "subject": "S26",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.158318444139578,
+      "source_row": 387
+    },
+    {
+      "subject": "S26",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.796585162159637,
+      "source_row": 388
+    },
+    {
+      "subject": "S26",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.321616520931593,
+      "source_row": 389
+    },
+    {
+      "subject": "S27",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 390
+    },
+    {
+      "subject": "S27",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 32.81534644186362,
+      "source_row": 391
+    },
+    {
+      "subject": "S27",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 54.474045730864496,
+      "source_row": 392
+    },
+    {
+      "subject": "S27",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 65.13463684062327,
+      "source_row": 393
+    },
+    {
+      "subject": "S27",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.255941621021392,
+      "source_row": 394
+    },
+    {
+      "subject": "S27",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 58.770122639765844,
+      "source_row": 395
+    },
+    {
+      "subject": "S27",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 36.86233404918249,
+      "source_row": 396
+    },
+    {
+      "subject": "S27",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.214748246186181,
+      "source_row": 397
+    },
+    {
+      "subject": "S27",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 33.34379108522376,
+      "source_row": 398
+    },
+    {
+      "subject": "S27",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 14.641560423741664,
+      "source_row": 399
+    },
+    {
+      "subject": "S27",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.750923142085556,
+      "source_row": 400
+    },
+    {
+      "subject": "S27",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.978014043073249,
+      "source_row": 401
+    },
+    {
+      "subject": "S27",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.471892828246014,
+      "source_row": 402
+    },
+    {
+      "subject": "S27",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.373218375528237,
+      "source_row": 403
+    },
+    {
+      "subject": "S27",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.436304710600535,
+      "source_row": 404
+    },
+    {
+      "subject": "S28",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 405
+    },
+    {
+      "subject": "S28",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.156473404422094,
+      "source_row": 406
+    },
+    {
+      "subject": "S28",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 47.59147160544745,
+      "source_row": 407
+    },
+    {
+      "subject": "S28",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 67.18786093263151,
+      "source_row": 408
+    },
+    {
+      "subject": "S28",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.1606496266479027,
+      "source_row": 409
+    },
+    {
+      "subject": "S28",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.453410092913835,
+      "source_row": 410
+    },
+    {
+      "subject": "S28",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.50323657770725,
+      "source_row": 411
+    },
+    {
+      "subject": "S28",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.99873824683645,
+      "source_row": 412
+    },
+    {
+      "subject": "S28",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 29.8660828911944,
+      "source_row": 413
+    },
+    {
+      "subject": "S28",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 15.557419366265357,
+      "source_row": 414
+    },
+    {
+      "subject": "S28",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.6386394476862876,
+      "source_row": 415
+    },
+    {
+      "subject": "S28",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.4569564241187332,
+      "source_row": 416
+    },
+    {
+      "subject": "S28",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.665543741270221,
+      "source_row": 417
+    },
+    {
+      "subject": "S28",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.280642222969233,
+      "source_row": 418
+    },
+    {
+      "subject": "S28",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.493220566810844,
+      "source_row": 419
+    },
+    {
+      "subject": "S29",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 420
+    },
+    {
+      "subject": "S29",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 36.72981801349084,
+      "source_row": 421
+    },
+    {
+      "subject": "S29",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 59.06011195089102,
+      "source_row": 422
+    },
+    {
+      "subject": "S29",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.37506142710534,
+      "source_row": 423
+    },
+    {
+      "subject": "S29",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9696929110873773,
+      "source_row": 424
+    },
+    {
+      "subject": "S29",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 70.7567809833887,
+      "source_row": 425
+    },
+    {
+      "subject": "S29",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.10365977465621,
+      "source_row": 426
+    },
+    {
+      "subject": "S29",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.365837766754052,
+      "source_row": 427
+    },
+    {
+      "subject": "S29",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.420741427517186,
+      "source_row": 428
+    },
+    {
+      "subject": "S29",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 23.73002501570998,
+      "source_row": 429
+    },
+    {
+      "subject": "S29",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.485992917493082,
+      "source_row": 430
+    },
+    {
+      "subject": "S29",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 4.623641353638782,
+      "source_row": 431
+    },
+    {
+      "subject": "S29",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.764616667959173,
+      "source_row": 432
+    },
+    {
+      "subject": "S29",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.62671114630911,
+      "source_row": 433
+    },
+    {
+      "subject": "S29",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.761496292009646,
+      "source_row": 434
+    },
+    {
+      "subject": "S30",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 435
+    },
+    {
+      "subject": "S30",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 50.570668989082684,
+      "source_row": 436
+    },
+    {
+      "subject": "S30",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 76.93507919997982,
+      "source_row": 437
+    },
+    {
+      "subject": "S30",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 73.78054566827855,
+      "source_row": 438
+    },
+    {
+      "subject": "S30",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.882478167114594,
+      "source_row": 439
+    },
+    {
+      "subject": "S30",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 51.76940598988932,
+      "source_row": 440
+    },
+    {
+      "subject": "S30",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.546227425577285,
+      "source_row": 441
+    },
+    {
+      "subject": "S30",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.459441911221122,
+      "source_row": 442
+    },
+    {
+      "subject": "S30",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 33.581390016691465,
+      "source_row": 443
+    },
+    {
+      "subject": "S30",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 25.01429975926322,
+      "source_row": 444
+    },
+    {
+      "subject": "S30",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.379682071440511,
+      "source_row": 445
+    },
+    {
+      "subject": "S30",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 4.102582177639387,
+      "source_row": 446
+    },
+    {
+      "subject": "S30",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.688157475894238,
+      "source_row": 447
+    },
+    {
+      "subject": "S30",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.992876578114068,
+      "source_row": 448
+    },
+    {
+      "subject": "S30",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.397511566649928,
+      "source_row": 449
+    },
+    {
+      "subject": "S31",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 450
+    },
+    {
+      "subject": "S31",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 34.35600207618563,
+      "source_row": 451
+    },
+    {
+      "subject": "S31",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.57870283987277,
+      "source_row": 452
+    },
+    {
+      "subject": "S31",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 75.76164349563113,
+      "source_row": 453
+    },
+    {
+      "subject": "S31",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.7369527582338207,
+      "source_row": 454
+    },
+    {
+      "subject": "S31",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 46.68488539841101,
+      "source_row": 455
+    },
+    {
+      "subject": "S31",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 33.77464770431564,
+      "source_row": 456
+    },
+    {
+      "subject": "S31",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.662272608254795,
+      "source_row": 457
+    },
+    {
+      "subject": "S31",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.91924915158607,
+      "source_row": 458
+    },
+    {
+      "subject": "S31",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 18.167506308559275,
+      "source_row": 459
+    },
+    {
+      "subject": "S31",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.333376273616192,
+      "source_row": 460
+    },
+    {
+      "subject": "S31",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.7740793624108364,
+      "source_row": 461
+    },
+    {
+      "subject": "S31",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.045891752319368,
+      "source_row": 462
+    },
+    {
+      "subject": "S31",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.991248459648985,
+      "source_row": 463
+    },
+    {
+      "subject": "S31",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.841142595931654,
+      "source_row": 464
+    },
+    {
+      "subject": "S32",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 465
+    },
+    {
+      "subject": "S32",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 47.23819391835941,
+      "source_row": 466
+    },
+    {
+      "subject": "S32",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 71.73759822436226,
+      "source_row": 467
+    },
+    {
+      "subject": "S32",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 69.25464230983589,
+      "source_row": 468
+    },
+    {
+      "subject": "S32",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.762182644530409,
+      "source_row": 469
+    },
+    {
+      "subject": "S32",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 58.23573807871131,
+      "source_row": 470
+    },
+    {
+      "subject": "S32",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 44.95425503468373,
+      "source_row": 471
+    },
+    {
+      "subject": "S32",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.140396614228647,
+      "source_row": 472
+    },
+    {
+      "subject": "S32",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 29.41684365196117,
+      "source_row": 473
+    },
+    {
+      "subject": "S32",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 14.034877361308784,
+      "source_row": 474
+    },
+    {
+      "subject": "S32",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.842472032842354,
+      "source_row": 475
+    },
+    {
+      "subject": "S32",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.0168433117768,
+      "source_row": 476
+    },
+    {
+      "subject": "S32",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.253122088131654,
+      "source_row": 477
+    },
+    {
+      "subject": "S32",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.790464211928917,
+      "source_row": 478
+    },
+    {
+      "subject": "S32",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.69859949784874,
+      "source_row": 479
+    },
+    {
+      "subject": "S33",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 480
+    },
+    {
+      "subject": "S33",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 40.8974375303454,
+      "source_row": 481
+    },
+    {
+      "subject": "S33",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 52.02480605618822,
+      "source_row": 482
+    },
+    {
+      "subject": "S33",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 74.22184454355568,
+      "source_row": 483
+    },
+    {
+      "subject": "S33",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.0935189208120515,
+      "source_row": 484
+    },
+    {
+      "subject": "S33",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 53.55818832996652,
+      "source_row": 485
+    },
+    {
+      "subject": "S33",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 40.130014528515844,
+      "source_row": 486
+    },
+    {
+      "subject": "S33",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.663316876741581,
+      "source_row": 487
+    },
+    {
+      "subject": "S33",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 25.25901781789152,
+      "source_row": 488
+    },
+    {
+      "subject": "S33",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 12.758448733476367,
+      "source_row": 489
+    },
+    {
+      "subject": "S33",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.634779945067843,
+      "source_row": 490
+    },
+    {
+      "subject": "S33",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.1699318359413675,
+      "source_row": 491
+    },
+    {
+      "subject": "S33",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.5985198219365175,
+      "source_row": 492
+    },
+    {
+      "subject": "S33",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.353837740807778,
+      "source_row": 493
+    },
+    {
+      "subject": "S33",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.711457232447832,
+      "source_row": 494
+    },
+    {
+      "subject": "S34",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 495
+    },
+    {
+      "subject": "S34",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 51.52579323658561,
+      "source_row": 496
+    },
+    {
+      "subject": "S34",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 63.68942513111956,
+      "source_row": 497
+    },
+    {
+      "subject": "S34",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 71.20269269769595,
+      "source_row": 498
+    },
+    {
+      "subject": "S34",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.514648485554557,
+      "source_row": 499
+    },
+    {
+      "subject": "S34",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 52.83983798683857,
+      "source_row": 500
+    },
+    {
+      "subject": "S34",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 42.314053508026,
+      "source_row": 501
+    },
+    {
+      "subject": "S34",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.837030745398666,
+      "source_row": 502
+    },
+    {
+      "subject": "S34",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 30.823490478688708,
+      "source_row": 503
+    },
+    {
+      "subject": "S34",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.203767763950342,
+      "source_row": 504
+    },
+    {
+      "subject": "S34",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.524424389379329,
+      "source_row": 505
+    },
+    {
+      "subject": "S34",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.4884080423395094,
+      "source_row": 506
+    },
+    {
+      "subject": "S34",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.17937030899108,
+      "source_row": 507
+    },
+    {
+      "subject": "S34",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.300941243715416,
+      "source_row": 508
+    },
+    {
+      "subject": "S34",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.440677060034481,
+      "source_row": 509
+    },
+    {
+      "subject": "S35",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 510
+    },
+    {
+      "subject": "S35",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 51.9834992183065,
+      "source_row": 511
+    },
+    {
+      "subject": "S35",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 70.92852399406945,
+      "source_row": 512
+    },
+    {
+      "subject": "S35",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 86.98274373767705,
+      "source_row": 513
+    },
+    {
+      "subject": "S35",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.340070606844898,
+      "source_row": 514
+    },
+    {
+      "subject": "S35",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 44.43483439104209,
+      "source_row": 515
+    },
+    {
+      "subject": "S35",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 37.115564901481896,
+      "source_row": 516
+    },
+    {
+      "subject": "S35",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.81746318892108,
+      "source_row": 517
+    },
+    {
+      "subject": "S35",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 25.548123271325334,
+      "source_row": 518
+    },
+    {
+      "subject": "S35",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 15.632870045287657,
+      "source_row": 519
+    },
+    {
+      "subject": "S35",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.8555909120830267,
+      "source_row": 520
+    },
+    {
+      "subject": "S35",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.243882793973748,
+      "source_row": 521
+    },
+    {
+      "subject": "S35",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.221920471250723,
+      "source_row": 522
+    },
+    {
+      "subject": "S35",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.291559044270896,
+      "source_row": 523
+    },
+    {
+      "subject": "S35",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.057294044414846,
+      "source_row": 524
+    },
+    {
+      "subject": "S36",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 525
+    },
+    {
+      "subject": "S36",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 38.89339275715302,
+      "source_row": 526
+    },
+    {
+      "subject": "S36",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 56.479819651260215,
+      "source_row": 527
+    },
+    {
+      "subject": "S36",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 76.58356934847184,
+      "source_row": 528
+    },
+    {
+      "subject": "S36",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.264320293262763,
+      "source_row": 529
+    },
+    {
+      "subject": "S36",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 66.48890005079423,
+      "source_row": 530
+    },
+    {
+      "subject": "S36",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 48.978927985517025,
+      "source_row": 531
+    },
+    {
+      "subject": "S36",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.643346444639517,
+      "source_row": 532
+    },
+    {
+      "subject": "S36",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 35.33270419409986,
+      "source_row": 533
+    },
+    {
+      "subject": "S36",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 23.306212624674966,
+      "source_row": 534
+    },
+    {
+      "subject": "S36",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.9690553517254195,
+      "source_row": 535
+    },
+    {
+      "subject": "S36",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.5289962045354497,
+      "source_row": 536
+    },
+    {
+      "subject": "S36",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.505900675832126,
+      "source_row": 537
+    },
+    {
+      "subject": "S36",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.3162979144854114,
+      "source_row": 538
+    },
+    {
+      "subject": "S36",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.264080300273227,
+      "source_row": 539
+    },
+    {
+      "subject": "S37",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 540
+    },
+    {
+      "subject": "S37",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.992830965817255,
+      "source_row": 541
+    },
+    {
+      "subject": "S37",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 67.78596241502876,
+      "source_row": 542
+    },
+    {
+      "subject": "S37",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 67.6131824514114,
+      "source_row": 543
+    },
+    {
+      "subject": "S37",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.6059797258098185,
+      "source_row": 544
+    },
+    {
+      "subject": "S37",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 64.1320850823611,
+      "source_row": 545
+    },
+    {
+      "subject": "S37",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.65378521407343,
+      "source_row": 546
+    },
+    {
+      "subject": "S37",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.656195947147141,
+      "source_row": 547
+    },
+    {
+      "subject": "S37",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 33.899228009248624,
+      "source_row": 548
+    },
+    {
+      "subject": "S37",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 31.939133191257117,
+      "source_row": 549
+    },
+    {
+      "subject": "S37",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.69095866475197,
+      "source_row": 550
+    },
+    {
+      "subject": "S37",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 9.25080837646581,
+      "source_row": 551
+    },
+    {
+      "subject": "S37",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.466716660158896,
+      "source_row": 552
+    },
+    {
+      "subject": "S37",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.169479762107551,
+      "source_row": 553
+    },
+    {
+      "subject": "S37",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.155514055126782,
+      "source_row": 554
+    },
+    {
+      "subject": "S38",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 555
+    },
+    {
+      "subject": "S38",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 55.89310719192063,
+      "source_row": 556
+    },
+    {
+      "subject": "S38",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 74.28364067726223,
+      "source_row": 557
+    },
+    {
+      "subject": "S38",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 78.41642377462398,
+      "source_row": 558
+    },
+    {
+      "subject": "S38",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.489434676405269,
+      "source_row": 559
+    },
+    {
+      "subject": "S38",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 44.69227441767015,
+      "source_row": 560
+    },
+    {
+      "subject": "S38",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 31.887405834415798,
+      "source_row": 561
+    },
+    {
+      "subject": "S38",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.882750780209413,
+      "source_row": 562
+    },
+    {
+      "subject": "S38",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 23.79878779881017,
+      "source_row": 563
+    },
+    {
+      "subject": "S38",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 11.406145966250131,
+      "source_row": 564
+    },
+    {
+      "subject": "S38",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 13.089508737160616,
+      "source_row": 565
+    },
+    {
+      "subject": "S38",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 1.027872547655781,
+      "source_row": 566
+    },
+    {
+      "subject": "S38",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 14.762349202555107,
+      "source_row": 567
+    },
+    {
+      "subject": "S38",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 14.794608820232483,
+      "source_row": 568
+    },
+    {
+      "subject": "S38",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 14.761130195761707,
+      "source_row": 569
+    },
+    {
+      "subject": "S39",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 570
+    },
+    {
+      "subject": "S39",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 49.319310746873434,
+      "source_row": 571
+    },
+    {
+      "subject": "S39",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 70.74527725374608,
+      "source_row": 572
+    },
+    {
+      "subject": "S39",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 65.99955797557949,
+      "source_row": 573
+    },
+    {
+      "subject": "S39",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9473160107870866,
+      "source_row": 574
+    },
+    {
+      "subject": "S39",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 63.827872466552364,
+      "source_row": 575
+    },
+    {
+      "subject": "S39",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 39.14440556391106,
+      "source_row": 576
+    },
+    {
+      "subject": "S39",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.917244853836515,
+      "source_row": 577
+    },
+    {
+      "subject": "S39",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 29.449922069919143,
+      "source_row": 578
+    },
+    {
+      "subject": "S39",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 16.99951623077625,
+      "source_row": 579
+    },
+    {
+      "subject": "S39",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.675918766604575,
+      "source_row": 580
+    },
+    {
+      "subject": "S39",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 2.2441348519822664,
+      "source_row": 581
+    },
+    {
+      "subject": "S39",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.473900993802085,
+      "source_row": 582
+    },
+    {
+      "subject": "S39",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.666929301783929,
+      "source_row": 583
+    },
+    {
+      "subject": "S39",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.71875124708811,
+      "source_row": 584
+    },
+    {
+      "subject": "S40",
+      "time": 0.0,
+      "order": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0,
+      "source_row": 585
+    },
+    {
+      "subject": "S40",
+      "time": 0.5,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 32.86751073249678,
+      "source_row": 586
+    },
+    {
+      "subject": "S40",
+      "time": 1.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 53.600462921358556,
+      "source_row": 587
+    },
+    {
+      "subject": "S40",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 58.47322016789277,
+      "source_row": 588
+    },
+    {
+      "subject": "S40",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.63730873820556,
+      "source_row": 589
+    },
+    {
+      "subject": "S40",
+      "time": 4.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 61.64884966472716,
+      "source_row": 590
+    },
+    {
+      "subject": "S40",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 49.93697489329304,
+      "source_row": 591
+    },
+    {
+      "subject": "S40",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.310650485666551,
+      "source_row": 592
+    },
+    {
+      "subject": "S40",
+      "time": 8.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 40.22016264088301,
+      "source_row": 593
+    },
+    {
+      "subject": "S40",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 17.425313939976366,
+      "source_row": 594
+    },
+    {
+      "subject": "S40",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.477641083257035,
+      "source_row": 595
+    },
+    {
+      "subject": "S40",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "PK_AMOUNT",
+      "value": 3.7289467810368615,
+      "source_row": 596
+    },
+    {
+      "subject": "S40",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.295467187026835,
+      "source_row": 597
+    },
+    {
+      "subject": "S40",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.397688963877137,
+      "source_row": 598
+    },
+    {
+      "subject": "S40",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.771942503508885,
+      "source_row": 599
+    }
+  ]
+}

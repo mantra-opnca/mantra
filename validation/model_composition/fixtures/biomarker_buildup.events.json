@@ -1,0 +1,2170 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "S01",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 1.9828988139652484,
+      "source_row": 0
+    },
+    {
+      "subject": "S01",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9723875027640267,
+      "source_row": 1
+    },
+    {
+      "subject": "S01",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.134054050656435,
+      "source_row": 2
+    },
+    {
+      "subject": "S01",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.1211089139610664,
+      "source_row": 3
+    },
+    {
+      "subject": "S01",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.3780897930314637,
+      "source_row": 4
+    },
+    {
+      "subject": "S01",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.2525828626216424,
+      "source_row": 5
+    },
+    {
+      "subject": "S02",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9558022001150066,
+      "source_row": 6
+    },
+    {
+      "subject": "S02",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.0109629461221346,
+      "source_row": 7
+    },
+    {
+      "subject": "S02",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.125351307845155,
+      "source_row": 8
+    },
+    {
+      "subject": "S02",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.153937557668736,
+      "source_row": 9
+    },
+    {
+      "subject": "S02",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.101921391417717,
+      "source_row": 10
+    },
+    {
+      "subject": "S02",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.0860701480495205,
+      "source_row": 11
+    },
+    {
+      "subject": "S03",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.014802449123462,
+      "source_row": 12
+    },
+    {
+      "subject": "S03",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.814160874543642,
+      "source_row": 13
+    },
+    {
+      "subject": "S03",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.617991372855238,
+      "source_row": 14
+    },
+    {
+      "subject": "S03",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.180579311567858,
+      "source_row": 15
+    },
+    {
+      "subject": "S03",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.915342096871823,
+      "source_row": 16
+    },
+    {
+      "subject": "S03",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.970724453807128,
+      "source_row": 17
+    },
+    {
+      "subject": "S04",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.6916180144821844,
+      "source_row": 18
+    },
+    {
+      "subject": "S04",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.857831159552921,
+      "source_row": 19
+    },
+    {
+      "subject": "S04",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.427623122193112,
+      "source_row": 20
+    },
+    {
+      "subject": "S04",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.983745761252142,
+      "source_row": 21
+    },
+    {
+      "subject": "S04",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.425335370542974,
+      "source_row": 22
+    },
+    {
+      "subject": "S04",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.870428117442403,
+      "source_row": 23
+    },
+    {
+      "subject": "S05",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.0995719454013027,
+      "source_row": 24
+    },
+    {
+      "subject": "S05",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.329153491746232,
+      "source_row": 25
+    },
+    {
+      "subject": "S05",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.440017819560717,
+      "source_row": 26
+    },
+    {
+      "subject": "S05",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.571872160671724,
+      "source_row": 27
+    },
+    {
+      "subject": "S05",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.959879023119992,
+      "source_row": 28
+    },
+    {
+      "subject": "S05",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.843630727477695,
+      "source_row": 29
+    },
+    {
+      "subject": "S06",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.1993349026372764,
+      "source_row": 30
+    },
+    {
+      "subject": "S06",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.452035956036184,
+      "source_row": 31
+    },
+    {
+      "subject": "S06",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.29932577686782,
+      "source_row": 32
+    },
+    {
+      "subject": "S06",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.691432229577025,
+      "source_row": 33
+    },
+    {
+      "subject": "S06",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.674676082966434,
+      "source_row": 34
+    },
+    {
+      "subject": "S06",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.697701013610395,
+      "source_row": 35
+    },
+    {
+      "subject": "S07",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.486882713209476,
+      "source_row": 36
+    },
+    {
+      "subject": "S07",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.48239720154457,
+      "source_row": 37
+    },
+    {
+      "subject": "S07",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.2326919965416465,
+      "source_row": 38
+    },
+    {
+      "subject": "S07",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.550560794233129,
+      "source_row": 39
+    },
+    {
+      "subject": "S07",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.189857316414685,
+      "source_row": 40
+    },
+    {
+      "subject": "S07",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.437630581864679,
+      "source_row": 41
+    },
+    {
+      "subject": "S08",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.6393805007743945,
+      "source_row": 42
+    },
+    {
+      "subject": "S08",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.728386519559886,
+      "source_row": 43
+    },
+    {
+      "subject": "S08",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.852532936979727,
+      "source_row": 44
+    },
+    {
+      "subject": "S08",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.745514806845299,
+      "source_row": 45
+    },
+    {
+      "subject": "S08",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.865220704718121,
+      "source_row": 46
+    },
+    {
+      "subject": "S08",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.1480149929076,
+      "source_row": 47
+    },
+    {
+      "subject": "S09",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.479875221492383,
+      "source_row": 48
+    },
+    {
+      "subject": "S09",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.459709640847287,
+      "source_row": 49
+    },
+    {
+      "subject": "S09",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.662575961119249,
+      "source_row": 50
+    },
+    {
+      "subject": "S09",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.063344568927878,
+      "source_row": 51
+    },
+    {
+      "subject": "S09",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.912369766961645,
+      "source_row": 52
+    },
+    {
+      "subject": "S09",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.691600504100299,
+      "source_row": 53
+    },
+    {
+      "subject": "S10",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.7743452008452185,
+      "source_row": 54
+    },
+    {
+      "subject": "S10",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.18222738020513,
+      "source_row": 55
+    },
+    {
+      "subject": "S10",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.86000674979343,
+      "source_row": 56
+    },
+    {
+      "subject": "S10",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.52024190217079,
+      "source_row": 57
+    },
+    {
+      "subject": "S10",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.708096099221526,
+      "source_row": 58
+    },
+    {
+      "subject": "S10",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.599139982091891,
+      "source_row": 59
+    },
+    {
+      "subject": "S11",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.89759609116344,
+      "source_row": 60
+    },
+    {
+      "subject": "S11",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.855936197133069,
+      "source_row": 61
+    },
+    {
+      "subject": "S11",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.304668948942835,
+      "source_row": 62
+    },
+    {
+      "subject": "S11",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.217422372972706,
+      "source_row": 63
+    },
+    {
+      "subject": "S11",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.06585493980021,
+      "source_row": 64
+    },
+    {
+      "subject": "S11",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.136449568883684,
+      "source_row": 65
+    },
+    {
+      "subject": "S12",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.499785669550466,
+      "source_row": 66
+    },
+    {
+      "subject": "S12",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.048412908434745,
+      "source_row": 67
+    },
+    {
+      "subject": "S12",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.900597722279029,
+      "source_row": 68
+    },
+    {
+      "subject": "S12",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.3286535198707,
+      "source_row": 69
+    },
+    {
+      "subject": "S12",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.508576757275597,
+      "source_row": 70
+    },
+    {
+      "subject": "S12",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.214867595335603,
+      "source_row": 71
+    },
+    {
+      "subject": "S13",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.6474384199245207,
+      "source_row": 72
+    },
+    {
+      "subject": "S13",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.743673005809442,
+      "source_row": 73
+    },
+    {
+      "subject": "S13",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.480274111061485,
+      "source_row": 74
+    },
+    {
+      "subject": "S13",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.438701400799235,
+      "source_row": 75
+    },
+    {
+      "subject": "S13",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.363054106231511,
+      "source_row": 76
+    },
+    {
+      "subject": "S13",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.50701464761363,
+      "source_row": 77
+    },
+    {
+      "subject": "S14",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.3520090952746076,
+      "source_row": 78
+    },
+    {
+      "subject": "S14",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.464117920775803,
+      "source_row": 79
+    },
+    {
+      "subject": "S14",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.711000300823448,
+      "source_row": 80
+    },
+    {
+      "subject": "S14",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.77437366439123,
+      "source_row": 81
+    },
+    {
+      "subject": "S14",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.328568691566395,
+      "source_row": 82
+    },
+    {
+      "subject": "S14",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.305109219422523,
+      "source_row": 83
+    },
+    {
+      "subject": "S15",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.4363454572354595,
+      "source_row": 84
+    },
+    {
+      "subject": "S15",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.128848026158245,
+      "source_row": 85
+    },
+    {
+      "subject": "S15",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.54446858630126,
+      "source_row": 86
+    },
+    {
+      "subject": "S15",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.027594603845304,
+      "source_row": 87
+    },
+    {
+      "subject": "S15",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.5018758607114355,
+      "source_row": 88
+    },
+    {
+      "subject": "S15",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.296626409754318,
+      "source_row": 89
+    },
+    {
+      "subject": "S16",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.683959606305118,
+      "source_row": 90
+    },
+    {
+      "subject": "S16",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.796790238419632,
+      "source_row": 91
+    },
+    {
+      "subject": "S16",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.90720995888114,
+      "source_row": 92
+    },
+    {
+      "subject": "S16",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.194758386642394,
+      "source_row": 93
+    },
+    {
+      "subject": "S16",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.4196744750097,
+      "source_row": 94
+    },
+    {
+      "subject": "S16",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.332977226593938,
+      "source_row": 95
+    },
+    {
+      "subject": "S17",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.567926852249536,
+      "source_row": 96
+    },
+    {
+      "subject": "S17",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.260080721782957,
+      "source_row": 97
+    },
+    {
+      "subject": "S17",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.290035195983438,
+      "source_row": 98
+    },
+    {
+      "subject": "S17",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.72722907138956,
+      "source_row": 99
+    },
+    {
+      "subject": "S17",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.851530111311871,
+      "source_row": 100
+    },
+    {
+      "subject": "S17",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.122130682753263,
+      "source_row": 101
+    },
+    {
+      "subject": "S18",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.2446364746469407,
+      "source_row": 102
+    },
+    {
+      "subject": "S18",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.8228696847597785,
+      "source_row": 103
+    },
+    {
+      "subject": "S18",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.880787178112346,
+      "source_row": 104
+    },
+    {
+      "subject": "S18",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.090348490498291,
+      "source_row": 105
+    },
+    {
+      "subject": "S18",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.233559261570833,
+      "source_row": 106
+    },
+    {
+      "subject": "S18",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.407139175609346,
+      "source_row": 107
+    },
+    {
+      "subject": "S19",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.052341808166403,
+      "source_row": 108
+    },
+    {
+      "subject": "S19",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.66539762573349,
+      "source_row": 109
+    },
+    {
+      "subject": "S19",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.804804409766049,
+      "source_row": 110
+    },
+    {
+      "subject": "S19",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.918084922461235,
+      "source_row": 111
+    },
+    {
+      "subject": "S19",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.121768601545982,
+      "source_row": 112
+    },
+    {
+      "subject": "S19",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.774632099267135,
+      "source_row": 113
+    },
+    {
+      "subject": "S20",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.9141387240996885,
+      "source_row": 114
+    },
+    {
+      "subject": "S20",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.603359019276642,
+      "source_row": 115
+    },
+    {
+      "subject": "S20",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 13.378805328510122,
+      "source_row": 116
+    },
+    {
+      "subject": "S20",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 15.25492817436376,
+      "source_row": 117
+    },
+    {
+      "subject": "S20",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 15.807538372891615,
+      "source_row": 118
+    },
+    {
+      "subject": "S20",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 15.333255210954658,
+      "source_row": 119
+    },
+    {
+      "subject": "S21",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.384891047312669,
+      "source_row": 120
+    },
+    {
+      "subject": "S21",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.474077436522043,
+      "source_row": 121
+    },
+    {
+      "subject": "S21",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.347596810646255,
+      "source_row": 122
+    },
+    {
+      "subject": "S21",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.68742646950822,
+      "source_row": 123
+    },
+    {
+      "subject": "S21",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.907563403603032,
+      "source_row": 124
+    },
+    {
+      "subject": "S21",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.326786892150631,
+      "source_row": 125
+    },
+    {
+      "subject": "S22",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.262765952778462,
+      "source_row": 126
+    },
+    {
+      "subject": "S22",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.522206448928705,
+      "source_row": 127
+    },
+    {
+      "subject": "S22",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.111184624689578,
+      "source_row": 128
+    },
+    {
+      "subject": "S22",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.303192292404788,
+      "source_row": 129
+    },
+    {
+      "subject": "S22",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.855029954658107,
+      "source_row": 130
+    },
+    {
+      "subject": "S22",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.923860296525243,
+      "source_row": 131
+    },
+    {
+      "subject": "S23",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.6066019712066986,
+      "source_row": 132
+    },
+    {
+      "subject": "S23",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.736523483378032,
+      "source_row": 133
+    },
+    {
+      "subject": "S23",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.367493713425569,
+      "source_row": 134
+    },
+    {
+      "subject": "S23",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.175188392761791,
+      "source_row": 135
+    },
+    {
+      "subject": "S23",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.080571860368886,
+      "source_row": 136
+    },
+    {
+      "subject": "S23",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.989073981186175,
+      "source_row": 137
+    },
+    {
+      "subject": "S24",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.099703330005563,
+      "source_row": 138
+    },
+    {
+      "subject": "S24",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.989360222013502,
+      "source_row": 139
+    },
+    {
+      "subject": "S24",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.335339366527768,
+      "source_row": 140
+    },
+    {
+      "subject": "S24",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.126980729413159,
+      "source_row": 141
+    },
+    {
+      "subject": "S24",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.894288279766203,
+      "source_row": 142
+    },
+    {
+      "subject": "S24",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.015803051117762,
+      "source_row": 143
+    },
+    {
+      "subject": "S25",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.050817213837098,
+      "source_row": 144
+    },
+    {
+      "subject": "S25",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.391061510694446,
+      "source_row": 145
+    },
+    {
+      "subject": "S25",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.233893542205784,
+      "source_row": 146
+    },
+    {
+      "subject": "S25",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.043410621898284,
+      "source_row": 147
+    },
+    {
+      "subject": "S25",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.172627464546737,
+      "source_row": 148
+    },
+    {
+      "subject": "S25",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.541344999746695,
+      "source_row": 149
+    },
+    {
+      "subject": "S26",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.6057835165276346,
+      "source_row": 150
+    },
+    {
+      "subject": "S26",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.202729190860707,
+      "source_row": 151
+    },
+    {
+      "subject": "S26",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.323505318104581,
+      "source_row": 152
+    },
+    {
+      "subject": "S26",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.158318444139578,
+      "source_row": 153
+    },
+    {
+      "subject": "S26",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.796585162159637,
+      "source_row": 154
+    },
+    {
+      "subject": "S26",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.321616520931593,
+      "source_row": 155
+    },
+    {
+      "subject": "S27",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.255941621021392,
+      "source_row": 156
+    },
+    {
+      "subject": "S27",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.214748246186181,
+      "source_row": 157
+    },
+    {
+      "subject": "S27",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.750923142085556,
+      "source_row": 158
+    },
+    {
+      "subject": "S27",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.471892828246014,
+      "source_row": 159
+    },
+    {
+      "subject": "S27",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.373218375528237,
+      "source_row": 160
+    },
+    {
+      "subject": "S27",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 12.436304710600535,
+      "source_row": 161
+    },
+    {
+      "subject": "S28",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.1606496266479027,
+      "source_row": 162
+    },
+    {
+      "subject": "S28",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.99873824683645,
+      "source_row": 163
+    },
+    {
+      "subject": "S28",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.6386394476862876,
+      "source_row": 164
+    },
+    {
+      "subject": "S28",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.665543741270221,
+      "source_row": 165
+    },
+    {
+      "subject": "S28",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.280642222969233,
+      "source_row": 166
+    },
+    {
+      "subject": "S28",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.493220566810844,
+      "source_row": 167
+    },
+    {
+      "subject": "S29",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9696929110873773,
+      "source_row": 168
+    },
+    {
+      "subject": "S29",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.365837766754052,
+      "source_row": 169
+    },
+    {
+      "subject": "S29",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.485992917493082,
+      "source_row": 170
+    },
+    {
+      "subject": "S29",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.764616667959173,
+      "source_row": 171
+    },
+    {
+      "subject": "S29",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.62671114630911,
+      "source_row": 172
+    },
+    {
+      "subject": "S29",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.761496292009646,
+      "source_row": 173
+    },
+    {
+      "subject": "S30",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.882478167114594,
+      "source_row": 174
+    },
+    {
+      "subject": "S30",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.459441911221122,
+      "source_row": 175
+    },
+    {
+      "subject": "S30",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.379682071440511,
+      "source_row": 176
+    },
+    {
+      "subject": "S30",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.688157475894238,
+      "source_row": 177
+    },
+    {
+      "subject": "S30",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.992876578114068,
+      "source_row": 178
+    },
+    {
+      "subject": "S30",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.397511566649928,
+      "source_row": 179
+    },
+    {
+      "subject": "S31",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.7369527582338207,
+      "source_row": 180
+    },
+    {
+      "subject": "S31",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.662272608254795,
+      "source_row": 181
+    },
+    {
+      "subject": "S31",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.333376273616192,
+      "source_row": 182
+    },
+    {
+      "subject": "S31",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.045891752319368,
+      "source_row": 183
+    },
+    {
+      "subject": "S31",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.991248459648985,
+      "source_row": 184
+    },
+    {
+      "subject": "S31",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.841142595931654,
+      "source_row": 185
+    },
+    {
+      "subject": "S32",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.762182644530409,
+      "source_row": 186
+    },
+    {
+      "subject": "S32",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.140396614228647,
+      "source_row": 187
+    },
+    {
+      "subject": "S32",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.842472032842354,
+      "source_row": 188
+    },
+    {
+      "subject": "S32",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.253122088131654,
+      "source_row": 189
+    },
+    {
+      "subject": "S32",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.790464211928917,
+      "source_row": 190
+    },
+    {
+      "subject": "S32",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.69859949784874,
+      "source_row": 191
+    },
+    {
+      "subject": "S33",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.0935189208120515,
+      "source_row": 192
+    },
+    {
+      "subject": "S33",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 5.663316876741581,
+      "source_row": 193
+    },
+    {
+      "subject": "S33",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.634779945067843,
+      "source_row": 194
+    },
+    {
+      "subject": "S33",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.5985198219365175,
+      "source_row": 195
+    },
+    {
+      "subject": "S33",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.353837740807778,
+      "source_row": 196
+    },
+    {
+      "subject": "S33",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.711457232447832,
+      "source_row": 197
+    },
+    {
+      "subject": "S34",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.514648485554557,
+      "source_row": 198
+    },
+    {
+      "subject": "S34",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.837030745398666,
+      "source_row": 199
+    },
+    {
+      "subject": "S34",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.524424389379329,
+      "source_row": 200
+    },
+    {
+      "subject": "S34",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.17937030899108,
+      "source_row": 201
+    },
+    {
+      "subject": "S34",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.300941243715416,
+      "source_row": 202
+    },
+    {
+      "subject": "S34",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 11.440677060034481,
+      "source_row": 203
+    },
+    {
+      "subject": "S35",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.340070606844898,
+      "source_row": 204
+    },
+    {
+      "subject": "S35",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.81746318892108,
+      "source_row": 205
+    },
+    {
+      "subject": "S35",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.8555909120830267,
+      "source_row": 206
+    },
+    {
+      "subject": "S35",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.221920471250723,
+      "source_row": 207
+    },
+    {
+      "subject": "S35",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.291559044270896,
+      "source_row": 208
+    },
+    {
+      "subject": "S35",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.057294044414846,
+      "source_row": 209
+    },
+    {
+      "subject": "S36",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.264320293262763,
+      "source_row": 210
+    },
+    {
+      "subject": "S36",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.643346444639517,
+      "source_row": 211
+    },
+    {
+      "subject": "S36",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.9690553517254195,
+      "source_row": 212
+    },
+    {
+      "subject": "S36",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.505900675832126,
+      "source_row": 213
+    },
+    {
+      "subject": "S36",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.3162979144854114,
+      "source_row": 214
+    },
+    {
+      "subject": "S36",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.264080300273227,
+      "source_row": 215
+    },
+    {
+      "subject": "S37",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.6059797258098185,
+      "source_row": 216
+    },
+    {
+      "subject": "S37",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.656195947147141,
+      "source_row": 217
+    },
+    {
+      "subject": "S37",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.69095866475197,
+      "source_row": 218
+    },
+    {
+      "subject": "S37",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.466716660158896,
+      "source_row": 219
+    },
+    {
+      "subject": "S37",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.169479762107551,
+      "source_row": 220
+    },
+    {
+      "subject": "S37",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.155514055126782,
+      "source_row": 221
+    },
+    {
+      "subject": "S38",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 4.489434676405269,
+      "source_row": 222
+    },
+    {
+      "subject": "S38",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.882750780209413,
+      "source_row": 223
+    },
+    {
+      "subject": "S38",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 13.089508737160616,
+      "source_row": 224
+    },
+    {
+      "subject": "S38",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 14.762349202555107,
+      "source_row": 225
+    },
+    {
+      "subject": "S38",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 14.794608820232483,
+      "source_row": 226
+    },
+    {
+      "subject": "S38",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 14.761130195761707,
+      "source_row": 227
+    },
+    {
+      "subject": "S39",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 2.9473160107870866,
+      "source_row": 228
+    },
+    {
+      "subject": "S39",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 6.917244853836515,
+      "source_row": 229
+    },
+    {
+      "subject": "S39",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 8.675918766604575,
+      "source_row": 230
+    },
+    {
+      "subject": "S39",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.473900993802085,
+      "source_row": 231
+    },
+    {
+      "subject": "S39",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.666929301783929,
+      "source_row": 232
+    },
+    {
+      "subject": "S39",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.71875124708811,
+      "source_row": 233
+    },
+    {
+      "subject": "S40",
+      "time": 2.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 3.63730873820556,
+      "source_row": 234
+    },
+    {
+      "subject": "S40",
+      "time": 6.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 7.310650485666551,
+      "source_row": 235
+    },
+    {
+      "subject": "S40",
+      "time": 12.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 9.477641083257035,
+      "source_row": 236
+    },
+    {
+      "subject": "S40",
+      "time": 24.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.295467187026835,
+      "source_row": 237
+    },
+    {
+      "subject": "S40",
+      "time": 36.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.397688963877137,
+      "source_row": 238
+    },
+    {
+      "subject": "S40",
+      "time": 48.0,
+      "order": null,
+      "kind": "observation",
+      "endpoint": "BIOMARKER",
+      "value": 10.771942503508885,
+      "source_row": 239
+    }
+  ]
+}

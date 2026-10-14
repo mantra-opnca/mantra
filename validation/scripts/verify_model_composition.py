@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Issue #34: assert what `validation/model_composition/README.md` claims, from its reports.
+
+Every claim the page makes in prose beyond its generated tables is checked here, against the full
+reports where they exist and against the smoke reports `just validation` writes every commit, so
+neither a rerun nor a code change can leave the page claiming what the code no longer does.
+
+Usage: verify_model_composition.py ROOT
+"""
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+REPORTS = ROOT / "validation/model_composition/reports"
+PK_EFFECTS = {"ETA_KA", "ETA_KE"}
+FAILURES = []
+
+
+def check(condition, message):
+    if not condition:
+        FAILURES.append(message)
+
+
+def omega_claims(report, name):
+    initial = report["initial_objective"]
+    total = initial["pk"] + initial["biomarker"]
+    check(abs(initial["joint"] - total) <= 1e-8 * total,
+          f"{name}: the joint objective at the declared point is the sum of the separate ones")
+    check(report["chart"]["structured"]["omega_coordinates"] == 6
+          and report["chart"]["unstructured"]["omega_coordinates"] == 10,
+          f"{name}: the block-diagonal chart has 6 Omega coordinates where the dense one has 10")
+    for row in report["optimizers"]:
+        label = f"{name}, {row['optimizer']}"
+        separate = row["separate"]["objective"]
+        check(abs(row["objective_gap"]) <= 1e-8 * separate,
+              f"{label}: one fit reaches the separate fits' summed objective")
+        check(row["max_abs_cross_covariance"] == 0.0,
+              f"{label}: every cross-subsystem covariance is exactly zero")
+        check(row["max_parameter_relative_gap"] <= 1e-4,
+              f"{label}: every parameter agrees with the separate fits to 1e-4")
+        check(row["max_omega_correlation_gap"] <= 1e-3,
+              f"{label}: every Omega cell agrees with the separate fits to 1e-3 correlation units")
+        check(row["joint"]["converged"] == row["separate"]["converged"],
+              f"{label}: one fit converges exactly where the separate fits do")
+    control = report["control"]
+    check(control["objective"] < control["separate_objective"] - 1.0,
+          f"{name}: the unstructured control reaches a different, lower objective")
+    check(control["max_omega_correlation_gap"] > 0.05,
+          f"{name}: the unstructured control estimates cross-subsystem correlations")
+    for cell in report["uncertainty"]["structured"]:
+        cross = "covariance" in cell["parameter"] and (
+            sum(e in cell["parameter"] for e in PK_EFFECTS) == 1)
+        if cross:
+            check(cell["derivation"]["kind"] == "fixed_zero" and not cell["has_coordinate"],
+                  f"{name}: {cell['parameter']} is reported as a structural zero")
+    for cell in report["uncertainty"]["unstructured"]:
+        if "covariance" in cell["parameter"]:
+            check(cell["derivation"]["kind"] == "independent"
+                  and (cell["standard_deviation"] or 0.0) > 0.0,
+                  f"{name}: unstructured {cell['parameter']} is estimated with an error")
+
+
+def main():
+    found = False
+    for file, claims in [("omega_structure", omega_claims)]:
+        for suffix in ("", "_smoke"):
+            path = REPORTS / f"{file}{suffix}.json"
+            if path.exists():
+                found = True
+                claims(json.loads(path.read_text()), path.name)
+    check(found, "no model-composition report found")
+    if FAILURES:
+        raise SystemExit("validation/model_composition/README.md claims what its reports do not:\n- "
+                         + "\n- ".join(FAILURES))
+    print("model composition claims hold")
+
+
+if __name__ == "__main__":
+    main()
