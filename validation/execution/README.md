@@ -81,7 +81,7 @@ committing first, running
 longer applies to the baseline's source.
 
 <!-- generated:invariance:begin -->
-Baseline `9a46f19496` against `0b853a1d69`: **319 of 349 cases identical**; 30 differ as declared.
+Baseline `9a46f19496` against `ecc348d42d`: **319 of 349 cases identical**; 30 differ as declared.
 
 Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
 
@@ -102,7 +102,7 @@ Before comparison both builds' outputs are parsed and any declared wire change i
 | `stopping/occasion/loose-gradient` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
 | `stopping/occasion/plateau` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
 | `stopping/occasion/to-convergence` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `uncertainty/occasion/*` | 2 | issue #276: draws at which a subject has no Laplace term are failed draws, where they were counted successful on a shifted value |
+| `uncertainty/occasion/*` | 2 | issue #276: draws at which a subject has no Laplace term are failed draws, where they were counted successful on a shifted value; issue #283: the connection-aware report's one draw read where every subject's mode search stopped short names them and is counted in the dOFV summary |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
