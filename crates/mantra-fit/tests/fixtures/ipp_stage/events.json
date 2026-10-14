@@ -1,0 +1,512 @@
+{
+ "covariates": [
+  {
+   "id": "ipp.pk.ETA_CL",
+   "missingness": {
+    "policy": "forbidden"
+   },
+   "value": {
+    "type": "numeric",
+    "unit": "1"
+   }
+  },
+  {
+   "id": "ipp.pk.ETA_V",
+   "missingness": {
+    "policy": "forbidden"
+   },
+   "value": {
+    "type": "numeric",
+    "unit": "1"
+   }
+  }
+ ],
+ "records": [
+  {
+   "administration": "extravascular",
+   "amount": 200.0,
+   "kind": "dose",
+   "order": 0,
+   "source_row": 0,
+   "subject": "S01",
+   "time": 0.0
+  },
+  {
+   "covariate": "ipp.pk.ETA_CL",
+   "kind": "covariate_value",
+   "order": null,
+   "source_row": 1,
+   "subject": "S01",
+   "time": 0.0,
+   "value": 0.32028488777106273
+  },
+  {
+   "covariate": "ipp.pk.ETA_V",
+   "kind": "covariate_value",
+   "order": null,
+   "source_row": 2,
+   "subject": "S01",
+   "time": 0.0,
+   "value": 0.1222181822643742
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 3,
+   "subject": "S01",
+   "time": 0.5,
+   "value": 2.2850883147156504
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 4,
+   "subject": "S01",
+   "time": 1.0,
+   "value": 3.9004051136092377
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 5,
+   "subject": "S01",
+   "time": 1.0,
+   "value": 24.723547406940728
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 6,
+   "subject": "S01",
+   "time": 2.0,
+   "value": 4.29758046917213
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 7,
+   "subject": "S01",
+   "time": 3.0,
+   "value": 16.633115131034263
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 8,
+   "subject": "S01",
+   "time": 4.0,
+   "value": 3.145142892008804
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 9,
+   "subject": "S01",
+   "time": 6.0,
+   "value": 12.97999702408257
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 10,
+   "subject": "S01",
+   "time": 8.0,
+   "value": 1.9783894340362285
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 11,
+   "subject": "S01",
+   "time": 10.0,
+   "value": 13.83380373474046
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 12,
+   "subject": "S01",
+   "time": 12.0,
+   "value": 0.9096223615316171
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 13,
+   "subject": "S01",
+   "time": 16.0,
+   "value": 17.46779181006267
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 14,
+   "subject": "S01",
+   "time": 24.0,
+   "value": 0.15864968930240328
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 15,
+   "subject": "S01",
+   "time": 24.0,
+   "value": 24.315378684564287
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 16,
+   "subject": "S01",
+   "time": 36.0,
+   "value": 28.32058397060493
+  },
+  {
+   "administration": "extravascular",
+   "amount": 200.0,
+   "kind": "dose",
+   "order": 0,
+   "source_row": 17,
+   "subject": "S02",
+   "time": 0.0
+  },
+  {
+   "covariate": "ipp.pk.ETA_CL",
+   "kind": "covariate_value",
+   "order": null,
+   "source_row": 18,
+   "subject": "S02",
+   "time": 0.0,
+   "value": 0.3556644435512886
+  },
+  {
+   "covariate": "ipp.pk.ETA_V",
+   "kind": "covariate_value",
+   "order": null,
+   "source_row": 19,
+   "subject": "S02",
+   "time": 0.0,
+   "value": 0.3159395522481441
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 20,
+   "subject": "S02",
+   "time": 0.5,
+   "value": 1.894023394425395
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 21,
+   "subject": "S02",
+   "time": 1.0,
+   "value": 3.036907091282988
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 22,
+   "subject": "S02",
+   "time": 1.0,
+   "value": 25.15750094726871
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 23,
+   "subject": "S02",
+   "time": 2.0,
+   "value": 3.566970954449391
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 24,
+   "subject": "S02",
+   "time": 3.0,
+   "value": 16.198203511019617
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 25,
+   "subject": "S02",
+   "time": 4.0,
+   "value": 3.1238920266414256
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 26,
+   "subject": "S02",
+   "time": 6.0,
+   "value": 13.667743113119132
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 27,
+   "subject": "S02",
+   "time": 8.0,
+   "value": 1.689254587501792
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 28,
+   "subject": "S02",
+   "time": 10.0,
+   "value": 13.588498174283867
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 29,
+   "subject": "S02",
+   "time": 12.0,
+   "value": 1.1304774799462571
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 30,
+   "subject": "S02",
+   "time": 16.0,
+   "value": 19.540268211701292
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 31,
+   "subject": "S02",
+   "time": 24.0,
+   "value": 0.2128126298498052
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 32,
+   "subject": "S02",
+   "time": 24.0,
+   "value": 24.57552503010474
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 33,
+   "subject": "S02",
+   "time": 36.0,
+   "value": 29.794900413314902
+  },
+  {
+   "administration": "extravascular",
+   "amount": 200.0,
+   "kind": "dose",
+   "order": 0,
+   "source_row": 34,
+   "subject": "S03",
+   "time": 0.0
+  },
+  {
+   "covariate": "ipp.pk.ETA_CL",
+   "kind": "covariate_value",
+   "order": null,
+   "source_row": 35,
+   "subject": "S03",
+   "time": 0.0,
+   "value": 0.13395536810578293
+  },
+  {
+   "covariate": "ipp.pk.ETA_V",
+   "kind": "covariate_value",
+   "order": null,
+   "source_row": 36,
+   "subject": "S03",
+   "time": 0.0,
+   "value": 0.020066591949504727
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 37,
+   "subject": "S03",
+   "time": 0.5,
+   "value": 2.7842269858467925
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 38,
+   "subject": "S03",
+   "time": 1.0,
+   "value": 3.571574468543699
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 39,
+   "subject": "S03",
+   "time": 1.0,
+   "value": 24.010149425737463
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 40,
+   "subject": "S03",
+   "time": 2.0,
+   "value": 5.367013492968822
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 41,
+   "subject": "S03",
+   "time": 3.0,
+   "value": 15.917134455687963
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 42,
+   "subject": "S03",
+   "time": 4.0,
+   "value": 3.26659844500469
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 43,
+   "subject": "S03",
+   "time": 6.0,
+   "value": 13.07170174993356
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 44,
+   "subject": "S03",
+   "time": 8.0,
+   "value": 2.514010882457675
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 45,
+   "subject": "S03",
+   "time": 10.0,
+   "value": 11.840398648733279
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 46,
+   "subject": "S03",
+   "time": 12.0,
+   "value": 1.1753404314238804
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 47,
+   "subject": "S03",
+   "time": 16.0,
+   "value": 16.25934847193836
+  },
+  {
+   "endpoint": "pk.CONC",
+   "kind": "excluded_observation",
+   "order": null,
+   "reason": "composition stage ipp: the pk data are the upstream fit's",
+   "source_row": 48,
+   "subject": "S03",
+   "time": 24.0,
+   "value": 0.23202157044279786
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 49,
+   "subject": "S03",
+   "time": 24.0,
+   "value": 24.346282429286113
+  },
+  {
+   "endpoint": "pd.RESP",
+   "kind": "observation",
+   "order": null,
+   "source_row": 50,
+   "subject": "S03",
+   "time": 36.0,
+   "value": 29.306895200154443
+  }
+ ],
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "amount": "mg",
+  "concentration": "mg/L",
+  "time": "h"
+ }
+}

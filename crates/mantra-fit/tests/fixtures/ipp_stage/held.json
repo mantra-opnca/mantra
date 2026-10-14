@@ -1,0 +1,21 @@
+{
+  "schema_version": "mantra.held-parameter-request/v1alpha1",
+  "held": [
+    {
+      "kind": "parameter",
+      "id": "pk.CL"
+    },
+    {
+      "kind": "parameter",
+      "id": "pk.V"
+    },
+    {
+      "kind": "parameter",
+      "id": "pk.KA"
+    },
+    {
+      "kind": "parameter",
+      "id": "pk.SIGMA_CONC"
+    }
+  ]
+}

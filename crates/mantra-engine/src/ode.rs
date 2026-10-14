@@ -3006,6 +3006,27 @@ fn solve_ode_run_value_only(
     Ok(results)
 }
 
+/// The jet whose order and grading the higher-order state is packed under: a random effect where
+/// there is one, which is always seeded with the plan's grading, and otherwise the first
+/// parameter that is not a constant. A covariate is a dense constant in the same map (issue #60),
+/// so taking the map's first entry gave a dense packing index whenever a covariate's id sorted
+/// before every parameter's, and the graded state then panicked on a slot the grading drops
+/// (found under issue #34, whose sequential stages name covariates `ipp.*`).
+fn graded_reference<'a>(
+    fixed: &'a BTreeMap<SemanticId, HigherOrderDual>,
+    random: &'a BTreeMap<SemanticId, HigherOrderDual>,
+) -> Option<&'a HigherOrderDual> {
+    random
+        .values()
+        .next()
+        .or_else(|| {
+            fixed
+                .values()
+                .find(|value| value.d3.grading() != Grading::dense())
+        })
+        .or_else(|| fixed.values().next())
+}
+
 fn central_concentration_unsupported() -> MantraError {
     MantraError::Unsupported(
         "central_concentration prediction requires a one_compartment_linear component".into(),
@@ -9939,16 +9960,11 @@ fn solve_ode_segment_higher_order(
     }
 
     let n = ode.compartments.len();
-    let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
-    let max_order = fixed.values().next().map_or(4, |value| value.max_order);
-    let d3_grading = fixed
-        .values()
-        .next()
-        .map_or_else(Grading::dense, |value| value.d3.grading());
-    let d4_grading = fixed
-        .values()
-        .next()
-        .map_or_else(Grading::dense, |value| value.d4.grading());
+    let reference = graded_reference(fixed, random);
+    let dimension = reference.map_or(0, |value| value.d1.len());
+    let max_order = reference.map_or(4, |value| value.max_order);
+    let d3_grading = reference.map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = reference.map_or_else(Grading::dense, |value| value.d4.grading());
     let index = Rc::new(SymmetricIndex::build(
         dimension, max_order, d3_grading, d4_grading,
     ));
@@ -10352,16 +10368,11 @@ fn solve_ode_run_higher_order(
     }
 
     let n = ode.compartments.len();
-    let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
-    let max_order = fixed.values().next().map_or(4, |value| value.max_order);
-    let d3_grading = fixed
-        .values()
-        .next()
-        .map_or_else(Grading::dense, |value| value.d3.grading());
-    let d4_grading = fixed
-        .values()
-        .next()
-        .map_or_else(Grading::dense, |value| value.d4.grading());
+    let reference = graded_reference(fixed, random);
+    let dimension = reference.map_or(0, |value| value.d1.len());
+    let max_order = reference.map_or(4, |value| value.max_order);
+    let d3_grading = reference.map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = reference.map_or_else(Grading::dense, |value| value.d4.grading());
     let index = Rc::new(SymmetricIndex::build(
         dimension, max_order, d3_grading, d4_grading,
     ));
@@ -10704,9 +10715,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
     // via dual arithmetic inside the RHS closure, and mismatched non-dense gradings there would be
     // a genuine bug, not a case `effective_grading` should paper over.
-    let zero_compartment = fixed
-        .values()
-        .next()
+    let zero_compartment = graded_reference(fixed, random)
         .map(HigherOrderDual::zeros_like)
         .unwrap_or_else(|| HigherOrderDual::constant(0.0, dimension));
     let initial = model.initial_state_forward(fixed, random, dimension)?;
