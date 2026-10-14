@@ -1,6 +1,7 @@
 //! Riemannian product-manifold charts, sampling-time simplices, and vector transport.
 
 pub mod boundary;
+pub mod cholesky_pattern;
 pub mod connection;
 pub mod covariance_chart;
 pub mod curvature;
@@ -12,6 +13,7 @@ pub mod product;
 pub mod transport;
 
 pub use boundary::{BoundaryDiagnostics, BoundaryThreatLevel, FactorBoundaryStatus};
+pub use cholesky_pattern::CholeskyPattern;
 pub use connection::{
     exponential_map, finite_difference_metric_jet, levi_civita_connection, GeodesicConfig,
     GeodesicResult, LeviCivitaConnection, MetricJet, MetricTensor,
@@ -30,6 +32,8 @@ pub use transport::{
     isometric_vector_transport, riemannian_inner_product, transport_coordinate_tangent,
 };
 
+use std::sync::Arc;
+
 use mantra_model::cholesky;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -42,12 +46,20 @@ use serde::{Deserialize, Serialize};
 /// of that matrix; a point made from a factor ([`Self::from_lower`]) carries that factor, and its
 /// matrix is the product. The chart's coordinates and their derivatives are read from the factor,
 /// so a point reads back the coordinates it was made from.
+///
+/// A point may carry a [`CholeskyPattern`] (issue #34): a block-diagonal covariance whose
+/// cross-group entries are structural zeros. Its coordinates are then the free ones only, and the
+/// Jacobians have a column for each free coordinate; their rows still follow the whole lower
+/// triangle of the matrix, whose structural rows are zero. The pattern belongs to the chart, not to
+/// the matrix, so the wire form does not carry it: whoever reads a point back attaches it again.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "SpdPointDocument", into = "SpdPointDocument")]
 #[schemars(with = "SpdPointDocument")]
 pub struct SpdPoint {
     matrix: Vec<Vec<f64>>,
     lower: Vec<Vec<f64>>,
+    /// `None` for the dense chart; never a dense pattern, so a dense point is one thing.
+    pattern: Option<Arc<CholeskyPattern>>,
 }
 
 /// The wire form of an [`SpdPoint`]: the matrix alone.
@@ -75,7 +87,11 @@ impl From<SpdPoint> for SpdPointDocument {
 impl SpdPoint {
     pub fn new(matrix: Vec<Vec<f64>>) -> Result<Self> {
         let lower = cholesky(&matrix)?;
-        Ok(Self { matrix, lower })
+        Ok(Self {
+            matrix,
+            lower,
+            pattern: None,
+        })
     }
 
     /// The point whose lower Cholesky factor is `lower`, checked as a factor
@@ -86,6 +102,7 @@ impl SpdPoint {
         Ok(Self {
             matrix: mantra_model::covariance_from_lower(&lower),
             lower,
+            pattern: None,
         })
     }
 
@@ -101,7 +118,62 @@ impl SpdPoint {
             ));
         }
         mantra_model::validate_covariance_factor(&lower, lower.len(), false)?;
-        Ok(Self { matrix, lower })
+        Ok(Self {
+            matrix,
+            lower,
+            pattern: None,
+        })
+    }
+
+    /// This point on the chart of `pattern`: an error unless the factor and the matrix are exactly
+    /// zero in every structural cell. A dense pattern leaves the point dense.
+    pub fn with_pattern(mut self, pattern: Arc<CholeskyPattern>) -> Result<Self> {
+        pattern.check_structural_zeros(&self.lower, "Cholesky factor")?;
+        pattern.check_structural_zeros(&self.matrix, "covariance")?;
+        self.pattern = (!pattern.is_dense()).then_some(pattern);
+        Ok(self)
+    }
+
+    /// The point whose free log-Cholesky coordinates under `pattern` are `coordinates`: the
+    /// inverse of `coordinates()` on a point carrying `pattern`.
+    pub fn from_pattern_coordinates(
+        pattern: &Arc<CholeskyPattern>,
+        coordinates: &[f64],
+    ) -> Result<Self> {
+        let dense = pattern.scatter(coordinates)?;
+        let dimension = pattern.dimension();
+        let mut lower = vec![vec![0.0; dimension]; dimension];
+        for &(i, j) in pattern.entries() {
+            let position = i * (i + 1) / 2 + j;
+            lower[i][j] = if i == j {
+                dense[position].exp()
+            } else {
+                dense[position]
+            };
+        }
+        Self::from_lower(lower)?.with_pattern(Arc::clone(pattern))
+    }
+
+    /// The structure this point's chart carries; `None` for the dense chart.
+    pub fn pattern(&self) -> Option<&Arc<CholeskyPattern>> {
+        self.pattern.as_ref()
+    }
+
+    /// The number of log-Cholesky coordinates of this point's chart.
+    pub fn coordinate_count(&self) -> usize {
+        let dimension = self.matrix.len();
+        self.pattern
+            .as_ref()
+            .map_or(dimension * (dimension + 1) / 2, |pattern| {
+                pattern.coordinate_count()
+            })
+    }
+
+    fn restrict_columns(&self, rows: Vec<Vec<f64>>) -> Result<Vec<Vec<f64>>> {
+        match &self.pattern {
+            None => Ok(rows),
+            Some(pattern) => rows.iter().map(|row| pattern.restrict(row)).collect(),
+        }
     }
 
     pub fn matrix(&self) -> &Vec<Vec<f64>> {
@@ -127,6 +199,7 @@ impl SpdPoint {
     }
 
     /// Log-Cholesky coordinates: diagonal entries are logged; strict lower entries are direct.
+    /// Under a pattern, the free entries only.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let lower = &self.lower;
         let mut coordinates = Vec::new();
@@ -135,7 +208,10 @@ impl SpdPoint {
                 coordinates.push(if i == j { value.ln() } else { *value });
             }
         }
-        Ok(coordinates)
+        match &self.pattern {
+            None => Ok(coordinates),
+            Some(pattern) => pattern.restrict(&coordinates),
+        }
     }
 
     pub fn from_coordinates(dimension: usize, coordinates: &[f64]) -> Result<Self> {
@@ -197,7 +273,7 @@ impl SpdPoint {
                 jacobian.push(row);
             }
         }
-        Ok((values, jacobian))
+        Ok((values, self.restrict_columns(jacobian)?))
     }
 
     /// Second derivative of each natural-scale lower-triangle entry `Omega[a][b]` with respect to
@@ -258,7 +334,10 @@ impl SpdPoint {
                                     + (if b == i { d_l_aj } else { 0.0 }));
                     }
                 }
-                hessians.push(hessian);
+                hessians.push(match &self.pattern {
+                    None => hessian,
+                    Some(pattern) => self.restrict_columns(pattern.restrict(&hessian)?)?,
+                });
             }
         }
         Ok((values, hessians))
@@ -274,7 +353,10 @@ impl SpdPoint {
             .zip(tangent)
             .map(|(x, v)| x + step * v)
             .collect();
-        Self::from_coordinates(self.matrix.len(), &updated)
+        match &self.pattern {
+            None => Self::from_coordinates(self.matrix.len(), &updated),
+            Some(pattern) => Self::from_pattern_coordinates(pattern, &updated),
+        }
     }
 }
 
@@ -781,6 +863,175 @@ mod tests {
         assert!(
             (inner_x - inner_y).abs() < 1e-14,
             "isometry error: inner_x={inner_x}, inner_y={inner_y}"
+        );
+    }
+
+    /// A covariance with groups `{0,2}` and `{1,3}`: zero between groups, a full block within each.
+    fn interleaved_block_diagonal_covariance() -> Vec<Vec<f64>> {
+        vec![
+            vec![0.30, 0.00, 0.07, 0.00],
+            vec![0.00, 0.12, 0.00, -0.04],
+            vec![0.07, 0.00, 0.25, 0.00],
+            vec![0.00, -0.04, 0.00, 0.09],
+        ]
+    }
+
+    fn interleaved_pattern() -> Arc<CholeskyPattern> {
+        Arc::new(CholeskyPattern::block_diagonal(4, &[vec![0, 2], vec![1, 3]]).unwrap())
+    }
+
+    #[test]
+    fn block_diagonal_covariance_factor_is_exactly_zero_between_groups() {
+        // Interleaved and uneven groups: an argument that only holds for contiguous blocks fails.
+        for (covariance, groups) in [
+            (
+                interleaved_block_diagonal_covariance(),
+                vec![vec![0, 2], vec![1, 3]],
+            ),
+            (
+                vec![
+                    vec![0.40, 0.00, 0.00, 0.11],
+                    vec![0.00, 0.20, 0.00, 0.00],
+                    vec![0.00, 0.00, 0.05, 0.00],
+                    vec![0.11, 0.00, 0.00, 0.33],
+                ],
+                vec![vec![0, 3], vec![1], vec![2]],
+            ),
+        ] {
+            let pattern = Arc::new(CholeskyPattern::block_diagonal(4, &groups).unwrap());
+            let point = SpdPoint::new(covariance).unwrap();
+            for i in 0..4 {
+                for j in 0..i {
+                    if !pattern.contains(i, j) {
+                        assert_eq!(point.lower()[i][j], 0.0, "L[{i}][{j}] is not exactly zero");
+                    }
+                }
+            }
+            let patterned = point.with_pattern(Arc::clone(&pattern)).unwrap();
+            assert_eq!(patterned.coordinate_count(), pattern.coordinate_count());
+        }
+    }
+
+    #[test]
+    fn patterned_coordinates_round_trip_to_the_same_factor() {
+        let pattern = interleaved_pattern();
+        let point = SpdPoint::new(interleaved_block_diagonal_covariance())
+            .unwrap()
+            .with_pattern(Arc::clone(&pattern))
+            .unwrap();
+        let coordinates = point.coordinates().unwrap();
+        assert_eq!(coordinates.len(), 6);
+        let rebuilt = SpdPoint::from_pattern_coordinates(&pattern, &coordinates).unwrap();
+        assert_eq!(rebuilt.coordinates().unwrap(), coordinates);
+        for i in 0..4 {
+            for j in 0..4 {
+                assert!((rebuilt.lower()[i][j] - point.lower()[i][j]).abs() < 1e-15);
+                assert!((rebuilt.matrix()[i][j] - point.matrix()[i][j]).abs() < 1e-15);
+            }
+        }
+        assert_eq!(rebuilt.pattern(), Some(&pattern));
+        let stepped = point
+            .retract_coordinates(&[0.3, -0.2, 0.1, 0.05, -0.1, 0.2], 0.5)
+            .unwrap();
+        assert_eq!(stepped.pattern(), Some(&pattern));
+        assert_eq!(stepped.matrix()[1][0], 0.0);
+        assert_eq!(stepped.matrix()[3][2], 0.0);
+    }
+
+    #[test]
+    fn patterned_jacobians_are_the_dense_ones_restricted_and_match_central_differences() {
+        let pattern = interleaved_pattern();
+        let dense = SpdPoint::new(interleaved_block_diagonal_covariance()).unwrap();
+        let point = dense.clone().with_pattern(Arc::clone(&pattern)).unwrap();
+        let (values, jacobian) = point
+            .natural_lower_triangle_and_coordinate_jacobian()
+            .unwrap();
+        let (dense_values, dense_jacobian) = dense
+            .natural_lower_triangle_and_coordinate_jacobian()
+            .unwrap();
+        assert_eq!(values, dense_values);
+        assert_eq!(jacobian.len(), 10, "rows follow the whole lower triangle");
+        for (row, dense_row) in jacobian.iter().zip(&dense_jacobian) {
+            assert_eq!(row, &pattern.restrict(dense_row).unwrap());
+        }
+        let (_, hessians) = point
+            .natural_lower_triangle_second_coordinate_derivatives()
+            .unwrap();
+
+        // Central differences of the patterned chart itself, the oracle for both orders.
+        let coordinates = point.coordinates().unwrap();
+        let h = 1e-5;
+        let shifted = |c: usize, by: f64| {
+            let mut moved = coordinates.clone();
+            moved[c] += by;
+            SpdPoint::from_pattern_coordinates(&pattern, &moved).unwrap()
+        };
+        for c in 0..coordinates.len() {
+            let (plus, _) = shifted(c, h)
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap();
+            let (minus, _) = shifted(c, -h)
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap();
+            for row in 0..values.len() {
+                let difference = (plus[row] - minus[row]) / (2.0 * h);
+                assert!(
+                    (jacobian[row][c] - difference).abs() < 1e-8,
+                    "d(row {row})/d(coordinate {c}): {} vs {difference}",
+                    jacobian[row][c]
+                );
+            }
+            let (_, jacobian_plus) = shifted(c, h)
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap();
+            let (_, jacobian_minus) = shifted(c, -h)
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap();
+            for row in 0..values.len() {
+                assert_eq!(hessians[row].len(), coordinates.len());
+                for e in 0..coordinates.len() {
+                    let difference = (jacobian_plus[row][e] - jacobian_minus[row][e]) / (2.0 * h);
+                    assert!(
+                        (hessians[row][e][c] - difference).abs() < 1e-8,
+                        "d2(row {row})/d({e})d({c}): {} vs {difference}",
+                        hessians[row][e][c]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_pattern_is_refused_where_the_factor_is_not_zero_and_a_dense_one_changes_nothing() {
+        let correlated = SpdPoint::new(vec![
+            vec![0.30, 0.02, 0.07, 0.00],
+            vec![0.02, 0.12, 0.00, -0.04],
+            vec![0.07, 0.00, 0.25, 0.00],
+            vec![0.00, -0.04, 0.00, 0.09],
+        ])
+        .unwrap();
+        assert!(correlated
+            .clone()
+            .with_pattern(interleaved_pattern())
+            .is_err());
+
+        let dense = correlated
+            .clone()
+            .with_pattern(Arc::new(CholeskyPattern::dense(4)))
+            .unwrap();
+        assert!(dense.pattern().is_none());
+        assert_eq!(dense, correlated);
+        assert_eq!(
+            dense.coordinates().unwrap(),
+            correlated.coordinates().unwrap()
+        );
+        assert_eq!(
+            dense
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap(),
+            correlated
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap()
         );
     }
 }
