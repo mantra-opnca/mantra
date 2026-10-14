@@ -1110,6 +1110,16 @@ validation-solver-spike-plots:
 # matrix and its decision-gate write-up. Exploratory investigation, not a correctness/scientific-
 # invariant gate — deliberately not part of `validation`. See
 # validation/generic_ode_solver_comparison/README.md.
+# Issue #14: do the generic_ode steppers leave the admissible set, fail for it, or leave a cost
+# benefit at a loose tolerance (phase 0), and what do positivity-preserving prototypes do on the
+# same events (phase 1)? On demand: commit first, then run on the clean tree (issue #279).
+generic-ode-admissibility:
+    cargo build --release -p mantra-fit --example generic_ode_admissibility
+    python3 validation/scripts/generic_ode_admissibility.py .
+    python3 validation/scripts/render_generic_ode_admissibility.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_generic_ode_admissibility.py .
+    python3 validation/scripts/verify_generic_ode_admissibility.py .
+
 generic-ode-solver-comparison-spike:
     cargo run --release -p mantra-fit --example generic_ode_solver_comparison
     python3 validation/scripts/verify_generic_ode_solver_comparison.py

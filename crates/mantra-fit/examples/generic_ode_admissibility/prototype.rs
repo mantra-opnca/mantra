@@ -114,6 +114,11 @@ impl Run<'_> {
                 let Some((high, low)) = self.attempt(y, q, dt) else {
                     return Err(format!("singular stage system at t={t}"));
                 };
+                // A fixed step takes every attempt; one that is not finite (the NSFD denominator
+                // `exp(lambda h)` overflows on a long step) ends the run.
+                if !high.iter().all(|v| v.is_finite()) {
+                    return Err(format!("non-finite state at t={t} with a fixed step of {dt}"));
+                }
                 Self::fold_min(&mut self.min_any, &high);
                 Self::fold_min(&mut self.min_any, &low);
                 self.accepted += 1;
@@ -133,6 +138,8 @@ impl Run<'_> {
             Self::fold_min(&mut self.min_any, &high);
             Self::fold_min(&mut self.min_any, &low);
             let n = y.len();
+            // A non-finite attempt has a non-finite error estimate and is refused below.
+            let finite = high.iter().chain(&low).all(|v| v.is_finite());
             let err = ((0..n)
                 .map(|i| {
                     let scale = self.atol + self.rtol * y[i].abs().max(high[i].abs());
@@ -142,7 +149,7 @@ impl Run<'_> {
                 / n as f64)
                 .sqrt();
             let exponent = 1.0 / self.scheme.estimate_order();
-            if err.is_finite() && err <= 1.0 {
+            if finite && err.is_finite() && err <= 1.0 {
                 self.accepted += 1;
                 *y = high;
                 Self::fold_min(&mut self.min_accepted, &self.pds.project(y));

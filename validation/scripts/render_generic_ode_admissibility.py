@@ -197,35 +197,59 @@ def prototype_block(report):
         runs = [r for r in report["prototype"] if r.get("scheme") == scheme and "harness_failure" not in r]
         ok = [r for r in runs if r["ok"]]
         stage_min = min((v for r in runs for v in (r.get("min_any_stage") or []) if v is not None), default=None)
-        invariant = max((r["invariant_residual"] for r in ok if r.get("invariant_residual") is not None), default=None)
-        lifted = max((r["lifted_invariant_residual"] for r in ok if r.get("lifted_invariant_residual") is not None), default=None)
-        gap = max((r.get("max_lift_gap") or 0.0 for r in ok if r["fixture"].startswith("tmdd")), default=None)
+        invariant = max((r["invariant_residual"] for r in ok if r.get("invariant_residual") is not None
+                         and not r["fixture"].startswith("tmdd") and r["variant"] != "order_positive_start"), default=None)
+        lifted = max((r["lifted_invariant_residual"] for r in ok if r.get("lifted_invariant_residual") is not None
+                      and r["variant"] != "order_positive_start"), default=None)
+        gap = max((r.get("max_lift_gap") or 0.0 for r in ok if r["fixture"].startswith("tmdd")
+                   and r.get("rtol") is not None and r["rtol"] <= 1e-6), default=None)
         folded = sum(r.get("folded_terms") or 0 for r in runs)
         rows.append([scheme, len(runs), len(runs) - len(ok), sci(stage_min), sci(invariant), sci(lifted), sci(gap), folded])
-    return table(["scheme", "runs", "failed (step budget)", "smallest stage value, any run",
-                  "model invariants, max residual / scale", "TMDD lifted invariants, max residual / scale",
-                  "TMDD lifted pair, max disagreement", "MPDeC terms folded"],
+    return table(["scheme", "runs", "failed (step budget or non-finite)", "smallest stage value, any run",
+                  "invariants of the linear, MM and Hill fixtures, max residual / scale",
+                  "TMDD lifted invariants, max residual / scale",
+                  "TMDD lifted pair, max disagreement at rtol <= 1e-6", "MPDeC terms folded"],
                  ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
-def observed_orders(report):
-    """`{(fixture, scheme): order}` from the last halving of the fixed-step study."""
+ORDER_FLOOR = 1e-11  # a halving whose finer error is below this is rounding, not order
+
+
+def pairwise_orders(report, fixture, scheme, variant="order"):
+    """The order of each halving of the fixed step, `log2(e(h) / e(h/2))`, over the halvings whose
+    finer error is above the rounding floor, coarsest first."""
+    runs = sorted((r for r in report["prototype"] if r["fixture"] == fixture and r["variant"] == variant
+                   and r.get("scheme") == scheme and r.get("ok")), key=lambda r: -r["fixed_dt"])
+    errors = [r["state_error_over_scale"] for r in runs]
+    return [math.log2(a / b) for a, b in zip(errors, errors[1:]) if b >= ORDER_FLOOR and a > 0]
+
+
+def observed_orders(report, variant="order"):
+    """`{(fixture, scheme): (finest order, smallest, largest)}`."""
     out = {}
     for fixture in fixtures_of(report):
         for scheme in SCHEMES:
-            runs = sorted((r for r in report["prototype"] if r["fixture"] == fixture and r["variant"] == "order"
-                           and r.get("scheme") == scheme and r.get("ok")), key=lambda r: -r["fixed_dt"])
-            errors = [r["state_error_over_scale"] for r in runs]
-            if len(errors) >= 2 and errors[-1] > 0 and errors[-2] > 0:
-                out[(fixture, scheme)] = math.log2(errors[-2] / errors[-1])
+            orders = pairwise_orders(report, fixture, scheme, variant)
+            if orders:
+                out[(fixture, scheme)] = (orders[-1], min(orders), max(orders))
     return out
 
 
+def order_cell(entry):
+    if entry is None:
+        return ""
+    finest, low, high = entry
+    return f"{finest:.2f} ({low:.2f} to {high:.2f})"
+
+
 def order_block(report):
-    orders = observed_orders(report)
-    rows = [[f"`{fixture}`"] + [f"{orders[(fixture, s)]:.2f}" if (fixture, s) in orders else "" for s in SCHEMES]
-            for fixture in fixtures_of(report)]
-    return table(["fixture"] + [f"{s} (nominal {NOMINAL_ORDER[s]})" for s in SCHEMES], ["---"] + ["---:"] * len(SCHEMES), rows)
+    empty, positive = observed_orders(report), observed_orders(report, "order_positive_start")
+    rows = []
+    for fixture in fixtures_of(report):
+        rows.append([f"`{fixture}`", "declared"] + [order_cell(empty.get((fixture, s))) for s in SCHEMES])
+        rows.append(["", "empty compartments filled"] + [order_cell(positive.get((fixture, s))) for s in SCHEMES])
+    return table(["fixture", "start"] + [f"{s} (nominal {NOMINAL_ORDER[s]})" for s in SCHEMES],
+                 ["---", "---"] + ["---:"] * len(SCHEMES), rows)
 
 
 def frontier(report, fixture, target):

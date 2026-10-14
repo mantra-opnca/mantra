@@ -382,10 +382,10 @@ def events_document(doses, times, values=None):
 
 
 # ----------------------------------------------------------------------------------------------- oracle
-def oracle(fixture, p, doses, times):
+def oracle(fixture, p, doses, times, initial=None):
     """Every amount at `times` (rows), by Radau at rtol 1e-12 between the declared dose events."""
     f, _ = fixture.rhs(p)
-    y = np.array(fixture.initial(p), dtype=float)
+    y = np.array(fixture.initial(p) if initial is None else initial, dtype=float)
     stops = sorted({t for t, _, _ in doses} | {t + d for t, _, d in doses if d} | set(times))
     out = {}
     t = 0.0
@@ -529,7 +529,9 @@ def score_solve(fixture, p, doses, times, truth, result):
     scored["min_amount"] = min(lows) if lows else None
     scored["negative"] = bool(lows) and min(lows) < -floor
     scored["min_evaluated"] = min([v for v in (result.get("evaluated_min") or []) if v is not None], default=None)
-    if result["ok"]:
+    if result["ok"] and any(v is None for v in result["predictions"]):
+        scored["ok"], scored["error"] = False, {"kind": "non_finite_prediction"}
+    if scored["ok"]:
         predictions = np.array(result["predictions"], dtype=float)
         observed = truth[:, 0]
         scale = np.maximum(np.abs(observed), 1e-6 * fixture.scale)
@@ -663,10 +665,16 @@ def phase0_cost(root, workdir, fixture_list):
 
 
 # -------------------------------------------------------------------------------------------- phase 1
-def prototype_request(fixture, doses, times, eta, runs):
+def positive_start(fixture, p):
+    """The fixture's initial state with every empty compartment given 5% of the scale: the order
+    study's control for a Patankar weight read off an empty receiver."""
+    return [v if v > 0 else 0.05 * fixture.scale for v in fixture.initial(p)]
+
+
+def prototype_request(fixture, doses, times, eta, runs, initial=None):
     p = fixture.individual(eta)
     return {"mode": "prototype", "fixture": fixture_kind(fixture), "params": fixture.twin_params(p),
-            "initial": fixture.initial(p),
+            "initial": fixture.initial(p) if initial is None else initial,
             "doses": [dict({"time": t, "amount": a, "compartment": 0}, **({"duration": d} if d else {}))
                       for t, a, d in doses],
             "outputs": times, "runs": runs, "repeats": 3}
@@ -713,11 +721,14 @@ def phase1(root, fixture_list, workers):
             if run["scheme"] == "nsfd":
                 run["lambda"] = fixture.lam
         jobs.append((fixture, "order", doses, times, eta, prototype_request(fixture, doses, times, eta, runs)))
+        start = positive_start(fixture, fixture.individual(eta))
+        jobs.append((fixture, "order_positive_start", doses, times, eta,
+                     prototype_request(fixture, doses, times, eta, runs, initial=start)))
 
     def work(job):
         fixture, variant, doses, times, eta, request = job
         p = fixture.individual(eta)
-        truth = oracle(fixture, p, doses, times)
+        truth = oracle(fixture, p, doses, times, initial=request["initial"])
         response = call(root, request)
         if "results" not in response:
             return [{"fixture": fixture.name, "variant": variant, "harness_failure": response}]
@@ -727,7 +738,9 @@ def phase1(root, fixture_list, workers):
             row.update({k: r.get(k) for k in ("ok", "wall_ms", "accepted_steps", "rejected_steps", "flow_evaluations",
                                               "linear_solves", "folded_terms", "min_any_stage", "accepted_min",
                                               "max_lift_gap", "error")})
-            if r["ok"]:
+            if r["ok"] and any(v is None for o in r["outputs"] for v in o["amounts"]):
+                row["ok"], row["error"] = False, "non-finite output"
+            if row["ok"]:
                 amounts = np.array([o["amounts"] for o in r["outputs"]])
                 observed = truth[:, 0]
                 scale = np.maximum(np.abs(observed), 1e-6 * fixture.scale)
@@ -814,6 +827,8 @@ def main():
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--skip-objective", action="store_true")
     parser.add_argument("--output")
+    parser.add_argument("--phases", default="twin,solve,cost,objective,prototype",
+                        help="for development: the phases to run (the evidence runs them all)")
     args = parser.parse_args()
     root = Path(args.root).resolve()
     fixture_list = fixtures()
@@ -839,14 +854,18 @@ def main():
     }
     with tempfile.TemporaryDirectory() as directory:
         workdir = Path(directory)
-        report["twin_checks"] = twin_checks(root, workdir, fixture_list)
+        phases = set(args.phases.split(","))
+        report["phases"] = sorted(phases)
+        report["twin_checks"] = twin_checks(root, workdir, fixture_list) if "twin" in phases else []
         print("phase 0: solves", file=sys.stderr)
-        report["solve"] = phase0_solve(root, workdir, fixture_list, args.workers)
+        report["solve"] = phase0_solve(root, workdir, fixture_list, args.workers) if "solve" in phases else []
         print("phase 0: cost (one request at a time)", file=sys.stderr)
-        report["cost"] = phase0_cost(root, workdir, fixture_list)
-        report["objective"] = [] if args.skip_objective else phase0_objective(root, workdir, fixture_list, args.workers)
+        report["cost"] = phase0_cost(root, workdir, fixture_list) if "cost" in phases else []
+        print("phase 0: population objective", file=sys.stderr)
+        report["objective"] = ([] if args.skip_objective or "objective" not in phases
+                               else phase0_objective(root, workdir, fixture_list, args.workers))
         print("phase 1: prototypes", file=sys.stderr)
-        report["prototype"] = phase1(root, fixture_list, args.workers)
+        report["prototype"] = phase1(root, fixture_list, args.workers) if "prototype" in phases else []
     report["gate"] = gate(report["solve"], report["objective"], report["cost"])
     evidence_provenance.stamp(report, root)
     output = Path(args.output) if args.output else root / LAYER / "reports" / "generic_ode_admissibility.json"
