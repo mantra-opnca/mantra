@@ -117,7 +117,9 @@ impl Run<'_> {
                 // A fixed step takes every attempt; one that is not finite (the NSFD denominator
                 // `exp(lambda h)` overflows on a long step) ends the run.
                 if !high.iter().all(|v| v.is_finite()) {
-                    return Err(format!("non-finite state at t={t} with a fixed step of {dt}"));
+                    return Err(format!(
+                        "non-finite state at t={t} with a fixed step of {dt}"
+                    ));
                 }
                 Self::fold_min(&mut self.min_any, &high);
                 Self::fold_min(&mut self.min_any, &low);
