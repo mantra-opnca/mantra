@@ -409,6 +409,19 @@ def oracle(fixture, p, doses, times):
     return np.array([out[t] for t in times])
 
 
+def lambert_w_of_exp(x):
+    """`W(exp(x))`, in log space where `exp(x)` overflows: Newton on `w + ln w = x`."""
+    if x < 500.0:
+        return float(np.real(lambertw(np.exp(x))))
+    w = x - math.log(x)
+    for _ in range(50):
+        step = (w + math.log(w) - x) / (1.0 + 1.0 / w)
+        w -= step
+        if abs(step) < 1e-15 * w:
+            break
+    return w
+
+
 def oracle_self_checks(fixture_list):
     """The oracle against closed forms: matrix exponential (linear), Lambert W (Michaelis-Menten)."""
     checks = []
@@ -425,7 +438,7 @@ def oracle_self_checks(fixture_list):
             numeric = oracle(fixture, p, [(0.0, fixture.scale, None)], times)
             a0, km, vmax = fixture.scale, p["km"], p["vmax"]
             log_z = np.log(a0 / km) + (a0 - vmax * np.array(times)) / km
-            central = km * np.real(lambertw(np.exp(log_z)))
+            central = km * np.array([lambert_w_of_exp(x) for x in log_z])
             exact = np.column_stack([central, a0 - central])
         else:
             continue
