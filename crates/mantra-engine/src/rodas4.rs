@@ -586,6 +586,54 @@ where
     }
 }
 
+/// The first step a run tries (Hairer, Norsett & Wanner I, II.4): the step at which an explicit
+/// Euler step's change in `f` would be the error tolerance, over the physical amounts `y0` with
+/// derivative `f0`, `f_at(h)` being the physical derivative at `y0 + h f0`. Issue #14: the
+/// first attempt used to span the whole segment, and on a stiff Michaelis-Menten elimination at
+/// rtol 1e-4 that one step passed the embedded error test with an amount of half the dose below
+/// zero (a relative error of 5e5), the whole run one accepted step.
+pub(crate) fn starting_step(
+    y0: &[f64],
+    f0: &[f64],
+    f_at: impl FnOnce(f64) -> Vec<f64>,
+    span: f64,
+    rtol: f64,
+    atol: &[f64],
+) -> f64 {
+    let n = y0.len().max(1) as f64;
+    let scale = |i: usize| atol[i] + rtol * y0[i].abs();
+    let rms = |v: &dyn Fn(usize) -> f64| -> f64 {
+        ((0..y0.len())
+            .map(|i| (v(i) / scale(i)).powi(2))
+            .sum::<f64>()
+            / n)
+            .sqrt()
+    };
+    let d0 = rms(&|i| y0[i]);
+    let d1 = rms(&|i| f0[i]);
+    let h0 = if d0 < 1e-5 || d1 < 1e-5 || !d1.is_finite() {
+        1e-6
+    } else {
+        0.01 * d0 / d1
+    }
+    .min(span);
+    let f1 = f_at(h0);
+    let d2 = rms(&|i| f1[i] - f0[i]) / h0;
+    let largest = if d2.is_finite() {
+        d1.max(d2)
+    } else {
+        f64::INFINITY
+    };
+    let h1 = if largest <= 1e-15 {
+        (h0 * 1e-3).max(1e-6)
+    } else if largest.is_finite() {
+        (0.01 / largest).powf(RODAS4.err_exp)
+    } else {
+        h0
+    };
+    (100.0 * h0).min(h1).min(span)
+}
+
 /// Advances the augmented state evaluated by `rhs_op` (`problem.eqn().rhs()` — identical to what
 /// every other `generic_ode` solver method at this derivative order evaluates) from `y0` at
 /// `base_time` through every one of `targets` (absolute times, sorted ascending, all
@@ -708,9 +756,31 @@ where
     let mut y = y0;
     let mut t = base_time;
     let mut next_idx = 0usize;
-    // Initial step-size guess: aim directly at the stop time, letting the controller shrink it on
-    // the first rejection. Reasonable for a research spike's short, event-delimited segments.
-    let mut dt_guess = t_stop - base_time;
+    let ctx = y.context().clone();
+    let f0 = {
+        let mut out = Rhs::V::zeros(n, ctx.clone());
+        rhs_op.call_inplace(&y, t, &mut out);
+        out
+    };
+    let physical = |v: &Rhs::V| -> Vec<f64> {
+        (0..physical_count)
+            .map(|i| v.get_index(i * physical_stride))
+            .collect()
+    };
+    let mut dt_guess = starting_step(
+        &physical(&y),
+        &physical(&f0),
+        |h| {
+            let mut y1 = y.clone();
+            y1.axpy(h, &f0, 1.0);
+            let mut out = Rhs::V::zeros(n, ctx.clone());
+            rhs_op.call_inplace(&y1, t + h, &mut out);
+            physical(&out)
+        },
+        t_stop - base_time,
+        rtol,
+        atol,
+    );
     let mut covered = crate::step_trace::is_tracing().then(Vec::new);
 
     while t < t_stop {

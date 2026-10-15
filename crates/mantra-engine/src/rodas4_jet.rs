@@ -638,7 +638,20 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
         let mut y = y0;
         let mut t = base_time;
         let mut next_idx = 0usize;
-        let mut dt_guess = t_stop - base_time;
+        let f0 = rhs(&y);
+        let primal = |v: &[T]| -> Vec<f64> { v.iter().map(DualNumber::value).collect() };
+        let (y_primal, f0_primal) = (primal(&y), primal(&f0));
+        let mut dt_guess = crate::rodas4::starting_step(
+            &y_primal,
+            &f0_primal,
+            |h| {
+                let y1: Vec<T> = y.iter().zip(&f0).map(|(a, b)| a.add(&b.scale(h))).collect();
+                primal(&rhs(&y1))
+            },
+            t_stop - base_time,
+            rtol,
+            atol,
+        );
         let mut covered = crate::step_trace::is_tracing().then(Vec::new);
 
         while t < t_stop {

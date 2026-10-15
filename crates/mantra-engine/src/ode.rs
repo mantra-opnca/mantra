@@ -11349,19 +11349,21 @@ mod tests {
     }
 
     /// Issue #14: a state watch records and never steers. The predictions inside one are the
-    /// predictions outside it, bit for bit, and it sees what it is there to see: the Rosenbrock
-    /// stepper's first attempt leaves the domain (a domain error, a rejected attempt, an
-    /// evaluation point below zero), and every accepted and written-out amount is the trajectory.
+    /// predictions outside it, bit for bit, and it sees what it is there to see: in the quiet tail
+    /// (the amount near 1e-29 of the dose by 2 h) the Rosenbrock steppers' grown steps put a stage
+    /// below zero (a domain error, a rejected attempt, an evaluation point below zero), and every
+    /// accepted and written-out amount is the trajectory.
     #[test]
     fn a_state_watch_sees_the_trials_and_changes_no_result() {
         let _guard = crate::telemetry::test_guard();
         let (cl, v, dose) = (40.0, 1.0, 1.0e6);
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
-        let subject = bolus_then_observations(dose, &[0.1, 0.5]);
+        let subject = bolus_then_observations(dose, &[0.1, 2.0]);
+        // `bdf` is not here: its corrector's iterates go below zero in this tail and it stops at
+        // the minimum step size (`a_newton_corrector_cannot_cross_a_quiet_tail_below_its_domain`).
         for (method, first) in [
-            (GenericOdeSolverMethod::Bdf, false),
             (GenericOdeSolverMethod::Rodas4, false),
-            (GenericOdeSolverMethod::Bdf, true),
+            (GenericOdeSolverMethod::Rodas4, true),
             (GenericOdeSolverMethod::Rodas4Jet, true),
         ] {
             let run = || -> Vec<f64> {
@@ -11408,14 +11410,12 @@ mod tests {
             for (output, &p) in watch.outputs.iter().zip(&watched) {
                 assert_eq!(output.amounts, vec![p], "{method:?}");
             }
-            if !(first && method == GenericOdeSolverMethod::Bdf) {
-                assert!(!watch.accepted.is_empty(), "{method:?}");
-                assert!(
-                    watch.accepted.iter().all(|s| s.amounts[0] > 0.0),
-                    "{method:?}"
-                );
-            }
-            if method != GenericOdeSolverMethod::Bdf {
+            assert!(!watch.accepted.is_empty(), "{method:?}");
+            assert!(
+                watch.accepted.iter().all(|s| s.amounts[0] > 0.0),
+                "{method:?}"
+            );
+            {
                 assert!(watch.domain_errors > 0, "{method:?}");
                 assert!(watch.rejected_trials > 0, "{method:?}");
                 assert!(
@@ -11570,58 +11570,191 @@ mod tests {
         }
     }
 
+    /// Issue #14: the Rosenbrock steppers' first attempt spanned the whole segment, and on
+    /// Michaelis-Menten elimination with `Vmax / Km = 1000` at rtol 1e-4 that single step passed
+    /// the embedded error test: the run was one accepted step and ended at an amount of -49 where
+    /// the solution is 1e-4. They now start from the Hairer-Wanner starting step and land on the
+    /// closed form `A = Km W((A0/Km) exp((A0 - Vmax t)/Km))`, evaluated here in log space.
+    #[test]
+    fn rosenbrock_steppers_do_not_take_a_whole_segment_on_trust() {
+        let _guard = crate::telemetry::test_guard();
+        let (vmax, km, dose) = (50.0, 0.05, 100.0);
+        let state = serde_json::json!({"op": "state", "id": "Central"});
+        let rate = serde_json::json!({"op": "divide",
+            "numerator": {"op": "multiply", "args": [{"op": "individual", "id": "VMAX_i"}, state]},
+            "denominator": {"op": "add", "args": [{"op": "fixed", "id": "KM"}, state]}});
+        let parameter = |id: &str, value: f64, role: &str| {
+            serde_json::json!({
+            "id": id, "value": value, "unit": {"symbol": "1"}, "domain": "positive", "role": role})
+        };
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "mm", "parameters": [parameter("VMAX", vmax, "structural"),
+                    parameter("KM", km, "structural"), parameter("SIGMA", 0.5, "residual")],
+                "random_effects": [{"id": "IIV", "effects": ["ETA_VMAX"], "covariance": [[0.09]]}],
+                "individual_parameters": [{"id": "VMAX_i", "unit": {"symbol": "1"}, "expression":
+                    {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"},
+                        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}}],
+                "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                    "derivatives": [{"op": "negate", "arg": rate}],
+                    "dosing": {"mode": "direct", "dose_compartment": "Central"}}],
+                "endpoints": [{"id": "DV", "component": "PK",
+                    "prediction": {"compartment": {"id": "Central"}},
+                    "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}]},
+            "data_bindings": [], "capability_requirements": ["pk.generic_ode"], "extensions": {}});
+        let plan = mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let times = [0.25, 0.5, 1.0, 1.5, 2.0, 3.0];
+        let subject = bolus_then_observations(dose, &times);
+        // W(exp(x)) by Newton on w + ln w = x; W(exp(x)) = exp(x) to rounding far below zero.
+        let w_of_exp = |x: f64| {
+            if x < -40.0 {
+                return x.exp();
+            }
+            let mut w = if x > 1.0 { x - x.ln() } else { x.exp() };
+            for _ in 0..100 {
+                w -= (w + w.ln() - x) / (1.0 + 1.0 / w);
+            }
+            w
+        };
+        let exact: Vec<f64> = times
+            .iter()
+            .map(|t| km * w_of_exp((dose / km).ln() + (dose - vmax * t) / km))
+            .collect();
+        let tolerances = GenericOdeTolerances {
+            rtol: 1e-4,
+            atol: 1e-6,
+            ..Default::default()
+        };
+        let value = crate::simulate_subject(
+            &plan,
+            &subject,
+            &[0.0],
+            GenericOdeSolverPolicy {
+                value_only: GenericOdeSolverMethod::Rodas4,
+                tolerances,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let first = crate::simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            GenericOdeSolverPolicy {
+                first_order: GenericOdeSolverMethod::Rodas4Jet,
+                tolerances,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for (i, &exact) in exact.iter().enumerate() {
+            for p in [value[i].prediction, first[i].prediction.prediction] {
+                assert!(
+                    (p - exact).abs() <= 1e-3 * exact.abs().max(1e-3 * dose),
+                    "t={}: {p} vs {exact}",
+                    times[i]
+                );
+            }
+        }
+    }
+
     /// Issue #14: a stepper must come back from a trial that leaves the right-hand side's domain.
     /// `dA/dt = -k sqrt(A) sqrt(A)` is linear elimination written so that a negative amount is
-    /// outside the right-hand side's domain (the closures answer NaN there). With `k h gamma = 5`
-    /// a first Rosenbrock attempt over the whole span puts its second stage at about `-0.5 A`.
-    /// The Rosenbrock steppers turned that NaN into a NaN step size and spent their reject
-    /// budget; every method must instead shrink, recover and land on `A0 exp(-k t)`.
+    /// outside the right-hand side's domain (the closures answer NaN there). In its quiet tail (the
+    /// amount is 1e-29 of the dose by 2 h) the error test lets the Rosenbrock steps grow until a
+    /// stage lands below zero. Those steppers turned that NaN into a NaN step size and spent their
+    /// reject budget; they must instead shrink, recover and land on `A0 exp(-k t)`.
     #[test]
     fn generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain() {
         let _guard = crate::telemetry::test_guard();
         let (cl, v, dose) = (40.0, 1.0, 1.0e6);
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
-        let subject = bolus_then_observations(dose, &[0.5]);
-        let exact = dose * (-cl / v * 0.5).exp();
-
-        for method in [GenericOdeSolverMethod::Bdf, GenericOdeSolverMethod::Rodas4] {
-            let predictions = crate::simulate_subject(
+        let times = [0.5, 2.0];
+        let subject = bolus_then_observations(dose, &times);
+        let exact = |t: f64| dose * (-cl / v * t).exp();
+        let check = |method: GenericOdeSolverMethod, predictions: Vec<f64>| {
+            assert!(
+                (predictions[0] - exact(0.5)).abs() / exact(0.5) < 1e-4,
+                "{method:?}: {predictions:?}"
+            );
+            // Far below the absolute tolerance (1e-10) by 2 h.
+            assert!(
+                (predictions[1] - exact(2.0)).abs() < 1e-12,
+                "{method:?}: {predictions:?}"
+            );
+        };
+        let (value, watch) = crate::step_trace::watched_states(1, || {
+            crate::simulate_subject(
                 &plan,
                 &subject,
                 &[0.0],
                 GenericOdeSolverPolicy {
-                    value_only: method,
+                    value_only: GenericOdeSolverMethod::Rodas4,
                     ..Default::default()
                 },
             )
-            .unwrap_or_else(|e| panic!("{method:?}: {e}"));
-            let p = predictions[0].prediction;
-            assert!(
-                (p - exact).abs() / exact < 1e-4,
-                "{method:?}: {p} vs {exact}"
-            );
-        }
+        });
+        assert!(watch.domain_errors_at_negative > 0, "{watch:?}");
+        check(
+            GenericOdeSolverMethod::Rodas4,
+            value.unwrap().iter().map(|p| p.prediction).collect(),
+        );
         for method in [
-            GenericOdeSolverMethod::Bdf,
             GenericOdeSolverMethod::Rodas4,
             GenericOdeSolverMethod::Rodas4Jet,
         ] {
-            let predictions = crate::simulate_subject_with_sensitivities(
-                &plan,
-                &subject,
-                &[0.0],
-                GenericOdeSolverPolicy {
-                    first_order: method,
-                    ..Default::default()
-                },
-            )
-            .unwrap_or_else(|e| panic!("{method:?}: {e}"));
-            let p = predictions[0].prediction.prediction;
-            assert!(
-                (p - exact).abs() / exact < 1e-4,
-                "{method:?}: {p} vs {exact}"
+            let (first, watch) = crate::step_trace::watched_states(1, || {
+                crate::simulate_subject_with_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    GenericOdeSolverPolicy {
+                        first_order: method,
+                        ..Default::default()
+                    },
+                )
+            });
+            assert!(watch.domain_errors_at_negative > 0, "{method:?}: {watch:?}");
+            check(
+                method,
+                first
+                    .unwrap_or_else(|e| panic!("{method:?}: {e}"))
+                    .iter()
+                    .map(|p| p.prediction.prediction)
+                    .collect(),
             );
         }
+    }
+
+    /// Issue #14, recorded as found: `bdf` cannot cross the same quiet tail. Once the amount is
+    /// near its absolute tolerance its Newton iterates go below zero, the right-hand side is NaN
+    /// there, every retry fails the same way and the step shrinks to diffsol's minimum. What the
+    /// engine owes is a typed failure, never a wrong number; the Rosenbrock steppers, which reject
+    /// the attempt and shrink, cross it
+    /// (`generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain`).
+    #[test]
+    fn a_newton_corrector_cannot_cross_a_quiet_tail_below_its_domain() {
+        let _guard = crate::telemetry::test_guard();
+        let plan = sqrt_guarded_elimination_model(40.0, 1.0, 2);
+        let subject = bolus_then_observations(1.0e6, &[0.5, 2.0]);
+        let error =
+            crate::simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
+                .expect_err("bdf stops in the tail");
+        assert!(
+            matches!(
+                error,
+                MantraError::OdeSolverFailure {
+                    kind: mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
     }
 
     /// Issue #93: a one-compartment `generic_ode` model dosed via `GenericOdeDosing::Transit`

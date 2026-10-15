@@ -157,12 +157,12 @@ fn a_shared_error_norm_steers_every_attempt_and_a_runs_own_changes_nothing() {
         assert_eq!((&own, &own_runs), (&alone, &alone_runs), "{name}");
         assert_eq!(calls.get(), attempts(&alone_runs), "{name}");
 
-        // A norm of zero accepts every attempt, and the first attempt of a run is the whole run.
+        // A norm of zero accepts every attempt; the steps then grow as fast as the controller
+        // lets them from the run's starting step (issue #14: no longer the whole run at once).
         let (loose, loose_runs) = under_shared_error(|_| 0.0, || traced(|| pass(&plan, &subject)));
         assert!(
-            loose_runs
-                .iter()
-                .all(|run| (run.accepted, run.rejected) == (1, 0)),
+            loose_runs.iter().all(|run| run.rejected == 0
+                && run.accepted <= alone_runs.iter().map(|r| r.accepted).sum()),
             "{name}: {loose_runs:?}"
         );
         assert_ne!(loose.1, alone.1, "{name}");
