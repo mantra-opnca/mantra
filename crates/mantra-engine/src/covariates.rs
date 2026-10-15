@@ -68,7 +68,7 @@ use mantra_data::{
     SubjectEvents,
 };
 use mantra_model::{
-    categorical_covariate_equality_synthetic_id, ExecutableModelPlan, SemanticId,
+    categorical_covariate_equality_synthetic_id, DualNumber, ExecutableModelPlan, SemanticId,
     SeriesBackedCovariate, SeriesImputation, SmoothCurve,
 };
 use mantra_types::{MantraError, Result};
@@ -550,6 +550,26 @@ fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
             .then(a.order.cmp(&b.order))
             .then(a.source_row.cmp(&b.source_row))
     });
+}
+
+/// Applies every series-covariate breakpoint at or before `at_time` to `fixed` (issue #60, Stage
+/// 2), draining them from `breakpoints` — shared by every subject-level driver that segments on
+/// them (the `generic_ode` loops at every order, and the matrix-exponential loop of a component
+/// proved affine in its state, issue #139), each of which calls this whenever it has just advanced
+/// the state to a new time. A no-op when `breakpoints` is empty (the model reads no series-backed
+/// covariate, or every breakpoint later than `at_time` remains queued).
+pub(crate) fn apply_due_series_breakpoints<T: DualNumber>(
+    breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    fixed: &mut BTreeMap<SemanticId, T>,
+    at_time: f64,
+    dimension: usize,
+) {
+    while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
+        let bp = breakpoints.remove(0);
+        if !bp.stop_only {
+            fixed.insert(bp.id, T::constant(bp.value, dimension));
+        }
+    }
 }
 
 /// The breakpoint queue of a `generic_ode` solve: [`merged_series_breakpoints`], plus every

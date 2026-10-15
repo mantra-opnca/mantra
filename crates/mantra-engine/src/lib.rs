@@ -19,6 +19,7 @@ pub mod prepared;
 mod step_test_support;
 pub use dose_events::EventScopedValues;
 mod bolus_only_lanes;
+mod generic_ode_exponential;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
 pub mod group_execution;
@@ -1670,6 +1671,14 @@ impl KernelDispatch for GenericOdeDispatch {
         // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
         // total BDF step count.
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        if generic_ode_exponential::selected(model) {
+            return Ok(generic_ode_exponential::simulate_subject_forward(
+                model, subject, &fixed, &random, None,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect());
+        }
         Ok(ode::simulate_subject_ode_forward(
             model,
             subject,
@@ -1699,6 +1708,14 @@ impl KernelDispatch for GenericOdeDispatch {
         // exactly like any other id in the map — no change needed to `simulate_subject_ode_forward`
         // itself.
         let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
+        if generic_ode_exponential::selected(model) {
+            return Ok(generic_ode_exponential::simulate_subject_forward(
+                model, subject, &fixed, &random, probes,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect());
+        }
         Ok(ode::simulate_subject_ode_forward(
             model,
             subject,
@@ -1722,22 +1739,29 @@ impl KernelDispatch for GenericOdeDispatch {
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-        Ok(ode::simulate_subject_ode_forward(
-            model,
-            subject,
-            &fixed,
-            &random,
-            false,
-            generic_ode_solver,
-            probes,
-        )?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
-        .collect())
+        let predictions = if generic_ode_exponential::selected(model) {
+            generic_ode_exponential::simulate_subject_forward(
+                model, subject, &fixed, &random, probes,
+            )?
+        } else {
+            ode::simulate_subject_ode_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                false,
+                generic_ode_solver,
+                probes,
+            )?
+        };
+        Ok(predictions
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
     }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
@@ -1757,16 +1781,23 @@ impl KernelDispatch for GenericOdeDispatch {
             policy,
             fixed_direction,
         );
-        Ok(ode::simulate_subject_ode_forward_higher_order(
-            model,
-            subject,
-            &fixed,
-            &random,
-            generic_ode_solver,
-        )?
-        .into_iter()
-        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
-        .collect())
+        let predictions = if generic_ode_exponential::selected(model) {
+            generic_ode_exponential::simulate_subject_forward(
+                model, subject, &fixed, &random, None,
+            )?
+        } else {
+            ode::simulate_subject_ode_forward_higher_order(
+                model,
+                subject,
+                &fixed,
+                &random,
+                generic_ode_solver,
+            )?
+        };
+        Ok(predictions
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .collect())
     }
     #[allow(clippy::too_many_arguments)]
     fn second_order_pass(
@@ -1777,8 +1808,13 @@ impl KernelDispatch for GenericOdeDispatch {
         seeding: SecondOrderSeeding<'_>,
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-        _carrier: CarrierChoice,
+        carrier: CarrierChoice,
     ) -> Result<Vec<SecondOrderPrediction>> {
+        if generic_ode_exponential::selected(model) {
+            return second_order_pass::generic_ode_exponential(
+                model, subject, eta, seeding, probes, carrier,
+            );
+        }
         // The augmented solve has its own fixed-width path (`ode::FixedWidthRhs`). A group vector
         // widens the seeded `random` map and nothing else: every leaf resolves a group id like
         // any other (issue #81 axis 1 phase 4b-ii-A).

@@ -580,6 +580,57 @@ pub(crate) fn matrix_exponential(
     )
 }
 
+/// A `generic_ode` component proved affine in its state, on the matrix-exponential backend (issue
+/// #139): the generator is evaluated from the seeded leaves, as for `matrix_exponential`.
+struct GenericOdeExponentialPass<'a> {
+    model: &'a ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+    leaves: LeafMaps,
+    probes: Probes<'a>,
+}
+
+impl SecondOrderPass for GenericOdeExponentialPass<'_> {
+    fn width(&self) -> usize {
+        let (fixed, random) = &self.leaves;
+        fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension)
+    }
+
+    fn run<C: SecondOrderCarrier>(self) -> Result<Vec<(Prediction, C)>> {
+        let (fixed, random) = self.leaves;
+        crate::generic_ode_exponential::simulate_subject_forward(
+            self.model,
+            self.subject,
+            &lower_map::<C>(fixed),
+            &lower_map::<C>(random),
+            self.probes,
+        )
+    }
+}
+
+/// The second-order pass of a `generic_ode` component on the matrix-exponential backend.
+pub(crate) fn generic_ode_exponential(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    seeding: SecondOrderSeeding<'_>,
+    probes: Probes<'_>,
+    choice: CarrierChoice,
+) -> Result<Vec<SecondOrderPrediction>> {
+    run_second_order(
+        GenericOdeExponentialPass {
+            model,
+            subject,
+            leaves: seeding.leaf_maps(model, eta),
+            probes,
+        },
+        choice,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

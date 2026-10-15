@@ -1219,7 +1219,7 @@ pub(crate) fn seed_fixed_and_random_directional(
 /// `simulate_subject_predictions` does itself and the derivative entry points leave to their
 /// callers. A series-backed covariate is not checked: it reaches the solve through its
 /// breakpoints or its interpolator, not through this map.
-fn require_bound_covariates<T>(
+pub(crate) fn require_bound_covariates<T>(
     model: &ExecutableModelPlan,
     fixed: &BTreeMap<SemanticId, T>,
 ) -> Result<()> {
@@ -1269,7 +1269,7 @@ pub(crate) fn tape_forward<T: DualNumber>(
     result
 }
 
-fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
+pub(crate) fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
     match &model.kernel {
         CompiledComponent::GenericOde(ode) => Ok(ode),
         CompiledComponent::OneCompartmentLinear(_)
@@ -1303,7 +1303,7 @@ landing)"
 /// and the component's landings have said where it goes. `A` is the number type of the dose's
 /// amount or rate: `f64` for a statically lowered record, a derivative-carrying value for a
 /// resolved one.
-enum OdeDoseEffect<A> {
+pub(crate) enum OdeDoseEffect<A> {
     /// A bolus: the compartment's amount jumps.
     Jump { index: usize, amount: A },
     /// A dose entering through the transit input: it joins the transit dose history.
@@ -1320,7 +1320,7 @@ fn start_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) {
 }
 
 /// A finite-duration dose stops: its inflow leaves the compartment's active rate.
-fn stop_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) -> Result<()> {
+pub(crate) fn stop_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) -> Result<()> {
     if infusion_rates[index] + 1e-12 < rate {
         return Err(MantraError::Validation(
             "infusion stop exceeds active rate".into(),
@@ -1347,7 +1347,7 @@ fn dose_landing(ode: &CompiledOdeComponent, shape: DoseShape) -> Result<DoseLand
         .ok_or_else(|| crate::dose_route::rejection(&ode.routes, shape))
 }
 
-fn finite_dose_index(
+pub(crate) fn finite_dose_index(
     ode: &CompiledOdeComponent,
     administration: mantra_data::DoseAdministration,
 ) -> Result<usize> {
@@ -1361,7 +1361,7 @@ fn finite_dose_index(
     }
 }
 
-fn instantaneous_effect<A>(
+pub(crate) fn instantaneous_effect<A>(
     ode: &CompiledOdeComponent,
     shape: DoseShape,
     amount: A,
@@ -3570,7 +3570,7 @@ fn central_concentration_unsupported() -> MantraError {
 /// Checks before any solve that every endpoint has a `generic_ode` readout: a named compartment
 /// (issue #46) or a declared output (issue #34). `central_concentration` is a property of the
 /// analytical kernels and is rejected here.
-fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()> {
+pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()> {
     for endpoint in &model.endpoints {
         if endpoint.compartment_index.is_none() && endpoint.output.is_none() {
             return Err(central_concentration_unsupported());
@@ -3611,7 +3611,7 @@ fn linear_endpoint_compartment(
 /// the derivative order `T` carries: the compartment's own jet for a `compartment` endpoint, and
 /// the declared output evaluated on the state's jets for an `output` endpoint (issue #34), so its
 /// derivatives are the chain rule through the state's sensitivities.
-fn endpoint_prediction<T: DualNumber>(
+pub(crate) fn endpoint_prediction<T: DualNumber>(
     model: &ExecutableModelPlan,
     endpoint: usize,
     compartments: &[T],
@@ -4145,40 +4145,6 @@ fn smooth_covariate_fixed_map<T: DualNumber>(
     map
 }
 
-/// Applies every series-covariate breakpoint at or before `at_time` to `fixed` (issue #60, Stage
-/// 2), draining them from `breakpoints` — shared by every `generic_ode` subject-level driver's
-/// record loop, each of which calls this whenever it has just advanced the ODE state to a new
-/// time. A no-op when `breakpoints` is empty (the model reads no series-backed covariate, or every
-/// breakpoint later than `at_time` remains queued).
-fn apply_due_series_breakpoints(
-    breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
-    fixed: &mut BTreeMap<SemanticId, ForwardValue>,
-    at_time: f64,
-    dimension: usize,
-) {
-    while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
-        let bp = breakpoints.remove(0);
-        if !bp.stop_only {
-            fixed.insert(bp.id, ForwardValue::constant(bp.value, dimension));
-        }
-    }
-}
-
-/// [`apply_due_series_breakpoints`] for the second-order pass's `SecondOrderDual` map (issue #245).
-fn apply_due_series_breakpoints_second_order(
-    breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
-    fixed: &mut BTreeMap<SemanticId, SecondOrderDual>,
-    at_time: f64,
-    width: usize,
-) {
-    while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
-        let bp = breakpoints.remove(0);
-        if !bp.stop_only {
-            fixed.insert(bp.id, SecondOrderDual::constant(bp.value, width));
-        }
-    }
-}
-
 /// One value-only segment; when `integral` is `Some` and the segment lies inside its window, the
 /// segment is solved with diffsol's output integration and its integral added to `integral.value`.
 #[allow(clippy::too_many_arguments)]
@@ -4328,7 +4294,12 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     // guarantees only a structural kernel parameter can read it, never a context outside this loop.
     let mut fixed = fixed.clone();
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
-    apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
+    crate::covariates::apply_due_series_breakpoints(
+        &mut breakpoints,
+        &mut fixed,
+        state.time,
+        dimension,
+    );
     // Issue #60, Stage 3: every `Smooth`-imputed covariate the model reads, resolved once per
     // subject — a provable no-op (`resolve_subject_smooth_covariates` returns an empty map) unless
     // the model actually declares one. Threaded into every segment solve below so its RHS/
@@ -4414,7 +4385,12 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     &smooth,
                     integral.as_deref_mut(),
                 )?;
-                apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
+                crate::covariates::apply_due_series_breakpoints(
+                    &mut breakpoints,
+                    &mut fixed,
+                    state.time,
+                    dimension,
+                );
                 continue;
             }
 
@@ -4525,7 +4501,12 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 solver.tolerances,
                 &smooth,
             )?;
-            apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
+            crate::covariates::apply_due_series_breakpoints(
+                &mut breakpoints,
+                &mut fixed,
+                state.time,
+                dimension,
+            );
             continue;
         }
 
@@ -4676,7 +4657,7 @@ per occasion group, not per (occasion, period) pair"
     model.extend_fixed_with_covariates(&mut fixed);
     require_bound_covariates(model, &fixed)?;
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
-    apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, 0);
+    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, 0);
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
@@ -4783,7 +4764,12 @@ per occasion group, not per (occasion, period) pair"
                 solver.tolerances,
                 &smooth,
             )?;
-            apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, 0);
+            crate::covariates::apply_due_series_breakpoints(
+                &mut breakpoints,
+                &mut fixed,
+                state.time,
+                0,
+            );
             continue;
         }
         if groups[i] != active_group || periods[i] != active_period_group {
@@ -9411,7 +9397,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     model.extend_fixed_with_covariates(&mut fixed);
     require_bound_covariates(model, &fixed)?;
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
-    apply_due_series_breakpoints_second_order(&mut breakpoints, &mut fixed, 0.0, width);
+    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, width);
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
@@ -9604,7 +9590,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &smooth,
             )?;
             carry_over.observe(&state.compartments);
-            apply_due_series_breakpoints_second_order(
+            crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
                 &mut fixed,
                 state.time,

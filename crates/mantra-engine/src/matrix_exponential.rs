@@ -456,22 +456,189 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
+) -> Result<Vec<(Prediction, T)>> {
+    simulate_linear_system(
+        model,
+        &AuthoredRates::new(model)?,
+        subject,
+        fixed,
+        random,
+        dose_context,
+        probes,
+        occasion,
+        Vec::new(),
+    )
+}
+
+/// The generator of one seeding of a [`LinearSystem`]: `y' = rates y + constant`, plus whatever
+/// finite-duration doses are running.
+pub(crate) struct Generator<T> {
+    /// Indexed `[to][from]`.
+    pub rates: Vec<Vec<T>>,
+    /// `None` for a system with no constant term.
+    pub constant: Option<Vec<T>>,
+}
+
+/// A linear system [`simulate_linear_system`] propagates between events by the matrix exponential
+/// of its generator: the authored `matrix_exponential` component, and a `generic_ode` component
+/// compilation proved affine in its state (issue #139). Each keeps its own dose landings,
+/// infusion-stop rule and read-out; the event loop and the step are shared.
+pub(crate) trait LinearSystem {
+    fn compartments<'a>(&self, model: &'a ExecutableModelPlan) -> Result<&'a [SemanticId]>;
+
+    /// The generator of one seeding.
+    fn generator<T: DualNumber>(
+        &self,
+        model: &ExecutableModelPlan,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<Generator<T>>;
+
+    /// The compartment an instantaneous dose of `shape` (an intravenous bolus or an
+    /// extravascular dose) lands in, once the route table has admitted it.
+    fn instantaneous_target(&self, model: &ExecutableModelPlan, shape: DoseShape) -> Result<usize>;
+
+    /// The compartment a finite-duration dose of `administration` flows into.
+    fn finite_target(
+        &self,
+        model: &ExecutableModelPlan,
+        administration: DoseAdministration,
+    ) -> Result<usize>;
+
+    /// The rate in force after a recorded infusion stop of `rate` where `active` was running.
+    fn stopped_rate(&self, active: f64, rate: f64) -> Result<f64>;
+
+    /// What endpoint `endpoint` observes at these amounts.
+    fn read<T: DualNumber>(
+        &self,
+        model: &ExecutableModelPlan,
+        endpoint: usize,
+        amounts: &[T],
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<T>;
+}
+
+/// The authored `matrix_exponential` component: transfer and elimination rates, no constant term.
+struct AuthoredRates {
+    intravenous: usize,
+    extravascular: usize,
+    observed: Vec<usize>,
+}
+
+impl AuthoredRates {
+    fn new(model: &ExecutableModelPlan) -> Result<Self> {
+        let (intravenous, extravascular) = dose_targets(model)?;
+        Ok(Self {
+            intravenous,
+            extravascular,
+            observed: endpoint_compartments(model)?,
+        })
+    }
+}
+
+impl LinearSystem for AuthoredRates {
+    fn compartments<'a>(&self, model: &'a ExecutableModelPlan) -> Result<&'a [SemanticId]> {
+        Ok(&model.matrix_exponential_kernel()?.compartments)
+    }
+
+    fn generator<T: DualNumber>(
+        &self,
+        model: &ExecutableModelPlan,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<Generator<T>> {
+        Ok(Generator {
+            rates: rate_matrix(model, fixed, random)?,
+            constant: None,
+        })
+    }
+
+    fn instantaneous_target(
+        &self,
+        _model: &ExecutableModelPlan,
+        shape: DoseShape,
+    ) -> Result<usize> {
+        Ok(match shape {
+            DoseShape::ExtravascularInstantaneous | DoseShape::ExtravascularFinite => {
+                self.extravascular
+            }
+            DoseShape::IvBolus | DoseShape::IvInfusion => self.intravenous,
+        })
+    }
+
+    fn finite_target(
+        &self,
+        _model: &ExecutableModelPlan,
+        administration: DoseAdministration,
+    ) -> Result<usize> {
+        Ok(match administration {
+            DoseAdministration::Iv => self.intravenous,
+            DoseAdministration::Extravascular => self.extravascular,
+        })
+    }
+
+    fn stopped_rate(&self, active: f64, rate: f64) -> Result<f64> {
+        Ok((active - rate).max(0.0))
+    }
+
+    fn read<T: DualNumber>(
+        &self,
+        _model: &ExecutableModelPlan,
+        endpoint: usize,
+        amounts: &[T],
+        _fixed: &BTreeMap<SemanticId, T>,
+        _random: &BTreeMap<SemanticId, T>,
+    ) -> Result<T> {
+        Ok(amounts[self.observed[endpoint]].clone())
+    }
+}
+
+/// The inflow in force: the system's constant term plus the running finite-duration doses.
+fn inflows<T: DualNumber>(constant: Option<&[T]>, infusion_rates: &[T]) -> Vec<T> {
+    match constant {
+        None => infusion_rates.to_vec(),
+        Some(constant) => constant
+            .iter()
+            .zip(infusion_rates)
+            .map(|(constant, rate)| constant.add(rate))
+            .collect(),
+    }
+}
+
+/// The event loop of a [`LinearSystem`] at every derivative order `T` carries: the state is
+/// advanced across each inter-event interval by the exponential of the augmented generator
+/// (`kernel_steps::matrix_exponential::advance`), doses and resets act at their records, and an
+/// observation reads `system.read`. `breakpoints` are series-covariate changes (issue #60): at
+/// each, the state is advanced to it, the covariate's new value enters `fixed` and the generator
+/// is evaluated again, so a step-imputed covariate is constant over every interval it spans.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
+    model: &ExecutableModelPlan,
+    system: &S,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
+    mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
 ) -> Result<Vec<(Prediction, T)>> {
+    if occasion.is_some() && !breakpoints.is_empty() {
+        return Err(MantraError::Unsupported(
+            "the matrix-exponential event loop does not combine occasion draws with series \
+covariate breakpoints"
+                .into(),
+        ));
+    }
     let table = model.kernel.route_table();
-    let kernel = model.matrix_exponential_kernel()?;
-    let n = kernel.compartments.len();
+    let compartments = system.compartments(model)?;
+    let n = compartments.len();
     let dim = width(fixed);
     let mut fixed = fixed.clone();
     let mut random = random.clone();
-
-    let (dose_idx, extravascular_idx) = dose_targets(model)?;
-    let target_of = |administration: DoseAdministration| match administration {
-        DoseAdministration::Iv => dose_idx,
-        DoseAdministration::Extravascular => extravascular_idx,
-    };
-    let endpoint_compartments = endpoint_compartments(model)?;
 
     // Declared baseline (issue #105), one slot per compartment in declared order; the same values
     // reseed a reset event, so a parameter-valued baseline is evaluated once at this seeding.
@@ -487,7 +654,8 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     if let Some(drive) = occasion.as_mut() {
         (fixed, random) = (drive.params)(active.0, active.1, &Default::default())?;
     }
-    let mut k_mat = rate_matrix(model, &fixed, &random)?;
+    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, dim);
+    let mut generator = system.generator(model, &fixed, &random)?;
     let mut initial = model.initial_state_forward(&fixed, &random, dim)?;
     let mut amounts: Vec<T> = (0..n)
         .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
@@ -498,12 +666,39 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
 
     // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
     while let Some((step, group, period)) = source.pop()? {
+        // Every breakpoint up to this record's time is crossed first: the interval before it
+        // under the outgoing covariate value, the rest under the incoming one.
+        while breakpoints
+            .first()
+            .is_some_and(|breakpoint| breakpoint.time <= step.time.value)
+        {
+            let at = crate::dose_events::EventTime::<T>::fixed(breakpoints[0].time);
+            let elapsed = current_time.until(&at)?;
+            if !elapsed.is_exactly_zero() {
+                crate::kernel_steps::matrix_exponential::advance(
+                    &generator.rates,
+                    &inflows(generator.constant.as_deref(), &infusion_rates),
+                    &mut amounts,
+                    &elapsed,
+                )
+                .into_result()?;
+                current_time = at;
+            }
+            let time = breakpoints[0].time;
+            crate::covariates::apply_due_series_breakpoints(
+                &mut breakpoints,
+                &mut fixed,
+                time,
+                dim,
+            );
+            generator = system.generator(model, &fixed, &random)?;
+        }
         let elapsed = current_time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
             // The step is written once for this loop and for a lane pass (issue #17).
             crate::kernel_steps::matrix_exponential::advance(
-                &k_mat,
-                &infusion_rates,
+                &generator.rates,
+                &inflows(generator.constant.as_deref(), &infusion_rates),
                 &mut amounts,
                 &elapsed,
             )
@@ -516,15 +711,14 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
                 (fixed, random) = (drive.params)(group, period, &Default::default())?;
-                k_mat = rate_matrix(model, &fixed, &random)?;
+                generator = system.generator(model, &fixed, &random)?;
                 initial = model.initial_state_forward(&fixed, &random, dim)?;
             }
         }
         let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
             occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
         let Some(slot) = source.settle(group, contexts, step.slot, &step.time, &mut || {
-            kernel
-                .compartments
+            compartments
                 .iter()
                 .cloned()
                 .zip(amounts.iter().cloned())
@@ -538,17 +732,20 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 crate::dose_route::admit_action(&table, &action)?;
                 match action {
                     crate::dose_events::Action::Bolus { amount } => {
-                        amounts[dose_idx] = amounts[dose_idx].add(&amount);
+                        let target = system.instantaneous_target(model, DoseShape::IvBolus)?;
+                        amounts[target] = amounts[target].add(&amount);
                     }
                     crate::dose_events::Action::Extravascular { amount, .. } => {
-                        amounts[extravascular_idx] = amounts[extravascular_idx].add(&amount);
+                        let target = system
+                            .instantaneous_target(model, DoseShape::ExtravascularInstantaneous)?;
+                        amounts[target] = amounts[target].add(&amount);
                     }
                     crate::dose_events::Action::InfusionStart {
                         rate,
                         administration,
                         ..
                     } => {
-                        let target = target_of(administration);
+                        let target = system.finite_target(model, administration)?;
                         infusion_rates[target] = infusion_rates[target].add(&rate);
                     }
                     crate::dose_events::Action::InfusionStop {
@@ -556,7 +753,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                         administration,
                         ..
                     } => {
-                        let target = target_of(administration);
+                        let target = system.finite_target(model, administration)?;
                         infusion_rates[target] = infusion_rates[target].subtract(&rate);
                     }
                 }
@@ -577,14 +774,14 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
             EventKind::AnalysisProbe { side } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let value = amounts[endpoint_compartments[endpoint]].value();
+                let observed = system.read(model, endpoint, &amounts, &fixed, &random)?;
                 if let Some(sink) = probes.as_mut() {
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
                         amounts: None,
                         endpoint,
-                        value,
-                        gradient: amounts[endpoint_compartments[endpoint]].gradient_vector(),
+                        value: observed.value(),
+                        gradient: observed.gradient_vector(),
                         side: *side,
                         state: Some(amounts.iter().map(|amount| amount.value()).collect()),
                     });
@@ -597,15 +794,16 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             }
             EventKind::BolusDose { amount } => {
                 table.admit(DoseShape::IvBolus)?;
+                let target = system.instantaneous_target(model, DoseShape::IvBolus)?;
                 let dose_const = T::constant(*amount, dim);
-                amounts[dose_idx] = amounts[dose_idx].add(&dose_const);
+                amounts[target] = amounts[target].add(&dose_const);
             }
             EventKind::InfusionStart {
                 rate,
                 administration,
             } => {
                 crate::dose_route::admit_event(&table, &record.event)?;
-                let target = target_of(*administration);
+                let target = system.finite_target(model, *administration)?;
                 let rate_const = T::constant(*rate, dim);
                 infusion_rates[target] = infusion_rates[target].add(&rate_const);
             }
@@ -613,20 +811,19 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 rate,
                 administration,
             } => {
-                let target = target_of(*administration);
-                let current = infusion_rates[target].value();
-                let next = (current - rate).max(0.0);
+                let target = system.finite_target(model, *administration)?;
+                let next = system.stopped_rate(infusion_rates[target].value(), *rate)?;
                 infusion_rates[target] = T::constant(next, dim);
             }
-            // An observation in any record state reads the compartment its endpoint names; the
-            // row is built where every kernel loop and every lane pass builds it.
+            // An observation in any record state reads what its endpoint observes; the row is
+            // built where every kernel loop and every lane pass builds it.
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
+                let pred_dual = system.read(model, endpoint, &amounts, &fixed, &random)?;
                 let prediction =
                     crate::observation_class_prediction(model, subject, record, pred_dual.value())?
                         .expect("an observation-class record");
@@ -634,8 +831,10 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             }
             EventKind::ExtravascularDose { amount } => {
                 table.admit(DoseShape::ExtravascularInstantaneous)?;
+                let target =
+                    system.instantaneous_target(model, DoseShape::ExtravascularInstantaneous)?;
                 let dose_const = T::constant(*amount, dim);
-                amounts[extravascular_idx] = amounts[extravascular_idx].add(&dose_const);
+                amounts[target] = amounts[target].add(&dose_const);
             }
         }
     }
