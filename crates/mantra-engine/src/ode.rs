@@ -480,15 +480,23 @@ fn ode_solver_failure(context: &str, error: diffsol::DiffsolError) -> MantraErro
     }
 }
 
-/// The solution a diffsol solver holds at its current time (issue #14). diffsol's `Bdf` leaves its
-/// *predictor* in `state().y` after an accepted step (`state.y.copy_from(&self.y_predict)`, still so
-/// in 0.17) and carries the corrected solution in its history, which its own `interpolate` reads
-/// and its next step starts from; a Runge-Kutta solver's `state().y` is its solution. Its
-/// sensitivities, `state().s`, are the corrected ones in either case.
+/// The solution a diffsol solver holds at its current time (issue #14), which is what the engine
+/// reports and restarts from. diffsol's `Bdf` leaves its *predictor* in `state().y` after an
+/// accepted step (`state.y.copy_from(&self.y_predict)`, still so in 0.17) and carries the corrected
+/// solution in its history: the one its error test controls, its next step starts from, and its
+/// own `interpolate` and `solve_dense` return. Reading `state().y` made a target that landed on a
+/// step, and the state a segment handed the next, the predictor, and every other target the
+/// corrector. A Runge-Kutta solver's `state().y` is its solution. Sensitivities, `state().s`, are
+/// the corrected ones in either case.
 trait StepSolution<'a, Eqn: diffsol::OdeEquations + 'a>: diffsol::OdeSolverMethod<'a, Eqn> {
     fn solution_into(&self, y: &mut Eqn::V) -> std::result::Result<(), diffsol::DiffsolError> {
         y.copy_from(self.state().y);
         Ok(())
+    }
+
+    /// The solution at the solver's current time, read from `state().y` where that is it.
+    fn solution(&self) -> Result<std::borrow::Cow<'_, Eqn::V>> {
+        Ok(std::borrow::Cow::Borrowed(self.state().y))
     }
 }
 
@@ -505,6 +513,12 @@ where
 {
     fn solution_into(&self, y: &mut Eqn::V) -> std::result::Result<(), diffsol::DiffsolError> {
         self.interpolate_inplace(self.state().t, y)
+    }
+
+    fn solution(&self) -> Result<std::borrow::Cow<'_, Eqn::V>> {
+        self.interpolate(self.state().t)
+            .map(std::borrow::Cow::Owned)
+            .map_err(|e| ode_solver_failure("generic_ode solve failed", e))
     }
 }
 
@@ -820,15 +834,17 @@ where
         match stopped {
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
-                watch_accepted(solver.state().y, base_time + solver.state().t);
-                require_finite_step(solver.state().y, base_time + solver.state().t)?;
-                watch_output(solver.state().y, base_time + solver.state().t);
+                let y = solver.solution()?;
+                watch_accepted(&*y, base_time + solver.state().t);
+                require_finite_step(&*y, base_time + solver.state().t)?;
+                watch_output(&*y, base_time + solver.state().t);
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
-                watch_accepted(solver.state().y, base_time + solver.state().t);
-                require_finite_step(solver.state().y, base_time + solver.state().t)?;
+                let y = solver.solution()?;
+                watch_accepted(&*y, base_time + solver.state().t);
+                require_finite_step(&*y, base_time + solver.state().t)?;
                 steps.take(solver.state().t, dt)?;
                 after_step(solver);
             }
@@ -917,8 +933,9 @@ where
         match stopped {
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
-                watch_accepted(solver.state().y, base_time + solver.state().t);
-                require_finite_step(solver.state().y, base_time + solver.state().t)?;
+                let y_step = solver.solution()?;
+                watch_accepted(&*y_step, base_time + solver.state().t);
+                require_finite_step(&*y_step, base_time + solver.state().t)?;
                 // `last_dt` (this step's arrival time) is `>=` every remaining target by
                 // construction, so every one of them is now drainable — not just the last, as an
                 // earlier version of this loop assumed. That assumption held under BDF's
@@ -931,8 +948,8 @@ where
                 while next_idx < remaining_targets.len() {
                     let dt_target = remaining_targets[next_idx] - base_time;
                     let value = if dt_target == solver.state().t {
-                        watch_output(solver.state().y, remaining_targets[next_idx]);
-                        unpack(solver.state().y, remaining_targets[next_idx])
+                        watch_output(&*y_step, remaining_targets[next_idx]);
+                        unpack(&y_step, remaining_targets[next_idx])
                     } else {
                         let y = solver
                             .interpolate(dt_target)
@@ -947,16 +964,17 @@ where
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
-                watch_accepted(solver.state().y, base_time + solver.state().t);
-                require_finite_step(solver.state().y, base_time + solver.state().t)?;
+                let y_step = solver.solution()?;
+                watch_accepted(&*y_step, base_time + solver.state().t);
+                require_finite_step(&*y_step, base_time + solver.state().t)?;
                 steps.take(solver.state().t, last_dt)?;
                 while next_idx < remaining_targets.len()
                     && remaining_targets[next_idx] - base_time <= solver.state().t
                 {
                     let dt_target = remaining_targets[next_idx] - base_time;
                     let value = if dt_target == solver.state().t {
-                        watch_output(solver.state().y, remaining_targets[next_idx]);
-                        unpack(solver.state().y, remaining_targets[next_idx])
+                        watch_output(&*y_step, remaining_targets[next_idx]);
+                        unpack(&y_step, remaining_targets[next_idx])
                     } else {
                         let y = solver
                             .interpolate(dt_target)
@@ -3052,7 +3070,7 @@ fn solve_ode_segment_value_only(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<LS>().map_err(|e| {
@@ -3068,7 +3086,7 @@ fn solve_ode_segment_value_only(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
@@ -3084,7 +3102,7 @@ fn solve_ode_segment_value_only(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -3217,7 +3235,7 @@ fn solve_ode_segment_output_integral(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             drive_generic_ode_segment(&mut solver, state.time, dt)?;
-            (extract(solver.state().y), solver.state().g[0])
+            (extract(&*solver.solution()?), solver.state().g[0])
         }};
     }
     let (compartments, integral) = match method {
@@ -5457,7 +5475,7 @@ fn solve_ode_segment_directional(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
@@ -5473,7 +5491,7 @@ fn solve_ode_segment_directional(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
@@ -5489,7 +5507,7 @@ fn solve_ode_segment_directional(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -8167,7 +8185,7 @@ fn solve_ode_segment_second_order(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
@@ -8183,7 +8201,7 @@ fn solve_ode_segment_second_order(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
@@ -8199,7 +8217,7 @@ fn solve_ode_segment_second_order(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -10748,7 +10766,7 @@ fn solve_ode_segment_higher_order(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Esdirk34 => {
             let mut solver = problem.esdirk34::<SharedBlockSparseLS>().map_err(|e| {
@@ -10766,7 +10784,7 @@ fn solve_ode_segment_higher_order(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Tsit45 => {
             let mut solver = problem.tsit45().map_err(|e| {
@@ -10782,7 +10800,7 @@ fn solve_ode_segment_higher_order(
                 solver.problem(),
                 construction_wall_time_ns,
             )?;
-            extract(solver.state().y)
+            extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
@@ -13038,8 +13056,15 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         // Independent ground truth for the two sharp-forcing indices, via finite differences of
         // `conditional_nll` alone (the value-only path, not sensitivities) — confirms *dense* is
         // the trustworthy reference the adjoint bound above is measured against, not just an
-        // arbitrarily preferred baseline.
+        // arbitrarily preferred baseline. The differences are taken at tight tolerances: at the
+        // default ones a relative step of 1e-4 moves the solver's own step sequence, and the
+        // difference quotient carried that noise, 0.3% to 0.7% depending on which solution BDF
+        // reports at the last observation (issue #14), against 1e-6 here.
         let h = 1e-4;
+        let mut tight = solver;
+        tight.tolerances.rtol = 1e-12;
+        tight.tolerances.atol = 1e-14;
+        let solver = tight;
         let fd_dnll_dlogktr = {
             let plus = one_compartment_generic_ode_transit_model(cl, v, ktr * (1.0 + h), n);
             let minus = one_compartment_generic_ode_transit_model(cl, v, ktr * (1.0 - h), n);
@@ -13056,13 +13081,13 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         };
         let rel_ktr = (dense_gradient[2] - fd_dnll_dlogktr).abs() / fd_dnll_dlogktr.abs();
         assert!(
-            rel_ktr < 5e-3,
+            rel_ktr < 1e-4,
             "dense d(nll)/d(log ktr) {} vs finite difference {fd_dnll_dlogktr} (rel {rel_ktr})",
             dense_gradient[2]
         );
         let rel_n = (dense_gradient[3] - fd_dnll_dlogn).abs() / fd_dnll_dlogn.abs();
         assert!(
-            rel_n < 5e-3,
+            rel_n < 1e-4,
             "dense d(nll)/d(log n) {} vs finite difference {fd_dnll_dlogn} (rel {rel_n})",
             dense_gradient[3]
         );
