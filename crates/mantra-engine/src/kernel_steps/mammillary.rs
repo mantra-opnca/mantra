@@ -4,17 +4,19 @@ use mantra_model::lanes::{branch, branch_on, JetAlgebra, LaneMask, LaneScalar, M
 
 use super::{
     assign_where, is_observation_class, keep_where, one_minus_exp_neg_over, stop_rate, Elapsed,
-    LaneKernel,
+    LaneKernel, PHI_SERIES_BAND,
 };
 use crate::prepared::RecordKind;
 
 /// `(exp(lambda * t) - exp(-mu * t)) / (lambda + mu)`, the convolution of a central mode with a
 /// first-order input at rate `mu` (`mu = 0` for a constant one), given `exp(lambda * t)`.
 ///
-/// Two forms, chosen per lane on `|(lambda + mu) t| <= 1e-4`:
+/// Two forms, chosen per lane on `|(lambda + mu) t| <= PHI_SERIES_BAND` (`0.5`):
 ///
-/// - Near cancellation the quotient loses its digits, and `exp(lambda t) * t * phi((lambda +
-///   mu) t)` with the stable `phi` of [`one_minus_exp_neg_over`] has none to lose.
+/// - Near cancellation the quotient loses its digits, its `k`-th derivative about `eps / x^k` of
+///   them, and `exp(lambda t) * t * phi((lambda + mu) t)` with the stable `phi` of
+///   [`one_minus_exp_neg_over`] has none to lose at any order (issue #285: the band was `1e-4`, past
+///   which a fourth derivative had no digits left).
 /// - Away from it the direct form is used and not `exp(lambda t) * t * phi(..)`: for a large
 ///   negative `(lambda + mu) t` (a fast-absorbing depot feeding a slow terminal phase, or a
 ///   peripheral compartment observed long after dosing) `phi` overflows to infinity even though
@@ -30,7 +32,10 @@ pub(crate) fn segment_convolution<T: JetAlgebra>(
     let denominator = lambda.add(mu);
     let scaled = elapsed.times_owned(denominator.clone());
     branch(
-        scaled.value().abs().at_most(T::Scalar::splat(1e-4)),
+        scaled
+            .value()
+            .abs()
+            .at_most(T::Scalar::splat(PHI_SERIES_BAND)),
         || elapsed.times_owned(exp_lambda_dt.multiply(&one_minus_exp_neg_over(&scaled))),
         || {
             let exp_neg_mu_dt = elapsed.decay(mu);

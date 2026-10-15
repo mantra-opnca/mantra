@@ -704,7 +704,7 @@ pub(crate) mod reference_step {
         };
         let absorption = if let Some(ka) = ka {
             let scaled_rate_difference = elapsed.times_owned(ka.subtract(k));
-            if scaled_rate_difference.value().abs() <= 1e-4 {
+            if scaled_rate_difference.value().abs() <= kernel_steps::PHI_SERIES_BAND {
                 elapsed
                     .times_owned(ka.multiply(&state.gut).multiply_owned(&exp_k))
                     .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))

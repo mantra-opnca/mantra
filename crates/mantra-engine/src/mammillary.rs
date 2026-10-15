@@ -827,15 +827,12 @@ fn started_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<
 
 fn modal_first_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, rate: &T) -> T {
     let exp_lambda = lambda.multiply(elapsed).exp_owned();
-    let exp_rate = rate.scale(-1.0).multiply_owned(elapsed).exp_owned();
-    let denominator = lambda.add(rate);
-    let convolution = if denominator.value().abs() < 1e-8 {
-        elapsed.multiply(&exp_lambda)
-    } else {
-        exp_lambda
-            .subtract_owned(&exp_rate)
-            .divide_owned(&denominator)
-    };
+    let convolution = crate::kernel_steps::mammillary::segment_convolution(
+        lambda,
+        rate,
+        &crate::kernel_steps::Elapsed::Dual(elapsed.clone()),
+        &exp_lambda,
+    );
     amount.multiply(rate).multiply_owned(&convolution)
 }
 

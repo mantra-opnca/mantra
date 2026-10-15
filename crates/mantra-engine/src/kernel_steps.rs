@@ -71,26 +71,52 @@ impl<T: JetAlgebra> Elapsed<T> {
     }
 }
 
+/// Where [`one_minus_exp_neg_over`] and the convolutions built on it take the series: `|x|` at
+/// most this. The direct quotient's `k`-th derivative carries a rounding of about `eps / |x|^k`
+/// of the value (the cancellation in `1 - exp(-x)` reaches every derivative order, each
+/// differentiation dividing by `x` once more), which is every digit of a fourth derivative at
+/// `|x| = 1e-4` and `1e-8` of it at `1e-2`; from `0.5` it is at most `16 eps`. Below it the series
+/// of [`PHI_SERIES_TERMS`] terms is exact to rounding through the fourth order (issue #285: it was
+/// `1e-4` with five terms, exact at the value only).
+pub(crate) const PHI_SERIES_BAND: f64 = 0.5;
+
+/// Terms of the series `phi(x) = sum_n (-x)^n / (n + 1)!` taken within [`PHI_SERIES_BAND`]: the
+/// remainder after 20 terms is below `0.5^20 / 21!`, about `2e-26`, and its fourth derivative
+/// below `1e-21` of `phi''''(0) = 1/5`.
+const PHI_SERIES_TERMS: i32 = 20;
+
 /// Stable `phi(x) = (1 - exp(-x)) / x`, including its derivative at zero. The series branch
 /// avoids both value cancellation and the incorrect coordinate derivatives produced by treating
-/// the `Ka == k` limiting value as if `Ka` and `k` moved together. Generic over the carrier:
-/// first order for prediction-level sensitivities, second order for the conditional-mode
-/// objective's exact gradient/Hessian, one lane or several: one propagation kernel, not a
-/// duplicate per order or per width.
+/// the `Ka == k` limiting value as if `Ka` and `k` moved together, and keeps every derivative order
+/// the carriers hold exact to rounding across the band where the direct quotient loses them
+/// ([`PHI_SERIES_BAND`]). Generic over the carrier: first order for prediction-level
+/// sensitivities, second order for the conditional-mode objective's exact gradient/Hessian, one
+/// lane or several: one propagation kernel, not a duplicate per order or per width.
 pub(crate) fn one_minus_exp_neg_over<T: JetAlgebra>(value: &T) -> T {
-    let near_zero = value.value().abs().at_most(T::Scalar::splat(1e-4));
+    let near_zero = value
+        .value()
+        .abs()
+        .at_most(T::Scalar::splat(PHI_SERIES_BAND));
     branch(
         near_zero,
         || {
+            // Horner from the last coefficient, `(-1)^n / (n + 1)!`.
             let dimension = value.dimension();
-            let one = T::constant(1.0, dimension);
-            let square = value.multiply(value);
-            let cube = square.multiply(value);
-            let fourth = cube.multiply(value);
-            one.add_owned(&value.scale(-0.5))
-                .add_owned(&square.scale(1.0 / 6.0))
-                .add_owned(&cube.scale(-1.0 / 24.0))
-                .add_owned(&fourth.scale(1.0 / 120.0))
+            let coefficient = |n: i32| {
+                let factorial: f64 = (1..=n + 1).map(f64::from).product();
+                if n % 2 == 0 {
+                    1.0 / factorial
+                } else {
+                    -1.0 / factorial
+                }
+            };
+            let mut sum = T::constant(coefficient(PHI_SERIES_TERMS - 1), dimension);
+            for n in (0..PHI_SERIES_TERMS - 1).rev() {
+                sum = sum
+                    .multiply_owned(value)
+                    .add_owned(&T::constant(coefficient(n), dimension));
+            }
+            sum
         },
         || {
             T::constant(1.0, value.dimension())

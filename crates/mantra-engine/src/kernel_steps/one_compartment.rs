@@ -4,7 +4,7 @@ use mantra_model::lanes::{branch, branch_on, JetAlgebra, LaneMask, LaneScalar, M
 
 use super::{
     assign_where, is_observation_class, keep_where, one_minus_exp_neg_over, stop_rate, Elapsed,
-    LaneKernel,
+    LaneKernel, PHI_SERIES_BAND,
 };
 use crate::prepared::RecordKind;
 #[cfg(test)]
@@ -109,7 +109,7 @@ pub(crate) fn advance<T: JetAlgebra>(
     let near_equal_rates = scaled_rate_difference
         .value()
         .abs()
-        .at_most(T::Scalar::splat(1e-4));
+        .at_most(T::Scalar::splat(PHI_SERIES_BAND));
     let absorption = branch(
         near_equal_rates,
         || {
