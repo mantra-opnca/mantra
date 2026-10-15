@@ -639,6 +639,9 @@ validation:
     ./target/release/mantra inspect-model fixtures/mammillary_five_compartment.model.json --output validation/mammillary/reports/five_compartment_inspect.json
     ./target/release/mantra fit fixtures/mammillary_five_compartment.model.json fixtures/mammillary_five_compartment.events.json --max-iterations 100 --output validation/mammillary/reports/five_compartment_fit.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
+    # Issue #139: which checked-in generic_ode packages compilation proves affine in their state,
+    # and why each of the rest is not; the README's survey tables and figure are rendered from it.
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_affine_evidence.py .
     ./target/release/mantra simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
     ./target/release/examples/initial_state_occasion_baseline_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_initial_state_occasion_baseline.py .

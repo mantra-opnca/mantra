@@ -1,5 +1,9 @@
 //! Typed scientific-model grammar, migration, and executable-plan contracts.
 
+mod affine_state;
+pub use affine_state::{
+    AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
+};
 pub mod aggregate;
 pub mod distributions;
 mod fixed_jet;
@@ -3986,6 +3990,31 @@ pub struct CompiledOdeComponent {
     /// serialized (this type has no `Serialize`/`JsonSchema` impl); a pure runtime artifact
     /// recomputed from `derivatives` on every model load.
     pub(crate) tape: GenericOdeTape,
+    /// Whether the dynamics are affine in the state, `y' = A y + b` with `A` and `b` constant
+    /// between events, proved from `derivatives` (issue #139), or every reason they are not.
+    pub affine_state: AffineStateAnalysis,
+    /// How the dynamics are propagated between events (issue #139).
+    pub backend: CompiledGenericOdeBackend,
+}
+
+/// How a compiled `generic_ode` component's dynamics are propagated between events (issue #139).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CompiledGenericOdeBackend {
+    /// A numerical integrator under the run's `GenericOdeSolverPolicy`.
+    Integrator,
+    /// The Padé scaling-and-squaring exponential of the augmented generator `[[A, b + u], [0, 0]]`;
+    /// only for a component compilation proved affine in its state.
+    MatrixExponential,
+}
+
+impl CompiledGenericOdeBackend {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Integrator => "integrator",
+            Self::MatrixExponential => "matrix_exponential",
+        }
+    }
 }
 
 /// The compiled form of `GenericOdeDosing` (issue #93).
@@ -6695,6 +6724,36 @@ fitter never touches"
                 "a mammillary backend can only be set on a mammillary_linear plan".into(),
             ));
         };
+        kernel.backend = backend;
+        Ok(plan)
+    }
+
+    /// A copy of this plan whose `generic_ode` component executes on `backend`. Validation only:
+    /// it is how the matrix-exponential execution of a component proved affine in its state is
+    /// held to the integrator and to independent references (issue #139). The scientific `model`
+    /// is untouched. An error for a component not proved affine, with every reason.
+    #[doc(hidden)]
+    pub fn with_generic_ode_backend(&self, backend: CompiledGenericOdeBackend) -> Result<Self> {
+        let mut plan = self.clone();
+        let CompiledComponent::GenericOde(kernel) = &mut plan.kernel else {
+            return Err(MantraError::Validation(
+                "a generic_ode backend can only be set on a generic_ode plan".into(),
+            ));
+        };
+        if backend == CompiledGenericOdeBackend::MatrixExponential {
+            if let AffineStateAnalysis::NotAffine(reasons) = &kernel.affine_state {
+                return Err(MantraError::Unsupported(format!(
+                    "generic_ode `{}` cannot execute on the matrix-exponential backend: it is not \
+affine in its state ({})",
+                    kernel.id.0,
+                    reasons
+                        .iter()
+                        .map(NotAffine::message)
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                )));
+            }
+        }
         kernel.backend = backend;
         Ok(plan)
     }
@@ -9458,6 +9517,74 @@ matrix_exponential_values family instead (see issue #37)"
             },
             scratch,
         )
+    }
+
+    /// What compilation proved about a `generic_ode` component's dependence on its state (issue
+    /// #139); `None` for any other component kind.
+    pub fn generic_ode_affine_state(&self) -> Option<&AffineStateAnalysis> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => Some(&kernel.affine_state),
+            _ => None,
+        }
+    }
+
+    /// The rate matrix `A` (row `i`, column `j`: the coefficient of compartment `j` in the
+    /// derivative of compartment `i`) and constant term `b` of a `generic_ode` component proved
+    /// affine in its state (issue #139), from the same `fixed` (covariates included) and `random`
+    /// maps [`Self::ode_tape_forward`] reads. The entries are evaluated by the tape executor, so
+    /// they carry `T`'s derivatives of every order; an entry the proof found absent is an exact
+    /// zero. An error for any other component, or one that is not affine.
+    pub fn generic_ode_affine_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        scratch: &mut Vec<T>,
+    ) -> Result<(Vec<Vec<T>>, Vec<T>)> {
+        let Some(form) = self
+            .generic_ode_affine_state()
+            .and_then(AffineStateAnalysis::form)
+        else {
+            return Err(MantraError::Unsupported(
+                "generic_ode_affine_forward requires a generic_ode component proved affine in its \
+state"
+                    .into(),
+            ));
+        };
+        let dimension = fixed
+            .values()
+            .next()
+            .or_else(|| random.values().next())
+            .map_or(0, |value| value.dimension());
+        let op_count = form.tape.ops.len();
+        if scratch.len() != op_count {
+            *scratch = vec![T::constant(0.0, dimension); op_count];
+        }
+        let no_state = BTreeMap::new();
+        execute_tape_ops_in_range(
+            &form.tape.ops,
+            &form.tape.select_branch_starts,
+            0..op_count,
+            None,
+            dimension,
+            TapeLeaves::Maps {
+                fixed,
+                random,
+                state: &no_state,
+            },
+            scratch,
+        )?;
+        let n = form.constant.len();
+        let read = |output: usize| scratch[form.tape.output_slot[output]].clone();
+        let constant = form
+            .constant_outputs
+            .iter()
+            .map(|output| output.map_or_else(|| T::constant(0.0, dimension), read))
+            .collect();
+        let mut rates = vec![vec![T::constant(0.0, dimension); n]; n];
+        for &(row, column, output) in &form.rate_outputs {
+            rates[row][column] = read(output);
+        }
+        Ok((rates, constant))
     }
 
     /// Whether every op of a `generic_ode` tape has a lane form ([`Self::ode_tape_forward_in_lanes`]):
@@ -16128,6 +16255,14 @@ declare exactly one"
                     reject_smooth_covariate_conditions(derivatives, &smooth_covariate_ids)?;
                 }
                 let tape = build_generic_ode_tape(derivatives, &definitions)?;
+                let affine_state = affine_state::analyze(
+                    compartments,
+                    derivatives,
+                    &definitions,
+                    &landings,
+                    &event_scoped_parameters,
+                    &smooth_covariate_ids,
+                )?;
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
                     compartments: compartments.clone(),
@@ -16136,6 +16271,8 @@ declare exactly one"
                     landings,
                     routes: route_table,
                     tape,
+                    affine_state,
+                    backend: CompiledGenericOdeBackend::Integrator,
                 })
             }
             StructuralComponent::MammillaryLinear {

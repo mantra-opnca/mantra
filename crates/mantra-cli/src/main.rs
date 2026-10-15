@@ -1973,17 +1973,23 @@ fn warn_compilation_notices(plan: &model::ExecutableModelPlan) {
 }
 
 /// What `inspect-model` reports about how a package executes (issue #92): each compiled
-/// component's authored kind and resolved backend, and the notices compilation made.
+/// component's authored kind and resolved backend, and the notices compilation made. A
+/// `generic_ode` component also says whether its dynamics were proved affine in its state, or why
+/// not (issue #139).
 fn execution_summary(plan: &model::ExecutableModelPlan) -> serde_json::Value {
     let kernel = &plan.kernel;
+    let mut component = json!({
+        "id": kernel.id().0,
+        "authored_kind": kernel.kind_name(),
+        "resolved_backend": kernel
+            .resolved_backend()
+            .map(model::CompiledMammillaryBackend::name),
+    });
+    if let Some(analysis) = plan.generic_ode_affine_state() {
+        component["affine_in_state"] = json!(analysis.summary());
+    }
     json!({
-        "components": [{
-            "id": kernel.id().0,
-            "authored_kind": kernel.kind_name(),
-            "resolved_backend": kernel
-                .resolved_backend()
-                .map(model::CompiledMammillaryBackend::name),
-        }],
+        "components": [component],
         "notices": plan.compilation_notices(),
     })
 }

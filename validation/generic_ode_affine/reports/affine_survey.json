@@ -1,0 +1,945 @@
+{
+  "issue": 139,
+  "packages": [
+    {
+      "path": "fixtures/generic_ode_multi_route.model.json",
+      "model": "two-compartment-depot-multi-route-generic-ode",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 6,
+      "constant_terms": 0
+    },
+    {
+      "path": "fixtures/generic_ode_multi_route_transit.model.json",
+      "model": "generic-ode-multi-route-transit",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/generic_ode_transit_fixed_n.model.json",
+      "model": "generic-ode-transit-fixed-n",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/generic_ode_transit_savic_nonlinear.model.json",
+      "model": "generic-ode-transit-savic-nonlinear",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/generic_ode_transit_shape_1_5.model.json",
+      "model": "generic-ode-transit-shape-1-5",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json",
+      "model": "one-compartment-iv-bolus-michaelis-menten-generic-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/two_compartment_iv_bolus.model.json",
+      "model": "two-compartment-iv-bolus-generic-ode",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 0
+    },
+    {
+      "path": "fixtures/two_compartment_iv_bolus_correlated_etas.model.json",
+      "model": "two-compartment-iv-bolus-generic-ode-correlated-etas",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/calibration_ladder/fixtures/tier0_normal_intercept_initial.model.json",
+      "model": "tier0-normal-normal-random-intercept",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/calibration_ladder/fixtures/tier0_normal_intercept_truth.model.json",
+      "model": "tier0-normal-normal-random-intercept",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/calibration_ladder/fixtures/tier6_mm_oral_sparse_initial.model.json",
+      "model": "tier6-michaelis-menten-oral-sparse",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/calibration_ladder/fixtures/tier6_mm_oral_sparse_truth.model.json",
+      "model": "tier6-michaelis-menten-oral-sparse",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/categorical_covariates/fixtures/initial_sex_categorical_generic_ode.model.json",
+      "model": "catcov-sex-cat-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/categorical_covariates/fixtures/initial_sex_naive_generic_ode.model.json",
+      "model": "catcov-sex-naive-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/categorical_covariates/fixtures/truth_sex_generic_ode.model.json",
+      "model": "catcov-sex-truth-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/covariates_time_varying/fixtures/initial_covariate_generic_ode_smooth.model.json",
+      "model": "tv-initial-generic-ode-smooth",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "covariate": null,
+            "kind": "smooth_covariate_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariates_time_varying/fixtures/oracle_generic_ode.model.json",
+      "model": "oracle-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/covariates_time_varying/fixtures/oracle_smooth_generic_ode.model.json",
+      "model": "oracle-smooth-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "covariate": null,
+            "kind": "smooth_covariate_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariates_time_varying/fixtures/oracle_smooth_log_generic_ode.model.json",
+      "model": "oracle-smooth-log-ode",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "covariate": null,
+            "kind": "smooth_covariate_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariates_time_varying/fixtures/truth_generic_ode_smooth.model.json",
+      "model": "tv-truth-generic-ode-smooth",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "covariate": null,
+            "kind": "smooth_covariate_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/curvature_geometry/fixtures/pkpd_irm.model.json",
+      "model": "indirect-response-amount-scale",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Response",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/derived_metrics/fixtures/indirect_response.model.json",
+      "model": "indirect-response-inhibited-production",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Response",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/execution/fixtures/stiff_binding.model.json",
+      "model": "stiff-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ligand",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Receptor",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Complex",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/execution/fixtures/stiff_binding_64x.model.json",
+      "model": "stiff-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ligand",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Receptor",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Complex",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/execution/fixtures/stiff_binding_64x_start.model.json",
+      "model": "stiff-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ligand",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Receptor",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Complex",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/execution/fixtures/stiff_binding_8x.model.json",
+      "model": "stiff-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ligand",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Receptor",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Complex",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/execution/fixtures/stiff_binding_8x_start.model.json",
+      "model": "stiff-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ligand",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Receptor",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Complex",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/execution/fixtures/stiff_binding_start.model.json",
+      "model": "stiff-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ligand",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Receptor",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "Complex",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/ferx/cases/mm_oral_ode/mantra/model.template.json",
+      "model": "ferx-mm_oral_ode",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/ferx/cases/mm_oral_ode_default_solver/mantra/model.template.json",
+      "model": "ferx-mm_oral_ode_default_solver",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/ferx/cases/pkpd_two_endpoint/mantra/model.template.json",
+      "model": "ferx-pkpd-nonmem",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/ferx/cases/tier0_random_slope/mantra/model.template.json",
+      "model": "ferx-tier0-random-slope",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
+      "model": "ferx-warfarin-laplace",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/ferx/cases/warfarin_ode_laplace_as_shipped/mantra/model.template.json",
+      "model": "ferx-warfarin-laplace",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
+      "model": "weekly-seizure-hidden-chain",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/mbma/fixtures/biomarker_meta_analysis.model.json",
+      "model": "mbma-biomarker-meta-analysis",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Biomarker",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json",
+      "model": "mbma-biomarker-meta-analysis",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Biomarker",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/mbma/fixtures/biomarker_meta_analysis.trial_nested.model.json",
+      "model": "mbma-biomarker-meta-analysis",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Biomarker",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/auc_driven_monolith.model.json",
+      "model": "auc-driven",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "tox.Y",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/autoinduction_monolith.model.json",
+      "model": "autoinduction",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pk.central",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "enz.E",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/biomarker_buildup.model.json",
+      "model": "biomarker-buildup",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/chain_four_monolith.model.json",
+      "model": "chain-four",
+      "compartments": 5,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "irm.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/chain_three_monolith.model.json",
+      "model": "chain-three",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "irm.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/cumulative_exposure.model.json",
+      "model": "cumulative-exposure",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/disconnected_pk_biomarker.model.json",
+      "model": "disconnected-pk-biomarker",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/enzyme_turnover.model.json",
+      "model": "enzyme-turnover",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/marker.model.json",
+      "model": "marker",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/pd_effect_biophase.model.json",
+      "model": "pd-effect-biophase",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/pd_effect_emax.model.json",
+      "model": "pd-effect-emax",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/pd_irm.model.json",
+      "model": "pd-irm",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/pk_oral_amount.model.json",
+      "model": "pk-oral-amount",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_composition/fixtures/pkpd_effect_emax_monolith.model.json",
+      "model": "pkpd-effect-emax",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 5,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_composition/fixtures/pkpd_irm_monolith.model.json",
+      "model": "pkpd-irm",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pd.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/flattened/auc_driven.model.json",
+      "model": "auc-driven",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "tox.Y",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/flattened/autoinduction.model.json",
+      "model": "autoinduction",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pk.central",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "enz.E",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/flattened/chain_four.model.json",
+      "model": "chain-four",
+      "compartments": 5,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "irm.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/flattened/chain_three.model.json",
+      "model": "chain-three",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "irm.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/flattened/disconnected_pk_biomarker.model.json",
+      "model": "disconnected-pair",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/flattened/pkpd_effect_emax.model.json",
+      "model": "pkpd-effect-emax",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 5,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_composition/flattened/pkpd_irm.model.json",
+      "model": "pkpd-irm",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pd.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json",
+      "model": "weekly-seizure-clustering-fixture",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json",
+      "model": "weekly-seizure-clustering-fixture",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/transit_absorption/fixtures/transit_population_control.model.json",
+      "model": "transit-population-control",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/transit_absorption/fixtures/transit_population_initial.model.json",
+      "model": "transit-population-initial",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/transit_absorption/fixtures/transit_population_truth.model.json",
+      "model": "transit-population-truth",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/units/fixtures/cases/ode_derivative_not_state_per_time.model.json",
+      "model": "generic-ode-transit-fixed-n",
+      "compartments": 1,
+      "compiles": false,
+      "error": "Error: validation error: unit check, generic_ode PK: d(Central)/dt: the state has M (scale 1e-3) so its derivative must have that per time, found L^3\u00b7T^-1 (scale 2.7777777777777787e-7)"
+    },
+    {
+      "path": "validation/units/fixtures/cases/ode_derivative_time_against_events.model.json",
+      "model": "generic-ode-transit-fixed-n",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/units/fixtures/cases/ode_rate_slot_holds_a_volume.model.json",
+      "model": "generic-ode-transit-fixed-n",
+      "compartments": 1,
+      "compiles": false,
+      "error": "Error: validation error: unit check, component generic_ode PK: transit rate `V_i` has L^3 (scale 1.0000000000000002e-3) but must have T^-1"
+    },
+    {
+      "path": "validation/units/fixtures/cases/ode_state_unit_against_events.model.json",
+      "model": "generic-ode-transit-fixed-n",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "reason": {
+            "kind": "transit_input"
+          }
+        }
+      ]
+    }
+  ]
+}
