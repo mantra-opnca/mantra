@@ -733,6 +733,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
             jacobian_evaluations: attempts,
             jacobian_products: 0,
             back_solves: attempts * STAGES as u64,
+            domain_rollbacks: 0,
             failure: result.as_ref().err().map(crate::ode::failure_kind),
         },
         // Nothing is built: the stage matrix is part of every attempt.

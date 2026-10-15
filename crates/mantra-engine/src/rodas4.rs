@@ -720,6 +720,7 @@ where
             jacobian_products: (operator.number_of_jac_muls - operator_before.number_of_jac_muls)
                 as u64,
             back_solves: attempts * STAGES as u64,
+            domain_rollbacks: 0,
             failure: result.as_ref().err().map(crate::ode::failure_kind),
         },
         // Nothing is built: the stage matrix is part of every attempt.

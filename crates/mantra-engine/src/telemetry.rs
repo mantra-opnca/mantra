@@ -138,6 +138,9 @@ static RHS_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static JACOBIAN_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static JACOBIAN_PRODUCTS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static BACK_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+// Steps a drive loop rejected after diffsol accepted them, because no step could start from the
+// solution they reached (issue #14).
+static DOMAIN_ROLLBACKS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static FAILED_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 const FAILURE_KIND_COUNT: usize = 6;
 static FAILURES_BY_KIND: [AtomicU64; FAILURE_KIND_COUNT] = [ZERO_COUNTER; FAILURE_KIND_COUNT];
@@ -246,6 +249,7 @@ pub fn reset() {
             &JACOBIAN_EVALUATIONS,
             &JACOBIAN_PRODUCTS,
             &BACK_SOLVES,
+            &DOMAIN_ROLLBACKS,
             &FAILED_SOLVES,
         ] {
             counter[order].store(0, Ordering::Relaxed);
@@ -595,6 +599,9 @@ pub struct SegmentSolveStatistics {
     /// Rosenbrock steppers: one per stage). diffsol does not count its own; a Newton iteration
     /// makes one.
     pub back_solves: u64,
+    /// Steps rejected after diffsol accepted them: the solution a step reached lay outside the
+    /// right-hand side's domain, so no step could start from it (`ode.rs`'s `DomainRollback`).
+    pub domain_rollbacks: u64,
     /// How the solve failed, if it did.
     pub failure: Option<OdeSolverFailureKind>,
 }
@@ -632,6 +639,7 @@ pub fn record_segment_solve(
     JACOBIAN_EVALUATIONS[i].fetch_add(statistics.jacobian_evaluations, Ordering::Relaxed);
     JACOBIAN_PRODUCTS[i].fetch_add(statistics.jacobian_products, Ordering::Relaxed);
     BACK_SOLVES[i].fetch_add(statistics.back_solves, Ordering::Relaxed);
+    DOMAIN_ROLLBACKS[i].fetch_add(statistics.domain_rollbacks, Ordering::Relaxed);
     AUGMENTED_STATE_WIDTH_SUM[i].fetch_add(augmented_state_width as u64, Ordering::Relaxed);
     SEGMENT_TARGETS[i].fetch_add(targets as u64, Ordering::Relaxed);
     CONSTRUCTION_WALL_TIME_NS[i].fetch_add(construction_wall_time_ns, Ordering::Relaxed);
@@ -703,6 +711,8 @@ pub struct OrderTelemetry {
     pub jacobian_products: u64,
     #[serde(default)]
     pub back_solves: u64,
+    #[serde(default)]
+    pub domain_rollbacks: u64,
     #[serde(default)]
     pub failed_solves: u64,
 }
@@ -829,6 +839,7 @@ pub fn snapshot() -> TelemetrySnapshot {
             jacobian_evaluations: load(&JACOBIAN_EVALUATIONS),
             jacobian_products: load(&JACOBIAN_PRODUCTS),
             back_solves: load(&BACK_SOLVES),
+            domain_rollbacks: load(&DOMAIN_ROLLBACKS),
             failed_solves: load(&FAILED_SOLVES),
         });
     }

@@ -60,12 +60,13 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use diffsol::{
     AdjointOdeSolverMethod, Context as _, DenseMatrix, FaerSparseLU, FaerSparseMat, FaerVec,
     NalgebraLU, NalgebraMat, NalgebraVec, OdeBuilder, OdeEquations, OdeSolverMethod,
-    OdeSolverProblem, OdeSolverState as _, Op as _, SensitivitiesOdeSolverMethod, Vector as _,
+    OdeSolverProblem, OdeSolverState as _, Op as _, Vector as _,
 };
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
@@ -479,6 +480,276 @@ fn ode_solver_failure(context: &str, error: diffsol::DiffsolError) -> MantraErro
     }
 }
 
+/// The solution a diffsol solver holds at its current time (issue #14). diffsol's `Bdf` leaves its
+/// *predictor* in `state().y` after an accepted step (`state.y.copy_from(&self.y_predict)`, still so
+/// in 0.17) and carries the corrected solution in its history, which its own `interpolate` reads
+/// and its next step starts from; a Runge-Kutta solver's `state().y` is its solution. Its
+/// sensitivities, `state().s`, are the corrected ones in either case.
+trait StepSolution<'a, Eqn: diffsol::OdeEquations + 'a>: diffsol::OdeSolverMethod<'a, Eqn> {
+    fn solution_into(&self, y: &mut Eqn::V) -> std::result::Result<(), diffsol::DiffsolError> {
+        y.copy_from(self.state().y);
+        Ok(())
+    }
+}
+
+impl<'a, M, Eqn, LS, AugmentedEqn> StepSolution<'a, Eqn>
+    for diffsol::Bdf<'a, Eqn, LS, M, AugmentedEqn>
+where
+    Eqn: diffsol::OdeEquationsImplicit + 'a,
+    AugmentedEqn: diffsol::AugmentedOdeEquations<Eqn> + diffsol::OdeEquationsImplicit,
+    M: diffsol::DenseMatrix<T = Eqn::T, V = Eqn::V, C = Eqn::C>,
+    Eqn::V: diffsol::DefaultDenseMatrix,
+    LS: diffsol::LinearSolver<Eqn::M>,
+    for<'b> &'b Eqn::V: diffsol::VectorRef<Eqn::V>,
+    for<'b> &'b Eqn::M: diffsol_la::MatrixRef<Eqn::M>,
+{
+    fn solution_into(&self, y: &mut Eqn::V) -> std::result::Result<(), diffsol::DiffsolError> {
+        self.interpolate_inplace(self.state().t, y)
+    }
+}
+
+impl<'a, M, Eqn, AugmentedEqn, LS> StepSolution<'a, Eqn>
+    for diffsol::Sdirk<'a, Eqn, LS, M, AugmentedEqn>
+where
+    LS: diffsol::LinearSolver<Eqn::M>,
+    M: diffsol::DenseMatrix<T = Eqn::T, V = Eqn::V, C = Eqn::C>,
+    Eqn: diffsol::OdeEquationsImplicit + 'a,
+    Eqn::V: diffsol::DefaultDenseMatrix<T = Eqn::T, C = Eqn::C>,
+    AugmentedEqn: diffsol::AugmentedOdeEquationsImplicit<Eqn>,
+{
+}
+
+impl<'a, Eqn, M, AugmentedEqn> StepSolution<'a, Eqn>
+    for diffsol::ExplicitRk<'a, Eqn, M, AugmentedEqn>
+where
+    Eqn: diffsol::OdeEquations + 'a,
+    M: diffsol::DenseMatrix<V = Eqn::V, T = Eqn::T, C = Eqn::C>,
+    AugmentedEqn: diffsol::AugmentedOdeEquations<Eqn>,
+    Eqn::V: diffsol::DefaultDenseMatrix<T = Eqn::T, C = Eqn::C>,
+{
+}
+
+thread_local! {
+    /// Steps the current drive loop rejected after diffsol accepted them, for [`recorded`].
+    static DOMAIN_ROLLBACKS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// A solution a drive loop can restart from: its time, state and (on the first-order path)
+/// sensitivities, and how many of the run's targets had been written out when it was reached.
+#[derive(Clone)]
+struct RestartPoint<V> {
+    time: f64,
+    y: V,
+    s: Vec<V>,
+    written: usize,
+}
+
+/// Issue #14: diffsol accepts a step on its error estimate alone, and the solution it accepts can
+/// lie outside the right-hand side's domain: an amount corrected to a hair below zero, well inside
+/// the absolute tolerance, in a model that takes the amount's square root. No step can start from
+/// there at any size, so the next one shrinks to diffsol's minimum and the solve fails; and as
+/// BDF's next prediction can still be inside the domain, it may accept several such solutions
+/// before one fails.
+///
+/// A drive keeps the solution it started from, and nothing else, until a step fails. If the
+/// right-hand side then refuses the solution the solver holds, the drive starts over from its
+/// start, checked: from then on, after every step diffsol accepts, the right-hand side is
+/// evaluated at the solution, and a step that reached a solution it refuses is rejected, as a
+/// Rosenbrock stepper rejects a trial whose stage leaves the domain. The solver restarts, at first
+/// order, from the last solution the right-hand side accepted, with 0.3 times the rejected step
+/// (diffsol's own factor after a Newton failure). A failure at a solution the right-hand side
+/// accepts is the stepper's own and is returned as it was, as is a restart under diffsol's minimum
+/// step. A drive in which no step fails pays nothing, and takes the steps it took before.
+struct DomainRollback<V> {
+    start: RestartPoint<V>,
+    start_step: f64,
+    /// Once checked: the last solution the right-hand side accepted, and the one being judged.
+    verified: Option<(RestartPoint<V>, RestartPoint<V>)>,
+    sensitivities: bool,
+}
+
+impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
+    /// Holds the solution `solver` starts from.
+    fn start<'a, Eqn, S>(solver: &S, sensitivities: bool) -> Result<Self>
+    where
+        Eqn: diffsol::OdeEquations<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        DOMAIN_ROLLBACKS.with(|count| count.set(0));
+        let mut start = RestartPoint {
+            time: 0.0,
+            y: solver.state().y.clone(),
+            s: Vec::new(),
+            written: 0,
+        };
+        Self::fill(&mut start, solver, sensitivities)?;
+        Ok(Self {
+            start,
+            start_step: solver.state().h,
+            verified: None,
+            sensitivities,
+        })
+    }
+
+    fn fill<'a, Eqn, S>(point: &mut RestartPoint<V>, solver: &S, sensitivities: bool) -> Result<()>
+    where
+        Eqn: diffsol::OdeEquations<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        point.time = solver.state().t;
+        solver
+            .solution_into(&mut point.y)
+            .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
+        if sensitivities {
+            let s = solver.state().s;
+            if point.s.len() == s.len() {
+                for (to, from) in point.s.iter_mut().zip(s) {
+                    to.copy_from(from);
+                }
+            } else {
+                point.s = s.to_vec();
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the right-hand side refuses `y`: it returns a non-finite rate where the model
+    /// refuses a point (`tape_forward`).
+    fn refused<'a, Eqn, S>(solver: &S, y: &V, time: f64) -> bool
+    where
+        Eqn: diffsol::OdeEquations<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        use diffsol::NonLinearOp;
+        let mut rate = y.clone();
+        solver.problem().eqn.rhs().call_inplace(y, time, &mut rate);
+        (0..rate.len()).any(|i| !rate.get_index(i).is_finite())
+    }
+
+    fn rejected(y: &V) {
+        crate::step_trace::record_rejected_trial(y.len(), |i| y.get_index(i));
+        DOMAIN_ROLLBACKS.with(|count| count.set(count.get() + 1));
+    }
+
+    /// After `solver` failed with `error`: starts the drive over, checked, and returns the step to
+    /// restart with from [`Self::restart_point`], or returns `error`.
+    fn failed<'a, Eqn, S>(&mut self, solver: &S, error: diffsol::DiffsolError) -> Result<f64>
+    where
+        Eqn: diffsol::OdeEquations<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        let failure = || ode_solver_failure("generic_ode solve failed", error);
+        if self.verified.is_some() {
+            return Err(failure());
+        }
+        let mut reached = self.start.clone();
+        Self::fill(&mut reached, solver, self.sensitivities)?;
+        if !Self::refused(solver, &reached.y, reached.time)
+            || Self::refused(solver, &self.start.y, self.start.time)
+        {
+            return Err(failure());
+        }
+        Self::rejected(&reached.y);
+        self.verified = Some((self.start.clone(), reached));
+        Ok(self.start_step)
+    }
+
+    /// After `solver` accepted a step: once checked, rejects it if the right-hand side refuses the
+    /// solution it reached, returning the step to restart with from [`Self::restart_point`].
+    fn judge<'a, Eqn, S>(&mut self, solver: &S) -> Result<Option<f64>>
+    where
+        Eqn: diffsol::OdeEquations<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        use diffsol::OdeSolverConfig;
+        let Some((verified, candidate)) = self.verified.as_mut() else {
+            return Ok(None);
+        };
+        Self::fill(candidate, solver, self.sensitivities)?;
+        if !Self::refused(solver, &candidate.y, candidate.time) {
+            std::mem::swap(verified, candidate);
+            return Ok(None);
+        }
+        let step = 0.3 * (candidate.time - verified.time);
+        if step < *solver.config().as_base_ref().minimum_timestep {
+            return Err(MantraError::OdeSolverFailure {
+                kind: mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
+                message: format!(
+                    "generic_ode solve failed: the step from t = {} reached a solution the \
+                     right-hand side refuses, and cannot shrink under the minimum step",
+                    verified.time
+                ),
+            });
+        }
+        Self::rejected(&candidate.y);
+        Ok(Some(step))
+    }
+
+    /// Records that `written` targets were written out by the solution [`Self::judge`] accepted.
+    fn written(&mut self, written: usize) {
+        if let Some((verified, _)) = self.verified.as_mut() {
+            verified.written = written;
+        }
+    }
+
+    /// The solution a restart starts from: the last the right-hand side accepted.
+    fn restart_point(&self) -> &RestartPoint<V> {
+        self.verified
+            .as_ref()
+            .map_or(&self.start, |(verified, _)| verified)
+    }
+
+    /// Restarts `solver` from [`Self::restart_point`] with `step`.
+    fn restart<'a, Eqn, S>(&self, solver: &mut S, step: f64)
+    where
+        Eqn: diffsol::OdeEquations<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        use diffsol::NonLinearOp;
+        let point = self.restart_point();
+        let mut rate = point.y.clone();
+        solver
+            .problem()
+            .eqn
+            .rhs()
+            .call_inplace(&point.y, point.time, &mut rate);
+        let state = solver.state_mut();
+        state.y.copy_from(&point.y);
+        state.dy.copy_from(&rate);
+        *state.t = point.time;
+        *state.h = step;
+    }
+
+    /// [`Self::restart`] for a solver carrying forward sensitivities, whose rates are
+    /// `J s_i + f_p e_i` at the restart point, as diffsol computes them when it starts a solve.
+    fn restart_with_sensitivities<'a, Eqn, S>(&self, solver: &mut S, step: f64)
+    where
+        Eqn: diffsol::OdeEquationsImplicitSens<V = V, T = f64> + 'a,
+        S: StepSolution<'a, Eqn>,
+    {
+        use diffsol::NonLinearOp;
+        self.restart(solver, step);
+        let point = self.restart_point();
+        let mut sensitivity_rates = point.s.clone();
+        {
+            let rate = solver.state().dy.clone();
+            let mut sensitivity_rhs = diffsol::SensRhs::new(&solver.problem().eqn, true);
+            sensitivity_rhs.update_state(&point.y, &rate, point.time);
+            for (i, (s, ds)) in point.s.iter().zip(&mut sensitivity_rates).enumerate() {
+                sensitivity_rhs.set_param_index(i);
+                sensitivity_rhs.call_inplace(s, point.time, ds);
+            }
+        }
+        let state = solver.state_mut();
+        for (to, from) in state.s.iter_mut().zip(&point.s) {
+            to.copy_from(from);
+        }
+        for (to, from) in state.ds.iter_mut().zip(&sensitivity_rates) {
+            to.copy_from(from);
+        }
+    }
+}
+
 /// Shows a state watch (issue #14) an accepted step's state.
 fn watch_accepted<V: diffsol::Vector<T = f64>>(y: &V, time: f64) {
     if crate::step_trace::is_watching() {
@@ -503,7 +774,7 @@ fn watch_output<V: diffsol::Vector<T = f64>>(y: &V, time: f64) {
 fn drive_generic_ode_segment<'a, Eqn, S>(solver: &mut S, base_time: f64, dt: f64) -> Result<()>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
-    S: diffsol::OdeSolverMethod<'a, Eqn>,
+    S: StepSolution<'a, Eqn>,
 {
     drive_generic_ode_segment_watched(solver, base_time, dt, |_| {})
 }
@@ -517,17 +788,36 @@ fn drive_generic_ode_segment_watched<'a, Eqn, S>(
 ) -> Result<()>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
-    S: diffsol::OdeSolverMethod<'a, Eqn>,
+    S: StepSolution<'a, Eqn>,
 {
     solver
         .set_stop_time(dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     let mut steps = StepCount::start();
+    let mut rollback = DomainRollback::start(solver, false)?;
     loop {
-        match solver
-            .step()
-            .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?
-        {
+        // Either a step to restart with from the rollback's restart point, or the step taken.
+        let next = match solver.step() {
+            Ok(stopped) => match rollback.judge(solver)? {
+                Some(step) => ControlFlow::Break(step),
+                None => ControlFlow::Continue(stopped),
+            },
+            Err(error) => {
+                steps = StepCount::start();
+                ControlFlow::Break(rollback.failed(solver, error)?)
+            }
+        };
+        let stopped = match next {
+            ControlFlow::Break(step) => {
+                rollback.restart(solver, step);
+                solver
+                    .set_stop_time(dt)
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
+                continue;
+            }
+            ControlFlow::Continue(stopped) => stopped,
+        };
+        match stopped {
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 watch_accepted(solver.state().y, base_time + solver.state().t);
@@ -567,7 +857,7 @@ fn drive_generic_ode_run<'a, Eqn, S, R>(
 ) -> Result<Vec<R>>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
-    S: diffsol::OdeSolverMethod<'a, Eqn>,
+    S: StepSolution<'a, Eqn>,
 {
     drive_generic_ode_run_watched(
         solver,
@@ -590,7 +880,7 @@ fn drive_generic_ode_run_watched<'a, Eqn, S, R>(
 ) -> Result<Vec<R>>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
-    S: diffsol::OdeSolverMethod<'a, Eqn>,
+    S: StepSolution<'a, Eqn>,
 {
     let mut results = Vec::with_capacity(remaining_targets.len());
     let mut next_idx = 0usize;
@@ -598,11 +888,33 @@ where
         .set_stop_time(last_dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     let mut steps = StepCount::start();
+    let mut rollback = DomainRollback::start(solver, false)?;
     loop {
-        match solver
-            .step()
-            .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?
-        {
+        // Either a step to restart with from the rollback's restart point, or the step taken.
+        let next = match solver.step() {
+            Ok(stopped) => match rollback.judge(solver)? {
+                Some(step) => ControlFlow::Break(step),
+                None => ControlFlow::Continue(stopped),
+            },
+            Err(error) => {
+                steps = StepCount::start();
+                ControlFlow::Break(rollback.failed(solver, error)?)
+            }
+        };
+        let stopped = match next {
+            ControlFlow::Break(step) => {
+                rollback.restart(solver, step);
+                solver
+                    .set_stop_time(last_dt)
+                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
+                // What was written out after the restart point is written again.
+                next_idx = rollback.restart_point().written;
+                results.truncate(next_idx);
+                continue;
+            }
+            ControlFlow::Continue(stopped) => stopped,
+        };
+        match stopped {
             diffsol::OdeSolverStopReason::TstopReached => {
                 crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
                 watch_accepted(solver.state().y, base_time + solver.state().t);
@@ -655,6 +967,7 @@ where
                     results.push(value);
                     next_idx += 1;
                 }
+                rollback.written(next_idx);
                 after_step(solver);
             }
             diffsol::OdeSolverStopReason::RootFound(..) => {
@@ -663,6 +976,82 @@ where
         }
     }
     Ok(results)
+}
+
+/// The state and forward sensitivities at each of `t_eval` (sorted ascending, none before the
+/// solver's time), one column per time: diffsol's own `solve_dense_sensitivities` as this file's
+/// loop (issue #14), so that a step can be rejected after diffsol accepted it (see
+/// [`DomainRollback`]). Same stop time, same steps, same interpolated write-outs: a drive with no
+/// rollback returns what diffsol's returned, bit for bit.
+#[allow(clippy::type_complexity)]
+fn drive_generic_ode_sensitivity_run<'a, Eqn, S>(
+    solver: &mut S,
+    t_eval: &[f64],
+) -> Result<(
+    <Eqn::V as diffsol::DefaultDenseMatrix>::M,
+    Vec<<Eqn::V as diffsol::DefaultDenseMatrix>::M>,
+)>
+where
+    Eqn: diffsol::OdeEquationsImplicitSens + diffsol::Op<T = f64> + 'a,
+    Eqn::V: diffsol::DefaultDenseMatrix,
+    S: StepSolution<'a, Eqn>,
+{
+    use diffsol::{Matrix, Op, Vector, VectorViewMut};
+    let failure = |e| ode_solver_failure("generic_ode solve failed", e);
+    let nstates = solver.problem().eqn.rhs().nstates();
+    let nparams = solver.problem().eqn.rhs().nparams();
+    let ctx = solver.problem().context().clone();
+    let mut states =
+        <Eqn::V as diffsol::DefaultDenseMatrix>::M::zeros(nstates, t_eval.len(), ctx.clone());
+    let mut sensitivities = vec![states.clone(); nparams];
+    let mut y = Eqn::V::zeros(nstates, ctx.clone());
+    let mut s = vec![Eqn::V::zeros(nstates, ctx); nparams];
+    let Some(&stop) = t_eval.last() else {
+        return Ok((states, sensitivities));
+    };
+    solver.set_stop_time(stop).map_err(failure)?;
+    let mut rollback = DomainRollback::start(solver, true)?;
+    let mut col = 0;
+    loop {
+        // Either a step to restart with from the rollback's restart point, or the step taken.
+        let next = match solver.step() {
+            Ok(stopped) => match rollback.judge(solver)? {
+                Some(step) => ControlFlow::Break(step),
+                None => ControlFlow::Continue(stopped),
+            },
+            Err(error) => ControlFlow::Break(rollback.failed(solver, error)?),
+        };
+        let stopped = match next {
+            ControlFlow::Break(step) => {
+                rollback.restart_with_sensitivities(solver, step);
+                solver.set_stop_time(stop).map_err(failure)?;
+                col = rollback.restart_point().written;
+                continue;
+            }
+            ControlFlow::Continue(stopped) => stopped,
+        };
+        while col < t_eval.len() && t_eval[col] <= solver.state().t {
+            solver
+                .interpolate_inplace(t_eval[col], &mut y)
+                .map_err(failure)?;
+            solver
+                .interpolate_sens_inplace(t_eval[col], &mut s)
+                .map_err(failure)?;
+            states.column_mut(col).copy_from(&y);
+            for (matrix, s_j) in sensitivities.iter_mut().zip(&s) {
+                matrix.column_mut(col).copy_from(s_j);
+            }
+            col += 1;
+        }
+        match stopped {
+            diffsol::OdeSolverStopReason::InternalTimestep => rollback.written(col),
+            diffsol::OdeSolverStopReason::TstopReached => break,
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("generic_ode never configures a root/event operator on this problem")
+            }
+        }
+    }
+    Ok((states, sensitivities))
 }
 
 /// Hands one solve's diffsol-side counters to [`crate::telemetry`], whether it finished or failed
@@ -696,6 +1085,7 @@ fn recorded<Eqn, R>(
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64>,
 {
+    let domain_rollbacks = DOMAIN_ROLLBACKS.with(|count| count.replace(0));
     if !telemetry::is_enabled() {
         return result;
     }
@@ -721,6 +1111,7 @@ where
             jacobian_evaluations: operator.number_of_matrix_evals as u64,
             jacobian_products: operator.number_of_jac_muls as u64,
             back_solves: 0,
+            domain_rollbacks,
             failure: result.as_ref().err().map(failure_kind),
         },
         construction_wall_time_ns,
@@ -1646,10 +2037,8 @@ fn solve_ode_segment(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = recorded(
-                solver
-                    .solve_dense_sensitivities(&[dt])
-                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
+            let (y_mat, sens_mats) = recorded(
+                drive_generic_ode_sensitivity_run(&mut solver, &[dt]),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -1665,10 +2054,8 @@ fn solve_ode_segment(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = recorded(
-                solver
-                    .solve_dense_sensitivities(&[dt])
-                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
+            let (y_mat, sens_mats) = recorded(
+                drive_generic_ode_sensitivity_run(&mut solver, &[dt]),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -1684,10 +2071,8 @@ fn solve_ode_segment(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = recorded(
-                solver
-                    .solve_dense_sensitivities(&[dt])
-                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
+            let (y_mat, sens_mats) = recorded(
+                drive_generic_ode_sensitivity_run(&mut solver, &[dt]),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2218,10 +2603,8 @@ fn solve_ode_run(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = recorded(
-                solver
-                    .solve_dense_sensitivities(&dts)
-                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
+            let (y_mat, sens_mats) = recorded(
+                drive_generic_ode_sensitivity_run(&mut solver, &dts),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -2237,10 +2620,8 @@ fn solve_ode_run(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = recorded(
-                solver
-                    .solve_dense_sensitivities(&dts)
-                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
+            let (y_mat, sens_mats) = recorded(
+                drive_generic_ode_sensitivity_run(&mut solver, &dts),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -2256,10 +2637,8 @@ fn solve_ode_run(
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-            let (y_mat, sens_mats, _stop) = recorded(
-                solver
-                    .solve_dense_sensitivities(&dts)
-                    .map_err(|e| ode_solver_failure("generic_ode solve failed", e)),
+            let (y_mat, sens_mats) = recorded(
+                drive_generic_ode_sensitivity_run(&mut solver, &dts),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -11731,30 +12110,225 @@ mod tests {
         }
     }
 
-    /// Issue #14, recorded as found: `bdf` cannot cross the same quiet tail. Once the amount is
-    /// near its absolute tolerance its Newton iterates go below zero, the right-hand side is NaN
-    /// there, every retry fails the same way and the step shrinks to diffsol's minimum. What the
-    /// engine owes is a typed failure, never a wrong number; the Rosenbrock steppers, which reject
-    /// the attempt and shrink, cross it
-    /// (`generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain`).
+    /// Issue #14: `bdf` crosses the same quiet tail. Once the amount is near its absolute
+    /// tolerance, a corrected amount a hair below zero passes the error test; the right-hand side
+    /// is NaN there, so no step can start from it, and the next step used to shrink to diffsol's
+    /// minimum and fail the solve. The drive loops now reject the step that reached it and restart
+    /// before it (`DomainRollback`), at every order, and an observation the rejected step had
+    /// written out (0.98 h) is written again from the restart.
     #[test]
-    fn a_newton_corrector_cannot_cross_a_quiet_tail_below_its_domain() {
+    fn a_newton_corrector_crosses_a_quiet_tail_below_its_domain() {
         let _guard = crate::telemetry::test_guard();
-        let plan = sqrt_guarded_elimination_model(40.0, 1.0, 2);
-        let subject = bolus_then_observations(1.0e6, &[0.5, 2.0]);
-        let error =
-            crate::simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
-                .expect_err("bdf stops in the tail");
-        assert!(
-            matches!(
-                error,
-                MantraError::OdeSolverFailure {
-                    kind: mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
-                    ..
-                }
-            ),
-            "{error:?}"
+        let (cl, v, dose) = (40.0, 1.0, 1.0e6);
+        let plan = sqrt_guarded_elimination_model(cl, v, 2);
+        let times = [0.5, 0.98, 2.0];
+        let subject = bolus_then_observations(dose, &times);
+        let exact = |t: f64| dose * (-cl / v * t).exp();
+        let check = |order: &str, predictions: Vec<f64>| {
+            assert_eq!(predictions.len(), times.len(), "{order}");
+            assert!(
+                (predictions[0] - exact(0.5)).abs() / exact(0.5) < 1e-4,
+                "{order}: {predictions:?}"
+            );
+            // Under the absolute tolerance (1e-10) from 0.98 h.
+            for (i, &t) in times.iter().enumerate().skip(1) {
+                assert!(
+                    (predictions[i] - exact(t)).abs() < 1e-10,
+                    "{order} at {t}: {predictions:?}"
+                );
+            }
+        };
+        let bdf = GenericOdeSolverPolicy {
+            second_order: GenericOdeSolverMethod::Bdf,
+            ..Default::default()
+        };
+        telemetry::reset();
+        telemetry::enable();
+        let value = crate::simulate_subject(&plan, &subject, &[0.0], bdf);
+        let first = crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], bdf);
+        let second =
+            crate::simulate_subject_with_second_order_sensitivities(&plan, &subject, &[0.0], bdf);
+        let higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            crate::GradingPolicy::Dense,
+            bdf,
         );
+        telemetry::disable();
+        check(
+            "value",
+            value.unwrap().iter().map(|p| p.prediction).collect(),
+        );
+        check(
+            "first",
+            first
+                .unwrap()
+                .iter()
+                .map(|p| p.prediction.prediction)
+                .collect(),
+        );
+        check(
+            "second",
+            second
+                .unwrap()
+                .iter()
+                .map(|p| p.prediction.prediction)
+                .collect(),
+        );
+        check(
+            "higher",
+            higher.unwrap().iter().map(|p| p.dual.value).collect(),
+        );
+        let snapshot = telemetry::snapshot();
+        for row in &snapshot.by_order {
+            assert_eq!(row.failed_solves, 0, "{row:?}");
+        }
+        let rolled_back: Vec<_> = snapshot
+            .by_order
+            .iter()
+            .map(|row| (row.order.clone(), row.domain_rollbacks))
+            .collect();
+        assert!(snapshot.by_order[0].domain_rollbacks > 0, "{rolled_back:?}");
+        eprintln!("rollbacks by order: {rolled_back:?}");
+    }
+
+    /// Issue #14: the rollback on the derivative paths. The first-order solve carries forward
+    /// sensitivities through each restart (their rates rebuilt as `J s + f_p`), and the
+    /// higher-order solve restarts its whole jet; both land on `A0 exp(-k t)` and on its exact
+    /// eta-derivative `-k t A`. Further out the same models stop with a typed failure, never a
+    /// number: the second-order jet of `sqrt` overflows by about `1e-230` of an amount, which no
+    /// restart can avoid.
+    #[test]
+    fn the_derivative_paths_cross_a_quiet_tail_below_their_domain() {
+        let _guard = crate::telemetry::test_guard();
+        let (v, dose) = (1.0, 1.0e3);
+        let rollbacks = |order: usize| telemetry::snapshot().by_order[order].domain_rollbacks;
+
+        let cl = 80.0;
+        let plan = sqrt_guarded_elimination_model(cl, v, 2);
+        let times = [0.05, 8.0];
+        let subject = bolus_then_observations(dose, &times);
+        let k = cl / v;
+        let exact = |t: f64| dose * (-k * t).exp();
+        telemetry::reset();
+        telemetry::enable();
+        let first = crate::simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            GenericOdeSolverPolicy::default(),
+        );
+        let second = crate::simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            GenericOdeSolverPolicy {
+                second_order: GenericOdeSolverMethod::Bdf,
+                ..Default::default()
+            },
+        );
+        telemetry::disable();
+        let first = first.unwrap();
+        assert!(rollbacks(1) > 0, "the first-order drive never rolled back");
+        let early = &first[0];
+        assert!((early.prediction.prediction / exact(0.05) - 1.0).abs() < 1e-6);
+        let gradient = -k * 0.05 * exact(0.05);
+        assert!(
+            (early.eta_derivatives[0] / gradient - 1.0).abs() < 1e-6,
+            "{early:?}"
+        );
+        let at_end = &first[1];
+        assert!(
+            (at_end.prediction.prediction - exact(8.0)).abs() < 1e-10,
+            "{at_end:?}"
+        );
+        assert!(at_end.eta_derivatives[0].abs() < 1e-8, "{at_end:?}");
+        let MantraError::OdeSolverFailure { kind, .. } = second.unwrap_err() else {
+            panic!("expected a typed solver failure");
+        };
+        assert_eq!(
+            kind,
+            mantra_types::OdeSolverFailureKind::MinimumStepSizeReached
+        );
+        assert!(rollbacks(2) > 0);
+
+        let cl = 20.0;
+        let plan = sqrt_guarded_elimination_model(cl, v, 2);
+        let times = [0.5, 3.0];
+        let subject = bolus_then_observations(dose, &times);
+        let k = cl / v;
+        let exact = |t: f64| dose * (-k * t).exp();
+        let mut policy = GenericOdeSolverPolicy::default();
+        policy.tolerances.atol = 1e-6;
+        telemetry::reset();
+        telemetry::enable();
+        let higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            crate::GradingPolicy::Dense,
+            policy,
+        );
+        telemetry::disable();
+        let higher = higher.unwrap();
+        assert!(rollbacks(3) > 0, "the higher-order drive never rolled back");
+        // Within a hundred absolute tolerances (1e-6).
+        for (i, &t) in times.iter().enumerate() {
+            let value = higher[i].dual.value;
+            assert!((value - exact(t)).abs() < 1e-4, "{value} at {t}");
+        }
+    }
+
+    /// Issue #14: a restart rebuilds the sensitivity rates `J s + f_p` exactly as diffsol builds
+    /// them when it starts a solve, and a drive restarted from its own start solves the problem
+    /// (`y = y0 / (1 + p y0 t)`) as a fresh one does, to the tolerance: not bit for bit, as the
+    /// restart enters BDF's first-order start afresh.
+    #[test]
+    fn a_restart_rebuilds_the_sensitivity_rates_diffsol_starts_from() {
+        let problem = OdeBuilder::<M>::new()
+            .rtol(1e-8)
+            .atol(vec![1e-10])
+            .p(vec![2.0])
+            .rhs_sens_implicit(
+                |x: &V, p: &V, _t: f64, y: &mut V| y[0] = -p[0] * x[0] * x[0],
+                |x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = -2.0 * p[0] * x[0] * v[0],
+                |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = -x[0] * x[0] * v[0],
+            )
+            .sens_rtol(1e-8)
+            .sens_atol(vec![1e-10])
+            .init_sens(
+                |_p: &V, _t: f64, y: &mut V| y[0] = 3.0,
+                |_p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                1,
+            )
+            .build()
+            .unwrap();
+        let times = [0.25, 1.0, 4.0];
+        let (fresh_y, fresh_s) =
+            drive_generic_ode_sensitivity_run(&mut problem.bdf_sens::<LS>().unwrap(), &times)
+                .unwrap();
+
+        let mut solver = problem.bdf_sens::<LS>().unwrap();
+        let built = solver.state().ds[0].clone();
+        let rollback = DomainRollback::start(&solver, true).unwrap();
+        rollback.restart_with_sensitivities(&mut solver, rollback.start_step);
+        assert_eq!(solver.state().ds[0][0], built[0]);
+        assert!(built[0] != 0.0);
+        let (y, s) = drive_generic_ode_sensitivity_run(&mut solver, &times).unwrap();
+        let (y0, p) = (3.0, 2.0);
+        for (col, &t) in times.iter().enumerate() {
+            let exact = y0 / (1.0 + p * y0 * t);
+            let exact_sensitivity = -y0 * y0 * t / (1.0 + p * y0 * t).powi(2);
+            for (y, s) in [(&y, &s), (&fresh_y, &fresh_s)] {
+                assert!((y.get_index(0, col) / exact - 1.0).abs() < 1e-6, "t {t}");
+                let sensitivity = s[0].get_index(0, col);
+                assert!(
+                    (sensitivity / exact_sensitivity - 1.0).abs() < 1e-6,
+                    "t {t}"
+                );
+            }
+        }
     }
 
     /// Issue #93: a one-compartment `generic_ode` model dosed via `GenericOdeDosing::Transit`
