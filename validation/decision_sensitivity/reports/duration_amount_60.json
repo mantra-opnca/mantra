@@ -19,10 +19,10 @@
   "criteria": [
     {
       "id": "hours_above",
-      "value": 13.756722036570698,
+      "value": 13.756722036570695,
       "status": "differentiable",
       "gradient": [
-        0.14699982415977944
+        0.14699982415977947
       ],
       "denominators": {
         "requested": 12,

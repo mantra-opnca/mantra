@@ -80,23 +80,23 @@
       "orders": {
         "gradient": {
           "entries": 63,
-          "max_abs": 1.9539925233402755e-13,
-          "max_scaled": 4.8257457228223125e-14
+          "max_abs": 4.973799150320701e-14,
+          "max_scaled": 1.2629044151165683e-15
         },
         "hessian": {
           "entries": 441,
-          "max_abs": 1.8047785488306545e-12,
-          "max_scaled": 3.8452597149380805e-13
+          "max_abs": 3.552713678800501e-14,
+          "max_scaled": 1.0576070281117436e-14
         },
         "third": {
           "entries": 3087,
-          "max_abs": 1.5983658840923454e-11,
-          "max_scaled": 4.096783180165e-12
+          "max_abs": 5.3290705182007514e-14,
+          "max_scaled": 4.495837843936503e-15
         },
         "value": {
           "entries": 9,
-          "max_abs": 4.973799150320701e-14,
-          "max_scaled": 1.439674798864697e-15
+          "max_abs": 5.684341886080802e-14,
+          "max_scaled": 1.1631114536631328e-15
         }
       },
       "scenario": "baseline + dose + full and partial reset",

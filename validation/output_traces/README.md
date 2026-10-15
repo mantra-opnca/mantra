@@ -72,7 +72,7 @@ two-compartment kernels, an exact piecewise closed form for zero-order eliminati
 | --- | --- | --- |
 | `michaelis_menten` | 46 | 1.59e-14 |
 | `mammillary` | 46 | 7.59e-15 |
-| `matrix_exponential` | 46 | 5.43e-14 |
+| `matrix_exponential` | 46 | 5.56e-14 |
 | `zero_order` | 46 | 1.03e-15 |
 
 `transit_absorption_linear` with three stages keeps no absorption state in its ordinary
@@ -80,7 +80,7 @@ closed form, so under occasion draws it runs as an explicit stage chain whose am
 across each boundary and follow the incoming occasion's `ktr` (docs/model-ir.md). Doses 1.5 h
 apart leave amounts in the chain at both boundaries; the stage amounts and central read
 through `mantra outputs` agree with an RK4 integration of the same chain to
-4.06e-11 (max relative error over 40 times x 4 amounts).
+4.14e-11 (max relative error over 40 times x 4 amounts).
 
 Because the same loop answers the second-order pass, these kernels also run the Laplace
 objective, the joint Jacobian and fitted `conditional_modes`: gradients, Hessians and Laplace
@@ -114,7 +114,7 @@ and compared with a closed form that shares no code with the engine:
 `mantra fit MODEL EVENTS --bundle DIR --output-trace-request REQUEST` evaluates the request on
 the fitted model, with the fit's own conditional modes as the `conditional_modes` context, and
 writes the request and the report into the hash-verified bundle. On
-`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `111b131d94ed7dad...`.
+`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `e57af8637cbfd53f...`.
 
 | subject | `CL` in the trace | trace `eta_cl` | fit's conditional mode | `DV` at t = 2 |
 | --- | --- | --- | --- | --- |

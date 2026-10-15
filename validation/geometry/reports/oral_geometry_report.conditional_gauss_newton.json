@@ -87,28 +87,28 @@
     "factorization_status": "spd_cholesky",
     "values": [
       [
-        426.5443208520502,
-        13.634446472908145,
-        31.204683944335635
+        426.54432085205025,
+        13.634446472908133,
+        31.204683944335656
       ],
       [
-        13.63444647290814,
-        503.4657218626029,
+        13.634446472908134,
+        503.4657218626028,
         -256.0275441181566
       ],
       [
-        31.204683944335635,
-        -256.02754411815664,
+        31.20468394433566,
+        -256.0275441181566,
         170.96009054140058
       ]
     ]
   },
   "spectrum": {
-    "symmetry_error": 1.1290424827833806e-16,
+    "symmetry_error": 7.05651551739613e-18,
     "eigenvalues": [
       642.5229450891351,
-      429.40097007825756,
-      29.04621808866083
+      429.4009700782576,
+      29.0462180886608
     ],
     "directions": [
       {
@@ -117,8 +117,8 @@
         "loadings": [
           {
             "parameter": "log_CL",
-            "loading": -0.013581743670411883,
-            "squared_loading": 0.00018446376112877323
+            "loading": -0.01358174367041196,
+            "squared_loading": 0.00018446376112877535
           },
           {
             "parameter": "log_V",
@@ -134,7 +134,7 @@
       },
       {
         "index": 1,
-        "eigenvalue": 429.40097007825756,
+        "eigenvalue": 429.4009700782576,
         "loadings": [
           {
             "parameter": "log_CL",
@@ -143,24 +143,24 @@
           },
           {
             "parameter": "log_V",
-            "loading": 0.05253146669718994,
-            "squared_loading": 0.0027595549933579753
+            "loading": 0.05253146669719011,
+            "squared_loading": 0.0027595549933579935
           },
           {
             "parameter": "log_Ka",
-            "loading": 0.0682524710005204,
-            "squared_loading": 0.004658399797676878
+            "loading": 0.06825247100052055,
+            "squared_loading": 0.004658399797676899
           }
         ]
       },
       {
         "index": 2,
-        "eigenvalue": 29.04621808866083,
+        "eigenvalue": 29.0462180886608,
         "loadings": [
           {
             "parameter": "log_CL",
-            "loading": -0.08504993256849813,
-            "squared_loading": 0.007233491029906079
+            "loading": -0.08504993256849835,
+            "squared_loading": 0.007233491029906117
           },
           {
             "parameter": "log_V",
@@ -176,9 +176,9 @@
       }
     ],
     "numerical_rank": 3,
-    "entropy_effective_rank": 2.1758526950711867,
-    "resolved_condition_number": 22.12070924785783,
-    "full_condition_number": 22.12070924785783,
+    "entropy_effective_rank": 2.1758526950711863,
+    "resolved_condition_number": 22.120709247857853,
+    "full_condition_number": 22.120709247857853,
     "relative_eigenvalue_tolerance": 1e-10,
     "absolute_eigenvalue_tolerance": 6.425229450891351e-8
   },
@@ -187,29 +187,29 @@
       "subject": "subject-1",
       "values": [
         [
-          221.30061250206708,
-          -0.4295856546934971,
-          16.338667686039663
+          221.30061250206705,
+          -0.4295856546934669,
+          16.338667686039678
         ],
         [
-          -0.4295856546934953,
-          256.79074666102713,
-          -132.87997231935228
+          -0.429585654693458,
+          256.790746661027,
+          -132.8799723193523
         ],
         [
-          16.338667686039663,
+          16.338667686039678,
           -132.8799723193523,
-          90.05172749335702
+          90.05172749335706
         ]
       ],
-      "trace": 568.1430866564513,
-      "trace_fraction": 0.5160386004079891,
+      "trace": 568.1430866564511,
+      "trace_fraction": 0.516038600407989,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 15.655894841209696,
-          "fraction_of_direction_information": 0.5389994247588984
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 15.655894841209701,
+          "fraction_of_direction_information": 0.5389994247588991
         }
       ]
     },
@@ -217,19 +217,19 @@
       "subject": "subject-2",
       "values": [
         [
-          205.24370834998308,
-          14.064032127601642,
-          14.866016258295971
+          205.2437083499832,
+          14.0640321276016,
+          14.866016258295979
         ],
         [
-          14.064032127601635,
-          246.67497520157576,
-          -123.14757179880432
+          14.064032127601592,
+          246.67497520157573,
+          -123.14757179880431
         ],
         [
-          14.866016258295971,
-          -123.14757179880432,
-          80.90836304804355
+          14.866016258295982,
+          -123.14757179880431,
+          80.9083630480435
         ]
       ],
       "trace": 532.8270465996025,
@@ -237,9 +237,9 @@
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 13.390323247451125,
-          "fraction_of_direction_information": 0.46100057524110133
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 13.390323247451093,
+          "fraction_of_direction_information": 0.46100057524110066
         }
       ]
     }
@@ -274,7 +274,7 @@
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
+          "eigenvalue": 29.0462180886608,
           "projected_information": 0.0,
           "fraction_of_direction_information": 0.0
         }
@@ -290,28 +290,28 @@
       "values": [
         [
           0.26916988327784136,
-          4.784317002608881,
-          -3.7682077444507476
+          4.784317002608882,
+          -3.768207744450749
         ],
         [
           4.784317002608881,
           85.03807670721221,
-          -66.97740535306872
+          -66.97740535306875
         ],
         [
-          -3.768207744450748,
-          -66.97740535306873,
-          52.752519830317574
+          -3.768207744450749,
+          -66.97740535306875,
+          52.7525198303176
         ]
       ],
-      "trace": 138.05976642080762,
-      "trace_fraction": 0.1253982848858071,
+      "trace": 138.05976642080765,
+      "trace_fraction": 0.12539828488580712,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 4.097191474062942,
-          "fraction_of_direction_information": 0.1410576571984915
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 4.097191474062944,
+          "fraction_of_direction_information": 0.1410576571984917
         }
       ]
     },
@@ -325,28 +325,28 @@
       "values": [
         [
           1.2773335982278338,
-          9.946964491420184,
+          9.94696449142018,
           -5.967685672066708
         ],
         [
-          9.946964491420184,
-          77.45987636342282,
-          -46.472086507675684
+          9.946964491420182,
+          77.45987636342278,
+          -46.47208650767567
         ],
         [
           -5.967685672066708,
-          -46.472086507675684,
+          -46.47208650767568,
           27.8809485086746
         ]
       ],
-      "trace": 106.61815847032526,
-      "trace_fraction": 0.0968401914364456,
+      "trace": 106.6181584703252,
+      "trace_fraction": 0.09684019143644554,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 0.29084659525027634,
-          "fraction_of_direction_information": 0.010013234575409943
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 0.29084659525027945,
+          "fraction_of_direction_information": 0.010013234575410061
         }
       ]
     },
@@ -359,28 +359,28 @@
       "treatment": "continuous-outcome Gauss-Newton information contribution",
       "values": [
         [
-          6.455407676118038,
-          18.88157700721106,
-          -5.425756927725818
+          6.455407676118039,
+          18.881577007211064,
+          -5.42575692772582
         ],
         [
-          18.88157700721106,
-          55.22717823045859,
-          -15.869926795215262
+          18.881577007211067,
+          55.22717823045861,
+          -15.869926795215271
         ],
         [
-          -5.425756927725819,
-          -15.869926795215264,
-          4.5603375829654444
+          -5.42575692772582,
+          -15.869926795215271,
+          4.560337582965448
         ]
       ],
-      "trace": 66.24292348954206,
-      "trace_fraction": 0.06016777520897189,
+      "trace": 66.2429234895421,
+      "trace_fraction": 0.060167775208971916,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 2.085861426432734,
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 2.0858614264327318,
           "fraction_of_direction_information": 0.0718118076530941
         }
       ]
@@ -394,29 +394,29 @@
       "treatment": "continuous-outcome Gauss-Newton information contribution",
       "values": [
         [
-          34.67474912568945,
-          23.590288777027848,
-          5.6550554620988285
+          34.67474912568946,
+          23.590288777027855,
+          5.655055462098833
         ],
         [
-          23.590288777027848,
-          16.049192528152165,
-          3.847306606817952
+          23.59028877702785,
+          16.049192528152172,
+          3.8473066068179547
         ],
         [
-          5.6550554620988285,
-          3.8473066068179516,
-          0.9222749431724384
+          5.655055462098832,
+          3.8473066068179547,
+          0.9222749431724395
         ]
       ],
-      "trace": 51.64621659701406,
-      "trace_fraction": 0.04690973445780354,
+      "trace": 51.646216597014075,
+      "trace_fraction": 0.046909734457803554,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 5.033554694482033,
-          "fraction_of_direction_information": 0.17329466711010652
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 5.03355469448203,
+          "fraction_of_direction_information": 0.17329466711010658
         }
       ]
     },
@@ -430,18 +430,18 @@
       "values": [
         [
           159.69399195667452,
-          -42.87483532142815,
-          24.927886464777096
+          -42.87483532142813,
+          24.92788646477711
         ],
         [
-          -42.87483532142815,
-          11.51108743238322,
+          -42.87483532142812,
+          11.511087432383206,
           -6.692668985183481
         ],
         [
-          24.927886464777096,
+          24.92788646477711,
           -6.692668985183481,
-          3.891189117305082
+          3.891189117305086
         ]
       ],
       "trace": 175.09626850636283,
@@ -449,9 +449,9 @@
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 0.9197257612144127,
-          "fraction_of_direction_information": 0.03166421729696572
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 0.9197257612144141,
+          "fraction_of_direction_information": 0.031664217296965794
         }
       ]
     },
@@ -464,29 +464,29 @@
       "treatment": "uncensored continuous-outcome design approximation; LLOQ ignored",
       "values": [
         [
-          18.929960262079387,
-          -14.757897611533323,
-          0.917376103407011
+          18.929960262079373,
+          -14.757897611533314,
+          0.9173761034070106
         ],
         [
-          -14.757897611533322,
-          11.505335399398081,
-          -0.7151912850270777
+          -14.757897611533313,
+          11.505335399398074,
+          -0.7151912850270774
         ],
         [
-          0.9173761034070109,
-          -0.7151912850270777,
-          0.04445751092188434
+          0.9173761034070106,
+          -0.7151912850270775,
+          0.04445751092188433
         ]
       ],
-      "trace": 30.479753172399352,
-      "trace_fraction": 0.027684450514799428,
+      "trace": 30.47975317239933,
+      "trace_fraction": 0.02768445051479941,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 3.2287148897673097,
-          "fraction_of_direction_information": 0.11115784092483101
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 3.22871488976731,
+          "fraction_of_direction_information": 0.11115784092483114
         }
       ]
     },
@@ -519,7 +519,7 @@
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
+          "eigenvalue": 29.0462180886608,
           "projected_information": 0.0,
           "fraction_of_direction_information": 0.0
         }
@@ -534,19 +534,19 @@
       "treatment": "continuous-outcome Gauss-Newton information contribution",
       "values": [
         [
-          0.2675794151176735,
-          4.808036418766204,
-          -3.6558517586965924
+          0.2675794151176734,
+          4.8080364187662035,
+          -3.655851758696591
         ],
         [
           4.8080364187662035,
-          86.3938438389062,
+          86.39384383890622,
           -65.69066005953276
         ],
         [
-          -3.655851758696593,
-          -65.69066005953276,
-          49.94873045703955
+          -3.6558517586965906,
+          -65.69066005953275,
+          49.948730457039524
         ]
       ],
       "trace": 136.61015371106342,
@@ -554,9 +554,9 @@
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 3.3046902794072155,
-          "fraction_of_direction_information": 0.11377351327873259
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 3.30469027940721,
+          "fraction_of_direction_information": 0.11377351327873252
         }
       ]
     },
@@ -569,29 +569,29 @@
       "treatment": "continuous-outcome Gauss-Newton information contribution",
       "values": [
         [
-          1.2782494181117712,
-          9.98213752615901,
+          1.2782494181117723,
+          9.982137526159011,
           -5.53371442969788
         ],
         [
-          9.98213752615901,
-          77.95275959393321,
-          -43.214021993714475
+          9.982137526159011,
+          77.95275959393317,
+          -43.21402199371445
         ],
         [
-          -5.53371442969788,
-          -43.21402199371447,
-          23.95619740213245
+          -5.533714429697879,
+          -43.21402199371444,
+          23.956197402132428
         ]
       ],
-      "trace": 103.18720641417742,
-      "trace_fraction": 0.0937238924992519,
+      "trace": 103.18720641417737,
+      "trace_fraction": 0.09372389249925185,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
+          "eigenvalue": 29.0462180886608,
           "projected_information": 0.035427446973815724,
-          "fraction_of_direction_information": 0.0012196922458433935
+          "fraction_of_direction_information": 0.0012196922458433946
         }
       ]
     },
@@ -604,29 +604,29 @@
       "treatment": "continuous-outcome Gauss-Newton information contribution",
       "values": [
         [
-          6.570181029311737,
+          6.5701810293117395,
           19.02914519475869,
-          -4.335661273295923
+          -4.335661273295924
         ],
         [
           19.029145194758687,
-          55.11391013850657,
-          -12.557329473383351
+          55.11391013850655,
+          -12.55732947338335
         ],
         [
-          -4.335661273295923,
-          -12.557329473383353,
+          -4.335661273295924,
+          -12.55732947338335,
           2.86110209032204
         ]
       ],
-      "trace": 64.54519325814034,
-      "trace_fraction": 0.05862574406741786,
+      "trace": 64.54519325814033,
+      "trace_fraction": 0.05862574406741785,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 3.3400933237580657,
-          "fraction_of_direction_information": 0.11499236539375787
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 3.340093323758058,
+          "fraction_of_direction_information": 0.11499236539375773
         }
       ]
     },
@@ -640,28 +640,28 @@
       "values": [
         [
           35.49604440872009,
-          23.543295272032324,
-          6.35774102949343
+          23.543295272032314,
+          6.3577410294934245
         ],
         [
-          23.543295272032324,
-          15.615451284761509,
-          4.216869141726314
+          23.543295272032317,
+          15.615451284761496,
+          4.216869141726309
         ],
         [
-          6.35774102949343,
-          4.216869141726314,
-          1.13874296901021
+          6.3577410294934245,
+          4.216869141726309,
+          1.1387429690102082
         ]
       ],
-      "trace": 52.25023866249181,
-      "trace_fraction": 0.04745836157059487,
+      "trace": 52.250238662491796,
+      "trace_fraction": 0.047458361570594854,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 5.314296694820845,
-          "fraction_of_direction_information": 0.18296002180385265
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 5.314296694820831,
+          "fraction_of_direction_information": 0.18296002180385235
         }
       ]
     },
@@ -674,29 +674,29 @@
       "treatment": "continuous-outcome Gauss-Newton information contribution",
       "values": [
         [
-          161.63165407872182,
-          -43.29858228411459,
-          22.033502690492938
+          161.6316540787219,
+          -43.29858228411462,
+          22.03350269049295
         ],
         [
-          -43.29858228411459,
-          11.59901034546826,
-          -5.902429413900068
+          -43.29858228411462,
+          11.599010345468274,
+          -5.902429413900073
         ],
         [
-          22.033502690492938,
-          -5.902429413900068,
-          3.003590129539301
+          22.03350269049295,
+          -5.902429413900073,
+          3.003590129539302
         ]
       ],
-      "trace": 176.2342545537294,
-      "trace_fraction": 0.16007178508333106,
+      "trace": 176.2342545537295,
+      "trace_fraction": 0.16007178508333117,
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
-          "projected_information": 1.3958155024911618,
-          "fraction_of_direction_information": 0.04805498251891407
+          "eigenvalue": 29.0462180886608,
+          "projected_information": 1.3958155024911698,
+          "fraction_of_direction_information": 0.048054982518914394
         }
       ]
     },
@@ -729,7 +729,7 @@
       "weak_direction_projections": [
         {
           "direction_index": 2,
-          "eigenvalue": 29.04621808866083,
+          "eigenvalue": 29.0462180886608,
           "projected_information": 0.0,
           "fraction_of_direction_information": 0.0
         }
@@ -739,18 +739,18 @@
   "weak_direction_probes": [
     {
       "direction_index": 2,
-      "eigenvalue": 29.04621808866083,
+      "eigenvalue": 29.0462180886608,
       "scaling": "fixed_chart_radius",
       "requested_distance": 0.1,
       "chart_radius": 0.1,
-      "achieved_information_distance": 0.5389454340530294,
+      "achieved_information_distance": 0.5389454340530292,
       "capped": false,
       "branches": [
         {
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            0.008504993256849813,
+            0.008504993256849835,
             -0.047509164287847266,
             -0.08758164418627501
           ],
@@ -768,8 +768,8 @@
               "value": 1.0993728849122668
             }
           ],
-          "population_objective": 2.462191166814251,
-          "objective_change": 0.07721313866286517,
+          "population_objective": 2.462191166814249,
+          "objective_change": 0.07721313866286295,
           "predictions": [
             {
               "subject": "subject-1",
@@ -874,7 +874,7 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            -0.008504993256849813,
+            -0.008504993256849835,
             0.047509164287847266,
             0.08758164418627501
           ],
@@ -892,8 +892,8 @@
               "value": 1.3098376535955005
             }
           ],
-          "population_objective": 2.4001202143554585,
-          "objective_change": 0.015142186204072594,
+          "population_objective": 2.400120214355459,
+          "objective_change": 0.015142186204073038,
           "predictions": [
             {
               "subject": "subject-1",
@@ -996,19 +996,19 @@
         }
       ],
       "quadratic_check": {
-        "predicted_objective_change": 0.14523109044330418,
-        "symmetric_mean_objective_change": 0.04617766243346888,
-        "antisymmetric_objective_change": -0.031035476229396286,
-        "ratio": 0.3179598961387395,
+        "predicted_objective_change": 0.14523109044330404,
+        "symmetric_mean_objective_change": 0.04617766243346799,
+        "antisymmetric_objective_change": -0.031035476229394954,
+        "ratio": 0.3179598961387337,
         "metric_is_objective_curvature": false
       }
     },
     {
       "direction_index": 2,
-      "eigenvalue": 29.04621808866083,
+      "eigenvalue": 29.0462180886608,
       "scaling": "unit_information_distance",
       "requested_distance": 1.0,
-      "chart_radius": 0.18554754095970413,
+      "chart_radius": 0.18554754095970422,
       "achieved_information_distance": 1.0,
       "capped": false,
       "branches": [
@@ -1016,9 +1016,9 @@
           "sign": -1,
           "status": "ok",
           "chart_delta": [
-            0.015780805846873483,
-            -0.08815208606660653,
-            -0.16250558711971094
+            0.01578080584687353,
+            -0.08815208606660656,
+            -0.16250558711971103
           ],
           "parameter_values": [
             {
@@ -1031,43 +1031,43 @@
             },
             {
               "parameter": "Ka",
-              "value": 1.0200136093164154
+              "value": 1.0200136093164152
             }
           ],
-          "population_objective": 2.59972267670427,
-          "objective_change": 0.2147446485528839,
+          "population_objective": 2.599722676704269,
+          "objective_change": 0.214744648552883,
           "predictions": [
             {
               "subject": "subject-1",
               "source_row": 1,
               "time": 0.5,
               "baseline_prediction": 2.1361546916515985,
-              "perturbed_prediction": 2.0552664113273473,
-              "prediction_change": -0.08088828032425122
+              "perturbed_prediction": 2.0552664113273464,
+              "prediction_change": -0.0808882803242521
             },
             {
               "subject": "subject-1",
               "source_row": 2,
               "time": 1.0,
               "baseline_prediction": 3.105219246994678,
-              "perturbed_prediction": 3.0735947337427723,
-              "prediction_change": -0.03162451325190574
+              "perturbed_prediction": 3.073594733742771,
+              "prediction_change": -0.03162451325190707
             },
             {
               "subject": "subject-1",
               "source_row": 3,
               "time": 2.0,
               "baseline_prediction": 3.47761255647736,
-              "perturbed_prediction": 3.5702302537445116,
-              "prediction_change": 0.09261769726715174
+              "perturbed_prediction": 3.5702302537445108,
+              "prediction_change": 0.09261769726715086
             },
             {
               "subject": "subject-1",
               "source_row": 4,
               "time": 4.0,
               "baseline_prediction": 2.646595302409209,
-              "perturbed_prediction": 2.754833318422321,
-              "prediction_change": 0.10823801601311223
+              "perturbed_prediction": 2.7548333184223206,
+              "prediction_change": 0.10823801601311178
             },
             {
               "subject": "subject-1",
@@ -1090,32 +1090,32 @@
               "source_row": 8,
               "time": 0.5,
               "baseline_prediction": 2.1361546916515985,
-              "perturbed_prediction": 2.0552664113273473,
-              "prediction_change": -0.08088828032425122
+              "perturbed_prediction": 2.0552664113273464,
+              "prediction_change": -0.0808882803242521
             },
             {
               "subject": "subject-2",
               "source_row": 9,
               "time": 1.0,
               "baseline_prediction": 3.105219246994678,
-              "perturbed_prediction": 3.0735947337427723,
-              "prediction_change": -0.03162451325190574
+              "perturbed_prediction": 3.073594733742771,
+              "prediction_change": -0.03162451325190707
             },
             {
               "subject": "subject-2",
               "source_row": 10,
               "time": 2.0,
               "baseline_prediction": 3.47761255647736,
-              "perturbed_prediction": 3.5702302537445116,
-              "prediction_change": 0.09261769726715174
+              "perturbed_prediction": 3.5702302537445108,
+              "prediction_change": 0.09261769726715086
             },
             {
               "subject": "subject-2",
               "source_row": 11,
               "time": 4.0,
               "baseline_prediction": 2.646595302409209,
-              "perturbed_prediction": 2.754833318422321,
-              "prediction_change": 0.10823801601311223
+              "perturbed_prediction": 2.7548333184223206,
+              "prediction_change": 0.10823801601311178
             },
             {
               "subject": "subject-2",
@@ -1140,9 +1140,9 @@
           "sign": 1,
           "status": "ok",
           "chart_delta": [
-            -0.015780805846873483,
-            0.08815208606660653,
-            0.16250558711971094
+            -0.01578080584687353,
+            0.08815208606660656,
+            0.16250558711971103
           ],
           "parameter_values": [
             {
@@ -1155,19 +1155,19 @@
             },
             {
               "parameter": "Ka",
-              "value": 1.4117458697095695
+              "value": 1.4117458697095697
             }
           ],
-          "population_objective": 2.487878679705344,
-          "objective_change": 0.10290065155395789,
+          "population_objective": 2.4878786797053434,
+          "objective_change": 0.10290065155395745,
           "predictions": [
             {
               "subject": "subject-1",
               "source_row": 1,
               "time": 0.5,
               "baseline_prediction": 2.1361546916515985,
-              "perturbed_prediction": 2.204967932020928,
-              "prediction_change": 0.06881324036932934
+              "perturbed_prediction": 2.2049679320209283,
+              "prediction_change": 0.06881324036932979
             },
             {
               "subject": "subject-1",
@@ -1198,8 +1198,8 @@
               "source_row": 5,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.2408285003766295,
-              "prediction_change": 0.029855764827642517
+              "perturbed_prediction": 1.2408285003766293,
+              "prediction_change": 0.029855764827642295
             },
             {
               "subject": "subject-1",
@@ -1214,8 +1214,8 @@
               "source_row": 8,
               "time": 0.5,
               "baseline_prediction": 2.1361546916515985,
-              "perturbed_prediction": 2.204967932020928,
-              "prediction_change": 0.06881324036932934
+              "perturbed_prediction": 2.2049679320209283,
+              "prediction_change": 0.06881324036932979
             },
             {
               "subject": "subject-2",
@@ -1246,8 +1246,8 @@
               "source_row": 12,
               "time": 8.0,
               "baseline_prediction": 1.210972735548987,
-              "perturbed_prediction": 1.2408285003766295,
-              "prediction_change": 0.029855764827642517
+              "perturbed_prediction": 1.2408285003766293,
+              "prediction_change": 0.029855764827642295
             },
             {
               "subject": "subject-2",
@@ -1263,9 +1263,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.49999999999999994,
-        "symmetric_mean_objective_change": 0.1588226500534209,
-        "antisymmetric_objective_change": -0.055921998499463,
-        "ratio": 0.31764530010684183,
+        "symmetric_mean_objective_change": 0.15882265005342022,
+        "antisymmetric_objective_change": -0.05592199849946278,
+        "ratio": 0.3176453001068405,
         "metric_is_objective_curvature": false
       }
     }

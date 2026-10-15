@@ -7,10 +7,10 @@
       {
         "correlation_gap": 0.1,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 3.103283029739477e-6,
-        "gradient_rounding_estimate": 1.2789969358772472e-14,
+        "gradient_norm": 3.103283089539542e-6,
+        "gradient_rounding_estimate": 1.278996935877251e-14,
         "iterations": 5,
-        "laplace_nll": 0.6550338000355764,
+        "laplace_nll": 0.6550338000355782,
         "omega_smallest_eigenvalue": 0.009,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -18,8 +18,8 @@
       {
         "correlation_gap": 0.1,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 5.876347901415731e-9,
-        "gradient_rounding_estimate": 3.739461646102709e-15,
+        "gradient_norm": 5.8763480391653154e-9,
+        "gradient_rounding_estimate": 3.73946164610271e-15,
         "iterations": 4,
         "laplace_nll": 0.7758357322891949,
         "omega_smallest_eigenvalue": 0.009,
@@ -29,10 +29,10 @@
       {
         "correlation_gap": 0.1,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 7.592690446147522e-10,
-        "gradient_rounding_estimate": 1.2789967739923136e-14,
+        "gradient_norm": 7.593590809009765e-10,
+        "gradient_rounding_estimate": 1.2789967739923142e-14,
         "iterations": 7,
-        "laplace_nll": 0.6550337706278184,
+        "laplace_nll": 0.6550337706278202,
         "omega_smallest_eigenvalue": 0.009,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -40,10 +40,10 @@
       {
         "correlation_gap": 0.1,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 3.353575147944884e-11,
-        "gradient_rounding_estimate": 3.739461643437299e-15,
+        "gradient_norm": 3.380096186458966e-11,
+        "gradient_rounding_estimate": 3.739461643437341e-15,
         "iterations": 5,
-        "laplace_nll": 0.775835732238269,
+        "laplace_nll": 0.7758357322382712,
         "omega_smallest_eigenvalue": 0.009,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -51,8 +51,8 @@
       {
         "correlation_gap": 0.1,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 3.5845296597681562e-6,
-        "gradient_rounding_estimate": 1.2789966163184746e-14,
+        "gradient_norm": 3.5845295669891164e-6,
+        "gradient_rounding_estimate": 1.2789966163184743e-14,
         "iterations": 6,
         "laplace_nll": 0.6550337630200525,
         "omega_smallest_eigenvalue": 0.009,
@@ -62,7 +62,7 @@
       {
         "correlation_gap": 0.1,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.667490858892878e-7,
+        "gradient_norm": 6.667490858563693e-7,
         "gradient_rounding_estimate": 3.739460876018086e-15,
         "iterations": 5,
         "laplace_nll": 0.7758357332485759,
@@ -73,10 +73,10 @@
       {
         "correlation_gap": 0.01,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.3742481397209923e-6,
-        "gradient_rounding_estimate": 4.417258497301685e-14,
+        "gradient_norm": 1.3742480892724507e-6,
+        "gradient_rounding_estimate": 4.417258497301679e-14,
         "iterations": 5,
-        "laplace_nll": 0.43517800085323133,
+        "laplace_nll": 0.43517800085322955,
         "omega_smallest_eigenvalue": 0.0009000000000000001,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -84,10 +84,10 @@
       {
         "correlation_gap": 0.01,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.5951827311494306e-8,
-        "gradient_rounding_estimate": 1.1871823943871651e-14,
+        "gradient_norm": 1.5951754265005296e-8,
+        "gradient_rounding_estimate": 1.1871823943871632e-14,
         "iterations": 4,
-        "laplace_nll": 0.578875242527102,
+        "laplace_nll": 0.5788752425270993,
         "omega_smallest_eigenvalue": 0.0009000000000000001,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -95,8 +95,8 @@
       {
         "correlation_gap": 0.01,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 3.2657108697822886e-6,
-        "gradient_rounding_estimate": 4.4172586725009264e-14,
+        "gradient_norm": 3.2657108033931294e-6,
+        "gradient_rounding_estimate": 4.4172586725009283e-14,
         "iterations": 5,
         "laplace_nll": 0.4351780163941581,
         "omega_smallest_eigenvalue": 0.0009000000000000001,
@@ -106,10 +106,10 @@
       {
         "correlation_gap": 0.01,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.2348571979606434e-8,
-        "gradient_rounding_estimate": 1.1871823944998834e-14,
+        "gradient_norm": 1.2348490796451971e-8,
+        "gradient_rounding_estimate": 1.1871823944998859e-14,
         "iterations": 4,
-        "laplace_nll": 0.5788752424960824,
+        "laplace_nll": 0.5788752424960806,
         "omega_smallest_eigenvalue": 0.0009000000000000001,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -117,7 +117,7 @@
       {
         "correlation_gap": 0.01,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 1.8844937779355453e-7,
+        "gradient_norm": 1.8844933573037628e-7,
         "gradient_rounding_estimate": 4.4172582946130467e-14,
         "iterations": 6,
         "laplace_nll": 0.43517798681634057,
@@ -128,10 +128,10 @@
       {
         "correlation_gap": 0.01,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.2688315768817255e-7,
-        "gradient_rounding_estimate": 1.1871824007158112e-14,
+        "gradient_norm": 2.2688321541970418e-7,
+        "gradient_rounding_estimate": 1.1871824007158117e-14,
         "iterations": 5,
-        "laplace_nll": 0.578875243981813,
+        "laplace_nll": 0.5788752439818148,
         "omega_smallest_eigenvalue": 0.0009000000000000001,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -139,8 +139,8 @@
       {
         "correlation_gap": 0.001,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.179097402726377e-6,
-        "gradient_rounding_estimate": 3.702986921573474e-13,
+        "gradient_norm": 1.1790973682508156e-6,
+        "gradient_rounding_estimate": 3.702986921573477e-13,
         "iterations": 5,
         "laplace_nll": 0.4054905425405164,
         "omega_smallest_eigenvalue": 0.00009000000000000002,
@@ -150,10 +150,10 @@
       {
         "correlation_gap": 0.001,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.739299701471312e-8,
-        "gradient_rounding_estimate": 9.946130333111526e-14,
+        "gradient_norm": 1.739298917755532e-8,
+        "gradient_rounding_estimate": 9.946130333111525e-14,
         "iterations": 4,
-        "laplace_nll": 0.5525270778555265,
+        "laplace_nll": 0.5525270778555282,
         "omega_smallest_eigenvalue": 0.00009000000000000002,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -161,10 +161,10 @@
       {
         "correlation_gap": 0.001,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.151929454728245e-6,
+        "gradient_norm": 1.1519295786534265e-6,
         "gradient_rounding_estimate": 3.7029869184261264e-13,
         "iterations": 5,
-        "laplace_nll": 0.4054905422697721,
+        "laplace_nll": 0.405490542269773,
         "omega_smallest_eigenvalue": 0.00009000000000000002,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -172,8 +172,8 @@
       {
         "correlation_gap": 0.001,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 2.0984795727895444e-8,
-        "gradient_rounding_estimate": 9.946130334157563e-14,
+        "gradient_norm": 2.098484735198703e-8,
+        "gradient_rounding_estimate": 9.946130334157571e-14,
         "iterations": 4,
         "laplace_nll": 0.5525270778888882,
         "omega_smallest_eigenvalue": 0.00009000000000000002,
@@ -183,10 +183,10 @@
       {
         "correlation_gap": 0.001,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 7.388654741681496e-6,
-        "gradient_rounding_estimate": 3.7029865216709423e-13,
+        "gradient_norm": 7.3886547498161935e-6,
+        "gradient_rounding_estimate": 3.702986521670947e-13,
         "iterations": 5,
-        "laplace_nll": 0.4054905073053754,
+        "laplace_nll": 0.40549050730537717,
         "omega_smallest_eigenvalue": 0.00009000000000000002,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -194,10 +194,10 @@
       {
         "correlation_gap": 0.001,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 1.962469673939632e-7,
-        "gradient_rounding_estimate": 9.946130403229796e-14,
+        "gradient_norm": 1.962468917671486e-7,
+        "gradient_rounding_estimate": 9.946130403229756e-14,
         "iterations": 5,
-        "laplace_nll": 0.5525270791687604,
+        "laplace_nll": 0.5525270791687587,
         "omega_smallest_eigenvalue": 0.00009000000000000002,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -205,10 +205,10 @@
       {
         "correlation_gap": 0.0001,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1596039243166405e-6,
-        "gradient_rounding_estimate": 3.6340742545750505e-12,
+        "gradient_norm": 1.159603941067988e-6,
+        "gradient_rounding_estimate": 3.6340742545750484e-12,
         "iterations": 5,
-        "laplace_nll": 0.4024111592692923,
+        "laplace_nll": 0.4024111592692914,
         "omega_smallest_eigenvalue": 9e-6,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -216,8 +216,8 @@
       {
         "correlation_gap": 0.0001,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.752271910401112e-8,
-        "gradient_rounding_estimate": 9.762526024372548e-13,
+        "gradient_norm": 1.752272244729296e-8,
+        "gradient_rounding_estimate": 9.762526024372621e-13,
         "iterations": 4,
         "laplace_nll": 0.5497969011695241,
         "omega_smallest_eigenvalue": 9e-6,
@@ -227,10 +227,10 @@
       {
         "correlation_gap": 0.0001,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1569005091458078e-6,
-        "gradient_rounding_estimate": 3.634074254268298e-12,
+        "gradient_norm": 1.1569004714493853e-6,
+        "gradient_rounding_estimate": 3.6340742542682917e-12,
         "iterations": 5,
-        "laplace_nll": 0.4024111592423609,
+        "laplace_nll": 0.40241115924236004,
         "omega_smallest_eigenvalue": 9e-6,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -238,10 +238,10 @@
       {
         "correlation_gap": 0.0001,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7906985545630455e-8,
-        "gradient_rounding_estimate": 9.762526024430197e-13,
+        "gradient_norm": 1.7906945611009144e-8,
+        "gradient_rounding_estimate": 9.762526024430158e-13,
         "iterations": 4,
-        "laplace_nll": 0.5497969011729471,
+        "laplace_nll": 0.5497969011729489,
         "omega_smallest_eigenvalue": 9e-6,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -249,10 +249,10 @@
       {
         "correlation_gap": 0.0001,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.624302553967795e-6,
-        "gradient_rounding_estimate": 3.634073893749212e-12,
+        "gradient_norm": 6.62430253181425e-6,
+        "gradient_rounding_estimate": 3.63407389374921e-12,
         "iterations": 5,
-        "laplace_nll": 0.40241112557884984,
+        "laplace_nll": 0.40241112557884806,
         "omega_smallest_eigenvalue": 9e-6,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -260,10 +260,10 @@
       {
         "correlation_gap": 0.0001,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3188551153590146e-7,
-        "gradient_rounding_estimate": 9.762526089145346e-13,
+        "gradient_norm": 2.3188547456307686e-7,
+        "gradient_rounding_estimate": 9.762526089145274e-13,
         "iterations": 5,
-        "laplace_nll": 0.5497969024899407,
+        "laplace_nll": 0.5497969024899416,
         "omega_smallest_eigenvalue": 9e-6,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -271,8 +271,8 @@
       {
         "correlation_gap": 0.00001,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1576554013483265e-6,
-        "gradient_rounding_estimate": 3.627210973904469e-11,
+        "gradient_norm": 1.1576554455049295e-6,
+        "gradient_rounding_estimate": 3.6272109739044684e-11,
         "iterations": 5,
         "laplace_nll": 0.40210206463649145,
         "omega_smallest_eigenvalue": 9e-7,
@@ -282,10 +282,10 @@
       {
         "correlation_gap": 0.00001,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7535583559608554e-8,
-        "gradient_rounding_estimate": 9.74426060341934e-12,
+        "gradient_norm": 1.7535607134737206e-8,
+        "gradient_rounding_estimate": 9.744260603419297e-12,
         "iterations": 4,
-        "laplace_nll": 0.549522886626781,
+        "laplace_nll": 0.5495228866267827,
         "omega_smallest_eigenvalue": 9e-7,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -293,10 +293,10 @@
       {
         "correlation_gap": 0.00001,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1573852304630373e-6,
-        "gradient_rounding_estimate": 3.6272109738738775e-11,
+        "gradient_norm": 1.1573853138991614e-6,
+        "gradient_rounding_estimate": 3.6272109738738814e-11,
         "iterations": 5,
-        "laplace_nll": 0.4021020646337985,
+        "laplace_nll": 0.40210206463380027,
         "omega_smallest_eigenvalue": 9e-7,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -304,8 +304,8 @@
       {
         "correlation_gap": 0.00001,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7574102383080304e-8,
-        "gradient_rounding_estimate": 9.744260603424347e-12,
+        "gradient_norm": 1.7574098102852544e-8,
+        "gradient_rounding_estimate": 9.744260603424377e-12,
         "iterations": 4,
         "laplace_nll": 0.5495228866271238,
         "omega_smallest_eigenvalue": 9e-7,
@@ -315,10 +315,10 @@
       {
         "correlation_gap": 0.00001,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.548813097264624e-6,
-        "gradient_rounding_estimate": 3.6272106168056503e-11,
+        "gradient_norm": 6.5488131265223985e-6,
+        "gradient_rounding_estimate": 3.6272106168056555e-11,
         "iterations": 5,
-        "laplace_nll": 0.40210203109747455,
+        "laplace_nll": 0.4021020310974728,
         "omega_smallest_eigenvalue": 9e-7,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -326,8 +326,8 @@
       {
         "correlation_gap": 0.00001,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3574987906631616e-7,
-        "gradient_rounding_estimate": 9.744260667614681e-12,
+        "gradient_norm": 2.3574995492121289e-7,
+        "gradient_rounding_estimate": 9.744260667614699e-12,
         "iterations": 5,
         "laplace_nll": 0.5495228879482537,
         "omega_smallest_eigenvalue": 9e-7,
@@ -337,7 +337,7 @@
       {
         "correlation_gap": 1e-6,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574605595275462e-6,
+        "gradient_norm": 1.1574605592924247e-6,
         "gradient_rounding_estimate": 3.626524928849604e-10,
         "iterations": 5,
         "laplace_nll": 0.4020711435577877,
@@ -348,8 +348,8 @@
       {
         "correlation_gap": 1e-6,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536748492112185e-8,
-        "gradient_rounding_estimate": 9.742435017414042e-11,
+        "gradient_norm": 1.7536810724987582e-8,
+        "gradient_rounding_estimate": 9.742435017414002e-11,
         "iterations": 4,
         "laplace_nll": 0.5494954751583028,
         "omega_smallest_eigenvalue": 9e-8,
@@ -359,8 +359,8 @@
       {
         "correlation_gap": 1e-6,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574336034958221e-6,
-        "gradient_rounding_estimate": 3.6265249288465493e-10,
+        "gradient_norm": 1.1574336099338737e-6,
+        "gradient_rounding_estimate": 3.6265249288465457e-10,
         "iterations": 5,
         "laplace_nll": 0.4020711435575177,
         "omega_smallest_eigenvalue": 9e-8,
@@ -370,8 +370,8 @@
       {
         "correlation_gap": 1e-6,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.754068717281044e-8,
-        "gradient_rounding_estimate": 9.742435017414503e-11,
+        "gradient_norm": 1.754066806384563e-8,
+        "gradient_rounding_estimate": 9.742435017414519e-11,
         "iterations": 4,
         "laplace_nll": 0.5494954751583365,
         "omega_smallest_eigenvalue": 9e-8,
@@ -381,7 +381,7 @@
       {
         "correlation_gap": 1e-6,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.541274782687258e-6,
+        "gradient_norm": 6.541274817718964e-6,
         "gradient_rounding_estimate": 3.6265245721217126e-10,
         "iterations": 5,
         "laplace_nll": 0.4020711100338823,
@@ -392,10 +392,10 @@
       {
         "correlation_gap": 1e-6,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.361393035409148e-7,
-        "gradient_rounding_estimate": 9.742435081551309e-11,
+        "gradient_norm": 2.3613932077491361e-7,
+        "gradient_rounding_estimate": 9.742435081551389e-11,
         "iterations": 5,
-        "laplace_nll": 0.5494954764798856,
+        "laplace_nll": 0.5494954764798874,
         "omega_smallest_eigenvalue": 9e-8,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -403,8 +403,8 @@
       {
         "correlation_gap": 1e-7,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574411420645794e-6,
-        "gradient_rounding_estimate": 3.6264563271774222e-9,
+        "gradient_norm": 1.157441142177323e-6,
+        "gradient_rounding_estimate": 3.626456327177423e-9,
         "iterations": 5,
         "laplace_nll": 0.40206805133370915,
         "omega_smallest_eigenvalue": 8.999999999999998e-9,
@@ -414,8 +414,8 @@
       {
         "correlation_gap": 1e-7,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753693680927948e-8,
-        "gradient_rounding_estimate": 9.742252468380452e-10,
+        "gradient_norm": 1.7536927778477456e-8,
+        "gradient_rounding_estimate": 9.74225246838045e-10,
         "iterations": 4,
         "laplace_nll": 0.549492733911269,
         "omega_smallest_eigenvalue": 8.999999999999998e-9,
@@ -425,8 +425,8 @@
       {
         "correlation_gap": 1e-7,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574384407114952e-6,
-        "gradient_rounding_estimate": 3.626456327177114e-9,
+        "gradient_norm": 1.1574384190087605e-6,
+        "gradient_rounding_estimate": 3.626456327177121e-9,
         "iterations": 5,
         "laplace_nll": 0.4020680513336825,
         "omega_smallest_eigenvalue": 8.999999999999998e-9,
@@ -436,8 +436,8 @@
       {
         "correlation_gap": 1e-7,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.753728765601887e-8,
-        "gradient_rounding_estimate": 9.742252468380514e-10,
+        "gradient_norm": 1.7537287481355525e-8,
+        "gradient_rounding_estimate": 9.742252468380508e-10,
         "iterations": 4,
         "laplace_nll": 0.5494927339112707,
         "omega_smallest_eigenvalue": 8.999999999999998e-9,
@@ -447,10 +447,10 @@
       {
         "correlation_gap": 1e-7,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540521157718616e-6,
-        "gradient_rounding_estimate": 3.6264559704866063e-9,
+        "gradient_norm": 6.540521055954139e-6,
+        "gradient_rounding_estimate": 3.6264559704866088e-9,
         "iterations": 5,
-        "laplace_nll": 0.4020680178113136,
+        "laplace_nll": 0.4020680178113154,
         "omega_smallest_eigenvalue": 8.999999999999998e-9,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -458,8 +458,8 @@
       {
         "correlation_gap": 1e-7,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3617823985409464e-7,
-        "gradient_rounding_estimate": 9.742252532512026e-10,
+        "gradient_norm": 2.3617822360905645e-7,
+        "gradient_rounding_estimate": 9.742252532512022e-10,
         "iterations": 5,
         "laplace_nll": 0.5494927352328625,
         "omega_smallest_eigenvalue": 8.999999999999998e-9,
@@ -469,10 +469,10 @@
       {
         "correlation_gap": 1e-8,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574390849649603e-6,
-        "gradient_rounding_estimate": 3.626449467038538e-8,
+        "gradient_norm": 1.1574390837030606e-6,
+        "gradient_rounding_estimate": 3.626449467038536e-8,
         "iterations": 5,
-        "laplace_nll": 0.4020677421101415,
+        "laplace_nll": 0.40206774211013974,
         "omega_smallest_eigenvalue": 9.000000000000001e-10,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -480,10 +480,10 @@
       {
         "correlation_gap": 1e-8,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7537019442002474e-8,
-        "gradient_rounding_estimate": 9.742234213572832e-9,
+        "gradient_norm": 1.7536976807350703e-8,
+        "gradient_rounding_estimate": 9.742234213572799e-9,
         "iterations": 4,
-        "laplace_nll": 0.5494924597855637,
+        "laplace_nll": 0.5494924597855619,
         "omega_smallest_eigenvalue": 9.000000000000001e-10,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -491,8 +491,8 @@
       {
         "correlation_gap": 1e-8,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.157438848783765e-6,
-        "gradient_rounding_estimate": 3.6264494670385085e-8,
+        "gradient_norm": 1.1574388368781258e-6,
+        "gradient_rounding_estimate": 3.626449467038508e-8,
         "iterations": 5,
         "laplace_nll": 0.4020677421101362,
         "omega_smallest_eigenvalue": 9.000000000000001e-10,
@@ -502,8 +502,8 @@
       {
         "correlation_gap": 1e-8,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.753698529786143e-8,
-        "gradient_rounding_estimate": 9.742234213572833e-9,
+        "gradient_norm": 1.7536958476384277e-8,
+        "gradient_rounding_estimate": 9.742234213572814e-9,
         "iterations": 4,
         "laplace_nll": 0.5494924597855619,
         "omega_smallest_eigenvalue": 9.000000000000001e-10,
@@ -513,10 +513,10 @@
       {
         "correlation_gap": 1e-8,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540445652081763e-6,
-        "gradient_rounding_estimate": 3.626449110351437e-8,
+        "gradient_norm": 6.540445761691473e-6,
+        "gradient_rounding_estimate": 3.626449110351431e-8,
         "iterations": 5,
-        "laplace_nll": 0.402067708587897,
+        "laplace_nll": 0.4020677085878952,
         "omega_smallest_eigenvalue": 9.000000000000001e-10,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -524,8 +524,8 @@
       {
         "correlation_gap": 1e-8,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618209007316864e-7,
-        "gradient_rounding_estimate": 9.742234277703736e-9,
+        "gradient_norm": 2.3618203958588443e-7,
+        "gradient_rounding_estimate": 9.742234277703804e-9,
         "iterations": 5,
         "laplace_nll": 0.5494924611071572,
         "omega_smallest_eigenvalue": 9.000000000000001e-10,
@@ -535,29 +535,7 @@
       {
         "correlation_gap": 1e-9,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.157439169248033e-6,
-        "gradient_rounding_estimate": 3.6264487810249547e-7,
-        "iterations": 5,
-        "laplace_nll": 0.40206771118777285,
-        "omega_smallest_eigenvalue": 9e-11,
-        "status": "converged_by_gradient",
-        "subject": "subject-1"
-      },
-      {
-        "correlation_gap": 1e-9,
-        "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536934484972412e-8,
-        "gradient_rounding_estimate": 9.742232388092999e-8,
-        "iterations": 4,
-        "laplace_nll": 0.5494924323729813,
-        "omega_smallest_eigenvalue": 9e-11,
-        "status": "converged_by_gradient",
-        "subject": "subject-2"
-      },
-      {
-        "correlation_gap": 1e-9,
-        "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574389766481459e-6,
+        "gradient_norm": 1.1574388899489692e-6,
         "gradient_rounding_estimate": 3.6264487810249335e-7,
         "iterations": 5,
         "laplace_nll": 0.4020677111877693,
@@ -567,11 +545,33 @@
       },
       {
         "correlation_gap": 1e-9,
-        "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536969443928036e-8,
-        "gradient_rounding_estimate": 9.742232388092962e-8,
+        "eta_optimizer": "damped_newton",
+        "gradient_norm": 1.7536893986941008e-8,
+        "gradient_rounding_estimate": 9.74223238809297e-8,
         "iterations": 4,
-        "laplace_nll": 0.5494924323729795,
+        "laplace_nll": 0.5494924323729813,
+        "omega_smallest_eigenvalue": 9e-11,
+        "status": "converged_by_gradient",
+        "subject": "subject-2"
+      },
+      {
+        "correlation_gap": 1e-9,
+        "eta_optimizer": "trust_region",
+        "gradient_norm": 1.1574389282311139e-6,
+        "gradient_rounding_estimate": 3.6264487810249346e-7,
+        "iterations": 5,
+        "laplace_nll": 0.4020677111877693,
+        "omega_smallest_eigenvalue": 9e-11,
+        "status": "converged_by_gradient",
+        "subject": "subject-1"
+      },
+      {
+        "correlation_gap": 1e-9,
+        "eta_optimizer": "trust_region",
+        "gradient_norm": 1.7536879567590982e-8,
+        "gradient_rounding_estimate": 9.742232388092997e-8,
+        "iterations": 4,
+        "laplace_nll": 0.5494924323729813,
         "omega_smallest_eigenvalue": 9e-11,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -579,8 +579,8 @@
       {
         "correlation_gap": 1e-9,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540438170886583e-6,
-        "gradient_rounding_estimate": 3.6264484243381916e-7,
+        "gradient_norm": 6.540438171242956e-6,
+        "gradient_rounding_estimate": 3.626448424338194e-7,
         "iterations": 5,
         "laplace_nll": 0.4020676776655425,
         "omega_smallest_eigenvalue": 9e-11,
@@ -590,8 +590,8 @@
       {
         "correlation_gap": 1e-9,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618250070121107e-7,
-        "gradient_rounding_estimate": 9.742232452223891e-8,
+        "gradient_norm": 2.361825320404433e-7,
+        "gradient_rounding_estimate": 9.742232452223938e-8,
         "iterations": 5,
         "laplace_nll": 0.5494924336945783,
         "omega_smallest_eigenvalue": 9e-11,
@@ -601,8 +601,8 @@
       {
         "correlation_gap": 1e-10,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574388594271345e-6,
-        "gradient_rounding_estimate": 3.6264487124235743e-6,
+        "gradient_norm": 1.1574389437046855e-6,
+        "gradient_rounding_estimate": 3.626448712423576e-6,
         "iterations": 5,
         "laplace_nll": 0.4020677080955335,
         "omega_smallest_eigenvalue": 9e-12,
@@ -612,7 +612,7 @@
       {
         "correlation_gap": 1e-10,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536990120882845e-8,
+        "gradient_norm": 1.7537052444167402e-8,
         "gradient_rounding_estimate": 9.742232205545024e-7,
         "iterations": 4,
         "laplace_nll": 0.5494924296317234,
@@ -623,8 +623,8 @@
       {
         "correlation_gap": 1e-10,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.157438915408321e-6,
-        "gradient_rounding_estimate": 3.626448712423578e-6,
+        "gradient_norm": 1.1574389234152829e-6,
+        "gradient_rounding_estimate": 3.6264487124235794e-6,
         "iterations": 5,
         "laplace_nll": 0.40206770809553527,
         "omega_smallest_eigenvalue": 9e-12,
@@ -634,8 +634,8 @@
       {
         "correlation_gap": 1e-10,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.753698205415037e-8,
-        "gradient_rounding_estimate": 9.742232205545034e-7,
+        "gradient_norm": 1.753698471835878e-8,
+        "gradient_rounding_estimate": 9.742232205545005e-7,
         "iterations": 4,
         "laplace_nll": 0.5494924296317234,
         "omega_smallest_eigenvalue": 9e-12,
@@ -645,8 +645,8 @@
       {
         "correlation_gap": 1e-10,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437432308672e-6,
-        "gradient_rounding_estimate": 3.6264483557368855e-6,
+        "gradient_norm": 6.540437415316458e-6,
+        "gradient_rounding_estimate": 3.626448355736881e-6,
         "iterations": 5,
         "laplace_nll": 0.4020676745733067,
         "omega_smallest_eigenvalue": 9e-12,
@@ -656,7 +656,7 @@
       {
         "correlation_gap": 1e-10,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618250303136954e-7,
+        "gradient_norm": 2.3618256259731452e-7,
         "gradient_rounding_estimate": 9.742232269675836e-7,
         "iterations": 5,
         "laplace_nll": 0.5494924309533187,
@@ -667,8 +667,8 @@
       {
         "correlation_gap": 1e-11,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389601181276e-6,
-        "gradient_rounding_estimate": 0.00003626448705563448,
+        "gradient_norm": 1.1574389887886754e-6,
+        "gradient_rounding_estimate": 0.000036264487055634516,
         "iterations": 5,
         "laplace_nll": 0.40206770778630885,
         "omega_smallest_eigenvalue": 9.000000000000001e-13,
@@ -678,8 +678,8 @@
       {
         "correlation_gap": 1e-11,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753692330006008e-8,
-        "gradient_rounding_estimate": 9.742232187290156e-6,
+        "gradient_norm": 1.753692345854461e-8,
+        "gradient_rounding_estimate": 9.742232187290168e-6,
         "iterations": 4,
         "laplace_nll": 0.5494924293575996,
         "omega_smallest_eigenvalue": 9.000000000000001e-13,
@@ -689,10 +689,10 @@
       {
         "correlation_gap": 1e-11,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574391460406542e-6,
-        "gradient_rounding_estimate": 0.000036264487055634516,
+        "gradient_norm": 1.1574389018564533e-6,
+        "gradient_rounding_estimate": 0.00003626448705563447,
         "iterations": 5,
-        "laplace_nll": 0.4020677077863124,
+        "laplace_nll": 0.4020677077863106,
         "omega_smallest_eigenvalue": 9.000000000000001e-13,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -700,8 +700,8 @@
       {
         "correlation_gap": 1e-11,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536942370023482e-8,
-        "gradient_rounding_estimate": 9.742232187290257e-6,
+        "gradient_norm": 1.7536989543643417e-8,
+        "gradient_rounding_estimate": 9.742232187290271e-6,
         "iterations": 4,
         "laplace_nll": 0.5494924293575996,
         "omega_smallest_eigenvalue": 9.000000000000001e-13,
@@ -711,10 +711,10 @@
       {
         "correlation_gap": 1e-11,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437212203064e-6,
-        "gradient_rounding_estimate": 0.00003626448348876749,
+        "gradient_norm": 6.540437230998547e-6,
+        "gradient_rounding_estimate": 0.000036264483488767486,
         "iterations": 5,
-        "laplace_nll": 0.4020676742640821,
+        "laplace_nll": 0.40206767426408563,
         "omega_smallest_eigenvalue": 9.000000000000001e-13,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -722,10 +722,10 @@
       {
         "correlation_gap": 1e-11,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618249966056473e-7,
-        "gradient_rounding_estimate": 9.742232251421099e-6,
+        "gradient_norm": 2.3618242220808377e-7,
+        "gradient_rounding_estimate": 9.742232251421084e-6,
         "iterations": 5,
-        "laplace_nll": 0.5494924306791948,
+        "laplace_nll": 0.5494924306791913,
         "omega_smallest_eigenvalue": 9.000000000000001e-13,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -733,8 +733,8 @@
       {
         "correlation_gap": 1e-12,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389443226623e-6,
-        "gradient_rounding_estimate": 0.0003626448704877434,
+        "gradient_norm": 1.1574389042891542e-6,
+        "gradient_rounding_estimate": 0.00036264487048774294,
         "iterations": 5,
         "laplace_nll": 0.40206770775538603,
         "omega_smallest_eigenvalue": 9e-14,
@@ -744,8 +744,8 @@
       {
         "correlation_gap": 1e-12,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7537041487666646e-8,
-        "gradient_rounding_estimate": 0.00009742232185464727,
+        "gradient_norm": 1.7536933280111256e-8,
+        "gradient_rounding_estimate": 0.00009742232185464675,
         "iterations": 4,
         "laplace_nll": 0.5494924293301868,
         "omega_smallest_eigenvalue": 9e-14,
@@ -755,8 +755,8 @@
       {
         "correlation_gap": 1e-12,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574389340952348e-6,
-        "gradient_rounding_estimate": 0.000362644870487743,
+        "gradient_norm": 1.157438946205926e-6,
+        "gradient_rounding_estimate": 0.0003626448704877431,
         "iterations": 5,
         "laplace_nll": 0.40206770775538603,
         "omega_smallest_eigenvalue": 9e-14,
@@ -766,8 +766,8 @@
       {
         "correlation_gap": 1e-12,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536901449683672e-8,
-        "gradient_rounding_estimate": 0.00009742232185464801,
+        "gradient_norm": 1.753697815277083e-8,
+        "gradient_rounding_estimate": 0.00009742232185464769,
         "iterations": 4,
         "laplace_nll": 0.5494924293301868,
         "omega_smallest_eigenvalue": 9e-14,
@@ -777,10 +777,10 @@
       {
         "correlation_gap": 1e-12,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437328908214e-6,
-        "gradient_rounding_estimate": 0.0003626448348190725,
+        "gradient_norm": 6.540437333834589e-6,
+        "gradient_rounding_estimate": 0.00036264483481907305,
         "iterations": 5,
-        "laplace_nll": 0.40206767423315926,
+        "laplace_nll": 0.4020676742331628,
         "omega_smallest_eigenvalue": 9e-14,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -788,8 +788,8 @@
       {
         "correlation_gap": 1e-12,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618250187384687e-7,
-        "gradient_rounding_estimate": 0.00009742232249595582,
+        "gradient_norm": 2.36182497275906e-7,
+        "gradient_rounding_estimate": 0.000097422322495956,
         "iterations": 5,
         "laplace_nll": 0.5494924306517821,
         "omega_smallest_eigenvalue": 9e-14,
@@ -799,29 +799,7 @@
       {
         "correlation_gap": 1e-13,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.157438816775373e-6,
-        "gradient_rounding_estimate": 0.0036264487048088294,
-        "iterations": 5,
-        "laplace_nll": 0.40206770775229517,
-        "omega_smallest_eigenvalue": 9e-15,
-        "status": "converged_by_gradient",
-        "subject": "subject-1"
-      },
-      {
-        "correlation_gap": 1e-13,
-        "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536906856384717e-8,
-        "gradient_rounding_estimate": 0.0009742232185282209,
-        "iterations": 4,
-        "laplace_nll": 0.5494924293274441,
-        "omega_smallest_eigenvalue": 9e-15,
-        "status": "converged_by_gradient",
-        "subject": "subject-2"
-      },
-      {
-        "correlation_gap": 1e-13,
-        "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574389000029043e-6,
+        "gradient_norm": 1.157438893939611e-6,
         "gradient_rounding_estimate": 0.0036264487048088285,
         "iterations": 5,
         "laplace_nll": 0.40206770775229517,
@@ -831,11 +809,33 @@
       },
       {
         "correlation_gap": 1e-13,
-        "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536970215054714e-8,
-        "gradient_rounding_estimate": 0.0009742232185282121,
+        "eta_optimizer": "damped_newton",
+        "gradient_norm": 1.7537017404730893e-8,
+        "gradient_rounding_estimate": 0.0009742232185282251,
         "iterations": 4,
-        "laplace_nll": 0.5494924293274441,
+        "laplace_nll": 0.5494924293274477,
+        "omega_smallest_eigenvalue": 9e-15,
+        "status": "converged_by_gradient",
+        "subject": "subject-2"
+      },
+      {
+        "correlation_gap": 1e-13,
+        "eta_optimizer": "trust_region",
+        "gradient_norm": 1.1574389087209763e-6,
+        "gradient_rounding_estimate": 0.003626448704808832,
+        "iterations": 5,
+        "laplace_nll": 0.40206770775229517,
+        "omega_smallest_eigenvalue": 9e-15,
+        "status": "converged_by_gradient",
+        "subject": "subject-1"
+      },
+      {
+        "correlation_gap": 1e-13,
+        "eta_optimizer": "trust_region",
+        "gradient_norm": 1.753698829281124e-8,
+        "gradient_rounding_estimate": 0.0009742232185282236,
+        "iterations": 4,
+        "laplace_nll": 0.5494924293274477,
         "omega_smallest_eigenvalue": 9e-15,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -843,8 +843,8 @@
       {
         "correlation_gap": 1e-13,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437315542086e-6,
-        "gradient_rounding_estimate": 0.0036264483481221366,
+        "gradient_norm": 6.540437287016258e-6,
+        "gradient_rounding_estimate": 0.003626448348122135,
         "iterations": 5,
         "laplace_nll": 0.4020676742300684,
         "omega_smallest_eigenvalue": 9e-15,
@@ -854,10 +854,10 @@
       {
         "correlation_gap": 1e-13,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618256594962195e-7,
-        "gradient_rounding_estimate": 0.0009742232249413149,
+        "gradient_norm": 2.3618248830218778e-7,
+        "gradient_rounding_estimate": 0.0009742232249413108,
         "iterations": 5,
-        "laplace_nll": 0.549492430649043,
+        "laplace_nll": 0.5494924306490394,
         "omega_smallest_eigenvalue": 9e-15,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -865,29 +865,7 @@
       {
         "correlation_gap": 1e-14,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389379282139e-6,
-        "gradient_rounding_estimate": 0.03626448704801959,
-        "iterations": 5,
-        "laplace_nll": 0.40206770775198963,
-        "omega_smallest_eigenvalue": 8.999999999999998e-16,
-        "status": "converged_by_gradient",
-        "subject": "subject-1"
-      },
-      {
-        "correlation_gap": 1e-14,
-        "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.75369588540977e-8,
-        "gradient_rounding_estimate": 0.009742232185263924,
-        "iterations": 4,
-        "laplace_nll": 0.5494924293271706,
-        "omega_smallest_eigenvalue": 8.999999999999998e-16,
-        "status": "converged_by_gradient",
-        "subject": "subject-2"
-      },
-      {
-        "correlation_gap": 1e-14,
-        "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574389190517643e-6,
+        "gradient_norm": 1.1574389155635454e-6,
         "gradient_rounding_estimate": 0.03626448704801965,
         "iterations": 5,
         "laplace_nll": 0.4020677077519861,
@@ -897,9 +875,31 @@
       },
       {
         "correlation_gap": 1e-14,
+        "eta_optimizer": "damped_newton",
+        "gradient_norm": 1.753695256057795e-8,
+        "gradient_rounding_estimate": 0.00974223218526398,
+        "iterations": 4,
+        "laplace_nll": 0.5494924293271706,
+        "omega_smallest_eigenvalue": 8.999999999999998e-16,
+        "status": "converged_by_gradient",
+        "subject": "subject-2"
+      },
+      {
+        "correlation_gap": 1e-14,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7537003672533537e-8,
-        "gradient_rounding_estimate": 0.009742232185263992,
+        "gradient_norm": 1.157438926728409e-6,
+        "gradient_rounding_estimate": 0.03626448704801967,
+        "iterations": 5,
+        "laplace_nll": 0.4020677077519861,
+        "omega_smallest_eigenvalue": 8.999999999999998e-16,
+        "status": "converged_by_gradient",
+        "subject": "subject-1"
+      },
+      {
+        "correlation_gap": 1e-14,
+        "eta_optimizer": "trust_region",
+        "gradient_norm": 1.753695185448505e-8,
+        "gradient_rounding_estimate": 0.009742232185263969,
         "iterations": 4,
         "laplace_nll": 0.5494924293271706,
         "omega_smallest_eigenvalue": 8.999999999999998e-16,
@@ -909,8 +909,8 @@
       {
         "correlation_gap": 1e-14,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437301404484e-6,
-        "gradient_rounding_estimate": 0.036264483481152764,
+        "gradient_norm": 6.540437324850115e-6,
+        "gradient_rounding_estimate": 0.036264483481152715,
         "iterations": 5,
         "laplace_nll": 0.40206767422976286,
         "omega_smallest_eigenvalue": 8.999999999999998e-16,
@@ -920,8 +920,8 @@
       {
         "correlation_gap": 1e-14,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618255782842864e-7,
-        "gradient_rounding_estimate": 0.00974223224939484,
+        "gradient_norm": 2.36182491157175e-7,
+        "gradient_rounding_estimate": 0.009742232249394777,
         "iterations": 5,
         "laplace_nll": 0.5494924306487659,
         "omega_smallest_eigenvalue": 8.999999999999998e-16,
@@ -931,8 +931,8 @@
       {
         "correlation_gap": 1e-15,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574390152417363e-6,
-        "gradient_rounding_estimate": 0.3626448704801291,
+        "gradient_norm": 1.157438930072212e-6,
+        "gradient_rounding_estimate": 0.36264487048012833,
         "iterations": 5,
         "laplace_nll": 0.40206770775195766,
         "omega_smallest_eigenvalue": 9e-17,
@@ -942,8 +942,8 @@
       {
         "correlation_gap": 1e-15,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536892729402645e-8,
-        "gradient_rounding_estimate": 0.09742232185262101,
+        "gradient_norm": 1.7537025706835645e-8,
+        "gradient_rounding_estimate": 0.09742232185262198,
         "iterations": 4,
         "laplace_nll": 0.5494924293271422,
         "omega_smallest_eigenvalue": 9e-17,
@@ -953,8 +953,8 @@
       {
         "correlation_gap": 1e-15,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574389019881305e-6,
-        "gradient_rounding_estimate": 0.3626448704801277,
+        "gradient_norm": 1.157438975791519e-6,
+        "gradient_rounding_estimate": 0.36264487048012867,
         "iterations": 5,
         "laplace_nll": 0.40206770775195766,
         "omega_smallest_eigenvalue": 9e-17,
@@ -964,8 +964,8 @@
       {
         "correlation_gap": 1e-15,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536947857113605e-8,
-        "gradient_rounding_estimate": 0.09742232185262165,
+        "gradient_norm": 1.7536953336407177e-8,
+        "gradient_rounding_estimate": 0.09742232185262148,
         "iterations": 4,
         "laplace_nll": 0.5494924293271422,
         "omega_smallest_eigenvalue": 9e-17,
@@ -975,10 +975,10 @@
       {
         "correlation_gap": 1e-15,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437309669671e-6,
-        "gradient_rounding_estimate": 0.36264483481145926,
+        "gradient_norm": 6.540437361455317e-6,
+        "gradient_rounding_estimate": 0.3626448348114589,
         "iterations": 5,
-        "laplace_nll": 0.4020676742297309,
+        "laplace_nll": 0.40206767422972733,
         "omega_smallest_eigenvalue": 9e-17,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -986,8 +986,8 @@
       {
         "correlation_gap": 1e-15,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618253477871174e-7,
-        "gradient_rounding_estimate": 0.0974223224939298,
+        "gradient_norm": 2.361825128853536e-7,
+        "gradient_rounding_estimate": 0.09742232249392978,
         "iterations": 5,
         "laplace_nll": 0.5494924306487374,
         "omega_smallest_eigenvalue": 9e-17,
@@ -997,8 +997,8 @@
       {
         "correlation_gap": 1e-16,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389988789952e-6,
-        "gradient_rounding_estimate": 3.6264487048012204,
+        "gradient_norm": 1.1574389764198218e-6,
+        "gradient_rounding_estimate": 3.626448704801217,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-18,
@@ -1008,8 +1008,8 @@
       {
         "correlation_gap": 1e-16,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753682696357683e-8,
-        "gradient_rounding_estimate": 0.9742232185261825,
+        "gradient_norm": 1.753693009366192e-8,
+        "gradient_rounding_estimate": 0.9742232185261976,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-18,
@@ -1019,8 +1019,8 @@
       {
         "correlation_gap": 1e-16,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.157438998319126e-6,
-        "gradient_rounding_estimate": 3.6264487048012204,
+        "gradient_norm": 1.1574389271385396e-6,
+        "gradient_rounding_estimate": 3.626448704801214,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-18,
@@ -1030,8 +1030,8 @@
       {
         "correlation_gap": 1e-16,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536827444125935e-8,
-        "gradient_rounding_estimate": 0.9742232185261818,
+        "gradient_norm": 1.753699526556693e-8,
+        "gradient_rounding_estimate": 0.9742232185261882,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-18,
@@ -1041,10 +1041,10 @@
       {
         "correlation_gap": 1e-16,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437302979143e-6,
-        "gradient_rounding_estimate": 3.626448348114522,
+        "gradient_norm": 6.540437303293364e-6,
+        "gradient_rounding_estimate": 3.626448348114515,
         "iterations": 5,
-        "laplace_nll": 0.40206767422972733,
+        "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9e-18,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -1052,8 +1052,8 @@
       {
         "correlation_gap": 1e-16,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618248098374495e-7,
-        "gradient_rounding_estimate": 0.9742232249392746,
+        "gradient_norm": 2.3618249927976212e-7,
+        "gradient_rounding_estimate": 0.9742232249392698,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 9e-18,
@@ -1063,8 +1063,8 @@
       {
         "correlation_gap": 1e-17,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389409743299e-6,
-        "gradient_rounding_estimate": 36.26448704801199,
+        "gradient_norm": 1.1574389272514e-6,
+        "gradient_rounding_estimate": 36.264487048012086,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-19,
@@ -1074,8 +1074,8 @@
       {
         "correlation_gap": 1e-17,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536883554099555e-8,
-        "gradient_rounding_estimate": 9.742232185261821,
+        "gradient_norm": 1.7536958441912838e-8,
+        "gradient_rounding_estimate": 9.7422321852619,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-19,
@@ -1085,8 +1085,8 @@
       {
         "correlation_gap": 1e-17,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574389964812821e-6,
-        "gradient_rounding_estimate": 36.264487048012164,
+        "gradient_norm": 1.1574389218881972e-6,
+        "gradient_rounding_estimate": 36.26448704801208,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-19,
@@ -1096,8 +1096,8 @@
       {
         "correlation_gap": 1e-17,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.753690792480536e-8,
-        "gradient_rounding_estimate": 9.74223218526185,
+        "gradient_norm": 1.7536878704711078e-8,
+        "gradient_rounding_estimate": 9.742232185261834,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-19,
@@ -1107,8 +1107,8 @@
       {
         "correlation_gap": 1e-17,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437303323114e-6,
-        "gradient_rounding_estimate": 36.26448348114516,
+        "gradient_norm": 6.540437282065663e-6,
+        "gradient_rounding_estimate": 36.26448348114508,
         "iterations": 5,
         "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9e-19,
@@ -1118,8 +1118,8 @@
       {
         "correlation_gap": 1e-17,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618254834405022e-7,
-        "gradient_rounding_estimate": 9.742232249392732,
+        "gradient_norm": 2.3618254446236543e-7,
+        "gradient_rounding_estimate": 9.742232249392679,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 9e-19,
@@ -1129,8 +1129,8 @@
       {
         "correlation_gap": 1e-18,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389407303698e-6,
-        "gradient_rounding_estimate": 362.6448704801197,
+        "gradient_norm": 1.1574389272711052e-6,
+        "gradient_rounding_estimate": 362.6448704801208,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-20,
@@ -1140,8 +1140,8 @@
       {
         "correlation_gap": 1e-18,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753688336101615e-8,
-        "gradient_rounding_estimate": 97.42232185261817,
+        "gradient_norm": 1.7536958615420165e-8,
+        "gradient_rounding_estimate": 97.422321852619,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-20,
@@ -1151,8 +1151,8 @@
       {
         "correlation_gap": 1e-18,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.157438971203409e-6,
-        "gradient_rounding_estimate": 362.64487048012154,
+        "gradient_norm": 1.1574388428554167e-6,
+        "gradient_rounding_estimate": 362.6448704801206,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-20,
@@ -1162,8 +1162,8 @@
       {
         "correlation_gap": 1e-18,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536907980631226e-8,
-        "gradient_rounding_estimate": 97.4223218526185,
+        "gradient_norm": 1.7536878884202776e-8,
+        "gradient_rounding_estimate": 97.42232185261832,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-20,
@@ -1173,8 +1173,8 @@
       {
         "correlation_gap": 1e-18,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437303170542e-6,
-        "gradient_rounding_estimate": 362.6448348114515,
+        "gradient_norm": 6.540437282416935e-6,
+        "gradient_rounding_estimate": 362.64483481145083,
         "iterations": 5,
         "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9e-20,
@@ -1184,8 +1184,8 @@
       {
         "correlation_gap": 1e-18,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618261587058493e-7,
-        "gradient_rounding_estimate": 97.422322493928,
+        "gradient_norm": 2.3618255269006091e-7,
+        "gradient_rounding_estimate": 97.4223224939272,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 9e-20,
@@ -1195,8 +1195,8 @@
       {
         "correlation_gap": 1e-19,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.157438940783028e-6,
-        "gradient_rounding_estimate": 3626.4487048011974,
+        "gradient_norm": 1.1574389272990098e-6,
+        "gradient_rounding_estimate": 3626.448704801207,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-21,
@@ -1206,8 +1206,8 @@
       {
         "correlation_gap": 1e-19,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753688336494126e-8,
-        "gradient_rounding_estimate": 974.2232185261814,
+        "gradient_norm": 1.7536958496745036e-8,
+        "gradient_rounding_estimate": 974.2232185261901,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-21,
@@ -1217,8 +1217,8 @@
       {
         "correlation_gap": 1e-19,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.157438719392916e-6,
-        "gradient_rounding_estimate": 3626.448704801215,
+        "gradient_norm": 1.1574380852614345e-6,
+        "gradient_rounding_estimate": 3626.4487048012047,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-21,
@@ -1228,8 +1228,8 @@
       {
         "correlation_gap": 1e-19,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536907924625894e-8,
-        "gradient_rounding_estimate": 974.223218526185,
+        "gradient_norm": 1.753687301714329e-8,
+        "gradient_rounding_estimate": 974.2232185261832,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-21,
@@ -1239,10 +1239,10 @@
       {
         "correlation_gap": 1e-19,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437303374536e-6,
-        "gradient_rounding_estimate": 3626.4483481145153,
+        "gradient_norm": 6.540437282206701e-6,
+        "gradient_rounding_estimate": 3626.4483481145076,
         "iterations": 5,
-        "laplace_nll": 0.40206767422972733,
+        "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9e-21,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -1250,8 +1250,8 @@
       {
         "correlation_gap": 1e-19,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618261555501802e-7,
-        "gradient_rounding_estimate": 974.22322493928,
+        "gradient_norm": 2.3618255268025696e-7,
+        "gradient_rounding_estimate": 974.2232249392717,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 9e-21,
@@ -1261,8 +1261,8 @@
       {
         "correlation_gap": 1e-20,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389408056473e-6,
-        "gradient_rounding_estimate": 36264.487048011964,
+        "gradient_norm": 1.1574389272899245e-6,
+        "gradient_rounding_estimate": 36264.48704801206,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-22,
@@ -1272,8 +1272,8 @@
       {
         "correlation_gap": 1e-20,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753688360940124e-8,
-        "gradient_rounding_estimate": 9742.232185261813,
+        "gradient_norm": 1.7536958615420162e-8,
+        "gradient_rounding_estimate": 9742.232185261897,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-22,
@@ -1283,8 +1283,8 @@
       {
         "correlation_gap": 1e-20,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574362002507588e-6,
-        "gradient_rounding_estimate": 36264.48704801214,
+        "gradient_norm": 1.1574305086669631e-6,
+        "gradient_rounding_estimate": 36264.487048012044,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-22,
@@ -1294,8 +1294,8 @@
       {
         "correlation_gap": 1e-20,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536908063426463e-8,
-        "gradient_rounding_estimate": 9742.232185261846,
+        "gradient_norm": 1.7536821507608934e-8,
+        "gradient_rounding_estimate": 9742.23218526183,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9e-22,
@@ -1305,8 +1305,8 @@
       {
         "correlation_gap": 1e-20,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.5404373032925e-6,
-        "gradient_rounding_estimate": 36264.483481145144,
+        "gradient_norm": 6.540437282173017e-6,
+        "gradient_rounding_estimate": 36264.48348114507,
         "iterations": 5,
         "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9e-22,
@@ -1316,8 +1316,8 @@
       {
         "correlation_gap": 1e-20,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.361826158705849e-7,
-        "gradient_rounding_estimate": 9742.232249392797,
+        "gradient_norm": 2.3618255297984208e-7,
+        "gradient_rounding_estimate": 9742.232249392717,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 9e-22,
@@ -1327,8 +1327,8 @@
       {
         "correlation_gap": 1e-21,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389407532718e-6,
-        "gradient_rounding_estimate": 362644.87048011983,
+        "gradient_norm": 1.1574389272543758e-6,
+        "gradient_rounding_estimate": 362644.8704801209,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 8.999999999999998e-23,
@@ -1338,8 +1338,8 @@
       {
         "correlation_gap": 1e-21,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536883495851694e-8,
-        "gradient_rounding_estimate": 97422.32185261819,
+        "gradient_norm": 1.7536958562200185e-8,
+        "gradient_rounding_estimate": 97422.32185261903,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 8.999999999999998e-23,
@@ -1349,8 +1349,8 @@
       {
         "correlation_gap": 1e-21,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1574110113372226e-6,
-        "gradient_rounding_estimate": 362644.87048012164,
+        "gradient_norm": 1.1573547552226113e-6,
+        "gradient_rounding_estimate": 362644.87048012065,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 8.999999999999998e-23,
@@ -1360,8 +1360,8 @@
       {
         "correlation_gap": 1e-21,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536907466438237e-8,
-        "gradient_rounding_estimate": 97422.32185261848,
+        "gradient_norm": 1.753630653383697e-8,
+        "gradient_rounding_estimate": 97422.3218526183,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 8.999999999999998e-23,
@@ -1371,8 +1371,8 @@
       {
         "correlation_gap": 1e-21,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.5404373031817025e-6,
-        "gradient_rounding_estimate": 362644.8348114516,
+        "gradient_norm": 6.540437282270978e-6,
+        "gradient_rounding_estimate": 362644.8348114509,
         "iterations": 5,
         "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 8.999999999999998e-23,
@@ -1382,8 +1382,8 @@
       {
         "correlation_gap": 1e-21,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618261572683706e-7,
-        "gradient_rounding_estimate": 97422.32249392802,
+        "gradient_norm": 2.3618255285207606e-7,
+        "gradient_rounding_estimate": 97422.32249392719,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 8.999999999999998e-23,
@@ -1393,8 +1393,8 @@
       {
         "correlation_gap": 1e-22,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389407350746e-6,
-        "gradient_rounding_estimate": 3626448.7048011967,
+        "gradient_norm": 1.1574389273604972e-6,
+        "gradient_rounding_estimate": 3626448.704801207,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9.000000000000001e-24,
@@ -1404,8 +1404,8 @@
       {
         "correlation_gap": 1e-22,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.753688335066677e-8,
-        "gradient_rounding_estimate": 974223.2185261815,
+        "gradient_norm": 1.7536958486053065e-8,
+        "gradient_rounding_estimate": 974223.2185261899,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9.000000000000001e-24,
@@ -1415,8 +1415,8 @@
       {
         "correlation_gap": 1e-22,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1571592503531843e-6,
-        "gradient_rounding_estimate": 3626448.704801215,
+        "gradient_norm": 1.156598448564618e-6,
+        "gradient_rounding_estimate": 3626448.704801205,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9.000000000000001e-24,
@@ -1426,8 +1426,8 @@
       {
         "correlation_gap": 1e-22,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536900896468422e-8,
-        "gradient_rounding_estimate": 974223.2185261848,
+        "gradient_norm": 1.7531159503762182e-8,
+        "gradient_rounding_estimate": 974223.218526183,
         "iterations": 4,
         "laplace_nll": 0.5494924293271386,
         "omega_smallest_eigenvalue": 9.000000000000001e-24,
@@ -1437,10 +1437,10 @@
       {
         "correlation_gap": 1e-22,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437303394131e-6,
-        "gradient_rounding_estimate": 3626448.3481145147,
+        "gradient_norm": 6.540437282223833e-6,
+        "gradient_rounding_estimate": 3626448.3481145077,
         "iterations": 5,
-        "laplace_nll": 0.40206767422972733,
+        "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9.000000000000001e-24,
         "status": "converged_by_gradient",
         "subject": "subject-1"
@@ -1448,8 +1448,8 @@
       {
         "correlation_gap": 1e-22,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618261582530658e-7,
-        "gradient_rounding_estimate": 974223.2249392798,
+        "gradient_norm": 2.3618255275345053e-7,
+        "gradient_rounding_estimate": 974223.2249392718,
         "iterations": 5,
         "laplace_nll": 0.5494924306487339,
         "omega_smallest_eigenvalue": 9.000000000000001e-24,
@@ -1459,8 +1459,8 @@
       {
         "correlation_gap": 1.0000000000000001e-23,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.1574389407532718e-6,
-        "gradient_rounding_estimate": 36264487.04801197,
+        "gradient_norm": 1.1574389273473635e-6,
+        "gradient_rounding_estimate": 36264487.04801208,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-25,
@@ -1470,8 +1470,8 @@
       {
         "correlation_gap": 1.0000000000000001e-23,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536883454942183e-8,
-        "gradient_rounding_estimate": 9742232.185261816,
+        "gradient_norm": 1.7536958766747535e-8,
+        "gradient_rounding_estimate": 9742232.1852619,
         "iterations": 4,
         "laplace_nll": 0.549492429327135,
         "omega_smallest_eigenvalue": 9e-25,
@@ -1481,8 +1481,8 @@
       {
         "correlation_gap": 1.0000000000000001e-23,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1546545109195488e-6,
-        "gradient_rounding_estimate": 36264487.048012145,
+        "gradient_norm": 1.1491586712191518e-6,
+        "gradient_rounding_estimate": 36264487.048012055,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9e-25,
@@ -1492,8 +1492,8 @@
       {
         "correlation_gap": 1.0000000000000001e-23,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.7536835752379792e-8,
-        "gradient_rounding_estimate": 9742232.18526185,
+        "gradient_norm": 1.7479977618321254e-8,
+        "gradient_rounding_estimate": 9742232.185261833,
         "iterations": 4,
         "laplace_nll": 0.549492429327135,
         "omega_smallest_eigenvalue": 9e-25,
@@ -1503,8 +1503,8 @@
       {
         "correlation_gap": 1.0000000000000001e-23,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.5404373032218765e-6,
-        "gradient_rounding_estimate": 36264483.48114515,
+        "gradient_norm": 6.540437282070111e-6,
+        "gradient_rounding_estimate": 36264483.48114508,
         "iterations": 5,
         "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9e-25,
@@ -1514,10 +1514,10 @@
       {
         "correlation_gap": 1.0000000000000001e-23,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618261601320212e-7,
-        "gradient_rounding_estimate": 9742232.249392798,
+        "gradient_norm": 2.3618255285207603e-7,
+        "gradient_rounding_estimate": 9742232.24939272,
         "iterations": 5,
-        "laplace_nll": 0.5494924306487374,
+        "laplace_nll": 0.5494924306487303,
         "omega_smallest_eigenvalue": 9e-25,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -1525,8 +1525,8 @@
       {
         "correlation_gap": 1.0000000000000001e-24,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.15743894076448e-6,
-        "gradient_rounding_estimate": 362644870.4801197,
+        "gradient_norm": 1.1574389273016867e-6,
+        "gradient_rounding_estimate": 362644870.4801207,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9.000000000000001e-26,
@@ -1536,8 +1536,8 @@
       {
         "correlation_gap": 1.0000000000000001e-24,
         "eta_optimizer": "damped_newton",
-        "gradient_norm": 1.7536883544717623e-8,
-        "gradient_rounding_estimate": 97422321.85261816,
+        "gradient_norm": 1.7536958421369516e-8,
+        "gradient_rounding_estimate": 97422321.85261899,
         "iterations": 4,
         "laplace_nll": 0.549492429327135,
         "omega_smallest_eigenvalue": 9.000000000000001e-26,
@@ -1547,8 +1547,8 @@
       {
         "correlation_gap": 1.0000000000000001e-24,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.1309243810466572e-6,
-        "gradient_rounding_estimate": 362644870.4801215,
+        "gradient_norm": 1.0876731453193525e-6,
+        "gradient_rounding_estimate": 362644870.4801205,
         "iterations": 5,
         "laplace_nll": 0.4020677077519541,
         "omega_smallest_eigenvalue": 9.000000000000001e-26,
@@ -1558,8 +1558,8 @@
       {
         "correlation_gap": 1.0000000000000001e-24,
         "eta_optimizer": "trust_region",
-        "gradient_norm": 1.75361873220118e-8,
-        "gradient_rounding_estimate": 97422321.85261849,
+        "gradient_norm": 1.699771951600597e-8,
+        "gradient_rounding_estimate": 97422321.8526183,
         "iterations": 4,
         "laplace_nll": 0.549492429327135,
         "omega_smallest_eigenvalue": 9.000000000000001e-26,
@@ -1569,8 +1569,8 @@
       {
         "correlation_gap": 1.0000000000000001e-24,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 6.540437303203573e-6,
-        "gradient_rounding_estimate": 362644834.8114515,
+        "gradient_norm": 6.540437282160313e-6,
+        "gradient_rounding_estimate": 362644834.8114508,
         "iterations": 5,
         "laplace_nll": 0.4020676742297238,
         "omega_smallest_eigenvalue": 9.000000000000001e-26,
@@ -1580,10 +1580,10 @@
       {
         "correlation_gap": 1.0000000000000001e-24,
         "eta_optimizer": "fisher_scoring",
-        "gradient_norm": 2.3618261576870873e-7,
-        "gradient_rounding_estimate": 97422322.49392799,
+        "gradient_norm": 2.361825529232442e-7,
+        "gradient_rounding_estimate": 97422322.49392718,
         "iterations": 5,
-        "laplace_nll": 0.5494924306487374,
+        "laplace_nll": 0.5494924306487303,
         "omega_smallest_eigenvalue": 9.000000000000001e-26,
         "status": "converged_by_gradient",
         "subject": "subject-2"
@@ -1601,7 +1601,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 9.999672530737464e-6
+        "worst_gradient_norm": 9.999672568413723e-6
       },
       {
         "converged_by_gradient": 922,
@@ -1611,7 +1611,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 3.713406126242348e-7
+        "worst_gradient_norm": 3.7134061253834803e-7
       },
       {
         "converged_by_gradient": 922,
@@ -1621,7 +1621,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.6152886676248414e-12
+        "worst_gradient_norm": 1.4756002700059052e-12
       },
       {
         "converged_by_gradient": 922,
@@ -1631,7 +1631,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.6152886676248414e-12
+        "worst_gradient_norm": 1.4756002700059052e-12
       },
       {
         "converged_by_gradient": 922,
@@ -1641,7 +1641,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.6152886676248414e-12
+        "worst_gradient_norm": 1.4756002700059052e-12
       },
       {
         "converged_by_gradient": 922,
@@ -1651,7 +1651,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.6152886676248414e-12
+        "worst_gradient_norm": 1.4756002700059052e-12
       },
       {
         "converged_by_gradient": 922,
@@ -1661,7 +1661,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.6152886676248414e-12
+        "worst_gradient_norm": 1.4756002700059052e-12
       },
       {
         "converged_by_gradient": 922,
@@ -1671,27 +1671,27 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.569163471512102e-13
+        "worst_gradient_norm": 2.677534904558309e-13
       },
       {
-        "converged_by_gradient": 847,
+        "converged_by_gradient": 870,
         "eta_optimizer": "damped_newton",
         "eta_tolerance": 1e-13,
-        "mean_iterations": 6.223427331887201,
-        "stopped_at_resolution": 75,
+        "mean_iterations": 6.2039045553145336,
+        "stopped_at_resolution": 52,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.1856049118131103e-13
+        "worst_gradient_norm": 2.2516115393989123e-13
       },
       {
-        "converged_by_gradient": 32,
+        "converged_by_gradient": 27,
         "eta_optimizer": "damped_newton",
         "eta_tolerance": 1e-14,
-        "mean_iterations": 7.185466377440347,
-        "stopped_at_resolution": 890,
+        "mean_iterations": 7.237527114967462,
+        "stopped_at_resolution": 895,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.1856049118131103e-13
+        "worst_gradient_norm": 2.2822163992335343e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1701,7 +1701,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.392948419573883e-6
+        "worst_gradient_norm": 2.3929484240122094e-6
       },
       {
         "converged_by_gradient": 922,
@@ -1711,7 +1711,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.1523942744000058e-7
+        "worst_gradient_norm": 2.1523936642495758e-7
       },
       {
         "converged_by_gradient": 922,
@@ -1721,7 +1721,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.461764804798121e-13
+        "worst_gradient_norm": 2.4655854261831663e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1731,7 +1731,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.461764804798121e-13
+        "worst_gradient_norm": 2.4655854261831663e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1741,7 +1741,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.461764804798121e-13
+        "worst_gradient_norm": 2.4655854261831663e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1751,7 +1751,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.461764804798121e-13
+        "worst_gradient_norm": 2.4655854261831663e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1761,7 +1761,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.461764804798121e-13
+        "worst_gradient_norm": 2.4655854261831663e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1771,27 +1771,27 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.461764804798121e-13
+        "worst_gradient_norm": 2.4655854261831663e-13
       },
       {
-        "converged_by_gradient": 843,
+        "converged_by_gradient": 858,
         "eta_optimizer": "trust_region",
         "eta_tolerance": 1e-13,
-        "mean_iterations": 6.263557483731019,
-        "stopped_at_resolution": 79,
+        "mean_iterations": 6.24295010845987,
+        "stopped_at_resolution": 64,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.2486556219949397e-13
+        "worst_gradient_norm": 2.3516791142611646e-13
       },
       {
-        "converged_by_gradient": 32,
+        "converged_by_gradient": 25,
         "eta_optimizer": "trust_region",
         "eta_tolerance": 1e-14,
-        "mean_iterations": 7.213665943600867,
-        "stopped_at_resolution": 890,
+        "mean_iterations": 7.218004338394794,
+        "stopped_at_resolution": 897,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.2653452187994347e-13
+        "worst_gradient_norm": 2.3516791142611646e-13
       },
       {
         "converged_by_gradient": 922,
@@ -1801,7 +1801,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 9.404689464371263e-6
+        "worst_gradient_norm": 9.404689519291048e-6
       },
       {
         "converged_by_gradient": 922,
@@ -1811,7 +1811,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 9.650434544125196e-7
+        "worst_gradient_norm": 9.650433501479025e-7
       },
       {
         "converged_by_gradient": 922,
@@ -1821,7 +1821,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 9.895866749945441e-8
+        "worst_gradient_norm": 9.895869323121709e-8
       },
       {
         "converged_by_gradient": 922,
@@ -1831,7 +1831,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 9.99982747645181e-9
+        "worst_gradient_norm": 9.999889697834532e-9
       },
       {
         "converged_by_gradient": 922,
@@ -1841,7 +1841,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 7.174142536813338e-10
+        "worst_gradient_norm": 7.175053542395623e-10
       },
       {
         "converged_by_gradient": 922,
@@ -1851,7 +1851,7 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.7005071592199367e-11
+        "worst_gradient_norm": 1.7004976606339476e-11
       },
       {
         "converged_by_gradient": 922,
@@ -1861,37 +1861,37 @@
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 1.2143571425912416e-12
+        "worst_gradient_norm": 1.1970105063256869e-12
       },
       {
         "converged_by_gradient": 922,
         "eta_optimizer": "fisher_scoring",
         "eta_tolerance": 1e-12,
-        "mean_iterations": 11.498915401301518,
+        "mean_iterations": 11.5,
         "stopped_at_resolution": 0,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 9.88491117535456e-13
+        "worst_gradient_norm": 5.315310167621355e-13
       },
       {
-        "converged_by_gradient": 771,
+        "converged_by_gradient": 815,
         "eta_optimizer": "fisher_scoring",
         "eta_tolerance": 1e-13,
-        "mean_iterations": 12.527114967462039,
-        "stopped_at_resolution": 151,
+        "mean_iterations": 12.511930585683297,
+        "stopped_at_resolution": 107,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.7213696632801835e-13
+        "worst_gradient_norm": 2.501474023951221e-13
       },
       {
-        "converged_by_gradient": 15,
+        "converged_by_gradient": 20,
         "eta_optimizer": "fisher_scoring",
         "eta_tolerance": 1e-14,
-        "mean_iterations": 13.313449023861171,
-        "stopped_at_resolution": 907,
+        "mean_iterations": 13.356832971800435,
+        "stopped_at_resolution": 902,
         "subject_evaluations": 922,
         "unconverged": 0,
-        "worst_gradient_norm": 2.9908433637494597e-13
+        "worst_gradient_norm": 2.501474023951221e-13
       }
     ]
   }

@@ -98,12 +98,12 @@ The adaptive Gauss-Hermite closure, on the same fixture with 3 nodes per random 
 | 1e-04 | 2.2e-07 | 2.2e-07 | 2.3e-05 |
 | 1e-05 | 4.6e-07 | 2.2e-07 | 2.3e-05 |
 | 1e-06 | 1.9e-03 | 2.2e-07 | 2.4e-05 |
-| 1e-07 | refused | 2.2e-07 | 4.1e-05 |
-| 1e-08 | refused | 2.2e-07 | 7.3e-04 |
-| 1e-09 | refused | 2.2e-07 | 8.0e-02 |
-| 1e-10 | refused | 2.2e-07 | 1.9e+00 |
-| 1e-11 | refused | 2.1e-07 | 2.6e+02 |
-| 1e-12 | refused | 6.9e-07 | 1.5e+05 |
+| 1e-07 | refused | 2.2e-07 | 2.5e-05 |
+| 1e-08 | refused | 2.2e-07 | 6.4e-04 |
+| 1e-09 | refused | 2.2e-07 | 2.5e-01 |
+| 1e-10 | refused | 2.2e-07 | 1.0e+01 |
+| 1e-11 | refused | 2.1e-07 | 6.0e+02 |
+| 1e-12 | refused | 4.6e-07 | 7.0e+04 |
 
 The group closure, on `fixtures/one_compartment_iv_bolus_group_only.model.json with a second subject-level effect on V and Omega's factor given the last row (0.03, pivot)`, 2 groups, mode tolerance `1e-09`: its gradient against a central difference of its objective (its log-determinant part is itself a difference, at step `0.0001`), and its conditional Hessian, the curvature its fitter's model is built from, against a central difference of its conditional gradient. The occasion closure's own rows are in the next section; its conditional Hessian is the last column here.
 
@@ -151,13 +151,13 @@ The marginal likelihood of this plan barely depends on a variance that small, an
 
 | Fit | Objective before | Objective now | CL slow, CL fast before | CL slow, CL fast now | Iterations before | Iterations now | Converged before | Converged now |
 |---|---:|---:|---:|---:|---:|---:|---|---|
-| `JointSimultaneous` | -57.142 | -60.694 | 2.217, 7.693 | 2.026, 7.911 | 60 | 60 | no | no |
-| `JointSimultaneous`, non-centered state |  | -60.887 |  | 2.023, 7.980 |  | 60 |  | no |
+| `JointSimultaneous` | -57.142 | -60.700 | 2.217, 7.693 | 2.026, 7.914 | 60 | 60 | no | no |
+| `JointSimultaneous`, non-centered state |  | -60.752 |  | 2.024, 7.969 |  | 60 |  | no |
 | `Rtr` (default) | -60.888 | -60.888 | 2.023, 7.980 | 2.023, 7.980 | 41 | 16 | yes | yes |
 
 `JointSimultaneous` ended 3.75 nats above the default optimizer's objective and ends 0.19 above it now, still short of its gradient tolerance at its budget. Its blocks are assembled and its step solved in the whitened basis. Two things stay where they were, because they are lengths in eta and not linear algebra: its Levenberg-Marquardt damping is `lambda L^T L` on a subject's block, which is `lambda I` on its eta (`lambda I` on `z` left that control creeping on four of its own tests), and its secant model of the log-determinant's curvature is held over `(theta, eta_i)`, the coordinates that do not move with `theta`, and contracted with `L` when it is added. The secant update's skip test, which compares `r . s` with `|r| |s|`, measures those two lengths in the whitened basis, where a tight prior direction does not inflate them.
 
-That fit carries `eta` itself, the centered state, with Omega's factor held where it is while a step is solved. Issue #282 added the other parameterization as a declared request (`FitConfig::latent_coordinates`, `--latent-coordinates non-centered`): the state is `w` with `eta = B(c) w`, the basis of the single-level closures above, so the random effects move with Omega and no block of the step grows as a pivot collapses. It had no counterpart before the issue. Here it ends 4.9e-05 nats above the default optimizer's objective in 60 iterations, short of its gradient tolerance at its budget. Either state stops on the same quantity, the merit's gradient over `(theta, w)`: the gradient with respect to `eta` at fixed `eta` is that one divided by a pivot, and a fit to a collapsing variance never met a test in those units. Which state suits which problem is measured in `validation/joint_simultaneous_step/README.md`, section 3c.
+That fit carries `eta` itself, the centered state, with Omega's factor held where it is while a step is solved. Issue #282 added the other parameterization as a declared request (`FitConfig::latent_coordinates`, `--latent-coordinates non-centered`): the state is `w` with `eta = B(c) w`, the basis of the single-level closures above, so the random effects move with Omega and no block of the step grows as a pivot collapses. It had no counterpart before the issue. Here it ends 1.4e-01 nats above the default optimizer's objective in 60 iterations, short of its gradient tolerance at its budget. Either state stops on the same quantity, the merit's gradient over `(theta, w)`: the gradient with respect to `eta` at fixed `eta` is that one divided by a pivot, and a fit to a collapsing variance never met a test in those units. Which state suits which problem is measured in `validation/joint_simultaneous_step/README.md`, section 3c.
 
 ## A step the objective cannot judge
 

@@ -72,7 +72,7 @@
           "carried_pivot": 1e-9,
           "compiled": true,
           "failure": null,
-          "objective": 17.997804658808843,
+          "objective": 17.997804658808914,
           "round_trip_exact": true
         }
       },
@@ -94,14 +94,14 @@
           "carried_pivot": 0.1,
           "compiled": true,
           "failure": null,
-          "objective": -15.890702830492048,
+          "objective": -15.890702830491982,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 0.1,
           "compiled": true,
           "failure": null,
-          "objective": -15.890702830492048,
+          "objective": -15.890702830491982,
           "round_trip_exact": true
         },
         "pivot": 0.1,
@@ -112,14 +112,14 @@
           "carried_pivot": 0.01,
           "compiled": true,
           "failure": null,
-          "objective": 17.071043995956355,
+          "objective": 17.07104399595632,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 0.010000000000000002,
           "compiled": true,
           "failure": null,
-          "objective": 17.071043995956337,
+          "objective": 17.071043995956323,
           "round_trip_exact": true
         },
         "pivot": 0.01,
@@ -130,14 +130,14 @@
           "carried_pivot": 0.001,
           "compiled": true,
           "failure": null,
-          "objective": 17.988390030583272,
+          "objective": 17.98839003058331,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 0.000999999999999958,
           "compiled": true,
           "failure": null,
-          "objective": 17.988390030583254,
+          "objective": 17.988390030583297,
           "round_trip_exact": true
         },
         "pivot": 0.001,
@@ -148,14 +148,14 @@
           "carried_pivot": 0.0001,
           "compiled": true,
           "failure": null,
-          "objective": 17.997710497635158,
+          "objective": 17.997710497635197,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 0.00009999999999970306,
           "compiled": true,
           "failure": null,
-          "objective": 17.997710497635158,
+          "objective": 17.997710497635204,
           "round_trip_exact": true
         },
         "pivot": 0.0001,
@@ -166,14 +166,14 @@
           "carried_pivot": 0.00001,
           "compiled": true,
           "failure": null,
-          "objective": 17.997803717195684,
+          "objective": 17.997803717195655,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 0.000010000000001705029,
           "compiled": true,
           "failure": null,
-          "objective": 17.997803717195687,
+          "objective": 17.997803717195666,
           "round_trip_exact": true
         },
         "pivot": 0.00001,
@@ -184,14 +184,14 @@
           "carried_pivot": 1e-6,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780464939274,
+          "objective": 17.997804649392748,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 9.999999980020987e-7,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780464939274,
+          "objective": 17.997804649392737,
           "round_trip_exact": true
         },
         "pivot": 1e-6,
@@ -202,14 +202,14 @@
           "carried_pivot": 1e-7,
           "compiled": true,
           "failure": null,
-          "objective": 17.997804658714756,
+          "objective": 17.997804658714742,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 1.0000015158839911e-7,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780465871473,
+          "objective": 17.997804658714742,
           "round_trip_exact": true
         },
         "pivot": 1e-7,
@@ -220,14 +220,14 @@
           "carried_pivot": 1e-8,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780465880799,
+          "objective": 17.99780465880792,
           "round_trip_exact": true
         },
         "by_matrix": {
           "carried_pivot": 9.998171848051198e-9,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780465880799,
+          "objective": 17.99780465880793,
           "round_trip_exact": true
         },
         "pivot": 1e-8,
@@ -238,7 +238,7 @@
           "carried_pivot": 1e-9,
           "compiled": true,
           "failure": null,
-          "objective": 17.997804658808843,
+          "objective": 17.997804658808914,
           "round_trip_exact": true
         },
         "by_matrix": {
@@ -256,7 +256,7 @@
           "carried_pivot": 1e-10,
           "compiled": true,
           "failure": null,
-          "objective": 17.997804658808953,
+          "objective": 17.99780465880894,
           "round_trip_exact": true
         },
         "by_matrix": {
@@ -274,7 +274,7 @@
           "carried_pivot": 1e-11,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780465880896,
+          "objective": 17.997804658808942,
           "round_trip_exact": true
         },
         "by_matrix": {
@@ -292,7 +292,7 @@
           "carried_pivot": 1e-12,
           "compiled": true,
           "failure": null,
-          "objective": 17.99780465880896,
+          "objective": 17.997804658808942,
           "round_trip_exact": true
         },
         "by_matrix": {

@@ -17,7 +17,7 @@
     "ok": true
   },
   "band_dp": {
-    "engine_total": 0.3844795200336728,
+    "engine_total": 0.3844795200336727,
     "oracle_total": 0.38447951852728485,
     "engine_cutpoints": [
       16.0,

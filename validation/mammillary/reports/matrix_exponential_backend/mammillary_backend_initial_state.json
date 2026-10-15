@@ -1,0 +1,17 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "case": "initial state and resets",
+      "disagreement": {
+        "first": 1.026844441808239e-14,
+        "fourth": 5.2018924730233495e-14,
+        "second": 2.246460458937724e-14,
+        "third": 2.374096921504065e-14,
+        "value": 6.952620837507978e-15
+      },
+      "tolerance": 1e-9
+    }
+  ],
+  "table": "initial_state"
+}

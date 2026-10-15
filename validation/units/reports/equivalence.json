@@ -5,16 +5,16 @@
    "time_h": 0.5,
    "time_min": 30.0,
    "concentration_mg_per_L": 2.1361546916515985,
-   "concentration_ng_per_mL": 2136.154691651599,
-   "relative_difference": 2.220446049250313e-16
+   "concentration_ng_per_mL": 2136.1546916515986,
+   "relative_difference": 0.0
   },
   {
    "subject": "subject-1",
    "time_h": 1.0,
    "time_min": 60.0,
    "concentration_mg_per_L": 3.105219246994678,
-   "concentration_ng_per_mL": 3105.2192469946785,
-   "relative_difference": 2.220446049250313e-16
+   "concentration_ng_per_mL": 3105.219246994678,
+   "relative_difference": 0.0
   },
   {
    "subject": "subject-1",
@@ -45,16 +45,16 @@
    "time_h": 0.5,
    "time_min": 30.0,
    "concentration_mg_per_L": 2.1361546916515985,
-   "concentration_ng_per_mL": 2136.154691651599,
-   "relative_difference": 2.220446049250313e-16
+   "concentration_ng_per_mL": 2136.1546916515986,
+   "relative_difference": 0.0
   },
   {
    "subject": "subject-2",
    "time_h": 1.0,
    "time_min": 60.0,
    "concentration_mg_per_L": 3.105219246994678,
-   "concentration_ng_per_mL": 3105.2192469946785,
-   "relative_difference": 2.220446049250313e-16
+   "concentration_ng_per_mL": 3105.219246994678,
+   "relative_difference": 0.0
   },
   {
    "subject": "subject-2",

@@ -1,8 +1,8 @@
 {
   "description": "mammillary_linear (2 peripherals, infusion, cubic root solver) eta-only gradient/Hessian on the first infusion segment vs. mantra_reference::ode's independent expm oracle.",
   "fixture": "fixtures/mammillary_three_compartment.model.json + fixtures/mammillary_three_compartment.events.json",
-  "gradient_max_abs_error": 3.608224830031759e-16,
-  "hessian_max_abs_error": 2.7755575615628914e-16,
+  "gradient_max_abs_error": 3.3306690738754696e-16,
+  "hessian_max_abs_error": 3.122502256758253e-16,
   "parameters": {
     "CL": 2.0,
     "Q1": 3.0,
@@ -13,14 +13,14 @@
   },
   "rows": [
     {
-      "gradient_abs_error": 3.608224830031759e-16,
-      "hessian_abs_error": 2.7755575615628914e-16,
+      "gradient_abs_error": 3.3306690738754696e-16,
+      "hessian_abs_error": 3.122502256758253e-16,
       "oracle_eta_gradient": -0.05351496376512435,
       "oracle_eta_hessian": -0.04475038212365928,
       "oracle_state": 0.46605660852576314,
-      "production_eta_gradient": -0.05351496376512399,
-      "production_eta_hessian": -0.044750382123659005,
-      "production_state": 0.46605660852576103,
+      "production_eta_gradient": -0.05351496376512402,
+      "production_eta_hessian": -0.04475038212365897,
+      "production_state": 0.4660566085257611,
       "time": 2.0
     }
   ]

@@ -1,0 +1,96 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 2.0296638605204897e-13,
+        "fourth": 1.4023311780734753e-13,
+        "second": 1.4209683056597327e-13,
+        "third": 2.1703460319495426e-12,
+        "value": 2.3888862268864156e-13
+      },
+      "ka": 2.5,
+      "placement": "separated",
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 2.77905217649204e-13,
+        "fourth": 4.706166195607612e-11,
+        "second": 5.512505954265838e-13,
+        "third": 1.0556470137391958e-10,
+        "value": 4.7983959319894e-13
+      },
+      "ka": 2.5,
+      "placement": "separated",
+      "tolerance": 1e-9
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 3.073706763062959e-14,
+        "fourth": 1.8642253346711087e-14,
+        "second": 1.6346841286634467e-14,
+        "third": 1.5215450261815722e-12,
+        "value": 4.399079141103387e-14
+      },
+      "ka": 0.8,
+      "placement": "near",
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 2.7206569907967146e-13,
+        "fourth": 4.5459146683274976e-11,
+        "second": 5.397570568051446e-13,
+        "third": 1.5819099247466204e-10,
+        "value": 2.9023809505663476e-13
+      },
+      "ka": 0.8,
+      "placement": "near",
+      "tolerance": 1e-9
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 3.141099194150904e-14,
+        "fourth": 2.451789048954249e-14,
+        "second": 2.9580959503529653e-14,
+        "third": 1.4670290784749536e-12,
+        "value": 4.463912390882792e-14
+      },
+      "ka": 0.7845002440508428,
+      "placement": "on",
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 2.7177959542091993e-13,
+        "fourth": 4.5412663128641675e-11,
+        "second": 5.393229842260728e-13,
+        "third": 1.5363344580871816e-10,
+        "value": 2.907438787419548e-13
+      },
+      "ka": 0.7845002440508428,
+      "placement": "on",
+      "tolerance": 1e-9
+    },
+    {
+      "backend": "analytical vs matrix exponential",
+      "disagreement": {
+        "first": 3.743013098758888e-13,
+        "fourth": 9.723992119459665e-12,
+        "second": 1.1303352356318817e-12,
+        "third": 4.539229481405846e-12,
+        "value": 1.9844798501069832e-13
+      },
+      "ka": 0.7428571428571429,
+      "placement": "k0ka_star near"
+    }
+  ],
+  "table": "near_resonance"
+}

@@ -93,6 +93,14 @@
       "second_order_in_lanes": false
     },
     {
+      "checked_in_models": 1,
+      "doses_in_lanes": [],
+      "kernel": "mammillary_linear",
+      "plans": "more peripherals than the analytical kernel solves (the matrix-exponential backend)",
+      "readiness": "inferred_backend",
+      "second_order_in_lanes": false
+    },
+    {
       "checked_in_models": 2,
       "doses_in_lanes": [
         "bolus_dose"
@@ -144,7 +152,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 284,
+  "models_found": 285,
   "models_not_compiled": 15,
   "passes": [
     {

@@ -1,0 +1,28 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "case": "depots, 1 peripherals",
+      "disagreement": {
+        "first": 3.681706611976238e-14,
+        "fourth": 5.420528321317566e-14,
+        "second": 4.160052750176512e-14,
+        "third": 5.46080300815084e-14,
+        "value": 3.305900397368318e-14
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "depots, 3 peripherals",
+      "disagreement": {
+        "first": 2.9294968961178333e-14,
+        "fourth": 2.1474112423427817e-12,
+        "second": 1.192446174672847e-13,
+        "third": 9.003562483759942e-13,
+        "value": 3.212846975827586e-14
+      },
+      "tolerance": 1e-9
+    }
+  ],
+  "table": "depots"
+}

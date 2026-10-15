@@ -13,51 +13,51 @@
    "id": "CL",
    "unit_h": "L/h",
    "unit_min": "mL/min",
-   "value_h": 4.026706850352098,
+   "value_h": 4.026706850352114,
    "value_min": 67.11178083920157,
    "expected_factor": 16.666666666666668,
-   "relative_difference": 1.1102230246251565e-15
+   "relative_difference": 4.884981308350689e-15
   },
   {
    "id": "V",
    "unit_h": "L",
    "unit_min": "mL",
    "value_h": 17.930955357967118,
-   "value_min": 17930.955357967123,
+   "value_min": 17930.95535796709,
    "expected_factor": 1000.0,
-   "relative_difference": 2.220446049250313e-16
+   "relative_difference": 1.6653345369377348e-15
   },
   {
    "id": "Ka",
    "unit_h": "1/h",
    "unit_min": "1/min",
-   "value_h": 1.0511880763726738,
-   "value_min": 0.01751980127287793,
+   "value_h": 1.0511880763726817,
+   "value_min": 0.017519801272878038,
    "expected_factor": 0.016666666666666666,
-   "relative_difference": 1.9984014443252818e-15
+   "relative_difference": 6.661338147750939e-16
   },
   {
    "id": "SIGMA_ADD",
    "unit_h": "mg/L",
    "unit_min": "ng/mL",
-   "value_h": 0.02575871615793917,
-   "value_min": 25.758716157939187,
+   "value_h": 0.025758716157939145,
+   "value_min": 25.75871615793915,
    "expected_factor": 1000.0,
-   "relative_difference": 6.661338147750939e-16
+   "relative_difference": 2.220446049250313e-16
   },
   {
    "id": "SIGMA_PROP",
    "unit_h": "1",
    "unit_min": "1",
-   "value_h": 0.0515800807816055,
-   "value_min": 0.051580080781605545,
+   "value_h": 0.05158008078160559,
+   "value_min": 0.05158008078160559,
    "expected_factor": 1.0,
-   "relative_difference": 8.881784197001252e-16
+   "relative_difference": 0.0
   }
  ],
- "max_omega_absolute_difference": 4.496403249731884e-15,
+ "max_omega_absolute_difference": 2.55351295663786e-15,
  "objective": {
-  "h_mg_per_L": -32.98432451841074,
+  "h_mg_per_L": -32.984324518410745,
   "min_ng_per_mL": 409.1120133364461,
   "difference": 442.09633785485687,
   "n_observations": 64,

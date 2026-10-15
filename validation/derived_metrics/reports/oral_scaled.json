@@ -92,7 +92,7 @@
           "certificate": {
             "evaluations": 117,
             "refinements": 4,
-            "estimated_error": 0.0028064756925251307,
+            "estimated_error": 0.002806475692478708,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -140,7 +140,7 @@
           "certificate": {
             "evaluations": 117,
             "refinements": 4,
-            "estimated_error": 0.0028064756925251307,
+            "estimated_error": 0.002806475692478708,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [

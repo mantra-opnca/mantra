@@ -6,34 +6,34 @@
     {
       "subject": "subject-1",
       "n_obs": 5,
-      "mahalanobis_exact": 0.14983187841723256,
-      "mahalanobis_mantra": 0.14983187841723258,
-      "mahalanobis_abs_diff": 2.7755575615628914e-17,
+      "mahalanobis_exact": 0.14983187841723175,
+      "mahalanobis_mantra": 0.14983187841723175,
+      "mahalanobis_abs_diff": 0.0,
       "information_distance_numpy": 2.321049072253386,
       "information_distance_mantra": 2.3210490722533854,
       "information_distance_abs_diff": 4.440892098500626e-16,
-      "max_leverage_abs_diff": 1.6653345369377348e-16
+      "max_leverage_abs_diff": 2.7755575615628914e-16
     },
     {
       "subject": "subject-2",
       "n_obs": 5,
-      "mahalanobis_exact": 0.08162790417385357,
-      "mahalanobis_mantra": 0.08162790417385353,
-      "mahalanobis_abs_diff": 4.163336342344337e-17,
-      "information_distance_numpy": 0.6557979946902307,
-      "information_distance_mantra": 0.6557979946902307,
+      "mahalanobis_exact": 0.08162790417385399,
+      "mahalanobis_mantra": 0.08162790417385384,
+      "mahalanobis_abs_diff": 1.5265566588595902e-16,
+      "information_distance_numpy": 0.6557979946902309,
+      "information_distance_mantra": 0.6557979946902309,
       "information_distance_abs_diff": 0.0,
-      "max_leverage_abs_diff": 4.440892098500626e-16
+      "max_leverage_abs_diff": 3.885780586188048e-16
     }
   ],
-  "max_mahalanobis_error_vs_exact": 4.163336342344337e-17,
-  "max_leverage_error_vs_numpy": 4.440892098500626e-16,
+  "max_mahalanobis_error_vs_exact": 1.5265566588595902e-16,
+  "max_leverage_error_vs_numpy": 3.885780586188048e-16,
   "max_info_distance_error_vs_numpy": 4.440892098500626e-16,
   "eta_shrinkage_evaluations": [
     {
       "name": "ETA_CL",
-      "numpy_sd_shrinkage_pct": 86.39927987692968,
-      "mantra_sd_shrinkage_pct": 86.39927987692968,
+      "numpy_sd_shrinkage_pct": 86.3992798769297,
+      "mantra_sd_shrinkage_pct": 86.3992798769297,
       "abs_diff_sd_pct": 0.0,
       "numpy_var_shrinkage_pct": 98.1502041213391,
       "mantra_var_shrinkage_pct": 98.1502041213391,
@@ -53,14 +53,14 @@
       "numpy_sd_shrinkage_pct": 81.16071641447977,
       "mantra_sd_shrinkage_pct": 81.16071641447977,
       "abs_diff_sd_pct": 0.0,
-      "numpy_var_shrinkage_pct": 96.45081393984348,
-      "mantra_var_shrinkage_pct": 96.45081393984348,
+      "numpy_var_shrinkage_pct": 96.45081393984347,
+      "mantra_var_shrinkage_pct": 96.45081393984347,
       "abs_diff_var_pct": 0.0
     }
   ],
   "max_eta_shrinkage_error_pct": 0.0,
   "epsilon_shrinkage": {
-    "numpy_sd_iwres": 0.09839955609563379,
+    "numpy_sd_iwres": 0.09839955609563378,
     "numpy_sd_shrinkage_pct": 90.16004439043662,
     "mantra_sd_shrinkage_pct": 90.16004439043662,
     "abs_diff_pct": 0.0

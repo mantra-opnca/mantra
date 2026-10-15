@@ -1,0 +1,39 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "case": "central, 1 peripherals",
+      "disagreement": {
+        "first": 1.0663664292914128e-14,
+        "fourth": 1.8395114862284486e-14,
+        "second": 9.284980829744283e-15,
+        "third": 1.3315563253172418e-14,
+        "value": 9.035956550506557e-15
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "central, 2 peripherals",
+      "disagreement": {
+        "first": 6.885367063094484e-15,
+        "fourth": 1.2082285676618417e-13,
+        "second": 3.898038007422316e-14,
+        "third": 6.824476712180501e-14,
+        "value": 4.693366611882176e-15
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "central, 3 peripherals",
+      "disagreement": {
+        "first": 4.516581308256858e-14,
+        "fourth": 3.5401439936398497e-12,
+        "second": 2.476013051863794e-13,
+        "third": 2.5472137928607093e-12,
+        "value": 1.1689919296688129e-14
+      },
+      "tolerance": 1e-9
+    }
+  ],
+  "table": "central"
+}

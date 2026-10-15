@@ -65,44 +65,44 @@
   "subject_conditional_mode": {
     "eta": [
       0.07129167001836784,
-      0.0321864722608808,
-      -0.0013525406879495612
+      0.03218647226088081,
+      -0.0013525406879495775
     ],
     "fixture": "one_compartment_poisson",
     "rows": [
       {
-        "gradient_max_abs_error": 0.00006892834254923486,
-        "hessian_max_abs_error": 0.00013018935040742807,
+        "gradient_max_abs_error": 0.00006892834254912383,
+        "hessian_max_abs_error": 0.00013018934374631197,
         "step": 0.01
       },
       {
-        "gradient_max_abs_error": 6.892788162460306e-7,
-        "hessian_max_abs_error": 1.3018719396962197e-6,
+        "gradient_max_abs_error": 6.892788161350083e-7,
+        "hessian_max_abs_error": 1.3020939845231894e-6,
         "step": 0.001
       },
       {
-        "gradient_max_abs_error": 6.8868954983258845e-9,
-        "hessian_max_abs_error": 3.534641486169221e-7,
+        "gradient_max_abs_error": 6.886895387303582e-9,
+        "hessian_max_abs_error": 1.7582846467689706e-7,
         "step": 0.0001
       },
       {
-        "gradient_max_abs_error": 1.0484962897905348e-10,
+        "gradient_max_abs_error": 7.900780030212218e-11,
         "hessian_max_abs_error": 0.000028775173580797286,
         "step": 0.00001
       },
       {
-        "gradient_max_abs_error": 7.555158495348158e-10,
-        "hessian_max_abs_error": 0.0016668191956981104,
+        "gradient_max_abs_error": 7.265766877040392e-10,
+        "hessian_max_abs_error": 0.002497911180345369,
         "step": 1e-6
       },
       {
-        "gradient_max_abs_error": 4.308229528335317e-9,
-        "hessian_max_abs_error": 0.3427273323605444,
+        "gradient_max_abs_error": 4.672746745093548e-9,
+        "hessian_max_abs_error": 0.4092694151888203,
         "step": 1e-7
       },
       {
-        "gradient_max_abs_error": 9.339139663867846e-8,
-        "hessian_max_abs_error": 17.55111291540124,
+        "gradient_max_abs_error": 8.865624023801644e-8,
+        "hessian_max_abs_error": 25.850266281293386,
         "step": 1e-8
       }
     ]

@@ -125,7 +125,7 @@
           "certificate": {
             "evaluations": 178,
             "refinements": 3,
-            "estimated_error": 3.6453854629581174e-6,
+            "estimated_error": 3.6453854629053824e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [

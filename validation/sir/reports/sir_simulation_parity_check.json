@@ -32,7 +32,7 @@
       "draw_construction": "sampling_importance_resampling",
       "replicates": 20,
       "records": 240,
-      "median_prediction_cv_across_replicates": 0.1904657870494077,
+      "median_prediction_cv_across_replicates": 0.19046578704940825,
       "record_keys": [
         "eta",
         "prediction",
@@ -55,7 +55,7 @@
       ]
     }
   },
-  "spread_ratio_sir_over_geometry": 0.9158179193891473,
+  "spread_ratio_sir_over_geometry": 0.9158179193891499,
   "failures": [],
   "passed": true
 }

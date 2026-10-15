@@ -154,8 +154,8 @@ supremum rather than an interior optimum (pass; pass).
 Every report records `engine_version` 0.1.0, `os` macos, `arch` aarch64, `rustc`
 rustc 1.98.0 (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
 stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
-search 0.64 s, comparator 1.40 s, simulation-estimation
-3.01 s.
+search 0.66 s, comparator 1.45 s, simulation-estimation
+2.98 s.
 
 ## Simulation-estimation
 
@@ -207,7 +207,7 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 
 | schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
 |---|---|---|---|---|
-| baseline | 400 | 0 | 1.2 | 5116 |
+| baseline | 400 | 0 | 1.1 | 5116 |
 | selected | 400 | 0 | 0.9 | 3677 |
 | reference | 400 | 0 | 0.9 | 3677 |
 

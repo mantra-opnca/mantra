@@ -1,0 +1,61 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "case": "first_order, 1 peripherals",
+      "disagreement": {
+        "first": 8.184194131901707e-15,
+        "fourth": 2.791482199719974e-14,
+        "second": 8.184194131901707e-15,
+        "third": 7.803204463146082e-15,
+        "value": 8.30156782645312e-15
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "zero_order, 1 peripherals",
+      "disagreement": {
+        "first": 3.69433516544961e-14,
+        "fourth": 3.491297115904667e-14,
+        "second": 3.2726197286209496e-14,
+        "third": 5.0846129012637345e-14,
+        "value": 6.164053918994314e-14
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "parallel, 1 peripherals",
+      "disagreement": {
+        "first": 1.9120612415297797e-14,
+        "fourth": 2.950453851985671e-14,
+        "second": 1.693535795011447e-14,
+        "third": 2.3519629124209612e-14,
+        "value": 3.38218567565436e-14
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "k0ka, 1 peripherals",
+      "disagreement": {
+        "first": 1.7979916057169837e-14,
+        "fourth": 2.733206198546599e-14,
+        "second": 2.000272231702459e-14,
+        "third": 2.363532894201815e-14,
+        "value": 3.0867207811847185e-14
+      },
+      "tolerance": 1e-9
+    },
+    {
+      "case": "k0ka_star, 1 peripherals",
+      "disagreement": {
+        "first": 2.1907652640243633e-14,
+        "fourth": 5.2578997600447295e-12,
+        "second": 2.2717205272169298e-14,
+        "third": 5.261555645363436e-13,
+        "value": 3.466419206407428e-14
+      },
+      "tolerance": 1e-9
+    }
+  ],
+  "table": "absorption_1_peripherals"
+}

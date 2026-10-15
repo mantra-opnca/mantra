@@ -200,7 +200,7 @@
         {
           "id": "auc_loss",
           "role": "objective",
-          "value": 0.4395095938400218,
+          "value": 0.43950959384002164,
           "denominators": {
             "requested": 3000,
             "evaluated": 3000,
@@ -223,7 +223,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.4395095938400218,
+      "cost": 0.43950959384002164,
       "relative_violation": 0.0
     }
   ],
@@ -257,11 +257,11 @@
           ]
         },
         "candidate": 0,
-        "cost": 0.4395095938400218,
-        "recheck_cost": 0.4395095938400218,
+        "cost": 0.43950959384002164,
+        "recheck_cost": 0.43950959384002164,
         "converged": true,
         "reason": "gradient_tolerance",
-        "gradient_norm": 3.1662406730053285e-10,
+        "gradient_norm": 3.16624071859655e-10,
         "evaluations": 7,
         "hessian_model_used": "gauss_newton",
         "active_bounds": [],
@@ -270,11 +270,11 @@
         "iterations": [
           {
             "iteration": 0,
-            "value": 0.479197582312251,
-            "gradient_norm": 0.005219204643362298,
+            "value": 0.4791975823122511,
+            "gradient_norm": 0.005219204643362302,
             "radius": 1.0,
-            "step_norm": 0.9999999999999999,
-            "rho": 1.0068145258549126,
+            "step_norm": 1.0,
+            "rho": 1.0068145258549228,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -285,11 +285,11 @@
           },
           {
             "iteration": 1,
-            "value": 0.47414980616481567,
-            "gradient_norm": 0.00494030944108822,
+            "value": 0.4741498061648157,
+            "gradient_norm": 0.004940309441088227,
             "radius": 2.0,
             "step_norm": 2.0,
-            "rho": 1.0144825111811335,
+            "rho": 1.0144825111811506,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -300,7 +300,7 @@
           },
           {
             "iteration": 2,
-            "value": 0.46497329088756784,
+            "value": 0.4649732908875677,
             "gradient_norm": 0.004349637840052248,
             "radius": 4.0,
             "step_norm": 4.0,
@@ -315,11 +315,11 @@
           },
           {
             "iteration": 3,
-            "value": 0.45054592576696945,
-            "gradient_norm": 0.0030240034330236225,
+            "value": 0.45054592576696934,
+            "gradient_norm": 0.0030240034330236256,
             "radius": 8.0,
-            "step_norm": 6.6057574080876815,
-            "rho": 1.0949906855212332,
+            "step_norm": 6.605757408087689,
+            "rho": 1.0949906855212144,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
@@ -330,26 +330,26 @@
           },
           {
             "iteration": 4,
-            "value": 0.4396092501880273,
-            "gradient_norm": 0.0003160175928624813,
+            "value": 0.4396092501880274,
+            "gradient_norm": 0.0003160175928624843,
             "radius": 16.0,
-            "step_norm": 0.6244448775552297,
-            "rho": 1.0099193618154483,
+            "step_norm": 0.6244448775552356,
+            "rho": 1.0099193618143045,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              40.97260912491443
+              40.97260912491441
             ]
           },
           {
             "iteration": 5,
-            "value": 0.4395096036830427,
-            "gradient_norm": 3.1718699449767322e-6,
+            "value": 0.43950960368304287,
+            "gradient_norm": 3.171869944968974e-6,
             "radius": 16.0,
-            "step_norm": 0.006205828571367762,
-            "rho": 1.0000996067575525,
+            "step_norm": 0.0062058285713525825,
+            "rho": 1.0000996406036895,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",

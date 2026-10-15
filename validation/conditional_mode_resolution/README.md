@@ -22,14 +22,14 @@ Result: **passed**.
 |---|---:|---:|---:|---:|---:|---:|
 | DampedNewton | 1e-05 | 922 | 0 | 0 | 1.0e-05 | 4.52 |
 | DampedNewton | 1e-06 | 922 | 0 | 0 | 3.7e-07 | 5.00 |
-| DampedNewton | 1e-07 | 922 | 0 | 0 | 1.6e-12 | 5.50 |
-| DampedNewton | 1e-08 | 922 | 0 | 0 | 1.6e-12 | 5.50 |
-| DampedNewton | 1e-09 | 922 | 0 | 0 | 1.6e-12 | 5.50 |
-| DampedNewton | 1e-10 | 922 | 0 | 0 | 1.6e-12 | 5.50 |
-| DampedNewton | 1e-11 | 922 | 0 | 0 | 1.6e-12 | 5.50 |
-| DampedNewton | 1e-12 | 922 | 0 | 0 | 2.6e-13 | 6.00 |
-| DampedNewton | 1e-13 | 847 | 75 | 0 | 2.2e-13 | 6.22 |
-| DampedNewton | 1e-14 | 32 | 890 | 0 | 2.2e-13 | 7.19 |
+| DampedNewton | 1e-07 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
+| DampedNewton | 1e-08 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
+| DampedNewton | 1e-09 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
+| DampedNewton | 1e-10 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
+| DampedNewton | 1e-11 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
+| DampedNewton | 1e-12 | 922 | 0 | 0 | 2.7e-13 | 6.00 |
+| DampedNewton | 1e-13 | 870 | 52 | 0 | 2.3e-13 | 6.20 |
+| DampedNewton | 1e-14 | 27 | 895 | 0 | 2.3e-13 | 7.24 |
 | TrustRegion | 1e-05 | 922 | 0 | 0 | 2.4e-06 | 5.00 |
 | TrustRegion | 1e-06 | 922 | 0 | 0 | 2.2e-07 | 5.50 |
 | TrustRegion | 1e-07 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
@@ -38,8 +38,8 @@ Result: **passed**.
 | TrustRegion | 1e-10 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
 | TrustRegion | 1e-11 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
 | TrustRegion | 1e-12 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
-| TrustRegion | 1e-13 | 843 | 79 | 0 | 2.2e-13 | 6.26 |
-| TrustRegion | 1e-14 | 32 | 890 | 0 | 2.3e-13 | 7.21 |
+| TrustRegion | 1e-13 | 858 | 64 | 0 | 2.4e-13 | 6.24 |
+| TrustRegion | 1e-14 | 25 | 897 | 0 | 2.4e-13 | 7.22 |
 | FisherScoring | 1e-05 | 922 | 0 | 0 | 9.4e-06 | 5.50 |
 | FisherScoring | 1e-06 | 922 | 0 | 0 | 9.7e-07 | 6.50 |
 | FisherScoring | 1e-07 | 922 | 0 | 0 | 9.9e-08 | 7.00 |
@@ -47,9 +47,9 @@ Result: **passed**.
 | FisherScoring | 1e-09 | 922 | 0 | 0 | 7.2e-10 | 9.00 |
 | FisherScoring | 1e-10 | 922 | 0 | 0 | 1.7e-11 | 10.00 |
 | FisherScoring | 1e-11 | 922 | 0 | 0 | 1.2e-12 | 11.00 |
-| FisherScoring | 1e-12 | 922 | 0 | 0 | 9.9e-13 | 11.50 |
-| FisherScoring | 1e-13 | 771 | 151 | 0 | 2.7e-13 | 12.53 |
-| FisherScoring | 1e-14 | 15 | 907 | 0 | 3.0e-13 | 13.31 |
+| FisherScoring | 1e-12 | 922 | 0 | 0 | 5.3e-13 | 11.50 |
+| FisherScoring | 1e-13 | 815 | 107 | 0 | 2.5e-13 | 12.51 |
+| FisherScoring | 1e-14 | 20 | 902 | 0 | 2.5e-13 | 13.36 |
 
 Down to `1e-12` every mode meets the gradient criterion. Below that the tolerance is under what the gradient itself resolves on this fixture (about `3e-13`), so the search stops at the resolution and says so instead of spending its iteration budget.
 
@@ -64,7 +64,7 @@ The search now runs in the basis where Omega is the identity (issue #280, `valid
 | correlation gap | smallest eigenvalue of Omega | gradient rounding estimate | DampedNewton | TrustRegion | FisherScoring |
 |---:|---:|---:|---|---|---|
 | 1e-24 | 9.0e-26 | 3.6e+08 | gg, 1.2e-06, 4.5 it | gg, 1.1e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-23 | 9.0e-25 | 3.6e+07 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-23 | 9.0e-25 | 3.6e+07 | gg, 1.2e-06, 4.5 it | gg, 1.1e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-22 | 9.0e-24 | 3.6e+06 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-21 | 9.0e-23 | 3.6e+05 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-20 | 9.0e-22 | 3.6e+04 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |

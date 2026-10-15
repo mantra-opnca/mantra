@@ -1,18 +1,24 @@
 # `mammillary_linear` fixtures
 
 Issue #32 asks for a library of analytically-solvable PK structures, generalized for arbitrary
-dosing. This directory validates `mantra_engine::mammillary`, a closed-form analytical kernel for
-a central compartment, 0-3 peripheral (distributional) compartments connected only to central, and
-any number of depot (absorption) compartments each connected only to central by a one-directional
-edge — alongside the existing one-compartment analytical kernel and `GenericOde`.
+dosing. This directory validates `mantra_engine::mammillary`, the kernel of a central compartment,
+peripheral (distributional) compartments connected only to central, and any number of depot
+(absorption) compartments each connected only to central by a one-directional edge — alongside the
+existing one-compartment analytical kernel and `GenericOde`. Up to three peripherals it is a
+closed-form analytical kernel; past three it executes on a matrix-exponential backend compilation
+infers (issue #92, [below](#matrix-exponential-backend-issue-92)).
 
-**Why exactly 0-3 peripherals, not arbitrary N**: the central+peripheral rate matrix's
+**Why the analytical kernel stops at 3 peripherals**: the central+peripheral rate matrix's
 characteristic polynomial has degree `1 + peripherals`. By the Abel-Ruffini theorem, only degree
 ≤ 4 admits a general closed-form (radical) root solution — so a genuinely *closed-form* mammillary
 kernel is mathematically bounded at 3 peripheral compartments (quartic), full stop, not a
-convenience cutoff. Zero peripherals (and zero depots) is `one_compartment_linear`; 4+ peripherals
-is rejected at compile time with a message pointing at `generic_ode`, which already solves that
-structure numerically (issues #29-#31).
+convenience cutoff. Zero peripherals (and zero depots) is `one_compartment_linear`. With 4 or more
+peripherals the component still compiles and is still `mammillary_linear`: compilation resolves it
+to the matrix-exponential backend (`CompiledMammillaryLinear::backend`), which propagates the same
+linear system by the Padé exponential of its rate matrix, and the plan reports that choice as the
+notice `inferred_matrix_exponential_backend`. The choice is made from the peripheral count alone,
+never from a numerical failure, and the package, its canonical form and its semantic hash do not
+change.
 
 **Why depots are *not* subject to that same bound**: a depot's edge into central is
 one-directional (unlike a peripheral's reversible distributional exchange), so the augmented
@@ -37,6 +43,7 @@ solver degrees:
 | `fixtures/mammillary_two_compartment` | 1 | IV bolus | quadratic | two boluses (t=0, t=6) |
 | `fixtures/mammillary_three_compartment` | 2 | infusion | cubic (trigonometric) | two infusions (t=0-4, t=10-14) |
 | `fixtures/mammillary_four_compartment_extravascular` | 3 | first-order extravascular (1 depot, `dosing: bolus`) | Ferrari quartic (peripherals only — the depot doesn't add to this) | two doses (t=0, t=8) |
+| `fixtures/mammillary_five_compartment` | 4 | route set (`iv`): bolus and infusion | none: the matrix-exponential backend (issue #92) | a bolus and a 2 h infusion per subject, twelve subjects simulated from the model |
 
 Two legacy depot-graph fixtures cover zero-order input into a depot and simultaneous split
 first-order depots. These names predate issue #91 and must not be interpreted as the Holford
@@ -229,39 +236,267 @@ the reports above:
   subtract-and-divide form instead, which only ever evaluates `exp` at a non-positive argument; see
   `segment_convolution`'s doc comment).
 - Grammar/compile-time boundary tests (`crates/mantra-model/src/lib.rs`):
-  `mammillary_linear_rejects_zero_peripherals`, `mammillary_linear_rejects_more_than_three_peripherals`,
-  `mammillary_linear_accepts_one_to_three_peripherals`.
+  `mammillary_linear_rejects_zero_peripherals`,
+  `mammillary_linear_infers_the_matrix_exponential_backend_past_three_peripherals` (4, 7 and 11
+  peripherals compile, report one notice, keep the model and its hash),
+  `mammillary_depot_count_never_selects_the_matrix_exponential_backend` (three peripherals and six
+  depots stay analytical), `mammillary_linear_accepts_one_to_three_peripherals`.
+
+## Matrix-exponential backend (issue #92)
+
+With more than three peripherals, `mammillary_linear` executes on the matrix-exponential backend
+(`crates/mantra-engine/src/mammillary_exponential.rs`). The analytical kernel's two operations on a
+disposition each have an exact matrix-exponential form there, and nothing above them changes:
+
+- **A segment step**: the state `[central, peripheral_1..P, depot_1..M]` under the generator with
+  the rate matrix in its leading block, each depot's first-order edge into central, and the
+  constant inputs (an intravenous infusion into central, a zero-order input into a depot) in an
+  augmented column — `kernel_steps::matrix_exponential::advance`, the step the authored
+  `matrix_exponential` kernel takes.
+- **An absorption-history input convolved with the disposition**: `amount` times the last column
+  of `exp([[A, ka e_0], [0, -ka]] t)` for a first-order input, and `amount / D (G(t) - G(t - D))`
+  with `G` the last column of `exp([[A, e_0], [0, 0]] t)` for a constant one; the K0KA, K0KA\*,
+  parallel and carried-over histories are sums of those.
+
+Events, route admission, depot targets and fractions, initial state and reset, the points at
+which the individual parameters are re-evaluated (covariate breakpoints, occasion and period
+switches), the absorption histories and their carry across a boundary, and the `central / V`
+read-out are the kernel's own on either backend. A subject on this backend runs the scalar loop,
+not a lane pass (`lane_passes::LANE_CAPABILITIES`, readiness `inferred_backend`); the result is
+the same.
+
+Regenerated by `just validation`: the tables come from the tests that assert on them
+(`crates/mantra-engine/tests/mammillary_matrix_exponential_backend.rs` and the grid in
+`mammillary_exponential.rs`, written under `MANTRA_MAMMILLARY_BACKEND_TABLE_DIR` to
+`reports/matrix_exponential_backend/`), and `validation/scripts/mammillary_matrix_exponential_evidence.py`
+asserts what this section states and renders it (`--check` in `just validation`).
+
+### The forced backend against the analytical one
+
+`ExecutableModelPlan::with_mammillary_backend` puts the matrix-exponential backend on a plan with
+one to three peripherals, so the same model and events run through both algorithms. Normwise
+relative disagreement over every read, value through joint fourth order, on multi-dose
+trajectories (overlapping infusions, a route set, depots by bolus and zero-order with fitted
+fractions, an initial state with partial and full resets, a fitted lag that moves segment
+boundaries, every absorption-history family with fitted and event-supplied lag and
+bioavailability):
+
+<!-- generated:backend_agreement:begin -->
+| Case (forced backend vs analytical) | value | first | second | third | fourth |
+|---|---:|---:|---:|---:|---:|
+| central, 1 peripherals | 9.0e-15 | 1.1e-14 | 9.3e-15 | 1.3e-14 | 1.8e-14 |
+| central, 2 peripherals | 4.7e-15 | 6.9e-15 | 3.9e-14 | 6.8e-14 | 1.2e-13 |
+| central, 3 peripherals | 1.2e-14 | 4.5e-14 | 2.5e-13 | 2.5e-12 | 3.5e-12 |
+| depots, 1 peripherals | 3.3e-14 | 3.7e-14 | 4.2e-14 | 5.5e-14 | 5.4e-14 |
+| depots, 3 peripherals | 3.2e-14 | 2.9e-14 | 1.2e-13 | 9.0e-13 | 2.1e-12 |
+| route set | 2.7e-14 | 4.1e-14 | 6.4e-14 | 1.2e-13 | 2.1e-13 |
+| initial state and resets | 7.0e-15 | 1.0e-14 | 2.2e-14 | 2.4e-14 | 5.2e-14 |
+| fitted lag | 2.5e-15 | 2.9e-15 | 5.9e-15 | 1.3e-14 | 1.7e-14 |
+| first_order, 1 peripherals | 8.3e-15 | 8.2e-15 | 8.2e-15 | 7.8e-15 | 2.8e-14 |
+| zero_order, 1 peripherals | 6.2e-14 | 3.7e-14 | 3.3e-14 | 5.1e-14 | 3.5e-14 |
+| parallel, 1 peripherals | 3.4e-14 | 1.9e-14 | 1.7e-14 | 2.4e-14 | 3.0e-14 |
+| k0ka, 1 peripherals | 3.1e-14 | 1.8e-14 | 2.0e-14 | 2.4e-14 | 2.7e-14 |
+| k0ka_star, 1 peripherals | 3.5e-14 | 2.2e-14 | 2.3e-14 | 5.3e-13 | 5.3e-12 |
+<!-- generated:backend_agreement:end -->
+
+The same comparison at three peripherals for every absorption family runs in `just check-heavy`;
+under occasions (state carried across three dose-triggered occasions, central dosing and a K0KA
+history in flight at each boundary) and at series-covariate breakpoints it is
+`occasion_kernel_derivatives.rs` and `occasion_series_covariates.rs`, and on the population
+`LaplaceContinuous` objective (objective, conditional modes and log-determinants of
+`fixtures/mammillary_three_compartment`) `the_laplace_population_objective_is_the_same_on_either_backend`.
+
+### Against an independent reference
+
+`mantra_reference::ode::linear_ode_state_and_higher_order_sensitivity` — a Taylor exponential of
+the block-augmented sensitivity system, sharing nothing with either backend — after one bolus, in
+`(log CL, log Q_1, log V_P)`, value through fourth order. Past three peripherals only the
+matrix-exponential backend executes; eleven peripherals (twelve compartments) is checked in
+`just check-heavy`.
+
+<!-- generated:backend_reference:begin -->
+| Peripherals | Backend | value | first | second | third | fourth |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | analytical | 2.3e-14 | 2.1e-14 | 1.8e-14 | 2.4e-14 | 5.4e-14 |
+| 1 | matrix exponential | 2.8e-14 | 2.6e-14 | 2.3e-14 | 2.2e-14 | 2.3e-14 |
+| 2 | analytical | 1.3e-14 | 1.5e-14 | 3.0e-14 | 7.4e-14 | 4.2e-13 |
+| 2 | matrix exponential | 1.9e-14 | 1.6e-14 | 1.1e-14 | 3.0e-14 | 1.4e-14 |
+| 3 | analytical | 2.0e-14 | 6.9e-14 | 2.6e-13 | 2.3e-12 | 3.3e-12 |
+| 3 | matrix exponential | 1.7e-14 | 1.9e-14 | 2.2e-14 | 2.1e-13 | 2.1e-14 |
+| 4 | matrix exponential | 1.7e-14 | 1.0e-14 | 1.4e-14 | 8.1e-14 | 2.2e-14 |
+| 7 | matrix exponential | 9.4e-14 | 5.8e-14 | 1.9e-13 | 8.1e-14 | 2.8e-13 |
+<!-- generated:backend_reference:end -->
+
+Across whole multi-dose trajectories the reference is `mantra_reference::jet` (dense third-order
+jets of the parameters, a jet-valued Taylor exponential per segment and the dose accounting written
+out), so every derivative a state carries into a later segment, and the one a fitted dose fraction
+gives a post-dose state, is checked: bolus, infusion and bolus in `(log CL, log V, log Q_1)`, and
+two depots splitting each dose in `(log CL, log KA_1, log FR_1)`.
+
+<!-- generated:backend_post_dose:begin -->
+| Trajectory | Peripherals | Backend | value | first | second | third |
+|---|---:|---|---:|---:|---:|---:|
+| bolus, infusion, bolus | 2 | matrix exponential | 1.4e-14 | 1.5e-14 | 2.2e-14 | 3.2e-14 |
+| bolus, infusion, bolus | 2 | analytical | 9.7e-15 | 1.0e-14 | 2.0e-14 | 8.1e-14 |
+| bolus, infusion, bolus | 4 | matrix exponential | 2.5e-14 | 2.3e-14 | 7.0e-14 | 7.4e-14 |
+| bolus, infusion, bolus | 7 | matrix exponential | 2.9e-14 | 2.9e-14 | 3.4e-14 | 5.0e-14 |
+| two depots, fitted fractions | 4 | matrix exponential | 1.5e-14 | 2.2e-14 | 2.7e-14 | 2.1e-14 |
+<!-- generated:backend_post_dose:end -->
+
+### A rate near a disposition eigenvalue
+
+A first-order input whose rate is near, or on, the negative of a disposition eigenvalue
+(`-0.7845` for three peripherals) is a near-repeated eigenvalue of the system with the input as a
+state. The matrix-exponential backend has no such case. The analytical convolution
+`(exp(λt) - exp(-ka t)) / (λ + ka)` cancels there, and each order of derivative loses a further
+factor of `λ + ka`: issue #285 (found under #92) widened its series band from `|x| <= 1e-4` to `|x| <= 0.5`
+(`kernel_steps::PHI_SERIES_BAND`, 20 terms), which keeps every order to rounding, and replaced the
+absorption history's own `t exp(λt)` within `1e-8` of the singularity, which was the value but not
+its derivative in `λ + ka`. The zero-order row is the slow-mode case of a quotient by one rate,
+which does not compound.
+
+<!-- generated:backend_near_resonance:begin -->
+| ka | Placement | Backend | value | first | second | third | fourth |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 2.5000 | separated | matrix exponential | 2.4e-13 | 2.0e-13 | 1.4e-13 | 2.2e-12 | 1.4e-13 |
+| 2.5000 | separated | analytical | 4.8e-13 | 2.8e-13 | 5.5e-13 | 1.1e-10 | 4.7e-11 |
+| 0.8000 | near | matrix exponential | 4.4e-14 | 3.1e-14 | 1.6e-14 | 1.5e-12 | 1.9e-14 |
+| 0.8000 | near | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.6e-10 | 4.5e-11 |
+| 0.7845 | on | matrix exponential | 4.5e-14 | 3.1e-14 | 3.0e-14 | 1.5e-12 | 2.5e-14 |
+| 0.7845 | on | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.5e-10 | 4.5e-11 |
+| 0.7429 | k0ka_star near | analytical vs matrix exponential | 2.0e-13 | 3.7e-13 | 1.1e-12 | 4.5e-12 | 9.7e-12 |
+| - | zero-order, slow mode | analytical | 1.7e-14 | 1.4e-13 | 3.1e-13 | 1.0e-12 | 5.8e-12 |
+| - | zero-order, slow mode | matrix exponential | 1.8e-14 | 2.8e-14 | 1.6e-14 | 5.6e-14 | 6.6e-14 |
+<!-- generated:backend_near_resonance:end -->
+
+### Positivity and mass
+
+Sixty grids of four to eleven peripherals and two depots with rate constants from `1e-4` to `1e4`
+per hour (a stiffness up to `1e8`), over `1e-3`, `1` and `100` hours: the propagator of a
+compartmental system is nonnegative, no column sums to more than one, and every column sums to one
+when nothing is eliminated. Scaling and squaring has a forward error of `eps` of the generator's
+norm, the independent Taylor reference as much as the Padé approximant, so each is stated relative
+to `max(1, |K t|_1)`:
+
+<!-- generated:backend_adversarial_grid:begin -->
+| Over 60 grids, each relative to max(1, \|K t\|_1) | Worst |
+|---|---:|
+| Most negative propagator entry | 0 |
+| Largest column-sum excess over one | 8.6e-16 |
+| Largest mass change with CL = 0 (Padé backend) | 1.3e-15 |
+| Largest mass change with CL = 0 (Taylor reference) | 9.4e-16 |
+| Bound asserted | 4.0e-15 |
+<!-- generated:backend_adversarial_grid:end -->
+
+### Every consumer reads the plan
+
+`fixtures/mammillary_five_compartment` (four peripherals, an IV bolus and an infusion per subject,
+twelve subjects) through the CLI: `inspect-model` reports the resolved backend and the notice,
+every model-and-events command says the notice once on stderr, a run bundle carries it in
+`model.compilation_notices`, and `--solver-telemetry` counts the exponentials by generator
+dimension (`matrix_exponential_propagations`). `simulate`, `evaluate-population`, `diagnostics`,
+`information` and `geometry` run on it, and the default `Rtr` fit:
+
+<!-- generated:backend_cli:begin -->
+| fixtures/mammillary_five_compartment | Result |
+|---|---|
+| `inspect-model` resolved backend | matrix_exponential |
+| notice code | `inferred_matrix_exponential_backend` |
+| peripheral count | 4 |
+| `fit` (default `Rtr`) converged | true |
+| `fit` iterations | 10 |
+| `fit` objective | 188.5816 |
+<!-- generated:backend_cli:end -->
+
+### Cost by dimension
+
+On demand (`just mammillary-matrix-exponential-benchmark`): one subject (two doses, twenty reads)
+per model, every peripheral sharing one clearance and one volume scaled by constants so the
+derivative carrier has the same width at every dimension. The log-log slope of time against
+dimension over 5, 8 and 12 compartments is held below `3.5`, a dense `n^3` exponential per segment
+and nothing worse; `the_matrix_exponential_backend_forms_one_exponential_per_step_and_input_part`
+holds the count of exponentials itself to one per segment step and one per absorption input part a
+read convolves.
+
+<!-- generated:backend_benchmark:begin -->
+| Order | Backend | Compartments | ms per subject | Peak KiB |
+|---|---|---:|---:|---:|
+| value | matrix exponential | 2 | 0.034 | 20 |
+| value | analytical | 2 | 0.008 | 19 |
+| value | matrix exponential | 3 | 0.054 | 23 |
+| value | analytical | 3 | 0.013 | 20 |
+| value | matrix exponential | 4 | 0.086 | 27 |
+| value | analytical | 4 | 0.019 | 22 |
+| value | matrix exponential | 5 | 0.135 | 32 |
+| value | matrix exponential | 8 | 0.399 | 51 |
+| value | matrix exponential | 12 | 1.184 | 89 |
+| first | matrix exponential | 2 | 0.202 | 26 |
+| first | analytical | 2 | 0.026 | 21 |
+| first | matrix exponential | 3 | 0.418 | 34 |
+| first | analytical | 3 | 0.054 | 23 |
+| first | matrix exponential | 4 | 0.748 | 43 |
+| first | analytical | 4 | 0.107 | 26 |
+| first | matrix exponential | 5 | 1.255 | 55 |
+| first | matrix exponential | 8 | 4.210 | 102 |
+| first | matrix exponential | 12 | 13.223 | 193 |
+| joint second | matrix exponential | 2 | 0.136 | 65 |
+| joint second | analytical | 2 | 0.042 | 43 |
+| joint second | matrix exponential | 3 | 0.299 | 96 |
+| joint second | analytical | 3 | 0.079 | 46 |
+| joint second | matrix exponential | 4 | 0.552 | 136 |
+| joint second | analytical | 4 | 0.148 | 60 |
+| joint second | matrix exponential | 5 | 1.001 | 185 |
+| joint second | matrix exponential | 8 | 3.489 | 383 |
+| joint second | matrix exponential | 12 | 11.278 | 770 |
+| joint fourth | matrix exponential | 2 | 4.980 | 298 |
+| joint fourth | analytical | 2 | 1.602 | 103 |
+| joint fourth | matrix exponential | 3 | 13.220 | 481 |
+| joint fourth | analytical | 3 | 3.560 | 151 |
+| joint fourth | matrix exponential | 4 | 26.437 | 717 |
+| joint fourth | analytical | 4 | 7.300 | 269 |
+| joint fourth | matrix exponential | 5 | 51.469 | 1004 |
+| joint fourth | matrix exponential | 8 | 204.573 | 2176 |
+| joint fourth | matrix exponential | 12 | 675.634 | 4465 |
+
+| Order | log-log slope, 5 to 12 compartments |
+|---|---:|
+| first | 2.69 |
+| joint fourth | 2.94 |
+| joint second | 2.76 |
+| value | 2.48 |
+
+Computed at `5e677e10b252a179f779662b91f8f41d7b3410a7` (working tree dirty: true).
+<!-- generated:backend_benchmark:end -->
+
+![Reference agreement by dimension and cost by dimension](assets/matrix-exponential-backend.png)
 
 ## Capability boundary (not validated here — explicit gaps)
 
-- **More than 3 peripheral compartments**: mathematically impossible for a closed-form kernel (see
-  above) — not a scope choice. `generic_ode` already covers this numerically. Depot compartments
-  are not subject to this bound (see above) and have no corresponding count restriction.
-- **Near-degenerate or exactly repeated eigenvalues**: the Sylvester projector formula divides by
-  `lambda_i - lambda_j`, and `quartic_roots`'s resolvent-root selection uses `DualNumber::max`
-  (only mildly non-smooth exactly at a crossover) — neither is specially hardened for two
-  peripheral rate constants that are very close to each other. The checked-in fixtures use
-  well-separated rate constants (no two eigenvalues within an order of magnitude) so this is never
-  exercised here; `crates/mantra-engine/src/mammillary.rs`'s module doc names the gap. Extreme
-  overall scale (rate constants spanning >4-5 orders of magnitude combined with very large `dt`) is
-  covered by the wide-parameter-grid unit test above and is not currently known to fail, but was
-  not exhaustively swept beyond that grid. This applies equally to a depot `rate` that happens to
-  equal `-lambda` for a central eigenvalue (handled by `segment_convolution`'s own near-zero
-  branch, same as central's infusion forcing) or another depot's `rate` (harmless — depots never
-  interact with each other).
-- **Sensitivities across multiple dosing segments against an independent oracle**: validated only
-  on the first segment per fixture, for the reason given under "Independent oracle" above.
-  Correctness after the first segment relies on forward-mode AD's compositional exactness rather
-  than a second independent check.
-- **`dose_fraction` sensitivities against an independent oracle**: not validated at all (state
-  only, `mammillary_multi_depot_absorption`) — `dose_fraction` is an individual-parameter-derived
-  value that gives the post-dose *initial condition* nonzero sensitivity, which
-  `mantra_reference::ode::linear_ode_state_and_sensitivity`'s zero-initial-sensitivity assumption
-  cannot represent without extending that shared oracle function. Correctness here relies on
-  forward-mode AD's compositional exactness (the fraction is just a `DualNumber::multiply` against
-  the dose amount, an operation already exhaustively tested elsewhere) rather than an independent
-  check; extending the oracle to a nonzero initial-sensitivity case is a natural follow-up shared
-  with the "sensitivities after the first segment" gap above.
+- **More than 3 peripheral compartments on the analytical kernel**: mathematically impossible for a
+  closed-form kernel (see above) — not a scope choice. Such a component executes on the
+  matrix-exponential backend instead, validated in the next section. Depot compartments are not
+  subject to this bound and never select that backend.
+- **Near-degenerate or exactly repeated eigenvalues of the disposition block**: the Sylvester
+  projector formula divides by `lambda_i - lambda_j`, and `quartic_roots`'s resolvent-root
+  selection uses `DualNumber::max` (only mildly non-smooth exactly at a crossover) — neither is
+  specially hardened for two peripheral rate constants that are very close to each other, and
+  compilation does not switch backends for them (issue #92 leaves that to a separately declared
+  backend policy). The checked-in fixtures use well-separated rate constants. A depot or
+  absorption rate near `-lambda` for a central eigenvalue is a different case — a near-repeated
+  eigenvalue of the system with the input as a state — and is measured below
+  (`backend_near_resonance`): the analytical convolution keeps every order to within `1e-9` of the
+  reference there since its series band was widened (issue #285).
+- **Sensitivities across multiple dosing segments against an independent oracle**: the
+  `mantra_reference::ode` sections above validate only the first segment per fixture, for the
+  reason given under "Independent oracle". The jet reference of the next section
+  (`backend_post_dose`) carries derivatives through the state across whole multi-dose
+  trajectories, through the third order, on both backends at two peripherals and on the
+  matrix-exponential backend at four and seven; the fourth order after the first segment rests on
+  the forced-backend agreement and forward-mode AD's compositional exactness.
+- **`dose_fraction` sensitivities against an independent oracle**: validated through the third
+  order by the jet reference (`backend_post_dose`, two depots splitting each dose by fitted
+  fractions, the fraction a reference coordinate), on the matrix-exponential backend; on the
+  analytical backend by the forced-backend agreement through the fourth order.
 - **Depot-to-depot chaining (transit absorption, Savic-style continuous-shape or fixed-N Erlang),
   Michaelis-Menten/zero-order elimination as closed-form kernels**: deliberately out of scope —
   transit absorption is not a compartment-graph extension at all (it needs the regularized

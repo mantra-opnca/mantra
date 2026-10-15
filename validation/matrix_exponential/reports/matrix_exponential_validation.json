@@ -17,21 +17,21 @@
     },
     {
       "time": 2.0,
-      "production_prediction": 36.70919178551719,
+      "production_prediction": 36.70919178551712,
       "analytical_prediction": 36.709191785517135,
-      "absolute_error": 5.684341886080802e-14,
-      "relative_error": 1.5484791709098436e-15
+      "absolute_error": 1.4210854715202004e-14,
+      "relative_error": 3.871197927274609e-16
     },
     {
       "time": 4.0,
-      "production_prediction": 21.038521170681747,
+      "production_prediction": 21.038521170681697,
       "analytical_prediction": 21.038521170681708,
-      "absolute_error": 3.907985046680551e-14,
-      "relative_error": 1.857537901535843e-15
+      "absolute_error": 1.0658141036401503e-14,
+      "relative_error": 5.066012458734118e-16
     },
     {
       "time": 8.0,
-      "production_prediction": 13.965688462563119,
+      "production_prediction": 13.965688462563108,
       "analytical_prediction": 13.965688462563113,
       "absolute_error": 5.329070518200751e-15,
       "relative_error": 3.815830871844259e-16
@@ -61,81 +61,81 @@
     },
     {
       "time": 2.0,
-      "production_state": 36.70919178551719,
+      "production_state": 36.70919178551712,
       "reference_state": 36.709191785517135,
-      "state_abs_err": 5.684341886080802e-14,
-      "sens_max_abs_err": 6.394884621840902e-13
+      "state_abs_err": 1.4210854715202004e-14,
+      "sens_max_abs_err": 8.881784197001252e-15
     },
     {
       "time": 4.0,
-      "production_state": 21.038521170681747,
+      "production_state": 21.038521170681697,
       "reference_state": 21.038521170681722,
       "state_abs_err": 2.4868995751603507e-14,
-      "sens_max_abs_err": 3.765876499528531e-13
+      "sens_max_abs_err": 1.687538997430238e-14
     },
     {
       "time": 8.0,
-      "production_state": 13.965688462563119,
+      "production_state": 13.965688462563108,
       "reference_state": 13.965688462563147,
-      "state_abs_err": 2.842170943040401e-14,
-      "sens_max_abs_err": 4.263256414560601e-14
+      "state_abs_err": 3.907985046680551e-14,
+      "sens_max_abs_err": 2.6645352591003757e-14
     },
     {
       "time": 16.0,
       "production_state": 8.965925447403077,
       "reference_state": 8.965925447403128,
       "state_abs_err": 5.1514348342607263e-14,
-      "sens_max_abs_err": 5.1514348342607263e-14
+      "sens_max_abs_err": 5.3290705182007514e-14
     }
   ],
   "augmented_infusion_oracle": [
     {
       "time": 0.25,
-      "augmented_state_amount": 12.117387437304846,
+      "augmented_state_amount": 12.117387437304878,
       "exact_integral_amount": 12.117387437304838,
-      "absolute_error": 7.105427357601002e-15
+      "absolute_error": 3.907985046680551e-14
     },
     {
       "time": 0.5,
-      "augmented_state_amount": 23.500619483080925,
+      "augmented_state_amount": 23.500619483081053,
       "exact_integral_amount": 23.50061948308091,
-      "absolute_error": 1.4210854715202004e-14
-    },
-    {
-      "time": 1.0,
-      "augmented_state_amount": 44.23984338571904,
-      "exact_integral_amount": 44.23984338571903,
-      "absolute_error": 1.4210854715202004e-14
-    },
-    {
-      "time": 2.0,
-      "augmented_state_amount": 78.69386805747337,
-      "exact_integral_amount": 78.69386805747331,
-      "absolute_error": 5.684341886080802e-14
-    },
-    {
-      "time": 4.0,
-      "augmented_state_amount": 126.42411176571167,
-      "exact_integral_amount": 126.42411176571153,
       "absolute_error": 1.4210854715202004e-13
     },
     {
+      "time": 1.0,
+      "augmented_state_amount": 44.23984338571951,
+      "exact_integral_amount": 44.23984338571903,
+      "absolute_error": 4.831690603168681e-13
+    },
+    {
+      "time": 2.0,
+      "augmented_state_amount": 78.69386805747494,
+      "exact_integral_amount": 78.69386805747331,
+      "absolute_error": 1.6342482922482304e-12
+    },
+    {
+      "time": 4.0,
+      "augmented_state_amount": 126.42411176571628,
+      "exact_integral_amount": 126.42411176571153,
+      "absolute_error": 4.746425474877469e-12
+    },
+    {
       "time": 8.0,
-      "augmented_state_amount": 172.93294335267774,
+      "augmented_state_amount": 172.93294335268808,
       "exact_integral_amount": 172.93294335267746,
-      "absolute_error": 2.8421709430404007e-13
+      "absolute_error": 1.0629719326971099e-11
     },
     {
       "time": 12.0,
-      "augmented_state_amount": 190.04258632642643,
+      "augmented_state_amount": 190.04258632643248,
       "exact_integral_amount": 190.0425863264272,
-      "absolute_error": 7.673861546209082e-13
+      "absolute_error": 5.286437954055145e-12
     },
     {
       "time": 24.0,
-      "augmented_state_amount": 199.50424956466577,
+      "augmented_state_amount": 199.5042495646732,
       "exact_integral_amount": 199.50424956466674,
-      "absolute_error": 9.663381206337363e-13
+      "absolute_error": 6.45172804070171e-12
     }
   ],
   "complex_enterohepatic_recirculation": {
@@ -143,76 +143,76 @@
     "has_directed_cycle": true,
     "sub_stochastic_verified": true,
     "mass_conservation_max_err": 5.684341886080802e-14,
-    "reference_expm_max_abs_err": 9.592326932761353e-14,
-    "secondary_rebound_prominence_mg": 3.134445964796668,
+    "reference_expm_max_abs_err": 1.305622276959184e-13,
+    "secondary_rebound_prominence_mg": 3.134445964796713,
     "timepoints": [
       {
         "time": 0.5,
-        "central_parent": 44.760227463679406,
+        "central_parent": 44.760227463679584,
         "reference_central": 44.760227463679485,
-        "abs_err": 7.815970093361102e-14
+        "abs_err": 9.947598300641403e-14
       },
       {
         "time": 1.0,
-        "central_parent": 32.62059364654219,
+        "central_parent": 32.620593646542375,
         "reference_central": 32.620593646542254,
-        "abs_err": 6.394884621840902e-14
+        "abs_err": 1.2079226507921703e-13
       },
       {
         "time": 2.0,
-        "central_parent": 9.83073793633023,
+        "central_parent": 9.830737936330314,
         "reference_central": 9.830737936330253,
-        "abs_err": 2.3092638912203256e-14
+        "abs_err": 6.039613253960852e-14
       },
       {
         "time": 3.0,
-        "central_parent": 4.627302963833819,
+        "central_parent": 4.627302963833863,
         "reference_central": 4.627302963833819,
-        "abs_err": 0.0
+        "abs_err": 4.3520742565306136e-14
       },
       {
         "time": 4.0,
-        "central_parent": 5.201277166392801,
+        "central_parent": 5.201277166392852,
         "reference_central": 5.201277166392818,
-        "abs_err": 1.687538997430238e-14
+        "abs_err": 3.375077994860476e-14
       },
       {
         "time": 5.5,
-        "central_parent": 7.034104280807662,
+        "central_parent": 7.034104280807703,
         "reference_central": 7.034104280807692,
-        "abs_err": 3.019806626980426e-14
+        "abs_err": 1.0658141036401503e-14
       },
       {
         "time": 7.5,
-        "central_parent": 7.761748928630487,
+        "central_parent": 7.761748928630576,
         "reference_central": 7.76174892863055,
-        "abs_err": 6.306066779870889e-14
+        "abs_err": 2.5757174171303632e-14
       },
       {
         "time": 10.0,
-        "central_parent": 7.503818314310659,
+        "central_parent": 7.503818314310719,
         "reference_central": 7.503818314310588,
-        "abs_err": 7.105427357601002e-14
+        "abs_err": 1.305622276959184e-13
       },
       {
         "time": 14.0,
-        "central_parent": 7.099960807892209,
+        "central_parent": 7.099960807892309,
         "reference_central": 7.099960807892305,
-        "abs_err": 9.592326932761353e-14
+        "abs_err": 3.552713678800501e-15
       },
       {
         "time": 24.0,
-        "central_parent": 6.390907428005319,
+        "central_parent": 6.390907428005357,
         "reference_central": 6.390907428005413,
-        "abs_err": 9.414691248821327e-14
+        "abs_err": 5.595524044110789e-14
       }
     ]
   },
   "summary": {
-    "two_comp_analytical_max_abs_err": 5.684341886080802e-14,
-    "two_comp_reference_max_abs_err": 5.684341886080802e-14,
-    "infusion_max_abs_err": 9.663381206337363e-13,
-    "enterohepatic_reference_max_abs_err": 9.592326932761353e-14,
+    "two_comp_analytical_max_abs_err": 2.842170943040401e-14,
+    "two_comp_reference_max_abs_err": 5.1514348342607263e-14,
+    "infusion_max_abs_err": 1.0629719326971099e-11,
+    "enterohepatic_reference_max_abs_err": 1.305622276959184e-13,
     "all_tolerances_satisfied": true
   }
 }

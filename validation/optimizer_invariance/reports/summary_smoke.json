@@ -34,7 +34,7 @@
   {
    "gate": "default RTR endpoints agree on the natural scale",
    "passed": true,
-   "detail": "units 7.7e-13; log_authored 5.5e-13; raw_vs_log 9.8e-07; logit_bounded 4.5e-13; omega_swap_q2 2.4e-07"
+   "detail": "units 5.4e-13; log_authored 3.7e-13; raw_vs_log 9.8e-07; logit_bounded 1.9e-13; omega_swap_q2 2.4e-07"
   },
   {
    "gate": "unit-paired RTR objective agrees after the density constant",

@@ -132,8 +132,8 @@
       "subject": "subject-3",
       "time": 2.0,
       "source_row": 12,
-      "prediction": 2.079212056309991,
-      "simulated_observation": 2.3890073106567233,
+      "prediction": 2.0792120563099914,
+      "simulated_observation": 2.389007310656724,
       "record_state": "observed",
       "eta": [
         -0.2834453655198857,
@@ -146,8 +146,8 @@
       "subject": "subject-3",
       "time": 4.0,
       "source_row": 13,
-      "prediction": 2.5258608304284933,
-      "simulated_observation": 2.2572176308538165,
+      "prediction": 2.5258608304284937,
+      "simulated_observation": 2.257217630853817,
       "record_state": "observed",
       "eta": [
         -0.2834453655198857,
@@ -160,8 +160,8 @@
       "subject": "subject-3",
       "time": 8.0,
       "source_row": 14,
-      "prediction": 1.9983533747895716,
-      "simulated_observation": 2.201602731254609,
+      "prediction": 1.998353374789572,
+      "simulated_observation": 2.2016027312546096,
       "record_state": "observed",
       "eta": [
         -0.2834453655198857,
@@ -174,8 +174,8 @@
       "subject": "subject-3",
       "time": 24.0,
       "source_row": 15,
-      "prediction": 0.27897402804422,
-      "simulated_observation": 0.2866624754705985,
+      "prediction": 0.27897402804422006,
+      "simulated_observation": 0.28666247547059853,
       "record_state": "observed",
       "eta": [
         -0.2834453655198857,

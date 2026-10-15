@@ -288,6 +288,101 @@
         "buckets": 1,
         "coverage": {
           "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          }
+        },
+        "largest_bucket": 12,
+        "singleton_buckets": 0
+      },
+      "fixture": "fixtures/mammillary_five_compartment.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 336,
+          "subjects": 12
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 336
+      },
+      "kind_counts": {
+        "bolus_dose": 12,
+        "infusion_start": 12,
+        "infusion_stop": 12,
+        "observation": 312
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          }
+        },
+        "largest_bucket": 12,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 348,
+      "records_per_subject": {
+        "max": 29,
+        "mean": 29.0,
+        "min": 29
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 12,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          }
+        },
+        "largest_bucket": 12,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
             "record_share": 0.0,
             "subject_share": 0.0
           },
@@ -14950,7 +15045,7 @@
       }
     }
   ],
-  "fixtures_found": 160,
+  "fixtures_found": 161,
   "fixtures_unreadable": 0,
   "issue": 17,
   "lane_widths": [

@@ -123,7 +123,7 @@
           "certificate": {
             "evaluations": 117,
             "refinements": 4,
-            "estimated_error": 2.806475692567386e-6,
+            "estimated_error": 2.8064756924785678e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -167,7 +167,7 @@
           "certificate": {
             "evaluations": 117,
             "refinements": 4,
-            "estimated_error": 1.1693648719030775e-7,
+            "estimated_error": 1.1693648718660699e-7,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -192,7 +192,7 @@
         {
           "id": "rise_through_2",
           "status": "ok",
-          "time": 0.45417684546233245,
+          "time": 0.45417684546233233,
           "certificate": {
             "evaluations": 76,
             "refinements": 0,
@@ -270,7 +270,7 @@
           "certificate": {
             "evaluations": 117,
             "refinements": 4,
-            "estimated_error": 2.806475692567386e-6,
+            "estimated_error": 2.8064756924785678e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -314,7 +314,7 @@
           "certificate": {
             "evaluations": 117,
             "refinements": 4,
-            "estimated_error": 1.1693648719030775e-7,
+            "estimated_error": 1.1693648718660699e-7,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -339,7 +339,7 @@
         {
           "id": "rise_through_2",
           "status": "ok",
-          "time": 0.45417684546233245,
+          "time": 0.45417684546233233,
           "certificate": {
             "evaluations": 76,
             "refinements": 0,

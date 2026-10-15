@@ -1,0 +1,17 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "case": "route set",
+      "disagreement": {
+        "first": 4.1224949721119424e-14,
+        "fourth": 2.1211747066512727e-13,
+        "second": 6.424946410775407e-14,
+        "third": 1.2159319524628233e-13,
+        "value": 2.6637276851670618e-14
+      },
+      "tolerance": 1e-9
+    }
+  ],
+  "table": "route_set"
+}

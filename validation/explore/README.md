@@ -31,14 +31,14 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 
 * **Chart equality** (reparameterization ablation, objective arm): four held-slice points computed in the
   log chart are re-evaluated with CL written natural-scale into the model and no chart
-  (`mantra evaluate-population`). Max |difference| = 2.49e-14.
+  (`mantra evaluate-population`). Max |difference| = 1.07e-14.
 
 | grid k | CL | explore NLL (log chart) | natural-scale NLL | difference |
 |---|---|---|---|---|
-| 0 | 3.11144 | -22.086695782 | -22.086695782 | +1.42e-14 |
-| 4 | 3.80032 | -26.642564552 | -26.642564552 | +1.42e-14 |
-| 8 | 4.64172 | -25.450967694 | -25.450967694 | +2.49e-14 |
-| 12 | 5.66941 | -18.511650120 | -18.511650120 | +1.07e-14 |
+| 0 | 3.11144 | -22.086695782 | -22.086695782 | -1.07e-14 |
+| 4 | 3.80032 | -26.642564552 | -26.642564552 | -7.11e-15 |
+| 8 | 4.64172 | -25.450967694 | -25.450967694 | -1.07e-14 |
+| 12 | 5.66941 | -18.511650120 | -18.511650120 | -7.11e-15 |
 
 * **Materialized point**: nuisance coordinates held at the stated optimum of profile point 3
   (`nuisance_treatment.kind = materialized_point`, all 10 non-scanned chart coordinates named). The slice value at

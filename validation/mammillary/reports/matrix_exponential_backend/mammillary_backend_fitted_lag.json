@@ -1,0 +1,17 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "case": "fitted lag",
+      "disagreement": {
+        "first": 2.9073707774788984e-15,
+        "fourth": 1.7415066909789857e-14,
+        "second": 5.859929587811171e-15,
+        "third": 1.3072088013870665e-14,
+        "value": 2.452962947151198e-15
+      },
+      "tolerance": 1e-9
+    }
+  ],
+  "table": "fitted_lag"
+}

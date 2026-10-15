@@ -1,0 +1,102 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 2.566990606464351e-14,
+        "fourth": 2.2785791237673842e-14,
+        "second": 2.3313309452857787e-14,
+        "third": 2.151930405678866e-14,
+        "value": 2.770316595095185e-14
+      },
+      "peripherals": 1,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 2.0586756348872518e-14,
+        "fourth": 5.428858416615625e-14,
+        "second": 1.8028959310210023e-14,
+        "third": 2.3730182131069892e-14,
+        "value": 2.2724255941333775e-14
+      },
+      "peripherals": 1,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 1.6143816174490165e-14,
+        "fourth": 1.393024916207167e-14,
+        "second": 1.147993092489675e-14,
+        "third": 2.9825379986873294e-14,
+        "value": 1.9300012447487045e-14
+      },
+      "peripherals": 2,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 1.530517637321795e-14,
+        "fourth": 4.184999386148315e-13,
+        "second": 2.985659488238006e-14,
+        "third": 7.350293903763343e-14,
+        "value": 1.322487246959419e-14
+      },
+      "peripherals": 2,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 1.9217934201339062e-14,
+        "fourth": 2.0761425803587418e-14,
+        "second": 2.197458746454555e-14,
+        "third": 2.063496480202547e-13,
+        "value": 1.65018788020399e-14
+      },
+      "peripherals": 3,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 6.947064845754582e-14,
+        "fourth": 3.2901011577499955e-12,
+        "second": 2.620868158781115e-13,
+        "third": 2.3084073660021397e-12,
+        "value": 2.041469542520392e-14
+      },
+      "peripherals": 3,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 9.95654287350673e-15,
+        "fourth": 2.185820912838993e-14,
+        "second": 1.399711710466862e-14,
+        "third": 8.129091456528192e-14,
+        "value": 1.679351186822097e-14
+      },
+      "peripherals": 4,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 5.750912973247539e-14,
+        "fourth": 2.776511396867913e-13,
+        "second": 1.9112006309041736e-13,
+        "third": 8.126754189598548e-14,
+        "value": 9.362957170801379e-14
+      },
+      "peripherals": 7,
+      "tolerance": 1e-11
+    }
+  ],
+  "table": "reference"
+}

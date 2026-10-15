@@ -5,8 +5,8 @@
   "compared_values": 2,
   "max_relative_difference": 2.3499083400488722e-08,
   "tolerance": 1e-05,
-  "probe_seconds": 0.005297916999999999,
-  "output_seconds": 0.00499150000000001,
+  "probe_seconds": 0.0057942919999999926,
+  "output_seconds": 0.005086750000000001,
   "passed": true
  },
  {
@@ -15,8 +15,8 @@
   "compared_values": 2,
   "max_relative_difference": 3.092228501506538e-08,
   "tolerance": 1e-05,
-  "probe_seconds": 0.005195458,
-  "output_seconds": 0.004644417000000012,
+  "probe_seconds": 0.005701916000000001,
+  "output_seconds": 0.004995875000000011,
   "passed": true
  },
  {
@@ -25,8 +25,8 @@
   "compared_values": 4,
   "max_relative_difference": 2.2757489684987e-08,
   "tolerance": 1e-05,
-  "probe_seconds": 0.05606312500000002,
-  "output_seconds": 0.027255042000000063,
+  "probe_seconds": 0.05672129199999998,
+  "output_seconds": 0.026910833999999995,
   "passed": true
  },
  {
@@ -35,8 +35,8 @@
   "compared_values": 2,
   "max_relative_difference": 5.069899877538147e-08,
   "tolerance": 1e-05,
-  "probe_seconds": 0.04361483399999999,
-  "output_seconds": 0.04179066600000003,
+  "probe_seconds": 0.04456095800000004,
+  "output_seconds": 0.04361887500000006,
   "passed": true
  }
 ]

@@ -218,10 +218,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 1.1139232071766105,
+          "value": 1.1139232071766103,
           "relation": ">=",
           "bound": 8.0,
-          "margin": -6.886076792823389,
+          "margin": -6.88607679282339,
           "satisfied": false,
           "denominators": {
             "requested": 12,
@@ -250,7 +250,7 @@
       ],
       "feasible": false,
       "cost": -0.5733981019542754,
-      "relative_violation": 0.8607595991029237
+      "relative_violation": 0.8607595991029238
     },
     {
       "index": 1,
@@ -311,10 +311,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 2.227846414353221,
+          "value": 2.2278464143532206,
           "relation": ">=",
           "bound": 8.0,
-          "margin": -5.7721535856467785,
+          "margin": -5.772153585646779,
           "satisfied": false,
           "denominators": {
             "requested": 12,
@@ -343,7 +343,7 @@
       ],
       "feasible": false,
       "cost": -1.1467962039085509,
-      "relative_violation": 0.7215191982058473
+      "relative_violation": 0.7215191982058474
     },
     {
       "index": 2,
@@ -404,10 +404,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 4.455692828706442,
+          "value": 4.455692828706441,
           "relation": ">=",
           "bound": 8.0,
-          "margin": -3.544307171293558,
+          "margin": -3.5443071712935588,
           "satisfied": false,
           "denominators": {
             "requested": 12,
@@ -436,7 +436,7 @@
       ],
       "feasible": false,
       "cost": -2.2935924078171017,
-      "relative_violation": 0.44303839641169473
+      "relative_violation": 0.44303839641169485
     },
     {
       "index": 3,
@@ -590,10 +590,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 8.911385657412884,
+          "value": 8.911385657412882,
           "relation": ">=",
           "bound": 8.0,
-          "margin": 0.9113856574128842,
+          "margin": 0.9113856574128825,
           "satisfied": true,
           "denominators": {
             "requested": 12,
@@ -776,10 +776,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 17.82277131482577,
+          "value": 17.822771314825765,
           "relation": ">=",
           "bound": 8.0,
-          "margin": 9.822771314825768,
+          "margin": 9.822771314825765,
           "satisfied": true,
           "denominators": {
             "requested": 12,
@@ -962,10 +962,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 35.64554262965154,
+          "value": 35.64554262965153,
           "relation": ">=",
           "bound": 8.0,
-          "margin": 27.645542629651537,
+          "margin": 27.64554262965153,
           "satisfied": true,
           "denominators": {
             "requested": 12,

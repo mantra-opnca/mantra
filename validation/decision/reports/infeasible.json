@@ -215,7 +215,7 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 1.1139232071766105,
+          "value": 1.1139232071766103,
           "relation": ">=",
           "bound": 20.0,
           "margin": -18.88607679282339,
@@ -308,7 +308,7 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 2.227846414353221,
+          "value": 2.2278464143532206,
           "relation": ">=",
           "bound": 20.0,
           "margin": -17.77215358564678,
@@ -401,10 +401,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 4.455692828706442,
+          "value": 4.455692828706441,
           "relation": ">=",
           "bound": 20.0,
-          "margin": -15.544307171293557,
+          "margin": -15.544307171293559,
           "satisfied": false,
           "denominators": {
             "requested": 12,
@@ -433,7 +433,7 @@
       ],
       "feasible": false,
       "cost": -2.2935924078171017,
-      "relative_violation": 0.7772153585646778
+      "relative_violation": 0.7772153585646779
     },
     {
       "index": 3,
@@ -494,10 +494,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 8.911385657412884,
+          "value": 8.911385657412882,
           "relation": ">=",
           "bound": 20.0,
-          "margin": -11.088614342587116,
+          "margin": -11.088614342587118,
           "satisfied": false,
           "denominators": {
             "requested": 12,
@@ -526,7 +526,7 @@
       ],
       "feasible": false,
       "cost": -4.587184815634203,
-      "relative_violation": 0.5544307171293558
+      "relative_violation": 0.5544307171293559
     },
     {
       "index": 4,
@@ -587,10 +587,10 @@
         {
           "id": "minimum_auc",
           "role": "hard_constraint",
-          "value": 17.82277131482577,
+          "value": 17.822771314825765,
           "relation": ">=",
           "bound": 20.0,
-          "margin": -2.1772286851742315,
+          "margin": -2.177228685174235,
           "satisfied": false,
           "denominators": {
             "requested": 12,
@@ -619,7 +619,7 @@
       ],
       "feasible": false,
       "cost": -9.174369631268407,
-      "relative_violation": 0.7069056113175809
+      "relative_violation": 0.7069056113175811
     },
     {
       "index": 5,

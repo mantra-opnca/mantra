@@ -161,7 +161,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 0.17899709495633181,
+          "value": 0.17899709495633176,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -172,7 +172,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.17899709495633181,
+      "cost": 0.17899709495633176,
       "relative_violation": 0.0
     }
   ],
@@ -201,8 +201,8 @@
       2,
       5
     ],
-    "reduced_loss": 0.17899709495633181,
-    "additive_total": 0.3844795200336728,
+    "reduced_loss": 0.1789970949563318,
+    "additive_total": 0.3844795200336727,
     "assembled_candidate": 0,
     "cutpoint_candidates": 11,
     "note": "Ordered-band cutpoint fitting is an extension beyond the published fixed-band method: the cutpoints are chosen from the data. Selected bands are conditional on this virtual population."

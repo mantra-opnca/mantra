@@ -9,7 +9,7 @@ Timings are the mean of 2 release-mode population evaluations (`smoke` tier).
 
 | Quantity | Full IFT gradient + Hessian | Implicit-adjoint gradient | Comparison |
 |---|---:|---:|---:|
-| Mean population evaluation | 1.42 ms | 0.32 ms | 4.4x faster |
+| Mean population evaluation | 2.16 ms | 0.495 ms | 4.4x faster |
 | Highest required order | 4 | 3 | fourth-order tensor avoided |
 | Canonical highest-order scalars at joint dimension 8 | 120 third + 330 fourth | 120 third | 3.75x ratio |
 | Maximum absolute gradient difference | — | — | `2.44e-15` |

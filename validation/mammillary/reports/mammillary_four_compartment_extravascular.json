@@ -15,22 +15,22 @@
   "rows": [
     {
       "oracle_state": 3.5377953775767614,
-      "production_state": 3.5377953775767446,
-      "sensitivity_max_abs_error": 2.5326962749261384e-14,
-      "state_abs_error": 1.687538997430238e-14,
+      "production_state": 3.537795377576744,
+      "sensitivity_max_abs_error": 2.606248550307555e-14,
+      "state_abs_error": 1.7319479184152442e-14,
       "time": 1.0
     },
     {
       "oracle_state": 3.6737975830382106,
       "production_state": 3.67379758303819,
-      "sensitivity_max_abs_error": 4.3520742565306136e-14,
+      "sensitivity_max_abs_error": 4.413136522884997e-14,
       "state_abs_error": 2.042810365310288e-14,
       "time": 2.0
     },
     {
       "oracle_state": 2.6375723897143897,
       "production_state": 2.6375723897143803,
-      "sensitivity_max_abs_error": 3.7636560534792807e-14,
+      "sensitivity_max_abs_error": 3.774758283725532e-14,
       "state_abs_error": 9.325873406851315e-15,
       "time": 4.0
     },
@@ -56,6 +56,6 @@
       "time": 36.0
     }
   ],
-  "sensitivity_max_abs_error": 4.3520742565306136e-14,
+  "sensitivity_max_abs_error": 4.413136522884997e-14,
   "state_max_abs_error": 2.708944180085382e-14
 }

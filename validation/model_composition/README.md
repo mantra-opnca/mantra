@@ -148,17 +148,17 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-170 analytical fixtures: 115 lowered and compared against their closed forms (103 of them through the joint Hessian), 35 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 7.18e-09 and the largest conditional NLL, gradient or Hessian gap 4.27e-09, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+171 analytical fixtures: 116 lowered and compared against their closed forms (104 of them through the joint Hessian), 35 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 7.19e-09 and the largest conditional NLL, gradient or Hessian gap 4.28e-09, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `one_compartment_linear` | 136 | 93 | 30 | 13 | 6.33e-09 | 3.23e-11 | 4.62e-10 | 3.05e-10 | 0.00127 |
-| `mammillary_linear` | 17 | 10 | 2 | 5 | 2.02e-09 | 7.87e-11 | 2.72e-10 | 1.10e-09 | 1.81e-10 |
+| `mammillary_linear` | 18 | 11 | 2 | 5 | 2.02e-09 | 7.87e-11 | 2.72e-10 | 1.10e-09 | 1.81e-10 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.16e-12 | 4.52e-12 | 5.81e-12 | 1.07e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
-| `matrix_exponential` | 8 | 7 | 1 | 0 | 7.18e-09 | 1.18e-10 | 4.27e-09 | 1.82e-09 | 1.04e-10 |
+| `matrix_exponential` | 8 | 7 | 1 | 0 | 7.19e-09 | 1.18e-10 | 4.28e-09 | 1.82e-09 | 1.04e-10 |
 | `one_compartment_zero_order_elimination` | 2 | 0 | 0 | 2 | n/a | n/a | n/a | n/a | n/a |
 <!-- generated:lowering-summary:end -->
 

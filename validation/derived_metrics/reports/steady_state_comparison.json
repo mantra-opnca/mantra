@@ -28,7 +28,7 @@
   "oracle_converged": true,
   "mantra_analysed_cycle": 48,
   "oracle_analysed_cycle": 48,
-  "max_relative_residual_difference": 2.844681405406415e-10,
+  "max_relative_residual_difference": 2.84468635301687e-10,
   "residuals_compared": 30,
   "passed": true
  },

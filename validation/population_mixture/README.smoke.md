@@ -16,10 +16,10 @@
 
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
-| Rtr, two-class | yes | gradient tolerance | 17 of 60 | 3 | -60.888 | 1.4e-07 | 4.0e-14 |
+| Rtr, two-class | yes | gradient tolerance | 20 of 60 | 4 | -60.888 | 8.1e-06 | 5.3e-12 |
 | Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.659 | 6.9e+00 | 2.0e-04 |
 | Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
-| Rtr, naive single-class control | yes | gradient tolerance | 27 of 60 | 3 | -44.538 | 1.6e-06 | 2.6e-09 |
+| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 1.3e-06 | 7.8e-11 |
 
 Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is within `0.1` of the classes' geometric mean `4.00` (its start, `5.0`, is not); its `ETA_CL` variance is within `10%` of `(ln 2)^2 = 0.480`; the two-class `Rtr` fit's objective is more than `1` below the control's; and the control's result reports its nearly singular Omega.
 
@@ -39,7 +39,7 @@ Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `
 | `8efc5e5f` | 2026-10-09 | 331 | 4.8726 | no | 60 | -44.1581 |
 | `3ac4ed67` | 2026-10-10 | 332 | 4.4660 | no | 60 | -44.4210 |
 | `a6e91b6c` | 2026-10-10 | 337 | 4.4660 | no | 60 | -44.4210 |
-| working tree | | | 4.0149 | yes | 27 | -44.5380 |
+| working tree | | | 4.0149 | yes | 23 | -44.5380 |
 <!-- evidence:end -->
 
 <!-- study1-evidence:start -->

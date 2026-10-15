@@ -1,5 +1,15 @@
 {
   "capability_requirements": [],
+  "execution": {
+    "components": [
+      {
+        "authored_kind": "one_compartment_linear",
+        "id": "PK",
+        "resolved_backend": null
+      }
+    ],
+    "notices": []
+  },
   "migration": null,
   "random_effect_transforms": [],
   "schema_version": "mantra.model-package/v1alpha5",

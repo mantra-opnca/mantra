@@ -56,7 +56,7 @@ Model `fixtures/one_compartment_oral.model.json`, events `fixtures/one_compartme
 | `tmax` | time_of_maximum | ok | 3.494135594 | 3.494135594 | 1.4e-07 | 63 |
 | `twa_0_24` | time_weighted_average | ok | 1.03137948 | 1.031379483 | 3.0e-09 | 117 |
 | `c_at_6` | value_at_time | ok | 1.802685757 | 1.802685757 | 1.2e-16 | 1 |
-| `rise_through_2` | first_crossing | ok | 0.4541768455 | 0.4541768455 | 2.2e-16 | 76 |
+| `rise_through_2` | first_crossing | ok | 0.4541768455 | 0.4541768455 | 3.3e-16 | 76 |
 | `fall_through_2` | first_crossing | ok | 5.472003136 | 5.472003136 | 9.7e-15 | 76 |
 | `time_above_2` | duration_above | ok | 5.01782629 | 5.01782629 | 1.1e-14 | 76 |
 | `time_below_2` | duration_below | ok | 18.98217371 | 18.98217371 | 2.8e-15 | 76 |
@@ -489,10 +489,10 @@ The common path integrates by adaptive Simpson refinement over batched trajector
 
 | pair | values compared | max relative difference | `adaptive_probe` | `ode_output_integral` |
 |---|---:|---:|---:|---:|
-| `pd_response_auc` | 2 | 2.35e-08 | 0.005 s | 0.005 s |
-| `pd_concentration_auc` | 2 | 3.09e-08 | 0.005 s | 0.005 s |
-| `pd_population` | 4 | 2.28e-08 | 0.056 s | 0.027 s |
-| `steady_state_pd_auc` | 2 | 5.07e-08 | 0.044 s | 0.042 s |
+| `pd_response_auc` | 2 | 2.35e-08 | 0.006 s | 0.005 s |
+| `pd_concentration_auc` | 2 | 3.09e-08 | 0.006 s | 0.005 s |
+| `pd_population` | 4 | 2.28e-08 | 0.057 s | 0.027 s |
+| `steady_state_pd_auc` | 2 | 5.07e-08 | 0.045 s | 0.044 s |
 
 **What the measurement says.** Single-subject requests are dominated by process start-up, so the output integral is not measurably faster there; the `pd_population_auc` pair (500 keyed draws x 2 subjects x 2 metrics) is where the per-read cost shows. Earlier measurement (single runs) found one structural hot spot instead: every probe read re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401 burn-in cycles on each of a metric's hundreds of reads (5.1 s -> 0.7 s once the metrics scenario was truncated to the analysed cycle, results unchanged). The dense-trace cache is still **not built**: nothing measured needs it, and a cache would be a second, unchecked route to the same trajectory.
 

@@ -165,119 +165,119 @@
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 8,
-        "objective": -27.26772971314722
+        "objective": -27.26772971314719
       },
       {
         "exponent_of_two": -28,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 8,
-        "objective": -27.267729713147205
+        "objective": -27.26772971314719
       },
       {
         "exponent_of_two": -26,
         "failure": null,
         "modes_not_converged": 0,
-        "modes_stopped_at_the_objective_s_resolution": 7,
-        "objective": -27.267729713147233
+        "modes_stopped_at_the_objective_s_resolution": 5,
+        "objective": -27.267729713147183
       },
       {
         "exponent_of_two": -24,
         "failure": null,
         "modes_not_converged": 0,
-        "modes_stopped_at_the_objective_s_resolution": 2,
-        "objective": -27.267729713147205
+        "modes_stopped_at_the_objective_s_resolution": 0,
+        "objective": -27.267729713147197
       },
       {
         "exponent_of_two": -22,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729713147155
+        "objective": -27.267729713147205
       },
       {
         "exponent_of_two": -20,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26772971314719
+        "objective": -27.26772971314721
       },
       {
         "exponent_of_two": -18,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26772971314719
+        "objective": -27.26772971314721
       },
       {
         "exponent_of_two": -16,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26772971314719
+        "objective": -27.26772971314721
       },
       {
         "exponent_of_two": -14,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26772971314699
+        "objective": -27.267729713146984
       },
       {
         "exponent_of_two": -12,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729713146984
+        "objective": -27.26772971314695
       },
       {
         "exponent_of_two": -10,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26772971314697
+        "objective": -27.267729713146988
       },
       {
         "exponent_of_two": -8,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729713146988
+        "objective": -27.267729713146974
       },
       {
         "exponent_of_two": -6,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26772971349339
+        "objective": -27.267729713493406
       },
       {
         "exponent_of_two": -4,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729713493395
+        "objective": -27.26772971349339
       },
       {
         "exponent_of_two": -2,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729711166243
+        "objective": -27.26772971116625
       },
       {
         "exponent_of_two": 0,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729711166247
+        "objective": -27.267729711166254
       },
       {
         "exponent_of_two": 2,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267729698727685
+        "objective": -27.267729698727702
       },
       {
         "exponent_of_two": 4,
@@ -291,42 +291,42 @@
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267727213385292
+        "objective": -27.26772721338529
       },
       {
         "exponent_of_two": 8,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267728567306474
+        "objective": -27.267728567306467
       },
       {
         "exponent_of_two": 10,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267715560999278
+        "objective": -27.267715560999246
       },
       {
         "exponent_of_two": 12,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.267706559679013
+        "objective": -27.26770655967903
       },
       {
         "exponent_of_two": 14,
         "failure": null,
         "modes_not_converged": 0,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": -27.26766781361127
+        "objective": -27.267667813611276
       },
       {
         "exponent_of_two": 16,
         "failure": null,
         "modes_not_converged": 3,
         "modes_stopped_at_the_objective_s_resolution": 0,
-        "objective": 54.105518773692964
+        "objective": 54.105518773693
       },
       {
         "exponent_of_two": 18,
@@ -354,40 +354,40 @@
         "converged": true,
         "exponent_of_two": -30,
         "failure": null,
-        "final_gradient_norm": 3.3128406266670944e-6,
+        "final_gradient_norm": 3.312840598991186e-6,
         "iterations": 6,
         "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-        "objective": -32.9843245201465,
+        "objective": -32.984324520146515,
         "omega": [
           [
-            0.013255833299295769,
-            0.007737837676454869,
-            0.0022342080148481645
+            0.013255833299296053,
+            0.007737837676454407,
+            0.002234208014849774
           ],
           [
-            0.007737837676454869,
-            0.020533034341361722,
-            -0.010378233240678455
+            0.007737837676454407,
+            0.020533034341361424,
+            -0.010378233240678507
           ],
           [
-            0.0022342080148481645,
-            -0.010378233240678455,
-            0.07751539762474655
+            0.002234208014849774,
+            -0.010378233240678507,
+            0.0775153976247482
           ]
         ],
         "optimizer": "rtr",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.0267068333191505
+            "value": 4.026706833319153
           },
           {
             "id": "V",
-            "value": 17.93095573567667
+            "value": 17.930955735676555
           },
           {
             "id": "Ka",
-            "value": 1.0511880846735635
+            "value": 1.0511880846735826
           },
           {
             "id": "SIGMA_ADD",
@@ -395,7 +395,7 @@
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158007927936432
+            "value": 0.051580079279364296
           }
         ],
         "rejected_trials": 0
@@ -405,44 +405,44 @@
         "converged": true,
         "exponent_of_two": -20,
         "failure": null,
-        "final_gradient_norm": 3.312841191082084e-6,
+        "final_gradient_norm": 3.3128410885765265e-6,
         "iterations": 6,
         "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
         "objective": -32.984324520146494,
         "omega": [
           [
-            0.013255833299295978,
-            0.007737837676454494,
-            0.0022342080148499512
+            0.013255833299296076,
+            0.007737837676454388,
+            0.002234208014850191
           ],
           [
-            0.007737837676454494,
-            0.020533034341358274,
-            -0.010378233240666149
+            0.007737837676454388,
+            0.020533034341358117,
+            -0.010378233240666517
           ],
           [
-            0.0022342080148499512,
-            -0.010378233240666149,
-            0.07751539762473299
+            0.002234208014850191,
+            -0.010378233240666517,
+            0.07751539762473472
           ]
         ],
         "optimizer": "rtr",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026706833319126
+            "value": 4.026706833319129
           },
           {
             "id": "V",
-            "value": 17.93095573567619
+            "value": 17.93095573567623
           },
           {
             "id": "Ka",
-            "value": 1.0511880846736306
+            "value": 1.0511880846736275
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758715469779484
+            "value": 0.025758715469779474
           },
           {
             "id": "SIGMA_PROP",
@@ -456,48 +456,48 @@
         "converged": true,
         "exponent_of_two": -10,
         "failure": null,
-        "final_gradient_norm": 3.312838553533414e-6,
+        "final_gradient_norm": 3.3128384778862302e-6,
         "iterations": 6,
         "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-        "objective": -32.98432452014647,
+        "objective": -32.98432452014646,
         "omega": [
           [
-            0.01325583329929558,
-            0.007737837676450567,
-            0.002234208014858587
+            0.013255833299295909,
+            0.007737837676451253,
+            0.002234208014857078
           ],
           [
-            0.007737837676450567,
-            0.020533034341370413,
-            -0.010378233240725935
+            0.007737837676451253,
+            0.020533034341371617,
+            -0.0103782332407284
           ],
           [
-            0.002234208014858587,
-            -0.010378233240725935,
-            0.07751539762476017
+            0.002234208014857078,
+            -0.0103782332407284,
+            0.07751539762476621
           ]
         ],
         "optimizer": "rtr",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026706833318918
+            "value": 4.0267068333189275
           },
           {
             "id": "V",
-            "value": 17.930955735671436
+            "value": 17.930955735671642
           },
           {
             "id": "Ka",
-            "value": 1.0511880846744497
+            "value": 1.0511880846744235
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758715469779394
+            "value": 0.02575871546977937
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158007927936528
+            "value": 0.0515800792793653
           }
         ],
         "rejected_trials": 0
@@ -507,48 +507,48 @@
         "converged": true,
         "exponent_of_two": 0,
         "failure": null,
-        "final_gradient_norm": 3.4984521580669837e-6,
+        "final_gradient_norm": 3.4984517557885073e-6,
         "iterations": 6,
         "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-        "objective": -32.98432447082021,
+        "objective": -32.984324470820226,
         "omega": [
           [
-            0.01325583329925124,
-            0.007737837676500883,
-            0.002234208014970959
+            0.013255833299251429,
+            0.007737837676499831,
+            0.0022342080149738487
           ],
           [
-            0.007737837676500883,
-            0.020533034341398474,
-            -0.010378233240833121
+            0.007737837676499831,
+            0.020533034341397326,
+            -0.010378233240832375
           ],
           [
-            0.002234208014970959,
-            -0.010378233240833121,
-            0.07751539762517118
+            0.0022342080149738487,
+            -0.010378233240832375,
+            0.07751539762517204
           ]
         ],
         "optimizer": "rtr",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.0267068333182685
+            "value": 4.02670683331828
           },
           {
             "id": "V",
-            "value": 17.930955735675347
+            "value": 17.930955735675354
           },
           {
             "id": "Ka",
-            "value": 1.051188084674944
+            "value": 1.0511880846749488
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758715469776615
+            "value": 0.025758715469776566
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158007927935902
+            "value": 0.05158007927935905
           }
         ],
         "rejected_trials": 0
@@ -558,48 +558,48 @@
         "converged": true,
         "exponent_of_two": 10,
         "failure": null,
-        "final_gradient_norm": 1.518748265681452e-6,
+        "final_gradient_norm": 1.518748028222867e-6,
         "iterations": 7,
         "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-        "objective": -32.984324419058886,
+        "objective": -32.98432441905887,
         "omega": [
           [
-            0.01325584237286708,
-            0.007737825200457685,
-            0.0022342280139232675
+            0.013255842372866986,
+            0.007737825200457809,
+            0.002234228013922756
           ],
           [
-            0.007737825200457685,
-            0.02053303080821862,
-            -0.010378250778265537
+            0.007737825200457809,
+            0.020533030808219218,
+            -0.010378250778267352
           ],
           [
-            0.0022342280139232675,
-            -0.010378250778265537,
-            0.07751543755189272
+            0.002234228013922756,
+            -0.010378250778267352,
+            0.07751543755189408
           ]
         ],
         "optimizer": "rtr",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026706551280701
+            "value": 4.026706551280715
           },
           {
             "id": "V",
-            "value": 17.930954969845246
+            "value": 17.9309549698454
           },
           {
             "id": "Ka",
-            "value": 1.0511880385831252
+            "value": 1.051188038583106
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758716153315788
+            "value": 0.025758716153315812
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158008120386881
+            "value": 0.05158008120386883
           }
         ],
         "rejected_trials": 0
@@ -621,48 +621,48 @@
         "converged": true,
         "exponent_of_two": -30,
         "failure": null,
-        "final_gradient_norm": 0.00011154133092843409,
+        "final_gradient_norm": 0.00011154133093747483,
         "iterations": 21,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        "objective": -32.984324374842686,
+        "objective": -32.98432437484273,
         "omega": [
           [
-            0.01325582713671157,
-            0.007737944182663771,
-            0.002234248607394464
+            0.0132558271367111,
+            0.007737944182662946,
+            0.002234248607396085
           ],
           [
-            0.007737944182663771,
-            0.02053357814504524,
-            -0.010379048883773065
+            0.007737944182662946,
+            0.020533578145044546,
+            -0.010379048883772678
           ],
           [
-            0.002234248607394464,
-            -0.010379048883773065,
-            0.07751859790383141
+            0.002234248607396085,
+            -0.010379048883772678,
+            0.07751859790383259
           ]
         ],
         "optimizer": "rbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026708092497974
+            "value": 4.026708092497958
           },
           {
             "id": "V",
-            "value": 17.930613815048446
+            "value": 17.93061381504835
           },
           {
             "id": "Ka",
-            "value": 1.051233862558064
+            "value": 1.051233862558071
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.02575861888776791
+            "value": 0.025758618887767964
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158016373987829
+            "value": 0.0515801637398782
           }
         ],
         "rejected_trials": 0
@@ -672,48 +672,48 @@
         "converged": true,
         "exponent_of_two": -20,
         "failure": null,
-        "final_gradient_norm": 0.00011154133098433802,
+        "final_gradient_norm": 0.00011154133096459649,
         "iterations": 21,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
         "objective": -32.984324374842714,
         "omega": [
           [
-            0.013255827136709615,
-            0.007737944182661048,
-            0.0022342486073986707
+            0.01325582713671037,
+            0.00773794418266253,
+            0.002234248607396128
           ],
           [
-            0.007737944182661048,
-            0.02053357814504316,
-            -0.01037904888377282
+            0.00773794418266253,
+            0.020533578145044508,
+            -0.010379048883773053
           ],
           [
-            0.0022342486073986707,
-            -0.01037904888377282,
-            0.07751859790383242
+            0.002234248607396128,
+            -0.010379048883773053,
+            0.07751859790383081
           ]
         ],
         "optimizer": "rbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.02670809249794
+            "value": 4.026708092497957
           },
           {
             "id": "V",
-            "value": 17.93061381504823
+            "value": 17.930613815048382
           },
           {
             "id": "Ka",
-            "value": 1.0512338625580786
+            "value": 1.051233862558066
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758618887768023
+            "value": 0.025758618887768033
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158016373987797
+            "value": 0.05158016373987811
           }
         ],
         "rejected_trials": 0
@@ -723,48 +723,48 @@
         "converged": true,
         "exponent_of_two": -10,
         "failure": null,
-        "final_gradient_norm": 0.00011154131659460902,
+        "final_gradient_norm": 0.00011154131657902708,
         "iterations": 21,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        "objective": -32.984324374842366,
+        "objective": -32.984324374842394,
         "omega": [
           [
-            0.013255827136821488,
-            0.007737944182621473,
-            0.002234248607521635
+            0.013255827136821018,
+            0.007737944182621696,
+            0.002234248607520137
           ],
           [
-            0.007737944182621473,
-            0.020533578144897233,
-            -0.010379048883620538
+            0.007737944182621696,
+            0.020533578144897365,
+            -0.010379048883620364
           ],
           [
-            0.002234248607521635,
-            -0.010379048883620538,
-            0.07751859790393296
+            0.002234248607520137,
+            -0.010379048883620364,
+            0.07751859790393026
           ]
         ],
         "optimizer": "rbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026708092488197
+            "value": 4.026708092488174
           },
           {
             "id": "V",
-            "value": 17.930613815077205
+            "value": 17.93061381507707
           },
           {
             "id": "Ka",
-            "value": 1.0512338625529152
+            "value": 1.0512338625529243
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758618887786897
+            "value": 0.025758618887786966
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.051580163739924426
+            "value": 0.05158016373992438
           }
         ],
         "rejected_trials": 0
@@ -774,48 +774,48 @@
         "converged": true,
         "exponent_of_two": 0,
         "failure": null,
-        "final_gradient_norm": 0.00011153264529727144,
+        "final_gradient_norm": 0.00011153264518700364,
         "iterations": 21,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        "objective": -32.98432437489108,
+        "objective": -32.98432437489106,
         "omega": [
           [
-            0.013255827439500286,
-            0.007737944134854369,
-            0.0022342484656106645
+            0.013255827439500156,
+            0.007737944134854254,
+            0.0022342484656105465
           ],
           [
-            0.007737944134854369,
-            0.02053357810172983,
-            -0.01037904891153532
+            0.007737944134854254,
+            0.020533578101728813,
+            -0.010379048911532717
           ],
           [
-            0.0022342484656106645,
-            -0.01037904891153532,
-            0.07751859845182227
+            0.0022342484656105465,
+            -0.010379048911532717,
+            0.07751859845181508
           ]
         ],
         "optimizer": "rbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026708081431137
+            "value": 4.026708081431145
           },
           {
             "id": "V",
-            "value": 17.93061385877865
+            "value": 17.9306138587787
           },
           {
             "id": "Ka",
-            "value": 1.0512338557556817
+            "value": 1.051233855755677
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758619069726246
+            "value": 0.02575861906972614
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158016400370787
+            "value": 0.05158016400370801
           }
         ],
         "rejected_trials": 0
@@ -825,48 +825,48 @@
         "converged": true,
         "exponent_of_two": 10,
         "failure": null,
-        "final_gradient_norm": 0.0005475740337705659,
+        "final_gradient_norm": 0.0005475740340755083,
         "iterations": 21,
         "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        "objective": -32.98432077353183,
+        "objective": -32.984320773531834,
         "omega": [
           [
-            0.013256848170949975,
-            0.007736464399205169,
-            0.0022368917741500505
+            0.013256848170950186,
+            0.007736464399204234,
+            0.0022368917741525433
           ],
           [
-            0.007736464399205169,
-            0.0205310107076451,
-            -0.010376371992527271
+            0.007736464399204234,
+            0.020531010707644334,
+            -0.010376371992526832
           ],
           [
-            0.0022368917741500505,
-            -0.010376371992527271,
-            0.07752593753795725
+            0.0022368917741525433,
+            -0.010376371992526832,
+            0.07752593753796494
           ]
         ],
         "optimizer": "rbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026619327368693
+            "value": 4.026619327368684
           },
           {
             "id": "V",
-            "value": 17.93078370609631
+            "value": 17.930783706096452
           },
           {
             "id": "Ka",
-            "value": 1.0511949847287902
+            "value": 1.0511949847287667
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025759214548246742
+            "value": 0.02575921454824696
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05158132093950467
+            "value": 0.05158132093950474
           }
         ],
         "rejected_trials": 0
@@ -888,76 +888,25 @@
         "converged": false,
         "exponent_of_two": -30,
         "failure": null,
-        "final_gradient_norm": 24071712.77603512,
+        "final_gradient_norm": 24071712.77481529,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93774439627107,
+        "objective": -32.937744396271086,
         "omega": [
           [
-            0.013410760328775962,
-            0.00787955637380751,
-            0.0021115162236103697
+            0.013410760328775676,
+            0.007879556373807503,
+            0.002111516223610202
           ],
           [
-            0.00787955637380751,
-            0.020616041876552832,
-            -0.010479406184674191
+            0.007879556373807503,
+            0.020616041876553713,
+            -0.010479406184676795
           ],
           [
-            0.0021115162236103697,
-            -0.010479406184674191,
-            0.07765365320669329
-          ]
-        ],
-        "optimizer": "natural-gradient",
-        "parameters": [
-          {
-            "id": "CL",
-            "value": 4.0737709446494605
-          },
-          {
-            "id": "V",
-            "value": 18.11102664413623
-          },
-          {
-            "id": "Ka",
-            "value": 1.0407701653847934
-          },
-          {
-            "id": "SIGMA_ADD",
-            "value": 0.02576772998599096
-          },
-          {
-            "id": "SIGMA_PROP",
-            "value": 0.051595706988336154
-          }
-        ],
-        "rejected_trials": 0
-      },
-      {
-        "boundary_diagnostics": [],
-        "converged": false,
-        "exponent_of_two": -20,
-        "failure": null,
-        "final_gradient_norm": 23507.532975840724,
-        "iterations": 30,
-        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93774439627105,
-        "omega": [
-          [
-            0.013410760328775794,
-            0.007879556373807684,
-            0.0021115162236097296
-          ],
-          [
-            0.007879556373807684,
-            0.020616041876553855,
-            -0.010479406184677076
-          ],
-          [
-            0.0021115162236097296,
-            -0.010479406184677076,
-            0.0776536532066924
+            0.002111516223610202,
+            -0.010479406184676795,
+            0.07765365320669408
           ]
         ],
         "optimizer": "natural-gradient",
@@ -972,11 +921,62 @@
           },
           {
             "id": "Ka",
-            "value": 1.0407701653847932
+            "value": 1.0407701653847938
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767729985990934
+            "value": 0.02576772998599096
+          },
+          {
+            "id": "SIGMA_PROP",
+            "value": 0.0515957069883362
+          }
+        ],
+        "rejected_trials": 0
+      },
+      {
+        "boundary_diagnostics": [],
+        "converged": false,
+        "exponent_of_two": -20,
+        "failure": null,
+        "final_gradient_norm": 23507.53297589744,
+        "iterations": 30,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
+        "objective": -32.93774439627107,
+        "omega": [
+          [
+            0.013410760328775794,
+            0.007879556373807347,
+            0.0021115162236107175
+          ],
+          [
+            0.007879556373807347,
+            0.02061604187655318,
+            -0.010479406184675537
+          ],
+          [
+            0.0021115162236107175,
+            -0.010479406184675537,
+            0.07765365320669357
+          ]
+        ],
+        "optimizer": "natural-gradient",
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 4.073770944649457
+          },
+          {
+            "id": "V",
+            "value": 18.111026644136224
+          },
+          {
+            "id": "Ka",
+            "value": 1.0407701653847943
+          },
+          {
+            "id": "SIGMA_ADD",
+            "value": 0.025767729985990983
           },
           {
             "id": "SIGMA_PROP",
@@ -990,36 +990,36 @@
         "converged": false,
         "exponent_of_two": -10,
         "failure": null,
-        "final_gradient_norm": 23.928473958842467,
+        "final_gradient_norm": 23.9284739589638,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93774439631972,
+        "objective": -32.93774439631973,
         "omega": [
           [
-            0.013410760328687677,
-            0.007879556373597572,
-            0.0021115162239490354
+            0.013410760328687914,
+            0.007879556373598233,
+            0.0021115162239474235
           ],
           [
-            0.007879556373597572,
-            0.0206160418763073,
-            -0.01047940618443767
+            0.007879556373598233,
+            0.02061604187630777,
+            -0.010479406184437197
           ],
           [
-            0.0021115162239490354,
-            -0.01047940618443767,
-            0.07765365320675444
+            0.0021115162239474235,
+            -0.010479406184437197,
+            0.07765365320675086
           ]
         ],
         "optimizer": "natural-gradient",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.073770944620159
+            "value": 4.073770944620161
           },
           {
             "id": "V",
-            "value": 18.111026644063806
+            "value": 18.111026644063823
           },
           {
             "id": "Ka",
@@ -1031,7 +1031,7 @@
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.051595706988335974
+            "value": 0.051595706988335946
           }
         ],
         "rejected_trials": 0
@@ -1041,48 +1041,48 @@
         "converged": false,
         "exponent_of_two": 0,
         "failure": null,
-        "final_gradient_norm": 6.750412406743442,
+        "final_gradient_norm": 6.750412406742607,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93774440180041,
+        "objective": -32.937744401800394,
         "omega": [
           [
-            0.0134107603092872,
-            0.007879556357422482,
-            0.0021115162356873758
+            0.013410760309286774,
+            0.007879556357422221,
+            0.0021115162356884986
           ],
           [
-            0.007879556357422482,
-            0.020616041865957634,
-            -0.010479406175715501
+            0.007879556357422221,
+            0.020616041865957502,
+            -0.010479406175714443
           ],
           [
-            0.0021115162356873758,
-            -0.010479406175715501,
-            0.07765365319667267
+            0.0021115162356884986,
+            -0.010479406175714443,
+            0.07765365319667508
           ]
         ],
         "optimizer": "natural-gradient",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.073770941616853
+            "value": 4.073770941616857
           },
           {
             "id": "V",
-            "value": 18.11102663442511
+            "value": 18.111026634425116
           },
           {
             "id": "Ka",
-            "value": 1.0407701657440123
+            "value": 1.0407701657440112
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767729985284742
+            "value": 0.02576772998528472
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.051595706987529064
+            "value": 0.051595706987529015
           }
         ],
         "rejected_trials": 0
@@ -1092,25 +1092,25 @@
         "converged": false,
         "exponent_of_two": 10,
         "failure": null,
-        "final_gradient_norm": 6.750680684262065,
+        "final_gradient_norm": 6.750680684262823,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93777610589139,
+        "objective": -32.93777610589137,
         "omega": [
           [
-            0.013410805821623422,
-            0.007879470171283827,
-            0.0021117539615737504
+            0.013410805821623328,
+            0.007879470171283934,
+            0.0021117539615734078
           ],
           [
-            0.007879470171283827,
-            0.02061584850206812,
-            -0.010479208914514688
+            0.007879470171283934,
+            0.02061584850206919,
+            -0.010479208914517861
           ],
           [
-            0.0021117539615737504,
-            -0.010479208914514688,
-            0.07765376074097663
+            0.0021117539615734078,
+            -0.010479208914517861,
+            0.07765376074098616
           ]
         ],
         "optimizer": "natural-gradient",
@@ -1125,15 +1125,15 @@
           },
           {
             "id": "Ka",
-            "value": 1.0407706190660118
+            "value": 1.0407706190660113
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767726528111136
+            "value": 0.025767726528111115
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05159571477977071
+            "value": 0.05159571477977073
           }
         ],
         "rejected_trials": 0
@@ -1155,48 +1155,48 @@
         "converged": false,
         "exponent_of_two": -30,
         "failure": null,
-        "final_gradient_norm": 6773151.952029063,
+        "final_gradient_norm": 6773151.951618426,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
         "objective": -32.93830772608197,
         "omega": [
           [
-            0.013405106602674282,
-            0.007869747070719817,
-            0.0021150995812868278
+            0.013405106602674377,
+            0.007869747070720383,
+            0.002115099581285613
           ],
           [
-            0.007869747070719817,
-            0.020605632746660715,
-            -0.010476449771505296
+            0.007869747070720383,
+            0.02060563274666146,
+            -0.010476449771506573
           ],
           [
-            0.0021150995812868278,
-            -0.010476449771505296,
-            0.07765113928966065
+            0.002115099581285613,
+            -0.010476449771506573,
+            0.0776511392896626
           ]
         ],
         "optimizer": "fisher",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.0736506288420005
+            "value": 4.073650628842003
           },
           {
             "id": "V",
-            "value": 18.108710987123427
+            "value": 18.108710987123434
           },
           {
             "id": "Ka",
-            "value": 1.0410337129020564
+            "value": 1.0410337129020555
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767556555174882
+            "value": 0.02576755655517487
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.051595960159194904
+            "value": 0.051595960159194924
           }
         ],
         "rejected_trials": 0
@@ -1206,32 +1206,32 @@
         "converged": false,
         "exponent_of_two": -20,
         "failure": null,
-        "final_gradient_norm": 6614.409645022648,
+        "final_gradient_norm": 6614.40964358158,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93830772608197,
+        "objective": -32.93830772608195,
         "omega": [
           [
-            0.013405106602674592,
-            0.007869747070720703,
-            0.0021150995812848445
+            0.0134051066026744,
+            0.00786974707072035,
+            0.002115099581285599
           ],
           [
-            0.007869747070720703,
-            0.020605632746662647,
-            -0.010476449771509747
+            0.00786974707072035,
+            0.02060563274666133,
+            -0.010476449771506432
           ],
           [
-            0.0021150995812848445,
-            -0.010476449771509747,
-            0.07765113928966068
+            0.002115099581285599,
+            -0.010476449771506432,
+            0.07765113928966035
           ]
         ],
         "optimizer": "fisher",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.0736506288420005
+            "value": 4.073650628842004
           },
           {
             "id": "V",
@@ -1239,11 +1239,11 @@
           },
           {
             "id": "Ka",
-            "value": 1.041033712902055
+            "value": 1.0410337129020553
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767556555174917
+            "value": 0.025767556555174882
           },
           {
             "id": "SIGMA_PROP",
@@ -1257,48 +1257,48 @@
         "converged": false,
         "exponent_of_two": -10,
         "failure": null,
-        "final_gradient_norm": 9.340927850860398,
+        "final_gradient_norm": 9.340927851403862,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.938307726134894,
+        "objective": -32.93830772613491,
         "omega": [
           [
-            0.013405106602577082,
-            0.007869747070508774,
-            0.0021150995816160817
+            0.013405106602577222,
+            0.007869747070508542,
+            0.0021150995816168854
           ],
           [
-            0.007869747070508774,
-            0.020605632746420754,
-            -0.010476449771279133
+            0.007869747070508542,
+            0.020605632746420945,
+            -0.01047644977128101
           ],
           [
-            0.0021150995816160817,
-            -0.010476449771279133,
-            0.0776511392897023
+            0.0021150995816168854,
+            -0.01047644977128101,
+            0.07765113928970346
           ]
         ],
         "optimizer": "fisher",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.073650628809508
+            "value": 4.073650628809505
           },
           {
             "id": "V",
-            "value": 18.10871098704977
+            "value": 18.10871098704976
           },
           {
             "id": "Ka",
-            "value": 1.0410337129022307
+            "value": 1.0410337129022298
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.02576755655516378
+            "value": 0.025767556555163794
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.051595960159194765
+            "value": 0.051595960159194744
           }
         ],
         "rejected_trials": 0
@@ -1308,48 +1308,48 @@
         "converged": false,
         "exponent_of_two": 0,
         "failure": null,
-        "final_gradient_norm": 6.747545176579037,
+        "final_gradient_norm": 6.747545176577116,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.93830773070123,
+        "objective": -32.938307730701226,
         "omega": [
           [
-            0.013405106588080277,
-            0.00786974705768762,
-            0.00211509959365888
+            0.013405106588079552,
+            0.007869747057687261,
+            0.0021150995936586366
           ],
           [
-            0.00786974705768762,
-            0.02060563273721062,
-            -0.010476449760767954
+            0.007869747057687261,
+            0.02060563273721088,
+            -0.010476449760770055
           ],
           [
-            0.00211509959365888,
-            -0.010476449760767954,
-            0.07765113927823679
+            0.0021150995936586366,
+            -0.010476449760770055,
+            0.0776511392782383
           ]
         ],
         "optimizer": "fisher",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.07365062648517
+            "value": 4.073650626485169
           },
           {
             "id": "V",
-            "value": 18.10871097782549
+            "value": 18.108710977825496
           },
           {
             "id": "Ka",
-            "value": 1.0410337134425283
+            "value": 1.0410337134425276
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767556554736244
+            "value": 0.025767556554736257
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05159596015837179
+            "value": 0.05159596015837181
           }
         ],
         "rejected_trials": 0
@@ -1359,48 +1359,48 @@
         "converged": false,
         "exponent_of_two": 10,
         "failure": null,
-        "final_gradient_norm": 6.747591707805308,
+        "final_gradient_norm": 6.747591707804746,
         "iterations": 30,
         "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
-        "objective": -32.9383423310473,
+        "objective": -32.93834233104726,
         "omega": [
           [
-            0.013405140553036507,
-            0.007869648323662234,
-            0.0021153404193124505
+            0.013405140553036462,
+            0.007869648323661644,
+            0.0021153404193136635
           ],
           [
-            0.007869648323662234,
-            0.02060542889177483,
-            -0.010476252856856912
+            0.007869648323661644,
+            0.020605428891773928,
+            -0.010476252856855793
           ],
           [
-            0.0021153404193124505,
-            -0.010476252856856912,
-            0.07765123614970544
+            0.0021153404193136635,
+            -0.010476252856855793,
+            0.07765123614970755
           ]
         ],
         "optimizer": "fisher",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.07362724177437
+            "value": 4.073627241774371
           },
           {
             "id": "V",
-            "value": 18.108653378470287
+            "value": 18.108653378470276
           },
           {
             "id": "Ka",
-            "value": 1.0410342470576595
+            "value": 1.0410342470576608
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025767552566704162
+            "value": 0.025767552566704172
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05159596804757009
+            "value": 0.051595968047570044
           }
         ],
         "rejected_trials": 0
@@ -1423,10 +1423,10 @@
         "converged": false,
         "exponent_of_two": -30,
         "failure": null,
-        "final_gradient_norm": 10948973907.99806,
+        "final_gradient_norm": 10948973907.998173,
         "iterations": 1,
         "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
-        "objective": -27.26772971314722,
+        "objective": -27.26772971314719,
         "omega": [
           [
             0.0529,
@@ -1476,10 +1476,10 @@
         "converged": false,
         "exponent_of_two": -20,
         "failure": null,
-        "final_gradient_norm": 10692357.332042404,
+        "final_gradient_norm": 10692357.332041584,
         "iterations": 1,
         "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
-        "objective": -27.26772971314719,
+        "objective": -27.26772971314721,
         "omega": [
           [
             0.0529,
@@ -1529,10 +1529,10 @@
         "converged": false,
         "exponent_of_two": -10,
         "failure": null,
-        "final_gradient_norm": 10441.767281582335,
+        "final_gradient_norm": 10441.767281582092,
         "iterations": 1,
         "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
-        "objective": -27.26772971314697,
+        "objective": -27.267729713146988,
         "omega": [
           [
             0.0529,
@@ -1580,48 +1580,48 @@
         "converged": true,
         "exponent_of_two": 0,
         "failure": null,
-        "final_gradient_norm": 0.00029800391956396786,
+        "final_gradient_norm": 0.00029800392215417705,
         "iterations": 22,
         "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
-        "objective": -32.98432452013888,
+        "objective": -32.98432452013889,
         "omega": [
           [
-            0.013255845972411636,
-            0.007737818184928553,
-            0.002234223767011219
+            0.013255845972411449,
+            0.00773781818492791,
+            0.002234223767012866
           ],
           [
-            0.007737818184928553,
-            0.020533036475332986,
-            -0.010378241391072907
+            0.00773781818492791,
+            0.02053303647533317,
+            -0.010378241391073625
           ],
           [
-            0.002234223767011219,
-            -0.010378241391072907,
-            0.07751538591233365
+            0.002234223767012866,
+            -0.010378241391073625,
+            0.07751538591233506
           ]
         ],
         "optimizer": "bfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.026707064193053
+            "value": 4.026707064193051
           },
           {
             "id": "V",
-            "value": 17.930954608395727
+            "value": 17.93095460839562
           },
           {
             "id": "Ka",
-            "value": 1.0511879282140562
+            "value": 1.0511879282140681
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758719293171424
+            "value": 0.02575871929317141
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.051580089204385476
+            "value": 0.051580089204385525
           }
         ],
         "rejected_trials": 0
@@ -1631,48 +1631,48 @@
         "converged": false,
         "exponent_of_two": 10,
         "failure": null,
-        "final_gradient_norm": 0.6061491412574305,
+        "final_gradient_norm": 0.6061491413099952,
         "iterations": 30,
         "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
-        "objective": -32.75297273272408,
+        "objective": -32.752972732723876,
         "omega": [
           [
-            0.01393872920530603,
-            0.009601088610656167,
-            0.002787813145084208
+            0.013938729205307938,
+            0.009601088610664357,
+            0.0027878131450843327
           ],
           [
-            0.009601088610656167,
-            0.02309522280992753,
-            -0.0008579912430987378
+            0.009601088610664357,
+            0.02309522280995673,
+            -0.0008579912431003784
           ],
           [
-            0.002787813145084208,
-            -0.0008579912430987378,
-            0.07814770290690012
+            0.0027878131450843327,
+            -0.0008579912431003784,
+            0.0781477029069602
           ]
         ],
         "optimizer": "bfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.031986730881449
+            "value": 4.03198673088167
           },
           {
             "id": "V",
-            "value": 17.910186830287497
+            "value": 17.910186830286346
           },
           {
             "id": "Ka",
-            "value": 1.051145403458833
+            "value": 1.0511454034590417
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025771631379417646
+            "value": 0.02577163137942306
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05126118220196569
+            "value": 0.05126118220196532
           }
         ],
         "rejected_trials": 0
@@ -1695,10 +1695,10 @@
         "converged": false,
         "exponent_of_two": -30,
         "failure": null,
-        "final_gradient_norm": 10948973907.99806,
+        "final_gradient_norm": 10948973907.998173,
         "iterations": 1,
         "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
-        "objective": -27.26772971314722,
+        "objective": -27.26772971314719,
         "omega": [
           [
             0.0529,
@@ -1748,10 +1748,10 @@
         "converged": false,
         "exponent_of_two": -20,
         "failure": null,
-        "final_gradient_norm": 10692357.332042404,
+        "final_gradient_norm": 10692357.332041584,
         "iterations": 1,
         "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
-        "objective": -27.26772971314719,
+        "objective": -27.26772971314721,
         "omega": [
           [
             0.0529,
@@ -1801,10 +1801,10 @@
         "converged": false,
         "exponent_of_two": -10,
         "failure": null,
-        "final_gradient_norm": 10441.767281582335,
+        "final_gradient_norm": 10441.767281582092,
         "iterations": 1,
         "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
-        "objective": -27.26772971314697,
+        "objective": -27.267729713146988,
         "omega": [
           [
             0.0529,
@@ -1852,48 +1852,48 @@
         "converged": true,
         "exponent_of_two": 0,
         "failure": null,
-        "final_gradient_norm": 0.0008638670169679518,
+        "final_gradient_norm": 0.0008638670556830166,
         "iterations": 26,
         "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
-        "objective": -32.984324512964704,
+        "objective": -32.98432451296472,
         "omega": [
           [
-            0.013255353648529847,
-            0.007737455138704085,
-            0.002234452643701294
+            0.013255353648523111,
+            0.0077374551387011095,
+            0.0022344526436994033
           ],
           [
-            0.007737455138704085,
-            0.020532289149915967,
-            -0.010377520025631972
+            0.0077374551387011095,
+            0.020532289149913917,
+            -0.010377520025591704
           ],
           [
-            0.002234452643701294,
-            -0.010377520025631972,
-            0.07751663413770109
+            0.0022344526436994033,
+            -0.010377520025591704,
+            0.07751663413764674
           ]
         ],
         "optimizer": "lbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.0267076008564935
+            "value": 4.026707600856244
           },
           {
             "id": "V",
-            "value": 17.93095601372228
+            "value": 17.930956013720426
           },
           {
             "id": "Ka",
-            "value": 1.0511852475647467
+            "value": 1.0511852475648513
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.025758935862762667
+            "value": 0.02575893586276825
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05157970950569004
+            "value": 0.05157970950569252
           }
         ],
         "rejected_trials": 0
@@ -1903,48 +1903,48 @@
         "converged": false,
         "exponent_of_two": 10,
         "failure": null,
-        "final_gradient_norm": 0.420046254726275,
+        "final_gradient_norm": 0.42004624612736297,
         "iterations": 30,
         "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
-        "objective": -32.443096474261004,
+        "objective": -32.443096474197034,
         "omega": [
           [
-            0.012610149600699812,
-            0.005686727576815863,
-            0.0033550564900601647
+            0.012610149602361948,
+            0.00568672757757663,
+            0.00335505649020925
           ],
           [
-            0.005686727576815863,
-            0.020047915942348265,
-            0.004055255781188617
+            0.00568672757757663,
+            0.02004791594523932,
+            0.004055255780898182
           ],
           [
-            0.0033550564900601647,
-            0.004055255781188617,
-            0.08746034593256267
+            0.00335505649020925,
+            0.004055255780898182,
+            0.08746034594841345
           ]
         ],
         "optimizer": "lbfgs",
         "parameters": [
           {
             "id": "CL",
-            "value": 4.017769100755174
+            "value": 4.017769100489737
           },
           {
             "id": "V",
-            "value": 17.89747101710748
+            "value": 17.89747101663035
           },
           {
             "id": "Ka",
-            "value": 1.0455361448019658
+            "value": 1.0455361448175042
           },
           {
             "id": "SIGMA_ADD",
-            "value": 0.02597540540443662
+            "value": 0.025975405410019175
           },
           {
             "id": "SIGMA_PROP",
-            "value": 0.05141724159134133
+            "value": 0.051417241587332255
           }
         ],
         "rejected_trials": 0

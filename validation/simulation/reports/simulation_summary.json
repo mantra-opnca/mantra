@@ -49,8 +49,8 @@
     -0.03978130731157566
   ],
   "standardized_residual_count": 110,
-  "standardized_residual_mean": 0.0019639342999279875,
-  "standardized_residual_variance": 1.0678931887955445,
+  "standardized_residual_mean": 0.0019639342999279493,
+  "standardized_residual_variance": 1.0678931887955443,
   "moments_recovered": true,
   "parameter_uncertainty": {
     "note": "empirical replicate spread of the sampled fixed-effect draws, not a truth-recovery check: there is no known generative truth for this fixture's fitted point",
@@ -61,25 +61,25 @@
       "Ka"
     ],
     "fixed_effect_replicate_mean": [
-      1.7684838479735514,
-      15.871243655276604,
+      1.7684838479735592,
+      15.8712436552766,
       1.0011985119172078
     ],
     "fixed_effect_replicate_covariance": [
       [
-        0.007838414341047593,
-        -0.0028171194842975013,
-        0.00010797744533350136
+        0.007838414341047636,
+        -0.002817119484297843,
+        0.0001079774453335065
       ],
       [
-        -0.0028171194842975013,
-        0.13375135557170423,
-        0.0006718328595742154
+        -0.002817119484297843,
+        0.1337513555717046,
+        0.0006718328595742454
       ],
       [
-        0.00010797744533350136,
-        0.0006718328595742154,
-        0.00014573559589994611
+        0.0001079774453335065,
+        0.0006718328595742454,
+        0.00014573559589994614
       ]
     ],
     "provenance": {
@@ -90,7 +90,7 @@
       "qualified": true,
       "accepted_unqualified": false,
       "source_model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
-      "fitted_model_hash": "b1720cba13df3a79dcfaa73b87320b51b9ae6211e938f3ab9aeb49688c840dc3"
+      "fitted_model_hash": "377f91bdcb09a2b591f3f44df0473936c608f0ef3c8e5da2ff92dd90f76c14b9"
     }
   }
 }

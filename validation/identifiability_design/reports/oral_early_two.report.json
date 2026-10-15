@@ -81,8 +81,8 @@
       "spectrum": {
         "eigenvalues": [
           3519.461231426451,
-          3.757833511024621,
-          4.964223640605417e-14
+          3.757833511024449,
+          -1.2974359136701875e-14
         ],
         "thresholds": {
           "lambda_max": 3519.461231426451,
@@ -100,16 +100,16 @@
           }
         },
         "numerical_rank": 2,
-        "entropy_effective_rank": 1.0084000950629561,
+        "entropy_effective_rank": 1.0084000950629552,
         "null_dimension": 1,
         "weak_dimension": 0,
         "informed_dimension": 2,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 4.964223640605417e-14,
+        "smallest_eigenvalue": -1.2974359136701875e-14,
         "symmetry_error": 0.0,
         "psd_tolerance": 3.519461231426451e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 936.5665671725901,
+        "resolved_condition_number": 936.566567172633,
         "directions": [
           {
             "index": 0,
@@ -128,39 +128,39 @@
           },
           {
             "index": 1,
-            "eigenvalue": 3.757833511024621,
+            "eigenvalue": 3.757833511024449,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.35198416242802194
+                "loading": 0.351984162428048
               },
               {
                 "parameter": "log_V",
-                "loading": 0.5733283138097975
+                "loading": 0.5733283138097908
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.7398660648954364
+                "loading": 0.7398660648954293
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 4.964223640605417e-14,
+            "eigenvalue": -1.2974359136701875e-14,
             "class": "null",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.9352334800559775
+                "loading": 0.9352334800559677
               },
               {
                 "parameter": "log_V",
-                "loading": -0.24752888536896678
+                "loading": -0.24752888536898274
               },
               {
                 "parameter": "log_Ka",
-                "loading": -0.25311615651787706
+                "loading": -0.2531161565178976
               }
             ]
           }
@@ -172,9 +172,9 @@
           "dimension": 1,
           "basis": [
             [
-              0.9352334800559775,
-              -0.24752888536896678,
-              -0.25311615651787706
+              0.9352334800559677,
+              -0.24752888536898274,
+              -0.2531161565178976
             ]
           ]
         },
@@ -183,14 +183,14 @@
           "dimension": 2,
           "basis": [
             [
-              0.038019563151479745,
+              0.03801956315147974,
               0.7810403929964257,
               -0.6233220815323003
             ],
             [
-              0.35198416242802194,
-              0.5733283138097975,
-              0.7398660648954364
+              0.351984162428048,
+              0.5733283138097908,
+              0.7398660648954293
             ]
           ]
         }
@@ -198,25 +198,25 @@
       "membership": [
         {
           "parameter": "log_CL",
-          "null": 0.8746616622176144,
+          "null": 0.8746616622175962,
           "weak": -0.0,
-          "informed": 0.12533833778238548,
+          "informed": 0.12533833778240383,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_V",
-          "null": 0.06127054909200309,
+          "null": 0.061270549092011,
           "weak": -0.0,
-          "informed": 0.9387294509079968,
+          "informed": 0.938729450907989,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_Ka",
-          "null": 0.06406778869038243,
+          "null": 0.06406778869039283,
           "weak": -0.0,
-          "informed": 0.9359322113096178,
+          "informed": 0.9359322113096071,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         }
@@ -230,11 +230,11 @@
             },
             {
               "parameter": "log_V",
-              "loading": -0.2646706845376741
+              "loading": -0.264670684537694
             },
             {
               "parameter": "log_Ka",
-              "loading": -0.2706448837810287
+              "loading": -0.2706448837810535
             }
           ]
         }
@@ -248,7 +248,7 @@
             },
             {
               "parameter": "log_Ka",
-              "loading": 3.694878639601673
+              "loading": 3.6948786396013333
             }
           ]
         },
@@ -260,7 +260,7 @@
             },
             {
               "parameter": "log_Ka",
-              "loading": -0.9779260588270048
+              "loading": -0.9779260588269884
             }
           ]
         }
@@ -273,7 +273,7 @@
         {
           "class": "null",
           "dimension": 1,
-          "total_projected_information": 7.561020988951241e-14,
+          "total_projected_information": 4.420137372983597e-15,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -282,7 +282,7 @@
             },
             {
               "key": "(the single declared endpoint)",
-              "projected_information": 6.360276927173634e-15,
+              "projected_information": 2.1625693749758134e-14,
               "records": 48
             }
           ],
@@ -294,129 +294,129 @@
             },
             {
               "key": "observed",
-              "projected_information": 6.360276927173634e-15,
+              "projected_information": 2.1625693749758134e-14,
               "records": 48
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-10",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-11",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-12",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-13",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-14",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-15",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-16",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-17",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-18",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-19",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-2",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-20",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-21",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-22",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-23",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-24",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-3",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-4",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-5",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-6",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-7",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-8",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             },
             {
               "key": "subject-9",
-              "projected_information": 2.6501153863223476e-16,
+              "projected_information": 9.01070572906589e-16,
               "records": 3
             }
           ],
@@ -603,7 +603,7 @@
           "by_time_window": []
         }
       ],
-      "decomposition_closure_error": 4.2337694520388973e-16,
+      "decomposition_closure_error": 5.292211815048622e-16,
       "diagnostics": []
     }
   ],
@@ -613,7 +613,7 @@
       "fixed_effects": [
         {
           "parameter": "log_CL",
-          "deficient_membership": 0.8746616622176144
+          "deficient_membership": 0.8746616622175962
         }
       ],
       "message": "random effect ETA_CL acts on a fixed effect that is null or weakly informed under this operator, so its variance is not identified separately from that location: a fitted variance can drift (to zero or very large) without the data objecting. This is a structural flag from the individual-parameter expressions, not a proof."

@@ -181,7 +181,7 @@
         {
           "id": "light",
           "role": "objective",
-          "value": 0.4573272633447736,
+          "value": 0.45732726334477364,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -205,7 +205,7 @@
       ],
       "feasible": true,
       "cost_vector": [
-        0.4573272633447736,
+        0.45732726334477364,
         0.8720148825651277
       ],
       "relative_violation": 0.0
@@ -234,7 +234,7 @@
           {
             "priority": 1,
             "criterion": "light",
-            "cost": 0.4073272633448826,
+            "cost": 0.4073272633448827,
             "caps": [],
             "converged": true,
             "reason": "objective_plateau",
@@ -247,7 +247,7 @@
             "caps": [
               [
                 "light",
-                0.4573272633448826
+                0.45732726334488266
               ]
             ],
             "converged": false,
@@ -279,26 +279,26 @@
         "iterations": [
           {
             "iteration": 0,
-            "value": 1.0757012341288592,
-            "gradient_norm": 0.22708362387095404,
+            "value": 1.075701234128859,
+            "gradient_norm": 0.22708362387095407,
             "radius": 1.0,
             "step_norm": 1.0,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4743944748498672 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4743944748498673 > 0.45732726334488266)",
             "trial_natural": [
               18.650608837704816
             ]
           },
           {
             "iteration": 1,
-            "value": 1.0757012341288592,
-            "gradient_norm": 0.22708362387095404,
+            "value": 1.075701234128859,
+            "gradient_norm": 0.22708362387095407,
             "radius": 0.25,
             "step_norm": 0.25,
-            "rho": 0.9720448850681914,
+            "rho": 0.9720448850681912,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -309,11 +309,11 @@
           },
           {
             "iteration": 2,
-            "value": 1.0181945022314052,
-            "gradient_norm": 0.21375380356768578,
+            "value": 1.018194502231405,
+            "gradient_norm": 0.21375380356768572,
             "radius": 0.5,
             "step_norm": 0.49999999999999994,
-            "rho": 0.9484664491826866,
+            "rho": 0.9484664491826849,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -325,14 +325,14 @@
           {
             "iteration": 3,
             "value": 0.9090584177863017,
-            "gradient_norm": 0.19028890292955422,
+            "gradient_norm": 0.1902889029295542,
             "radius": 1.0,
-            "step_norm": 0.9999999999999999,
+            "step_norm": 1.0,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.5511944598126887 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.5511944598126887 > 0.45732726334488266)",
             "trial_natural": [
               21.20106366414652
             ]
@@ -340,14 +340,14 @@
           {
             "iteration": 4,
             "value": 0.9090584177863017,
-            "gradient_norm": 0.19028890292955422,
+            "gradient_norm": 0.1902889029295542,
             "radius": 0.25,
-            "step_norm": 0.24999999999999997,
+            "step_norm": 0.25,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4625133274171254 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4625133274171255 > 0.45732726334488266)",
             "trial_natural": [
               18.20686524491748
             ]
@@ -355,9 +355,9 @@
           {
             "iteration": 5,
             "value": 0.9090584177863017,
-            "gradient_norm": 0.19028890292955422,
+            "gradient_norm": 0.1902889029295542,
             "radius": 0.0625,
-            "step_norm": 0.06249999999999999,
+            "step_norm": 0.0625,
             "rho": 0.9939471787422147,
             "accepted": true,
             "hit_boundary": true,
@@ -392,7 +392,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4798553720707142 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4798553720707144 > 0.45732726334488266)",
             "trial_natural": [
               18.84725322242343
             ]
@@ -407,7 +407,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4620373728843732 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4620373728843733 > 0.45732726334488266)",
             "trial_natural": [
               18.188548553866035
             ]
@@ -422,7 +422,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4579367213620744 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4579367213620744 > 0.45732726334488266)",
             "trial_natural": [
               18.0286936785004
             ]
@@ -433,7 +433,7 @@
             "gradient_norm": 0.18312883156615947,
             "radius": 0.00390625,
             "step_norm": 0.00390625,
-            "rho": 0.9996332370031433,
+            "rho": 0.9996332370034535,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -444,7 +444,7 @@
           },
           {
             "iteration": 11,
-            "value": 0.8728587147668163,
+            "value": 0.8728587147668161,
             "gradient_norm": 0.18298666212657647,
             "radius": 0.0078125,
             "step_norm": 0.0078125,
@@ -452,14 +452,14 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4576009190530037 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4576009190530039 > 0.45732726334488266)",
             "trial_natural": [
               18.015431695032873
             ]
           },
           {
             "iteration": 12,
-            "value": 0.8728587147668163,
+            "value": 0.8728587147668161,
             "gradient_norm": 0.18298666212657647,
             "radius": 0.001953125,
             "step_norm": 0.001953125,
@@ -474,26 +474,26 @@
           },
           {
             "iteration": 13,
-            "value": 0.8725012999967808,
-            "gradient_norm": 0.1829156681087259,
+            "value": 0.8725012999967806,
+            "gradient_norm": 0.1829156681087258,
             "radius": 0.00390625,
-            "step_norm": 0.0039062499999999996,
+            "step_norm": 0.00390625,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45743373202963566 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4574337320296359 > 0.45732726334488266)",
             "trial_natural": [
               18.00881871375583
             ]
           },
           {
             "iteration": 14,
-            "value": 0.8725012999967808,
-            "gradient_norm": 0.1829156681087259,
+            "value": 0.8725012999967806,
+            "gradient_norm": 0.1829156681087258,
             "radius": 0.0009765625,
-            "step_norm": 0.0009765624999999999,
-            "rho": 0.99990838743124,
+            "step_norm": 0.0009765625,
+            "rho": 0.9999083874306189,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -504,7 +504,7 @@
           },
           {
             "iteration": 15,
-            "value": 0.8723226666858621,
+            "value": 0.872322666685862,
             "gradient_norm": 0.18288019373183798,
             "radius": 0.001953125,
             "step_norm": 0.0019531249999999998,
@@ -512,18 +512,18 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573503165029652 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45735031650296554 > 0.45732726334488266)",
             "trial_natural": [
               18.005516712159086
             ]
           },
           {
             "iteration": 16,
-            "value": 0.8723226666858621,
+            "value": 0.872322666685862,
             "gradient_norm": 0.18288019373183798,
             "radius": 0.00048828125,
             "step_norm": 0.00048828124999999995,
-            "rho": 0.9999542002228805,
+            "rho": 0.9999542002216374,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -552,12 +552,12 @@
             "value": 0.8720547871891422,
             "gradient_norm": 0.18282700604742697,
             "radius": 0.001953125,
-            "step_norm": 0.001953125,
+            "step_norm": 0.0019531249999999998,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4574752989045033 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4574752989045032 > 0.45732726334488266)",
             "trial_natural": [
               18.010463502574694
             ]
@@ -567,12 +567,12 @@
             "value": 0.8720547871891422,
             "gradient_norm": 0.18282700604742697,
             "radius": 0.00048828125,
-            "step_norm": 0.00048828125,
+            "step_norm": 0.00048828124999999995,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45735029079941686 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457350290799417 > 0.45732726334488266)",
             "trial_natural": [
               18.00551569442225
             ]
@@ -582,8 +582,8 @@
             "value": 0.8720547871891422,
             "gradient_norm": 0.18282700604742697,
             "radius": 0.0001220703125,
-            "step_norm": 0.0001220703125,
-            "rho": 0.9999885528394078,
+            "step_norm": 0.00012207031249999999,
+            "rho": 0.9999885528443824,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -594,7 +594,7 @@
           },
           {
             "iteration": 21,
-            "value": 0.8720324693656454,
+            "value": 0.8720324693656453,
             "gradient_norm": 0.182822575361219,
             "radius": 0.000244140625,
             "step_norm": 0.000244140625,
@@ -602,18 +602,18 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733987926138325 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733987926138325 > 0.45732726334488266)",
             "trial_natural": [
               18.005103434300793
             ]
           },
           {
             "iteration": 22,
-            "value": 0.8720324693656454,
+            "value": 0.8720324693656453,
             "gradient_norm": 0.182822575361219,
             "radius": 0.00006103515625,
             "step_norm": 0.00006103515625,
-            "rho": 0.9999942765614971,
+            "rho": 0.9999942765515477,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -625,14 +625,14 @@
           {
             "iteration": 23,
             "value": 0.8720213107427598,
-            "gradient_norm": 0.18282036010632366,
+            "gradient_norm": 0.18282036010632363,
             "radius": 0.0001220703125,
             "step_norm": 0.00012207031249999999,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733467418544954 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573346741854496 > 0.45732726334488266)",
             "trial_natural": [
               18.004897321722467
             ]
@@ -640,10 +640,10 @@
           {
             "iteration": 24,
             "value": 0.8720213107427598,
-            "gradient_norm": 0.18282036010632366,
+            "gradient_norm": 0.18282036010632363,
             "radius": 0.000030517578125,
             "step_norm": 0.000030517578124999997,
-            "rho": 0.9999971382317958,
+            "rho": 0.9999971382516951,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -654,41 +654,41 @@
           },
           {
             "iteration": 25,
-            "value": 0.87201573150353,
-            "gradient_norm": 0.18281925250092698,
+            "value": 0.8720157315035298,
+            "gradient_norm": 0.18281925250092695,
             "radius": 0.00006103515625,
             "step_norm": 0.00006103515625,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45733207182073676 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573320718207369 > 0.45732726334488266)",
             "trial_natural": [
               18.00479426980349
             ]
           },
           {
             "iteration": 26,
-            "value": 0.87201573150353,
-            "gradient_norm": 0.18281925250092698,
+            "value": 0.8720157315035298,
+            "gradient_norm": 0.18281925250092695,
             "radius": 0.0000152587890625,
             "step_norm": 0.0000152587890625,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732816848019053 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732816848019076 > 0.45732726334488266)",
             "trial_natural": [
               18.004639696990182
             ]
           },
           {
             "iteration": 27,
-            "value": 0.87201573150353,
-            "gradient_norm": 0.18281925250092698,
+            "value": 0.8720157315035298,
+            "gradient_norm": 0.18281925250092695,
             "radius": 3.814697265625e-6,
             "step_norm": 3.814697265625e-6,
-            "rho": 0.99999964212248,
+            "rho": 0.9999996422816748,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -699,41 +699,41 @@
           },
           {
             "iteration": 28,
-            "value": 0.8720150341033555,
-            "gradient_norm": 0.18281911405155293,
+            "value": 0.8720150341033552,
+            "gradient_norm": 0.18281911405155288,
             "radius": 7.62939453125e-6,
             "step_norm": 7.62939453125e-6,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732784320748077 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573278432074808 > 0.45732726334488266)",
             "trial_natural": [
               18.00462681597827
             ]
           },
           {
             "iteration": 29,
-            "value": 0.8720150341033555,
-            "gradient_norm": 0.18281911405155293,
+            "value": 0.8720150341033552,
+            "gradient_norm": 0.18281911405155288,
             "radius": 1.9073486328125e-6,
             "step_norm": 1.9073486328125e-6,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732735530164287 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327355301643 > 0.45732726334488266)",
             "trial_natural": [
               18.004607494539542
             ]
           },
           {
             "iteration": 30,
-            "value": 0.8720150341033555,
-            "gradient_norm": 0.18281911405155293,
+            "value": 0.8720150341033552,
+            "gradient_norm": 0.18281911405155288,
             "radius": 4.76837158203125e-7,
             "step_norm": 4.76837158203125e-7,
-            "rho": 0.9999999564736132,
+            "rho": 0.9999999539264987,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -745,14 +745,14 @@
           {
             "iteration": 31,
             "value": 0.8720149469284074,
-            "gradient_norm": 0.1828190967454014,
+            "gradient_norm": 0.18281909674540142,
             "radius": 9.5367431640625e-7,
-            "step_norm": 9.536743164062499e-7,
+            "step_norm": 9.5367431640625e-7,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573273146429116 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573273146429117 > 0.45732726334488266)",
             "trial_natural": [
               18.00460588442052
             ]
@@ -760,10 +760,10 @@
           {
             "iteration": 32,
             "value": 0.8720149469284074,
-            "gradient_norm": 0.1828190967454014,
+            "gradient_norm": 0.18281909674540142,
             "radius": 2.384185791015625e-7,
-            "step_norm": 2.3841857910156247e-7,
-            "rho": 0.9999999793343601,
+            "step_norm": 2.384185791015625e-7,
+            "rho": 0.99999997933436,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -775,14 +775,14 @@
           {
             "iteration": 33,
             "value": 0.8720149033409378,
-            "gradient_norm": 0.18281908809232703,
+            "gradient_norm": 0.182819088092327,
             "radius": 4.76837158203125e-7,
-            "step_norm": 4.768371582031249e-7,
+            "step_norm": 4.7683715820312495e-7,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732729431355656 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732729431355656 > 0.45732726334488266)",
             "trial_natural": [
               18.004605079361276
             ]
@@ -790,14 +790,14 @@
           {
             "iteration": 34,
             "value": 0.8720149033409378,
-            "gradient_norm": 0.18281908809232703,
+            "gradient_norm": 0.182819088092327,
             "radius": 1.1920928955078125e-7,
-            "step_norm": 1.1920928955078122e-7,
+            "step_norm": 1.1920928955078124e-7,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272638195367 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272638195368 > 0.45732726334488266)",
             "trial_natural": [
               18.004603871772726
             ]
@@ -805,9 +805,9 @@
           {
             "iteration": 35,
             "value": 0.8720149033409378,
-            "gradient_norm": 0.18281908809232703,
+            "gradient_norm": 0.182819088092327,
             "radius": 2.9802322387695312e-8,
-            "step_norm": 2.9802322387695306e-8,
+            "step_norm": 2.980232238769531e-8,
             "rho": 0.9999999499890413,
             "accepted": true,
             "hit_boundary": true,
@@ -820,10 +820,10 @@
           {
             "iteration": 36,
             "value": 0.8720148978925046,
-            "gradient_norm": 0.18281908701069283,
+            "gradient_norm": 0.18281908701069274,
             "radius": 5.960464477539063e-8,
             "step_norm": 5.960464477539063e-8,
-            "rho": 1.0000000134350913,
+            "rho": 1.0000000134350917,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -842,7 +842,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732727144304064 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732727144304064 > 0.45732726334488266)",
             "trial_natural": [
               18.004604173669843
             ]
@@ -857,7 +857,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953664 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953676 > 0.45732726334488266)",
             "trial_natural": [
               18.004603871772723
             ]
@@ -882,8 +882,8 @@
             "value": 0.8720148856335294,
             "gradient_norm": 0.18281908457701584,
             "radius": 1.4901161193847656e-8,
-            "step_norm": 1.490116119384766e-8,
-            "rho": 0.9999999506410449,
+            "step_norm": 1.4901161193847656e-8,
+            "rho": 1.0000000321487343,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -894,40 +894,40 @@
           },
           {
             "iteration": 41,
-            "value": 0.8720148829093128,
+            "value": 0.8720148829093126,
             "gradient_norm": 0.1828190840361988,
             "radius": 2.9802322387695312e-8,
-            "step_norm": 2.9802322387695312e-8,
+            "step_norm": 2.980232238769531e-8,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272657254125 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726572541244 > 0.45732726334488266)",
             "trial_natural": [
               18.004603947247
             ]
           },
           {
             "iteration": 42,
-            "value": 0.8720148829093128,
+            "value": 0.8720148829093126,
             "gradient_norm": 0.1828190840361988,
             "radius": 7.450580596923828e-9,
-            "step_norm": 7.450580596923828e-9,
+            "step_norm": 7.450580596923827e-9,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953664 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726381953676 > 0.45732726334488266)",
             "trial_natural": [
               18.004603871772723
             ]
           },
           {
             "iteration": 43,
-            "value": 0.8720148829093128,
+            "value": 0.8720148829093126,
             "gradient_norm": 0.1828190840361988,
             "radius": 1.862645149230957e-9,
-            "step_norm": 1.862645149230957e-9,
+            "step_norm": 1.8626451492309568e-9,
             "rho": 1.0000002404516641,
             "accepted": true,
             "hit_boundary": true,
@@ -939,71 +939,71 @@
           },
           {
             "iteration": 44,
-            "value": 0.8720148825687857,
-            "gradient_norm": 0.18281908396859659,
+            "value": 0.8720148825687855,
+            "gradient_norm": 0.18281908396859656,
             "radius": 3.725290298461914e-9,
             "step_norm": 3.725290298461914e-9,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726366071363 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272636607137 > 0.45732726334488266)",
             "trial_natural": [
               18.004603865483197
             ]
           },
           {
             "iteration": 45,
-            "value": 0.8720148825687857,
-            "gradient_norm": 0.18281908396859659,
+            "value": 0.8720148825687855,
+            "gradient_norm": 0.18281908396859656,
             "radius": 9.313225746154785e-10,
             "step_norm": 9.313225746154785e-10,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263422479 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272634224791 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385604891
             ]
           },
           {
             "iteration": 46,
-            "value": 0.8720148825687857,
-            "gradient_norm": 0.18281908396859659,
+            "value": 0.8720148825687855,
+            "gradient_norm": 0.18281908396859656,
             "radius": 2.3283064365386963e-10,
             "step_norm": 2.3283064365386963e-10,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726336292046 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633629205 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385369034
             ]
           },
           {
             "iteration": 47,
-            "value": 0.8720148825687857,
-            "gradient_norm": 0.18281908396859659,
+            "value": 0.8720148825687855,
+            "gradient_norm": 0.18281908396859656,
             "radius": 5.820766091346741e-11,
             "step_norm": 5.820766091346741e-11,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334803087 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633480309 > 0.45732726334488266)",
             "trial_natural": [
               18.004603853100697
             ]
           },
           {
             "iteration": 48,
-            "value": 0.8720148825687857,
-            "gradient_norm": 0.18281908396859659,
+            "value": 0.8720148825687855,
+            "gradient_norm": 0.18281908396859656,
             "radius": 1.4551915228366852e-11,
             "step_norm": 1.4551915228366852e-11,
-            "rho": 1.000022411136391,
+            "rho": 0.99993894726199,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -1017,12 +1017,12 @@
             "value": 0.8720148825661252,
             "gradient_norm": 0.18281908396806848,
             "radius": 2.9103830456733704e-11,
-            "step_norm": 2.9103830456733704e-11,
+            "step_norm": 2.91038304567337e-11,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633467901 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334679014 > 0.45732726334488266)",
             "trial_natural": [
               18.004603853051567
             ]
@@ -1032,12 +1032,12 @@
             "value": 0.8720148825661252,
             "gradient_norm": 0.18281908396806848,
             "radius": 7.275957614183426e-12,
-            "step_norm": 7.275957614183426e-12,
+            "step_norm": 7.275957614183425e-12,
             "rho": null,
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263344929 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.457327263344929 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385297786
             ]
@@ -1047,8 +1047,8 @@
             "value": 0.8720148825661252,
             "gradient_norm": 0.18281908396806848,
             "radius": 1.8189894035458565e-12,
-            "step_norm": 1.8189894035458565e-12,
-            "rho": 0.9998972153292159,
+            "step_norm": 1.8189894035458563e-12,
+            "rho": 1.0005649263244278,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -1059,11 +1059,11 @@
           },
           {
             "iteration": 52,
-            "value": 0.8720148825657927,
-            "gradient_norm": 0.18281908396800245,
+            "value": 0.8720148825657925,
+            "gradient_norm": 0.18281908396800242,
             "radius": 3.637978807091713e-12,
             "step_norm": 3.637978807091713e-12,
-            "rho": 0.9998972153293576,
+            "rho": 0.9995633598317519,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -1082,7 +1082,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539403 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539414 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385299628
             ]
@@ -1097,7 +1097,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449286 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449287 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385297785
             ]
@@ -1112,7 +1112,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633472553 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633472553 > 0.45732726334488266)",
             "trial_natural": [
               18.004603853069987
             ]
@@ -1127,7 +1127,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539403 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334539414 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385299628
             ]
@@ -1142,7 +1142,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449286 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633449287 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385297785
             ]
@@ -1157,7 +1157,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633646265 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633646265 > 0.45732726334488266)",
             "trial_natural": [
               18.0046038537579
             ]
@@ -1172,7 +1172,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633497367 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334973683 > 0.45732726334488266)",
             "trial_natural": [
               18.004603853168256
             ]
@@ -1187,7 +1187,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.4573272633460142 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334601426 > 0.45732726334488266)",
             "trial_natural": [
               18.004603853020846
             ]
@@ -1202,7 +1202,7 @@
             "accepted": false,
             "hit_boundary": true,
             "subproblem": "tcg",
-            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334508367 > 0.4573272633448826)",
+            "note": "infeasible: earlier priority level `light` exceeds its cap (0.45732726334508367 > 0.45732726334488266)",
             "trial_natural": [
               18.00460385298399
             ]

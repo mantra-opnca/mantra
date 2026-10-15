@@ -1,0 +1,26 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "backend": "analytical",
+      "error": {
+        "first": 1.4077291800834434e-13,
+        "fourth": 5.762950925772193e-12,
+        "second": 3.1260402936786917e-13,
+        "third": 1.0463888224928286e-12,
+        "value": 1.674842137491311e-14
+      }
+    },
+    {
+      "backend": "matrix exponential",
+      "error": {
+        "first": 2.805323294872869e-14,
+        "fourth": 6.576836023995803e-14,
+        "second": 1.586819833610864e-14,
+        "third": 5.638061345436045e-14,
+        "value": 1.7509713255590978e-14
+      }
+    }
+  ],
+  "table": "zero_order_slow_mode"
+}

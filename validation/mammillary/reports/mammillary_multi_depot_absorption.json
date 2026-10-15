@@ -36,8 +36,8 @@
     },
     {
       "oracle_state": 6.148448510340766,
-      "production_state": 6.1484485103407645,
-      "state_abs_error": 1.7763568394002505e-15,
+      "production_state": 6.148448510340764,
+      "state_abs_error": 2.6645352591003757e-15,
       "time": 9.0
     },
     {

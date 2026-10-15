@@ -95,11 +95,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 12.498730077327101,
+          "value": 12.4987300773271,
           "certificate": {
             "evaluations": 133,
             "refinements": 4,
-            "estimated_error": 2.6122688016565837e-6,
+            "estimated_error": 2.612268801478023e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -144,11 +144,11 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 12.498730077327101,
+          "value": 12.4987300773271,
           "certificate": {
             "evaluations": 133,
             "refinements": 4,
-            "estimated_error": 2.6122688016565837e-6,
+            "estimated_error": 2.612268801478023e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [

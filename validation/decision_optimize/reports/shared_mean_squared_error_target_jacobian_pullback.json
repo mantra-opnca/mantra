@@ -145,7 +145,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.3634906069105281,
+          "value": 0.3634906069105279,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -156,7 +156,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.3634906069105281,
+      "cost": 0.3634906069105279,
       "relative_violation": 0.0
     }
   ],
@@ -190,11 +190,11 @@
           ]
         },
         "candidate": 0,
-        "cost": 0.3634906069105281,
-        "recheck_cost": 0.3634906069105281,
+        "cost": 0.3634906069105279,
+        "recheck_cost": 0.3634906069105279,
         "converged": true,
         "reason": "gradient_tolerance",
-        "gradient_norm": 2.487639115641105e-10,
+        "gradient_norm": 2.487639148536351e-10,
         "evaluations": 9,
         "hessian_model_used": "gauss_newton",
         "active_bounds": [],
@@ -204,10 +204,10 @@
           {
             "iteration": 0,
             "value": 0.8455528268729594,
-            "gradient_norm": 0.04787642785084756,
+            "gradient_norm": 0.047876427850847544,
             "radius": 1.0,
             "step_norm": 1.0,
-            "rho": 0.9824056414353496,
+            "rho": 0.9824056414353523,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -218,11 +218,11 @@
           },
           {
             "iteration": 1,
-            "value": 0.7986392563532739,
-            "gradient_norm": 0.04393808549693022,
+            "value": 0.7986392563532738,
+            "gradient_norm": 0.043938085496930214,
             "radius": 2.0,
             "step_norm": 1.9999999999999998,
-            "rho": 0.965278841936624,
+            "rho": 0.9652788419366228,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -237,7 +237,7 @@
             "gradient_norm": 0.03689713667029688,
             "radius": 4.0,
             "step_norm": 4.0,
-            "rho": 0.9319849142505011,
+            "rho": 0.9319849142505013,
             "accepted": true,
             "hit_boundary": true,
             "subproblem": "tcg",
@@ -249,9 +249,9 @@
           {
             "iteration": 3,
             "value": 0.5807355204859616,
-            "gradient_norm": 0.0255819681677967,
+            "gradient_norm": 0.025581968167796697,
             "radius": 8.0,
-            "step_norm": 7.999999999999998,
+            "step_norm": 8.0,
             "rho": 0.8646828393505146,
             "accepted": true,
             "hit_boundary": true,
@@ -264,40 +264,40 @@
           {
             "iteration": 4,
             "value": 0.4222268417078845,
-            "gradient_norm": 0.010635140675127915,
+            "gradient_norm": 0.01063514067512791,
             "radius": 16.0,
-            "step_norm": 15.171682762571686,
-            "rho": 0.6146405786927873,
+            "step_norm": 15.171682762571677,
+            "rho": 0.6146405786927849,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              44.06609560743656
+              44.066095607436544
             ]
           },
           {
             "iteration": 5,
-            "value": 0.37263979706651734,
-            "gradient_norm": 0.002993552930458367,
+            "value": 0.37263979706651756,
+            "gradient_norm": 0.0029935529304583606,
             "radius": 16.0,
-            "step_norm": 5.56373930741855,
-            "rho": 1.0894872271896252,
+            "step_norm": 5.563739307418538,
+            "rho": 1.0894872271896436,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              40.397747085685424
+              40.39774708568541
             ]
           },
           {
             "iteration": 6,
-            "value": 0.36356690255247,
-            "gradient_norm": 0.00029818988444406446,
+            "value": 0.3635669025524701,
+            "gradient_norm": 0.00029818988444405876,
             "radius": 16.0,
-            "step_norm": 0.5070598739098211,
-            "rho": 1.0091125732227302,
+            "step_norm": 0.5070598739098116,
+            "rho": 1.0091125732242374,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
@@ -309,10 +309,10 @@
           {
             "iteration": 7,
             "value": 0.36349061357876017,
-            "gradient_norm": 2.8119421747641055e-6,
+            "gradient_norm": 2.811942174765301e-6,
             "radius": 16.0,
-            "step_norm": 0.0047423859704819014,
-            "rho": 1.0000861648807509,
+            "step_norm": 0.0047423859704839155,
+            "rho": 1.000086189856206,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",

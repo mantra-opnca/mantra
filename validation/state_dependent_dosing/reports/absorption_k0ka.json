@@ -215,7 +215,7 @@
     {
       "finite_difference_step": 1e-6,
       "label": "d prediction / d eta_F",
-      "max_abs_derivative": 4.803942084574686,
+      "max_abs_derivative": 4.803942084130597,
       "max_abs_deviation": 9.50353573614393e-10,
       "points": 96
     }

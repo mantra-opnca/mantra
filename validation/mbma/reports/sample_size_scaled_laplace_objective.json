@@ -1,7 +1,7 @@
 {
   "objective_name": "LaplaceContinuous",
   "status": "converged",
-  "objective": -2.084366994703738,
+  "objective": -2.08436699470374,
   "total_subjects": 2,
   "evaluated_subjects": 2,
   "failed_subjects": 0,
@@ -11,14 +11,14 @@
       "eta": [
         0.0603443954493805,
         0.09282068035609783,
-        -0.06642462170804235
+        -0.06642462170804253
       ],
       "conditional_nll": -8.647360136777767,
       "laplace_nll": -1.2775649298767635,
       "hessian_log_determinant": 20.253221613030043,
       "iterations": 6,
       "converged": true,
-      "gradient_norm": 3.196375598588389e-10,
+      "gradient_norm": 3.1963834630315426e-10,
       "predictions": [
         {
           "subject": "subject-1",
@@ -104,21 +104,21 @@
       "subject": "subject-2",
       "eta": [
         0.007122938661578053,
-        0.032575094634826655,
-        0.015139160440119984
+        0.03257509463482663,
+        0.015139160440119957
       ],
-      "conditional_nll": -8.199033941719808,
-      "laplace_nll": -0.8068020648269747,
-      "hessian_log_determinant": 20.298094953013702,
+      "conditional_nll": -8.199033941719806,
+      "laplace_nll": -0.8068020648269765,
+      "hessian_log_determinant": 20.298094953013695,
       "iterations": 4,
       "converged": true,
-      "gradient_norm": 3.52245881609199e-7,
+      "gradient_norm": 3.522456244922566e-7,
       "predictions": [
         {
           "subject": "subject-2",
           "time": 0.5,
           "source_row": 8,
-          "prediction": 2.0932990404462597,
+          "prediction": 2.09329904044626,
           "record_state": "aggregate",
           "observation": 2.1,
           "lloq": null,
@@ -131,7 +131,7 @@
           "subject": "subject-2",
           "time": 1.0,
           "source_row": 9,
-          "prediction": 3.037221419770864,
+          "prediction": 3.0372214197708645,
           "record_state": "aggregate",
           "observation": 3.05,
           "lloq": null,
@@ -144,7 +144,7 @@
           "subject": "subject-2",
           "time": 2.0,
           "source_row": 10,
-          "prediction": 3.3973968791428955,
+          "prediction": 3.397396879142896,
           "record_state": "aggregate",
           "observation": 3.31,
           "lloq": null,
@@ -170,7 +170,7 @@
           "subject": "subject-2",
           "time": 8.0,
           "source_row": 12,
-          "prediction": 1.2106910778178825,
+          "prediction": 1.2106910778178823,
           "record_state": "aggregate",
           "observation": 1.21,
           "lloq": null,
@@ -183,7 +183,7 @@
           "subject": "subject-2",
           "time": 24.0,
           "source_row": 13,
-          "prediction": 0.053497992775335415,
+          "prediction": 0.05349799277533538,
           "record_state": "missing",
           "observation": null,
           "lloq": null,

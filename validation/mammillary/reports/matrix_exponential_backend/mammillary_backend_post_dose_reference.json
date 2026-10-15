@@ -1,0 +1,66 @@
+{
+  "issue": 92,
+  "rows": [
+    {
+      "backend": "matrix exponential",
+      "case": "bolus, infusion, bolus",
+      "error": {
+        "first": 1.5178846904115718e-14,
+        "second": 2.2335645648006526e-14,
+        "third": 3.242600275456783e-14,
+        "value": 1.4016117720915292e-14
+      },
+      "peripherals": 2,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "analytical",
+      "case": "bolus, infusion, bolus",
+      "error": {
+        "first": 1.0176234394603802e-14,
+        "second": 2.0004969580388553e-14,
+        "third": 8.054929780136987e-14,
+        "value": 9.693853628715583e-15
+      },
+      "peripherals": 2,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "case": "bolus, infusion, bolus",
+      "error": {
+        "first": 2.3479652670532332e-14,
+        "second": 7.044482331881056e-14,
+        "third": 7.425951350105291e-14,
+        "value": 2.4597422791643032e-14
+      },
+      "peripherals": 4,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "case": "bolus, infusion, bolus",
+      "error": {
+        "first": 2.9388187300017446e-14,
+        "second": 3.415617443292161e-14,
+        "third": 5.0025483165208036e-14,
+        "value": 2.8822550391891506e-14
+      },
+      "peripherals": 7,
+      "tolerance": 1e-11
+    },
+    {
+      "backend": "matrix exponential",
+      "case": "two depots, fitted fractions",
+      "error": {
+        "first": 2.207746791113562e-14,
+        "second": 2.674933830909514e-14,
+        "third": 2.086047463689876e-14,
+        "value": 1.513385305572355e-14
+      },
+      "peripherals": 4,
+      "tolerance": 1e-11
+    }
+  ],
+  "table": "post_dose_reference"
+}

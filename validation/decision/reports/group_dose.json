@@ -391,7 +391,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 0.6702026856278285,
+          "value": 0.6702026856278288,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -402,7 +402,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.818162951713443,
+      "cost": 1.8181629517134432,
       "relative_violation": 0.0
     },
     {
@@ -475,7 +475,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 1.3486036113602062,
+          "value": 1.3486036113602067,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -547,7 +547,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5571399138245359,
+          "value": 0.557139913824536,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -631,7 +631,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5571399138245359,
+          "value": 0.557139913824536,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -654,7 +654,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.7584297717610956,
+      "cost": 0.7584297717610957,
       "relative_violation": 0.0
     },
     {
@@ -715,7 +715,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5571399138245359,
+          "value": 0.557139913824536,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -727,7 +727,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 0.6702026856278285,
+          "value": 0.6702026856278288,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -738,7 +738,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.2273425994523643,
+      "cost": 1.2273425994523648,
       "relative_violation": 0.0
     },
     {
@@ -799,7 +799,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5571399138245359,
+          "value": 0.557139913824536,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -811,7 +811,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 1.3486036113602062,
+          "value": 1.3486036113602067,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -822,7 +822,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.905743525184742,
+      "cost": 1.9057435251847425,
       "relative_violation": 0.0
     },
     {
@@ -883,7 +883,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5137149233552306,
+          "value": 0.5137149233552307,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -906,7 +906,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.2836302445626278,
+      "cost": 1.283630244562628,
       "relative_violation": 0.0
     },
     {
@@ -967,7 +967,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5137149233552306,
+          "value": 0.5137149233552307,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -990,7 +990,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.7150047812917903,
+      "cost": 0.7150047812917905,
       "relative_violation": 0.0
     },
     {
@@ -1051,7 +1051,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5137149233552306,
+          "value": 0.5137149233552307,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -1063,7 +1063,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 0.6702026856278285,
+          "value": 0.6702026856278288,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -1074,7 +1074,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.1839176089830592,
+      "cost": 1.1839176089830596,
       "relative_violation": 0.0
     },
     {
@@ -1135,7 +1135,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.5137149233552306,
+          "value": 0.5137149233552307,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -1147,7 +1147,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 1.3486036113602062,
+          "value": 1.3486036113602067,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -1158,7 +1158,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.862318534715437,
+      "cost": 1.8623185347154374,
       "relative_violation": 0.0
     },
     {
@@ -1399,7 +1399,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 0.6702026856278285,
+          "value": 0.6702026856278288,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -1410,7 +1410,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.755701275776951,
+      "cost": 1.7557012757769512,
       "relative_violation": 0.0
     },
     {
@@ -1483,7 +1483,7 @@
         {
           "id": "auc_heavy",
           "role": "objective",
-          "value": 1.3486036113602062,
+          "value": 1.3486036113602067,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -1494,7 +1494,7 @@
         }
       ],
       "feasible": true,
-      "cost": 2.4341022015093285,
+      "cost": 2.4341022015093294,
       "relative_violation": 0.0
     }
   ],

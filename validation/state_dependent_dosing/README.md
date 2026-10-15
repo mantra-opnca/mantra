@@ -33,10 +33,10 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `one_compartment_bolus` | one_compartment_linear (IV bolus) | RK4, step 1e-3 h | 96 | 1.87e-14 | 4.52e-15 | 1e-08 |
 | `iv_infusion` | one_compartment_linear (IV infusion) | RK4, step 1e-3 h | 96 | 1.64e-14 | 4.14e-15 | 1e-08 |
 | `mammillary_depot` | mammillary_linear (depot dosing, one peripheral) | RK4, step 1e-3 h | 96 | 4.49e-14 | 1.38e-14 | 1e-08 |
-| `depot_dose_fraction` | mammillary_linear (two parallel depots, event-scoped dose fractions) | RK4, step 1e-3 h | 96 | 9.59e-14 | 1.10e-14 | 1e-08 |
+| `depot_dose_fraction` | mammillary_linear (two parallel depots, event-scoped dose fractions) | RK4, step 1e-3 h | 96 | 8.17e-14 | 1.02e-14 | 1e-08 |
 | `michaelis_menten` | one_compartment_michaelis_menten | RK4, step 1e-3 h | 96 | 8.44e-15 | 4.77e-15 | 1e-07 |
 | `zero_order` | one_compartment_zero_order_elimination | exact clamped depletion | 96 | 0 | 0 | 1e-07 |
-| `matrix_exponential` | matrix_exponential (two compartments; bolus and infusion doses) | RK4, step 1e-3 h | 96 | 3.34e-13 | 6.10e-15 | 1e-08 |
+| `matrix_exponential` | matrix_exponential (two compartments; bolus and infusion doses) | RK4, step 1e-3 h | 96 | 1.04e-12 | 1.86e-14 | 1e-08 |
 | `generic_ode` | generic_ode (diffsol BDF; bolus magnitude) | closed-form piecewise solution (amounts) | 96 | 3.24e-06 | 2.53e-07 | 1e-05 |
 | `occasion_one_compartment` | one_compartment_linear, occasion-level effects | hand-derived closed form (per-occasion mono-exponential) | 96 | 8.88e-16 | 1.67e-16 | 1e-08 |
 | `occasion_generic_ode` | generic_ode, occasion-level effects (diffsol BDF) | hand-derived closed form (amounts) | 96 | 2.67e-06 | 2.40e-07 | 1e-05 |
@@ -58,14 +58,14 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `one_compartment_bolus` | d prediction / d eta_2 | 96 | 1e-06 | 7.42e-10 | 5.94 |
 | `iv_infusion` | d prediction / d eta_1 | 96 | 1e-06 | 3.53e-09 | 6.53 |
 | `iv_infusion` | d prediction / d eta_2 | 96 | 1e-06 | 4.10e-09 | 5.06 |
-| `mammillary_depot` | d prediction / d eta_1 | 96 | 1e-06 | 1.17e-09 | 1.28 |
-| `mammillary_depot` | d prediction / d eta_2 | 96 | 1e-06 | 1.94e-09 | 2.41 |
-| `mammillary_depot` | d prediction / d eta_3 | 96 | 1e-06 | 7.50e-10 | 1.67 |
-| `depot_dose_fraction` | d prediction / d eta_1 | 96 | 1e-06 | 1.58e-08 | 10.9 |
-| `depot_dose_fraction` | d prediction / d log D50 | 96 | 1e-06 | 3.31e-09 | 0.274 |
+| `mammillary_depot` | d prediction / d eta_1 | 96 | 1e-06 | 1.28e-09 | 1.28 |
+| `mammillary_depot` | d prediction / d eta_2 | 96 | 1e-06 | 1.61e-09 | 2.41 |
+| `mammillary_depot` | d prediction / d eta_3 | 96 | 1e-06 | 1.30e-09 | 1.67 |
+| `depot_dose_fraction` | d prediction / d eta_1 | 96 | 1e-06 | 8.46e-09 | 10.9 |
+| `depot_dose_fraction` | d prediction / d log D50 | 96 | 1e-06 | 3.40e-09 | 0.274 |
 | `michaelis_menten` | d prediction / d eta_1 | 96 | 1e-06 | 5.95e-10 | 1.26 |
 | `zero_order` | d prediction / d eta_1 | 96 | 1e-06 | 3.92e-10 | 2 |
-| `matrix_exponential` | d prediction / d eta_1 | 96 | 1e-06 | 9.44e-08 | 21.3 |
+| `matrix_exponential` | d prediction / d eta_1 | 96 | 1e-06 | 1.53e-07 | 21.3 |
 | `generic_ode` | d prediction / d eta_1 | 96 | 1e-04 | 9.08e-06 | 36.8 |
 | `generic_ode` | d prediction / d eta_2 | 96 | 1e-04 | 9.08e-06 | 40.6 |
 | `occasion_one_compartment` | d prediction / d eta_CL | 96 | 1e-06 | 1.05e-09 | 1.43 |
@@ -81,11 +81,11 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `iov_lumped` | d prediction / d eta_F (occasion 1) | 96 | 1e-06 | 9.41e-10 | 3.08 |
 | `iov_lumped` | d prediction / d eta_F (occasion 2) | 96 | 1e-06 | 4.74e-10 | 5.57 |
 | `iov_lumped` | d prediction / d eta_F (occasion 3) | 96 | 1e-06 | 3.60e-10 | 1.82 |
-| `absorption_first_order` | d prediction / d eta_KA | 96 | 1e-06 | 1.04e-09 | 4.39 |
-| `absorption_first_order` | d prediction / d eta_F | 96 | 1e-06 | 1.32e-09 | 4.79 |
+| `absorption_first_order` | d prediction / d eta_KA | 96 | 1e-06 | 9.54e-10 | 4.39 |
+| `absorption_first_order` | d prediction / d eta_F | 96 | 1e-06 | 9.41e-10 | 4.79 |
 | `absorption_zero_order` | d prediction / d eta_KA | 96 | 1e-06 | 0 | 0 |
 | `absorption_zero_order` | d prediction / d eta_F | 96 | 1e-06 | 4.91e-10 | 4.16 |
-| `absorption_parallel` | d prediction / d eta_KA | 96 | 1e-06 | 1.16e-09 | 1.06 |
+| `absorption_parallel` | d prediction / d eta_KA | 96 | 1e-06 | 1.17e-09 | 1.06 |
 | `absorption_parallel` | d prediction / d eta_F | 96 | 1e-06 | 1.14e-09 | 5.26 |
 | `absorption_k0ka` | d prediction / d eta_KA | 96 | 1e-06 | 8.42e-10 | 1.25 |
 | `absorption_k0ka` | d prediction / d eta_F | 96 | 1e-06 | 9.50e-10 | 4.8 |

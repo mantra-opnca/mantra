@@ -35,7 +35,7 @@
       0.0,
       0.07499999999999998
     ],
-    "value": -26.765215378752117,
+    "value": -26.765215378752096,
     "failure": null
   },
   "coordinate_labels": [
@@ -113,6 +113,6 @@
     "filename": "points.ndjson",
     "point_schema": "mantra.surface-exploration-point/v1alpha1",
     "rows": 13,
-    "sha256": "369a823d99f66b4ee1497b54f678724f34b88ccf701d8afaea23e44e4f0e9c3f"
+    "sha256": "f2103ef04a081318fd1060f1eb940eab186b75785839357c3bf8b9d79e4bcc99"
   }
 }

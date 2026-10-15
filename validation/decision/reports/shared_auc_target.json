@@ -144,7 +144,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 1.717236799002105,
+          "value": 1.7172367990021047,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -155,7 +155,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.717236799002105,
+      "cost": 1.7172367990021047,
       "relative_violation": 0.0
     },
     {
@@ -205,7 +205,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 1.099166163090111,
+          "value": 1.0991661630901108,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -216,7 +216,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.099166163090111,
+      "cost": 1.0991661630901108,
       "relative_violation": 0.0
     },
     {
@@ -266,7 +266,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 0.6544740729424506,
+          "value": 0.6544740729424505,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -277,7 +277,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.6544740729424506,
+      "cost": 0.6544740729424505,
       "relative_violation": 0.0
     },
     {
@@ -327,7 +327,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 0.7806487033627395,
+          "value": 0.7806487033627396,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -338,7 +338,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.7806487033627395,
+      "cost": 0.7806487033627396,
       "relative_violation": 0.0
     },
     {
@@ -388,7 +388,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 1.3234026264921706,
+          "value": 1.3234026264921708,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -399,7 +399,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.3234026264921706,
+      "cost": 1.3234026264921708,
       "relative_violation": 0.0
     },
     {
@@ -449,7 +449,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 1.9632327048486198,
+          "value": 1.96323270484862,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -460,7 +460,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.9632327048486198,
+      "cost": 1.96323270484862,
       "relative_violation": 0.0
     }
   ],
