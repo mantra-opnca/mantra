@@ -87,16 +87,17 @@ use crate::occasions::SubjectOccasionSchedule;
 const OBJECTIVE_NOISE_SAFETY: f64 = 10.0;
 
 /// Resolution of the conditional objective at a given value `objective`, for the kernel `plan`
-/// runs: `OBJECTIVE_NOISE_SAFETY * rtol * max(1, |objective|)` for a `generic_ode` component
-/// (whose objective is evaluated through an error-controlled integrator), and exactly `0.0` for
-/// the analytical and matrix-exponential kernels, whose objective is deterministic to rounding.
-/// A zero floor disables every noise-aware shortcut, so those kernels are bitwise unchanged.
+/// runs: `OBJECTIVE_NOISE_SAFETY * rtol * max(1, |objective|)` for a `generic_ode` component on
+/// its integrator (whose objective is evaluated through an error-controlled integrator), and
+/// exactly `0.0` for the analytical and matrix-exponential kernels and a `generic_ode` executed by
+/// the matrix exponential (issue #139), whose objective is deterministic to rounding. A zero floor
+/// disables every noise-aware shortcut, so those kernels are bitwise unchanged.
 pub(crate) fn objective_noise_floor(
     plan: &ExecutableModelPlan,
     tolerances: GenericOdeTolerances,
     objective: f64,
 ) -> f64 {
-    if matches!(plan.kernel, CompiledComponent::GenericOde(_)) {
+    if plan.kernel.is_numerically_integrated() {
         OBJECTIVE_NOISE_SAFETY * tolerances.rtol * objective.abs().max(1.0)
     } else {
         0.0

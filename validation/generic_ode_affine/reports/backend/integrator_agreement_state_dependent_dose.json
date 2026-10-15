@@ -1,0 +1,12 @@
+[
+  {
+    "errors": {
+      "first": 5.1393793684334394e-11,
+      "fourth": 2.7658412130395635e-9,
+      "second": 1.6872048487554566e-12,
+      "third": 1.58982041599808e-9,
+      "value": 7.74263146561661e-11
+    },
+    "scenario": "bioavailability resolved from the pre-dose response"
+  }
+]

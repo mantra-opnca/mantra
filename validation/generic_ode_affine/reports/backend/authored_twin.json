@@ -1,0 +1,12 @@
+[
+  {
+    "errors": {
+      "first": 1.1560628250161217e-15,
+      "fourth": 3.0957006810608456e-15,
+      "second": 1.6940411593724535e-15,
+      "third": 2.7350311006369196e-15,
+      "value": 8.529558681635671e-16
+    },
+    "scenario": "two-compartment fixture against its matrix_exponential twin"
+  }
+]

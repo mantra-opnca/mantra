@@ -30,7 +30,8 @@ pub(crate) fn joint_simultaneous_production_config(
 
 /// The concrete gradient backend a fit runs with (issue #253). An explicit
 /// `FullImplicitClosure`/`ImplicitAdjoint` is returned untouched; `Auto` becomes `ImplicitAdjoint`
-/// exactly where it was measured faster and is supported (a `generic_ode` plan under
+/// exactly where it was measured faster and is supported (a `generic_ode` plan on its integrator
+/// — not one the matrix exponential executes, issue #139 — under
 /// `bfgs`/`lbfgs`/`rbfgs`, without `eta_predictor`, without a `population_mixture` — `rbfgs`
 /// rejects the adjoint for one) and `FullImplicitClosure` everywhere else, so every other kernel
 /// and optimizer — `rtr` above all, whose matrix-free Hessian action makes the adjoint 3.5-4x slower
@@ -46,7 +47,7 @@ pub fn resolve_gradient_backend(
     let gradient_only =
         optimizer.spec().auto_gradient_backend == AutoGradientBackend::AdjointOnGenericOde;
     if gradient_only
-        && matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
+        && plan.kernel.is_numerically_integrated()
         && plan.population_mixture.is_none()
         && policy.eta_predictor == EtaPredictorMode::Off
     {

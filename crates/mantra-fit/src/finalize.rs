@@ -250,7 +250,7 @@ pub(crate) fn boundary_diagnostics(
         // of the objective, and it is reached above `eta_tolerance` only where the conditional
         // curvature is enormous, so this keeps the warning an unconverged mode used to carry
         // there (issue #273).
-        let resolution = if matches!(model.kernel, mantra_model::CompiledComponent::GenericOde(_)) {
+        let resolution = if model.kernel.is_numerically_integrated() {
             "(generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the \
              mode is as precise as the objective allows and is reported as converged"
         } else {

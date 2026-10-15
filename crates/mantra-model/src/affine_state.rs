@@ -818,6 +818,34 @@ mod tests {
     }
 
     #[test]
+    fn a_backend_set_on_a_plan_survives_a_value_update() {
+        // A fit moves the plan by recompiling it from the scientific model; a backend the plan was
+        // set to must not revert to the default there.
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/two_compartment_iv_bolus.model.json"
+        );
+        let package: crate::ModelPackage =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let plan = package
+            .compile()
+            .unwrap()
+            .with_generic_ode_backend(crate::CompiledGenericOdeBackend::MatrixExponential)
+            .unwrap();
+        let mut coordinates = plan.fixed_log_coordinates();
+        coordinates[0] += 0.1;
+        let moved = plan.with_fixed_log_coordinates(&coordinates).unwrap();
+        let crate::CompiledComponent::GenericOde(kernel) = &moved.kernel else {
+            unreachable!()
+        };
+        assert_eq!(
+            kernel.backend,
+            crate::CompiledGenericOdeBackend::MatrixExponential
+        );
+        assert!(!moved.kernel.is_numerically_integrated());
+    }
+
+    #[test]
     fn sums_products_quotients_negations_and_constants_are_affine() {
         let k12 = over(individual("Q_i"), individual("V1_i"));
         let plan = plan([

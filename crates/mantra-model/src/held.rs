@@ -19,7 +19,8 @@
 //! here (see `docs/model-ir.md`).
 
 use crate::{
-    ExecutableModelPlan, ParameterRole, RandomEffectBlock, RandomEffectLevel, ScientificModel,
+    CompiledComponent, ExecutableModelPlan, ParameterRole, RandomEffectBlock, RandomEffectLevel,
+    ScientificModel,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
@@ -406,6 +407,25 @@ impl ExecutableModelPlan {
         recompiled.series_backed_categorical_covariates =
             self.series_backed_categorical_covariates.clone();
         recompiled.has_covariate_occurred_series = self.has_covariate_occurred_series.clone();
+        // The execution backend a plan was set to (`with_mammillary_backend`,
+        // `with_generic_ode_backend`) outlives a value update too: a fresh `compile()` resolves the
+        // default one again, and a fit of a plan forced onto the other backend silently ran the
+        // default one from its first step on (found under issue #139). A value update never
+        // changes the structure a backend was chosen or proved for.
+        match (&self.kernel, &mut recompiled.kernel) {
+            (
+                CompiledComponent::MammillaryLinear(old),
+                CompiledComponent::MammillaryLinear(new),
+            ) => {
+                new.backend = old.backend;
+            }
+            (CompiledComponent::GenericOde(old), CompiledComponent::GenericOde(new))
+                if new.affine_state.form().is_some() =>
+            {
+                new.backend = old.backend;
+            }
+            _ => {}
+        }
         recompiled
     }
 

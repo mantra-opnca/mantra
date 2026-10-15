@@ -151,3 +151,124 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-packages:end -->
 
 </details>
+
+## 3. Matrix-exponential execution of a proved-affine component
+
+`crates/mantra-engine/src/generic_ode_exponential.rs` executes a component the proof accepted on
+the authored `matrix_exponential` component's own event loop and step
+(`matrix_exponential::simulate_linear_system`, `kernel_steps::matrix_exponential::advance`): the
+state is advanced across each inter-event interval by the Padé exponential of the augmented
+generator `[[A, b + u], [0, 0]]`, where `u` is the running finite-duration doses. `A` and `b` are
+the coefficient tape evaluated at the seeding's carrier, so every derivative order comes from the
+carrier, as in every other loop. What is `generic_ode`'s own is kept: where each dose shape lands,
+the rule for a recorded infusion stop, and the read-out, either a compartment or a declared output
+of the state. A step-series covariate breakpoint advances the state to the breakpoint, enters the
+new value and evaluates the generator again. The loop is shared through a `LinearSystem` trait; the
+authored component's implementation does exactly what its loop did before, and its tests are
+unchanged.
+
+At this stage the backend is reached only through `ExecutableModelPlan::with_generic_ode_backend`,
+a validation override. The default is still the integrator.
+
+### Agreement with the integrator
+
+`crates/mantra-engine/tests/generic_ode_exponential_backend.rs` runs the same model, events and
+parameters through both backends at the value, first order, joint second order and joint third and
+fourth order. The integrator runs at `rtol 1e-11`, `atol 1e-13`. The model is a depot, a
+two-compartment disposition, an effect compartment and a turnover the effect stimulates linearly.
+Its `A` is not a compartmental matrix, and its `b` is nonzero. It has two endpoints, one of them a
+declared output (`Central / V1`). The table gives the worst normwise relative disagreement per
+order:
+
+<!-- generated:backend-integrator-agreement:begin -->
+| scenario | value | first | second | third | fourth |
+|:--|--:|--:|--:|--:|--:|
+| IV bolus | 1.5e-10 | 9.6e-11 | 4.8e-12 | 2.3e-09 | 3.6e-09 |
+| two oral doses | 8.4e-11 | 2.3e-10 | 5.9e-12 | 1.4e-09 | 2.9e-09 |
+| overlapping infusions and a zero-order oral dose | 7.7e-11 | 7.7e-11 | 9.1e-12 | 2.1e-09 | 3.9e-09 |
+| partial and full resets to the baseline | 9.0e-11 | 9.5e-11 | 8.1e-12 | 1.9e-09 | 1.8e-09 |
+| bioavailability resolved from the pre-dose response | 7.7e-11 | 5.1e-11 | 1.7e-12 | 1.6e-09 | 2.8e-09 |
+| step-series covariate (oracle_generic_ode) | 7.0e-10 | 1.9e-10 | 8.7e-12 | 6.7e-09 | 1.7e-08 |
+| categorical covariate (initial_sex_categorical_generic_ode) | 1.1e-09 | 3.1e-10 | 3.5e-12 | 1.4e-09 | 7.0e-10 |
+<!-- generated:backend-integrator-agreement:end -->
+
+A one-percent change in one rate moves the value by more than a thousand times the value gate
+(`the_comparison_detects_a_one_percent_change_in_a_rate`). Three mutations were each confirmed to
+fail these tests:
+
+- dropping the constant term;
+- dropping the covariate breakpoints;
+- negating a coefficient wrongly in the proof (caught by the proof's own exactness test).
+
+### Against an independent reference
+
+`mantra_reference::ode::linear_ode_state_and_higher_order_sensitivity` is a Taylor exponential of
+the block-augmented sensitivity system. Its rate matrix and every derivative of it are written by
+hand from the model's closed form, so it shares nothing with either backend. The constant term is
+carried by a sixth state held at one. The comparison is in `log CL`, `log KE0` and `log SLOPE`,
+through fourth order, after an IV bolus from the baseline. The authored `matrix_exponential` twin
+of the two-compartment fixture is listed too: it builds its generator from declared edges rather
+than from the proof's tape.
+
+<!-- generated:backend-reference:begin -->
+| against | value | first | second | third | fourth |
+|:--|--:|--:|--:|--:|--:|
+| matrix exponential | 5.8e-14 | 5.9e-14 | 3.5e-13 | 9.2e-14 | 6.3e-14 |
+| integrator (default tolerance) | 3.2e-08 | 5.0e-08 | 6.5e-07 | 3.7e-07 | 1.3e-06 |
+| integrator (rtol 1e-11) | 1.2e-10 | 2.1e-10 | 3.1e-09 | 2.4e-09 | 9.5e-09 |
+| two-compartment fixture against its matrix_exponential twin | 8.5e-16 | 1.2e-15 | 1.7e-15 | 2.7e-15 | 3.1e-15 |
+<!-- generated:backend-reference:end -->
+
+### Cost and fit
+
+<!-- generated:backend-benchmark:begin -->
+Revision `452410eb16e8988778c7db9d82f516df0d77a59f` (dirty tree); optimizer `Rtr`; times in ms, integrator / matrix exponential, median of 5.
+
+| case | subjects | simulate | objective | gradient | fit | fit speedup | fit objective gap | largest parameter difference |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|
+| warfarin, depot and central (FeRx) | 10 | 2.35 / 1.22 | 9.76 / 2.62 | 26.6 / 7.71 | 0.725 s, 28 it / 0.254 s, 28 it | 2.9x | 3.1e-08 | 1.2e-07 |
+| PK and PD, two endpoints (FeRx) | 12 | 0.645 / 0.476 | 1.19 / 0.893 | 2.8 / 1.62 | 0.0293 s, 4 it / 0.0281 s, 4 it | 1.0x | 2.4e-08 | 5.1e-10 |
+| random slope, constant input only (FeRx) | 8 | 0.158 / 0.126 | 0.187 / 0.183 | 0.361 / 0.359 | 0.00751 s, 5 it / 0.00715 s, 5 it | 1.1x | 1.7e-13 | 3.4e-14 |
+| categorical covariate | 60 | 3.03 / 1.56 | 10.5 / 1.97 | 16.6 / 4.1 | 0.215 s, 8 it / 0.061 s, 8 it | 3.5x | 5.2e-08 | 6.7e-05 |
+| composed PK and effect compartment | 30 | 7.26 / 5.77 | 17.9 / 8.47 | 145 / 74.5 | 1.1 s, 6 it / 0.561 s, 6 it | 2.0x | 1.7e-07 | 2.8e-08 |
+<!-- generated:backend-benchmark:end -->
+
+![Integrator time over matrix-exponential time](assets/benchmark.svg)
+
+What this shows:
+
+- **Accuracy.** The exponential backend meets the independent reference to about `1e-13` at every
+  order through the fourth. The integrator at its default tolerance is `3e-8` to `1e-6` from the
+  same reference, and `1e-10` to `1e-8` at `rtol 1e-11`. On an affine component the exponential is
+  the more accurate of the two, not merely the faster.
+- **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues
+  #253/#254, the gain is modest: 1.0 to 5.4 times on the objective and gradient, and 1.0 to 3.5
+  times on a fit. It is not the 121 to 254 times
+  `validation/matrix_exponential/README.md` reported against the integrator of its time. It is
+  largest where the integrator works hardest: a depot feeding a central compartment, and a
+  60-subject population. It vanishes where the right-hand side is trivial (`dX/dt = B`).
+- **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to
+  the integrator's tolerance (objective gaps `1e-13` to `2e-7`).
+
+### What does not run on the backend yet
+
+Only the kernel dispatch (`GenericOdeDispatch`) is routed, at every order. That covers simulation,
+the Laplace objective and its closures, and therefore every fit through the default gradient. The
+other `generic_ode`-specific entry points still run the integrator on a plan forced onto the
+backend:
+
+| entry point | what it is | what it needs |
+|:--|:--|:--|
+| `conditional_nll_adjoint_gradient` | checkpointed adjoint (issue #129) | `Auto` no longer picks it for this backend; an explicit request falls back or is refused |
+| `simulate_subject_with_directional_sensitivities`, the conditional-mode directional cross term | matrix-free research primitives (issues #128/#129) | a directional seeding of the same loop, or a refusal as every other kernel has |
+| occasion-aware execution (`occasion_execution.rs`, value, second and directed third order) | IOV kernels (issue #244) | the loop already takes an occasion drive; it cannot yet combine one with series-covariate breakpoints |
+| `evaluate_probes` with decision seeds, `evaluate_ode_window_integral` | derived metrics (issues #64/#66) | probes through the same loop; an exact window integral of a compartment by an augmented exponential; an output's integral stays on the integrator |
+| lane passes (`lane_passes.rs`) | batched lanes (issue #17) | the matrix-exponential lane pass or none |
+
+Fixed in passing (issue #139): a backend a plan was set to now survives the recompile a value
+update makes (`ExecutableModelPlan::carry_held_into`). Before this, a fit of a plan forced onto the
+other backend ran the default one from its first step. That held for `with_mammillary_backend`
+too; none of issue #92's evidence fitted through it. The objective's noise floor, the `Auto`
+gradient backend, a fit's noise-floor wording and the event-scoped value trace now ask whether the
+kernel is numerically integrated (`CompiledComponent::is_numerically_integrated`), not whether it
+is a `generic_ode`.

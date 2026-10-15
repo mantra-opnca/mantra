@@ -4117,6 +4117,15 @@ impl CompiledComponent {
         }
     }
 
+    /// Whether the kernel's state is advanced by a numerical, error-controlled integrator: a
+    /// `generic_ode` component on its integrator backend (issue #139). Its objective is then
+    /// resolved only to the solver's tolerance, and its gradient may take the checkpointed
+    /// adjoint; every other kernel, and a `generic_ode` executed by the matrix exponential, is
+    /// deterministic to rounding.
+    pub fn is_numerically_integrated(&self) -> bool {
+        matches!(self, Self::GenericOde(kernel) if kernel.backend == CompiledGenericOdeBackend::Integrator)
+    }
+
     pub fn id(&self) -> &SemanticId {
         match self {
             Self::OneCompartmentLinear(kernel) => &kernel.id,

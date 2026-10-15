@@ -190,7 +190,6 @@
         {
           "compartment": "Central",
           "reason": {
-            "covariate": null,
             "kind": "smooth_covariate_coefficient",
             "through": "CL_i"
           }
@@ -216,7 +215,6 @@
         {
           "compartment": "Central",
           "reason": {
-            "covariate": null,
             "kind": "smooth_covariate_coefficient",
             "through": "CL_i"
           }
@@ -233,7 +231,6 @@
         {
           "compartment": "Central",
           "reason": {
-            "covariate": null,
             "kind": "smooth_covariate_coefficient",
             "through": "CL_i"
           }
@@ -250,7 +247,6 @@
         {
           "compartment": "Central",
           "reason": {
-            "covariate": null,
             "kind": "smooth_covariate_coefficient",
             "through": "CL_i"
           }

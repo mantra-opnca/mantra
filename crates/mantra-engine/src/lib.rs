@@ -1072,17 +1072,16 @@ implemented yet"
 /// [`simulate_subject`], additionally returning the value of every event-scoped parameter (an
 /// individual parameter reading `State`, issue #99) at each observation-like record and reset,
 /// evaluated from the compartment amounts after all earlier events. Supported for the analytical
-/// kernels; a `generic_ode` model batches its observation records through one continuous solve
-/// that never stops at them, so it is rejected explicitly rather than returning a partial trace.
+/// kernels and a `generic_ode` executed by the matrix exponential (issue #139); a `generic_ode` on
+/// its integrator batches its observation records through one continuous solve that never stops
+/// at them, so it is rejected explicitly rather than returning a partial trace.
 pub fn simulate_subject_with_event_scoped_values(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<EventScopedValues>)> {
-    if !model.event_scoped_parameters.is_empty()
-        && matches!(model.kernel, CompiledComponent::GenericOde(_))
-    {
+    if !model.event_scoped_parameters.is_empty() && model.kernel.is_numerically_integrated() {
         return Err(MantraError::Unsupported(
             "event-scoped values at observation records are not available for generic_ode \
 models: their observation records are integrated in one continuous run (issue #99)"

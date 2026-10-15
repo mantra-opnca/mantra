@@ -751,3 +751,49 @@ fn the_matrix_exponential_backend_against_the_reference_through_fourth_order() {
         ],
     );
 }
+
+/// The authored `matrix_exponential` twin of the two-compartment fixture: the same parameters and
+/// random effect, its rates written as transfers and an elimination. Both run the same event loop
+/// and step, so they differ only in how the generator is built — the authored component from its
+/// declared edges, the `generic_ode` from the affine proof's coefficient tape — and agree to
+/// rounding wherever the proof placed every coefficient.
+#[test]
+fn the_two_compartment_fixture_reproduces_its_authored_matrix_exponential_twin() {
+    let load = |path: &str| {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+        load_model_package(&std::fs::read(format!("{root}{path}")).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    };
+    let ode = exponential(&load("fixtures/two_compartment_iv_bolus.model.json"));
+    let twin = load("fixtures/two_compartment_matrix_exponential.model.json");
+    use DoseAdministration::Iv;
+    let mut events = vec![(0.0, None, dose(Iv, 100.0, None))];
+    events.extend(
+        [0.5, 1.0, 2.0, 4.0]
+            .iter()
+            .map(|&t| (t, None, EventKind::Observation { value: 1.0 })),
+    );
+    events.push((6.0, None, dose(Iv, 50.0, Some(2.0))));
+    events.extend(
+        [7.0, 8.0, 12.0, 24.0]
+            .iter()
+            .map(|&t| (t, None, EventKind::Observation { value: 1.0 })),
+    );
+    let errors = disagreement(
+        &twin,
+        &ode,
+        &subject(events),
+        GenericOdeSolverPolicy::default(),
+    );
+    assert!(errors.iter().all(|error| *error < 1e-12), "{errors:?}");
+    write_table(
+        "authored_twin",
+        vec![
+            json!({"scenario": "two-compartment fixture against its matrix_exponential twin",
+                    "errors": orders(&errors)}),
+        ],
+    );
+}

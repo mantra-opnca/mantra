@@ -641,6 +641,7 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
     # Issue #139: which checked-in generic_ode packages compilation proves affine in their state,
     # and why each of the rest is not; the README's survey tables and figure are rendered from it.
+    MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR=$PWD/validation/generic_ode_affine/reports/backend cargo test -q --release -p mantra-engine --test generic_ode_exponential_backend
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_affine_evidence.py .
     ./target/release/mantra simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
     ./target/release/examples/initial_state_occasion_baseline_evidence
@@ -1294,6 +1295,14 @@ mammillary-higher-order-full:
 mammillary-matrix-exponential-benchmark:
     cargo run -q --release -p mantra-engine --example mammillary_matrix_exponential_benchmark
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
+
+# Issue #139: the cost and fit of executing a generic_ode proved affine in its state by the matrix
+# exponential, beside the integrator, on four checked-in models (on demand; stamped with its
+# revision). Rendered into validation/generic_ode_affine/README.md.
+generic-ode-affine-benchmark:
+    cargo run -q --release -p mantra-fit --example generic_ode_affine_benchmark
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_affine_evidence.py .
 
 # Full 30-max-iterations population optimizer ablation study (issue #75). `just validation` runs
 # a reduced --max-iterations 8 smoke slice inline instead (issue #168) — same optimizer set, less

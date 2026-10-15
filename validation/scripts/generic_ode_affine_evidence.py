@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The affine-in-state survey of validation/generic_ode_affine (issue #139).
+"""The evidence of validation/generic_ode_affine (issue #139): the affine-in-state survey, the
+matrix-exponential backend's agreement tables and its cost study.
 
 Every checked-in model package with a `generic_ode` component (under `fixtures/` and `validation/`)
 is compiled by `mantra inspect-model`, which reports whether compilation proved the component's
@@ -7,8 +8,13 @@ dynamics affine in its state (`y' = A y + b`, `A` and `b` constant between event
 did not, every reason by name. The verdicts are written to `reports/affine_survey.json`, the
 README's survey tables are rendered from that report, and the figure is drawn from it.
 
-`--check` runs nothing and writes nothing: it fails if the README is not what the report renders
-to, or if the report contradicts what the README says of it.
+The backend's agreement tables are written by `crates/mantra-engine/tests/
+generic_ode_exponential_backend.rs` under `MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR` (`just validation`),
+and the cost study by `crates/mantra-fit/examples/generic_ode_affine_benchmark.rs` (on demand,
+`just generic-ode-affine-benchmark`, stamped with its revision); both are rendered here.
+
+`--check` runs nothing and writes nothing: it fails if the README is not what the reports render
+to, or if a report contradicts what the README says of it.
 
 Usage: generic_ode_affine_evidence.py [ROOT] [--check] [--mantra PATH]
 """
@@ -26,6 +32,13 @@ from render_parallel_readmes import replace_block, table  # noqa: E402
 LAYER = Path("validation/generic_ode_affine")
 REPORT = LAYER / "reports" / "affine_survey.json"
 FIGURE = LAYER / "assets" / "affine_survey.svg"
+# Written by `crates/mantra-engine/tests/generic_ode_exponential_backend.rs` under
+# `MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR` (`just validation`).
+TABLES = LAYER / "reports" / "backend"
+# The on-demand cost study (`just generic-ode-affine-benchmark`), stamped with its revision.
+BENCHMARK = LAYER / "reports" / "benchmark.json"
+BENCHMARK_FIGURE = LAYER / "assets" / "benchmark.svg"
+ORDERS = ["value", "first", "second", "third", "fourth"]
 
 REASONS = {
     "product_of_states": "product of state-reading factors",
@@ -167,10 +180,83 @@ def packages_block(report):
     return table(["package", "compartments", "verdict", "detail"], [":--", "--:", ":--", ":--"], rows)
 
 
-BLOCKS = {
+def sci(value):
+    return "0" if value == 0 else f"{value:.1e}"
+
+
+def load_tables(root):
+    names = ["integrator_agreement_pkpd", "integrator_agreement_state_dependent_dose",
+             "integrator_agreement_covariates", "reference_pkpd", "authored_twin"]
+    return {name: json.loads((root / TABLES / f"{name}.json").read_text()) for name in names}
+
+
+def agreement_block(evidence):
+    tables = evidence["tables"]
+    rows = []
+    for name in ("integrator_agreement_pkpd", "integrator_agreement_state_dependent_dose",
+                 "integrator_agreement_covariates"):
+        for row in tables[name]:
+            rows.append([row["scenario"]] + [sci(row["errors"][order]) for order in ORDERS])
+    return table(["scenario", "value", "first", "second", "third", "fourth"],
+                 [":--"] + ["--:"] * 5, rows)
+
+
+def reference_block(evidence):
+    tables = evidence["tables"]
+    rows = [[row["backend"]] + [sci(row["error"][order]) for order in ORDERS]
+            for row in tables["reference_pkpd"]]
+    rows += [[row["scenario"]] + [sci(row["errors"][order]) for order in ORDERS]
+             for row in tables["authored_twin"]]
+    return table(["against", "value", "first", "second", "third", "fourth"],
+                 [":--"] + ["--:"] * 5, rows)
+
+
+def benchmark_block(evidence):
+    benchmark = evidence["benchmark"]
+    if benchmark is None:
+        return "_Not yet run: `just generic-ode-affine-benchmark`._"
+    rows = []
+    for case in benchmark["cases"]:
+        integrator, exponential = case["integrator"], case["matrix_exponential"]
+
+        def pair(key):
+            return f"{integrator[key] * 1e3:.3g} / {exponential[key] * 1e3:.3g}"
+
+        def fit(arm):
+            if "error" in arm["fit"]:
+                return "failed"
+            converged = "" if arm["fit"]["converged"] else ", not converged"
+            return f"{arm['fit']['seconds']:.3g} s, {arm['fit']['iterations']} it{converged}"
+
+        gap = case["fit_objective_gap"]
+        difference = case["fit_parameter_largest_relative_difference"]
+        rows.append([
+            case["case"], case["subjects"], pair("simulate_seconds"), pair("objective_seconds"),
+            pair("gradient_seconds"), f"{fit(integrator)} / {fit(exponential)}",
+            f"{case['speedup']['fit']:.1f}x",
+            "-" if gap is None else sci(gap),
+            "-" if difference is None else sci(difference),
+        ])
+    head = (f"Revision `{benchmark.get('head', '?')}`"
+            f"{' (dirty tree)' if benchmark.get('working_tree_dirty') else ''}; "
+            f"optimizer `{benchmark['optimizer']}`; times in ms, integrator / matrix exponential, "
+            f"median of {benchmark['repeats']}.\n\n")
+    return head + table(
+        ["case", "subjects", "simulate", "objective", "gradient", "fit", "fit speedup",
+         "fit objective gap", "largest parameter difference"],
+        [":--", "--:", "--:", "--:", "--:", "--:", "--:", "--:", "--:"], rows)
+
+
+SURVEY_BLOCKS = {
     "affine-survey-summary": summary_block,
     "affine-survey-reasons": reasons_block,
     "affine-survey-packages": packages_block,
+}
+
+EVIDENCE_BLOCKS = {
+    "backend-integrator-agreement": agreement_block,
+    "backend-reference": reference_block,
+    "backend-benchmark": benchmark_block,
 }
 
 
@@ -203,6 +289,64 @@ def plot(root, report):
     plt.close(figure)
 
 
+def verify_backend(evidence):
+    tables = evidence["tables"]
+    reference = {row["backend"]: row["error"] for row in tables["reference_pkpd"]}
+    exponential = max(reference["matrix exponential"].values())
+    if exponential >= 1e-11:
+        raise SystemExit(f"the README says the exponential meets the reference to 1e-11: {exponential}")
+    default = max(reference["integrator (default tolerance)"].values())
+    if default <= 1e3 * exponential:
+        raise SystemExit("the README says the default integrator is far from the reference")
+    for row in tables["authored_twin"]:
+        if max(row["errors"].values()) >= 1e-12:
+            raise SystemExit("the README says the authored twin agrees to 1e-12")
+    benchmark = evidence["benchmark"]
+    if benchmark is not None:
+        # Timings are not asserted (they move with the machine); what the README says of the fits
+        # is: both backends converge, in the same number of iterations, to the same optimum.
+        for case in benchmark["cases"]:
+            arms = (case["integrator"]["fit"], case["matrix_exponential"]["fit"])
+            if not all(arm.get("converged") for arm in arms):
+                raise SystemExit(f"{case['case']}: the README says both fits converge")
+            if arms[0]["iterations"] != arms[1]["iterations"]:
+                raise SystemExit(f"{case['case']}: the README says both fits take as many steps")
+            if case["fit_objective_gap"] > 1e-6 * max(1.0, abs(arms[0]["objective"])):
+                raise SystemExit(f"{case['case']}: the README says both fits reach one optimum")
+
+
+def plot_benchmark(root, evidence):
+    import matplotlib.pyplot as plt
+    import dashboard_style
+
+    benchmark = evidence["benchmark"]
+    if benchmark is None:
+        return
+    dashboard_style.use()
+    cases = benchmark["cases"]
+    keys = [("simulate", "simulate"), ("objective", "Laplace objective"),
+            ("gradient", "gradient"), ("fit", "fit")]
+    figure, axis = plt.subplots(figsize=(10, 4))
+    width = 0.8 / len(keys)
+    for index, ((key, label), color) in enumerate(zip(keys, dashboard_style.SERIES)):
+        positions = [case_index + (index - (len(keys) - 1) / 2) * width
+                     for case_index in range(len(cases))]
+        axis.bar(positions, [case["speedup"][key] for case in cases], width, label=label,
+                 color=color)
+    axis.set_xticks(range(len(cases)))
+    axis.set_xticklabels([case["case"] for case in cases], fontsize=8)
+    axis.set_yscale("log")
+    axis.axhline(1.0, color=dashboard_style.TEXT_MUTED, linewidth=0.8)
+    axis.set_ylabel("integrator time / matrix-exponential time")
+    axis.set_title("Matrix-exponential execution of an affine generic_ode")
+    axis.set_axisbelow(True)
+    axis.grid(axis="y")
+    axis.legend(fontsize=8)
+    figure.tight_layout()
+    figure.savefig(root / BENCHMARK_FIGURE)
+    plt.close(figure)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -215,11 +359,19 @@ def main():
     else:
         report = survey(root, str(root / args.mantra))
     verify(report)
+    evidence = {
+        "tables": load_tables(root),
+        "benchmark": json.loads((root / BENCHMARK).read_text())
+        if (root / BENCHMARK).exists() else None,
+    }
+    verify_backend(evidence)
     readme = root / LAYER / "README.md"
     text = readme.read_text()
     rendered = text
-    for name, block in BLOCKS.items():
+    for name, block in SURVEY_BLOCKS.items():
         rendered = replace_block(rendered, name, block(report), readme)
+    for name, block in EVIDENCE_BLOCKS.items():
+        rendered = replace_block(rendered, name, block(evidence), readme)
     if args.check:
         if rendered != text:
             raise SystemExit(f"{readme} is not what its report renders to; run "
@@ -229,6 +381,7 @@ def main():
     (root / REPORT).write_text(json.dumps(report, indent=2) + "\n")
     readme.write_text(rendered)
     plot(root, report)
+    plot_benchmark(root, evidence)
 
 
 if __name__ == "__main__":

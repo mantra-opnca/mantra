@@ -1,0 +1,42 @@
+[
+  {
+    "errors": {
+      "first": 9.552150756908472e-11,
+      "fourth": 3.6072465286092017e-9,
+      "second": 4.840330866851062e-12,
+      "third": 2.342044238378109e-9,
+      "value": 1.548302776518848e-10
+    },
+    "scenario": "IV bolus"
+  },
+  {
+    "errors": {
+      "first": 2.3420874154739383e-10,
+      "fourth": 2.903443535085664e-9,
+      "second": 5.8835183354168246e-12,
+      "third": 1.3739221680578878e-9,
+      "value": 8.366122823999375e-11
+    },
+    "scenario": "two oral doses"
+  },
+  {
+    "errors": {
+      "first": 7.698630254940407e-11,
+      "fourth": 3.883420757316404e-9,
+      "second": 9.05905371044859e-12,
+      "third": 2.078293127612484e-9,
+      "value": 7.733757778693246e-11
+    },
+    "scenario": "overlapping infusions and a zero-order oral dose"
+  },
+  {
+    "errors": {
+      "first": 9.530896181101309e-11,
+      "fourth": 1.8063787942744787e-9,
+      "second": 8.106007366766913e-12,
+      "third": 1.8847889362345778e-9,
+      "value": 9.018014407961484e-11
+    },
+    "scenario": "partial and full resets to the baseline"
+  }
+]
