@@ -148,13 +148,13 @@ Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events
 
 | metric | kind | status | MANTRA | reference | rel. diff | evaluations |
 |---|---|---|---:|---:|---:|---:|
-| `nadir` | minimum | ok | 8.2280241 | 8.22802329 | 9.8e-08 | 63 |
-| `time_of_nadir` | time_of_minimum | ok | 8.2280241 | 8.22802329 | 1.0e-06 | 63 |
+| `nadir` | minimum | ok | 8.228024174 | 8.22802329 | 1.1e-07 | 63 |
+| `time_of_nadir` | time_of_minimum | ok | 8.228024174 | 8.22802329 | 1.5e-07 | 63 |
 | `baseline_max` | maximum | ok | 20 | 20 | 0.0e+00 | 33 |
-| `fall_through_15` | first_crossing | ok | 0.826513569 | 0.8265135647 | 4.2e-09 | 75 |
-| `recover_through_15` | first_crossing | ok | 14.94976721 | 14.94976712 | 6.0e-09 | 75 |
-| `time_below_15` | duration_below | ok | 14.12325364 | 14.12325356 | 6.1e-09 | 75 |
-| `auc_response` | integral | ok | 798.7924254 | 798.7924191 | 7.8e-09 | 85 |
+| `fall_through_15` | first_crossing | ok | 0.8265135694 | 0.8265135647 | 4.7e-09 | 75 |
+| `recover_through_15` | first_crossing | ok | 14.94976724 | 14.94976712 | 7.5e-09 | 75 |
+| `time_below_15` | duration_below | ok | 14.12325367 | 14.12325356 | 7.6e-09 | 75 |
+| `auc_response` | integral | ok | 798.7924254 | 798.7924191 | 7.9e-09 | 85 |
 
 ### Same model, PK endpoint selected instead (multi-endpoint) (`pd_concentration`)
 
@@ -162,7 +162,7 @@ Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events
 
 | metric | kind | status | MANTRA | reference | rel. diff | evaluations |
 |---|---|---|---:|---:|---:|---:|
-| `auc_amount` | integral | ok | 499.9661474 | 499.9661356 | 2.4e-08 | 93 |
+| `auc_amount` | integral | ok | 499.9661475 | 499.9661356 | 2.4e-08 | 93 |
 | `peak_amount` | maximum | ok | 100 | 100 | 0.0e+00 | 33 |
 | `fall_through_10` | first_crossing | ok | 11.51292567 | 11.51292546 | 1.8e-08 | 40 |
 
@@ -209,11 +209,11 @@ Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events
 
 | metric | kind | status | MANTRA | reference | rel. diff | evaluations |
 |---|---|---|---:|---:|---:|---:|
-| `nadir` | minimum | ok | 8.098516352 | 8.098515621 | 9.0e-08 | 63 |
-| `time_of_nadir` | time_of_minimum | ok | 8.098516352 | 8.098515621 | 1.3e-06 | 63 |
-| `auc_response` | integral | ok | 321.7801725 | 321.7801674 | 1.6e-08 | 77 |
-| `fall_through_15` | first_crossing | ok | 0.6628338974 | 0.6628339395 | 4.2e-08 | 75 |
-| `time_below_15` | duration_below | ok | 14.32941342 | 14.3294132 | 1.5e-08 | 75 |
+| `nadir` | minimum | ok | 8.098516439 | 8.098515621 | 1.0e-07 | 63 |
+| `time_of_nadir` | time_of_minimum | ok | 8.098516439 | 8.098515621 | 1.0e-07 | 63 |
+| `auc_response` | integral | ok | 321.7801726 | 321.7801674 | 1.6e-08 | 77 |
+| `fall_through_15` | first_crossing | ok | 0.6628339003 | 0.6628339395 | 3.9e-08 | 75 |
+| `time_below_15` | duration_below | ok | 14.32941343 | 14.3294132 | 1.6e-08 | 75 |
 
 ### Fixed cycles: a finite repeated-dose simulation, never called converged (`fixed_cycles_iv`)
 
@@ -360,9 +360,9 @@ independently from `solve_ivp` boundary states:
 | `steady_state_iv_bolus` | periodic_convergence | True / True | 13 / 13 | 8 | 7.7e-10 |
 | `steady_state_oral_bid` | periodic_convergence | True / True | 7 / 7 | 3 | 2.2e-12 |
 | `steady_state_two_compartment` | periodic_convergence | True / True | 48 / 48 | 30 | 2.8e-10 |
-| `steady_state_pd` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
-| `steady_state_pd_auc_adaptive_probe` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
-| `steady_state_pd_auc_ode_output_integral` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
+| `steady_state_pd` | periodic_convergence | True / True | 6 / 6 | 2 | 3.9e-06 |
+| `steady_state_pd_auc_adaptive_probe` | periodic_convergence | True / True | 6 / 6 | 2 | 3.9e-06 |
+| `steady_state_pd_auc_ode_output_integral` | periodic_convergence | True / True | 6 / 6 | 2 | 3.9e-06 |
 | `fixed_cycles_iv` | fixed_cycles | False / False | 4 / 4 | 0 | — |
 | `not_converged_iv` | periodic_convergence | False / False | 3 / 3 | 3 | 4.2e-15 |
 
@@ -489,10 +489,10 @@ The common path integrates by adaptive Simpson refinement over batched trajector
 
 | pair | values compared | max relative difference | `adaptive_probe` | `ode_output_integral` |
 |---|---:|---:|---:|---:|
-| `pd_response_auc` | 2 | 2.35e-08 | 0.006 s | 0.005 s |
-| `pd_concentration_auc` | 2 | 3.08e-08 | 0.006 s | 0.005 s |
-| `pd_population` | 4 | 2.27e-08 | 0.054 s | 0.027 s |
-| `steady_state_pd_auc` | 2 | 5.06e-08 | 0.042 s | 0.040 s |
+| `pd_response_auc` | 2 | 2.35e-08 | 0.005 s | 0.005 s |
+| `pd_concentration_auc` | 2 | 3.09e-08 | 0.005 s | 0.005 s |
+| `pd_population` | 4 | 2.28e-08 | 0.056 s | 0.027 s |
+| `steady_state_pd_auc` | 2 | 5.07e-08 | 0.044 s | 0.042 s |
 
 **What the measurement says.** Single-subject requests are dominated by process start-up, so the output integral is not measurably faster there; the `pd_population_auc` pair (500 keyed draws x 2 subjects x 2 metrics) is where the per-read cost shows. Earlier measurement (single runs) found one structural hot spot instead: every probe read re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401 burn-in cycles on each of a metric's hundreds of reads (5.1 s -> 0.7 s once the metrics scenario was truncated to the analysed cycle, results unchanged). The dense-trace cache is still **not built**: nothing measured needs it, and a cache would be a second, unchecked route to the same trajectory.
 

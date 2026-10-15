@@ -37,7 +37,7 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `michaelis_menten` | one_compartment_michaelis_menten | RK4, step 1e-3 h | 96 | 8.44e-15 | 4.77e-15 | 1e-07 |
 | `zero_order` | one_compartment_zero_order_elimination | exact clamped depletion | 96 | 0 | 0 | 1e-07 |
 | `matrix_exponential` | matrix_exponential (two compartments; bolus and infusion doses) | RK4, step 1e-3 h | 96 | 3.34e-13 | 6.10e-15 | 1e-08 |
-| `generic_ode` | generic_ode (diffsol BDF; bolus magnitude) | closed-form piecewise solution (amounts) | 96 | 3.24e-06 | 2.51e-07 | 1e-05 |
+| `generic_ode` | generic_ode (diffsol BDF; bolus magnitude) | closed-form piecewise solution (amounts) | 96 | 3.24e-06 | 2.53e-07 | 1e-05 |
 | `occasion_one_compartment` | one_compartment_linear, occasion-level effects | hand-derived closed form (per-occasion mono-exponential) | 96 | 8.88e-16 | 1.67e-16 | 1e-08 |
 | `occasion_generic_ode` | generic_ode, occasion-level effects (diffsol BDF) | hand-derived closed form (amounts) | 96 | 2.67e-06 | 2.40e-07 | 1e-05 |
 | `iov_lumped` | one_compartment_linear, iov_lumped | hand-derived closed form (per-occasion mono-exponential) | 96 | 0 | 0 | 1e-08 |
@@ -66,8 +66,8 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `michaelis_menten` | d prediction / d eta_1 | 96 | 1e-06 | 5.95e-10 | 1.26 |
 | `zero_order` | d prediction / d eta_1 | 96 | 1e-06 | 3.92e-10 | 2 |
 | `matrix_exponential` | d prediction / d eta_1 | 96 | 1e-06 | 9.44e-08 | 21.3 |
-| `generic_ode` | d prediction / d eta_1 | 96 | 1e-04 | 6.20e-05 | 36.8 |
-| `generic_ode` | d prediction / d eta_2 | 96 | 1e-04 | 6.20e-05 | 40.6 |
+| `generic_ode` | d prediction / d eta_1 | 96 | 1e-04 | 9.08e-06 | 36.8 |
+| `generic_ode` | d prediction / d eta_2 | 96 | 1e-04 | 9.08e-06 | 40.6 |
 | `occasion_one_compartment` | d prediction / d eta_CL | 96 | 1e-06 | 1.05e-09 | 1.43 |
 | `occasion_one_compartment` | d prediction / d kappa_CL (occasion 1) | 96 | 1e-06 | 5.42e-10 | 1.42 |
 | `occasion_one_compartment` | d prediction / d kappa_F (occasion 2) | 96 | 1e-06 | 6.12e-10 | 3.99 |
@@ -77,7 +77,7 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `occasion_generic_ode` | d prediction / d kappa_CL (occasion 1) | 96 | 1e-04 | 5.73e-05 | 28.5 |
 | `occasion_generic_ode` | d prediction / d kappa_F (occasion 2) | 96 | 1e-04 | 3.89e-06 | 79.7 |
 | `occasion_generic_ode` | d prediction / d kappa_A (occasion 2) | 96 | 1e-04 | 3.89e-06 | 79.7 |
-| `occasion_generic_ode` | d prediction / d kappa_F (occasion 3) | 96 | 1e-04 | 2.60e-06 | 59.3 |
+| `occasion_generic_ode` | d prediction / d kappa_F (occasion 3) | 96 | 1e-04 | 2.65e-06 | 59.3 |
 | `iov_lumped` | d prediction / d eta_F (occasion 1) | 96 | 1e-06 | 9.41e-10 | 3.08 |
 | `iov_lumped` | d prediction / d eta_F (occasion 2) | 96 | 1e-06 | 4.74e-10 | 5.57 |
 | `iov_lumped` | d prediction / d eta_F (occasion 3) | 96 | 1e-06 | 3.60e-10 | 1.82 |

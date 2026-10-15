@@ -1,31 +1,31 @@
 {
   "exact_control": {
     "description": "Model linear in eta and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group-hub population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 2.4158453015843406e-12,
+    "max_abs_difference": 2.4726887204451486e-12,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 2.3021584638627246e-12,
-        "joint_laplace_nll": 87.21097482587541,
+        "difference": 2.1316282072803006e-12,
+        "joint_laplace_nll": 87.21097482587527,
         "omega": 0.2,
-        "reference_nll": 87.21097482587311,
+        "reference_nll": 87.21097482587314,
         "sigma_group": 0.15
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 2.4158453015843406e-12,
-        "joint_laplace_nll": 83.68209128702307,
+        "difference": 2.4726887204451486e-12,
+        "joint_laplace_nll": 83.68209128702304,
         "omega": 0.1,
-        "reference_nll": 83.68209128702065,
+        "reference_nll": 83.68209128702057,
         "sigma_group": 0.3
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
         "difference": 1.1510792319313623e-12,
-        "joint_laplace_nll": 90.36838849313597,
+        "joint_laplace_nll": 90.36838849313591,
         "omega": 0.3,
-        "reference_nll": 90.36838849313482,
+        "reference_nll": 90.36838849313476,
         "sigma_group": 0.05
       }
     ]

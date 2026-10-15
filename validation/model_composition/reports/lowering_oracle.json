@@ -23,7 +23,7 @@
         "conditional_nll": 4.314080975407442e-11,
         "gradient": 4.204928856060304e-11,
         "hessian": 1.6430918675689115e-10,
-        "prediction": 8.293317804646362e-10
+        "prediction": 1.0035658614998514e-9
       },
       "smallest_prediction_at_modes": 0.0039276768046940785,
       "status": "lowered",
@@ -52,7 +52,7 @@
         "conditional_nll": 5.388083842699414e-11,
         "gradient": 2.5871634228435257e-10,
         "hessian": 1.0956625539388137e-9,
-        "prediction": 1.4981898781724562e-9
+        "prediction": 1.497892079769103e-9
       },
       "smallest_prediction_at_modes": 0.28837838205309585,
       "status": "lowered",
@@ -113,7 +113,7 @@
         "conditional_nll": 5.388083842699414e-11,
         "gradient": 2.5871634228435257e-10,
         "hessian": 1.0956625539388137e-9,
-        "prediction": 1.699879092832189e-9
+        "prediction": 1.7031190762016346e-9
       },
       "smallest_prediction_at_modes": 0.9597034552515464,
       "status": "lowered",
@@ -140,7 +140,7 @@
         "conditional_nll": 7.86800539842983e-11,
         "gradient": 5.576083639304146e-11,
         "hessian": 4.30157463093805e-10,
-        "prediction": 1.3143647983434638e-9
+        "prediction": 1.3167392123671274e-9
       },
       "smallest_prediction_at_modes": 0.1319243074007912,
       "status": "lowered",
@@ -166,7 +166,7 @@
         "conditional_nll": 4.069359037842785e-12,
         "gradient": 2.3963230606419747e-11,
         "hessian": 3.389451314238146e-11,
-        "prediction": 9.922337218212937e-10
+        "prediction": 9.91264263199475e-10
       },
       "smallest_prediction_at_modes": 2.9678530484977044,
       "status": "lowered",
@@ -217,7 +217,7 @@
         "conditional_nll": 1.311398919860109e-11,
         "gradient": 3.446142118742961e-11,
         "hessian": 1.2338444165865124e-10,
-        "prediction": 2.979719123961945e-9
+        "prediction": 2.9798105344122864e-9
       },
       "smallest_prediction_at_modes": 0.5589260647260246,
       "status": "lowered",
@@ -270,7 +270,7 @@
         "conditional_nll": 3.2253444454013546e-11,
         "gradient": 5.696176571797002e-11,
         "hessian": 1.5187395067686164e-10,
-        "prediction": 3.2660875508494904e-9
+        "prediction": 3.2852391557098684e-9
       },
       "smallest_prediction_at_modes": 0.5306559594385157,
       "status": "lowered",
@@ -520,7 +520,7 @@
         "conditional_nll": 4.652156169099577e-12,
         "gradient": 1.1417440829932841e-11,
         "hessian": 5.922522507339797e-11,
-        "prediction": 2.3046435181730285e-9
+        "prediction": 2.554305832303504e-9
       },
       "smallest_prediction_at_modes": 0.0002225412062494705,
       "status": "lowered",
@@ -547,7 +547,7 @@
         "conditional_nll": 2.1384446303597443e-11,
         "gradient": 3.9300595585974375e-11,
         "hessian": 1.0748058715650351e-10,
-        "prediction": 2.3046435181730285e-9
+        "prediction": 2.554305832303504e-9
       },
       "smallest_prediction_at_modes": 0.029327106549576532,
       "status": "lowered",
@@ -586,7 +586,7 @@
         "conditional_nll": 1.1759301374593228e-10,
         "gradient": 5.298311306521414e-10,
         "hessian": 7.60475286812504e-10,
-        "prediction": 2.5093051879555633e-9
+        "prediction": 2.5181312954192072e-9
       },
       "smallest_prediction_at_modes": 2.7876010697737903,
       "status": "lowered",
@@ -620,7 +620,7 @@
         "conditional_nll": 1.1759301374593228e-10,
         "gradient": 8.406202612982124e-10,
         "hessian": 1.2329328468046942e-9,
-        "prediction": 5.4035232116160876e-9
+        "prediction": 5.391260318258531e-9
       },
       "smallest_prediction_at_modes": 2.7876010697737903,
       "status": "lowered",
@@ -705,7 +705,7 @@
         "conditional_nll": 1.0487543099142082e-11,
         "gradient": 2.7107180811419653e-11,
         "hessian": 1.2287741388373923e-10,
-        "prediction": 2.9790560507344423e-9
+        "prediction": 2.991849771702541e-9
       },
       "smallest_prediction_at_modes": 0.001553882749579642,
       "status": "lowered",
@@ -733,7 +733,7 @@
         "conditional_nll": 2.613683968355028e-11,
         "gradient": 4.139148243564693e-11,
         "hessian": 1.2287741388373923e-10,
-        "prediction": 2.965224151078411e-9
+        "prediction": 2.8949021973516356e-9
       },
       "smallest_prediction_at_modes": 0.08836333172467378,
       "status": "lowered",
@@ -823,7 +823,7 @@
         "conditional_nll": 9.604808323924427e-13,
         "gradient": 7.2175296163888116e-12,
         "hessian": 8.075922190889524e-12,
-        "prediction": 1.792533344913735e-9
+        "prediction": 1.9026191750661305e-9
       },
       "smallest_prediction_at_modes": 1.1538310485975392,
       "status": "lowered",
@@ -848,7 +848,7 @@
         "conditional_nll": 1.202329229000559e-12,
         "gradient": 1.9775397735651928e-11,
         "hessian": 2.187543480467531e-11,
-        "prediction": 2.5086013648224754e-9
+        "prediction": 2.51199060504758e-9
       },
       "smallest_prediction_at_modes": 0.4748128352148545,
       "status": "lowered",
@@ -950,7 +950,7 @@
         "conditional_nll": 1.4039897489138606e-11,
         "gradient": 2.5866878275324166e-11,
         "hessian": 3.0509444172043833e-10,
-        "prediction": 2.4475181978211795e-9
+        "prediction": 2.4615368791680614e-9
       },
       "smallest_prediction_at_modes": 0.613002939831358,
       "status": "lowered",
@@ -981,7 +981,7 @@
         "conditional_nll": 1.3112911202457131e-11,
         "gradient": 2.2469183356122057e-11,
         "hessian": 1.755222234124054e-10,
-        "prediction": 2.412970949953075e-9
+        "prediction": 2.4181248224465387e-9
       },
       "smallest_prediction_at_modes": 0.6409048214610871,
       "status": "lowered",
@@ -1122,7 +1122,7 @@
         "conditional_nll": 1.3112911202457131e-11,
         "gradient": 2.2469183356122057e-11,
         "hessian": 1.755222234124054e-10,
-        "prediction": 2.412970949953075e-9
+        "prediction": 2.4181248224465387e-9
       },
       "smallest_prediction_at_modes": 0.6409048214610871,
       "status": "lowered",
@@ -1368,7 +1368,7 @@
         "conditional_nll": 6.155488197774294e-12,
         "gradient": 7.287838803952806e-12,
         "hessian": 4.686080939311744e-12,
-        "prediction": 2.289030887633383e-9
+        "prediction": 2.3021419191964072e-9
       },
       "smallest_prediction_at_modes": 0.4580987104384315,
       "status": "lowered",
@@ -1602,7 +1602,7 @@
         "conditional_nll": 1.6687611553441723e-11,
         "gradient": 4.193632385663376e-11,
         "hessian": 1.3042645006910136e-10,
-        "prediction": 1.9924242177222447e-9
+        "prediction": 2.0895385442579994e-9
       },
       "smallest_prediction_at_modes": 0.5451760319858588,
       "status": "lowered",
@@ -1629,7 +1629,7 @@
         "conditional_nll": 1.830263291792552e-12,
         "gradient": 5.582412214175806e-12,
         "hessian": 1.6866808995084132e-11,
-        "prediction": 7.157041807330454e-9
+        "prediction": 7.176511323460852e-9
       },
       "smallest_prediction_at_modes": 8.967631316354426,
       "status": "lowered",
@@ -1681,7 +1681,7 @@
         "conditional_nll": 1.2345039682281194e-11,
         "gradient": 1.753135432682472e-11,
         "hessian": 2.1570505869494297e-11,
-        "prediction": 1.833098664186266e-9
+        "prediction": 1.8355614778933472e-9
       },
       "smallest_prediction_at_modes": 0.03960824547526768,
       "status": "lowered",
@@ -1760,7 +1760,7 @@
         "conditional_nll": 7.283042095278584e-12,
         "gradient": 3.271309223379625e-11,
         "hessian": 1.0468944983330823e-10,
-        "prediction": 3.145343793381377e-9
+        "prediction": 3.145609139209336e-9
       },
       "smallest_prediction_at_modes": 0.5598329102144481,
       "status": "lowered",
@@ -1874,7 +1874,7 @@
         "relative_gap": 2.4645489644350533e-13
       },
       "max_relative_gap": {
-        "prediction": 2.598645306315012e-9
+        "prediction": 2.6043224036528597e-9
       },
       "smallest_prediction_at_modes": 0.13967033252771138,
       "status": "lowered",
@@ -1909,7 +1909,7 @@
         "relative_gap": 6.51403004972276e-13
       },
       "max_relative_gap": {
-        "prediction": 2.643213732059941e-9
+        "prediction": 2.637250675876233e-9
       },
       "smallest_prediction_at_modes": 0.188307654211896,
       "status": "lowered",
@@ -1999,7 +1999,7 @@
         "error": "Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
       },
       "max_relative_gap": {
-        "prediction": 2.289030887633383e-9
+        "prediction": 2.3021419191964072e-9
       },
       "status": "lowered",
       "subjects": 2
@@ -2019,7 +2019,7 @@
         "error": "Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
       },
       "max_relative_gap": {
-        "prediction": 2.289030887633383e-9
+        "prediction": 2.3021419191964072e-9
       },
       "status": "lowered",
       "subjects": 2
@@ -2091,7 +2091,7 @@
         "conditional_nll": 4.155519356259464e-11,
         "gradient": 4.268188908604232e-9,
         "hessian": 1.4722416552287677e-9,
-        "prediction": 2.4481446933786463e-9
+        "prediction": 2.4485328779138195e-9
       },
       "smallest_prediction_at_modes": 0.0017588589643300712,
       "status": "lowered",
@@ -2124,7 +2124,7 @@
         "conditional_nll": 2.5464709340565124e-11,
         "gradient": 6.498138447425669e-10,
         "hessian": 1.8182197493206172e-9,
-        "prediction": 2.549517459209274e-9
+        "prediction": 2.559301660111223e-9
       },
       "smallest_prediction_at_modes": 0.0012929488736101262,
       "status": "lowered",
@@ -2171,7 +2171,7 @@
         "error": "Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
       },
       "max_relative_gap": {
-        "prediction": 2.289030887633383e-9
+        "prediction": 2.3021419191964072e-9
       },
       "status": "lowered",
       "subjects": 2
@@ -2191,7 +2191,7 @@
         "error": "Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject IvBolus failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
       },
       "max_relative_gap": {
-        "prediction": 2.289030887633383e-9
+        "prediction": 2.3021419191964072e-9
       },
       "status": "lowered",
       "subjects": 2
@@ -2226,7 +2226,7 @@
         "relative_gap": 6.13542599880825e-13
       },
       "max_relative_gap": {
-        "prediction": 2.756885592227546e-9
+        "prediction": 2.757950480690976e-9
       },
       "smallest_prediction_at_modes": 0.27721939795643924,
       "status": "lowered",
@@ -2249,7 +2249,7 @@
         "relative_gap": 6.13542599880825e-13
       },
       "max_relative_gap": {
-        "prediction": 2.756885592227546e-9
+        "prediction": 2.757950480690976e-9
       },
       "smallest_prediction_at_modes": 0.27721939795643924,
       "status": "lowered",
@@ -2274,7 +2274,7 @@
         "conditional_nll": 1.0143634513438854e-11,
         "gradient": 6.071245520512225e-11,
         "hessian": 2.2848184292290483e-10,
-        "prediction": 2.644212257034785e-9
+        "prediction": 2.644238318017439e-9
       },
       "smallest_prediction_at_modes": 0.19067726774531624,
       "status": "lowered",
@@ -2325,7 +2325,7 @@
         "conditional_nll": 7.689008560854042e-12,
         "gradient": 4.6159247062933033e-10,
         "hessian": 1.8838296383976703e-10,
-        "prediction": 2.395862928515187e-9
+        "prediction": 2.396772219676845e-9
       },
       "smallest_prediction_at_modes": 0.18099599538958752,
       "status": "lowered",
@@ -2610,7 +2610,7 @@
         "conditional_nll": 0.0,
         "gradient": 1.6239870588643936e-19,
         "hessian": 6.992885428961313e-19,
-        "prediction": 5.474222695034491e-13
+        "prediction": 8.162598589352651e-13
       },
       "smallest_prediction_at_modes": 3.8575252937875815e-6,
       "status": "lowered",
@@ -2793,7 +2793,7 @@
         "conditional_nll": 5.299846897170583e-12,
         "gradient": 1.2541350139150769e-11,
         "hessian": 2.840674249259627e-11,
-        "prediction": 1.4607858167997967e-9
+        "prediction": 1.4607746694982017e-9
       },
       "smallest_prediction_at_modes": 0.2309023990235177,
       "status": "lowered",
@@ -2820,7 +2820,7 @@
         "conditional_nll": 6.90912730135702e-12,
         "gradient": 2.7769989677755177e-11,
         "hessian": 8.103424472108127e-11,
-        "prediction": 1.0131108814901485e-9
+        "prediction": 1.0131084255793415e-9
       },
       "smallest_prediction_at_modes": 0.2401535545950834,
       "status": "lowered",
@@ -2848,7 +2848,7 @@
         "conditional_nll": 2.7339860484450663e-12,
         "gradient": 1.005254556919805e-10,
         "hessian": 1.3425427350204616e-10,
-        "prediction": 2.022624555267967e-9
+        "prediction": 2.0226473315956526e-9
       },
       "smallest_prediction_at_modes": 0.22980632331482828,
       "status": "lowered",
@@ -2876,7 +2876,7 @@
         "conditional_nll": 2.37960837215603e-11,
         "gradient": 2.72056625035046e-10,
         "hessian": 2.8577193657010127e-10,
-        "prediction": 1.8014064734372633e-9
+        "prediction": 1.8013110438655272e-9
       },
       "smallest_prediction_at_modes": 0.23986061718677384,
       "status": "lowered",
@@ -3194,7 +3194,7 @@
         "conditional_nll": 1.9161915175587388e-11,
         "gradient": 5.0459126277712144e-11,
         "hessian": 8.947931871082302e-11,
-        "prediction": 6.2227763399573155e-9
+        "prediction": 6.326788053341914e-9
       },
       "smallest_prediction_at_modes": 5.025815120033432,
       "status": "lowered",
@@ -3219,7 +3219,7 @@
         "conditional_nll": 0.0,
         "gradient": 5.553094774743276e-11,
         "hessian": 3.939725965795945e-11,
-        "prediction": 5.5514572588217205e-9
+        "prediction": 5.633508460575584e-9
       },
       "smallest_prediction_at_modes": 4.776084139462469,
       "status": "lowered",
@@ -3538,7 +3538,7 @@
         "conditional_nll": 2.0522860617254197e-13,
         "gradient": 1.8163621332526064e-12,
         "hessian": 9.510697183144534e-13,
-        "prediction": 1.5174381647633501e-9
+        "prediction": 1.7346058957201086e-9
       },
       "smallest_prediction_at_modes": 3.0261966730854235,
       "status": "lowered",
@@ -3556,14 +3556,14 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": 549.1434228104655,
-        "generic_ode": 548.4562875091017,
-        "relative_gap": 0.0012490112084836114
+        "generic_ode": 548.442257781451,
+        "relative_gap": 0.001274513154101811
       },
       "max_relative_gap": {
         "conditional_nll": 2.1786309234352387e-14,
         "gradient": 2.9049971661265977e-13,
         "hessian": 7.457214680923878e-12,
-        "prediction": 1.5174381647633501e-9
+        "prediction": 1.7346058957201086e-9
       },
       "smallest_prediction_at_modes": 2.233801334658071e-15,
       "status": "lowered",

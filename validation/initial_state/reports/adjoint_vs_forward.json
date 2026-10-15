@@ -4,351 +4,351 @@
       "case": "baseline_only",
       "coordinates": [
         {
-          "abs_diff": 8.858733909988814e-6,
+          "abs_diff": 8.953849977899608e-6,
           "adjoint": -6.558700590562429,
           "coordinate": "CL",
-          "forward": -6.558691731828519,
-          "scaled_diff": 1.1719930147020036e-6
+          "forward": -6.558691636712451,
+          "scaled_diff": 1.184576697693407e-6
         },
         {
-          "abs_diff": 0.000018094258360079607,
+          "abs_diff": 0.000018274798300410566,
           "adjoint": 10.882902858925917,
           "coordinate": "V",
-          "forward": 10.882884764667557,
-          "scaled_diff": 1.5227159665707509e-6
+          "forward": 10.882884584127616,
+          "scaled_diff": 1.5379092652991726e-6
         },
         {
-          "abs_diff": 6.275109143416557e-8,
+          "abs_diff": 8.711973009667418e-8,
           "adjoint": 17.1448968885851,
           "coordinate": "A0",
-          "forward": 17.14489682583401,
-          "scaled_diff": 3.4583327773362133e-9
+          "forward": 17.14489680146537,
+          "scaled_diff": 4.801335110907792e-9
         },
         {
-          "abs_diff": 0.000011947919499100124,
+          "abs_diff": 0.000012025002769755488,
           "adjoint": -1.617685620191112,
           "coordinate": "Q",
-          "forward": -1.617673672271613,
-          "scaled_diff": 4.5643273360088995e-6
+          "forward": -1.6176735951883423,
+          "scaled_diff": 4.593774713493371e-6
         },
         {
-          "abs_diff": 2.7123950490093307e-6,
+          "abs_diff": 2.7040544523515564e-6,
           "adjoint": -2.7065166481723764,
           "coordinate": "V2",
-          "forward": -2.7065193605674254,
-          "scaled_diff": 7.317903362021275e-7
+          "forward": -2.7065193522268287,
+          "scaled_diff": 7.295400874480786e-7
         },
         {
-          "abs_diff": 1.1678754213706455e-9,
+          "abs_diff": 1.589179884908809e-9,
           "adjoint": -0.06621405551701227,
           "coordinate": "SIGMA_ADD",
-          "forward": -0.06621405434913685,
-          "scaled_diff": 1.0953479900277315e-9
+          "forward": -0.06621405392783239,
+          "scaled_diff": 1.4904885928434534e-9
         },
         {
-          "abs_diff": 1.644883127482899e-7,
+          "abs_diff": 2.1622645363095216e-7,
           "adjoint": -267.9636390735558,
           "coordinate": "SIGMA_PROP",
-          "forward": -267.9636392380441,
-          "scaled_diff": 6.115633816313396e-10
+          "forward": -267.96363928978224,
+          "scaled_diff": 8.039244791671975e-10
         },
         {
-          "abs_diff": 9.241762910505713e-9,
+          "abs_diff": 1.6104294786600803e-8,
           "adjoint": 16.242158683619056,
           "coordinate": "ETA_1",
-          "forward": 16.242158674377293,
-          "scaled_diff": 5.359980200297909e-10
+          "forward": 16.24215866751476,
+          "scaled_diff": 9.340068779753337e-10
         },
         {
-          "abs_diff": 8.805225483854429e-6,
+          "abs_diff": 8.882835445866988e-6,
           "adjoint": -6.211517941151938,
           "coordinate": "ETA_2",
-          "forward": -6.2115091359264545,
-          "scaled_diff": 1.2209962322571795e-6
+          "forward": -6.2115090583164925,
+          "scaled_diff": 1.2317582040090597e-6
         }
       ],
       "description": "parameter-valued baselines, observations only",
-      "max_scaled_diff": 4.5643273360088995e-6
+      "max_scaled_diff": 4.593774713493371e-6
     },
     {
       "case": "dose_without_reset",
       "coordinates": [
         {
-          "abs_diff": 9.199236790102816e-6,
+          "abs_diff": 9.248807536721415e-6,
           "adjoint": -4.8330140155305745,
           "coordinate": "CL",
-          "forward": -4.833004816293784,
-          "scaled_diff": 1.5771008390745496e-6
+          "forward": -4.833004766723038,
+          "scaled_diff": 1.5855991734286484e-6
         },
         {
-          "abs_diff": 0.000013175188225744705,
+          "abs_diff": 0.00001326711117322077,
           "adjoint": 7.80759066960235,
           "coordinate": "V",
-          "forward": 7.807577494414124,
-          "scaled_diff": 1.4958923988009841e-6
+          "forward": 7.807577402491177,
+          "scaled_diff": 1.5063292170975683e-6
         },
         {
-          "abs_diff": 5.991266860405631e-8,
+          "abs_diff": 7.032089044400891e-8,
           "adjoint": 10.79750786189019,
           "coordinate": "A0",
-          "forward": 10.797507801977522,
-          "scaled_diff": 5.078417375067438e-9
+          "forward": 10.7975077915693,
+          "scaled_diff": 5.9606564103531605e-9
         },
         {
-          "abs_diff": 5.165708370169497e-6,
+          "abs_diff": 5.204839547578999e-6,
           "adjoint": -1.2196899085088897,
           "coordinate": "Q",
-          "forward": -1.2196847428005195,
-          "scaled_diff": 2.3272261463815148e-6
+          "forward": -1.2196847036693421,
+          "scaled_diff": 2.344855347687409e-6
         },
         {
-          "abs_diff": 1.1897569669461205e-6,
+          "abs_diff": 1.1865358933160763e-6,
           "adjoint": -1.754886745562885,
           "coordinate": "V2",
-          "forward": -1.7548879353198519,
-          "scaled_diff": 4.3187127566696675e-7
+          "forward": -1.7548879320987782,
+          "scaled_diff": 4.307020548789178e-7
         },
         {
-          "abs_diff": 1.0619698453950832e-9,
+          "abs_diff": 1.238333637021416e-9,
           "adjoint": -0.03681965195078922,
           "coordinate": "SIGMA_ADD",
-          "forward": -0.036819650888819375,
-          "scaled_diff": 1.0242570580955941e-9
+          "forward": -0.03681965071245558,
+          "scaled_diff": 1.194357799999729e-9
         },
         {
-          "abs_diff": 1.5173793599387864e-7,
+          "abs_diff": 1.7730178569763666e-7,
           "adjoint": -273.6474507161471,
           "coordinate": "SIGMA_PROP",
-          "forward": -273.647450867885,
-          "scaled_diff": 5.52482593646463e-10
+          "forward": -273.6474508934489,
+          "scaled_diff": 6.455613737570131e-10
         },
         {
-          "abs_diff": 2.2046760861371695e-8,
+          "abs_diff": 2.621309214134726e-8,
           "adjoint": 10.834483420890665,
           "coordinate": "ETA_1",
-          "forward": 10.834483398843904,
-          "scaled_diff": 1.86292549647967e-9
+          "forward": 10.834483394677573,
+          "scaled_diff": 2.2149756155081773e-9
         },
         {
-          "abs_diff": 9.161371343324731e-6,
+          "abs_diff": 9.204700182507963e-6,
           "adjoint": -5.425545130086605,
           "coordinate": "ETA_2",
-          "forward": -5.425535968715262,
-          "scaled_diff": 1.4257754353768686e-6
+          "forward": -5.425535925386423,
+          "scaled_diff": 1.4325186707215251e-6
         }
       ],
       "description": "a plain dose after t = 0 (a state jump; the adjoint splits the subject there, #261)",
-      "max_scaled_diff": 2.3272261463815148e-6
+      "max_scaled_diff": 2.344855347687409e-6
     },
     {
       "case": "full_reset_and_dose",
       "coordinates": [
         {
-          "abs_diff": 0.000013655453189542754,
+          "abs_diff": 0.000013688329688399392,
           "adjoint": -4.107645670169715,
           "coordinate": "CL",
-          "forward": -4.1076320147165255,
-          "scaled_diff": 2.673538960950505e-6
+          "forward": -4.107631981840027,
+          "scaled_diff": 2.679975718115103e-6
         },
         {
-          "abs_diff": 0.000023882456686052933,
+          "abs_diff": 0.00002394844369035809,
           "adjoint": 7.271105861598226,
           "coordinate": "V",
-          "forward": 7.27108197914154,
-          "scaled_diff": 2.8874646323517282e-6
+          "forward": 7.271081913154536,
+          "scaled_diff": 2.895442693206784e-6
         },
         {
-          "abs_diff": 1.0848651754713501e-8,
+          "abs_diff": 1.9211224611126454e-8,
           "adjoint": 16.978164155284766,
           "coordinate": "A0",
-          "forward": 16.978164144436114,
-          "scaled_diff": 6.034349040066443e-10
+          "forward": 16.97816413607354,
+          "scaled_diff": 1.0685865623275044e-9
         },
         {
-          "abs_diff": 0.000013651438389050696,
+          "abs_diff": 0.000013685651828021506,
           "adjoint": -1.8458362113145748,
           "coordinate": "Q",
-          "forward": -1.8458225598761857,
-          "scaled_diff": 4.7970096876470875e-6
+          "forward": -1.8458225256627467,
+          "scaled_diff": 4.809032082854266e-6
         },
         {
-          "abs_diff": 3.4244349009782127e-6,
+          "abs_diff": 3.425537827173031e-6,
           "adjoint": -1.317623980113933,
           "coordinate": "V2",
-          "forward": -1.3176274045488339,
-          "scaled_diff": 1.4775605838354497e-6
+          "forward": -1.31762740565176,
+          "scaled_diff": 1.4780364690284225e-6
         },
         {
-          "abs_diff": 2.1772742636594344e-10,
+          "abs_diff": 3.305443002643571e-10,
           "adjoint": -0.042357194010956424,
           "coordinate": "SIGMA_ADD",
-          "forward": -0.042357193793229,
-          "scaled_diff": 2.0887986158911064e-10
+          "forward": -0.042357193680412124,
+          "scaled_diff": 3.1711231262025745e-10
         },
         {
-          "abs_diff": 3.315233243483817e-8,
+          "abs_diff": 5.072570274933241e-8,
           "adjoint": -365.3755079833595,
           "coordinate": "SIGMA_PROP",
-          "forward": -365.37550801651184,
-          "scaled_diff": 9.048730526316748e-11
+          "forward": -365.3755080340852,
+          "scaled_diff": 1.384527667297379e-10
         },
         {
-          "abs_diff": 1.2998455645174545e-9,
+          "abs_diff": 5.168356409512853e-9,
           "adjoint": 17.02517536034657,
           "coordinate": "ETA_1",
-          "forward": 17.025175359046724,
-          "scaled_diff": 7.21127832947861e-11
+          "forward": 17.025175355178213,
+          "scaled_diff": 2.8672988238242604e-10
         },
         {
-          "abs_diff": 0.00001364590525909648,
+          "abs_diff": 0.00001367428769061263,
           "adjoint": -4.710212430787071,
           "coordinate": "ETA_2",
-          "forward": -4.710198784881812,
-          "scaled_diff": 2.3897425944653725e-6
+          "forward": -4.710198756499381,
+          "scaled_diff": 2.3947130868340576e-6
         }
       ],
       "description": "a dose, then a reset of every compartment",
-      "max_scaled_diff": 4.7970096876470875e-6
+      "max_scaled_diff": 4.809032082854266e-6
     },
     {
       "case": "partial_reset_and_dose",
       "coordinates": [
         {
-          "abs_diff": 2.375256610065435e-6,
+          "abs_diff": 2.406435680057939e-6,
           "adjoint": -22.942359784325777,
           "coordinate": "CL",
-          "forward": -22.942357409069167,
-          "scaled_diff": 9.920729899244204e-8
+          "forward": -22.942357377890097,
+          "scaled_diff": 1.0050955476423535e-7
         },
         {
-          "abs_diff": 3.7732789337496797e-7,
+          "abs_diff": 3.144339189020684e-7,
           "adjoint": 39.31383397868489,
           "coordinate": "V",
-          "forward": 39.313834356012784,
-          "scaled_diff": 9.359761962674477e-9
+          "forward": 39.31383429311881,
+          "scaled_diff": 7.799653007844489e-9
         },
         {
-          "abs_diff": 6.548512487825064e-8,
+          "abs_diff": 6.98084008377009e-8,
           "adjoint": 28.723204272145793,
           "coordinate": "A0",
-          "forward": 28.723204206660668,
-          "scaled_diff": 2.203165056598309e-9
+          "forward": 28.723204202337392,
+          "scaled_diff": 2.348616265005886e-9
         },
         {
-          "abs_diff": 4.277884464443105e-6,
+          "abs_diff": 4.243508433532384e-6,
           "adjoint": -8.844410442852796,
           "coordinate": "Q",
-          "forward": -8.84441472073726,
-          "scaled_diff": 4.345493953471648e-7
+          "forward": -8.84441468636123,
+          "scaled_diff": 4.310574644332565e-7
         },
         {
-          "abs_diff": 1.5252980132274274e-6,
+          "abs_diff": 1.5226380485344748e-6,
           "adjoint": -7.527063751506334,
           "coordinate": "V2",
-          "forward": -7.52706222620832,
-          "scaled_diff": 1.788773170364998e-7
+          "forward": -7.527062228868285,
+          "scaled_diff": 1.7856537312224587e-7
         },
         {
-          "abs_diff": 5.077021372756896e-10,
+          "abs_diff": 5.29783460156974e-10,
           "adjoint": -0.05311531610136697,
           "coordinate": "SIGMA_ADD",
-          "forward": -0.053115315593664836,
-          "scaled_diff": 4.820954835221312e-10
+          "forward": -0.05311531557158351,
+          "scaled_diff": 5.030631046035366e-10
         },
         {
-          "abs_diff": 2.6905513550445903e-7,
+          "abs_diff": 2.885012122533226e-7,
           "adjoint": -401.51118121259293,
           "coordinate": "SIGMA_PROP",
-          "forward": -401.51118148164807,
-          "scaled_diff": 6.684413946317321e-10
+          "forward": -401.51118150109414,
+          "scaled_diff": 7.167532866476117e-10
         },
         {
-          "abs_diff": 8.253984162820416e-10,
+          "abs_diff": 1.5943335540669068e-9,
           "adjoint": 24.420067951890992,
           "coordinate": "ETA_1",
-          "forward": 24.420067951065594,
-          "scaled_diff": 3.247034657306812e-11
+          "forward": 24.42006795029666,
+          "scaled_diff": 6.271948435323913e-11
         },
         {
-          "abs_diff": 2.3106002515760338e-6,
+          "abs_diff": 2.3382220142309507e-6,
           "adjoint": -19.19477901962653,
           "coordinate": "ETA_2",
-          "forward": -19.19477670902628,
-          "scaled_diff": 1.1441573654752446e-7
+          "forward": -19.194776681404516,
+          "scaled_diff": 1.1578350437437621e-7
         }
       ],
       "description": "a dose, then a reset of Peripheral only; Central survives",
-      "max_scaled_diff": 4.345493953471648e-7
+      "max_scaled_diff": 4.310574644332565e-7
     },
     {
       "case": "consecutive_partial_resets",
       "coordinates": [
         {
-          "abs_diff": 0.00001576502865852092,
+          "abs_diff": 0.000015789370068297615,
           "adjoint": -7.71552268762375,
           "coordinate": "CL",
-          "forward": -7.715506922595091,
-          "scaled_diff": 1.8088481597840087e-6
+          "forward": -7.715506898253682,
+          "scaled_diff": 1.811641049984289e-6
         },
         {
-          "abs_diff": 0.000028572750544242353,
+          "abs_diff": 0.000028622382691523285,
           "adjoint": 13.694096336161767,
           "coordinate": "V",
-          "forward": 13.694067763411223,
-          "scaled_diff": 1.9445092403472897e-6
+          "forward": 13.694067713779075,
+          "scaled_diff": 1.9478869465589302e-6
         },
         {
-          "abs_diff": 5.327521535036794e-9,
+          "abs_diff": 1.17295613222268e-8,
           "adjoint": 34.58289033299543,
           "coordinate": "A0",
-          "forward": 34.58289032766791,
-          "scaled_diff": 1.4972143875828757e-10
+          "forward": 34.58289032126587,
+          "scaled_diff": 3.2964048778287996e-10
         },
         {
-          "abs_diff": 0.00001717420270708203,
+          "abs_diff": 0.000017201197261229595,
           "adjoint": -3.502438938594617,
           "coordinate": "Q",
-          "forward": -3.5024217643919098,
-          "scaled_diff": 3.8144366755924195e-6
+          "forward": -3.5024217373973556,
+          "scaled_diff": 3.820432261677206e-6
         },
         {
-          "abs_diff": 4.36648093193881e-6,
+          "abs_diff": 4.368184668201991e-6,
           "adjoint": -2.476134709943401,
           "coordinate": "V2",
-          "forward": -2.476139076424333,
-          "scaled_diff": 1.2561295264487262e-6
+          "forward": -2.476139078128069,
+          "scaled_diff": 1.2566196489912296e-6
         },
         {
-          "abs_diff": 7.582654643067954e-11,
+          "abs_diff": 9.893107166814019e-11,
           "adjoint": -0.04900640105857925,
           "coordinate": "SIGMA_ADD",
-          "forward": -0.049006400982752704,
-          "scaled_diff": 7.228415990564222e-11
+          "forward": -0.04900640095964818,
+          "scaled_diff": 9.43093117235857e-11
         },
         {
-          "abs_diff": 4.144408194406424e-8,
+          "abs_diff": 5.6484736887796316e-8,
           "adjoint": -433.4262632999082,
           "coordinate": "SIGMA_PROP",
-          "forward": -433.4262633413523,
-          "scaled_diff": 9.539957742264622e-11
+          "forward": -433.42626335639295,
+          "scaled_diff": 1.3002145968660644e-10
         },
         {
-          "abs_diff": 4.01538358119069e-9,
+          "abs_diff": 5.429967586678686e-10,
           "adjoint": 33.671773856845775,
           "coordinate": "ETA_1",
-          "forward": 33.67177386086116,
-          "scaled_diff": 1.1581131087508075e-10
+          "forward": 33.67177385738877,
+          "scaled_diff": 1.5661060807021635e-11
         },
         {
-          "abs_diff": 0.000015755687211793656,
+          "abs_diff": 0.000015777095389246654,
           "adjoint": -7.359961767029639,
           "coordinate": "ETA_2",
-          "forward": -7.359946011342427,
-          "scaled_diff": 1.8846637514664564e-6
+          "forward": -7.35994598993425,
+          "scaled_diff": 1.887224559613541e-6
         }
       ],
       "description": "Peripheral, then Central, then every compartment",
-      "max_scaled_diff": 3.8144366755924195e-6
+      "max_scaled_diff": 3.820432261677206e-6
     }
   ],
   "description": "Checkpointed generic_ode adjoint gradient of the conditional NLL vs the forward-mode directional derivative, joint [fixed_log; residual_log; eta] coordinate; scaled = |adjoint - forward| / (1 + |forward|).",

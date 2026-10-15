@@ -39,7 +39,7 @@
   "oracle_converged": true,
   "mantra_analysed_cycle": 6,
   "oracle_analysed_cycle": 6,
-  "max_relative_residual_difference": 3.823966961816201e-06,
+  "max_relative_residual_difference": 3.865454010034791e-06,
   "residuals_compared": 2,
   "passed": true
  },
@@ -50,7 +50,7 @@
   "oracle_converged": true,
   "mantra_analysed_cycle": 6,
   "oracle_analysed_cycle": 6,
-  "max_relative_residual_difference": 3.823966961816201e-06,
+  "max_relative_residual_difference": 3.865454010034791e-06,
   "residuals_compared": 2,
   "passed": true
  },
@@ -61,7 +61,7 @@
   "oracle_converged": true,
   "mantra_analysed_cycle": 6,
   "oracle_analysed_cycle": 6,
-  "max_relative_residual_difference": 3.823966961816201e-06,
+  "max_relative_residual_difference": 3.865454010034791e-06,
   "residuals_compared": 2,
   "passed": true
  },

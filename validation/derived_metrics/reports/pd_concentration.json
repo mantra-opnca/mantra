@@ -80,11 +80,11 @@
         {
           "id": "auc_amount",
           "status": "ok",
-          "value": 499.9661474326574,
+          "value": 499.9661474811302,
           "certificate": {
             "evaluations": 93,
             "refinements": 3,
-            "estimated_error": 0.00011535688756835749,
+            "estimated_error": 0.00011535386426374596,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -109,7 +109,7 @@
         {
           "id": "fall_through_10",
           "status": "ok",
-          "time": 11.512925670245286,
+          "time": 11.512925672841826,
           "certificate": {
             "evaluations": 40,
             "refinements": 0,

@@ -10,7 +10,7 @@
     },
     "ode": {
       "max_abs_error_vs_oracle": 5.03690399966672e-06,
-      "max_rel_error_vs_oracle": 9.934655788025362e-07,
+      "max_rel_error_vs_oracle": 9.950890272974777e-07,
       "max_abs_distance_from_stale_baseline_alternative": 45.19476680336768,
       "tolerance_rel": 1e-05
     }

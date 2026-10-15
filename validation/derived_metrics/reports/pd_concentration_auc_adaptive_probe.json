@@ -74,11 +74,11 @@
         {
           "id": "auc",
           "status": "ok",
-          "value": 499.9661474326574,
+          "value": 499.9661474811302,
           "certificate": {
             "evaluations": 93,
             "refinements": 3,
-            "estimated_error": 0.00011535688756835749,
+            "estimated_error": 0.00011535386426374596,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -89,11 +89,11 @@
         {
           "id": "twa",
           "status": "ok",
-          "value": 10.41596140484703,
+          "value": 10.415961405856878,
           "certificate": {
             "evaluations": 93,
             "refinements": 3,
-            "estimated_error": 2.4032684910074476e-6,
+            "estimated_error": 2.4032055054947076e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [

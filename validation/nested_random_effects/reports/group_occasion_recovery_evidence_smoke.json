@@ -1,70 +1,70 @@
 {
   "exact_control": {
     "description": "Model linear in eta, kappa_occasion, and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group+occasion population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 9.094947017729282e-13,
+    "max_abs_difference": 6.252776074688882e-13,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 2.842170943040401e-14,
-        "joint_laplace_nll": 121.42552717656989,
+        "difference": -5.258016244624741e-13,
+        "joint_laplace_nll": 121.42552717656974,
         "omega": 0.2,
         "pi": 0.15,
-        "reference_nll": 121.42552717656986,
+        "reference_nll": 121.42552717657027,
         "sigma_group": 0.1
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 5.684341886080802e-14,
-        "joint_laplace_nll": 97.23346144318542,
+        "difference": -6.252776074688882e-13,
+        "joint_laplace_nll": 97.23346144318538,
         "omega": 0.1,
         "pi": 0.05,
-        "reference_nll": 97.23346144318536,
+        "reference_nll": 97.233461443186,
         "sigma_group": 0.3
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": -9.094947017729282e-13,
-        "joint_laplace_nll": 131.7786656686688,
+        "difference": -3.694822225952521e-13,
+        "joint_laplace_nll": 131.77866566866876,
         "omega": 0.3,
         "pi": 0.2,
-        "reference_nll": 131.7786656686697,
+        "reference_nll": 131.77866566866913,
         "sigma_group": 0.05
       }
     ]
   },
   "exact_control_period": {
     "description": "Model linear in eta, kappa_occasion, kappa_period, and kappa_group (generic_ode ramp, additive error, Period nested inside Occasion): Laplace is exact, so the production group+occasion population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 2.1032064978498966e-12,
+    "max_abs_difference": 1.2789769243681803e-12,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": -8.242295734817162e-13,
-        "joint_laplace_nll": 154.63979721410922,
+        "difference": 1.4210854715202004e-13,
+        "joint_laplace_nll": 154.63979721410928,
         "omega": 0.2,
         "pi": 0.15,
-        "reference_nll": 154.63979721411005,
+        "reference_nll": 154.63979721410914,
         "rho": 0.1,
         "sigma_group": 0.1
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 2.1032064978498966e-12,
+        "difference": 1.7053025658242404e-13,
         "joint_laplace_nll": 168.65304169551973,
         "omega": 0.1,
         "pi": 0.05,
-        "reference_nll": 168.65304169551763,
+        "reference_nll": 168.65304169551956,
         "rho": 0.2,
         "sigma_group": 0.3
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": -1.3073986337985843e-12,
-        "joint_laplace_nll": 156.5236924991847,
+        "difference": -1.2789769243681803e-12,
+        "joint_laplace_nll": 156.52369249918465,
         "omega": 0.3,
         "pi": 0.2,
-        "reference_nll": 156.523692499186,
+        "reference_nll": 156.52369249918593,
         "rho": 0.08,
         "sigma_group": 0.05
       }
