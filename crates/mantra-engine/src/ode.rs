@@ -11716,6 +11716,52 @@ mod tests {
         }
     }
 
+    /// The one-compartment `generic_ode` model with elimination `-(CL/V) A^GAMMA`, the exponent an
+    /// estimated parameter (issue #14).
+    fn power_elimination_model(cl: f64, v: f64, gamma: f64) -> ExecutableModelPlan {
+        let mut model = one_compartment_generic_ode_scientific_model(cl, v);
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("GAMMA".into()),
+            value: gamma,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        model.individual_parameters.push(IndividualParameter {
+            id: SemanticId("GAMMA_i".into()),
+            unit: Unit::new("1").unwrap(),
+            expression: Expression::Fixed {
+                id: SemanticId("GAMMA".into()),
+            },
+        });
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut model.components[0] else {
+            unreachable!()
+        };
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        denominator: Box::new(Expression::Individual {
+                            id: SemanticId("V_i".into()),
+                        }),
+                    },
+                    Expression::Pow {
+                        base: Box::new(Expression::State {
+                            id: SemanticId("Central".into()),
+                        }),
+                        exponent: Box::new(Expression::Individual {
+                            id: SemanticId("GAMMA_i".into()),
+                        }),
+                    },
+                ],
+            }),
+        };
+        model.compile().unwrap()
+    }
+
     /// The one-compartment `generic_ode` model with elimination `-(CL/V) sqrt(A)^powers`: with two
     /// factors it is linear elimination whose right-hand side is undefined at a negative amount;
     /// with one it empties at a finite time and has no right-hand side past it (issue #14).
@@ -12124,6 +12170,123 @@ mod tests {
                     .iter()
                     .map(|p| p.prediction.prediction)
                     .collect(),
+            );
+        }
+    }
+
+    /// Issue #14: an infusion into an empty compartment through `pow` of the amount. `pow` used to
+    /// refuse a zero base, so every stepper failed at the infusion's first instant. At a zero
+    /// base it now has the value 0 with its one-sided derivatives, and an amount that is zero in
+    /// every direction (the empty compartment, its sensitivities zero) gives exactly zero. With
+    /// `GAMMA = 1` the solve is `(R/k)(1 - exp(-k t))` and its eta-derivative, at every order;
+    /// with `GAMMA = 1.5` every order runs, and `bdf` and `rodas4` agree.
+    #[test]
+    fn an_infusion_into_an_empty_compartment_through_pow_runs_at_every_order() {
+        let _guard = crate::telemetry::test_guard();
+        let (cl, v, rate) = (4.0, 20.0, 50.0);
+        let k = cl / v;
+        let times = [0.5, 2.0, 6.0];
+        let mut records = vec![EventRecord {
+            endpoint: None,
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: None,
+            source_row: 0,
+            event: EventKind::InfusionStart {
+                rate,
+                administration: DoseAdministration::Iv,
+            },
+        }];
+        for (index, &time) in times.iter().enumerate() {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: index + 1,
+                event: EventKind::Observation { value: 1.0 },
+            });
+        }
+        let subject = compile_events(&records).unwrap().subjects.remove(0);
+        let policy = GenericOdeSolverPolicy::default();
+
+        let plan = power_elimination_model(cl, v, 1.0);
+        let exact = |t: f64| rate / k * (1.0 - (-k * t).exp());
+        // d/d eta = k d/dk, with k = CL exp(eta) / V.
+        let exact_eta =
+            |t: f64| k * (-rate / (k * k) * (1.0 - (-k * t).exp()) + rate / k * t * (-k * t).exp());
+        let value = crate::simulate_subject(&plan, &subject, &[0.0], policy).unwrap();
+        let first =
+            crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], policy).unwrap();
+        let second = crate::simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            policy,
+        )
+        .unwrap();
+        let higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            crate::GradingPolicy::Dense,
+            policy,
+        )
+        .unwrap();
+        for (i, &t) in times.iter().enumerate() {
+            let rel = |got: f64, want: f64| (got / want - 1.0).abs();
+            assert!(rel(value[i].prediction, exact(t)) < 1e-6, "value at {t}");
+            assert!(
+                rel(first[i].prediction.prediction, exact(t)) < 1e-6,
+                "first at {t}"
+            );
+            assert!(
+                rel(first[i].eta_derivatives[0], exact_eta(t)) < 1e-5,
+                "eta at {t}"
+            );
+            assert!(
+                rel(second[i].prediction.prediction, exact(t)) < 1e-6,
+                "second at {t}"
+            );
+            assert!(
+                rel(second[i].eta_gradient[0], exact_eta(t)) < 1e-5,
+                "second eta at {t}"
+            );
+            assert!(rel(higher[i].dual.value, exact(t)) < 1e-6, "higher at {t}");
+            // The exponent's own derivative is finite: d/d gamma of A^gamma is A ln A.
+            assert!(first[i].fixed_log_derivatives.iter().all(|d| d.is_finite()));
+        }
+
+        let plan = power_elimination_model(cl, v, 1.5);
+        let rodas = GenericOdeSolverPolicy {
+            value_only: GenericOdeSolverMethod::Rodas4,
+            first_order: GenericOdeSolverMethod::Rodas4,
+            ..Default::default()
+        };
+        let bdf_value = crate::simulate_subject(&plan, &subject, &[0.0], policy).unwrap();
+        let rodas_value = crate::simulate_subject(&plan, &subject, &[0.0], rodas).unwrap();
+        let rodas_first =
+            crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], rodas).unwrap();
+        crate::simulate_subject_with_second_order_sensitivities(&plan, &subject, &[0.0], policy)
+            .unwrap();
+        crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            crate::GradingPolicy::Dense,
+            policy,
+        )
+        .unwrap();
+        let bdf_first =
+            crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], policy).unwrap();
+        for i in 0..times.len() {
+            let rel = |a: f64, b: f64| (a / b - 1.0).abs();
+            assert!(rel(bdf_value[i].prediction, rodas_value[i].prediction) < 1e-5);
+            assert!(
+                rel(
+                    bdf_first[i].eta_derivatives[0],
+                    rodas_first[i].eta_derivatives[0]
+                ) < 1e-4
             );
         }
     }

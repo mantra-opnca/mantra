@@ -1467,6 +1467,19 @@ impl DualNumber for HigherOrderDual {
             && self.d4.is_finite()
     }
 
+    fn derivative_order(&self) -> usize {
+        usize::from(self.max_order)
+    }
+
+    fn has_derivatives(&self) -> bool {
+        self.d1
+            .iter()
+            .chain(self.d2.as_flat_slice())
+            .chain(self.d3.as_packed_slice())
+            .chain(self.d4.as_packed_slice())
+            .any(|d| *d != 0.0)
+    }
+
     /// Issue #123: the default `add_scalar_owned` builds `Self::constant(c, dimension)` — a full
     /// dense-width `Tensor3`/`Tensor4` allocation (`Grading::dense()`) — purely to add a scalar
     /// that has no derivative at any order. Skip that allocation entirely: a constant's derivative

@@ -133,7 +133,14 @@ domain requirements are: `asin`/`acos` need `[-1, 1]`; `acosh` needs `x >= 1`;
 `lgamma`/`digamma`/`trigamma` need `x > 0`; `log1p` needs `x > -1`; `lbeta` needs both
 arguments positive; `lgamma_p`/`lgamma_q` need `a > 0, x >= 0`; `lgamma_ix` needs
 `a > 0, b > 0, 0 <= x <= 1`; `logsumexp` needs at least one argument; `pow(base, exponent)`
-needs `base > 0` (a variable, possibly negative, integer exponent is not specially handled).
+needs `base > 0`, or `base = 0` with `exponent > 0` (a negative base is refused even under an
+integer exponent). At a zero base its value is 0, and its derivatives are their one-sided limits
+there, which are all zero but the `n!` of `d^n/db^n b^n` (issue #14): a base whose every
+derivative is zero (an empty compartment where an infusion starts, with its sensitivities) gives
+exactly zero whatever the exponent's derivatives, since `0^e` is zero for every positive `e`;
+otherwise a derivative order at which a limit is infinite is refused — `d^k/db^k b^e` for a
+non-integer `e < k`, and, when the exponent itself carries derivatives, the `ln b` of
+`d^(n+1)/db^n de b^e` at an integer `e = n` — and an integer power is `b^n` multiplied out.
 Plain `gamma` is intentionally absent from the grammar — it overflows `f64` past `x ≈ 171.6`, and
 the issue this grammar was extended for explicitly allows `lgamma` as the log-gamma
 substitute.

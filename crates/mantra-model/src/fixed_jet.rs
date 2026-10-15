@@ -355,6 +355,17 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
         self.jet_is_finite()
     }
 
+    fn derivative_order(&self) -> usize {
+        2
+    }
+
+    fn has_derivatives(&self) -> bool {
+        self.gradient
+            .iter()
+            .chain(self.hessian.iter().flatten())
+            .any(|d| *d != 0.0)
+    }
+
     fn add_owned(self, other: &Self) -> Self {
         self.jet_add(other)
     }
@@ -742,6 +753,14 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
 
     fn is_finite(&self) -> bool {
         self.jet_is_finite()
+    }
+
+    fn derivative_order(&self) -> usize {
+        1
+    }
+
+    fn has_derivatives(&self) -> bool {
+        self.derivatives.iter().any(|d| *d != 0.0)
     }
 
     fn add_owned(self, other: &Self) -> Self {

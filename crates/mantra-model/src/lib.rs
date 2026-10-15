@@ -9673,6 +9673,67 @@ pub fn log_of_a_non_positive_value() -> MantraError {
 /// coordinate order): whatever mechanism a future component executor uses internally, it only
 /// needs to produce that shape for `mantra-engine`'s objective-assembly code to consume it
 /// unchanged.
+/// Refuses a `pow` whose value is undefined: a negative base, or a zero base with an exponent that
+/// is not positive. A zero base with a positive exponent has the value 0 (the grammar's boundary
+/// rule, `docs/model-ir.md`: a domain error only where the value is undefined).
+fn pow_domain(base: f64, exponent: f64) -> Result<()> {
+    if base > 0.0 || (base == 0.0 && exponent > 0.0) {
+        return Ok(());
+    }
+    Err(MantraError::Numerical(format!(
+        "pow expression received the base {base} with the exponent {exponent}: pow needs a \
+         positive base, or a zero base with a positive exponent"
+    )))
+}
+
+/// The grammar's `pow` on derivative carriers. Above a zero base it is `exp(exponent log base)`.
+/// At a zero base with a positive exponent its value is 0 (issue #14) and its derivatives are
+/// their one-sided limits there, all of which are zero but `n!` from `d^n/db^n b^n`:
+///
+/// - a base whose every derivative is zero (an empty compartment where an infusion starts) gives
+///   exactly zero, as `0^e(theta)` is zero for every `theta`;
+/// - otherwise a carrier of order `K` is refused where a limit it needs is infinite:
+///   `d^k/db^k b^e` for a non-integer `e < k <= K`, and, when the exponent carries derivatives,
+///   `d^(n+1)/db^n de b^e = ... ln b` at an integer `e = n` with `n + 1 <= K`; an integer power
+///   is the polynomial `b^n`, multiplied out.
+fn pow_dual<T: DualNumber>(base: T, exponent: T) -> Result<T> {
+    let (b, e) = (base.value(), exponent.value());
+    if b > 0.0 {
+        return Ok(exponent.multiply_owned(&base.log()?).exp_owned());
+    }
+    pow_domain(b, e)?;
+    // `0 * (-0)` is `-0`; the value is `+0`, as `powf` gives.
+    let zero = |base: T| base.scale_owned(if b.is_sign_negative() { -0.0 } else { 0.0 });
+    if !base.has_derivatives() {
+        return Ok(zero(base));
+    }
+    let order = base.derivative_order().max(exponent.derivative_order()) as f64;
+    if e.fract() != 0.0 {
+        if e > order {
+            return Ok(zero(base));
+        }
+        return Err(MantraError::Numerical(format!(
+            "pow of a zero base to the power {e} has no derivative of order {} there",
+            e.ceil()
+        )));
+    }
+    if exponent.has_derivatives() && e + 1.0 <= order {
+        return Err(MantraError::Numerical(format!(
+            "pow of a zero base to the power {e} has no derivative of order {} in the base and \
+             the exponent there",
+            e + 1.0
+        )));
+    }
+    if e > order {
+        return Ok(zero(base));
+    }
+    let mut power = base.clone();
+    for _ in 1..e as usize {
+        power = power.multiply_owned(&base);
+    }
+    Ok(power)
+}
+
 pub trait DualNumber: Clone {
     fn constant(value: f64, dimension: usize) -> Self;
     /// `self.clone()`, written into `buffer`'s storage when `buffer` already has this value's
@@ -9719,6 +9780,10 @@ pub trait DualNumber: Clone {
     fn min(&self, other: &Self) -> Self;
     fn max(&self, other: &Self) -> Self;
     fn is_finite(&self) -> bool;
+    /// The highest derivative order this value carries: 1 for a gradient, 2 with a Hessian.
+    fn derivative_order(&self) -> usize;
+    /// Whether any derivative this value carries is nonzero.
+    fn has_derivatives(&self) -> bool;
 
     // Ownership-aware counterparts let large derivative carriers reuse the consumed left-hand
     // side's storage. Defaults preserve the existing contract for lightweight implementors.
@@ -10278,6 +10343,14 @@ impl DualNumber for ForwardValue {
                 .fold(true, |ok, d| ok & d.is_finite())
     }
 
+    fn derivative_order(&self) -> usize {
+        1
+    }
+
+    fn has_derivatives(&self) -> bool {
+        self.derivatives.iter().any(|d| *d != 0.0)
+    }
+
     // Owned counterparts (issue #256), mirroring `SecondOrderDual`'s: the same floating-point
     // expression per entry as the allocating method, written over the consumed operand's own
     // storage. `forward_value_owned_operations_are_bit_identical_to_the_allocating_ones` holds
@@ -10752,6 +10825,17 @@ impl DualNumber for SecondOrderDual {
                 .as_flat()
                 .iter()
                 .fold(true, |ok, h| ok & h.is_finite())
+    }
+
+    fn derivative_order(&self) -> usize {
+        2
+    }
+
+    fn has_derivatives(&self) -> bool {
+        self.gradient
+            .iter()
+            .chain(self.hessian.as_flat())
+            .any(|d| *d != 0.0)
     }
 
     // Owned counterparts (issue #256): the tape walk copies the left operand into the slot's
@@ -12282,16 +12366,7 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Sqrt(a) => dup(&scratch[*a]).sqrt_owned()?,
         TapeOp::Abs(a) => dup(&scratch[*a]).abs_owned(),
         TapeOp::Negate(a) => dup(&scratch[*a]).scale_owned(-1.0),
-        TapeOp::Pow(base, exponent) => {
-            let base = dup(&scratch[*base]);
-            if base.value() <= 0.0 {
-                return Err(MantraError::Numerical(
-                    "pow expression received a non-positive base".into(),
-                ));
-            }
-            let exponent = dup(&scratch[*exponent]);
-            exponent.multiply_owned(&base.log()?).exp_owned()
-        }
+        TapeOp::Pow(base, exponent) => pow_dual(dup(&scratch[*base]), dup(&scratch[*exponent]))?,
         TapeOp::Softplus(a) => {
             let x = dup(&scratch[*a]);
             x.exp_owned().add_scalar_owned(1.0).log_owned()?
@@ -12855,13 +12930,7 @@ reaching this arm means one survived desugaring, which is an internal error"
         Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?),
         Expression::Pow { base, exponent } => {
             let base = evaluate(base, cache, visiting)?;
-            if base.value() <= 0.0 {
-                return Err(MantraError::Numerical(
-                    "pow expression received a non-positive base".into(),
-                ));
-            }
-            let exponent = evaluate(exponent, cache, visiting)?;
-            exponent.multiply_owned(&base.log()?).exp_owned()
+            pow_dual(base, evaluate(exponent, cache, visiting)?)?
         }
         Expression::Softplus { arg } => {
             let x = evaluate(arg, cache, visiting)?;
@@ -13354,13 +13423,13 @@ reaching this arm means one survived desugaring, which is an internal error"
         Expression::Negate { arg } => -eval(arg, cache, visiting)?,
         Expression::Pow { base, exponent } => {
             let b = eval(base, cache, visiting)?;
-            if b <= 0.0 {
-                return Err(MantraError::Numerical(
-                    "pow expression received a non-positive base".into(),
-                ));
-            }
             let e = eval(exponent, cache, visiting)?;
-            b.powf(e)
+            pow_domain(b, e)?;
+            if b == 0.0 {
+                0.0
+            } else {
+                b.powf(e)
+            }
         }
         Expression::Softplus { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -29399,6 +29468,94 @@ got {a1}"
         ));
     }
 
+    /// Issue #14: `pow` at a zero base with a positive exponent is 0 (the grammar's boundary rule)
+    /// on every carrier, with its one-sided derivatives: exactly zero for a base with no
+    /// derivatives, whatever the exponent's; zero or `b^n` multiplied out where every limit the
+    /// carrier needs is finite; refused by name where one is infinite. A negative base, or a zero
+    /// base with an exponent that is not positive, is still refused.
+    #[test]
+    fn pow_at_a_zero_base_is_zero_with_its_one_sided_derivatives() {
+        let forward = |value: f64, derivatives: [f64; 2]| ForwardValue {
+            value,
+            derivatives: derivatives.to_vec(),
+        };
+        let second = |value: f64, gradient: [f64; 2]| SecondOrderDual {
+            value,
+            gradient: gradient.to_vec(),
+            hessian: FlatSquare::zeros(2),
+        };
+        // The value evaluator and the domain.
+        for (b, e, ok) in [
+            (0.0, 1.5, true),
+            (0.0, 0.0, false),
+            (0.0, -1.0, false),
+            (-1.0, 2.0, false),
+        ] {
+            assert_eq!(pow_domain(b, e).is_ok(), ok, "{b}^{e}");
+            assert_eq!(
+                pow_dual(forward(b, [1.0, 0.0]), forward(e, [0.0, 0.0])).is_ok(),
+                ok
+            );
+        }
+
+        // A base with no derivatives: exactly zero, the exponent's derivatives notwithstanding,
+        // and `+0` from `-0`.
+        let estimated = forward(0.5, [0.0, 1.0]);
+        for base in [forward(0.0, [0.0, 0.0]), forward(-0.0, [0.0, 0.0])] {
+            let power = pow_dual(base, estimated.clone()).unwrap();
+            assert_eq!(power.value.to_bits(), 0.0f64.to_bits());
+            assert_eq!(power.derivatives, vec![0.0, 0.0]);
+        }
+        let power = pow_dual(second(0.0, [0.0, 0.0]), second(1.0, [0.0, 1.0])).unwrap();
+        assert!(!power.has_derivatives() && power.value == 0.0);
+
+        // A base with a derivative, first order: `d/db b^e` is 0 for `e > 1`, 1 at `e = 1`, and
+        // infinite below.
+        let base = forward(0.0, [2.0, 0.0]);
+        let power = |e: f64, exponent_derivative: f64| {
+            pow_dual(base.clone(), forward(e, [0.0, exponent_derivative]))
+        };
+        assert_eq!(power(1.5, 1.0).unwrap().derivatives, vec![0.0, 0.0]);
+        assert_eq!(power(1.0, 1.0).unwrap().derivatives, vec![2.0, 0.0]);
+        assert_eq!(power(3.0, 0.0).unwrap().derivatives, vec![0.0, 0.0]);
+        assert!(power(0.5, 0.0).is_err());
+
+        // Second order: `d2/db2 b^1.5` is infinite; `b^2` is `b * b`; at `e = 1` an exponent
+        // with a derivative needs `d2/db de b^e = 1 + ln b`, infinite.
+        let base = second(0.0, [2.0, 0.0]);
+        assert!(pow_dual(base.clone(), second(1.5, [0.0, 0.0])).is_err());
+        let square = pow_dual(base.clone(), second(2.0, [0.0, 0.0])).unwrap();
+        assert_eq!(square, base.multiply(&base));
+        assert_eq!(square.hessian.as_flat(), &[8.0, 0.0, 0.0, 0.0]);
+        assert!(pow_dual(base.clone(), second(1.0, [0.0, 1.0])).is_err());
+        assert_eq!(
+            pow_dual(base.clone(), second(1.0, [0.0, 0.0])).unwrap(),
+            base
+        );
+        assert!(!pow_dual(base.clone(), second(2.5, [0.0, 1.0]))
+            .unwrap()
+            .has_derivatives());
+
+        // Fourth order: every limit is finite above `e = 4`, and `d4/db4 b^3.5` is not.
+        let base = HigherOrderDual::seeded_coordinate_through_order(
+            0.0,
+            2,
+            4,
+            2,
+            GradingPolicy::Dense,
+            0,
+            [1.0, 0.0, 0.0, 0.0],
+            None,
+        );
+        let exponent = |e: f64| HigherOrderDual::constant_through_order(e, 2, 4);
+        assert!(!pow_dual(base.clone(), exponent(4.5))
+            .unwrap()
+            .has_derivatives());
+        assert!(pow_dual(base.clone(), exponent(3.5)).is_err());
+        let fourth = pow_dual(base.clone(), exponent(4.0)).unwrap();
+        assert_eq!(fourth.d4[[0, 0, 0, 0]], 24.0);
+    }
+
     /// Issue #14: a right-hand side undefined at an empty compartment (`pow` of an amount, `log`
     /// of an amount) compiles: the compile-time cross-check of the tape against the tree walk
     /// used to evaluate both at every amount zero and fail the compile on the domain error. The
@@ -29410,14 +29567,22 @@ got {a1}"
         ))
         .unwrap();
         let central = serde_json::json!({"op": "state", "id": "Central"});
-        for derivative in [
-            serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+        // `pow` of an empty compartment is 0 since `pow` takes a zero base (issue #14); `log` of
+        // one is still undefined.
+        for (derivative, defined_at_zero) in [
+            (
+                serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
                 {"op": "individual", "id": "Vmax_i"},
                 {"op": "pow", "base": central, "exponent": {"op": "constant", "value": 1.5}}]}}),
-            serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+                true,
+            ),
+            (
+                serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
                 {"op": "individual", "id": "Vmax_i"},
                 {"op": "log", "arg": {"op": "add", "args": [central, {"op": "constant", "value": 1.0}]}},
                 {"op": "log", "arg": central}]}}),
+                false,
+            ),
         ] {
             let mut document = document.clone();
             document["scientific_model"]["components"][0]["derivatives"] =
@@ -29427,7 +29592,7 @@ got {a1}"
                 .package
                 .compile()
                 .unwrap_or_else(|e| panic!("{derivative}: {e}"));
-            // The model is still undefined at zero, which is its own business at run time.
+            // Whether the model is defined at zero is its own business at run time.
             let (fixed, random) = plan.seed_fixed_and_random(&[0.0]);
             let width = fixed.values().next().unwrap().derivatives.len();
             let at = |amount: f64| -> BTreeMap<SemanticId, ForwardValue> {
@@ -29438,9 +29603,12 @@ got {a1}"
                 .into()
             };
             let mut scratch = Vec::new();
-            assert!(plan
-                .ode_tape_forward(&fixed, &random, &at(0.0), &mut scratch)
-                .is_err());
+            assert_eq!(
+                plan.ode_tape_forward(&fixed, &random, &at(0.0), &mut scratch)
+                    .is_ok(),
+                defined_at_zero,
+                "{derivative}"
+            );
             plan.ode_tape_forward(&fixed, &random, &at(3.0), &mut scratch)
                 .unwrap();
         }
@@ -29994,10 +30162,23 @@ got {a1}"
             )),
         };
         assert_new_operator_matches_finite_differences(expr);
-        assert_expression_is_a_domain_error(Expression::Pow {
-            base: Box::new(const_expr(-1.0)),
-            exponent: Box::new(const_expr(2.0)),
+        // Issue #14: a zero base with a positive exponent is 0 through the compiled path, and
+        // stays 0 as the exponent moves (inside `exp`, so the clearance stays positive).
+        assert_new_operator_matches_finite_differences(Expression::Exp {
+            arg: Box::new(Expression::Pow {
+                base: Box::new(const_expr(0.0)),
+                exponent: Box::new(add_expr(
+                    const_expr(1.3),
+                    scale_expr(0.05, random("ETA_CL")),
+                )),
+            }),
         });
+        for (base, exponent) in [(-1.0, 2.0), (0.0, 0.0), (0.0, -1.0)] {
+            assert_expression_is_a_domain_error(Expression::Pow {
+                base: Box::new(const_expr(base)),
+                exponent: Box::new(const_expr(exponent)),
+            });
+        }
     }
 
     #[test]
