@@ -315,7 +315,7 @@ the loose run's, and the population objective's gap):
 
 ### Defects this phase found and fixed
 
-The instrumentation turned up four defects in production code. Each is fixed, with a test that fails
+The instrumentation turned up five defects in production code. Each is fixed, with a test that fails
 without the fix:
 
 1. **An explicit step accepted a NaN state, and a solve returned NaN predictions without an error**
@@ -340,12 +340,34 @@ without the fix:
    checks the tape at a unit amount
    (`a_generic_ode_undefined_at_an_empty_compartment_compiles`).
 
-**One found and not fixed:** on `-k sqrt(A) sqrt(A)` (linear elimination guarded below zero),
-`bdf` cannot cross the quiet tail once the amount reaches its absolute tolerance: its Newton
-iterates go below zero, every retry fails the same way, and it stops at the minimum step size, a
-typed failure (`a_newton_corrector_cannot_cross_a_quiet_tail_below_its_domain`). The Rosenbrock
-steppers, which reject and shrink, cross it. `power_gamma_1`, the same dynamics through `pow`, is
-crossed by `bdf` with a tenth of its attempts below zero.
+5. **`bdf` could not cross a quiet tail below its right-hand side's domain** (`521318b9`, found
+   after this run, which has no such failure: every `bdf` failure above is an infusion into an
+   empty compartment, refused at its start). On `-k sqrt(A) sqrt(A)` (linear elimination guarded
+   below zero), once the amount nears its absolute tolerance, diffsol accepts a *corrected* amount
+   a hair below zero (`-1.2e-12` at `t = 0.986` where the solution is `7.5e-12`, well inside the
+   absolute tolerance of `1e-10`). The right-hand side is NaN there, every later prediction tends
+   to it as the step shrinks, and the solve stopped at the minimum step size, a typed failure.
+   The drive loops now keep the solution a segment started from; when a step fails at a solution
+   the right-hand side refuses, the segment starts over, checked: a step that reaches such a
+   solution is rejected and the solver restarts from the last solution the right-hand side
+   accepted, with 0.3 times the step, as a Rosenbrock stepper rejects a trial whose stage leaves
+   the domain. A drive that never fails pays nothing and takes the steps it took before; the
+   value, first-order (sensitivities carried through the restart), second-order and higher-order
+   paths all use it, and telemetry counts the rejections (`domain_rollbacks`)
+   (`a_newton_corrector_crosses_a_quiet_tail_below_its_domain`,
+   `the_derivative_paths_cross_a_quiet_tail_below_their_domain`). Far enough out the same model
+   still stops by name: the second-order jet of `sqrt` overflows by an amount of about `1e-230`,
+   the value and first-order solves reach subnormal amounts (`1e-325`), and the higher-order solve
+   spends its step budget on the deepest tails, none of them a domain question. The checkpointed
+   adjoint's forward solve runs inside diffsol's own checkpointing and keeps the typed failure.
+
+While finding it: diffsol's `Bdf` leaves its *predictor* in `state().y` after an accepted step
+(still so in 0.17), while its history, its `interpolate` and its own `solve_dense` carry the
+corrector. The engine reads `state().y` where a target lands on a step and at a segment's end, so
+those values are the predictor; on the linear fixture they are as accurate as the corrector or
+more (the last observation of a 48-observation run, rtol 1e-6, four doses: predictor `5.0e-9`,
+corrector `6.4e-8` relative error), and every other target is the corrector. Which one the engine
+should report is open.
 
 ## Phase 1: the prototypes
 
