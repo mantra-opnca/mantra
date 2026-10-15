@@ -15,7 +15,7 @@
       "representation": "analytical",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 31.945874999999997,
+      "wall_time_ms": 22.871417,
       "final_objective": 73.33033461906153,
       "telemetry": null
     },
@@ -23,7 +23,7 @@
       "representation": "generic_ode",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 34.16225,
+      "wall_time_ms": 33.533291999999996,
       "final_objective": 73.33033461213806,
       "telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -44,12 +44,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.0496536877573943,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 2247217,
-            "mean_construction_wall_time_ns": 2253.978936810431,
+            "construction_wall_time_ns": 2401425,
+            "mean_construction_wall_time_ns": 2408.6509528585757,
             "rhs_evaluations": 69281,
             "jacobian_evaluations": 1994,
             "jacobian_products": 1994,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -68,12 +69,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 3.1822585309427414,
             "error_test_failure_rate": 0.026604973973395025,
-            "construction_wall_time_ns": 1480210,
-            "mean_construction_wall_time_ns": 8044.619565217391,
+            "construction_wall_time_ns": 1089039,
+            "mean_construction_wall_time_ns": 5918.690217391304,
             "rhs_evaluations": 14750,
             "jacobian_evaluations": 368,
             "jacobian_products": 30371,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -92,12 +94,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.0004455004455004455,
-            "construction_wall_time_ns": 2255046,
-            "mean_construction_wall_time_ns": 1949.0458081244599,
+            "construction_wall_time_ns": 2247205,
+            "mean_construction_wall_time_ns": 1942.2687986171131,
             "rhs_evaluations": 163930,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -116,12 +119,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.168425039225234,
             "error_test_failure_rate": 0.008656603365254558,
-            "construction_wall_time_ns": 3159295,
-            "mean_construction_wall_time_ns": 19745.59375,
+            "construction_wall_time_ns": 3128333,
+            "mean_construction_wall_time_ns": 19552.08125,
             "rhs_evaluations": 21916,
             "jacobian_evaluations": 480,
             "jacobian_products": 2400,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -146,6 +150,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -170,6 +175,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -194,6 +200,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -218,6 +225,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],

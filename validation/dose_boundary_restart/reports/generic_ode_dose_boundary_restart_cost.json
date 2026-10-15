@@ -9,7 +9,7 @@
       "inter_dose_interval_hours": 24.0,
       "solves_per_conditional_mode_pass": 30,
       "total_conditional_mode_passes": 25,
-      "evaluate_population_ms": 38.570208,
+      "evaluate_population_ms": 39.961458,
       "evaluate_population_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -29,12 +29,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.0797951429043449,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 3334151,
-            "mean_construction_wall_time_ns": 4445.534666666666,
+            "construction_wall_time_ns": 3027465,
+            "mean_construction_wall_time_ns": 4036.62,
             "rhs_evaluations": 106076,
             "jacobian_evaluations": 1500,
             "jacobian_products": 1500,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -59,6 +60,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -77,12 +79,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.016307570666139554,
-            "construction_wall_time_ns": 4356200,
-            "mean_construction_wall_time_ns": 7642.456140350877,
+            "construction_wall_time_ns": 2373633,
+            "mean_construction_wall_time_ns": 4164.268421052631,
             "rhs_evaluations": 243972,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -107,6 +110,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -131,6 +135,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -155,6 +160,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -179,6 +185,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -203,6 +210,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],
@@ -234,7 +242,7 @@
           "other": 0
         }
       },
-      "gradient_ms": 32.675250000000005,
+      "gradient_ms": 39.594875,
       "gradient_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -254,12 +262,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.0797951429043449,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 1711553,
-            "mean_construction_wall_time_ns": 2282.0706666666665,
+            "construction_wall_time_ns": 2050539,
+            "mean_construction_wall_time_ns": 2734.052,
             "rhs_evaluations": 106076,
             "jacobian_evaluations": 1500,
             "jacobian_products": 1500,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -284,6 +293,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -302,12 +312,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.01636629322942036,
-            "construction_wall_time_ns": 1227671,
-            "mean_construction_wall_time_ns": 1705.098611111111,
+            "construction_wall_time_ns": 1488762,
+            "mean_construction_wall_time_ns": 2067.725,
             "rhs_evaluations": 309390,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -326,12 +337,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.378088781981194,
             "error_test_failure_rate": 0.018993470994345694,
-            "construction_wall_time_ns": 1995001,
-            "mean_construction_wall_time_ns": 13300.006666666666,
+            "construction_wall_time_ns": 2211748,
+            "mean_construction_wall_time_ns": 14744.986666666666,
             "rhs_evaluations": 44414,
             "jacobian_evaluations": 655,
             "jacobian_products": 2455,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -356,6 +368,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -380,6 +393,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -404,6 +418,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -428,6 +443,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],
@@ -462,7 +478,7 @@
       "fit": {
         "converged": false,
         "outer_iterations": 10,
-        "wall_time_ms": 356.967583,
+        "wall_time_ms": 353.156292,
         "final_objective": 63.2128217711098,
         "telemetry": {
           "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -483,12 +499,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.0787441859972438,
               "error_test_failure_rate": 0.0,
-              "construction_wall_time_ns": 9855617,
-              "mean_construction_wall_time_ns": 1314.0822666666666,
+              "construction_wall_time_ns": 10021696,
+              "mean_construction_wall_time_ns": 1336.2261333333333,
               "rhs_evaluations": 1033396,
               "jacobian_evaluations": 15000,
               "jacobian_products": 15000,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -507,12 +524,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 3.282818653183213,
               "error_test_failure_rate": 0.008105357581023407,
-              "construction_wall_time_ns": 4270621,
-              "mean_construction_wall_time_ns": 2190.0620512820515,
+              "construction_wall_time_ns": 4131695,
+              "mean_construction_wall_time_ns": 2118.8179487179486,
               "rhs_evaluations": 270227,
               "jacobian_evaluations": 4560,
               "jacobian_products": 558245,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -531,12 +549,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 0.0,
               "error_test_failure_rate": 0.014912912639735194,
-              "construction_wall_time_ns": 10455024,
-              "mean_construction_wall_time_ns": 1059.2729483282674,
+              "construction_wall_time_ns": 10673883,
+              "mean_construction_wall_time_ns": 1081.447112462006,
               "rhs_evaluations": 4109082,
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -555,12 +574,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.375270529625546,
               "error_test_failure_rate": 0.014166486051822325,
-              "construction_wall_time_ns": 16292316,
-              "mean_construction_wall_time_ns": 10861.544,
+              "construction_wall_time_ns": 15847328,
+              "mean_construction_wall_time_ns": 10564.885333333334,
               "rhs_evaluations": 440827,
               "jacobian_evaluations": 6338,
               "jacobian_products": 24338,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -585,6 +605,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -609,6 +630,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -633,6 +655,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -657,6 +680,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             }
           ],
@@ -697,7 +721,7 @@
       "inter_dose_interval_hours": 168.0,
       "solves_per_conditional_mode_pass": 30,
       "total_conditional_mode_passes": 22,
-      "evaluate_population_ms": 23.547124999999998,
+      "evaluate_population_ms": 23.449082999999998,
       "evaluate_population_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -717,12 +741,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.137752632067952,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 784151,
-            "mean_construction_wall_time_ns": 1188.1075757575757,
+            "construction_wall_time_ns": 775419,
+            "mean_construction_wall_time_ns": 1174.8772727272728,
             "rhs_evaluations": 233987,
             "jacobian_evaluations": 3118,
             "jacobian_products": 3118,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -747,6 +772,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -765,12 +791,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.006578306207971933,
-            "construction_wall_time_ns": 480572,
-            "mean_construction_wall_time_ns": 889.9481481481481,
+            "construction_wall_time_ns": 486199,
+            "mean_construction_wall_time_ns": 900.3685185185185,
             "rhs_evaluations": 493608,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -795,6 +822,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -819,6 +847,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -843,6 +872,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -867,6 +897,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -891,6 +922,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],
@@ -922,7 +954,7 @@
           "other": 0
         }
       },
-      "gradient_ms": 53.606708000000005,
+      "gradient_ms": 53.881583,
       "gradient_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -942,12 +974,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.137752632067952,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 821739,
-            "mean_construction_wall_time_ns": 1245.0590909090909,
+            "construction_wall_time_ns": 797524,
+            "mean_construction_wall_time_ns": 1208.3696969696969,
             "rhs_evaluations": 233987,
             "jacobian_evaluations": 3118,
             "jacobian_products": 3118,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -972,6 +1005,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -990,12 +1024,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.006320567701899043,
-            "construction_wall_time_ns": 710259,
-            "mean_construction_wall_time_ns": 1029.3608695652174,
+            "construction_wall_time_ns": 656169,
+            "mean_construction_wall_time_ns": 950.9695652173913,
             "rhs_evaluations": 627906,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1014,12 +1049,13 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.4809529071878502,
             "error_test_failure_rate": 0.008382931026317035,
-            "construction_wall_time_ns": 1679708,
-            "mean_construction_wall_time_ns": 11198.053333333333,
+            "construction_wall_time_ns": 1597329,
+            "mean_construction_wall_time_ns": 10648.86,
             "rhs_evaluations": 94108,
             "jacobian_evaluations": 1177,
             "jacobian_products": 2977,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1044,6 +1080,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1068,6 +1105,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1092,6 +1130,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1116,6 +1155,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],
@@ -1150,7 +1190,7 @@
       "fit": {
         "converged": false,
         "outer_iterations": 10,
-        "wall_time_ms": 705.4340420000001,
+        "wall_time_ms": 712.077125,
         "final_objective": 62.190227658281856,
         "telemetry": {
           "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -1171,12 +1211,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.1379694584709048,
               "error_test_failure_rate": 0.0,
-              "construction_wall_time_ns": 8541875,
-              "mean_construction_wall_time_ns": 1166.9228142076502,
+              "construction_wall_time_ns": 8774976,
+              "mean_construction_wall_time_ns": 1198.767213114754,
               "rhs_evaluations": 2585115,
               "jacobian_evaluations": 34010,
               "jacobian_products": 34010,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1195,12 +1236,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 3.3988365012916044,
               "error_test_failure_rate": 0.005484221613176757,
-              "construction_wall_time_ns": 3538006,
-              "mean_construction_wall_time_ns": 1814.3620512820512,
+              "construction_wall_time_ns": 3587953,
+              "mean_construction_wall_time_ns": 1839.9758974358974,
               "rhs_evaluations": 838179,
               "jacobian_evaluations": 11614,
               "jacobian_products": 1598253,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1219,12 +1261,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 0.0,
               "error_test_failure_rate": 0.006617429718713995,
-              "construction_wall_time_ns": 9321126,
-              "mean_construction_wall_time_ns": 944.3896656534954,
+              "construction_wall_time_ns": 9351359,
+              "mean_construction_wall_time_ns": 947.4527862208713,
               "rhs_evaluations": 8971554,
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1243,12 +1286,13 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.480751891334522,
               "error_test_failure_rate": 0.00865963558156464,
-              "construction_wall_time_ns": 14932623,
-              "mean_construction_wall_time_ns": 9955.082,
+              "construction_wall_time_ns": 14896410,
+              "mean_construction_wall_time_ns": 9930.94,
               "rhs_evaluations": 940735,
               "jacobian_evaluations": 11770,
               "jacobian_products": 29770,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1273,6 +1317,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1297,6 +1342,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1321,6 +1367,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1345,6 +1392,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             }
           ],
@@ -1385,7 +1433,7 @@
       "inter_dose_interval_hours": 24.0,
       "solves_per_conditional_mode_pass": 58,
       "total_conditional_mode_passes": 35,
-      "evaluate_population_ms": 18.798624999999998,
+      "evaluate_population_ms": 18.879,
       "evaluate_population_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -1405,12 +1453,13 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.058297559609911,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 2284173,
-            "mean_construction_wall_time_ns": 1125.2083743842365,
+            "construction_wall_time_ns": 2369248,
+            "mean_construction_wall_time_ns": 1167.1172413793104,
             "rhs_evaluations": 185503,
             "jacobian_evaluations": 3045,
             "jacobian_products": 3045,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1435,6 +1484,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1453,12 +1503,13 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.012794080810805603,
-            "construction_wall_time_ns": 1270795,
-            "mean_construction_wall_time_ns": 912.9274425287356,
+            "construction_wall_time_ns": 1279872,
+            "mean_construction_wall_time_ns": 919.448275862069,
             "rhs_evaluations": 314178,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1483,6 +1534,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1507,6 +1559,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1531,6 +1584,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1555,6 +1609,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1579,6 +1634,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],
@@ -1610,7 +1666,7 @@
           "other": 0
         }
       },
-      "gradient_ms": 32.158833,
+      "gradient_ms": 32.427709,
       "gradient_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -1630,12 +1686,13 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.058297559609911,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 2289275,
-            "mean_construction_wall_time_ns": 1127.7216748768474,
+            "construction_wall_time_ns": 2397260,
+            "mean_construction_wall_time_ns": 1180.9162561576354,
             "rhs_evaluations": 185503,
             "jacobian_evaluations": 3045,
             "jacobian_products": 3045,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1660,6 +1717,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1678,12 +1736,13 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.012819495787653302,
-            "construction_wall_time_ns": 1582291,
-            "mean_construction_wall_time_ns": 940.7199762187871,
+            "construction_wall_time_ns": 1650997,
+            "mean_construction_wall_time_ns": 981.5677764565993,
             "rhs_evaluations": 381538,
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1702,12 +1761,13 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.3097767179709516,
             "error_test_failure_rate": 0.01322349880771732,
-            "construction_wall_time_ns": 2695050,
-            "mean_construction_wall_time_ns": 9293.275862068966,
+            "construction_wall_time_ns": 2915466,
+            "mean_construction_wall_time_ns": 10053.331034482759,
             "rhs_evaluations": 48916,
             "jacobian_evaluations": 757,
             "jacobian_products": 4237,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1732,6 +1792,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1756,6 +1817,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1780,6 +1842,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           },
           {
@@ -1804,6 +1867,7 @@
             "jacobian_evaluations": 0,
             "jacobian_products": 0,
             "back_solves": 0,
+            "domain_rollbacks": 0,
             "failed_solves": 0
           }
         ],
@@ -1838,7 +1902,7 @@
       "fit": {
         "converged": false,
         "outer_iterations": 10,
-        "wall_time_ms": 395.084875,
+        "wall_time_ms": 393.299458,
         "final_objective": 369.6061349623848,
         "telemetry": {
           "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -1859,12 +1923,13 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 1.0566981572325513,
               "error_test_failure_rate": 0.0,
-              "construction_wall_time_ns": 21118089,
-              "mean_construction_wall_time_ns": 1148.5961601218319,
+              "construction_wall_time_ns": 20901735,
+              "mean_construction_wall_time_ns": 1136.8288371587078,
               "rhs_evaluations": 1642204,
               "jacobian_evaluations": 27579,
               "jacobian_products": 27579,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1883,12 +1948,13 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 3.2123584708071014,
               "error_test_failure_rate": 0.011812066480219794,
-              "construction_wall_time_ns": 6509359,
-              "mean_construction_wall_time_ns": 1726.620424403183,
+              "construction_wall_time_ns": 6506971,
+              "mean_construction_wall_time_ns": 1725.98700265252,
               "rhs_evaluations": 348926,
               "jacobian_evaluations": 6140,
               "jacobian_products": 715244,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1907,12 +1973,13 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 0.0,
               "error_test_failure_rate": 0.008429381745299575,
-              "construction_wall_time_ns": 19585427,
-              "mean_construction_wall_time_ns": 915.1213437996449,
+              "construction_wall_time_ns": 21502149,
+              "mean_construction_wall_time_ns": 1004.67942248388,
               "rhs_evaluations": 4641006,
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1931,12 +1998,13 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 1.308152249588415,
               "error_test_failure_rate": 0.012054048003232615,
-              "construction_wall_time_ns": 29230821,
-              "mean_construction_wall_time_ns": 10079.593448275862,
+              "construction_wall_time_ns": 28743234,
+              "mean_construction_wall_time_ns": 9911.46,
               "rhs_evaluations": 484933,
               "jacobian_evaluations": 7512,
               "jacobian_products": 42312,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1961,6 +2029,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -1985,6 +2054,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -2009,6 +2079,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             },
             {
@@ -2033,6 +2104,7 @@
               "jacobian_evaluations": 0,
               "jacobian_products": 0,
               "back_solves": 0,
+              "domain_rollbacks": 0,
               "failed_solves": 0
             }
           ],
@@ -2071,6 +2143,6 @@
     "mean_steps_per_solve_short_interval": 129.13066666666666,
     "mean_steps_per_solve_long_interval": 309.8439393939394,
     "steps_ratio_long_over_short": 2.3994605417298716,
-    "construction_wall_time_fraction_of_total": 0.06629875754646453
+    "construction_wall_time_fraction_of_total": 0.05997242635100685
   }
 }
