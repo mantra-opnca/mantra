@@ -15,7 +15,7 @@
       "representation": "analytical",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 36.09675,
+      "wall_time_ms": 31.945874999999997,
       "final_objective": 73.33033461906153,
       "telemetry": null
     },
@@ -23,7 +23,7 @@
       "representation": "generic_ode",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 34.000042,
+      "wall_time_ms": 34.16225,
       "final_objective": 73.33033461213806,
       "telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -44,8 +44,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.0496536877573943,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 2310208,
-            "mean_construction_wall_time_ns": 2317.159478435306
+            "construction_wall_time_ns": 2247217,
+            "mean_construction_wall_time_ns": 2253.978936810431,
+            "rhs_evaluations": 69281,
+            "jacobian_evaluations": 1994,
+            "jacobian_products": 1994,
+            "back_solves": 0,
+            "failed_solves": 0
           },
           {
             "order": "first",
@@ -63,8 +68,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 3.1822585309427414,
             "error_test_failure_rate": 0.026604973973395025,
-            "construction_wall_time_ns": 1012620,
-            "mean_construction_wall_time_ns": 5503.369565217391
+            "construction_wall_time_ns": 1480210,
+            "mean_construction_wall_time_ns": 8044.619565217391,
+            "rhs_evaluations": 14750,
+            "jacobian_evaluations": 368,
+            "jacobian_products": 30371,
+            "back_solves": 0,
+            "failed_solves": 0
           },
           {
             "order": "second",
@@ -82,8 +92,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.0004455004455004455,
-            "construction_wall_time_ns": 2066132,
-            "mean_construction_wall_time_ns": 1785.7666378565254
+            "construction_wall_time_ns": 2255046,
+            "mean_construction_wall_time_ns": 1949.0458081244599,
+            "rhs_evaluations": 163930,
+            "jacobian_evaluations": 0,
+            "jacobian_products": 0,
+            "back_solves": 0,
+            "failed_solves": 0
           },
           {
             "order": "higher",
@@ -101,8 +116,13 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.168425039225234,
             "error_test_failure_rate": 0.008656603365254558,
-            "construction_wall_time_ns": 2993249,
-            "mean_construction_wall_time_ns": 18707.80625
+            "construction_wall_time_ns": 3159295,
+            "mean_construction_wall_time_ns": 19745.59375,
+            "rhs_evaluations": 21916,
+            "jacobian_evaluations": 480,
+            "jacobian_products": 2400,
+            "back_solves": 0,
+            "failed_solves": 0
           },
           {
             "order": "directional",
@@ -121,7 +141,12 @@
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.0,
             "construction_wall_time_ns": 0,
-            "mean_construction_wall_time_ns": 0.0
+            "mean_construction_wall_time_ns": 0.0,
+            "rhs_evaluations": 0,
+            "jacobian_evaluations": 0,
+            "jacobian_products": 0,
+            "back_solves": 0,
+            "failed_solves": 0
           },
           {
             "order": "adjoint",
@@ -140,7 +165,12 @@
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.0,
             "construction_wall_time_ns": 0,
-            "mean_construction_wall_time_ns": 0.0
+            "mean_construction_wall_time_ns": 0.0,
+            "rhs_evaluations": 0,
+            "jacobian_evaluations": 0,
+            "jacobian_products": 0,
+            "back_solves": 0,
+            "failed_solves": 0
           },
           {
             "order": "conditional_mode_directional",
@@ -159,7 +189,36 @@
             "mean_newton_iterations_per_step": 0.0,
             "error_test_failure_rate": 0.0,
             "construction_wall_time_ns": 0,
-            "mean_construction_wall_time_ns": 0.0
+            "mean_construction_wall_time_ns": 0.0,
+            "rhs_evaluations": 0,
+            "jacobian_evaluations": 0,
+            "jacobian_products": 0,
+            "back_solves": 0,
+            "failed_solves": 0
+          },
+          {
+            "order": "hessian_vector",
+            "solves": 0,
+            "segment_targets": 0,
+            "steps": 0,
+            "error_test_failures": 0,
+            "newton_iterations": 0,
+            "newton_failures": 0,
+            "linear_solver_setups": 0,
+            "linear_solver_setups_from_convergence_fail": 0,
+            "linear_solver_setups_from_error_test_fail": 0,
+            "mean_augmented_state_width": 0.0,
+            "mean_steps_per_solve": 0.0,
+            "mean_targets_per_solve": 0.0,
+            "mean_newton_iterations_per_step": 0.0,
+            "error_test_failure_rate": 0.0,
+            "construction_wall_time_ns": 0,
+            "mean_construction_wall_time_ns": 0.0,
+            "rhs_evaluations": 0,
+            "jacobian_evaluations": 0,
+            "jacobian_products": 0,
+            "back_solves": 0,
+            "failed_solves": 0
           }
         ],
         "subject_evaluations": 384,
@@ -180,7 +239,15 @@
         "auto_explicit_attempts": 2314,
         "auto_explicit_fallbacks": 0,
         "auto_explicit_given_up_on_pace": 0,
-        "auto_explicit_steps_discarded": 0
+        "auto_explicit_steps_discarded": 0,
+        "solver_failures": {
+          "singular_stage_matrix": 0,
+          "minimum_step_size_reached": 0,
+          "step_budget_exceeded": 0,
+          "nonlinear_solver_diverged": 0,
+          "non_finite_state": 0,
+          "other": 0
+        }
       }
     }
   ]
