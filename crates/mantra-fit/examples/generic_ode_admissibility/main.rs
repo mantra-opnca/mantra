@@ -302,10 +302,6 @@ fn objective(request: &Value) -> Value {
     let compartments = request["compartments"].as_u64().expect("compartments") as usize;
     let population = load_population(request["events"].as_str().expect("events"));
     let repeats = request["repeats"].as_u64().unwrap_or(1) as usize;
-    let single_thread = rayon::ThreadPoolBuilder::new()
-        .num_threads(1)
-        .build()
-        .expect("a one-thread pool");
     let mut results = Vec::new();
     for run in request["runs"].as_array().expect("runs") {
         let method = parse_method(run["method"].as_str().expect("method"));
@@ -327,14 +323,15 @@ fn objective(request: &Value) -> Value {
         telemetry::reset();
         telemetry::enable();
         let started = Instant::now();
-        // The state watch is thread-local: the evaluation runs on the one thread of a pool
-        // entered here, which `mantra_exec` then works on in place (a thread count never changes
+        // The state watch is thread-local: the evaluation runs in a one-thread region entered
+        // here, whose thread `mantra_exec` then works on in place (a thread count never changes
         // a result).
-        let (outcome, watch) = single_thread.install(|| {
+        let (outcome, watch) = mantra_exec::scope(Some(1), || {
             step_trace::watched_states(compartments, || {
                 evaluate_population_with_cache(&plan, &population, &policy, cache.as_ref())
             })
-        });
+        })
+        .expect("a one-thread region");
         let first_ms = started.elapsed().as_secs_f64() * 1e3;
         telemetry::disable();
         let snapshot = telemetry::snapshot();

@@ -21,6 +21,8 @@ pub enum Pds {
     MichaelisMenten { vmax: f64, km: f64 },
     /// Hill elimination `Vmax C^h / (Km^h + C^h)`, `[Central, Eliminated]`.
     Hill { vmax: f64, km: f64, h: f64 },
+    /// Power-law elimination `k C^gamma`, `[Central, Eliminated]`.
+    Power { k: f64, gamma: f64 },
     /// Target-mediated disposition. The model's states are
     /// `[L, R, RL, L_eliminated, R_degraded, RL_internalized]`. Binding `L + R -> RL` takes one
     /// of each and is no pairwise flow, so the twin carries the complex twice: `RL_L`, the ligand
@@ -63,6 +65,10 @@ impl Pds {
                 km: param(params, "km"),
                 h: param(params, "h"),
             },
+            "power" => Pds::Power {
+                k: param(params, "k"),
+                gamma: param(params, "gamma"),
+            },
             "tmdd" => Pds::Tmdd {
                 kel: param(params, "kel"),
                 kon: param(params, "kon"),
@@ -79,7 +85,7 @@ impl Pds {
     pub fn len(&self) -> usize {
         match self {
             Pds::Linear2 { .. } => 3,
-            Pds::MichaelisMenten { .. } | Pds::Hill { .. } => 2,
+            Pds::MichaelisMenten { .. } | Pds::Hill { .. } | Pds::Power { .. } => 2,
             Pds::Tmdd { .. } => 8,
         }
     }
@@ -136,6 +142,9 @@ impl Pds {
                 let c = pos(y[0]);
                 let ch = c.powf(h);
                 flow(1, 0, vmax * ch / (km.powf(h) + ch));
+            }
+            Pds::Power { k, gamma } => {
+                flow(1, 0, k * pos(y[0]).powf(gamma));
             }
             Pds::Tmdd {
                 kel,

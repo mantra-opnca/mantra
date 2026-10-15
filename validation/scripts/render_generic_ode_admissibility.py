@@ -139,6 +139,38 @@ def domain_block(report):
                  ["---", "---:", "---:", "---:", "---:", "---:", "---", "---:"], rows)
 
 
+def silent_block(report):
+    """Runs that returned without an error and are wrong: the failure a positivity question is
+    really about, since an amount below zero that no test catches reaches a prediction."""
+    rows = []
+    rtols = sorted({r["rtol"] for r in solved(report)}, reverse=True)
+    for method in METHODS:
+        row = [method]
+        for rtol in rtols:
+            ok = [r for r in solved(report) if r["method"] == method and r["rtol"] == rtol and r["ok"]
+                  and r.get("prediction_error") is not None]
+            wrong = [r for r in ok if r["prediction_error"] > 1e-2]
+            worse = [r for r in ok if r["prediction_error"] > 1.0]
+            negative = [r for r in worse if (r.get("min_amount") or 0.0) < 0.0]
+            row.append(f"{len(wrong)} / {len(worse)} / {len(negative)} of {len(ok)}" if ok else "")
+        rows.append(row)
+    return table(["stepper"] + [f"rtol {sci(r, 0)}" for r in rtols], ["---"] + ["---:"] * len(rtols), rows)
+
+
+def silent_cases_block(report):
+    scale = scale_of(report)
+    cases = sorted((r for r in solved(report) if r["ok"] and (r.get("prediction_error") or 0.0) > 1.0),
+                   key=lambda r: -r["prediction_error"])
+    rows = [[f"`{r['fixture']}`", r["variant"], r["method"], r["order"], sci(r["rtol"], 0), sci(r["prediction_error"]),
+             sci((r.get("min_amount") or 0.0) / scale[r["fixture"]]), r.get("accepted_steps") or "",
+             (r.get("work") or {}).get("rhs_evaluations") or ""] for r in cases]
+    if not rows:
+        return "No run returned a prediction more than 100% wrong without an error."
+    return table(["fixture", "scenario", "stepper", "order", "rtol", "relative error", "smallest amount / scale",
+                  "accepted steps", "right-hand-side evaluations"],
+                 ["---", "---", "---", "---", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
 def loose_block(report):
     """value_only, base scenario: the error at a loose tolerance, what the default costs more, and
     the population objective's distance from the reference there."""
@@ -313,6 +345,8 @@ BLOCKS = {
     "gate": gate_block,
     "admissibility": admissibility_block,
     "domain": domain_block,
+    "silent": silent_block,
+    "silent_cases": silent_cases_block,
     "loose": loose_block,
     "objective": objective_block,
     "prototype": prototype_block,

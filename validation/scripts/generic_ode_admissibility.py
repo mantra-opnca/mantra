@@ -272,6 +272,39 @@ class Hill(Fixture):
         return [("mass", [1.0, 1.0], 0.0)]
 
 
+class Power(Fixture):
+    """Power-law elimination `k A^gamma` at `gamma = 1`: linear elimination as a model with an
+    estimated clearance exponent writes it, so that `pow` refuses an amount at or below zero. Its
+    quiet tail falls below the absolute tolerance by 72 h."""
+
+    def __init__(self):
+        super().__init__("power_gamma_1", ["Central", "Eliminated"], 100.0,
+                         [0.5, 1.0, 2.0, 4.0, 8.0, 12.0], 72.0, 12.0, 0.5)
+        self.k = {"K": 0.5, "GAMMA": 1.0}
+
+    def model(self):
+        rate = mul(ind("K_i"), pw(st("Central"), fx("GAMMA")))
+        return package(self.name, [parameter(k, v) for k, v in self.k.items()] + [parameter("SIGMA", 0.5, "residual", "nonnegative")],
+                       ["ETA_K"],
+                       [{"id": "K_i", "unit": {"symbol": "1"}, "expression": mul(fx("K"), exp_eta("ETA_K"))}],
+                       self.states, [neg(rate), rate], "Central", ADDITIVE)
+
+    def individual(self, eta):
+        return {"k": self.k["K"] * math.exp(eta[0]), "gamma": self.k["GAMMA"]}
+
+    def rhs(self, p):
+        def f(_t, y):
+            r = p["k"] * max(y[0], 0.0) ** p["gamma"]
+            return [-r, r]
+        return f, None
+
+    def twin_params(self, p):
+        return p
+
+    def invariants(self, p):
+        return [("mass", [1.0, 1.0], 0.0)]
+
+
 class Tmdd(Fixture):
     """Target-mediated disposition with accumulators: issue #251's TMDD with kel, kdeg, kint routed
     into `L_eliminated`, `R_degraded` and `RL_internalized`."""
@@ -334,6 +367,7 @@ def fixtures():
            Linear2("linear2_stiff", 0.05, 1000.0, 1000.0, 400.0)]
     out += [MichaelisMenten(r) for r in (1.0, 10.0, 100.0, 1000.0)]
     out.append(Hill())
+    out.append(Power())
     out += [Tmdd(kon) for kon in (0.03, 1.0, 10.0, 100.0)]
     return out
 
@@ -440,6 +474,12 @@ def oracle_self_checks(fixture_list):
             log_z = np.log(a0 / km) + (a0 - vmax * np.array(times)) / km
             central = km * np.array([lambert_w_of_exp(x) for x in log_z])
             exact = np.column_stack([central, a0 - central])
+        elif isinstance(fixture, Power):
+            p = fixture.individual([0.0])
+            times = list(fixture.base_times) + [24.0, 48.0, 72.0]
+            numeric = oracle(fixture, p, [(0.0, fixture.scale, None)], times)
+            central = fixture.scale * np.exp(-p["k"] * np.array(times))
+            exact = np.column_stack([central, fixture.scale - central])
         else:
             continue
         error = float(np.max(np.abs(numeric - exact)) / fixture.scale)
@@ -551,9 +591,11 @@ def phase0_solve(root, workdir, fixture_list, workers):
             else:
                 runs = solve_runs(fixture, eta, METHODS, VARIANT_ORDERS, VARIANT_RTOLS)
             model, events = write_inputs(workdir, fixture, doses, times)
-            # One request per stepper keeps each process short and a runaway stepper contained.
-            for method in METHODS:
-                subset = [r for r in runs if r["method"] == method]
+            # One request per stepper and order keeps each process short, and a stepper that runs
+            # past the timeout at one order (rodas4's widened higher order on TMDD) loses that
+            # order only.
+            for method, order in [(m, o) for m in METHODS for o in ORDERS]:
+                subset = [r for r in runs if r["method"] == method and r["order"] == order]
                 if subset:
                     jobs.append((fixture, variant, doses, times, eta, {
                         "mode": "solve", "model": model, "events": events, "compartments": len(fixture.states),
@@ -681,7 +723,7 @@ def prototype_request(fixture, doses, times, eta, runs, initial=None):
 
 
 def fixture_kind(fixture):
-    return {Linear2: "linear2", MichaelisMenten: "mm", Hill: "hill", Tmdd: "tmdd"}[type(fixture)]
+    return {Linear2: "linear2", MichaelisMenten: "mm", Hill: "hill", Power: "power", Tmdd: "tmdd"}[type(fixture)]
 
 
 def lifted_invariants(fixture, p, doses, outputs):
