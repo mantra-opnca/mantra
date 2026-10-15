@@ -4,8 +4,8 @@
 - `admissibility-frontier`: per fixture, the base scenario's prediction error against wall time, the
   production steppers (value-only, one point per rtol) beside the positivity-preserving prototypes.
 - `admissibility-min-amount`: the smallest accepted or written-out amount over the fixture's scale,
-  by stepper and rtol, over every fixture and scenario (symmetric log scale: below zero is the
-  admissible set's outside).
+  by stepper and rtol, over every fixture and scenario, at the tolerances every scenario ran at
+  (symmetric log scale: below zero is the admissible set's outside).
 - `admissibility-orders`: the prototypes' fixed-step error against step size, with the slope of
   each scheme's nominal order.
 
@@ -70,17 +70,18 @@ def frontier(report, root):
     for ax in list(axes.flat)[len(fixtures):]:
         ax.axis("off")
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower right", ncol=2, fontsize=8, frameon=True)
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=8, frameon=True)
     fig.suptitle("Accuracy against cost, base scenario: production steppers (solid) and prototypes (dashed)", fontsize=11)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
     save(fig, root, "admissibility-frontier")
 
 
 def min_amount(report, root):
     scale = {f["name"]: f["scale"] for f in report["declarations"]["fixtures"]}
     lows = defaultdict(lambda: float("inf"))
+    every_scenario = set(report["declarations"]["variant_rtols"])
     for r in report["solve"]:
-        if r.get("min_amount") is not None:
+        if r.get("min_amount") is not None and r["rtol"] in every_scenario:
             key = (r["method"], r["rtol"])
             lows[key] = min(lows[key], r["min_amount"] / scale[r["fixture"]])
     fig, ax = plt.subplots(figsize=(7.5, 4.2))
@@ -101,7 +102,7 @@ def min_amount(report, root):
 
 
 def orders(report, root):
-    chosen = [f for f in ("linear2_stiff", "mm_vmax_over_km_100", "tmdd_kon_10", "hill_h_1_5")
+    chosen = [f for f in ("linear2", "mm_vmax_over_km_100", "tmdd_kon_10", "hill_h_1_5")
               if any(r.get("fixture") == f for r in report["prototype"])]
     fig, axes = plt.subplots(1, len(chosen), figsize=(4.0 * len(chosen), 3.6), squeeze=False)
     for ax, fixture in zip(axes.flat, chosen):

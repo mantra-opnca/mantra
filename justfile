@@ -869,6 +869,8 @@ validation:
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_render_joint_simultaneous_step.py
     python3 validation/scripts/verify_joint_simultaneous_step.py .
     python3 validation/scripts/render_joint_simultaneous_step.py . --check
+    python3 validation/scripts/render_generic_ode_admissibility.py . --check
+    python3 validation/scripts/verify_generic_ode_admissibility.py .
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/render_parallel_readmes.py . --check
     ./target/release/examples/execution_shape_census
