@@ -35,7 +35,7 @@ This construction guarantees two fundamental mathematical invariants:
 
 The matrix exponential $\exp(\mathbf{K} \Delta t)$ is evaluated via diagonal Padé [6/6] rational approximation combined with scaling and squaring (Higham 2005):
 
-1. **Scaling:** Compute the matrix 1-norm $\|\mathbf{K} \Delta t\|_1 = \max_j \sum_i |K_{ij} \Delta t|$. Choose an integer scaling power $m \ge 0$ such that $\|\mathbf{X}\|_1 \le \theta_6 \approx 1.87$, where $\mathbf{X} = 2^{-m} \mathbf{K} \Delta t$.
+1. **Scaling:** Compute the matrix 1-norm $\|\mathbf{K} \Delta t\|_1 = \max_j \sum_i |K_{ij} \Delta t|$. Choose an integer scaling power $m \ge 0$ such that $\|\mathbf{X}\|_1 \le \theta_6 \approx 0.5415$, where $\mathbf{X} = 2^{-m} \mathbf{K} \Delta t$: Higham's (2005, Table 2.3) bound under which the [6/6] approximant's backward error is at most unit roundoff. Until issue #284 the threshold was $1.87$, which this page called $\theta_6$ but is not one (it lies between $\theta_8 = 1.5$ and $\theta_9 = 2.1$); its truncation error was about $10^{-9}$ per scaled exponential, which issue #92 measured against an independent reference as $10^{-11}$ at the value and $10^{-7}$ at the fourth derivative.
 2. **Paterson-Stockmeyer Polynomial Evaluation:** Compute powers $\mathbf{X}^2, \mathbf{X}^4, \mathbf{X}^6$ in 3 matrix multiplications. Form the odd and even Padé polynomials:
    $$\mathbf{U} = \mathbf{X} \left( c_1 \mathbf{I} + c_3 \mathbf{X}^2 + c_5 \mathbf{X}^4 \right)$$
    $$\mathbf{V} = c_0 \mathbf{I} + c_2 \mathbf{X}^2 + c_4 \mathbf{X}^4 + c_6 \mathbf{X}^6$$

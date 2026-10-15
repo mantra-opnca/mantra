@@ -35,8 +35,13 @@ pub(crate) const PADE: [f64; 7] = [
     1.0 / 665280.0,
 ];
 
-/// The norm up to which the Padé [6/6] approximant is used without scaling.
-pub(crate) const PADE_THETA: f64 = 1.87;
+/// The norm up to which the Padé [6/6] approximant is used without scaling: Higham's `θ_6`, the
+/// largest `θ` with `h̃(θ)/θ <= 2^-53` where `h̃` sums the absolute values of the series
+/// coefficients of `log(exp(-x) r_6(x))` (Higham 2005, "The scaling and squaring method for the
+/// matrix exponential revisited", Table 2.3: `5.4e-1`), so a scaled generator's exponential has a
+/// backward error at unit roundoff. It was `1.87` before issue #284, a bound with a truncation
+/// error near `1e-9` per scaled exponential.
+pub(crate) const PADE_THETA: f64 = 0.541_466_095_120_896_7;
 
 /// Below this a pivot of the Padé denominator is singular.
 const SINGULAR_PIVOT: f64 = 1e-15;
@@ -753,6 +758,8 @@ mod tests {
 
     /// Generators with their intervals and how often each is scaled. They differ in everything
     /// the algorithm decides from values: the scaling depth, and which products are left out.
+    /// The intervals were `0.29` of what they were before issue #284 moved `PADE_THETA` from
+    /// `1.87` to `0.5415`, which keeps each generator at the depth its name states.
     const GENERATORS: [(&str, Generator, f64, i32); 8] = [
         (
             // A zero times a NaN is a NaN: the products the zeros of the first column are left
@@ -763,7 +770,7 @@ mod tests {
                 &[Z, (-0.25, 0.05), (0.125, 0.0)],
                 &[Z, (0.125, 0.1), (-0.25, 0.1)],
             ],
-            1.0,
+            0.29,
             0,
         ),
         (
@@ -773,7 +780,7 @@ mod tests {
                 &[(0.5, 0.02), (-0.2, 0.03), Z],
                 &[(0.4, -0.01), Z, Z],
             ],
-            1.25,
+            0.3625,
             1,
         ),
         (
@@ -783,7 +790,7 @@ mod tests {
                 &[(0.5, 0.02), (-0.2, 0.03), Z],
                 &[(0.4, -0.01), Z, Z],
             ],
-            60.0,
+            17.4,
             6,
         ),
         (
@@ -793,7 +800,7 @@ mod tests {
                 &[(0.6, -0.1), (-1.1, 0.05), (0.8, 0.3)],
                 &[(0.2, 0.15), (0.9, -0.25), (-0.5, 0.1)],
             ],
-            2.5,
+            0.725,
             2,
         ),
         (
@@ -803,7 +810,7 @@ mod tests {
                 &[(0.3, -0.1), (-0.4, 0.2), Z],
                 &[Z, Z, Z],
             ],
-            3.0,
+            0.87,
             4,
         ),
         (
@@ -813,7 +820,7 @@ mod tests {
                 &[CARRIES, (-0.3, 0.05), Z],
                 &[(0.1, 0.2), Z, (-0.2, 0.1)],
             ],
-            1.5,
+            0.435,
             0,
         ),
         (
@@ -823,7 +830,7 @@ mod tests {
                 &[(0.4, 0.05), (-0.3, 0.05), (-0.0, -0.0)],
                 &[(-0.0, -0.0), (0.3, 0.0), (-0.2, 0.1)],
             ],
-            0.75,
+            0.2175,
             0,
         ),
         (
@@ -1083,7 +1090,7 @@ mod tests {
         assert_eq!(scaling_depth(f64::INFINITY), None);
         assert_eq!(scaling_depth(PADE_THETA), Some(0));
         assert_eq!(scaling_depth(2.0 * PADE_THETA), Some(1));
-        assert_eq!(scaling_depth(f64::MAX), Some(1024));
+        assert_eq!(scaling_depth(f64::MAX), Some(1025));
         let unbounded = nalgebra::DMatrix::from_row_slice(2, 2, &[-1.0, f64::INFINITY, 0.5, -2.0]);
         let error = crate::matrix_exponential::matrix_exp(&unbounded).unwrap_err();
         assert!(error.to_string().contains("norm is not finite"), "{error}");

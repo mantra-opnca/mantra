@@ -825,8 +825,11 @@ mod tests {
         for t in [0.5, 2.0, 10.0] {
             let state = sys.propagate_state(&[0.0], &[r_inf], t).unwrap();
             let expected = (r_inf / k) * (1.0 - (-k * t).exp());
+            // Relative to the amount: the inflow column gives the augmented generator a norm
+            // near `R t`, and each of the squarings that brings it to `PADE_THETA` adds a rounding
+            // (two more since issue #284), about `2e-14` of the amount at `t = 2`.
             assert!(
-                (state[0] - expected).abs() < 1e-12,
+                (state[0] - expected).abs() < 1e-13 * expected.abs(),
                 "t={t}: expected {expected}, got {}",
                 state[0]
             );
