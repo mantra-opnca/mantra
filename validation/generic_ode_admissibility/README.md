@@ -363,11 +363,14 @@ without the fix:
 
 While finding it: diffsol's `Bdf` leaves its *predictor* in `state().y` after an accepted step
 (still so in 0.17), while its history, its `interpolate` and its own `solve_dense` carry the
-corrector. The engine reads `state().y` where a target lands on a step and at a segment's end, so
-those values are the predictor; on the linear fixture they are as accurate as the corrector or
-more (the last observation of a 48-observation run, rtol 1e-6, four doses: predictor `5.0e-9`,
-corrector `6.4e-8` relative error), and every other target is the corrector. Which one the engine
-should report is open.
+corrector. The engine read `state().y` where a target landed on a step and at a segment's end, so
+those values, and the state each segment handed the next, were the predictor and every other
+target the corrector. It now reports the corrector everywhere (`af3b7a91`): the solution BDF's
+error test controls and its next step starts from, so the reported trajectory no longer jumps
+where a target meets a step or a dose restarts the solve. It is not chosen for accuracy at a
+landing target: on the linear fixture the predictor was as accurate there or more (the last
+observation of a 48-observation run, rtol 1e-6, four doses: predictor `5.0e-9`, corrector
+`6.4e-8` relative error). The runs above read the predictor at those targets.
 
 ## Phase 1: the prototypes
 
