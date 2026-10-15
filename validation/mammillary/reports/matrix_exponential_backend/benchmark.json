@@ -1,0 +1,312 @@
+{
+  "description": "Per-subject evaluation cost of mammillary_linear by disposition dimension: the matrix-exponential backend at every dimension and the analytical backend where it executes.",
+  "head": "0cfd7a4c42e0df9e3f17d3e66d8afb069c4d46cd",
+  "issue": 92,
+  "matrix_exponential_log_log_slope": {
+    "first": 2.6640091940711788,
+    "joint_fourth": 2.939353379616421,
+    "joint_second": 2.755668454931311,
+    "value": 2.4797134580164815
+  },
+  "rows": [
+    {
+      "backend": "matrix exponential",
+      "dimension": 2,
+      "median_seconds": 0.000032537997555012224,
+      "order": "value",
+      "peak_bytes": 20235,
+      "peripherals": 1
+    },
+    {
+      "backend": "analytical",
+      "dimension": 2,
+      "median_seconds": 7.92329512587038e-6,
+      "order": "value",
+      "peak_bytes": 19827,
+      "peripherals": 1
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 3,
+      "median_seconds": 0.00005383047588545592,
+      "order": "value",
+      "peak_bytes": 23513,
+      "peripherals": 2
+    },
+    {
+      "backend": "analytical",
+      "dimension": 3,
+      "median_seconds": 0.000012422386587771202,
+      "order": "value",
+      "peak_bytes": 20729,
+      "peripherals": 2
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 4,
+      "median_seconds": 0.00008367496065766294,
+      "order": "value",
+      "peak_bytes": 27623,
+      "peripherals": 3
+    },
+    {
+      "backend": "analytical",
+      "dimension": 4,
+      "median_seconds": 0.00001915932765151515,
+      "order": "value",
+      "peak_bytes": 22255,
+      "peripherals": 3
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 5,
+      "median_seconds": 0.00013396232136752138,
+      "order": "value",
+      "peak_bytes": 32589,
+      "peripherals": 4
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 8,
+      "median_seconds": 0.0004000367965367966,
+      "order": "value",
+      "peak_bytes": 52479,
+      "peripherals": 7
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 12,
+      "median_seconds": 0.0011785868902439024,
+      "order": "value",
+      "peak_bytes": 90647,
+      "peripherals": 11
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 2,
+      "median_seconds": 0.00019380559763313609,
+      "order": "first",
+      "peak_bytes": 27003,
+      "peripherals": 1
+    },
+    {
+      "backend": "analytical",
+      "dimension": 2,
+      "median_seconds": 0.000025824404830718416,
+      "order": "first",
+      "peak_bytes": 21459,
+      "peripherals": 1
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 3,
+      "median_seconds": 0.0004071440329218107,
+      "order": "first",
+      "peak_bytes": 34697,
+      "peripherals": 2
+    },
+    {
+      "backend": "analytical",
+      "dimension": 3,
+      "median_seconds": 0.000053204576507936503,
+      "order": "first",
+      "peak_bytes": 23465,
+      "peripherals": 2
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 4,
+      "median_seconds": 0.0007099324074074074,
+      "order": "first",
+      "peak_bytes": 44471,
+      "peripherals": 3
+    },
+    {
+      "backend": "analytical",
+      "dimension": 4,
+      "median_seconds": 0.00010598899566026039,
+      "order": "first",
+      "peak_bytes": 26959,
+      "peripherals": 3
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 5,
+      "median_seconds": 0.0012410199254658386,
+      "order": "first",
+      "peak_bytes": 56349,
+      "peripherals": 4
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 8,
+      "median_seconds": 0.0041856475624999995,
+      "order": "first",
+      "peak_bytes": 104463,
+      "peripherals": 7
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 12,
+      "median_seconds": 0.0128073931875,
+      "order": "first",
+      "peak_bytes": 197735,
+      "peripherals": 11
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 2,
+      "median_seconds": 0.0001349854568627451,
+      "order": "joint_second",
+      "peak_bytes": 66147,
+      "peripherals": 1
+    },
+    {
+      "backend": "analytical",
+      "dimension": 2,
+      "median_seconds": 0.00004132364921875,
+      "order": "joint_second",
+      "peak_bytes": 43832,
+      "peripherals": 1
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 3,
+      "median_seconds": 0.00029709624600638974,
+      "order": "joint_second",
+      "peak_bytes": 98129,
+      "peripherals": 2
+    },
+    {
+      "backend": "analytical",
+      "dimension": 3,
+      "median_seconds": 0.0000792388077657543,
+      "order": "joint_second",
+      "peak_bytes": 47249,
+      "peripherals": 2
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 4,
+      "median_seconds": 0.0005457495102639296,
+      "order": "joint_second",
+      "peak_bytes": 139055,
+      "peripherals": 3
+    },
+    {
+      "backend": "analytical",
+      "dimension": 4,
+      "median_seconds": 0.0001450848158102767,
+      "order": "joint_second",
+      "peak_bytes": 61567,
+      "peripherals": 3
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 5,
+      "median_seconds": 0.0009929591897435898,
+      "order": "joint_second",
+      "peak_bytes": 188949,
+      "peripherals": 4
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 8,
+      "median_seconds": 0.003455141517241379,
+      "order": "joint_second",
+      "peak_bytes": 392295,
+      "peripherals": 7
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 12,
+      "median_seconds": 0.011110233777777777,
+      "order": "joint_second",
+      "peak_bytes": 788639,
+      "peripherals": 11
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 2,
+      "median_seconds": 0.004851619641025641,
+      "order": "joint_fourth",
+      "peak_bytes": 304659,
+      "peripherals": 1
+    },
+    {
+      "backend": "analytical",
+      "dimension": 2,
+      "median_seconds": 0.0015353333333333334,
+      "order": "joint_fourth",
+      "peak_bytes": 105527,
+      "peripherals": 1
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 3,
+      "median_seconds": 0.0131431979375,
+      "order": "joint_fourth",
+      "peak_bytes": 492673,
+      "peripherals": 2
+    },
+    {
+      "backend": "analytical",
+      "dimension": 3,
+      "median_seconds": 0.0035287604107142856,
+      "order": "joint_fourth",
+      "peak_bytes": 154653,
+      "peripherals": 2
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 4,
+      "median_seconds": 0.026377494875,
+      "order": "joint_fourth",
+      "peak_bytes": 733727,
+      "peripherals": 3
+    },
+    {
+      "backend": "analytical",
+      "dimension": 4,
+      "median_seconds": 0.007256604178571428,
+      "order": "joint_fourth",
+      "peak_bytes": 275261,
+      "peripherals": 3
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 5,
+      "median_seconds": 0.0511872915,
+      "order": "joint_fourth",
+      "peak_bytes": 1027845,
+      "peripherals": 4
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 8,
+      "median_seconds": 0.200681292,
+      "order": "joint_fourth",
+      "peak_bytes": 2228439,
+      "peripherals": 7
+    },
+    {
+      "backend": "matrix exponential",
+      "dimension": 12,
+      "median_seconds": 0.671539708,
+      "order": "joint_fourth",
+      "peak_bytes": 4571791,
+      "peripherals": 11
+    }
+  ],
+  "slope_dimensions": [
+    5,
+    8,
+    12
+  ],
+  "subject": {
+    "doses": 2,
+    "horizon_hours": 48.0,
+    "reads": 20
+  },
+  "working_tree_dirty": false
+}

@@ -421,51 +421,51 @@ read convolves.
 <!-- generated:backend_benchmark:begin -->
 | Order | Backend | Compartments | ms per subject | Peak KiB |
 |---|---|---:|---:|---:|
-| value | matrix exponential | 2 | 0.034 | 20 |
+| value | matrix exponential | 2 | 0.033 | 20 |
 | value | analytical | 2 | 0.008 | 19 |
 | value | matrix exponential | 3 | 0.054 | 23 |
-| value | analytical | 3 | 0.013 | 20 |
-| value | matrix exponential | 4 | 0.086 | 27 |
+| value | analytical | 3 | 0.012 | 20 |
+| value | matrix exponential | 4 | 0.084 | 27 |
 | value | analytical | 4 | 0.019 | 22 |
-| value | matrix exponential | 5 | 0.135 | 32 |
-| value | matrix exponential | 8 | 0.399 | 51 |
-| value | matrix exponential | 12 | 1.184 | 89 |
-| first | matrix exponential | 2 | 0.202 | 26 |
+| value | matrix exponential | 5 | 0.134 | 32 |
+| value | matrix exponential | 8 | 0.400 | 51 |
+| value | matrix exponential | 12 | 1.179 | 89 |
+| first | matrix exponential | 2 | 0.194 | 26 |
 | first | analytical | 2 | 0.026 | 21 |
-| first | matrix exponential | 3 | 0.418 | 34 |
-| first | analytical | 3 | 0.054 | 23 |
-| first | matrix exponential | 4 | 0.748 | 43 |
-| first | analytical | 4 | 0.107 | 26 |
-| first | matrix exponential | 5 | 1.255 | 55 |
-| first | matrix exponential | 8 | 4.210 | 102 |
-| first | matrix exponential | 12 | 13.223 | 193 |
-| joint second | matrix exponential | 2 | 0.136 | 65 |
-| joint second | analytical | 2 | 0.042 | 43 |
-| joint second | matrix exponential | 3 | 0.299 | 96 |
+| first | matrix exponential | 3 | 0.407 | 34 |
+| first | analytical | 3 | 0.053 | 23 |
+| first | matrix exponential | 4 | 0.710 | 43 |
+| first | analytical | 4 | 0.106 | 26 |
+| first | matrix exponential | 5 | 1.241 | 55 |
+| first | matrix exponential | 8 | 4.186 | 102 |
+| first | matrix exponential | 12 | 12.807 | 193 |
+| joint second | matrix exponential | 2 | 0.135 | 65 |
+| joint second | analytical | 2 | 0.041 | 43 |
+| joint second | matrix exponential | 3 | 0.297 | 96 |
 | joint second | analytical | 3 | 0.079 | 46 |
-| joint second | matrix exponential | 4 | 0.552 | 136 |
-| joint second | analytical | 4 | 0.148 | 60 |
-| joint second | matrix exponential | 5 | 1.001 | 185 |
-| joint second | matrix exponential | 8 | 3.489 | 383 |
-| joint second | matrix exponential | 12 | 11.278 | 770 |
-| joint fourth | matrix exponential | 2 | 4.980 | 298 |
-| joint fourth | analytical | 2 | 1.602 | 103 |
-| joint fourth | matrix exponential | 3 | 13.220 | 481 |
-| joint fourth | analytical | 3 | 3.560 | 151 |
-| joint fourth | matrix exponential | 4 | 26.437 | 717 |
-| joint fourth | analytical | 4 | 7.300 | 269 |
-| joint fourth | matrix exponential | 5 | 51.469 | 1004 |
-| joint fourth | matrix exponential | 8 | 204.573 | 2176 |
-| joint fourth | matrix exponential | 12 | 675.634 | 4465 |
+| joint second | matrix exponential | 4 | 0.546 | 136 |
+| joint second | analytical | 4 | 0.145 | 60 |
+| joint second | matrix exponential | 5 | 0.993 | 185 |
+| joint second | matrix exponential | 8 | 3.455 | 383 |
+| joint second | matrix exponential | 12 | 11.110 | 770 |
+| joint fourth | matrix exponential | 2 | 4.852 | 298 |
+| joint fourth | analytical | 2 | 1.535 | 103 |
+| joint fourth | matrix exponential | 3 | 13.143 | 481 |
+| joint fourth | analytical | 3 | 3.529 | 151 |
+| joint fourth | matrix exponential | 4 | 26.377 | 717 |
+| joint fourth | analytical | 4 | 7.257 | 269 |
+| joint fourth | matrix exponential | 5 | 51.187 | 1004 |
+| joint fourth | matrix exponential | 8 | 200.681 | 2176 |
+| joint fourth | matrix exponential | 12 | 671.540 | 4465 |
 
 | Order | log-log slope, 5 to 12 compartments |
 |---|---:|
-| first | 2.69 |
+| first | 2.66 |
 | joint fourth | 2.94 |
 | joint second | 2.76 |
 | value | 2.48 |
 
-Computed at `5e677e10b252a179f779662b91f8f41d7b3410a7` (working tree dirty: true).
+Computed at `0cfd7a4c42e0df9e3f17d3e66d8afb069c4d46cd` (working tree dirty: false).
 <!-- generated:backend_benchmark:end -->
 
 ![Reference agreement by dimension and cost by dimension](assets/matrix-exponential-backend.png)
