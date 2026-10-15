@@ -165,6 +165,14 @@ admissible point (an infusion into an empty compartment under `pow`), and what t
 | `power_gamma_1` | infusion | 6/6 | 25/25 | 1.3e-12 |
 <!-- generated:boundary:end -->
 
+These refusals were the grammar's, not the steppers': `pow` refused a zero base for any exponent,
+against its own boundary rule (`docs/model-ir.md`: a domain error only where the value is
+undefined). Since `cd727180` a zero base with a positive exponent has the value 0 and its
+one-sided derivatives, exactly zero where the amount and its sensitivities all are, and the
+production steppers run both scenarios at every order
+(`an_infusion_into_an_empty_compartment_through_pow_runs_at_every_order`); the table is this
+run's.
+
 **Population objective** (12 subjects; gap to `bdf` at 1e-12; failed subjects over the zero and
 `±4 SD` starts; evaluations at a negative amount):
 
@@ -485,8 +493,8 @@ decay, a model-specific exact scheme rather than a property of structure preserv
    avoided by `bdf` and `auto` already.
 7. **Is the model class large enough for a typed grammar contract?** The benefit seen is narrow: a
    right-hand side undefined below or at zero. Two of its three appearances here are better met
-   elsewhere: the boundary refusals by the grammar (`pow` refuses a base of zero for any exponent),
-   and the silent errors by the engine fixes above.
+   elsewhere: the boundary refusals by the grammar (`pow` refused a base of zero for any exponent;
+   it no longer does, `cd727180`), and the silent errors by the engine fixes above.
 
 ## Reproducing
 
