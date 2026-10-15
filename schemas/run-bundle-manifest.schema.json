@@ -127,6 +127,13 @@
       "additionalProperties": false,
       "description": "Model package reference in the run bundle.",
       "properties": {
+        "compilation_notices": {
+          "description": "What compilation resolved about how the model executes that the model does not state\n(issue #92: an inferred execution backend). Absent when there is none, so a bundle of a\nmodel with none is what it was before.",
+          "items": {
+            "$ref": "#/$defs/CompilationNotice"
+          },
+          "type": "array"
+        },
         "model_id": {
           "type": "string"
         },
@@ -153,6 +160,68 @@
         "size_bytes"
       ],
       "type": "object"
+    },
+    "CompilationNotice": {
+      "additionalProperties": false,
+      "description": "What compilation decided about how a model executes that is not written in the model: the\nmodel is allowed to run, but by a different algorithm from the one its kind usually uses.",
+      "properties": {
+        "authored_kind": {
+          "description": "The authored component kind.",
+          "type": "string"
+        },
+        "code": {
+          "$ref": "#/$defs/CompilationNoticeCode"
+        },
+        "component_id": {
+          "description": "The authored component's id.",
+          "type": "string"
+        },
+        "peripheral_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resolved_backend": {
+          "$ref": "#/$defs/CompiledMammillaryBackend"
+        }
+      },
+      "required": [
+        "code",
+        "component_id",
+        "authored_kind",
+        "resolved_backend",
+        "peripheral_count",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "CompilationNoticeCode": {
+      "description": "The stable code of a [`CompilationNotice`].",
+      "oneOf": [
+        {
+          "const": "inferred_matrix_exponential_backend",
+          "description": "A `mammillary_linear` component with more peripherals than the analytical kernel solves\nexecutes on the matrix-exponential backend.",
+          "type": "string"
+        }
+      ]
+    },
+    "CompiledMammillaryBackend": {
+      "description": "How a compiled `mammillary_linear` component propagates its disposition.",
+      "oneOf": [
+        {
+          "const": "analytical_spectral",
+          "description": "Eigenvalues by radicals and Sylvester projectors (0-3 peripherals).",
+          "type": "string"
+        },
+        {
+          "const": "matrix_exponential",
+          "description": "Padé scaling-and-squaring exponential of the rate matrix, augmented by the depots and the\nconstant inputs (4 or more peripherals).",
+          "type": "string"
+        }
+      ]
     },
     "RunBundleStatus": {
       "description": "Overall execution and convergence status of a run bundle.",

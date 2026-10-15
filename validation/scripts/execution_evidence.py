@@ -858,6 +858,8 @@ READINESS = {
     "stepped": "runs on the lane loop",
     "history": "no lane form: each read-out sums over a dose history",
     "integrator": "no lane form yet: an adaptive integrator (stage 5)",
+    "inferred_backend": "no lane form: the matrix-exponential backend compilation infers past three "
+                        "peripherals runs the scalar loop (issue #92)",
 }
 
 

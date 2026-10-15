@@ -10,7 +10,7 @@
 //! model semantic hash invariances, and rejects untracked files.
 
 use mantra_data::CanonicalEventDocument;
-use mantra_model::ModelPackage;
+use mantra_model::{CompilationNotice, ModelPackage};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,11 @@ pub struct BundleModelEntry {
     pub semantic_hash: String,
     pub sha256: String,
     pub size_bytes: u64,
+    /// What compilation resolved about how the model executes that the model does not state
+    /// (issue #92: an inferred execution backend). Absent when there is none, so a bundle of a
+    /// model with none is what it was before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub compilation_notices: Vec<CompilationNotice>,
 }
 
 /// Canonical event dataset reference in the run bundle.
@@ -270,6 +275,7 @@ impl RunBundleBuilder {
                 .map_err(|e| MantraError::Validation(format!("invalid model package: {e}")))?;
             let semantic_hash = model_package.semantic_hash()?;
             let model_id = model_package.scientific_model.id.0.clone();
+            let compilation_notices = model_package.compile()?.compilation_notices();
 
             // 2. Write Events
             let events_dest = staging_dir.join(&self.events_relative_path);
@@ -323,6 +329,7 @@ impl RunBundleBuilder {
                     semantic_hash,
                     sha256: model_sha256,
                     size_bytes: self.model_bytes.len() as u64,
+                    compilation_notices,
                 },
                 events: BundleEventsEntry {
                     path: self.events_relative_path,
@@ -556,6 +563,18 @@ pub fn verify_run_bundle(bundle_dir: &Path) -> Result<RunBundleVerificationRepor
                         }
                     }
                     Err(e) => errors.push(format!("failed to compute model canonical hash: {e}")),
+                }
+                match package.compile() {
+                    Ok(plan) => {
+                        if plan.compilation_notices() != manifest.model.compilation_notices {
+                            errors.push(
+                                "model compilation notices mismatch: the manifest's do not match \
+what the bundled model compiles to"
+                                    .to_string(),
+                            );
+                        }
+                    }
+                    Err(e) => errors.push(format!("failed to compile model package: {e}")),
                 }
             }
             Err(e) => errors.push(format!("failed to deserialize model package: {e}")),

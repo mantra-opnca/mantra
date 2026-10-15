@@ -11,7 +11,7 @@ This adapter fulfills **G0 Commutability Exit Criterion #6** ([AGENTS.md](../../
 The adapter supports the complete **G0 scientific model catalog**:
 
 1. **Analytical PK Library:**
-   - 1-, 2-, 3-, and 4-compartment mammillary linear PK models (`one_compartment_linear`, `mammillary_linear` with central and 1–3 peripheral compartments).
+   - Mammillary linear PK models of any compartment count (`one_compartment_linear`, `mammillary_linear` with a central and any number of peripheral compartments; past three peripherals MANTRA executes them on the matrix-exponential backend it infers at compile time, issue #92).
    - Multiple administration routes: extravascular first-order absorption, IV bolus, IV infusion, and multi-depot absorption.
    - Nonstandard and nonlinear elimination: Michaelis-Menten elimination (`one_compartment_michaelis_menten`) and zero-order elimination (`one_compartment_zero_order_elimination`).
 2. **Generic ODE Systems:**

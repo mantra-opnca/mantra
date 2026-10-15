@@ -1,6 +1,8 @@
 //! Closed-form event-propagation kernel for `StructuralComponent::MammillaryLinear` (issue #32):
-//! a central compartment, 0-3 distributional peripheral compartments connected only to central
-//! (reversible exchange), and any number of depot (absorption) compartments each connected only
+//! a central compartment, distributional peripheral compartments connected only to central
+//! (reversible exchange; 0-3 on the analytical backend below, more on the matrix-exponential
+//! backend compilation infers for them — see "Backends"), and any number of depot (absorption)
+//! compartments each connected only
 //! to central by a *one-directional* edge — no depot-to-depot chaining (that would be transit
 //! absorption, which is a different closed form entirely, not a compartment-graph extension; see
 //! "Capability boundary"). Generic over `DualNumber` exactly like `propagate`/
@@ -80,11 +82,14 @@
 //! and the root-max selection in `quartic_roots`'s resolvent step uses `DualNumber::max`, which is
 //! only mildly non-smooth exactly at a crossover. This module accepts that gap rather than adding
 //! confluent/generalized-eigenvector machinery; `validation/mammillary/README.md` documents it and
-//! the checked-in fixtures use well-separated rate constants so it is never exercised there. The
-//! same removable-singularity gap applies to a depot `rate` that happens to exactly equal `-lambda`
-//! for some central eigenvalue (handled by `segment_convolution`'s own near-zero branch) or to
-//! equal another depot's `rate` (harmless — depots don't interact with each other at all, each is
-//! an independent 1-D system). Simultaneous central-direct and depot dosing (e.g. an IV loading
+//! the checked-in fixtures use well-separated rate constants so it is never exercised there. A
+//! depot or absorption `rate` near `-lambda` for some central eigenvalue is a removable
+//! singularity of the convolution, not of the decomposition: `segment_convolution` takes its
+//! series within `|(lambda + rate) t| <= kernel_steps::PHI_SERIES_BAND`, where the quotient's
+//! `k`-th derivative would lose `eps / x^k` of its digits, so every order stays exact to rounding
+//! (issue #285; `validation/mammillary/README.md`, `backend_near_resonance`). A `rate` equal to
+//! another depot's is harmless — depots don't interact with each other at all, each is an
+//! independent 1-D system. Simultaneous central-direct and depot dosing (e.g. an IV loading
 //! dose alongside an oral maintenance regimen) is out of scope — `compile()` rejects it; see
 //! `StructuralComponent::MammillaryLinear`'s doc comment. Transit absorption (Savic-style
 //! continuous-shape or fixed-N Erlang) is out of scope entirely and deliberately unreachable from
@@ -92,6 +97,15 @@
 //! only reproduce the fixed-integer-N case, and even that isn't exposed here — see issue #32
 //! follow-ups) — it needs the regularized incomplete gamma function and its own multi-dose-history
 //! handling, a materially different closed form.
+//!
+//! # Backends
+//!
+//! Everything above is the analytical spectral backend. The compiled kernel names its backend
+//! (`CompiledMammillaryLinear::backend`, resolved from the peripheral count at compile time; issue
+//! #92), and the one place it is read is [`Disposition::propagator`]: the segment step and the
+//! absorption-history responses ask the propagator, which is either the modes above or the rate
+//! matrix whose exponential [`crate::mammillary_exponential`] takes. Nothing else in this module —
+//! events, routes, depots, reset, re-evaluation points, histories, read-out — knows which.
 
 #[cfg(test)]
 use crate::kernel_steps::mammillary::segment_convolution;
@@ -100,9 +114,9 @@ use crate::one_minus_exp_neg_over;
 use crate::Prediction;
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
-    AbsorptionModel, CompiledComponent, CompiledMammillaryLinear, DepotCompartment, DepotDosing,
-    DoseShape, DoseValueSource, DualNumber, ExecutableModelPlan, MammillaryDosing,
-    ParallelAbsorptionPathway,
+    AbsorptionModel, CompiledComponent, CompiledMammillaryBackend, CompiledMammillaryLinear,
+    DepotCompartment, DepotDosing, DoseShape, DoseValueSource, DualNumber, ExecutableModelPlan,
+    MammillaryDosing, ParallelAbsorptionPathway,
 };
 use mantra_types::{MantraError, Result};
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -855,26 +869,27 @@ fn modal_zero_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, duration
     Ok(rate.multiply(&numerator.divide(lambda)))
 }
 
-/// One dose's contribution to disposition compartment `row` (`0` is central) at
-/// `observation_time`: the spectral convolution of the dose's absorption input with the
-/// disposition, `Σ_j P_j[row][0]·modal_j`. Row `0` is the amount every prediction is built from,
-/// so a read of any compartment and an observation of it can never disagree.
+/// `total[i] += part[i]` for each row.
+fn add_rows<T: DualNumber>(total: &mut [T], part: Vec<T>) {
+    for (sum, part) in total.iter_mut().zip(part) {
+        *sum = sum.add(&part);
+    }
+}
+
+/// One dose's contribution to each disposition compartment of `rows` (`0` is central) at
+/// `observation_time`: the convolution of the dose's absorption input with the disposition, on
+/// the compiled backend ([`Propagator`]); on the spectral one it is `Σ_j P_j[row][0]·modal_j`.
+/// Row `0` is the amount every prediction is built from, so a read of any compartment and an
+/// observation of it can never disagree.
 fn absorption_response<T: DualNumber>(
     dose: &ResolvedDose<T>,
     observation_time: f64,
-    eigenvalues: &[T],
-    projectors: &[Matrix<T>],
-    row: usize,
-) -> Result<T> {
-    let dimension = eigenvalues[0].dimension();
+    propagator: &Propagator<'_, T>,
+    rows: std::ops::Range<usize>,
+    dimension: usize,
+) -> Result<Vec<T>> {
     let zero = T::constant(0.0, dimension);
-    let modal_sum = |modal: &dyn Fn(&T, &Matrix<T>) -> Result<T>| -> Result<T> {
-        let mut total = zero.clone();
-        for (lambda, projector) in eigenvalues.iter().zip(projectors) {
-            total = total.add_owned(&projector[row][0].multiply(&modal(lambda, projector)?));
-        }
-        Ok(total)
-    };
+    let zeros = || vec![zero.clone(); rows.len()];
     match &dose.model {
         ResolvedModel::FirstOrder {
             amount,
@@ -883,10 +898,10 @@ fn absorption_response<T: DualNumber>(
             bio,
         } => {
             let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
-                return Ok(zero);
+                return Ok(zeros());
             };
             let delivered = amount.multiply(bio);
-            modal_sum(&|lambda, _| Ok(modal_first_order(lambda, &elapsed, &delivered, rate)))
+            propagator.first_order(rows, &elapsed, &delivered, rate)
         }
         ResolvedModel::ZeroOrder {
             amount,
@@ -895,13 +910,13 @@ fn absorption_response<T: DualNumber>(
             bio,
         } => {
             let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
-                return Ok(zero);
+                return Ok(zeros());
             };
             let delivered = amount.multiply(bio);
-            modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &delivered, duration))
+            propagator.zero_order(rows, &elapsed, &delivered, duration)
         }
         ResolvedModel::Carried { parts } => {
-            let mut total = zero.clone();
+            let mut total = zeros();
             for part in parts {
                 match &part.input {
                     CarriedInput::First {
@@ -913,9 +928,15 @@ fn absorption_response<T: DualNumber>(
                         if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
                             let first_elapsed = elapsed.subtract(hold);
                             if first_elapsed.value() > 0.0 {
-                                total = total.add(&modal_sum(&|lambda, _| {
-                                    Ok(modal_first_order(lambda, &first_elapsed, amount, rate))
-                                })?);
+                                add_rows(
+                                    &mut total,
+                                    propagator.first_order(
+                                        rows.clone(),
+                                        &first_elapsed,
+                                        amount,
+                                        rate,
+                                    )?,
+                                );
                             }
                         }
                     }
@@ -925,9 +946,10 @@ fn absorption_response<T: DualNumber>(
                         lag,
                     } => {
                         if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
-                            total = total.add(&modal_sum(&|lambda, _| {
-                                modal_zero_order(lambda, &elapsed, amount, duration)
-                            })?);
+                            add_rows(
+                                &mut total,
+                                propagator.zero_order(rows.clone(), &elapsed, amount, duration)?,
+                            );
                         }
                     }
                 }
@@ -940,7 +962,7 @@ fn absorption_response<T: DualNumber>(
             pathways,
         } => {
             let delivered = amount.multiply(bio);
-            let mut total = zero.clone();
+            let mut total = zeros();
             for pathway in pathways {
                 match pathway {
                     ResolvedPathway::First {
@@ -950,9 +972,15 @@ fn absorption_response<T: DualNumber>(
                     } => {
                         if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
                             let pathway_amount = delivered.multiply(fraction);
-                            total = total.add(&modal_sum(&|lambda, _| {
-                                Ok(modal_first_order(lambda, &elapsed, &pathway_amount, rate))
-                            })?);
+                            add_rows(
+                                &mut total,
+                                propagator.first_order(
+                                    rows.clone(),
+                                    &elapsed,
+                                    &pathway_amount,
+                                    rate,
+                                )?,
+                            );
                         }
                     }
                     ResolvedPathway::Zero {
@@ -962,9 +990,15 @@ fn absorption_response<T: DualNumber>(
                     } => {
                         if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
                             let pathway_amount = delivered.multiply(fraction);
-                            total = total.add(&modal_sum(&|lambda, _| {
-                                modal_zero_order(lambda, &elapsed, &pathway_amount, duration)
-                            })?);
+                            add_rows(
+                                &mut total,
+                                propagator.zero_order(
+                                    rows.clone(),
+                                    &elapsed,
+                                    &pathway_amount,
+                                    duration,
+                                )?,
+                            );
                         }
                     }
                 }
@@ -980,24 +1014,20 @@ fn absorption_response<T: DualNumber>(
             bio,
         } => {
             let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
-                return Ok(T::constant(0.0, dimension));
+                return Ok(zeros());
             };
             let delivered = amount.multiply(bio);
             let zero_amount = delivered.multiply(fraction);
             let mut total =
-                modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &zero_amount, duration))?;
+                propagator.zero_order(rows.clone(), &elapsed, &zero_amount, duration)?;
             let first_elapsed = elapsed.subtract(duration);
             if first_elapsed.value() > 0.0 {
                 let first_amount =
                     delivered.multiply(&T::constant(1.0, dimension).subtract(fraction));
-                total = total.add(&modal_sum(&|lambda, _| {
-                    Ok(modal_first_order(
-                        lambda,
-                        &first_elapsed,
-                        &first_amount,
-                        rate,
-                    ))
-                })?);
+                add_rows(
+                    &mut total,
+                    propagator.first_order(rows, &first_elapsed, &first_amount, rate)?,
+                );
             }
             Ok(total)
         }
@@ -1165,23 +1195,17 @@ fn pre_dose_amounts<T: DualNumber>(
     compartment_names: &[String],
 ) -> Result<std::collections::BTreeMap<mantra_model::SemanticId, T>> {
     let dimension = disposition.central_clearance.dimension();
-    let (eigenvalues, projectors) = disposition.spectral()?;
+    let propagator = disposition.propagator()?;
     let mut amounts = std::collections::BTreeMap::new();
-    for (row, name) in compartment_names
-        .iter()
-        .enumerate()
-        .take(state.compartments.len())
-    {
-        let mut amount = state.compartments[row].clone();
-        for dose in doses {
-            amount = amount.add(&absorption_response(
-                dose,
-                time,
-                eigenvalues,
-                projectors,
-                row,
-            )?);
-        }
+    let mut disposed = state.compartments.clone();
+    let rows = 0..disposed.len();
+    for dose in doses {
+        add_rows(
+            &mut disposed,
+            absorption_response(dose, time, &propagator, rows.clone(), dimension)?,
+        );
+    }
+    for (name, amount) in compartment_names.iter().zip(disposed) {
         amounts.insert(mantra_model::SemanticId(name.clone()), amount);
     }
     let names = absorption.stage_names();
@@ -1205,15 +1229,13 @@ fn concentration_with_absorption<T: DualNumber>(
 ) -> Result<T> {
     let mut central = state.compartments[0].clone();
     if absorption.is_some() {
-        let (eigenvalues, projectors) = disposition.spectral()?;
+        let propagator = disposition.propagator()?;
+        let dimension = disposition.central_clearance.dimension();
         for dose in histories {
-            central = central.add(&absorption_response(
-                dose,
-                time,
-                eigenvalues,
-                projectors,
-                0,
-            )?);
+            let [response] = absorption_response(dose, time, &propagator, 0..1, dimension)?
+                .try_into()
+                .map_err(|_| MantraError::Numerical("one central response expected".into()))?;
+            central = central.add(&response);
         }
     }
     Ok(central.divide(&disposition.central_volume))
@@ -1448,8 +1470,13 @@ fn eigenvalues<T: DualNumber>(a: &Matrix<T>) -> Result<Vec<T>> {
         [b, c] => Ok(quadratic_roots(b, c)?.to_vec()),
         [b, c, d] => real_cubic_roots(b, c, d),
         [b, c, d, e] => quartic_roots(b, c, d, e),
+        // Compilation resolves more peripherals to the matrix-exponential backend (issue #92);
+        // only a spectral decomposition asked of such a matrix arrives here.
         _ => Err(MantraError::Unsupported(
-            "mammillary_linear supports at most 3 peripheral compartments".into(),
+            "the analytical spectral kernel solves at most 3 peripheral compartments (a quartic \
+characteristic polynomial); a mammillary_linear component with more executes on the \
+matrix-exponential backend"
+                .into(),
         )),
     }
 }
@@ -1565,16 +1592,138 @@ pub(crate) struct Disposition<T: DualNumber> {
     pub central_clearance: T,
     pub central_volume: T,
     pub peripherals: Vec<(T, T)>,
+    backend: CompiledMammillaryBackend,
     spectral: std::cell::OnceCell<(Vec<T>, Vec<Matrix<T>>)>,
+    /// The rate matrix, for the matrix-exponential backend, formed on first use like `spectral`.
+    rates: std::cell::OnceCell<Matrix<T>>,
+}
+
+/// How a disposition is propagated: by its modes, or by the exponential of its rate matrix
+/// (issue #92). The two operations the kernel asks of it — a segment step and an absorption input
+/// convolved with it — are each written once per variant.
+pub(crate) enum Propagator<'a, T: DualNumber> {
+    Spectral {
+        eigenvalues: &'a [T],
+        projectors: &'a [Matrix<T>],
+    },
+    Exponential {
+        rates: &'a Matrix<T>,
+    },
+}
+
+impl<T: DualNumber> Propagator<'_, T> {
+    /// What a first-order input of `amount` at `rate`, started `elapsed` ago, has put into each
+    /// disposition compartment of `rows`.
+    fn first_order(
+        &self,
+        rows: std::ops::Range<usize>,
+        elapsed: &T,
+        amount: &T,
+        rate: &T,
+    ) -> Result<Vec<T>> {
+        match self {
+            Self::Spectral {
+                eigenvalues,
+                projectors,
+            } => {
+                let modal: Vec<T> = eigenvalues
+                    .iter()
+                    .map(|lambda| modal_first_order(lambda, elapsed, amount, rate))
+                    .collect();
+                Ok(modal_rows(rows, &modal, projectors))
+            }
+            Self::Exponential { rates } => {
+                let mut column =
+                    crate::mammillary_exponential::first_order_input(rates, elapsed, amount, rate)?;
+                column.truncate(rows.end);
+                Ok(column.split_off(rows.start))
+            }
+        }
+    }
+
+    /// What a constant input of `amount` over `duration`, started `elapsed` ago, has put into
+    /// each disposition compartment of `rows`.
+    fn zero_order(
+        &self,
+        rows: std::ops::Range<usize>,
+        elapsed: &T,
+        amount: &T,
+        duration: &T,
+    ) -> Result<Vec<T>> {
+        match self {
+            Self::Spectral {
+                eigenvalues,
+                projectors,
+            } => {
+                let modal = eigenvalues
+                    .iter()
+                    .map(|lambda| modal_zero_order(lambda, elapsed, amount, duration))
+                    .collect::<Result<Vec<T>>>()?;
+                Ok(modal_rows(rows, &modal, projectors))
+            }
+            Self::Exponential { rates } => {
+                let mut column = crate::mammillary_exponential::zero_order_input(
+                    rates, elapsed, amount, duration,
+                )?;
+                column.truncate(rows.end);
+                Ok(column.split_off(rows.start))
+            }
+        }
+    }
+}
+
+/// `Σ_j P_j[row][0]·modal_j` for each row of `rows`, summed in mode order.
+fn modal_rows<T: DualNumber>(
+    rows: std::ops::Range<usize>,
+    modal: &[T],
+    projectors: &[Matrix<T>],
+) -> Vec<T> {
+    rows.map(|row| {
+        let mut total = T::constant(0.0, modal[0].dimension());
+        for (value, projector) in modal.iter().zip(projectors) {
+            total = total.add_owned(&projector[row][0].multiply(value));
+        }
+        total
+    })
+    .collect()
 }
 
 impl<T: DualNumber> Disposition<T> {
-    pub(crate) fn new(central_clearance: T, central_volume: T, peripherals: Vec<(T, T)>) -> Self {
+    pub(crate) fn new(
+        backend: CompiledMammillaryBackend,
+        central_clearance: T,
+        central_volume: T,
+        peripherals: Vec<(T, T)>,
+    ) -> Self {
         Self {
             central_clearance,
             central_volume,
             peripherals,
+            backend,
             spectral: std::cell::OnceCell::new(),
+            rates: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// The propagator of these parameters on the compiled backend.
+    pub(crate) fn propagator(&self) -> Result<Propagator<'_, T>> {
+        match self.backend {
+            CompiledMammillaryBackend::AnalyticalSpectral => {
+                let (eigenvalues, projectors) = self.spectral()?;
+                Ok(Propagator::Spectral {
+                    eigenvalues,
+                    projectors,
+                })
+            }
+            CompiledMammillaryBackend::MatrixExponential => Ok(Propagator::Exponential {
+                rates: self.rates.get_or_init(|| {
+                    mammillary_rate_matrix(
+                        &self.central_clearance,
+                        &self.central_volume,
+                        &self.peripherals,
+                    )
+                }),
+            }),
         }
     }
 
@@ -1651,22 +1800,34 @@ fn propagate_to<T: DualNumber>(
     if elapsed.is_exactly_zero() {
         return Ok(());
     }
-    let (eigenvalues, projectors) = disposition.spectral()?;
     let depot_rates: Vec<&T> = depots.iter().map(|depot| &depot.rate_constant).collect();
-    crate::kernel_steps::mammillary::advance(
-        &mut state.compartments,
-        &mut state.depot_amounts,
-        &crate::kernel_steps::mammillary::Inputs {
-            infusion_rate: &state.infusion_rate,
-            depot_rates: &depot_rates,
-            depot_forcing_rate: &state.depot_forcing_rate,
-        },
-        &crate::kernel_steps::mammillary::Modes {
+    let inputs = crate::kernel_steps::mammillary::Inputs {
+        infusion_rate: &state.infusion_rate,
+        depot_rates: &depot_rates,
+        depot_forcing_rate: &state.depot_forcing_rate,
+    };
+    match disposition.propagator()? {
+        Propagator::Spectral {
             eigenvalues,
             projectors,
-        },
-        &elapsed,
-    );
+        } => crate::kernel_steps::mammillary::advance(
+            &mut state.compartments,
+            &mut state.depot_amounts,
+            &inputs,
+            &crate::kernel_steps::mammillary::Modes {
+                eigenvalues,
+                projectors,
+            },
+            &elapsed,
+        ),
+        Propagator::Exponential { rates } => crate::mammillary_exponential::advance(
+            &mut state.compartments,
+            &mut state.depot_amounts,
+            &inputs,
+            rates,
+            &elapsed,
+        )?,
+    }
     state.time = target.value;
     state.dual_time = target.dual.clone();
     Ok(())
@@ -1935,13 +2096,17 @@ fn initial_amounts<T: DualNumber>(
 ///
 /// `None` for a kernel whose doses are not stepped through its state (an absorption model reads
 /// them back from a history), one whose dose fractions are resolved at each dose, and where the
-/// decomposition fails, which the scalar loop reports where it meets it.
+/// decomposition fails, which the scalar loop reports where it meets it. `None` too for the
+/// matrix-exponential backend (issue #92): the lane step sums modes, and such a subject runs the
+/// scalar loop, which gives the same result.
 pub(crate) fn lane_seed<T: DualNumber>(
     values: Vec<T>,
     kernel: &CompiledMammillaryLinear,
     initial: &[Option<T>],
 ) -> Option<crate::kernel_steps::mammillary::MammillaryLanes<T>> {
-    if matches!(kernel.dosing, MammillaryDosing::Absorption { .. }) {
+    if matches!(kernel.dosing, MammillaryDosing::Absorption { .. })
+        || kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral
+    {
         return None;
     }
     let (central_clearance, central_volume, peripherals, depots, _) = unpack(values, kernel);
@@ -1953,7 +2118,12 @@ pub(crate) fn lane_seed<T: DualNumber>(
     }
     let dimension = central_clearance.dimension();
     let size = peripherals.len() + 1;
-    let disposition = Disposition::new(central_clearance, central_volume, peripherals);
+    let disposition = Disposition::new(
+        kernel.backend,
+        central_clearance,
+        central_volume,
+        peripherals,
+    );
     let (eigenvalues, projectors) = disposition.spectral().ok()?.clone();
     let (bolus_targets, zero_order_targets) = depot_targets(&depots, dimension);
     let (compartments, depot_amounts) = initial_amounts(initial, size, depots.len(), dimension);
@@ -2000,15 +2170,17 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, MammillaryParams<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    let mut disposition = Disposition::new(central_clearance, central_volume, peripherals);
-    let mut depots = depots;
-    let mut absorption_values = absorption_values;
-    let compartment_names = model.kernel.compartment_names();
     let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
         return Err(MantraError::Unsupported(
             "mammillary::simulate_subject_forward requires a mammillary_linear component".into(),
         ));
     };
+    // The compiled backend, read here once: every disposition this loop forms propagates on it.
+    let backend = kernel.backend;
+    let mut disposition = Disposition::new(backend, central_clearance, central_volume, peripherals);
+    let mut depots = depots;
+    let mut absorption_values = absorption_values;
+    let compartment_names = model.kernel.compartment_names();
     let absorption = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
             MammillaryDosing::Direct { .. }
@@ -2050,7 +2222,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     if let Some(drive) = occasion.as_mut() {
         let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
             (drive.params)(active.0, active.1, &active_covariates)?;
-        disposition = Disposition::new(new_cl, new_v, new_peripherals);
+        disposition = Disposition::new(backend, new_cl, new_v, new_peripherals);
         depots = new_depots;
         absorption_values = new_absorption;
         initial_store = (drive.baseline)(active.0, active.1)?;
@@ -2110,7 +2282,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                         Some(drive) => (drive.params)(active.0, active.1, &active_covariates)?,
                         None => recompute(&active_covariates)?,
                     };
-                disposition = Disposition::new(new_cl, new_v, new_peripherals);
+                disposition = Disposition::new(backend, new_cl, new_v, new_peripherals);
                 depots = new_depots;
                 absorption_values = new_absorption;
                 // The dose-fraction targets are built from the depots just replaced.
@@ -2132,19 +2304,13 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 // re-express each live dose as the inputs that remain (frozen kinetics, issue
                 // #100), so the incoming occasion's disposition continues from exactly here.
                 let boundary = step.time.value;
-                let (eigenvalues, projectors) = disposition.spectral()?;
-                for row in 0..state.compartments.len() {
-                    let mut amount = state.compartments[row].clone();
-                    for dose in &dose_histories {
-                        amount = amount.add(&absorption_response(
-                            dose,
-                            boundary,
-                            eigenvalues,
-                            projectors,
-                            row,
-                        )?);
-                    }
-                    state.compartments[row] = amount;
+                let propagator = disposition.propagator()?;
+                let rows = 0..state.compartments.len();
+                for dose in &dose_histories {
+                    add_rows(
+                        &mut state.compartments,
+                        absorption_response(dose, boundary, &propagator, rows.clone(), dimension)?,
+                    );
                 }
                 dose_histories = dose_histories
                     .iter()
@@ -2154,7 +2320,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             if let Some(drive) = occasion.as_mut() {
                 let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
                     (drive.params)(group, period, &active_covariates)?;
-                disposition = Disposition::new(new_cl, new_v, new_peripherals);
+                disposition = Disposition::new(backend, new_cl, new_v, new_peripherals);
                 depots = new_depots;
                 absorption_values = new_absorption;
                 initial_store = (drive.baseline)(group, period)?;
@@ -2602,6 +2768,81 @@ mod tests {
         (model, population.subjects[0].clone())
     }
 
+    /// Issue #92: the matrix-exponential backend forms one exponential per segment step — not one
+    /// per row, per observation or per derivative order — and, for an absorption history, one per
+    /// input part a read-out convolves, which is what the closed form costs mode by mode.
+    #[test]
+    fn the_matrix_exponential_backend_forms_one_exponential_per_step_and_input_part() {
+        use crate::mammillary_exponential::exponential_count;
+        let plan = load_model_package(include_bytes!(
+            "../../../fixtures/mammillary_five_compartment.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        assert_eq!(
+            plan.kernel.resolved_backend(),
+            Some(CompiledMammillaryBackend::MatrixExponential)
+        );
+        let events = load_event_document(include_bytes!(
+            "../../../fixtures/mammillary_five_compartment.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let subject = &population.subjects[0];
+        // Every distinct record time after the first dose ends a step, the infusion's end too.
+        let mut times: Vec<f64> = events
+            .document
+            .records
+            .iter()
+            .filter(|record| record.subject == subject.subject)
+            .map(|record| record.time)
+            .chain([26.0])
+            .filter(|time| *time > 0.0)
+            .collect();
+        times.sort_by(f64::total_cmp);
+        times.dedup();
+        let eta = vec![0.0; plan.eta_dimension()];
+        let solver = GenericOdeSolverPolicy::default();
+        let (_, segments, responses) = exponential_count::during(|| {
+            crate::simulate_subject(&plan, subject, &eta, solver).unwrap()
+        });
+        assert_eq!((segments, responses), (times.len(), 0));
+        let (_, segments, responses) = exponential_count::during(|| {
+            crate::simulate_subject_with_joint_second_order_sensitivities(
+                &plan, subject, &eta, solver,
+            )
+            .unwrap()
+        });
+        assert_eq!((segments, responses), (times.len(), 0));
+
+        // K0KA with a lag of 0.6 and a zero-order phase of 2.5: a read `e` after a dose's start
+        // convolves the zero-order part once while it runs and twice after it, and the first-order
+        // part once after it.
+        let (plan, subject) = k0ka_fixture(false);
+        let plan = plan
+            .with_mammillary_backend(CompiledMammillaryBackend::MatrixExponential)
+            .unwrap();
+        let eta = vec![0.0; plan.eta_dimension()];
+        let (predictions, segments, responses) = exponential_count::during(|| {
+            crate::simulate_subject(&plan, &subject, &eta, solver).unwrap()
+        });
+        let (doses, observed) = ([0.0, 10.0], [0.25, 1.0, 2.0, 3.0, 4.0, 8.0, 12.0, 18.0]);
+        assert_eq!(predictions.len(), observed.len());
+        let expected: usize = observed
+            .iter()
+            .flat_map(|time| doses.iter().map(move |dose| time - dose - 0.6))
+            .map(|elapsed| match elapsed {
+                e if e <= 0.0 => 0,
+                e if e < 2.5 => 1,
+                _ => 3,
+            })
+            .sum();
+        assert_eq!(responses, expected);
+        assert_eq!(segments, 9);
+    }
+
     fn one_compartment_k0ka_dose_formula(
         time: f64,
         dose_time: f64,
@@ -3004,6 +3245,7 @@ mod tests {
             &mut state,
             3.0,
             &Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
                 central_clearance.clone(),
                 central_volume.clone(),
                 peripherals.clone(),
@@ -3032,6 +3274,7 @@ mod tests {
             &mut state,
             3.0,
             &Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
                 central_clearance.clone(),
                 central_volume.clone(),
                 peripherals.clone(),
@@ -3071,6 +3314,7 @@ mod tests {
             &mut state,
             3.0,
             &Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
                 central_clearance.clone(),
                 central_volume.clone(),
                 peripherals.clone(),
@@ -3112,6 +3356,7 @@ mod tests {
             &mut state,
             3.0,
             &Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
                 central_clearance.clone(),
                 central_volume.clone(),
                 Vec::new(),
@@ -3140,6 +3385,7 @@ mod tests {
             &mut state,
             2.0,
             &Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
                 central_clearance.clone(),
                 central_volume.clone(),
                 peripherals.clone(),
@@ -3178,6 +3424,7 @@ mod tests {
             &mut state,
             1.5,
             &Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
                 central_clearance.clone(),
                 central_volume.clone(),
                 peripherals.clone(),
@@ -3233,6 +3480,7 @@ mod tests {
                             &mut state,
                             target,
                             &Disposition::new(
+                                CompiledMammillaryBackend::AnalyticalSpectral,
                                 central_clearance.clone(),
                                 central_volume.clone(),
                                 peripherals.clone(),
@@ -3603,6 +3851,7 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
                 };
                 for with_depot in [false, true] {
                     let disposition = Disposition::new(
+                        CompiledMammillaryBackend::AnalyticalSpectral,
                         jet(2.0, 0.4, 0),
                         jet(10.0, -0.7, 1),
                         vec![(jet(1.5, 0.3, 2), jet(20.0, 0.5, 3))],
@@ -3690,10 +3939,15 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
             // infinite parameter entry would make the whole decomposition NaN there, and a NaN
             // amount hides whether the term was added.
             let (cl, v, peripherals) = parameters();
-            let (eigenvalues, mut projectors) = Disposition::new(cl, v, peripherals)
-                .spectral()
-                .unwrap()
-                .clone();
+            let (eigenvalues, mut projectors) = Disposition::new(
+                CompiledMammillaryBackend::AnalyticalSpectral,
+                cl,
+                v,
+                peripherals,
+            )
+            .spectral()
+            .unwrap()
+            .clone();
             let entry = projectors[0][0][0].entry_bits();
             projectors[0][0][0] = T::with_first_derivatives(
                 f64::from_bits(entry[0]),
@@ -3708,7 +3962,9 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
                 central_clearance: cl,
                 central_volume: v,
                 peripherals,
+                backend: CompiledMammillaryBackend::AnalyticalSpectral,
                 spectral: std::cell::OnceCell::from((eigenvalues, projectors)),
+                rates: std::cell::OnceCell::new(),
             };
             let state = MammillaryState {
                 compartments: vec![jet(5.0, 1.5), jet(3.0, -0.5)],

@@ -258,6 +258,12 @@ pub fn reset() {
     for counter in &FAILURES_BY_KIND {
         counter.store(0, Ordering::Relaxed);
     }
+    for counter in MAMMILLARY_SEGMENT_EXPONENTIALS
+        .iter()
+        .chain(&MAMMILLARY_RESPONSE_EXPONENTIALS)
+    {
+        counter.store(0, Ordering::Relaxed);
+    }
     SUBJECT_EVALUATIONS.store(0, Ordering::Relaxed);
     SUBJECT_EVALUATIONS_UNCONVERGED.store(0, Ordering::Relaxed);
     CONDITIONAL_MODE_ITERATIONS.store(0, Ordering::Relaxed);
@@ -555,6 +561,76 @@ pub fn record_predictor_seed_attempt(outcome: PredictorSeedOutcome) {
     };
 }
 
+/// The generator dimensions the mammillary matrix-exponential counters keep apart; a larger
+/// generator is counted in the last bucket.
+const EXPONENTIAL_DIMENSIONS: usize = 65;
+// Issue #92: matrix exponentials formed by `mammillary_linear`'s inferred backend, by the
+// dimension of the augmented generator, for a segment step and for an absorption-history
+// response.
+static MAMMILLARY_SEGMENT_EXPONENTIALS: [AtomicU64; EXPONENTIAL_DIMENSIONS] =
+    [ZERO_COUNTER; EXPONENTIAL_DIMENSIONS];
+static MAMMILLARY_RESPONSE_EXPONENTIALS: [AtomicU64; EXPONENTIAL_DIMENSIONS] =
+    [ZERO_COUNTER; EXPONENTIAL_DIMENSIONS];
+
+/// What one matrix exponential of the mammillary matrix-exponential backend was formed for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExponentialUse {
+    /// The step of the disposition and its depots over a segment.
+    Segment,
+    /// One dose's absorption-history input convolved with the disposition.
+    AbsorptionResponse,
+}
+
+/// Records one matrix exponential of a `dimension`-square generator formed by the mammillary
+/// matrix-exponential backend.
+pub(crate) fn record_mammillary_exponential(purpose: ExponentialUse, dimension: usize) {
+    if !is_enabled() {
+        return;
+    }
+    let bucket = dimension.min(EXPONENTIAL_DIMENSIONS - 1);
+    let counters = match purpose {
+        ExponentialUse::Segment => &MAMMILLARY_SEGMENT_EXPONENTIALS,
+        ExponentialUse::AbsorptionResponse => &MAMMILLARY_RESPONSE_EXPONENTIALS,
+    };
+    counters[bucket].fetch_add(1, Ordering::Relaxed);
+}
+
+/// Matrix exponentials one kernel backend formed at one generator dimension (issue #92).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MatrixExponentialTelemetry {
+    /// The authored component kind.
+    pub kernel: String,
+    /// The backend that formed them.
+    pub backend: String,
+    /// `segment` (the step of the state) or `absorption_response` (a dose history's input).
+    pub purpose: String,
+    /// The augmented generator's dimension; the last bucket counts every larger one.
+    pub dimension: usize,
+    pub exponentials: u64,
+}
+
+fn mammillary_exponential_rows() -> Vec<MatrixExponentialTelemetry> {
+    let mut rows = Vec::new();
+    for (purpose, counters) in [
+        ("segment", &MAMMILLARY_SEGMENT_EXPONENTIALS),
+        ("absorption_response", &MAMMILLARY_RESPONSE_EXPONENTIALS),
+    ] {
+        for (dimension, counter) in counters.iter().enumerate() {
+            let exponentials = counter.load(Ordering::Relaxed);
+            if exponentials > 0 {
+                rows.push(MatrixExponentialTelemetry {
+                    kernel: "mammillary_linear".into(),
+                    backend: "matrix_exponential".into(),
+                    purpose: purpose.into(),
+                    dimension,
+                    exponentials,
+                });
+            }
+        }
+    }
+    rows
+}
+
 /// Records the explicit attempt of one `Auto` solve, and whether it fell back.
 pub(crate) fn record_auto_explicit_attempt(fell_back: bool) {
     if !is_enabled() {
@@ -779,6 +855,10 @@ pub struct TelemetrySnapshot {
     /// Issue #14: failed solves by kind, across every order.
     #[serde(default)]
     pub solver_failures: SolverFailureCounts,
+    /// Issue #92: matrix exponentials formed by a backend compilation inferred, by generator
+    /// dimension; empty (and absent from the JSON) when none was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matrix_exponential_propagations: Vec<MatrixExponentialTelemetry>,
 }
 
 pub const TELEMETRY_SNAPSHOT_SCHEMA: &str = "mantra.solver-telemetry/v1alpha1";
@@ -894,6 +974,7 @@ pub fn snapshot() -> TelemetrySnapshot {
                 other: load(OdeSolverFailureKind::Other),
             }
         },
+        matrix_exponential_propagations: mammillary_exponential_rows(),
     }
 }
 

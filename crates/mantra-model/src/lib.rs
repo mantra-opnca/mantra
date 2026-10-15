@@ -9,6 +9,11 @@ pub mod held;
 mod higher_order_dual;
 pub mod lanes;
 pub mod linalg;
+mod mammillary_backend;
+pub use mammillary_backend::{
+    CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend,
+    ANALYTICAL_PERIPHERAL_LIMIT,
+};
 pub mod mbma;
 #[cfg(test)]
 mod positive_zero;
@@ -1678,10 +1683,13 @@ pub enum StructuralComponent {
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
     /// `depots.len()` absorption compartments (each connected only to central by a
     /// *one-directional* edge — depots never target each other; there is no transit-chain support
-    /// here, see below). `peripherals.len()` must be <= 3: the central+peripheral rate matrix's
-    /// characteristic polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini
-    /// theorem only degree <= 4 admits a general closed-form (radical) root solution — more than
-    /// that has no analytical kernel here (use `generic_ode`, solved numerically). `depots.len()`
+    /// here, see below). The central+peripheral rate matrix's characteristic polynomial has
+    /// degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree <= 4 admits a
+    /// general closed-form (radical) root solution, so the analytical spectral kernel executes up
+    /// to 3 peripherals. With 4 or more, compilation resolves the same component to a
+    /// matrix-exponential backend (the Padé exponential of the same rate matrix, with the same
+    /// dosing, compartment names and `central / V` read-out) and the compiled plan reports that
+    /// choice as a notice; the model itself is unchanged. `depots.len()`
     /// is **not** bounded by that theorem: because depot edges are one-directional, the augmented
     /// central+peripheral+depot rate matrix is block-triangular in that ordering, so its spectrum
     /// is exactly the central+peripheral block's (root-solved as above) union each depot's own
@@ -4018,9 +4026,11 @@ pub struct CompiledPeripheralCompartment {
     pub volume: SemanticId,
 }
 
-/// The compiled form of `StructuralComponent::MammillaryLinear`. `peripherals.len()` is always
-/// 0-3, enforced by `compile()`; a `MammillaryDosing::Depot`'s `depots.len()` is unbounded — see
-/// that variant's doc comment for why depots aren't subject to the same Abel-Ruffini bound.
+/// The compiled form of `StructuralComponent::MammillaryLinear`. `peripherals.len()` is
+/// unbounded: 0-3 execute on the analytical spectral kernel and more on the matrix-exponential
+/// backend, as `backend` records (issue #92); a `MammillaryDosing::Depot`'s `depots.len()` never
+/// enters that choice — see that variant's doc comment for why depots aren't subject to the
+/// Abel-Ruffini bound.
 /// `dosing` is carried through unchanged from the grammar — nothing about routing/kinetics is
 /// resolved or transformed at compile time for this shape (mirroring how `absorption` was already
 /// carried through as a raw `AbsorptionModel` before this type existed).
@@ -4044,6 +4054,9 @@ pub struct CompiledMammillaryLinear {
     /// nominal time and stored in that dose's history entry, so they are not part of the up-front
     /// individual-value list (`mammillary_component_ids`).
     pub event_scoped_absorption: BTreeSet<SemanticId>,
+    /// How the disposition is propagated, resolved from the peripheral count at compile time
+    /// (issue #92); [`ExecutableModelPlan::compilation_notices`] reports the inferred one.
+    pub backend: CompiledMammillaryBackend,
 }
 
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
@@ -4061,6 +4074,20 @@ pub enum CompiledComponent {
 }
 
 impl CompiledComponent {
+    /// The authored component kind this kernel was compiled from.
+    pub fn kind_name(&self) -> &'static str {
+        kernel_kind_name(self)
+    }
+
+    /// The execution backend compilation resolved for this kernel, where its kind has more than
+    /// one (issue #92); `None` for a kind that executes one way.
+    pub fn resolved_backend(&self) -> Option<CompiledMammillaryBackend> {
+        match self {
+            Self::MammillaryLinear(kernel) => Some(kernel.backend),
+            _ => None,
+        }
+    }
+
     pub fn id(&self) -> &SemanticId {
         match self {
             Self::OneCompartmentLinear(kernel) => &kernel.id,
@@ -6647,6 +6674,29 @@ fitter never touches"
         let mut plan = self.clone();
         plan.decision_seeds = Some(layout);
         plan
+    }
+
+    /// What compilation resolved about how this plan executes that the model does not state
+    /// (issue #92): one notice per component whose backend was inferred. Derived from the
+    /// compiled kernel, so it can never disagree with what executes.
+    pub fn compilation_notices(&self) -> Vec<CompilationNotice> {
+        mammillary_backend::notices(&self.kernel)
+    }
+
+    /// A copy of this plan whose `mammillary_linear` component executes on `backend` whatever
+    /// its peripheral count. Validation only: it is how the matrix-exponential backend is held to
+    /// the analytical one on the models both execute (issue #92). The scientific `model` is
+    /// untouched.
+    #[doc(hidden)]
+    pub fn with_mammillary_backend(&self, backend: CompiledMammillaryBackend) -> Result<Self> {
+        let mut plan = self.clone();
+        let CompiledComponent::MammillaryLinear(kernel) = &mut plan.kernel else {
+            return Err(MantraError::Validation(
+                "a mammillary backend can only be set on a mammillary_linear plan".into(),
+            ));
+        };
+        kernel.backend = backend;
+        Ok(plan)
     }
 
     /// Evaluates one individual parameter with the current compartment amounts in scope
@@ -16129,17 +16179,9 @@ depot compartment; a model with neither should use one_compartment_linear instea
                             .into(),
                     ));
                 }
-                if peripherals.len() > 3 {
-                    return Err(MantraError::Unsupported(format!(
-                        "mammillary_linear supports at most 3 peripheral compartments (the \
-central+peripheral rate matrix's characteristic polynomial has degree 1 + peripherals, and \
-degree > 4 has no general closed-form root solution by the Abel-Ruffini theorem); {} peripheral \
-compartments were declared. Depot compartments are not subject to this bound — see \
-`StructuralComponent::MammillaryLinear`'s doc comment — so this checks peripherals alone. Use \
-generic_ode instead, which solves this structure numerically.",
-                        peripherals.len()
-                    )));
-                }
+                // Peripherals alone decide the backend; depots are one-directional inputs and
+                // never enter the root-solved block (issue #92).
+                let backend = CompiledMammillaryBackend::for_peripherals(peripherals.len());
                 let depots: &[DepotCompartment] = match dosing {
                     MammillaryDosing::Direct { route } => {
                         if *route == AdministrationRoute::ExtravascularFirstOrder {
@@ -16251,6 +16293,7 @@ each needs an explicit dose_fraction to split the dose between them",
                         }
                         _ => BTreeSet::new(),
                     },
+                    backend,
                 })
             }
             StructuralComponent::OneCompartmentMichaelisMenten {
@@ -31149,14 +31192,118 @@ got {a1}"
         assert!(error.contains("one_compartment_linear"), "{error}");
     }
 
+    /// Issue #92: from four peripherals the component compiles to the matrix-exponential backend,
+    /// says so once, and is still the authored `mammillary_linear` model.
     #[test]
-    fn mammillary_linear_rejects_more_than_three_peripherals() {
-        let bytes = serde_json::to_vec(&mammillary_model_json(4)).unwrap();
-        let error = load_model_package(&bytes).unwrap_err().to_string();
-        assert!(error.contains("generic_ode"), "{error}");
-        assert!(
-            error.contains("Abel-Ruffini") || error.contains("radical"),
-            "{error}"
+    fn mammillary_linear_infers_the_matrix_exponential_backend_past_three_peripherals() {
+        for peripheral_count in [4, 7, 11] {
+            let bytes = serde_json::to_vec(&mammillary_model_json(peripheral_count)).unwrap();
+            let package = load_model_package(&bytes).unwrap().package;
+            let hash_before = package.semantic_hash().unwrap();
+            let plan = package.compile().unwrap_or_else(|error| {
+                panic!("{peripheral_count} peripherals should compile: {error}")
+            });
+            let CompiledComponent::MammillaryLinear(kernel) = &plan.kernel else {
+                panic!("the component stays mammillary_linear");
+            };
+            assert_eq!(kernel.peripherals.len(), peripheral_count);
+            assert_eq!(kernel.backend, CompiledMammillaryBackend::MatrixExponential);
+            assert_eq!(
+                plan.kernel.resolved_backend(),
+                Some(CompiledMammillaryBackend::MatrixExponential)
+            );
+            assert_eq!(plan.kernel.kind_name(), "mammillary_linear");
+            let notices = plan.compilation_notices();
+            assert_eq!(notices.len(), 1, "{notices:?}");
+            let notice = &notices[0];
+            assert_eq!(
+                notice.code,
+                CompilationNoticeCode::InferredMatrixExponentialBackend
+            );
+            assert_eq!(notice.component_id.0, "PK");
+            assert_eq!(notice.authored_kind, "mammillary_linear");
+            assert_eq!(
+                notice.resolved_backend,
+                CompiledMammillaryBackend::MatrixExponential
+            );
+            assert_eq!(notice.peripheral_count, peripheral_count);
+            assert!(notice.reason.contains("radicals"), "{}", notice.reason);
+            let serialized = serde_json::to_value(notice).unwrap();
+            assert_eq!(serialized["code"], "inferred_matrix_exponential_backend");
+            assert_eq!(serialized["resolved_backend"], "matrix_exponential");
+            // Compilation neither rewrites the model nor moves its hash.
+            assert_eq!(plan.model, package.scientific_model);
+            assert_eq!(package.semantic_hash().unwrap(), hash_before);
+            let values = plan.mammillary_values(&[0.0]).unwrap();
+            assert_eq!(values.len(), 2 + 2 * peripheral_count);
+        }
+    }
+
+    /// Depots are one-directional inputs: however many there are, three peripherals stay on the
+    /// analytical kernel (issue #92).
+    #[test]
+    fn mammillary_depot_count_never_selects_the_matrix_exponential_backend() {
+        let mut model = mammillary_model_json(3);
+        let parameters = model["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap();
+        for index in 0..6 {
+            parameters.push(serde_json::json!(
+                {"id": format!("KA{index}"), "value": 0.5 + index as f64, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"}
+            ));
+            parameters.push(serde_json::json!(
+                {"id": format!("F{index}"), "value": 1.0 / 6.0, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"}
+            ));
+        }
+        let individuals = model["scientific_model"]["individual_parameters"]
+            .as_array_mut()
+            .unwrap();
+        let mut depots = Vec::new();
+        for index in 0..6 {
+            individuals.push(serde_json::json!(
+                {"id": format!("KA{index}_i"), "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": format!("KA{index}")}}
+            ));
+            individuals.push(serde_json::json!(
+                {"id": format!("F{index}_i"), "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": format!("F{index}")}}
+            ));
+            depots.push(serde_json::json!(
+                {"rate_constant": format!("KA{index}_i"), "dosing": "bolus", "dose_fraction": format!("F{index}_i")}
+            ));
+        }
+        model["scientific_model"]["components"][0]["dosing"] =
+            serde_json::json!({"mode": "depot", "depots": depots});
+        let bytes = serde_json::to_vec(&model).unwrap();
+        let plan = load_model_package(&bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(
+            plan.kernel.resolved_backend(),
+            Some(CompiledMammillaryBackend::AnalyticalSpectral)
+        );
+        assert!(plan.compilation_notices().is_empty());
+        assert_eq!(plan.kernel.compartment_names().len(), 1 + 3 + 6);
+    }
+
+    #[test]
+    fn mammillary_backend_override_copies_the_plan() {
+        let plan = load_model_package(&serde_json::to_vec(&mammillary_model_json(2)).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let forced = plan
+            .with_mammillary_backend(CompiledMammillaryBackend::MatrixExponential)
+            .unwrap();
+        assert_eq!(
+            forced.kernel.resolved_backend(),
+            Some(CompiledMammillaryBackend::MatrixExponential)
+        );
+        // The original is untouched.
+        assert_eq!(
+            plan.kernel.resolved_backend(),
+            Some(CompiledMammillaryBackend::AnalyticalSpectral)
         );
     }
 
@@ -31171,6 +31318,11 @@ got {a1}"
             assert!(
                 matches!(&plan.kernel, CompiledComponent::MammillaryLinear(kernel) if kernel.peripherals.len() == peripheral_count)
             );
+            assert_eq!(
+                plan.kernel.resolved_backend(),
+                Some(CompiledMammillaryBackend::AnalyticalSpectral)
+            );
+            assert!(plan.compilation_notices().is_empty());
             let values = plan.mammillary_values(&[0.0]).unwrap();
             assert_eq!(values.len(), 2 + 2 * peripheral_count);
             assert!(values

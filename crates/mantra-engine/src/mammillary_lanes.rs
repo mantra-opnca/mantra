@@ -24,13 +24,15 @@ use crate::{
 use mantra_data::SubjectEvents;
 use mantra_model::lanes::{LaneShape, Laned};
 use mantra_model::{
-    CompiledComponent, DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDual,
-    MammillaryDosing,
+    CompiledComponent, CompiledMammillaryBackend, DualNumber, ExecutableModelPlan, GradingPolicy,
+    HigherOrderDual, MammillaryDosing,
 };
 use mantra_types::Result;
 
 /// Whether a lane pass can run `subject`'s `mammillary_linear` stream under `model`: the kernel
-/// steps its doses through its state (no absorption model), the plan's parameters hold over the
+/// steps its doses through its state (no absorption model) by its modes (the analytical backend,
+/// not the matrix-exponential one compilation infers past three peripherals; issue #92), the
+/// plan's parameters hold over the
 /// whole stream (no series-backed covariate), every dose is lowered before execution, and every
 /// record is one the lane loop executes and the plan's route table admits. Anything else is the
 /// scalar loop's, including every stream it reports an error for.
@@ -42,6 +44,7 @@ pub(crate) fn mammillary_lane_eligible(
         return false;
     };
     if matches!(kernel.dosing, MammillaryDosing::Absorption { .. })
+        || kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral
         || !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()
         || !model.has_covariate_occurred_series.is_empty()

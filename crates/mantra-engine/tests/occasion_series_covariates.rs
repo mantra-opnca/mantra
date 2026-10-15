@@ -1024,3 +1024,53 @@ fn a_period_block_reseeds_under_the_covariate_in_force() {
         }
     }
 }
+
+/// Issue #92: the matrix-exponential backend of `mammillary_linear` re-evaluates its disposition
+/// at every covariate breakpoint and occasion boundary the analytical backend does. Forced onto
+/// the mammillary oracle fixture, it meets the piecewise closed form and gives the analytical
+/// backend's second-order pass, for each step imputation and for the categorical series.
+#[test]
+fn the_matrix_exponential_mammillary_backend_reseeds_at_every_breakpoint() {
+    let forced = |plan: &ExecutableModelPlan| {
+        plan.with_mammillary_backend(mantra_model::CompiledMammillaryBackend::MatrixExponential)
+            .unwrap()
+    };
+    for (scenario, imputation) in [
+        (WEIGHT, Imputation::StepForward),
+        (WEIGHT, Imputation::StepBackward),
+        (FORMULATION, Imputation::StepForward),
+    ] {
+        let (plan, subject, sch) = bound(
+            &model("oracle_mammillary_linear", scenario, imputation),
+            scenario,
+        );
+        let exponential = forced(&plan);
+        let truth = oracle(&LATENT, scenario, imputation, Wrong::None);
+        let error = max_rel(&values(&exponential, &subject, &sch), &truth);
+        assert!(error < 1e-6, "value: relative error {error:e}");
+        let pass = |plan: &ExecutableModelPlan| {
+            simulate_subject_occasion_aware_with_second_order_sensitivities(
+                plan,
+                &subject,
+                &sch,
+                &LATENT,
+                solver(),
+            )
+            .unwrap()
+        };
+        let (a, b) = (pass(&plan), pass(&exponential));
+        assert_eq!(a.len(), b.len());
+        for (x, y) in a.iter().zip(&b) {
+            let scale = x.prediction.prediction.abs().max(1e-12);
+            assert!((x.prediction.prediction - y.prediction.prediction).abs() < 1e-11 * scale);
+            for i in 0..LATENT.len() {
+                let g = x.eta_gradient[i].abs().max(1e-3 * scale);
+                assert!((x.eta_gradient[i] - y.eta_gradient[i]).abs() < 1e-10 * g);
+                for j in 0..LATENT.len() {
+                    let h = x.eta_hessian[i][j].abs().max(1e-3 * scale);
+                    assert!((x.eta_hessian[i][j] - y.eta_hessian[i][j]).abs() < 1e-9 * h);
+                }
+            }
+        }
+    }
+}

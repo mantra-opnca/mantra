@@ -631,6 +631,14 @@ validation:
     ./target/release/examples/mammillary_independent_oracle_validation
     ./target/release/examples/mammillary_second_order_independent_oracle_validation
     ./target/release/examples/mammillary_higher_order_independent_oracle_validation --mode smoke --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order_smoke.json
+    # Issue #92: the matrix-exponential backend of mammillary_linear. The tests write the tables
+    # they assert on; the CLI runs the four-peripheral fixture; the script asserts the README's
+    # claims, renders its tables (the cost sweep from its on-demand report) and draws the figure.
+    MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend cargo test -q --release -p mantra-engine --test mammillary_matrix_exponential_backend
+    MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend cargo test -q --release -p mantra-engine --lib mammillary_exponential::tests
+    ./target/release/mantra inspect-model fixtures/mammillary_five_compartment.model.json --output validation/mammillary/reports/five_compartment_inspect.json
+    ./target/release/mantra fit fixtures/mammillary_five_compartment.model.json fixtures/mammillary_five_compartment.events.json --max-iterations 100 --output validation/mammillary/reports/five_compartment_fit.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
     ./target/release/mantra simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
     ./target/release/examples/initial_state_occasion_baseline_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_initial_state_occasion_baseline.py .
@@ -1274,6 +1282,15 @@ damped-newton-exchangeable-decoys-spike:
 # study.
 mammillary-higher-order-full:
     cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation -- --mode full --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json
+
+# Issue #92's cost sweep of the mammillary_linear matrix-exponential backend by disposition
+# dimension (2 to 12 compartments, value to joint fourth order, peak memory), beside the analytical
+# backend; ~2 min. Not part of `just validation`: timings. Writes the stamped
+# validation/mammillary/reports/matrix_exponential_backend/benchmark.json and re-renders the
+# README's cost table and figure from it (the slope guard is asserted there).
+mammillary-matrix-exponential-benchmark:
+    cargo run -q --release -p mantra-engine --example mammillary_matrix_exponential_benchmark
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
 
 # Full 30-max-iterations population optimizer ablation study (issue #75). `just validation` runs
 # a reduced --max-iterations 8 smoke slice inline instead (issue #168) — same optimizer set, less

@@ -247,7 +247,16 @@ derivative code. The central+peripheral rate matrix's characteristic polynomial 
 closed-form quadratic/cubic/quartic root formulas (the Abel-Ruffini theorem bounds this at 3
 peripheral compartments — a mathematical limit, not an engineering one) and propagated via
 Sylvester's spectral-projector formula; both steps are dimension-generic, so the *only*
-peripheral-count-specific code is root-finding itself. `mammillary_linear` and `generic_ode`
+peripheral-count-specific code is root-finding itself. The authored component and its execution
+backend are separate artifacts of compilation (issue #92): `CompiledMammillaryLinear::backend`
+is `AnalyticalSpectral` up to three peripherals and `MatrixExponential` past them, decided from
+the compiled structure and reported as a plan notice. The kernel reads it in one place,
+`mammillary::Disposition::propagator`: a segment step and an absorption-history response ask the
+propagator, which is either the spectral modes or the rate matrix whose exponential
+`mantra_engine::mammillary_exponential` takes (reusing the Padé primitive the authored
+`matrix_exponential` kernel steps with). Everything else — events, routes, reset, re-evaluation
+points, histories, read-out — is above it, so no consumer inspects the source graph to learn the
+backend. `mammillary_linear` and `generic_ode`
 together demonstrate the contract's two intended shapes: a closed-form kernel that reuses the
 one-compartment kernel's own AD machinery unchanged, and a numerical-solver kernel that needed its
 own (diffsol-specific) sensitivity story — both producing the identical coordinate-declared output

@@ -36,6 +36,7 @@ pub(crate) mod lane_seats;
 pub(crate) mod latent_prior;
 pub mod linearized_kappa;
 mod mammillary;
+mod mammillary_exponential;
 mod mammillary_lanes;
 pub mod matrix_exponential;
 mod matrix_exponential_lanes;

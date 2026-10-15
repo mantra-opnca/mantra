@@ -179,6 +179,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   absorption, linear matrix-exponential systems, and general possibly nonlinear
   `generic_ode` systems. All use the declared coordinate/sensitivity contract;
   production and reference implementations remain algorithmically independent.
+  An authored component and its execution backend are separate (#92): a
+  `mammillary_linear` with more than three peripherals compiles to a
+  matrix-exponential backend (`CompiledMammillaryLinear::backend`, chosen from the
+  peripheral count alone, never from a numerical failure; depots never count), the
+  plan reports it as a notice (`ExecutableModelPlan::compilation_notices`, code
+  `inferred_matrix_exponential_backend`; `inspect-model`, stderr once per command,
+  run-bundle `model.compilation_notices`), and the kernel reads it only in
+  `mammillary::Disposition::propagator`. The shared Padé [6/6] primitive scales to
+  Higham's `θ_6 = 0.5415` (#284; it was `1.87`), and the closed-form convolutions take
+  their series within `|x| <= 0.5` (`kernel_steps::PHI_SERIES_BAND`, #285), where the
+  direct quotient's `k`-th derivative loses `eps / x^k`. `validation/mammillary/README.md`
+  is the evidence.
 - The executable subset is exactly one structural component with one or more
   continuous endpoints (#46, staged). Endpoints are conditionally independent
   given the random effects, own disjoint residual parameters, and each

@@ -61,6 +61,9 @@ pub enum LaneReadiness {
     History,
     /// An adaptive integrator (stage 5 of issue #17).
     Integrator,
+    /// A backend compilation inferred for a kernel whose lane form is another backend's (issue
+    /// #92): its subjects run the scalar loop, which gives the same result.
+    InferredBackend,
 }
 
 /// One row of the capability table: a kernel, or the part of a kernel's dosing declarations that
@@ -104,7 +107,7 @@ const EVERY_DOSE: &[&str] = &[
 /// The capability table: every kernel a plan can compile to. A plan's row is
 /// [`lane_capability`]'s, and whether its kernel has a lane form is read from the row, so the
 /// table and the dispatch cannot disagree.
-pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
+pub const LANE_CAPABILITIES: [LaneCapability; 9] = [
     LaneCapability {
         kernel: "one_compartment_linear",
         plans: "all",
@@ -125,6 +128,15 @@ pub const LANE_CAPABILITIES: [LaneCapability; 8] = [
         kernel: "mammillary_linear",
         plans: "an absorption model",
         readiness: LaneReadiness::History,
+        doses_in_lanes: &[],
+        second_order_in_lanes: false,
+        form: None,
+    },
+    LaneCapability {
+        kernel: "mammillary_linear",
+        plans:
+            "more peripherals than the analytical kernel solves (the matrix-exponential backend)",
+        readiness: LaneReadiness::InferredBackend,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
         form: None,
@@ -176,7 +188,9 @@ pub fn lane_capability(model: &ExecutableModelPlan) -> &'static LaneCapability {
     let row = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => 0,
         CompiledComponent::MammillaryLinear(kernel) => {
-            if matches!(
+            if kernel.backend != mantra_model::CompiledMammillaryBackend::AnalyticalSpectral {
+                3
+            } else if matches!(
                 kernel.dosing,
                 mantra_model::MammillaryDosing::Absorption { .. }
             ) {
@@ -185,11 +199,11 @@ pub fn lane_capability(model: &ExecutableModelPlan) -> &'static LaneCapability {
                 1
             }
         }
-        CompiledComponent::OneCompartmentMichaelisMenten(_) => 3,
-        CompiledComponent::OneCompartmentZeroOrderElimination(_) => 4,
-        CompiledComponent::TransitAbsorptionLinear(_) => 5,
-        CompiledComponent::MatrixExponential(_) => 6,
-        CompiledComponent::GenericOde(_) => 7,
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => 4,
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => 5,
+        CompiledComponent::TransitAbsorptionLinear(_) => 6,
+        CompiledComponent::MatrixExponential(_) => 7,
+        CompiledComponent::GenericOde(_) => 8,
     };
     &LANE_CAPABILITIES[row]
 }

@@ -667,12 +667,26 @@ model.
 A `mammillary_linear` component generalizes `one_compartment_linear` to a central
 compartment plus `peripherals` (an ordered list of `{clearance, volume}` pairs, one
 per peripheral compartment connected only to the central compartment — no
-peripheral-peripheral coupling). `peripherals.len()` must be `0..=3`: the
-central+peripheral rate matrix's characteristic polynomial has
-degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree ≤ 4
-admits a general closed-form (radical) root solution, so this bound is
-mathematically forced, not a convenience cutoff; more than three should use
-`generic_ode`, which solves the same structure numerically with no such bound.
+peripheral-peripheral coupling). The central+peripheral rate matrix's characteristic
+polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only
+degree ≤ 4 admits a general closed-form (radical) root solution, so the analytical
+spectral kernel executes `0..=3` peripherals — a mathematical bound, not a convenience
+cutoff. The authored component and its *execution backend* are separate (issue #92):
+with four or more peripherals the same `mammillary_linear` component compiles, and the
+compiled plan resolves it to a matrix-exponential backend that propagates the same rate
+matrix (with the same dosing, route table, compartment names, `initial_state`/`reset`
+semantics and `central / V` read-out) by the Padé exponential of its augmented
+generator. The choice is made from the peripheral count alone, at compile time, never
+by catching a numerical failure; depots never enter it. The package, its canonical
+JSON and its semantic hash are unchanged — a formerly rejected model is now accepted,
+and every already-valid package keeps its canonical form and results. The plan reports
+the choice as a structured notice (`ExecutableModelPlan::compilation_notices`, code
+`inferred_matrix_exponential_backend`, with the component id, authored kind, resolved
+backend, peripheral count and reason), which `inspect-model` prints under `execution`,
+the CLI writes once to stderr per command and a run bundle records as
+`model.compilation_notices`. No capability requirement names the backend: the model
+still declares the mammillary capability it uses. `transit_absorption_linear` keeps its
+three-peripheral limit.
 
 A `mammillary_linear` component's `dosing` field is a tagged union naming exactly
 one of three mutually exclusive ways a dose is routed and kinetically processed

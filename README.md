@@ -37,7 +37,7 @@ flowchart LR
 
 | Capability | Implemented contract |
 |---|---|
-| Structural model | One-compartment and mammillary (0-3 peripheral) linear PK; unified IV/extravascular doses; first-order, zero-order, parallel, K0KA, and K0KA* absorption; generic and specialized nonlinear kernels |
+| Structural model | One-compartment and mammillary linear PK (0-3 peripherals analytical, more on an inferred matrix-exponential backend); unified IV/extravascular doses; first-order, zero-order, parallel, K0KA, and K0KA* absorption; generic and specialized nonlinear kernels |
 | Sensitivities | Exact forward derivatives in compiled fixed-log and eta coordinate orders |
 | Population model | Expression-defined IIV on structural and dose-input parameters with dense SPD `Omega`; dose-input IOV remains a separate follow-up |
 | Data ingestion | Versioned long-form CSV bindings, explicit code maps, unit conversions, lineage and semantic fingerprints |

@@ -5,6 +5,7 @@
   "fixtures/generic_ode_transit_savic_nonlinear.model.json": "cf9588e0943e81a4ab5a37efed08890b21a32d86480d03598f51d3d1cd405e49",
   "fixtures/generic_ode_transit_shape_1_5.model.json": "67430cd33b32ba6187393fdc74aac17f47ee1e62c15970313e9f3be36d9af883",
   "fixtures/mammillary_dual_absorption.model.json": "328d100a8124664c1e34437ba8196fa0ba298ca986903353d0c76cc6ea5a30d8",
+  "fixtures/mammillary_five_compartment.model.json": "fa74e26bd06c757d5ce046eda751f855a4e009a02e50c876267a103db75ee8ac",
   "fixtures/mammillary_four_compartment_extravascular.model.json": "bf4f54ee55f7eb8ab26fff9e1f201b447a3668ae377967497831c141ea9b934e",
   "fixtures/mammillary_k0ka.model.json": "d46cd3263d798c189677741c06ec9db1e95cc201b03ec4dcc1ab38a05fa45716",
   "fixtures/mammillary_k0ka_event_lag.model.json": "e291f3cfd317a318bbe58ce4401b78a198b609422875b792f682f7c2144eb008",

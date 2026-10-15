@@ -1375,3 +1375,108 @@ fn absorption_model_doses_keep_their_kinetics_and_carry_what_is_in_flight() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Issue #92: the matrix-exponential backend of `mammillary_linear` under occasions. The backend is
+// forced onto the plans above, whose analytical results the oracles there check; it must give
+// the same values, gradients and Hessians across every boundary, for central dosing and for an
+// absorption history carried over a boundary mid-flight.
+// ---------------------------------------------------------------------------------------------
+
+fn assert_same_second_order(
+    label: &str,
+    analytical: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    latent: &[f64],
+) {
+    let exponential = analytical
+        .with_mammillary_backend(mantra_model::CompiledMammillaryBackend::MatrixExponential)
+        .unwrap();
+    let a = second_order(analytical, subject, latent);
+    let b = second_order(&exponential, subject, latent);
+    assert_eq!(a.len(), b.len(), "{label}");
+    for (r, (x, y)) in a.iter().zip(&b).enumerate() {
+        let what = format!("{label} record {r}");
+        assert_close(
+            y.prediction.prediction,
+            x.prediction.prediction,
+            1e-10,
+            1e-13,
+            &format!("{what} value"),
+        );
+        for i in 0..latent.len() {
+            assert_close(
+                y.eta_gradient[i],
+                x.eta_gradient[i],
+                1e-9,
+                1e-12,
+                &format!("{what} d/d latent[{i}]"),
+            );
+            for j in 0..latent.len() {
+                assert_close(
+                    y.eta_hessian[i][j],
+                    x.eta_hessian[i][j],
+                    1e-8,
+                    1e-11,
+                    &format!("{what} d2/d latent[{i}]d[{j}]"),
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_matrix_exponential_mammillary_backend_carries_state_across_occasions() {
+    let case = cases()
+        .into_iter()
+        .find(|case| case.label == "mammillary")
+        .unwrap();
+    let subject = case_subject(&case, &[1.0; 6]);
+    assert_same_second_order("mammillary", &plan(&case.native), &subject, &LATENT);
+
+    // An absorption history across three occasions: the K0KA doses of
+    // `absorption_model_doses_keep_their_kinetics_and_carry_what_is_in_flight`, whose analytical
+    // values that test holds to an RK4 reference; the backend is held to that reference too.
+    let model = plan(&k0ka_document());
+    let mut records: Vec<EventRecord> = K_DOSES
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            record(
+                2 * i,
+                *t,
+                EventKind::Dose {
+                    administration: DoseAdministration::Extravascular,
+                    amount: Some(K_DOSE),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            )
+        })
+        .collect();
+    let observation_times = [0.5, 1.2, 1.9, 2.5, 3.3, 3.9, 4.4, 5.5, 7.0, 10.0, 14.0];
+    for (i, t) in observation_times.iter().enumerate() {
+        records.push(record(10 + i, *t, EventKind::Observation { value: 1.0 }));
+    }
+    let subject = compile_events(&records).unwrap().subjects.remove(0);
+    let latent = [0.1, 0.3, -0.4, -0.2, 0.5, 0.15, -0.3];
+    let exponential = model
+        .with_mammillary_backend(mantra_model::CompiledMammillaryBackend::MatrixExponential)
+        .unwrap();
+    for (got, t) in values(&exponential, &subject, &latent)
+        .iter()
+        .zip(observation_times)
+    {
+        assert_close(
+            *got,
+            k0ka_reference(&latent, t),
+            1e-4,
+            1e-7,
+            &format!("k0ka value at t = {t}"),
+        );
+    }
+    assert_same_second_order("k0ka", &model, &subject, &latent);
+}

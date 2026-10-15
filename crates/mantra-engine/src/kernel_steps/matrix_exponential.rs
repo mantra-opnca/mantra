@@ -332,6 +332,24 @@ pub(crate) fn expm<T: JetAlgebra>(a: &[Vec<T>], t: T::Scalar) -> (Matrix<T>, Ref
     (r, refused)
 }
 
+/// `exp(generator * elapsed)`: a data interval is the approximant's own time, and a
+/// parameter-dependent one scales the generator itself so its derivatives enter every entry.
+pub(crate) fn expm_over<T: JetAlgebra>(
+    generator: &[Vec<T>],
+    elapsed: &Elapsed<T>,
+) -> (Matrix<T>, Refused<MaskOf<T>>) {
+    match elapsed {
+        Elapsed::Fixed(interval) => expm(generator, *interval),
+        Elapsed::Dual(_) => {
+            let scaled: Matrix<T> = generator
+                .iter()
+                .map(|row| row.iter().map(|entry| elapsed.times(entry)).collect())
+                .collect();
+            expm(&scaled, T::Scalar::splat(1.0))
+        }
+    }
+}
+
 /// Advances the amounts of a linear compartmental system over each lane's interval:
 /// `x' = K x + u` with the rate matrix `rates` (`K[to][from]`) and the constant inflows
 /// `inflows`, by the exponential of the augmented generator `[[K, u], [0, 0]]`, which integrates
@@ -357,17 +375,7 @@ pub(crate) fn advance<T: JetAlgebra>(
         }
         generator[i][n] = inflows[i].clone();
     }
-    let (exponential, refused) = match elapsed {
-        Elapsed::Fixed(interval) => expm(&generator, *interval),
-        // A parameter-dependent interval scales the generator itself.
-        Elapsed::Dual(_) => {
-            let scaled: Matrix<T> = generator
-                .iter()
-                .map(|row| row.iter().map(|entry| elapsed.times(entry)).collect())
-                .collect();
-            expm(&scaled, T::Scalar::splat(1.0))
-        }
-    };
+    let (exponential, refused) = expm_over(&generator, elapsed);
     let refused = refused.except(still);
     if refused.lanes().or(still).all() {
         return refused;

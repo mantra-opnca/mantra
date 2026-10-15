@@ -1900,6 +1900,8 @@ fn check_event_units(
     document: &data::CanonicalEventDocument,
 ) -> Result<()> {
     let plan = package.compile().map_err(anyhow::Error::msg)?;
+    // The one compilation every model-and-events command makes, so a notice is said once.
+    warn_compilation_notices(&plan);
     engine::unit_boundary::validate_input_ports_against_declarations(&plan, document)
         .map_err(anyhow::Error::msg)?;
     let Some(units) = document.units.as_ref() else {
@@ -1958,6 +1960,32 @@ fn compile_checked(
         .map_err(anyhow::Error::msg)?;
     warn_smooth_covariate_approximation(&plan);
     Ok(plan)
+}
+
+/// Issue #92: a model whose execution backend compilation inferred runs, but by a different
+/// algorithm from the one its kind usually uses, so each such choice is said on stderr once per
+/// command, by [`check_event_units`]; `inspect-model` and a run bundle carry the structured
+/// notice.
+fn warn_compilation_notices(plan: &model::ExecutableModelPlan) {
+    for notice in plan.compilation_notices() {
+        eprintln!("warning: {}", notice.message());
+    }
+}
+
+/// What `inspect-model` reports about how a package executes (issue #92): each compiled
+/// component's authored kind and resolved backend, and the notices compilation made.
+fn execution_summary(plan: &model::ExecutableModelPlan) -> serde_json::Value {
+    let kernel = &plan.kernel;
+    json!({
+        "components": [{
+            "id": kernel.id().0,
+            "authored_kind": kernel.kind_name(),
+            "resolved_backend": kernel
+                .resolved_backend()
+                .map(model::CompiledMammillaryBackend::name),
+        }],
+        "notices": plan.compilation_notices(),
+    })
 }
 
 /// Issue #271: a fit writes a JSON result, so a finding of its conditional-Hessian audit would
@@ -2072,7 +2100,8 @@ fn run(cli: Cli) -> Result<()> {
             let loaded = model::load_model_package(&bytes).map_err(anyhow::Error::msg)?;
             let migration = loaded.migration;
             let package = loaded.package;
-            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms});
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"execution":execution_summary(&plan)});
             write_json(&report, output.as_deref())?;
         }
         Command::Compose {
