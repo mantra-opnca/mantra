@@ -21,12 +21,11 @@ it); the identities checked do not depend on being at an optimum.
    differentiated with respect to the Omega of the bound plan (the override matrix) and summed into
    the shared base-Omega slots, so the Omega rows of the gradient, the Hessian, the matrix-free
    Hessian-vector operator and the simultaneous optimizer's blocks were derivatives of an objective
-   that does not exist. The gradient was measured at `4ad8c05f` on the unit-test fixture (oral
-   one-compartment, two subjects, a covariance override on the FAST class): the six Omega entries
-   were `0.958, -0.933, 1.649, 0.921, 0.325, 1.384` against central differences of the true
-   objective `-0.138, 0.145, -0.002, -0.059, 0.015, 0.006`, while the fixed and residual rows
-   agreed; the Hessian, the matrix-free operator and the simultaneous optimizer's blocks are built
-   from the same per-class closures. Every consumer now drops an overridden class's Omega-segment
+   that does not exist: on the unit-test fixture (oral one-compartment, two subjects, a covariance
+   override on the FAST class) the gradient's Omega rows disagreed with central differences of the
+   true objective while its fixed and residual rows agreed (see History), and the Hessian, the
+   matrix-free operator and the simultaneous optimizer's blocks are built from the same per-class
+   closures. Every consumer now drops an overridden class's Omega-segment
    derivatives (`mixture_class_omega_override_segment` and the `mask_theta_*` helpers in
    `mantra-information`), which are exactly zero.
 2. **Chart semantics (Q2).** The theta chart's Omega segment is the plan's own subject-block
@@ -52,7 +51,7 @@ A mixture plan has no single prediction at latent = 0. Of the three candidate su
 - the **population-marginal** prediction `sum_k w_k yhat_k` is a function of the per-class values and
   the declared weights, so it adds no information a reader cannot form from the per-class entries;
 - the **posterior-weighted** per-subject prediction depends on the subject's data, and its probe
-  derivative splits (product rule, checked to ~1e-8) into a *prediction* term and a
+  derivative splits (product rule, checked below) into a *prediction* term and a
   *class-reassignment* term. For overlapping classes the two terms nearly cancel — in the table
   below, the fast-generated subject's weighted derivative is a small number made of two large
   opposing ones, hiding the SLOW class's own sensitivity — so it would report "this probe does
@@ -61,6 +60,10 @@ A mixture plan has no single prediction at latent = 0. Of the three candidate su
 `objective_change` remains the class-marginalized objective, which is the quantity the operator is
 the curvature of; the per-class predictions are what the model *says*, not what the objective
 *measures*, and the report states both.
+
+<!-- q1-product-rule:start -->
+The posterior-weighted derivative is the sum of its prediction and reassignment terms to a largest absolute residual of 6.7e-08 over the 4 subject rows of the Q1 table below (`product_rule_residual`).
+<!-- q1-product-rule:end -->
 
 <!-- evidence:start -->
 **Q1 — what a probe prediction means** (two clearance configurations; one slow- and one fast-generated subject; prediction at t = 4 h; probe = log `CL_SLOW`)
@@ -120,4 +123,13 @@ Both run inside `just validation`. Guards on every commit: `cargo test -p mantra
 against the dense closure under an override), `cargo test -p mantra-fit --lib`
 (`evaluate_mixture_with_omega_override_matches_finite_differences_of_the_population_merit`, which
 fails if the simultaneous optimizer's masking is removed) and `cargo test -p mantra-geometry --lib`
-(the override, fitted-weight and attribution cases).
+(the override, fitted-weight and attribution cases). `python3
+validation/scripts/render_mixture_geometry.py .` renders the Q1 product-rule residual above from
+`reports/evidence.json`.
+
+## History
+
+- 4ad8c05f (2026-10-04): the Omega-row gradient on the unit-test fixture before the override
+  masking, six entries between -0.933 and 1.649 against central differences between -0.138 and
+  0.145; superseded by the masked derivatives of 7a1dcb60, which the Q2 table checks; see git
+  history at 7a1dcb60.
