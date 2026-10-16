@@ -24,22 +24,22 @@ expression), so this is a genuine independently-reduced-model oracle, not just a
 
 All three converged (`mantra fit ... --optimizer rtr --max-iterations 200`):
 
+<!-- comparison-1:start -->
 | Quantity | held (`fit_held_ka.json`) | reduced (`fit_reduced_ka.json`) | all-free (`fit_all_free.json`) |
 |---|---:|---:|---:|
-| objective | 44.188521 | 44.188521 | (different problem — Ka also free) |
+| objective | 44.188521 | 44.188521 | (different problem: Ka also free) |
 | Ka | **1.0** (held, unchanged) | *(not a parameter)* | 1.19577 (fitted) |
 | CL | 3.77360600 | **3.77360600** | 3.82032097 |
 | V | 20.86951152 | **20.86951152** | 22.98944941 |
 | SIGMA_ADD | 0.05013347 | **0.05013347** | 0.04649601 |
 | SIGMA_PROP | 0.11307420 | **0.11307420** | 0.10330664 |
-| ω(ETA_CL) | 0.07221928 | **0.07221928** | 0.07341121 |
-| ω(ETA_V) | 0.16889628 | **0.16889628** | 0.16342601 |
+| Omega(ETA_CL) (variance) | 0.07221928 | **0.07221928** | 0.07341121 |
+| Omega(ETA_V) (variance) | 0.16889628 | **0.16889628** | 0.16342601 |
+<!-- comparison-1:end -->
 
-The held fit and the independently-reduced fit land on **bit-identical** values for every free
-parameter (objective agrees to `0.00e+00`) — proof that holding Ka via the sidecar request is
-mathematically the identical estimation problem as never having declared Ka a fitted parameter at
-all, not merely "close." The all-free control converges to genuinely different numbers (a
-different Ka pulls CL/V/residual error to compensate), showing the hold is doing real work.
+<!-- comparison-1-reading:start -->
+The held fit and the independently-reduced fit land on **bit-identical** values for every free parameter (the objectives differ by `0.00e+00`), which is the evidence that holding Ka via the sidecar request is the same estimation problem as never having declared Ka a fitted parameter. The all-free control converges to different numbers (a different Ka pulls CL, V and the residual error to compensate), showing the hold does real work.
+<!-- comparison-1-reading:end -->
 
 ### Comparison 1b: the same held-Ka fixture via `joint-simultaneous` (issue #210)
 
@@ -56,6 +56,7 @@ $ mantra fit initial_held_ka.model.json population.events.json --held-request he
     --optimizer joint-simultaneous --max-iterations 200
 ```
 
+<!-- comparison-1b:start -->
 | Quantity | rtr (`fit_held_ka.json`) | joint-simultaneous (`fit_held_ka_joint_simultaneous.json`) |
 |---|---:|---:|
 | objective | 44.188521 | 44.189900 |
@@ -64,11 +65,13 @@ $ mantra fit initial_held_ka.model.json population.events.json --held-request he
 | V | 20.86951152 | 20.87073987 |
 | SIGMA_ADD | 0.05013347 | 0.04991076 |
 | SIGMA_PROP | 0.11307420 | 0.11331931 |
-| ω(ETA_CL) | 0.07221928 | 0.07233596 |
-| ω(ETA_V) | 0.16889628 | 0.16891406 |
+| Omega(ETA_CL) (variance) | 0.07221928 | 0.07233596 |
+| Omega(ETA_V) (variance) | 0.16889628 | 0.16891406 |
 
-Held `Ka` stays exactly `1.0` under both optimizers; every free quantity agrees within ~0.1% between
-the two independently-implemented closures. The held-nonzero Omega case (Comparison 2) has the
+Held `Ka` stays exactly `1.0` under both optimizers; every free quantity agrees to within 0.44% between the two independently-implemented closures (the largest relative difference is SIGMA_ADD; the objectives differ by 1.38e-03).
+<!-- comparison-1b:end -->
+
+The held-nonzero Omega case (Comparison 2) has the
 identical cross-optimizer agreement check, run directly in Rust rather than via the CLI, in
 `crates/mantra-fit/src/joint_simultaneous.rs`'s
 `held_structural_parameter_converges_near_rtr_under_exact_logdet_curvature` and
@@ -84,26 +87,28 @@ entry does not make its eta deterministic — each subject's own `ETA_CL` still 
 around the held population variance, contributing real between-subject variability. "Drop the eta
 from the grammar" is only a valid oracle for the held-*zero* boundary case (Comparison 3) — for a
 held-nonzero variance it would silently change the estimation problem (an earlier version of this
-script made exactly that mistake: the "reduced" fit converged to objective 217 against the held
-fit's 10.8, immediately visible as wrong). So this comparison checks the one thing that *is* the
+script made exactly that mistake: the "reduced" fit converged to an objective far above the held
+fit's, immediately visible as wrong; see History). So this comparison checks the one thing that *is* the
 correctness claim: the held cell never moves, while everything else still fits normally.
 
 `initial_held_omega.model.json` + `held-omega-request.json` holds `ETA_CL`'s variance at its
 generative-truth value `0.09` (Ka itself starts at truth here, not held, isolating the Omega hold
 alone); `initial_omega_all_free.model.json` is the identical starting point with nothing held.
 
+<!-- comparison-2:start -->
 | Quantity | held (`fit_held_omega.json`) | all-free (`fit_omega_all_free.json`) |
 |---|---:|---:|
-| ω(ETA_CL) | **0.09** (held, unchanged) | 0.07341119 (fitted) |
-| ω(ETA_V) | 0.16344580 | 0.16342600 |
+| Omega(ETA_CL) (variance) | **0.09** (held, unchanged) | 0.07341119 (fitted) |
+| Omega(ETA_V) (variance) | 0.16344580 | 0.16342600 |
 | CL | 3.81957765 | 3.82032125 |
 | V | 22.99538705 | 22.98944830 |
 | SIGMA_ADD | 0.04633198 | 0.04649598 |
 | SIGMA_PROP | 0.10334081 | 0.10330665 |
+<!-- comparison-2:end -->
 
-`ω(ETA_CL)` stays exactly `0.09` throughout the held fit (a `mantra fit` optimizer trial iterate
-never even carries a coordinate for it — see `ExecutableModelPlan::free_omega_matrix`), while the
-all-free control's own estimate of the same quantity drifts to `0.0734`, same as Comparison 1's.
+<!-- comparison-2-reading:start -->
+`Omega(ETA_CL)` stays exactly `0.09` throughout the held fit (an optimizer trial iterate never even carries a coordinate for it; see `ExecutableModelPlan::free_omega_matrix`), while the all-free control's own estimate of the same quantity drifts to `0.0734`, as in Comparison 1. The held fit's objective is 10.7945.
+<!-- comparison-2-reading:end -->
 
 ## Uncertainty report: `HeldFixed` derivation, no fabricated standard error
 
@@ -114,6 +119,7 @@ same `FitResult` produced above — `estimate_parameter_uncertainty` re-applies 
 `FitResult.held` (reconstructed from the fitted plan's own annotations, `held_parameter_request()`),
 without needing the `--held-request` flag repeated:
 
+<!-- uncertainty:start -->
 | Natural parameter | Estimate | Std. error | Derivation |
 |---|---:|---:|---|
 | CL | 3.773606 | 0.026000 | independent |
@@ -121,8 +127,10 @@ without needing the `--held-request` flag repeated:
 | **Ka** | **1.000000** | **`null`** | **`held_fixed` (declared_value: 1.0)** |
 | SIGMA_ADD | 0.050133 | 0.005203 | independent |
 | SIGMA_PROP | 0.113074 | 0.005387 | independent |
-| ω(ETA_CL) | 0.072219 | 0.013765 | independent |
-| ω(ETA_V) | 0.168896 | 0.031437 | independent |
+| omega_variance[ETA_CL] | 0.072219 | 0.013765 | independent |
+| omega_covariance[ETA_V,ETA_CL] | 0.004886 | 0.014729 | independent |
+| omega_variance[ETA_V] | 0.168896 | 0.031437 | independent |
+<!-- uncertainty:end -->
 
 `Ka`'s standard error is reported `null` (not a computed `0.0`, which the delta method would
 otherwise silently produce from its all-zero natural-Jacobian row) — the issue's own explicit
@@ -159,8 +167,8 @@ verification code — the same generic SHA-256/byte-length check covers it):
   "name": "held-request",
   "path": "held-request.json",
   "kind": "held_parameter_request",
-  "sha256": "7e9eb520d2d12e1b5e4f46b8b2a63151d205cdbb66277cc564a5b55e0856fa25",
-  "size_bytes": 137
+  "sha256": "<sha256 of held-request.json>",
+  "size_bytes": "<byte length of held-request.json>"
 }
 ```
 
@@ -171,8 +179,8 @@ verification code — the same generic SHA-256/byte-length check covers it):
 $ mantra verify-bundle <dir>
 {
   "valid": true,
-  "bundle_id": "run-20260923231037",
-  "verified_files": 10,
+  "bundle_id": "<the bundle's id>",
+  "verified_files": "<count of manifest artifacts>",
   "errors": []
 }
 ```
@@ -199,8 +207,9 @@ $ mantra fit initial_held_ka.model.json population.events.json \
     --held-request <dir>/held-request.json --optimizer rtr --max-iterations 200 --no-uncertainty
 ```
 
-reproduces `Ka == 1.0` and `objective == 44.18852089`, matching Comparison 1's `fit_held_ka.json`
-exactly.
+<!-- replay:start -->
+reproduces `Ka == 1.0` and `objective == 44.18852089`, matching Comparison 1's `fit_held_ka.json` exactly.
+<!-- replay:end -->
 
 ## Comparison 3: held-*zero* Omega group, oracled against a grammar-dropped model
 
@@ -211,8 +220,10 @@ drops `ETA_CL` from the grammar entirely. Here the eta really is deterministic, 
 reduction oracle is valid — via `mantra evaluate-population ... --held-request
 held-zero-request.json`:
 
-- Every subject's `eta[0]` (ETA_CL) is exactly `0.0` in the held-zero evaluation.
+<!-- held-zero:start -->
+- Every subject's `eta[0]` (ETA_CL) is exactly `0.0` in the held-zero evaluation (60 subjects).
 - Predictions agree to `1.78e-15` max absolute difference; per-subject `laplace_nll` to `7.1e-14`.
+<!-- held-zero:end -->
 
 These are floating-point-noise-level agreements, not necessarily bit-for-bit: the masked-2-eta path
 (`crates/mantra-engine/src/held_zero_eta.rs`) and the genuinely-1-eta path are different
@@ -301,3 +312,8 @@ round trip. The held-zero (deterministic) boundary case is fully supported at th
 (per-subject conditional mode, `evaluate-population`/`diagnostics`/`simulate`) and explicitly,
 cleanly rejected at population-level fitting for every optimizer — a real, separate, well-scoped
 follow-up (extending the exact closure to the held-zero case) rather than a silent gap.
+
+## History
+
+- Before ece674aa (2026-09-23): an uncommitted draft of the held-nonzero Omega comparison reduced the grammar and its "reduced" fit converged to an objective of 217 against the held fit's 10.8; superseded by the held-versus-all-free comparison above, the only valid check for a nonzero hold; see git history at ece674aa.
+- 2026-09-23: the run-bundle example above was captured once from a bundle written to a temporary directory (its manifest hash, size and id were not committed, so the page names their shape, not their values); producer change pending.
