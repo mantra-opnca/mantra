@@ -13,42 +13,55 @@ Request/report: `mantra.geometry-request/v1alpha2` / `mantra.geometry-report/v1a
 | NLME baselines (oral, Michaelis-Menten) | **Done**: stable, near-zero curvature, geodesics complete |
 | PKPD strong-nonlinearity predictive gate vs. baselines | **Run, NOT MET** in both declared designs (v1 truth anchor, v2 MLE anchor). Tables and plots below. |
 | Monte Carlo CRN qualification | **Run, kind demoted.** Step-stability is not sufficient: the replicate x seed sweep below does not converge and is not comparable to the deterministic value, so `monte_carlo_expected_fim` is rejected for curvature (`status: unsupported`, maintainer decision 2026-10-01) |
-| `just check`, `just schemas-check`, full `just validation` | Run locally 2026-10-01, all exit 0 (no CI exists). The curvature steps in `just validation` take seconds; the 46 min total is the rest of the repo. |
+| `just check`, `just schemas-check`, full `just validation` | Run locally 2026-10-01, all exit 0 (no CI exists). The curvature steps in `just validation` take seconds. |
 | R binding parity | Not done; tracked by #43 (R geometry/fitting commands). The `v1alpha2` geometry contract is a breaking change for any R caller of `v1alpha1`. |
 
 ## What the results say (no gate is claimed)
 
+<!-- finding-1:start -->
 1. **Curvature is real but tiny at the information scales these models have.** In `K` units of
    inverse squared information distance, every eta=0 expected-FIM scenario here whose geometry did not fail has
-   `|K| <= 0.2` (oral and MM baselines: `|K| < 0.01`). Because `K` scales like `1 / G`, it grows as the data get noisier
+   `|K| <= 0.179` (oral and MM baselines: `|K| <= 0.00699`). Because `K` scales like `1 / G`, it grows as the data get noisier
    (in v1, where the data and anchor are held fixed, `K` is almost exactly proportional to the squared
-   residual scale) and
+   residual scale: the ratio to the residual-scale-1 scenario at the same anchor is 9.0 for a residual scale of 3, 100.0 for a residual scale of 10) and
    it is largely a restatement of "less information", which `1 / lambda_min` and the condition
    number already measure.
+<!-- finding-1:end -->
+
+<!-- finding-2:start -->
 2. **PKPD gate, v1 (truth anchor): not met.** `rho(|K|, A) = 0.657` over the 6 scenarios whose
-   geometry did not fail, below the predeclared 0.7, and below `1 / lambda_min` and the geodesic
-   departure (both 0.943). The three IC50 = 1000 mg scenarios fail explicitly (the expected FIM is
-   rank deficient there) and stay in the table. v1 also showed a design flaw: the anchor is not the
-   profile minimum (negative `D` values), and the straight-probe baseline is a constant 1.
+   geometry did not fail (9 in the design), below the predeclared 0.7, and below `1 / lambda_min` (0.943) and the geodesic
+   departure (0.943). The 3 scenarios that fail explicitly (at IC50 = 1000 mg; the expected FIM is
+   rank deficient there) stay in the table. v1 also showed a design flaw: the anchor is not the profile minimum (3 of 6 usable scenarios have a negative `D`), and the straight-probe baseline is a constant 1.
+<!-- finding-2:end -->
+
+<!-- finding-3:start -->
 3. **PKPD gate, v2 (MLE anchor, declared after seeing v1): not met.** `rho(|K|, A) = 0.52` over 12
    scenarios against 0.74 for geodesic departure and 0.63 for the condition number. Curvature does
    not beat the simpler baselines on this outcome.
+<!-- finding-3:end -->
+
+<!-- finding-4:start -->
 4. **Monte Carlo curvature is not trustworthy at these replicate counts even though it passes the
    step-stability check, so the kind is rejected for curvature.** All 15 runs (10-200 replicates x 3 seeds) report `scalar_stable = true`, yet
    the scalar curvature ranges from -0.51 to +0.30 across seeds and counts, does not settle as
-   replicates grow, and none is near the deterministic -0.007. A fixed seed (common random numbers)
+   replicates grow, and none is within 10% of the deterministic -0.007. A fixed seed (common random numbers)
    makes the field smooth, not unbiased: the derivative of a sampled metric is dominated by its
-   sampling structure. The earlier oral +2.07 is the same effect. `reports/oral_curvature_report.monte_carlo.json`
-   is now the explicit rejection report.
-5. The oral and MM reports are checked in for provenance; the PKPD gate is on demand because it takes about 20 minutes.
+   sampling structure. `reports/oral_curvature_report.monte_carlo.json`
+   is the explicit rejection report (`status: unsupported`).
+<!-- finding-4:end -->
+
+5. The oral and MM reports are checked in for provenance; the PKPD gate is on demand because it is a long release-mode run (about 20 minutes, measured once, not regenerated; wall time is not recorded in its reports, producer change pending).
 
 ## Reproducing
 
+<!-- reproducing:start -->
 | Evidence | Command | Cost |
-| --- | --- | --- |
+|---|---|---|
 | Analytic fixtures, baselines, tables and plots below | `just validation` | seconds |
-| PKPD gate (v1 and v2) | `just curvature-pkpd-gate` | ~20 min (release) |
-| Monte Carlo replicate sweep | recorded, not a recipe: `reports/mc_sweep.json` was produced by `validation/scripts/curvature_mc_sweep.py` before the kind was demoted (see its docstring for what re-running needs) | ~7 min |
+| PKPD gate (v1 and v2) | `just curvature-pkpd-gate` | about 20 min (release; measured once, not regenerated, wall time is not in its reports; producer change pending) |
+| Monte Carlo replicate sweep | recorded, not a recipe: `reports/mc_sweep.json` was produced by `validation/scripts/curvature_mc_sweep.py` before the kind was demoted (see its docstring for what re-running needs) | 7.3 min (437 s, summed from the report) |
+<!-- reproducing:end -->
 
 ## PKPD strong-nonlinearity gate (predeclared before it was run)
 
@@ -69,8 +82,8 @@ rejected as rank deficient.
   `LaplaceContinuous` NLL along `log IC50` about the anchor, from `mantra explore`:
   `A = |D(+d) - D(-d)| / (D(+d) + D(-d))`, `D(x) = profile(x) - profile(0)`, `d = 0.7`.
   A scenario whose profile points did not converge stays in the table with its counts; the profile
-  gradient tolerance is loosened to 2e-2 because the 1e-5 default is below the ODE-solver
-  finite-difference noise (the default left 7 of 7 points not converged).
+  gradient tolerance is loosened (declared as `design.gradient_tolerance` in the gate reports) because the 1e-5 default
+  is below the ODE-solver finite-difference noise (at the default, profile points did not converge).
 * **Curvature predictors:** `|scalar curvature|` and `max |sectional|` over the reported planes.
 * **Baselines:** `log10` condition number, `1 / lambda_min`, the straight weakest-direction probe's
   own objective asymmetry `|c(+) - c(-)| / (|c(+)| + |c(-)|)`, and the geodesic departure from the
@@ -236,3 +249,9 @@ Deterministic eta=0 expected-FIM scalar curvature on the same model and point: `
 ![MC sweep](assets/mc_sweep.png)
 
 <!-- END GENERATED -->
+
+## History
+
+* 2026-10-01 (`c16db53f`): an earlier Monte Carlo oral curvature report gave a scalar curvature of +2.07, the
+  same sampling effect finding 4 describes; superseded by the explicit rejection report
+  `reports/oral_curvature_report.monte_carlo.json`; see the repository history at `c16db53f`.
