@@ -1,7 +1,7 @@
 {
   "schema": "mantra.validation.uncertainty-failure-oracle/v1",
   "mode": "smoke",
-  "study_head": "3df0b077b97f6824eefddc6b8fb41644a55c72ce",
+  "study_head": "4f3bc5ca9cfa2cbef9626d520d5903ecdf37c56e",
   "checks": [
     {
       "check": "S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",

@@ -237,14 +237,20 @@ fn failure_reasons<'a>(errors: impl Iterator<Item = &'a str>) -> BTreeMap<String
     reasons
 }
 
-/// `error` with every number replaced by `#`, so failures of one kind at different points are
-/// counted together.
+/// `error` with every free-standing number replaced by `#`, so failures of one kind at different
+/// points are counted together. Digits inside an identifier (a subject `s20`, a source row
+/// `geometry-001`) are kept: they name where the failure was.
 fn without_numbers(error: &str) -> String {
     let mut out = String::with_capacity(error.len());
     let mut chars = error.chars().peekable();
+    let mut previous = ' ';
     while let Some(c) = chars.next() {
-        let starts_number = c.is_ascii_digit()
-            || (matches!(c, '-' | '+' | '.') && chars.peek().is_some_and(char::is_ascii_digit));
+        let in_identifier = previous.is_ascii_alphanumeric() || matches!(previous, '_' | '-');
+        let starts_number = !in_identifier
+            && (c.is_ascii_digit()
+                || (matches!(c, '-' | '+' | '.')
+                    && chars.peek().is_some_and(char::is_ascii_digit)));
+        previous = c;
         if starts_number {
             while chars.peek().is_some_and(|next| {
                 next.is_ascii_digit() || matches!(next, '.' | 'e' | 'E' | '-' | '+')
@@ -252,6 +258,7 @@ fn without_numbers(error: &str) -> String {
                 chars.next();
             }
             out.push('#');
+            previous = '0';
         } else {
             out.push(c);
         }
