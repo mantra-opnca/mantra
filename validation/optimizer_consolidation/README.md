@@ -68,8 +68,14 @@ Baseline `638ec9ef8d` against `aedf748521`: **254 of 255 cases byte-identical**;
 | `uncertainty/occasion` | 2 | 1 | 1 |
 <!-- invariance-table:end -->
 
-This last run is the whole of issue #231 against the commit that introduced the harness, so the
-47 differing cases are every intentional change at once:
+<!-- latest-note:start -->
+This run (`638ec9ef8d` against `aedf748521`) declares 1 pattern (`uncertainty/occasion/connection-aware`) and 1 case differs: `uncertainty/occasion/connection-aware`. Every other one of the 255 cases is byte-identical.
+<!-- latest-note:end -->
+
+### The whole of issue #231
+
+<!-- whole-issue:start -->
+Baseline `396331aa15` against a dirty working tree on `1773f84326` (`reports/invariance_36bc1432.json`, the run recorded when the issue's last stage landed): **208 of 255 cases byte-identical**, and the 47 that differ are every intentional change at once:
 
 | Cases | What differs | Commit |
 |---:|---|---|
@@ -77,6 +83,7 @@ This last run is the whole of issue #231 against the commit that introduced the 
 | 20 | group, group+occasion and group-chain fits, the uncertainty reports computed at those fits, and the `fit-group` / `fit-group-occasion` CLI cases: the log-determinant curvature estimate and the shared plateau rule | `0fab6436` |
 | 2 | `--help` text: the `optimizers` subcommand and the corrected `fit` flag descriptions | `79b7b3d2`, `1e866fb8` |
 | 1 | a library optimizer spelling the CLI used to reject is now accepted | `1e866fb8` |
+<!-- whole-issue:end -->
 
 ### What the cases exercise
 
@@ -108,6 +115,8 @@ characterizes that exit); the period cohort is the occasion fit that reaches the
 
 Each row is one deliberate one-line change to the baseline, rebuilt and run against the unmodified
 outputs. Every one is detected; the ones a single case catches are caught by the `stopping` group.
+The counts are from a hand-run campaign (measured once at `396331aa`, not regenerated; producer
+change pending).
 
 | Mutation | Cases that differ |
 |---|---:|
@@ -181,81 +190,64 @@ Across all suites: 277 fits; 250 report convergence under the relative rule, 238
 
 What the pairs show:
 
+<!-- plateau-reading:start -->
 - **The absolute rule never ends higher.** Every fit that ends at a different point ends at a lower
   objective under it. In the recovery and Monte Carlo suites the difference is small (at most
   `1.2e-4` in the objective and `0.04` in a coordinate); the large shifts are in the
   characterization harness's deliberately loose stopping configurations, where the relative rule
-  stops at gradient norms above 1.
-- **It stops at a smaller gradient.** Among plateau stops, the median gradient norm is `5.8e-3`
-  under the relative rule and `3.5e-4` under the absolute rule; 37 fits reach the primary gradient
+  stops at gradient norms as large as 109.
+- **It stops at a smaller gradient.** The median gradient norm at stop, over all 277 fits, is
+  `6.5e-3` under the relative rule and `3.8e-4` under the absolute rule; 37 fits reach the primary gradient
   tolerance instead of 10.
-- **A flat direction is where the relative rule stops early.** The three `fit_group_occasion_cli`
+- **A flat direction is where the relative rule stops early.** The 3 `fit_group_occasion_cli`
   fits differ by `4.7e-5` in the objective and by 2.5 in one coordinate: the same valley issue #246
   recorded for the occasion fitter.
 - **It costs iterations.** 22% more in total (8,679 to 10,612), and 12 fits that report
   convergence under the relative rule exhaust their budget under the absolute rule; none go the
-  other way. Four tests fail under it, each on `assert!(result.converged)`:
+  other way. 4 tests fail under it, each on `assert!(result.converged)`:
   `fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed_start` in
   `group_fit` and in `group_occasion_fit`, `fits_a_group_level_residual_effect_binding`, and
   `fits_a_subject_level_residual_effect_binding`. The recovery suites (`group_hub_recovery`,
   `group_occasion_recovery`, `group_chain_fit`, `group_chain_uncertainty`) pass under both rules.
+<!-- plateau-reading:end -->
 
 ### Why the fits stalled, and the change made
 
-Raising the budgets did not make those four tests pass: one needed 123 iterations instead of 60,
-two ended in a collapsed trust region at a gradient norm of about `2e-4` against a `1e-4`
-tolerance, and one had not converged after 3,000 iterations. So the stopping rule was not the
-cause. At the point where the group+occasion fit stalls:
-
-| Check | Result |
-|---|---|
-| Closure gradient against central finite differences of the objective | agree to about `1e-6` |
-| Sensitivity to the log-determinant step (`1e-3`, `1e-4`, `1e-5`) and to the mode tolerance | none |
-| Model Hessian diagonal in the Omega, Pi and Sigma_group directions | 1.74, −3.59, −0.149 |
-| Curvature of the objective there (finite differences) | 7.63, 6.15, 0.0152 |
+Raising the budgets did not make those failing tests pass, so the stopping rule was not the cause.
+At the point where the group+occasion fit stalled, the closure gradient agreed with central finite
+differences of the objective and did not depend on the log-determinant step or the mode tolerance,
+but the model Hessian's diagonal in the Omega, Pi and Sigma_group directions disagreed with the
+objective's finite-difference curvature there in magnitude and, in two directions, in sign.
 
 The gradient is right and the quadratic model is wrong. The group closures return the Hessian of
 the conditional term only; the curvature of the `0.5 log det` term is missing, and in the variance
 directions that is most of the curvature and its sign. The model mispredicts, the radius settles
-near `1e-3`, and the fit descends about `5e-6` per iteration. The relative rule read that as a
-plateau; the absolute rule correctly did not. The occasion fitter had the same defect and fixed it
-under #246 with a symmetric-rank-one secant estimate of that curvature, built from the change of
-the log-determinant gradient over accepted steps.
+small, and the fit descends slowly. The relative rule read that as a plateau; the absolute rule
+correctly did not. The occasion fitter had the same defect and fixed it under #246 with a
+symmetric-rank-one secant estimate of that curvature, built from the change of the log-determinant
+gradient over accepted steps.
 
 The group, group+occasion and group-chain fitters now carry the same estimate
 (`trust_region::IdentityMetricProblem`), and every trust-region fitter stops on one rule; the
 relative rule is gone. This is the one change in issue #231 that alters fitted values.
 
-| Fit (test fixture) | Before: iterations, how it stopped | Now |
-|---|---|---|
-| `group_fit`, perturbed start | 35 of 60, relative plateau at gradient norm `5.5e-3` | 19, gradient tolerance (`2.8e-5`) |
-| `group_fit`, group-level residual binding | relative plateau | 10, gradient tolerance (`1.9e-6`) |
-| `group_fit`, subject-level residual binding | 25, relative plateau | 17, gradient tolerance (`3.7e-5`) |
-| `group_occasion_fit`, perturbed start | about 370 of 400, relative plateau at gradient norm about `1e-2`, objective 19.0626 | 36, gradient tolerance (`9.0e-5`), objective 19.0598 |
-| `group_occasion_fit`, subject-level residual binding | relative plateau | 24, absolute plateau (step `9.5e-7`) |
-
-The characterization harness's run-to-convergence cases, before and now (iterations, final
-gradient norm, objective):
-
-| Case | Before | Now |
-|---|---|---|
-| `stopping/group/to-convergence` | 22, `5.5e-4`, −7.333451 | 33, `8.3e-6`, −7.333475 |
-| `stopping/group-occasion/to-convergence` | 25, `8.1e-4`, −7.333431 | 34, `8.9e-6`, −7.333474 |
-| `stopping/group-chain/to-convergence` | 40 (budget, not converged), `0.63`, 59.496544 | 15, `2.6e-6`, 59.485250 |
-
-At a short fixed budget the two paths are simply different, and neither is converged:
-`cli/fit-group` after 12 iterations is at −6.52 where it used to be at −6.96, and
-`cli/fit-group-occasion` is at −7.05 where it used to be at −6.97.
+With the estimate, the perturbed-start and residual-binding fits of `group_fit` and
+`group_occasion_fit`, and the run-to-convergence cases of the characterization harness for the
+group, group+occasion and group-chain fitters, stop on the gradient tolerance or the shared absolute
+plateau rule inside the budget (the earlier stops, and their iteration counts, gradient norms and
+objectives, are in the History section). At a short fixed budget the two paths are simply
+different, and neither is converged.
 
 Every group test and recovery suite passes on its original iteration budget. The two
 perturbed-start tests now also assert that the fit stops inside its gradient tolerance, which the
 earlier fits did not.
 
 One thing the lower optimum shows: on the group+occasion fixture (4 groups) it has the group
-variance going to zero (`5.6e-6`), where the earlier fit stopped at `3.3e-4` and reported
-convergence. The other five estimates agree to about three significant figures. That is a boundary
-estimate on a small fixture, not a change in what the fitter can recover; the recovery evidence
-below is regenerated under the new fits.
+variance going to zero, where the earlier fit stopped short of that and reported convergence (the
+two estimates are in the History section; measured once at `0fab6436`, not regenerated; producer
+change pending). The other five estimates agree to about three significant figures. That is a
+boundary estimate on a small fixture, not a change in what the fitter can recover; the recovery
+evidence below is regenerated under the new fits.
 
 ## Divergences found between the copies
 
@@ -280,3 +272,30 @@ their own commits, each with a test that fails before the fix and a declared `--
 | Group-chain uncertainty | labels connection-aware draws "affine" in provenance | **defect**, fixed (changes `uncertainty/group-chain/connection-aware`'s `draw_approximation`) |
 | CLI `--optimizer` | rejects six spellings the library accepts; two flag descriptions (`--eta-predictor`, `--held-request`) contradict the library | **defect**, fixed (changes `cli/fit/unadvertised-alias`, `cli/help/fit`) |
 | Evaluation counters | only `fit_with_optimizer` resets the thread-local counters, so a fitter called directly reports earlier work on the thread in its first trace entry | **defect** (found by this harness), fixed; the harness already reset them per case, so no case changes |
+
+## History
+
+- 2026-10-05 (`36bc1432`): the invariance run of the whole of issue #231 against the harness
+  baseline (`396331aa`) was recorded as the page's latest run; it is kept as
+  `reports/invariance_36bc1432.json` and read in the section above, and `reports/invariance.json`
+  now holds the latest gate run (issue #276, #283).
+- 2026-10-05 (`0fab6436`, issue #231): the group, group+occasion and group-chain fitters took the
+  log-determinant curvature estimate and the shared plateau rule. Before: budget-raising did not
+  help (one test needed 123 iterations instead of 60, two ended in a collapsed trust region at a
+  gradient norm of about `2e-4` against a `1e-4` tolerance, one had not converged after 3,000
+  iterations); at the stall the model Hessian's diagonal in the Omega, Pi and Sigma_group
+  directions was 1.74, -3.59, -0.149 against finite-difference curvatures of 7.63, 6.15, 0.0152, the
+  closure gradient agreed with finite differences to about `1e-6`, and the radius settled near
+  `1e-3` with about `5e-6` descent per iteration. Fits, before and after: `group_fit` perturbed
+  start 35 of 60 iterations (relative plateau, gradient norm `5.5e-3`) then 19 (gradient tolerance,
+  `2.8e-5`); residual bindings: relative plateau then 10 (`1.9e-6`) and 25 then 17 (`3.7e-5`);
+  `group_occasion_fit` perturbed start about 370 of 400 (relative plateau, gradient norm about
+  `1e-2`, objective 19.0626) then 36 (gradient tolerance `9.0e-5`, objective 19.0598); its
+  subject-level residual binding then 24, absolute plateau (step `9.5e-7`). Characterization
+  run-to-convergence cases, iterations, gradient norm, objective, before then after:
+  `stopping/group` 22, `5.5e-4`, -7.333451 then 33, `8.3e-6`, -7.333475; `stopping/group-occasion` 25,
+  `8.1e-4`, -7.333431 then 34, `8.9e-6`, -7.333474; `stopping/group-chain` 40 (budget, not
+  converged), `0.63`, 59.496544 then 15, `2.6e-6`, 59.485250. At 12 iterations `cli/fit-group` was
+  at -6.96 and is at -6.52, `cli/fit-group-occasion` was at -6.97 and is at -7.05. The group+occasion
+  fixture's group variance stopped at `3.3e-4` and went to `5.6e-6`. These were test and harness
+  outputs, not reports; see git history at `0fab6436`.
