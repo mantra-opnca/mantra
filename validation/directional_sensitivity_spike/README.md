@@ -2,10 +2,11 @@
 
 ## Question
 
-Earlier research (issue #89's adjoint-gradient/optimizer pairing study, and the chart-scale
-tensor-magnitude work in `validation/logdet_chart_curvature_spike/`) found that trimming around the
-edges of the dense forward-mode-jet architecture for `generic_ode` has real but
-dimension-shrinking payoffs: wins vanish as the differentiated-parameter count grows (D ~ 13-19).
+Earlier research ([issue #89's adjoint-gradient/optimizer pairing study](../adjoint_laplace/README.md),
+and the chart-scale tensor-magnitude work in
+[`validation/logdet_chart_curvature_spike/`](../logdet_chart_curvature_spike/README.md)) found that
+trimming around the edges of the dense forward-mode-jet architecture for `generic_ode` has real but
+dimension-shrinking payoffs: wins vanish as the differentiated-parameter count grows.
 Issue #128 asks whether a `k`-direction first-order forward Jacobian-vector product (JVP), which
 never materializes the full state-by-parameter sensitivity matrix, can instead become the basic
 derivative operation for large-parameter and hyperdimensional models: "the first and lowest-risk
@@ -25,18 +26,22 @@ This is a research spike, not a scientific-invariant gate, and is not part of `j
   change to existing paths).
 - **Agreement**: to oracle/FD precision on linear and nonlinear fixtures, for fixed-effect, eta
   and residual-parameter directions.
+<!-- decision-scaling:start -->
 - **Scaling**: confirmed by an independent state-count × parameter-count sweep: the
   directional/dense wall-time ratio shrinks from 0.17 to 0.018 as dimension grows from 3 to 25.
+<!-- decision-scaling:end -->
 - **Composition with #129**: resolved. #129's checkpointed discrete adjoint
-  (`conditional_nll_adjoint_gradient`) agrees with `conditional_nll_directional_derivative` to
-  8.1e-5/9.4e-7 rel. across a battery of directions, the same directional derivative from opposite
-  AD sweeps (`validation/checkpointed_adjoint_spike/`).
+  (`conditional_nll_adjoint_gradient`) agrees with `conditional_nll_directional_derivative` across
+  a battery of directions, the same directional derivative from opposite AD sweeps
+  ([the checkpointed-adjoint study's correctness section](../checkpointed_adjoint_spike/README.md#correctness)).
 - **Not a production proposal**: the issue does not ask for one. #128 is closed.
+<!-- decision-open:start -->
 - **Open, out of scope for this spike, and not tracked by an open issue:** whether the plain-`bdf`
   + block-diagonal-preconditioner construction the directional path uses is worth porting into the
-  dense sensitivity path. About 13x of the ~15x batched-vs-dense gap at matched width is
+  dense sensitivity path. About 13x of the 15x batched-vs-dense gap at matched width is
   Newton-iteration count, a property of how the corrector is preconditioned, not of the directional
   primitive's math.
+<!-- decision-open:end -->
 
 ## Architecture
 
@@ -96,12 +101,14 @@ joint gradient applies); and the eta-prior term reads `direction[p + r..]`.
 
 Independent evaluations, per AGENTS.md's production/reference separation:
 
+<!-- correctness:start -->
 | Check | Fixture | Oracle | Directions | Max error |
 |---|---|---|---|---|
 | `ode_directional_independent_oracle_validation` | `two_compartment_iv_bolus` (linear, bolus dose) | `mantra_reference::ode`'s closed-form matrix-exponential sensitivity, projected onto each direction | 5 standard-basis + 2 mixed | 2.0e-6 abs (gate: 1e-5) |
 | `ode_nonlinear_directional_independent_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten` (nonlinear RHS, bolus dose) | `mantra_reference::nonlinear_ode`'s closed-form Lambert-W sensitivity, projected onto each direction | 3 standard-basis + 2 mixed | 2.1e-6 abs (gate: 1e-5) |
-| `ode_directional_finite_difference_cross_check` | `one_compartment_iv_bolus_michaelis_menten` | central-FD re-solve of the plain value-only path at `theta +/- h*v` (no dual numbers, no diffsol `_sens`/`jac` at all), also perturbing `SIGMA_ADD` via `with_residual_log_coordinates` | 4 mixed fixed+eta + 1 pure-residual | prediction: 1.3e-7 rel (gate: 1e-4); likelihood (nll): 1.9e-3 rel (gate: 3e-3, see below); pure-residual direction: 6.9e-9 rel |
+| `ode_directional_finite_difference_cross_check` | `one_compartment_iv_bolus_michaelis_menten` | central-FD re-solve of the plain value-only path at `theta +/- h*v` (no dual numbers, no diffsol `_sens`/`jac` at all), also perturbing `SIGMA_ADD` via `with_residual_log_coordinates` (`h = 0.0001`) | 3 standard-basis fixed/eta + 1 mixed + 1 pure-residual | prediction: 4.7e-7 rel (gate: 1e-4); likelihood (nll): 9.3e-4 rel (gate: 3e-3, see below); pure-residual direction: 6.9e-9 rel |
 | `ode_directional_residual_coordinate_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten`, `two_compartment_iv_bolus` | `conditional_nll_joint_gradient_hessian`'s dense gradient dotted with the same direction | standard basis (isolating every residual slot) + 2 mixed | 4.7e-5 rel (MM fixture), 1.3e-8 rel (two-compartment); gate 1e-4 |
+<!-- correctness:end -->
 
 The mixed (non-basis) directions are the decisive check: they confirm the augmented-state JVP
 construction itself is correct, not just that diffsol can recover a one-hot probe. The
@@ -111,16 +118,18 @@ assertion would miss: a wrong `local_gradient` index, a missing `sigma[a]` multi
 `direction[p..]` eta-prior offset reading into the residual block instead of eta, all of which
 still produce a finite number.
 
+<!-- fd-calibration:start -->
 **Calibration of the likelihood-level FD gate.** The FD cross-check's nll-level comparison
-plateaus at a fixture-specific ~1e-3 relative gap against raw central FD, independent of step size
-`h` from `1e-3` down to `1e-6` (measured, ruling out ordinary truncation/roundoff). This is **not**
-specific to the new code: the separately validated `conditional_nll_gradient_hessian` shows the
-identical ~9e-4 plateau against the same raw eta-only FD on this fixture, while agreeing with
-`conditional_nll_directional_derivative`'s pure-eta-direction output to 1.3e-5 relative (asserted
-in the harness). It is a property of this fixture/likelihood's curvature interacting with plain
-central differencing. The apples-to-apples cross-check against `conditional_nll_gradient_hessian`
-is the real correctness gate for the likelihood chain; the raw-FD bound is a looser sanity check
-on top of it.
+plateaus at a fixture-specific 9.3e-4 relative gap against raw central FD (`h = 0.0001`), and was found
+independent of step size `h` from `1e-3` down to `1e-6` (measured once at `e2d3fa56`, not
+regenerated; producer change pending), ruling out ordinary truncation/roundoff. This is **not**
+specific to the new code: the pure-eta direction shows a 9.3e-4 gap against the same raw FD while agreeing with the
+separately validated `conditional_nll_gradient_hessian` to 1.4e-5 relative (asserted in the harness), so the
+validated path carries the same plateau. It is a property of this fixture/likelihood's curvature
+interacting with plain central differencing. The apples-to-apples cross-check against
+`conditional_nll_gradient_hessian` is the real correctness gate for the likelihood chain; the
+raw-FD bound is a looser sanity check on top of it.
+<!-- fd-calibration:end -->
 
 **Event boundaries:** both oracle fixtures dose via bolus; the FD fixture's re-solve exercises the
 same event-lowering/boundary code path production uses at plain `f64` precision, confirming
@@ -142,14 +151,17 @@ implementation silently dropping a decoy's derivative instead of chaining it thr
 carrier), plus a central-FD cross-check for the `stiff=true` branch (no closed form for
 Michaelis-Menten elimination):
 
+<!-- synthetic:start -->
 | Case | n_states | n_fixed | n_eta | Max rel. error |
 |---|---:|---:|---:|---:|
 | A (structural floor, no decoys) | 3 | 2 | 1 | 1.3e-7 |
 | B (`n_fixed > n_states`, 3 decoy fixed + 2 decoy eta) | 2 | 5 | 3 | 5.7e-7 |
 | stiff (FD cross-check) | 1 | 2 | 1 | 3.9e-7 |
+<!-- synthetic:end -->
 
 ### Single direction vs. the dense path, at existing fixtures
 
+<!-- single-direction:start -->
 `directional_sensitivity_benchmark`: wall time (mean over 50 repeated calls) and
 `mantra_engine::telemetry` counters for the dense sensitivity path
 (`simulate_subject_with_sensitivities`, diffsol-native `bdf_sens`) against a single (`k=1`)
@@ -157,26 +169,29 @@ directional JVP, at three existing `generic_ode` fixtures' own joint dimensions:
 
 | Fixture | n states | dimension | dense mean time (µs) | directional (k=1) mean time (µs) | ratio | dense augmented width | directional augmented width | dense mean steps | directional mean steps |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `two_compartment_iv_bolus` | 2 | 5 | 7047.8 | 522.4 | **0.074** | 12 | 4 | 290 | 238 |
-| `one_compartment_iv_bolus_michaelis_menten` | 1 | 3 | 1119.4 | 164.4 | **0.147** | 4 | 2 | 171 | 168 |
-| `tier6_mm_oral_sparse` (calibration ladder) | 2 | 5 | 9468.3 | 774.9 | **0.082** | 12 | 4 | 493 | 383 |
+| `two_compartment_iv_bolus` | 2 | 5 | 7343.1 | 566.7 | **0.077** | 12 | 4 | 290 | 238 |
+| `one_compartment_iv_bolus_michaelis_menten` | 1 | 3 | 1147.7 | 173.3 | **0.151** | 4 | 2 | 171 | 168 |
+| `tier6_mm_oral_sparse` (calibration ladder) | 2 | 5 | 9770.3 | 824.9 | **0.084** | 12 | 4 | 493 | 383 |
 
-A single direction is **7-13x faster** than materializing the full dense sensitivity matrix, even
+A single direction is **6.6-13.0x faster** than materializing the full dense sensitivity matrix, even
 at modest joint dimensions (3-5). The augmented state width shrinks as the architecture predicts
 (`n*(1+dimension)` for dense vs. `n*2` for `k=1`), and the smaller augmented Newton system also
-converges in somewhat fewer steps. Each of these fixtures ties `n_states` and `dimension`
+converges in fewer steps at every fixture. Each of these fixtures ties `n_states` and `dimension`
 together; the sweep below separates them. Plot: `assets/wall_time_ratio.svg`.
+<!-- single-direction:end -->
 
 ### State-count × parameter-count sweep
 
 `directional_sensitivity_dimension_sweep_benchmark`, on the synthetic chain family, sweeps two axes
 independently:
 
-- **`n_states` 1→10 at dimension fixed (5)**: the wall-time ratio stays flat, 0.07-0.13; both
-  paths' cost scales the same way with state count.
-- **dimension (`n_fixed`) 2→25 at `n_states` fixed (3)**: the wall-time ratio **shrinks** from 0.17
+<!-- sweep:start -->
+- **`n_states` 1→10 at dimension fixed (5)**: the wall-time ratio stays within 0.07-0.13;
+  both paths' cost scales the same way with state count.
+- **dimension 3→25 (`n_fixed` 2→24) at `n_states` fixed (3)**: the wall-time ratio **shrinks** from 0.17
   to 0.018 as dimension grows: directional cost scales with direction count, not parameter count,
   while the dense path's `n*(1+dimension)` augmented width keeps growing.
+<!-- sweep:end -->
 
 Plots: `assets/dimension_sweep_states_axis.svg`, `assets/dimension_sweep_dimension_axis.svg`.
 `verify_directional_sensitivity_dimension_sweep.py` asserts the ratio shrinks with dimension and
@@ -185,22 +200,26 @@ every point.
 
 ### Batched directions (`k > 1`)
 
+<!-- batched:start -->
 `directional_sensitivity_batched_k_benchmark` sweeps every `k` in `1..=13` (standard-basis
 directions) at one `(n_states=3, n_fixed=12, n_eta=1)` point, comparing one batched solve against
 `k` separate `k=1` solves, with the dense path as the `k = dimension` anchor. Batching's advantage
-widens with `k`, as the augmented-state architecture predicts (one solve's cost grows slowly with
+widens with `k` (speedup 0.95x at `k=1`, 6.72x at `k=13`), as the augmented-state architecture predicts (one solve's cost grows slowly with
 augmented width; `k` separate solves pay the full per-solve fixed cost `k` times). At
-`k = dimension`, batched directional also beats the dense path by ~15x at the same augmented width.
+`k = dimension`, batched directional also beats the dense path by 14.8x at the same augmented width.
 Plot: `assets/batched_k_scaling.svg`; full data:
 `reports/directional_sensitivity_batched_k_benchmark.json`.
 `verify_directional_sensitivity_batched_k_scaling.py` compares linear-fit slopes (the check that
 would fail if batching secretly re-solved the ODE `k` times internally instead of once).
+<!-- batched:end -->
 
-The sweep shows a small, reproducible local dip in speedup at a couple of adjacent `k` values
-(stable across a 6x `REPEATS` increase, and tied to a genuine step-count change in the same
-report): a minor solver-adaptivity effect, not the "batching secretly re-solves `k` times" failure
+<!-- dip:start -->
+The sweep shows small local dips in speedup at 3 `k` values, each with a step-count change
+in the same report: `k=9` (5.06x after 5.42x; 313 vs. 306 steps/solve), `k=11` (6.01x after 6.20x; 309 vs. 300 steps/solve), `k=13` (6.72x after 6.73x; 307 vs. 310 steps/solve).
+That is a solver-adaptivity effect, not the "batching secretly re-solves `k` times" failure
 mode. The verification script's non-decreasing-speedup check carries a small tolerance for it,
 documented in the script.
+<!-- dip:end -->
 
 ### Decomposing the batched `k = dimension` speedup
 
@@ -211,6 +230,7 @@ counters count diffsol's native per-direction `sens` closure inside `solve_ode_s
 `solve_ode_run`, and the block-diagonal Newton preconditioner's `jac` closure inside
 `solve_ode_segment_directional`/`solve_ode_run_directional`.
 
+<!-- decomposition:start -->
 | k | directional Newton iter/step | directional steps/solve | directional jac closure calls/solve |
 |---:|---:|---:|---:|
 | 1 | 1.126 | 299 | 24 |
@@ -220,23 +240,22 @@ counters count diffsol's native per-direction `sens` closure inside `solve_ode_s
 | dense anchor | 14.573 | 331 | 4394 (native `sens` calls) |
 
 The directional path's Newton iteration count is flat across every swept `k` (1.11-1.14
-iter/step), consistent with the `k=1` stiffness/dosing measurement below (≈1.0-1.4) and with
+iter/step), consistent with the `k=1` stiffness/dosing measurement below (1.00-1.39) and with
 issues #112/#116's finding for the hand-rolled augmented solves generally. The dense path's native
-`bdf_sens` corrector needs ~14.6 iter/step at the same dimension, an **iteration_ratio of
-12.94x**. Decomposing the `k=dimension` batched-vs-dense wall-time speedup (14.5-14.8x across
-repeated runs):
+`bdf_sens` corrector needs 14.6 iter/step at the same dimension, an **iteration_ratio of 12.94x**. Decomposing the `k=dimension` batched-vs-dense wall-time speedup:
 
 ```
-batched_vs_dense_speedup ≈ 14.7x = iteration_ratio (12.94x) x overhead_ratio (~1.1-1.15x)
+batched_vs_dense_speedup = 14.84x = iteration_ratio (12.94x) x overhead_ratio (1.15x)
 ```
 
 **The gap is almost entirely Newton iteration count**, not a separate per-call closure-rebuild
-overhead: the closure_call_ratio (dense's native `sens` closure called ~26x more often per solve
+overhead: the closure_call_ratio (dense's native `sens` closure called 26.2x more often per solve
 than directional's `jac` closure) does not become an independent multiplicative surcharge once the
-iteration-count factor is removed. The residual overhead_ratio is small (~1.1-1.15x), mostly
+iteration-count factor is removed. The residual overhead_ratio is small (1.15x), mostly
 attributable to more Newton iterations invoking each closure more often, not to the closures being
 individually more expensive per call. This is a measurement, not a correctness gate; it changes no
 production logic.
+<!-- decomposition:end -->
 
 ### Stiffness / event-density axis
 
@@ -244,6 +263,7 @@ production logic.
 `n_states=1`) against dosing density (`synthetic_chain_multidose_subject`, a parameterized
 dose-count/spacing helper):
 
+<!-- stiffness:start -->
 | stiff | dosing | dense (µs) | directional k=1 (µs) | ratio | dense steps | directional steps |
 |---|---|---:|---:|---:|---:|---:|
 | false | sparse (1 dose) | 755 | 117 | 0.155 | 122 | 138 |
@@ -251,8 +271,9 @@ dose-count/spacing helper):
 | true | sparse (1 dose) | 1170 | 169 | 0.144 | 168 | 157 |
 | true | dense (20 doses) | 8337 | 1083 | 0.130 | 1384 | 1235 |
 
-The directional primitive's advantage holds across all four cells (0.13-0.20): neither stiffness
+The directional primitive's advantage holds across all 4 cells (0.13-0.20): neither stiffness
 nor heavier dosing erodes it. Plot: `assets/stiffness_event_density_ratio.svg`.
+<!-- stiffness:end -->
 
 ## Regenerating
 
@@ -312,8 +333,8 @@ All on demand; none is part of `just validation`.
   `conditional_nll_directional_derivative`'s signature, every caller updated), synthetic chain
   family, dimension sweep (scaling confirmed), batched `k > 1` and the stiffness/event-density axis.
   Composition with #129 resolved on the issue by #129's adjoint agreement.
-- 2026-09-12 (`bfac63eb`): batched-k sweep widened from `{1,2,3,5,8,13}` to every `k` in `1..=13`,
-  with the Newton-iteration decomposition of the `k = dimension` speedup; this sweep supersedes
-  the 6-point sweep's table (which reported 6.59x batched-vs-separate and 2165µs vs. 32056µs
-  batched-vs-dense at `k = 13`). The current numbers are in
-  `reports/directional_sensitivity_batched_k_benchmark.json`.
+- 2026-09-12 (`2d00c417`): the 6-point batched-k sweep (`k` in `{1,2,3,5,8,13}`); superseded by
+  the every-`k` sweep at `bfac63eb`; see git history at `2d00c417`.
+- 2026-09-12 (`bfac63eb`): batched-k sweep widened to every `k` in `1..=13`, with the
+  Newton-iteration decomposition of the `k = dimension` speedup; the committed batched-k report is
+  this run.
