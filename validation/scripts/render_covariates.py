@@ -69,7 +69,13 @@ def main():
         return 100 * (value / reference - 1)
 
     blocks = {
-        "iterations": f"both converged in {len(covariate['iterations'])}\niterations",
+        "iterations": (
+            "Both `initial_covariate.model.json` (reads `covariate(\"WT\")`, same shape as `truth.model.json`)\n"
+            "and `initial_naive.model.json` (the covariate term dropped from `CL_i` entirely —\n"
+            "`CL_i = CL_pop * exp(eta_CL)`, no `THETA_ALLO` parameter at all) start from the same perturbed\n"
+            "point and fit the *same* simulated data (`mantra fit ... --optimizer rtr`, "
+            f"both converged in {len(covariate['iterations'])}\niterations)."
+        ),
         "comparison": table(
             ["Quantity", "truth", "covariate model (`fit_covariate.json`)", "naive model (`fit_naive.json`)"],
             ["---", "---:", "---:", "---:"],
@@ -85,9 +91,22 @@ def main():
             "absorbs it into `ETA_CL`'s estimated variance instead: `ω(ETA_CL)` is inflated"
             f" **{change(omega(naive['model']), omega(truth_model)):+.0f}%** relative to\n"
             "truth, and the final objective is more than **twice** the covariate model's"
-            f" ({naive['objective']:.2f} vs. {covariate['objective']:.2f}) on the\nidentical data."
+            f" ({naive['objective']:.2f} vs. {covariate['objective']:.2f}) on the\nidentical data. "
+            "`CL`/`V`/residual-error estimates stay similar between the two fits because neither\n"
+            "of those is where the covariate's information was going. This is exactly `validation/\n"
+            "parameter_holding/README.md`'s \"independently reduced model\" oracle logic, applied to a covariate\n"
+            "term instead of a held parameter: dropping a structural term from the grammar is a different,\n"
+            "strictly worse-fitting model whenever the dropped term explained real between-subject variation,\n"
+            "which is the measurable evidence that the covariate leaf is doing real work, not merely round-\n"
+            "tripping through the grammar and data layers unused."
         ),
         "uncertainty": (
+            "`mantra fit ... --uncertainty-draws 200` on the covariate model\n"
+            "(`fit_covariate.json`, generated with uncertainty enabled — see \"Reproducing\" below) produces a\n"
+            "full `ParameterUncertaintyReport`. `THETA_ALLO`\n"
+            "declares `domain: real` (`chart: identity_euclidean`), so its relative-standard-error percentage is\n"
+            "correctly reported as `null`/`omitted_for_non_ratio_coupled_or_undefined_quantity` (a percent RSE\n"
+            "is only meaningful on a ratio scale) — but its coordinate standard deviation is a real number\n"
             f"(`{allo['coordinate']['standard_deviation']:.4f}`) derived exactly like every other parameter's, giving the 95% CI `{ci}` quoted\nabove."
         ),
     }
