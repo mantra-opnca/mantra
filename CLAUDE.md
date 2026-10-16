@@ -148,6 +148,15 @@ coordinate uninformed in chart units (the single-level fitters' Omega and residu
 occasion fitter's Omega, Pi, Rho and residual blocks, whose uninformed covariance coordinates take
 the information their effects would carry if observed; a fitter that assembles no such block on its way reads its expected-information blocks once, at the point it reports, by the same rule), never by a threshold on its number; the
 model-only boundary diagnostics are ratios.
+A covariance is never quietly the ridge's (issue #106): every uncertainty provider factors its metric
+first with no ridge and reports it before any ridge (`metric_spectrum`, `mantra-fit`'s
+`metric_spectrum.rs`: eigenvalues in chart units, inertia at the null cutoff `1e-10` of the largest
+eigenvalue, the repository's existing null convention, the ridge taken and an outcome). Only a metric
+that factors with full numerical rank gives a qualified report; a regularized or numerically
+rank-deficient one still gives its covariance, named by a `metric_*` diagnostic, unqualified.
+`validation/uncertainty_failure/README.md` is the evidence: F from oral data only (an exact null; SIR's
+dOFV test passes along it, the metric outcome is what unqualifies it), a converged fit at a symmetry
+saddle (observed Hessian indefinite), an absent variance, a nearly singular conditional Hessian.
 A line search refuses a step that is too long by its sufficient-decrease test, and the default
 `StoppingPolicy::armijo_c1` is `1e-2` (`DEFAULT_ARMIJO_C1`; `--armijo-c1`), where it was the
 textbook `1e-4`: at `1e-4` the full natural-gradient step from a misspecified start multiplied a

@@ -67,7 +67,7 @@
       }
     ],
     "optimizer": "Rtr",
-    "seconds": 0.563754791,
+    "seconds": 0.500987,
     "separate_objective": 1065.0515758503482
   },
   "description": "Disconnected PK and biomarker subsystems fitted as one model with a block-diagonal Omega, and separately",
@@ -144,7 +144,7 @@
           "SIGMA_BIO_ADD": 0.192549341189873,
           "SIGMA_PK_PROP": 0.10314458510632737
         },
-        "seconds": 0.551856958
+        "seconds": 0.570468125
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 2.5858273628031253e-7,
@@ -195,7 +195,7 @@
           "SIGMA_BIO_ADD": 0.19254934130230172,
           "SIGMA_PK_PROP": 0.10314458509373557
         },
-        "seconds": 0.11273325099999999
+        "seconds": 0.11026883200000001
       }
     },
     {
@@ -263,7 +263,7 @@
           "SIGMA_BIO_ADD": 0.19255703465595142,
           "SIGMA_PK_PROP": 0.10332907227484016
         },
-        "seconds": 0.3396085
+        "seconds": 0.3211935
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 2.149270839641536e-6,
@@ -314,7 +314,7 @@
           "SIGMA_BIO_ADD": 0.19255705353718325,
           "SIGMA_PK_PROP": 0.10332909398974768
         },
-        "seconds": 0.055415375
+        "seconds": 0.053552208000000004
       }
     },
     {
@@ -382,7 +382,7 @@
           "SIGMA_BIO_ADD": 0.19255705022300562,
           "SIGMA_PK_PROP": 0.10332908059966311
         },
-        "seconds": 0.582223291
+        "seconds": 0.541858292
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 0.000011264237137941563,
@@ -433,7 +433,7 @@
           "SIGMA_BIO_ADD": 0.19255704890388928,
           "SIGMA_PK_PROP": 0.10332909114779694
         },
-        "seconds": 0.092473
+        "seconds": 0.090599917
       }
     }
   ],
@@ -447,7 +447,7 @@
         "estimate": 0.062368971596174085,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KA]",
-        "standard_deviation": 0.016896361064981453
+        "standard_deviation": 0.016896369799570106
       },
       {
         "derivation": {
@@ -456,7 +456,7 @@
         "estimate": 0.00940142324239487,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KE,ETA_KA]",
-        "standard_deviation": 0.007609162605844438
+        "standard_deviation": 0.007609166633834618
       },
       {
         "derivation": {
@@ -465,7 +465,7 @@
         "estimate": 0.029355618428666432,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KE]",
-        "standard_deviation": 0.006749930742586163
+        "standard_deviation": 0.006749934005431432
       },
       {
         "derivation": {
@@ -492,7 +492,7 @@
         "estimate": 0.041793881986992396,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KIN]",
-        "standard_deviation": 0.01022817245276103
+        "standard_deviation": 0.010228177787144079
       },
       {
         "derivation": {
@@ -519,7 +519,7 @@
         "estimate": -0.012675769391927038,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KOUT,ETA_KIN]",
-        "standard_deviation": 0.008385850867544982
+        "standard_deviation": 0.008385855454074782
       },
       {
         "derivation": {
@@ -528,7 +528,7 @@
         "estimate": 0.05623509274066374,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KOUT]",
-        "standard_deviation": 0.014173844194537663
+        "standard_deviation": 0.014173851134176003
       }
     ],
     "unstructured": [
@@ -539,7 +539,7 @@
         "estimate": 0.062463240163205376,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KA]",
-        "standard_deviation": 0.016944866901892456
+        "standard_deviation": 0.016944875841324876
       },
       {
         "derivation": {
@@ -548,7 +548,7 @@
         "estimate": 0.009346077373405311,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KE,ETA_KA]",
-        "standard_deviation": 0.007611082131898705
+        "standard_deviation": 0.007611086878558643
       },
       {
         "derivation": {
@@ -557,7 +557,7 @@
         "estimate": 0.02934788423615947,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KE]",
-        "standard_deviation": 0.0067479594953210025
+        "standard_deviation": 0.006747963075603913
       },
       {
         "derivation": {
@@ -566,7 +566,7 @@
         "estimate": -0.00733158482514091,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KIN,ETA_KA]",
-        "standard_deviation": 0.009314713344378087
+        "standard_deviation": 0.009314719388573561
       },
       {
         "derivation": {
@@ -575,7 +575,7 @@
         "estimate": 0.009778626802540297,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KIN,ETA_KE]",
-        "standard_deviation": 0.006064720771261705
+        "standard_deviation": 0.0060647243937556475
       },
       {
         "derivation": {
@@ -584,7 +584,7 @@
         "estimate": 0.04219924827764137,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KIN]",
-        "standard_deviation": 0.010333567347387563
+        "standard_deviation": 0.010333572800683498
       },
       {
         "derivation": {
@@ -593,7 +593,7 @@
         "estimate": -0.0016526737280598085,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KOUT,ETA_KA]",
-        "standard_deviation": 0.01061934624269193
+        "standard_deviation": 0.010619352049416296
       },
       {
         "derivation": {
@@ -602,7 +602,7 @@
         "estimate": 0.00031596103575933844,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KOUT,ETA_KE]",
-        "standard_deviation": 0.006723913278717673
+        "standard_deviation": 0.006723916797685777
       },
       {
         "derivation": {
@@ -611,7 +611,7 @@
         "estimate": -0.012617444156787358,
         "has_coordinate": true,
         "parameter": "omega_covariance[ETA_KOUT,ETA_KIN]",
-        "standard_deviation": 0.00838625094259043
+        "standard_deviation": 0.008386255482868962
       },
       {
         "derivation": {
@@ -620,7 +620,7 @@
         "estimate": 0.05591521802037426,
         "has_coordinate": true,
         "parameter": "omega_variance[ETA_KOUT]",
-        "standard_deviation": 0.014051133277705132
+        "standard_deviation": 0.01405114007989101
       }
     ]
   }

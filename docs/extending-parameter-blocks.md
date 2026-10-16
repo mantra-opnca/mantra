@@ -65,7 +65,11 @@ Rules that hold for every structure:
   the provenance strings come from the pipeline so the label cannot drift from the construction.
 - A failed draw stays in the counts; a subject or group that failed stays in the fit
   qualification.
-- The ridge that made the metric positive definite is reported (`effective_relative_ridge`).
+- The metric is factored first with no ridge, and its spectrum before any ridge is reported
+  (`metric_spectrum`, `crate::metric_spectrum`, issue #106): eigenvalues in chart units, inertia
+  at the null cutoff, condition, the ridge that made it factor (`effective_relative_ridge`) and its
+  outcome. A covariance read from a ridged metric, or from one that factors but is numerically
+  rank-deficient, is reported and is not qualified (`validation/uncertainty_failure`).
 - A new structure gets a case group in `examples/fit_characterization.rs` (fit, and uncertainty
   with affine and connection-aware draws), and recovery evidence with a naive control before it
   is described as supported.

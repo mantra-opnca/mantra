@@ -27,19 +27,20 @@ use crate::geometric_uncertainty::{
     ExperimentalMetricProvenance, NaturalParameterKind, ParameterDerivation, ParameterPoint,
     PopulationMetricField,
 };
-use crate::metric_assembly::{ridge_cholesky, RidgeSchedule};
+use crate::metric_assembly::{ridge_cholesky_at, RidgeSchedule};
 use crate::uncertainty::{
     build_parameter_summaries, chi_square_cdf, compile_fitted_plan, d_ofv_qualification,
     delta_covariance, empirical_matrix_summary, empirical_quantile, inverse_metric,
-    regularized_field_and_metric_for, DofvQualification, DofvQualificationPolicy, DrawConstruction,
-    DrawCounts, DrawQualification, MetricOperator, MetricRegularizationPolicy, MetricReport,
-    ParameterChart, ParameterUncertaintyReport, ParameterUncertaintyRequest, UncertaintyDraw,
-    UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider, UncertaintyQualification,
-    PARAMETER_UNCERTAINTY_REPORT_SCHEMA, PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+    regularized_field_and_metric_shaped_for, DofvQualification, DofvQualificationPolicy,
+    DrawConstruction, DrawCounts, DrawQualification, MetricOperator, MetricRegularizationPolicy,
+    MetricReport, ParameterChart, ParameterUncertaintyReport, ParameterUncertaintyRequest,
+    UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider,
+    UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+    PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
+use crate::uncertainty_pipeline::RegularizedField;
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
-use mantra_manifolds::MetricTensor;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 use schemars::JsonSchema;
@@ -465,6 +466,9 @@ pub struct SirProposalRecord {
     /// Covariance of the proposal in its own space, after any inflation.
     pub covariance: Vec<Vec<f64>>,
     pub variance_inflation: f64,
+    /// The relative ridge the proposal covariance took to factor (issue #106); zero where it
+    /// factored as it is. `covariance` includes it.
+    pub covariance_ridge: f64,
     pub origin: String,
 }
 
@@ -632,6 +636,7 @@ struct Proposal {
     lower: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
     variance_inflation: f64,
+    covariance_ridge: f64,
     origin: String,
 }
 
@@ -657,11 +662,11 @@ fn identity_transforms(dimension: usize) -> Vec<BoxCoxTransform> {
     ]
 }
 
-/// Cholesky of `covariance`, adding a growing relative diagonal ridge if it is numerically not
-/// positive definite. Returns the factor and the covariance actually used.
 type Matrix = Vec<Vec<f64>>;
 
-fn stabilized_cholesky(covariance: &[Vec<f64>]) -> Result<(Matrix, Matrix)> {
+/// Cholesky of `covariance`, adding a growing relative diagonal ridge if it is numerically not
+/// positive definite. Returns the factor, the covariance actually used and its ridge.
+fn stabilized_cholesky(covariance: &[Vec<f64>]) -> Result<(Matrix, Matrix, f64)> {
     // Unregularized first, then 1e-10 and ten times more on each retry up to 1e2.
     let schedule = RidgeSchedule {
         initial: 0.0,
@@ -672,8 +677,8 @@ fn stabilized_cholesky(covariance: &[Vec<f64>]) -> Result<(Matrix, Matrix)> {
     // A covariance of draws, not a metric: the ridge is relative to each variance, and a
     // variance of exactly zero is lifted by the least a float holds.
     let floors = vec![f64::MIN_POSITIVE; covariance.len()];
-    ridge_cholesky(covariance, &schedule, &floors)
-        .map(|(candidate, lower)| (lower, candidate))
+    ridge_cholesky_at(covariance, &schedule, &floors)
+        .map(|(candidate, lower, ridge)| (lower, candidate, ridge))
         .ok_or_else(|| {
             MantraError::Numerical(
                 "SIR proposal covariance is not positive definite under the declared ridge sequence"
@@ -697,13 +702,14 @@ fn make_proposal(
     origin: String,
 ) -> Result<Proposal> {
     let inflated = scale_covariance(&covariance, variance_inflation);
-    let (lower, used) = stabilized_cholesky(&inflated)?;
+    let (lower, used, covariance_ridge) = stabilized_cholesky(&inflated)?;
     Ok(Proposal {
         transforms,
         center,
         lower,
         covariance: used,
         variance_inflation,
+        covariance_ridge,
         origin,
     })
 }
@@ -782,20 +788,19 @@ fn sample_variance(values: &[f64]) -> f64 {
     values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64
 }
 
-/// Dense fixed-effect block kept; every other coordinate keeps only its own information.
-fn block_decouple(metric: &MetricTensor, fixed_dimension: usize) -> Result<MetricTensor> {
-    let full = metric.values();
-    let dimension = full.len();
-    let mut values = vec![vec![0.0; dimension]; dimension];
-    for i in 0..fixed_dimension.min(dimension) {
-        for j in 0..fixed_dimension.min(dimension) {
-            values[i][j] = full[i][j];
+/// Dense fixed-effect block kept; every other coordinate keeps only its own information. Applied
+/// to the unregularized metric, so the block covariance's own factorization is what decides
+/// whether it takes a ridge (issue #106).
+fn block_decouple(values: &mut [Vec<f64>], fixed_dimension: usize) {
+    let dimension = values.len();
+    let fixed = fixed_dimension.min(dimension);
+    for (i, row) in values.iter_mut().enumerate() {
+        for (j, value) in row.iter_mut().enumerate() {
+            if i != j && (i >= fixed || j >= fixed) {
+                *value = 0.0;
+            }
         }
     }
-    for i in fixed_dimension.min(dimension)..dimension {
-        values[i][i] = full[i][i];
-    }
-    MetricTensor::new(values)
 }
 
 fn draw_and_evaluate(
@@ -1006,7 +1011,13 @@ pub fn estimate_sir_uncertainty(
             false,
         ),
     };
-    let (field, raw_metric, effective_ridge) = regularized_field_and_metric_for(
+    let fixed_dimension = model.free_fixed_coordinates().len();
+    let RegularizedField {
+        field,
+        metric,
+        ridge: effective_ridge,
+        spectrum,
+    } = regularized_field_and_metric_shaped_for(
         &model,
         population,
         policy,
@@ -1014,6 +1025,21 @@ pub fn estimate_sir_uncertainty(
         kind,
         request.finite_difference_step,
         &request.regularization,
+        |field| {
+            if block_decouple_source {
+                format!(
+                    "block-decoupled {} (dense fixed-effect block, diagonal elsewhere)",
+                    field.operator_label()
+                )
+            } else {
+                field.operator_label()
+            }
+        },
+        |values| {
+            if block_decouple_source {
+                block_decouple(values, fixed_dimension);
+            }
+        },
     )?;
     let coordinates = field.coordinates()?;
     let fitted_point = field.parameter_point_at(&coordinates)?;
@@ -1028,11 +1054,6 @@ pub fn estimate_sir_uncertainty(
             "SIR is not supported for a model with held, covariance-replicated or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate".into(),
         ));
     }
-    let metric = if block_decouple_source {
-        block_decouple(&raw_metric, model.free_fixed_coordinates().len())?
-    } else {
-        raw_metric
-    };
     let coordinate_covariance = inverse_metric(&metric)?;
     let initial_covariance =
         delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
@@ -1320,6 +1341,7 @@ pub fn estimate_sir_uncertainty(
                     .collect(),
                 covariance: proposal.covariance.clone(),
                 variance_inflation: proposal.variance_inflation,
+                covariance_ridge: proposal.covariance_ridge,
                 origin: proposal.origin.clone(),
             },
             effective_sample_size: ess,
@@ -1557,6 +1579,7 @@ pub fn estimate_sir_uncertainty(
         && fit_qualification.no_subject_failures
         && fit_qualification.no_boundary_diagnostics;
     let qualified = fit_qualified
+        && spectrum.outcome.qualifies()
         && draw_qualification.failure_fraction_adequate
         && final_adequate
         && !last.proposal_under_dispersed
@@ -1574,10 +1597,14 @@ pub fn estimate_sir_uncertainty(
         diagnostics.push(Diagnostic {
             code: "sir_unqualified".into(),
             status: Status::Warning,
-            message: "SIR result did not satisfy every fit, failure-fraction and resampled-dOFV qualification condition".into(),
+            message: "SIR result did not satisfy every fit, proposal-metric, failure-fraction and resampled-dOFV qualification condition".into(),
             context: BTreeMap::new(),
         });
     }
+    // A proposal read from a ridged metric has the ridge's width along the direction the metric
+    // did not factor on, and along an exact null the weights cannot correct it: every candidate
+    // there has the fitted objective (issue #106).
+    diagnostics.extend(spectrum.diagnostic());
     if last.resample_d_ofv.significantly_below_chi_square {
         diagnostics.push(Diagnostic {
             code: "sir_resample_narrower_than_chi_square".into(),
@@ -1709,9 +1736,11 @@ pub fn estimate_sir_uncertainty(
         qualification: UncertaintyQualification {
             qualified,
             fit: fit_qualification,
+            metric: spectrum.outcome,
             draws: Some(draw_qualification),
             d_ofv: Some(last.resample_d_ofv.qualification.clone()),
         },
+        metric_spectrum: spectrum,
         block_evaluations: block_record.clone(),
     };
     let iterations_executed = iterations.len();

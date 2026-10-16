@@ -67,12 +67,21 @@ pub(crate) fn ridge_cholesky(
     schedule: &RidgeSchedule,
     floors: &[f64],
 ) -> Option<(Matrix, Matrix)> {
+    ridge_cholesky_at(matrix, schedule, floors).map(|(regularized, lower, _)| (regularized, lower))
+}
+
+/// [`ridge_cholesky`] with the ridge that factored.
+pub(crate) fn ridge_cholesky_at(
+    matrix: &[Vec<f64>],
+    schedule: &RidgeSchedule,
+    floors: &[f64],
+) -> Option<(Matrix, Matrix, f64)> {
     let mut ridge = schedule.initial;
     for attempt in 0..schedule.attempts {
         let mut regularized = matrix.to_vec();
         add_relative_ridge(&mut regularized, ridge, floors);
         if let Ok(lower) = cholesky(&regularized) {
-            return Some((regularized, lower));
+            return Some((regularized, lower, ridge));
         }
         ridge = match (attempt, schedule.second) {
             (0, Some(second)) => second,

@@ -1,0 +1,167 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "uncertainty-failure-symmetric-flip-flop",
+    "parameters": [
+      {
+        "id": "KA",
+        "value": 0.33541019662496846,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KE",
+        "value": 0.33541019662496846,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "A",
+        "value": 0.0625,
+        "unit": {
+          "symbol": "1/(L.h)"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.042,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.082,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_A"
+        ],
+        "covariance": [
+          [
+            0.1
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "A_i",
+        "unit": {
+          "symbol": "1/(L.h)"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "A"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_A"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KA"
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "fixed",
+            "id": "KA"
+          },
+          "denominator": {
+            "op": "individual",
+            "id": "A_i"
+          }
+        }
+      },
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KE"
+            },
+            {
+              "op": "individual",
+              "id": "V_i"
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "extravascular_first_order",
+        "clearance": "CL_i",
+        "volume": "V_i",
+        "absorption_rate": "Ka_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.extravascular_first_order",
+    "iiv.lognormal"
+  ],
+  "extensions": {
+    "validation_role": "uncertainty_failure_symmetric_stationary_point"
+  }
+}

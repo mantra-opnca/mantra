@@ -16,6 +16,7 @@
     },
     "MetricRegularizationPolicy": {
       "additionalProperties": false,
+      "description": "How the selected metric is made invertible where it does not factor as it is. The metric is\nfactored first with no ridge; only if that fails is it factored at `initial_relative_ridge`,\nthen `multiplier` times more, for `maximum_attempts` ridged attempts (issue #106). A covariance\nread from a ridged metric is reported, with the metric's spectrum, and is not qualified.",
       "properties": {
         "initial_relative_ridge": {
           "format": "double",

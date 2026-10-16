@@ -15,8 +15,8 @@
       "parameter": "CL",
       "truth": 4.0,
       "estimate": 4.026706850352114,
-      "standard_error": 0.16789400006249314,
-      "relative_standard_error_percent": 4.169511372495658,
+      "standard_error": 0.16789413333101838,
+      "relative_standard_error_percent": 4.169514682111436,
       "relative_bias_percent": 0.6676712588028488,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -27,7 +27,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -35,15 +35,15 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
       "parameter": "V",
       "truth": 20.0,
       "estimate": 17.930955357967118,
-      "standard_error": 0.9794884489379183,
-      "relative_standard_error_percent": 5.462555839238705,
+      "standard_error": 0.9794892410067779,
+      "relative_standard_error_percent": 5.4625602565652995,
       "relative_bias_percent": -10.34522321016441,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -54,7 +54,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -62,15 +62,15 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
       "parameter": "Ka",
       "truth": 1.2,
       "estimate": 1.0511880763726817,
-      "standard_error": 0.10842343818788297,
-      "relative_standard_error_percent": 10.31437100789975,
+      "standard_error": 0.10842349680473459,
+      "relative_standard_error_percent": 10.314376584147515,
       "relative_bias_percent": -12.40099363560985,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -81,7 +81,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -89,15 +89,15 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
       "parameter": "SIGMA_ADD",
       "truth": 0.03,
       "estimate": 0.025758716157939145,
-      "standard_error": 0.006371687948405054,
-      "relative_standard_error_percent": 24.736046273956955,
+      "standard_error": 0.00637169139175959,
+      "relative_standard_error_percent": 24.736059641682715,
       "relative_bias_percent": -14.137612806869512,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -108,7 +108,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -116,15 +116,15 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
       "parameter": "SIGMA_PROP",
       "truth": 0.06,
       "estimate": 0.05158008078160559,
-      "standard_error": 0.007086869603642183,
-      "relative_standard_error_percent": 13.739547314104811,
+      "standard_error": 0.007086873395461031,
+      "relative_standard_error_percent": 13.739554665428791,
       "relative_bias_percent": -14.033198697324009,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -135,7 +135,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -143,7 +143,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     }
   ],
@@ -155,8 +155,8 @@
       "eta_j": "ETA_CL",
       "truth": 0.04,
       "estimate": 0.013255841488792712,
-      "standard_error": 0.00694488591490974,
-      "relative_standard_error_percent": 52.39113579308688,
+      "standard_error": 0.0069448904900612255,
+      "relative_standard_error_percent": 52.39117030731587,
       "relative_bias_percent": -66.86039627801821,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -167,7 +167,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -175,7 +175,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
@@ -185,7 +185,7 @@
       "eta_j": "ETA_CL",
       "truth": 0.0,
       "estimate": 0.007737829714892004,
-      "standard_error": 0.00713261009302376,
+      "standard_error": 0.007132615533885119,
       "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
@@ -197,7 +197,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -205,7 +205,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
@@ -215,8 +215,8 @@
       "eta_j": "ETA_V",
       "truth": 0.04,
       "estimate": 0.02053303676471211,
-      "standard_error": 0.012025654625797492,
-      "relative_standard_error_percent": 58.567345705359436,
+      "standard_error": 0.012025661436141024,
+      "relative_standard_error_percent": 58.56737887309595,
       "relative_bias_percent": -48.66740808821972,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -227,7 +227,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -235,7 +235,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
@@ -245,7 +245,7 @@
       "eta_j": "ETA_CL",
       "truth": 0.0,
       "estimate": 0.002234220128481309,
-      "standard_error": 0.012183701287432592,
+      "standard_error": 0.012183707884734291,
       "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
@@ -257,7 +257,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -265,7 +265,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
@@ -275,7 +275,7 @@
       "eta_j": "ETA_V",
       "truth": 0.0,
       "estimate": -0.010378252532958104,
-      "standard_error": 0.0160890886318907,
+      "standard_error": 0.016089097520104734,
       "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
@@ -287,7 +287,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -295,7 +295,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     },
     {
@@ -305,8 +305,8 @@
       "eta_j": "ETA_KA",
       "truth": 0.06,
       "estimate": 0.07751544060533144,
-      "standard_error": 0.04259527293164025,
-      "relative_standard_error_percent": 54.95069446681386,
+      "standard_error": 0.04259529237270494,
+      "relative_standard_error_percent": 54.9507195470618,
       "relative_bias_percent": 29.192401008885742,
       "uncertainty_provenance": {
         "provider": "geometry",
@@ -317,7 +317,7 @@
           "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
           "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
           "block_treatment": "full dense cross-block curvature",
-          "ridge": 1e-06
+          "ridge": 0.0
         },
         "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -325,7 +325,7 @@
         "draw_approximation": null,
         "sampling_stream": null,
         "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-        "effective_relative_ridge": 1e-06
+        "effective_relative_ridge": 0.0
       }
     }
   ]

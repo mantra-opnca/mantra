@@ -355,9 +355,29 @@ impl<'a> GroupMetricField<'a> {
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
+        let (mut values, units) = self.unregularized_metric_at(coordinates)?;
+        apply_relative_ridge(&mut values, self.ridge, &units)?;
+        MetricTensor::new(values)
+    }
+
+    /// The metric at `coordinates` before the ridge, with the unit of each coordinate (issue
+    /// #106).
+    pub fn unregularized_metric_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
         let candidate = self.apply_coordinates(coordinates)?;
+        let units = chart_units_in(
+            &candidate,
+            &[
+                ChartBlock::Fixed,
+                ChartBlock::Omega,
+                ChartBlock::GroupSigma { tier: 0 },
+                ChartBlock::Residual,
+            ],
+        )?;
         if candidate.uses_monte_carlo_information() {
-            return self.monte_carlo_group_metric_at(&candidate);
+            return Ok((self.monte_carlo_group_metric_values(&candidate)?, units));
         }
         let mut blocks = group_expected_information_blocks_cached(
             &candidate,
@@ -373,27 +393,16 @@ impl<'a> GroupMetricField<'a> {
                 None,
             )?;
         }
-        let mut values = assemble_group_metric_dense(&blocks);
-        apply_relative_ridge(
-            &mut values,
-            self.ridge,
-            &chart_units_in(
-                &candidate,
-                &[
-                    ChartBlock::Fixed,
-                    ChartBlock::Omega,
-                    ChartBlock::GroupSigma { tier: 0 },
-                    ChartBlock::Residual,
-                ],
-            )?,
-        )?;
-        MetricTensor::new(values)
+        Ok((assemble_group_metric_dense(&blocks), units))
     }
 
     /// The dense Monte Carlo score information in `[fixed; omega; sigma_group; residual]` order
     /// (the closure's own layout is `[fixed; residual; omega; sigma_group]`,
     /// `group_theta_coordinates`'s order).
-    fn monte_carlo_group_metric_at(&self, candidate: &ExecutableModelPlan) -> Result<MetricTensor> {
+    fn monte_carlo_group_metric_values(
+        &self,
+        candidate: &ExecutableModelPlan,
+    ) -> Result<Vec<Vec<f64>>> {
         let information = mantra_information::monte_carlo_group_score_information(
             candidate,
             self.population,
@@ -410,24 +419,10 @@ impl<'a> GroupMetricField<'a> {
         let mut order: Vec<usize> = (0..p).collect();
         order.extend(p + r..dimension);
         order.extend(p..p + r);
-        let mut values: Vec<Vec<f64>> = order
+        Ok(order
             .iter()
             .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
-            .collect();
-        apply_relative_ridge(
-            &mut values,
-            self.ridge,
-            &chart_units_in(
-                candidate,
-                &[
-                    ChartBlock::Fixed,
-                    ChartBlock::Omega,
-                    ChartBlock::GroupSigma { tier: 0 },
-                    ChartBlock::Residual,
-                ],
-            )?,
-        )?;
-        MetricTensor::new(values)
+            .collect())
     }
 
     pub fn metric_jet(&self, derivative_step: f64) -> Result<MetricJet> {

@@ -18,11 +18,10 @@ use crate::uncertainty::{
 };
 use crate::uncertainty_pipeline::{
     compile_unheld_fit, d_ofv_assessment, draw_approximation, escalate_ridge, matrix_summaries,
-    run_uncertainty, sampling_stream, unqualified_diagnostics, UncertaintyRun,
+    run_uncertainty, sampling_stream, unqualified_diagnostics, RegularizedField, UncertaintyRun,
     COVARIANCE_APPROXIMATION,
 };
 use mantra_data::SegmentedPopulation;
-use mantra_manifolds::MetricTensor;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 use schemars::JsonSchema;
@@ -128,6 +127,8 @@ pub struct GroupChainFitQualification {
 pub struct GroupChainUncertaintyQualification {
     pub qualified: bool,
     pub fit: GroupChainFitQualification,
+    /// What became of the selected metric at the fitted point (issue #106).
+    pub metric: crate::metric_spectrum::MetricOutcome,
     pub draws: Option<DrawQualification>,
     pub d_ofv: Option<DofvQualification>,
 }
@@ -159,6 +160,8 @@ pub struct GroupChainParameterUncertaintyReport {
     pub fitted_point: ParameterPoint,
     pub parameters: Vec<GroupChainNaturalParameterDescriptor>,
     pub metric: MetricReport,
+    /// The selected metric at the fitted point before any ridge (issue #106).
+    pub metric_spectrum: crate::metric_spectrum::MetricSpectrum,
     pub provenance: GroupChainUncertaintyProvenance,
     pub counts: DrawCounts,
     pub draws: Vec<UncertaintyDraw>,
@@ -179,9 +182,12 @@ fn regularized_group_chain_field_and_metric<'a>(
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
     request: &GroupChainParameterUncertaintyRequest,
-) -> Result<(GroupChainMetricField<'a>, MetricTensor, f64)> {
-    escalate_ridge(&request.regularization, |ridge| {
-        GroupChainMetricField::new(
+) -> Result<RegularizedField<GroupChainMetricField<'a>>> {
+    escalate_ridge(
+        &request.regularization,
+        |_| "group-chain expected block-product information".into(),
+        |ridge| {
+            GroupChainMetricField::new(
             model,
             population,
             policy,
@@ -190,7 +196,8 @@ fn regularized_group_chain_field_and_metric<'a>(
             request.logdet_finite_difference_step,
             ridge,
         )
-    })
+        },
+    )
 }
 
 pub fn estimate_group_chain_parameter_uncertainty(
@@ -229,8 +236,12 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
     }
     // Issue #81 axis 3 phase 9e: no guard needed any more, mirroring `GroupChainMetricField::new`'s
     // identical phase 9e change.
-    let (field, metric, effective_ridge) =
-        regularized_group_chain_field_and_metric(&model, population, policy, request)?;
+    let RegularizedField {
+        field,
+        metric,
+        ridge: effective_ridge,
+        spectrum,
+    } = regularized_group_chain_field_and_metric(&model, population, policy, request)?;
     let run = run_uncertainty(
         &field,
         &metric,
@@ -260,11 +271,12 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
     let fit_qualified = fit_qualification.converged
         && fit_qualification.no_non_converged_units
         && fit_qualification.no_boundary_diagnostics;
-    let qualified = run.qualified(fit_qualified);
+    let qualified = run.qualified(fit_qualified, spectrum.outcome);
     let diagnostics = unqualified_diagnostics(
         qualified,
         "group_chain_parameter_uncertainty_unqualified",
         "group-chain parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+        &spectrum,
         run.block_evaluations.as_ref(),
     );
     let metric_provenance = field.provenance()?;
@@ -331,9 +343,11 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
         qualification: GroupChainUncertaintyQualification {
             qualified,
             fit: fit_qualification,
+            metric: spectrum.outcome,
             draws: draw_qualification,
             d_ofv,
         },
+        metric_spectrum: spectrum,
         block_evaluations,
     })
 }

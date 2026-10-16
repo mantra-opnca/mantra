@@ -68,6 +68,31 @@ conditional-mode-resolution:
     ./target/release/examples/conditional_mode_resolution_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_conditional_mode_resolution.py .
 
+# Issue #106: where a population covariance cannot be estimated, by which methods, and why. Every
+# single-level uncertainty method (geometry with the observed Hessian and with the expected information;
+# SIR from the block covariance, the observed geometry and the expected-product geometry) at one fitted
+# point per scenario, with the metric's spectrum before any ridge, the NumPy oracle, figure and
+# validation/uncertainty_failure/README.smoke.md. The smoke slice (S0, S1, S3) takes about 2 s and needs
+# the release example (`just validation` builds it); the full study is `just uncertainty-failure-full`.
+uncertainty-failure:
+    python3 validation/uncertainty_failure/generate_fixture.py .
+    ./target/release/examples/uncertainty_failure_study --mode smoke
+    python3 validation/scripts/verify_uncertainty_failure_oracle.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_uncertainty_failure.py . --mode smoke
+    python3 validation/scripts/render_uncertainty_failure.py . --mode smoke
+    python3 validation/scripts/verify_uncertainty_failure.py . --mode smoke
+
+# Issue #106, full tier (on demand, several minutes): every scenario (S0-S4, S4 a generic_ode fit), 1000
+# draws per geometry method and the (1000,200)/(1000,400) SIR schedule, and the record of where every
+# optimizer goes from S3's symmetric start. Commit the code, run on a clean tree, commit the report.
+uncertainty-failure-full:
+    python3 validation/uncertainty_failure/generate_fixture.py .
+    cargo run -q --release -p mantra-fit --example uncertainty_failure_study -- --mode full
+    python3 validation/scripts/verify_uncertainty_failure_oracle.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_uncertainty_failure.py . --mode full
+    python3 validation/scripts/render_uncertainty_failure.py . --mode full
+    python3 validation/scripts/verify_uncertainty_failure.py . --mode full
+
 # Issues #280 and #278: the Laplace objective and its derivatives as Omega's last Cholesky pivot goes from
 # 1e-1 to 1e-12, Omega declared by its factor. The gradient and Hessian in the Omega coordinates against
 # finite differences (dense closure, adjoint gradient, matrix-free Hessian operator, which eliminate in the
@@ -617,6 +642,14 @@ pediatric-ads-combined-error:
 validation:
     python3 validation/scripts/evidence_age.py . --begin-validation
     cargo build --release --workspace --bins --examples
+    # Reports read by recipes and scripts throughout this recipe (the derived-metric, decision,
+    # SIR and simulation layers): written first, so a report-schema change cannot trip a reader
+    # that runs before its producer.
+    python3 validation/geometric_uncertainty/generate_fixture.py .
+    ./target/release/mantra fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
+    ./target/release/mantra fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
+    ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/simulation/fixtures/parameter_uncertainty.uncertainty-request.json --output validation/simulation/reports/parameter_uncertainty_source.json
+    ./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/simulation/reports/parameter_uncertainty_source.json --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
     python3 validation/scripts/generate_simple_population.py .
     ./target/release/mantra bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output fixtures/one_compartment_oral.events.json --report-output validation/events/oral.binding-report.json
     ./target/release/mantra simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json
@@ -746,11 +779,13 @@ validation:
     ./target/release/mantra simulate validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_predictions.json
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
     python3 validation/scripts/generate_mbma_clt_grid.py .
-    just derived-metrics
     just output-traces
     just units
     just optimizer-invariance-smoke
     just conditional-mode-resolution
+    just uncertainty-failure
+    python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
+    python3 validation/scripts/verify_uncertainty_failure.py . --mode full
     just omega-conditioning
     just positive-definiteness
     just omega-sigma-leaves
@@ -794,9 +829,6 @@ validation:
     ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     ./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json
     python3 validation/scripts/plot_simple_diagnostics.py .
-    python3 validation/geometric_uncertainty/generate_fixture.py .
-    ./target/release/mantra fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
-    ./target/release/mantra fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
     ./target/release/examples/geometric_uncertainty_validation --mode smoke --output validation/geometric_uncertainty/reports/draws_smoke.json
     ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
     python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode smoke
@@ -810,8 +842,7 @@ validation:
     python3 validation/scripts/verify_sir_oracle.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sir.py . --mode smoke
     ./target/release/mantra simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
-    ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/simulation/fixtures/parameter_uncertainty.uncertainty-request.json --output validation/simulation/reports/parameter_uncertainty_source.json
-    ./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/simulation/reports/parameter_uncertainty_source.json --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
+    just derived-metrics
     python3 validation/scripts/plot_simulation_diagnostics.py .
     ./target/release/mantra diagnostics fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --npde-replicates 100 --seed 20260901 --output validation/diagnostics/reports/oral_diagnostics.json
     ./target/release/examples/diagnostics_independent_oracle_validation --npde-replicates 100

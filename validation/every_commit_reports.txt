@@ -391,6 +391,8 @@ validation/transit_absorption/reports/generic_ode_transit_savic_nonlinear.json
 validation/transit_absorption/reports/one_compartment_transit_fixed_n.json
 validation/transit_absorption/reports/two_compartment_transit_savic.json
 validation/tte/reports/evidence.json
+validation/uncertainty_failure/reports/oracle_smoke.json
+validation/uncertainty_failure/reports/study_smoke.json
 validation/units/reports/conversion_table.json
 validation/units/reports/equivalence.json
 validation/units/reports/fit_invariance.json

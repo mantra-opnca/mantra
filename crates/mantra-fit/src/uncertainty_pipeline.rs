@@ -7,9 +7,11 @@
 //! request, report, qualification and provenance types, schema ids, validation and fit
 //! qualification; nothing here merges those.
 
+use crate::chart_units::ChartUnit;
 use crate::geometric_uncertainty::{
     affine_draw, connection_corrected_draw, standard_normal_draws, ParameterPoint,
 };
+use crate::metric_spectrum::{regularize, MetricOutcome, MetricSpectrum, RegularizedMatrix};
 use crate::uncertainty::{
     covariance_summary, d_ofv_qualification, delta_covariance, empirical_matrix_summary,
     inverse_metric, scale_summary, validate_fit_structure, DofvQualification,
@@ -23,7 +25,7 @@ use mantra_information::block_evaluations::{
 };
 use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
 use mantra_model::{ExecutableModelPlan, ModelPackage, ScientificModel};
-use mantra_types::{Diagnostic, MantraError, Result, Status};
+use mantra_types::{Diagnostic, Result, Status};
 use std::collections::BTreeMap;
 
 pub(crate) const COVARIANCE_APPROXIMATION: &str = "coordinate covariance is the inverse selected \
@@ -63,7 +65,11 @@ pub(crate) trait MetricFieldAdapter {
     type Descriptor: Clone + DescriptorView;
 
     fn coordinates(&self) -> Result<Vec<f64>>;
-    fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor>;
+    /// One name per coordinate, in `coordinates()` order.
+    fn coordinate_names(&self) -> Result<Vec<String>>;
+    /// The field's metric before its ridge, with the unit of each coordinate (its `metric_at`
+    /// is this with the ridge applied, then factored).
+    fn unregularized_metric_at(&self, coordinates: &[f64]) -> Result<(Matrix, Vec<ChartUnit>)>;
     fn connection(&self, metric_derivative_step: f64) -> Result<LeviCivitaConnection>;
     /// The objective at `coordinates` and what its evaluation says of each Laplace block.
     fn laplace_evaluation_at(&self, coordinates: &[f64]) -> Result<ObjectiveEvaluation>;
@@ -81,11 +87,14 @@ macro_rules! impl_metric_field_adapter {
             fn coordinates(&self) -> mantra_types::Result<Vec<f64>> {
                 <$field>::coordinates(self)
             }
-            fn metric_at(
+            fn coordinate_names(&self) -> mantra_types::Result<Vec<String>> {
+                $crate::uncertainty_pipeline::IntoNames::into_names(<$field>::parameter_names(self))
+            }
+            fn unregularized_metric_at(
                 &self,
                 coordinates: &[f64],
-            ) -> mantra_types::Result<mantra_manifolds::MetricTensor> {
-                <$field>::metric_at(self, coordinates)
+            ) -> mantra_types::Result<(Vec<Vec<f64>>, Vec<$crate::chart_units::ChartUnit>)> {
+                <$field>::unregularized_metric_at(self, coordinates)
             }
             fn connection(
                 &self,
@@ -116,28 +125,85 @@ macro_rules! impl_metric_field_adapter {
 }
 pub(crate) use impl_metric_field_adapter;
 
-/// Builds the field at the declared relative ridge and escalates it until the metric at the
-/// fitted point is a metric. The field is rebuilt for each attempt (the ridge is part of what it
-/// declares); the ridge that succeeded is returned and reported.
+type Matrix = Vec<Vec<f64>>;
+
+/// A field's coordinate names, whichever way its `parameter_names` returns them.
+pub(crate) trait IntoNames {
+    fn into_names(self) -> Result<Vec<String>>;
+}
+
+impl IntoNames for Vec<String> {
+    fn into_names(self) -> Result<Vec<String>> {
+        Ok(self)
+    }
+}
+
+impl IntoNames for Result<Vec<String>> {
+    fn into_names(self) -> Result<Vec<String>> {
+        self
+    }
+}
+
+/// The field a report's covariance is read from, the metric it factored at the fitted point,
+/// the relative ridge it took, and what the metric was before the ridge (issue #106).
+pub(crate) struct RegularizedField<F> {
+    pub(crate) field: F,
+    pub(crate) metric: MetricTensor,
+    pub(crate) ridge: f64,
+    pub(crate) spectrum: MetricSpectrum,
+}
+
+/// [`escalate_ridge_shaped`] of the field's own metric.
 pub(crate) fn escalate_ridge<F: MetricFieldAdapter>(
     regularization: &MetricRegularizationPolicy,
+    operator: impl FnOnce(&F) -> String,
+    build: impl FnMut(f64) -> Result<F>,
+) -> Result<RegularizedField<F>> {
+    escalate_ridge_shaped(regularization, operator, build, |_| {})
+}
+
+/// Builds the field unregularized and factors its metric at the fitted point, after `shape`,
+/// with no ridge and then at each declared relative ridge (`metric_spectrum::regularize`). The
+/// metric is evaluated once: the ridge is applied to it, never to a re-evaluation. The field the
+/// report draws from is rebuilt at the ridge that factored (the ridge is part of what a field
+/// declares) unless that ridge is zero. `operator` names the metric in the spectrum and in its
+/// errors.
+pub(crate) fn escalate_ridge_shaped<F: MetricFieldAdapter>(
+    regularization: &MetricRegularizationPolicy,
+    operator: impl FnOnce(&F) -> String,
     mut build: impl FnMut(f64) -> Result<F>,
-) -> Result<(F, MetricTensor, f64)> {
+    shape: impl FnOnce(&mut Matrix),
+) -> Result<RegularizedField<F>> {
     // The Monte Carlo metric's record starts with this report (issue #283).
     crate::metric_blocks::take_monte_carlo_block_record();
-    let mut ridge = regularization.initial_relative_ridge;
-    let mut last_error = None;
-    for _ in 0..regularization.maximum_attempts {
-        let field = build(ridge)?;
-        match field.metric_at(&field.coordinates()?) {
-            Ok(metric) => return Ok((field, metric, ridge)),
-            Err(error) => last_error = Some(error),
-        }
-        ridge *= regularization.multiplier;
-    }
-    Err(last_error.unwrap_or_else(|| {
-        MantraError::Numerical("declared metric regularization attempts were exhausted".into())
-    }))
+    let unregularized = build(0.0)?;
+    let coordinates = unregularized.coordinates()?;
+    let (mut values, units) = unregularized.unregularized_metric_at(&coordinates)?;
+    shape(&mut values);
+    let RegularizedMatrix {
+        metric,
+        ridge,
+        spectrum,
+    } = regularize(
+        &operator(&unregularized),
+        unregularized.coordinate_names()?,
+        values,
+        &units,
+        regularization.initial_relative_ridge,
+        regularization.multiplier,
+        regularization.maximum_attempts,
+    )?;
+    let field = if ridge == 0.0 {
+        unregularized
+    } else {
+        build(ridge)?
+    };
+    Ok(RegularizedField {
+        field,
+        metric,
+        ridge,
+        spectrum,
+    })
 }
 
 /// Recompiles a fitted model that carries no held declaration (every structured fitter rejects
@@ -356,26 +422,32 @@ pub(crate) fn draw_qualification(
     })
 }
 
-/// A report is qualified when its fit is and every enabled draw and dOFV condition holds.
+/// A report is qualified when its fit is, its metric factored with no ridge and full numerical
+/// rank (issue #106), and
+/// every enabled draw and dOFV condition holds.
 pub(crate) fn qualified(
     fit_qualified: bool,
+    metric: MetricOutcome,
     draws: Option<&DrawQualification>,
     d_ofv: Option<&DofvQualification>,
 ) -> bool {
     fit_qualified
+        && metric.qualifies()
         && draws.is_none_or(|draws| draws.failure_fraction_adequate)
         && d_ofv.is_none_or(|d_ofv| {
             d_ofv.cdf_adequate && d_ofv.below_fitted_objective == 0 && d_ofv.unconverged_draws == 0
         })
 }
 
-/// The warning a report that is not qualified carries, then the record of its blocks' searches
-/// and of the Monte Carlo metric's replicates (issue #283), which are there whether or not the
-/// report is qualified.
+/// The warning a report that is not qualified carries, then the one naming a metric that did
+/// not factor unregularized (issue #106), then the record of its blocks' searches and of the
+/// Monte Carlo metric's replicates (issue #283), which are there whether or not the report is
+/// qualified.
 pub(crate) fn unqualified_diagnostics(
     qualified: bool,
     code: &str,
     message: &str,
+    spectrum: &MetricSpectrum,
     block_evaluations: Option<&BlockEvaluationReport>,
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
@@ -387,6 +459,7 @@ pub(crate) fn unqualified_diagnostics(
             context: BTreeMap::new(),
         });
     }
+    diagnostics.extend(spectrum.diagnostic());
     if let Some(record) = block_evaluations {
         diagnostics.extend(mantra_information::block_evaluations::diagnostics(record));
     }
@@ -538,9 +611,10 @@ pub(crate) struct SquareSummary<D> {
 }
 
 impl<D: Clone + DescriptorView> UncertaintyRun<D> {
-    pub(crate) fn qualified(&self, fit_qualified: bool) -> bool {
+    pub(crate) fn qualified(&self, fit_qualified: bool, metric: MetricOutcome) -> bool {
         qualified(
             fit_qualified,
+            metric,
             self.draw_qualification.as_ref(),
             self.d_ofv.as_ref(),
         )
@@ -632,9 +706,25 @@ mod tests {
     /// below the fitted objective.
     #[test]
     fn a_dofv_read_at_a_stopped_short_search_unqualifies_the_report() {
-        assert!(qualified(true, None, Some(&d_ofv(0, 0))));
-        assert!(!qualified(true, None, Some(&d_ofv(0, 1))));
-        assert!(!qualified(true, None, Some(&d_ofv(1, 0))));
-        assert!(qualified(true, None, None));
+        let pd = MetricOutcome::PositiveDefinite;
+        assert!(qualified(true, pd, None, Some(&d_ofv(0, 0))));
+        assert!(!qualified(true, pd, None, Some(&d_ofv(0, 1))));
+        assert!(!qualified(true, pd, None, Some(&d_ofv(1, 0))));
+        assert!(qualified(true, pd, None, None));
+    }
+
+    /// A report whose every other condition holds is not qualified while its covariance was
+    /// read from a metric that took a ridge (issue #106): the ridge sets the variance along the
+    /// direction the metric did not factor on.
+    #[test]
+    fn a_covariance_read_from_a_regularized_metric_unqualifies_the_report() {
+        for outcome in [
+            MetricOutcome::NumericallyRankDeficient,
+            MetricOutcome::RegularizedRankDeficient,
+            MetricOutcome::RegularizedIndefinite,
+            MetricOutcome::RegularizedIllConditioned,
+        ] {
+            assert!(!qualified(true, outcome, None, Some(&d_ofv(0, 0))));
+        }
     }
 }

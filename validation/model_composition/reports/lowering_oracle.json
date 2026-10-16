@@ -3598,6 +3598,98 @@
       "smallest_prediction_at_modes": 2.233801334658071e-15,
       "status": "lowered",
       "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/uncertainty_failure/fixtures/absent_ka_iiv.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 4.879188596702383,
+        "generic_ode": 4.879188596702398,
+        "relative_gap": 2.5682171759842995e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.2279426324874012e-14,
+        "gradient": 1.3865745002947345e-14,
+        "hessian": 1.4924929601935142e-14,
+        "prediction": 4.308529803449304e-15
+      },
+      "smallest_prediction_at_modes": 0.2425936326250793,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/uncertainty_failure/fixtures/oral_bioavailability.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: dose at source row 12 carries a recorded bioavailability, but the model declares dose_values.bioavailability; a quantity has exactly one source and there is no override precedence",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/uncertainty_failure/fixtures/symmetric_flip_flop.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 3.8083267661689497,
+        "generic_ode": 3.8083267661689764,
+        "relative_gap": 5.541502041516488e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.20112065333025e-15,
+        "gradient": 5.080579850905949e-15,
+        "hessian": 5.328371697139643e-15,
+        "prediction": 8.042015344910105e-16
+      },
+      "smallest_prediction_at_modes": 0.2487610647041559,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/uncertainty_failure/fixtures/symmetric_flip_flop_tied.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 3.8083267661689497,
+        "generic_ode": 3.8083267661689764,
+        "relative_gap": 5.541502041516488e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.20112065333025e-15,
+        "gradient": 4.97026114511024e-15,
+        "hessian": 5.193885341614656e-15,
+        "prediction": 8.042015344910105e-16
+      },
+      "smallest_prediction_at_modes": 0.2487610647041559,
+      "status": "lowered",
+      "subjects": 2
     }
   ],
   "tolerances": {

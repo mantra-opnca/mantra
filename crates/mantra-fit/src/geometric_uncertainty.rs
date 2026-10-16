@@ -394,6 +394,18 @@ impl<'a> PopulationMetricField<'a> {
         Ok(names)
     }
 
+    /// The metric this field declares, as an uncertainty report names it (issue #106).
+    pub fn operator_label(&self) -> String {
+        match self.kind {
+            ExperimentalMetricKind::ObservedLaplaceHessian => "full observed Laplace Hessian",
+            ExperimentalMetricKind::ObservedAgqHessian => {
+                "full observed adaptive Gauss-Hermite Hessian"
+            }
+            ExperimentalMetricKind::ExpectedBlockProduct => "expected block-product information",
+        }
+        .into()
+    }
+
     pub fn provenance(&self) -> Result<ExperimentalMetricProvenance> {
         Ok(match self.kind {
             // Issue #175: `population_mixture` is always `uses_monte_carlo_information()` — no
@@ -490,7 +502,18 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
-        let mut values = self.metric_values_at(coordinates)?;
+        let (mut values, units) = self.unregularized_metric_at(coordinates)?;
+        apply_relative_ridge(&mut values, self.ridge, &units)?;
+        MetricTensor::new(values)
+    }
+
+    /// [`Self::metric_values_at`] with the unit of each coordinate, the two things the ridge and
+    /// the metric's spectrum are read from (issue #106).
+    pub fn unregularized_metric_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
+        let values = self.metric_values_at(coordinates)?;
         // `[fixed; residual; omega; weights]`, as `coordinates()`.
         let units = chart_units_in(
             &self.apply_coordinates(coordinates)?,
@@ -501,8 +524,7 @@ impl<'a> PopulationMetricField<'a> {
                 ChartBlock::MixtureWeights,
             ],
         )?;
-        apply_relative_ridge(&mut values, self.ridge, &units)?;
-        MetricTensor::new(values)
+        Ok((values, units))
     }
 
     /// The metric matrix at `coordinates` exactly as the declared kind produces it: no ridge and

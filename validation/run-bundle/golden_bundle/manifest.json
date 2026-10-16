@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20261015184231",
-  "created_at": "2026-10-15T18:42:31Z",
+  "bundle_id": "run-20261016045547",
+  "created_at": "2026-10-16T04:55:47Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -45,8 +45,8 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "f17cbdbc116abdc768f539a3591046a454a9a6c15a86e98ed54bdc5888db5016",
-      "size_bytes": 126928
+      "sha256": "d80faa0453b0edc837631330122cd847a9fcf91603e45354cb03a39583b2741e",
+      "size_bytes": 138671
     },
     {
       "name": "configuration",
@@ -80,8 +80,8 @@
       "name": "parameter-uncertainty",
       "path": "parameter-uncertainty.json",
       "kind": "parameter_uncertainty_report",
-      "sha256": "f5791040ba5b21282eb8e4ab7a5928f899cde2008abb2810db412ceb1833dafa",
-      "size_bytes": 42381
+      "sha256": "baa198ecd14e34438cef522b028e503f6ef1b869e1ce6a2038d9f779ae939bed",
+      "size_bytes": 53288
     }
   ],
   "warnings_count": 0,

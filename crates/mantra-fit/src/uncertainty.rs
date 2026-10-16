@@ -10,9 +10,11 @@ use crate::geometric_uncertainty::{
     ExperimentalMetricKind, ExperimentalMetricProvenance, NaturalParameterDescriptor,
     ParameterDerivation, ParameterPoint, PopulationMetricField,
 };
+use crate::metric_spectrum::{MetricOutcome, MetricSpectrum};
 use crate::uncertainty_pipeline::{
-    d_ofv_assessment_for, draw_approximation, draw_qualification, escalate_ridge, matrix_summaries,
-    qualified, sampling_stream, simulate_draws, unqualified_diagnostics, COVARIANCE_APPROXIMATION,
+    d_ofv_assessment_for, draw_approximation, draw_qualification, matrix_summaries, qualified,
+    sampling_stream, simulate_draws, unqualified_diagnostics, RegularizedField,
+    COVARIANCE_APPROXIMATION,
 };
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
@@ -89,6 +91,10 @@ impl Default for UncertaintyDrawRequest {
     }
 }
 
+/// How the selected metric is made invertible where it does not factor as it is. The metric is
+/// factored first with no ridge; only if that fails is it factored at `initial_relative_ridge`,
+/// then `multiplier` times more, for `maximum_attempts` ridged attempts (issue #106). A covariance
+/// read from a ridged metric is reported, with the metric's spectrum, and is not qualified.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MetricRegularizationPolicy {
@@ -374,6 +380,9 @@ pub struct FitQualification {
 pub struct UncertaintyQualification {
     pub qualified: bool,
     pub fit: FitQualification,
+    /// What became of the selected metric at the fitted point (issue #106): the report is
+    /// qualified only where it factored with no ridge.
+    pub metric: MetricOutcome,
     pub draws: Option<DrawQualification>,
     pub d_ofv: Option<DofvQualification>,
 }
@@ -413,6 +422,9 @@ pub struct ParameterUncertaintyReport {
     pub fitted_point: ParameterPoint,
     pub parameters: Vec<NaturalParameterDescriptor>,
     pub metric: MetricReport,
+    /// The selected metric at the fitted point before any ridge: its spectrum in chart units and
+    /// what the ridge escalation did with it (issue #106).
+    pub metric_spectrum: MetricSpectrum,
     pub provenance: UncertaintyProvenance,
     pub counts: DrawCounts,
     pub draws: Vec<UncertaintyDraw>,
@@ -585,7 +597,7 @@ fn regularized_field_and_metric<'a>(
     policy: &'a RuntimePolicy,
     approximation: MarginalApproximation,
     request: &ParameterUncertaintyRequest,
-) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
+) -> Result<RegularizedField<PopulationMetricField<'a>>> {
     regularized_field_and_metric_for(
         model,
         population,
@@ -605,18 +617,50 @@ pub(crate) fn regularized_field_and_metric_for<'a>(
     kind: ExperimentalMetricKind,
     finite_difference_step: f64,
     regularization: &MetricRegularizationPolicy,
-) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
-    escalate_ridge(regularization, |ridge| {
-        PopulationMetricField::new_with_approximation(
-            model,
-            population,
-            policy,
-            approximation,
-            kind,
-            finite_difference_step,
-            ridge,
-        )
-    })
+) -> Result<RegularizedField<PopulationMetricField<'a>>> {
+    regularized_field_and_metric_shaped_for(
+        model,
+        population,
+        policy,
+        approximation,
+        kind,
+        finite_difference_step,
+        regularization,
+        PopulationMetricField::operator_label,
+        |_| {},
+    )
+}
+
+/// [`regularized_field_and_metric_for`] of the metric `shape` makes of the field's own (the SIR
+/// block covariance keeps only part of it), named by `operator`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn regularized_field_and_metric_shaped_for<'a>(
+    model: &'a mantra_model::ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    approximation: MarginalApproximation,
+    kind: ExperimentalMetricKind,
+    finite_difference_step: f64,
+    regularization: &MetricRegularizationPolicy,
+    operator: impl FnOnce(&PopulationMetricField<'a>) -> String,
+    shape: impl FnOnce(&mut Vec<Vec<f64>>),
+) -> Result<RegularizedField<PopulationMetricField<'a>>> {
+    crate::uncertainty_pipeline::escalate_ridge_shaped(
+        regularization,
+        operator,
+        |ridge| {
+            PopulationMetricField::new_with_approximation(
+                model,
+                population,
+                policy,
+                approximation,
+                kind,
+                finite_difference_step,
+                ridge,
+            )
+        },
+        shape,
+    )
 }
 
 pub(crate) fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
@@ -1091,7 +1135,12 @@ pub fn estimate_parameter_uncertainty(
     request.validate()?;
     let (source_model_hash, fitted_model_hash, model) =
         compile_fitted_plan(package, fit, population)?;
-    let (field, metric, effective_ridge) = regularized_field_and_metric(
+    let RegularizedField {
+        field,
+        metric,
+        ridge: effective_ridge,
+        spectrum,
+    } = regularized_field_and_metric(
         &model,
         population,
         policy,
@@ -1148,12 +1197,18 @@ pub fn estimate_parameter_uncertainty(
         && fit_qualification.all_subjects_evaluated
         && fit_qualification.no_subject_failures
         && fit_qualification.no_boundary_diagnostics;
-    let qualified = qualified(fit_qualified, draw_qualification.as_ref(), d_ofv.as_ref());
+    let qualified = qualified(
+        fit_qualified,
+        spectrum.outcome,
+        draw_qualification.as_ref(),
+        d_ofv.as_ref(),
+    );
     let block_evaluations = draw_phase.block_evaluations(field.block_kind());
     let diagnostics = unqualified_diagnostics(
         qualified,
         "parameter_uncertainty_unqualified",
-        "parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+        "parameter uncertainty did not satisfy every enabled fit, metric, draw, and dOFV qualification condition",
+        &spectrum,
         block_evaluations.as_ref(),
     );
     let metric_provenance = field.provenance()?;
@@ -1204,9 +1259,11 @@ pub fn estimate_parameter_uncertainty(
         qualification: UncertaintyQualification {
             qualified,
             fit: fit_qualification,
+            metric: spectrum.outcome,
             draws: draw_qualification,
             d_ofv,
         },
+        metric_spectrum: spectrum,
         block_evaluations,
     })
 }

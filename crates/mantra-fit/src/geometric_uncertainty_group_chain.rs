@@ -390,9 +390,24 @@ impl<'a> GroupChainMetricField<'a> {
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
+        let (mut values, units) = self.unregularized_metric_at(coordinates)?;
+        apply_relative_ridge(&mut values, self.ridge, &units)?;
+        MetricTensor::new(values)
+    }
+
+    /// The metric at `coordinates` before the ridge, with the unit of each coordinate (issue
+    /// #106).
+    pub fn unregularized_metric_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
         let candidate = self.apply_coordinates(coordinates)?;
+        let units = self.chart_units(&candidate)?;
         if candidate.uses_monte_carlo_information() {
-            return self.monte_carlo_group_chain_metric_at(&candidate);
+            return Ok((
+                self.monte_carlo_group_chain_metric_values(&candidate)?,
+                units,
+            ));
         }
         let mut blocks = group_chain_expected_information_blocks_cached(
             &candidate,
@@ -408,19 +423,17 @@ impl<'a> GroupChainMetricField<'a> {
                 None,
             )?;
         }
-        let mut values = assemble_group_chain_metric_dense(&blocks);
-        apply_relative_ridge(&mut values, self.ridge, &self.chart_units(&candidate)?)?;
-        MetricTensor::new(values)
+        Ok((assemble_group_chain_metric_dense(&blocks), units))
     }
 
     /// The dense Monte Carlo score information in `[fixed; omega; sigma_tiers; residual]` order
     /// (the closure's own layout is `[fixed; residual; omega; sigma_tiers]`,
     /// `group_chain_theta_coordinates`'s order), mirroring
-    /// `GroupMetricField::monte_carlo_group_metric_at`.
-    fn monte_carlo_group_chain_metric_at(
+    /// `GroupMetricField::monte_carlo_group_metric_values`.
+    fn monte_carlo_group_chain_metric_values(
         &self,
         candidate: &ExecutableModelPlan,
-    ) -> Result<MetricTensor> {
+    ) -> Result<Vec<Vec<f64>>> {
         let information = mantra_information::monte_carlo_group_chain_score_information(
             candidate,
             self.population,
@@ -437,12 +450,10 @@ impl<'a> GroupChainMetricField<'a> {
         let mut order: Vec<usize> = (0..p).collect();
         order.extend(p + r..dimension);
         order.extend(p..p + r);
-        let mut values: Vec<Vec<f64>> = order
+        Ok(order
             .iter()
             .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
-            .collect();
-        apply_relative_ridge(&mut values, self.ridge, &self.chart_units(candidate)?)?;
-        MetricTensor::new(values)
+            .collect())
     }
 
     pub fn metric_jet(&self, derivative_step: f64) -> Result<mantra_manifolds::MetricJet> {

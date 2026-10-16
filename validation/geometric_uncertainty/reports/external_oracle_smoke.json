@@ -11,9 +11,9 @@
     "sir_normalized_weight_max_abs_error": 5.551115123125783e-17,
     "box_cox_proposal_max_abs_error": 1.5916157281026244e-12,
     "adapted_covariance_max_abs_error": 8.881784197001252e-16,
-    "supported_report_whitening_max_abs_error": 4.618527782440651e-14,
-    "supported_report_analytic_covariance_max_abs_error": 5.551115123125783e-17,
-    "supported_report_draw_covariance_max_abs_error": 1.734723475976807e-18
+    "supported_report_whitening_max_abs_error": 3.730349362740526e-14,
+    "supported_report_analytic_covariance_max_abs_error": 3.469446951953614e-18,
+    "supported_report_draw_covariance_max_abs_error": 2.7755575615628914e-17
   },
   "comparative_findings": [
     {

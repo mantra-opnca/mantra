@@ -20,11 +20,10 @@ use crate::uncertainty::{
 };
 use crate::uncertainty_pipeline::{
     compile_unheld_fit, d_ofv_assessment, draw_approximation, escalate_ridge, matrix_summaries,
-    run_uncertainty, sampling_stream, unqualified_diagnostics, UncertaintyRun,
+    run_uncertainty, sampling_stream, unqualified_diagnostics, RegularizedField, UncertaintyRun,
     COVARIANCE_APPROXIMATION,
 };
 use mantra_data::SegmentedPopulation;
-use mantra_manifolds::MetricTensor;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 use schemars::JsonSchema;
@@ -141,6 +140,8 @@ pub struct GroupOccasionFitQualification {
 pub struct GroupOccasionUncertaintyQualification {
     pub qualified: bool,
     pub fit: GroupOccasionFitQualification,
+    /// What became of the selected metric at the fitted point (issue #106).
+    pub metric: crate::metric_spectrum::MetricOutcome,
     pub draws: Option<DrawQualification>,
     pub d_ofv: Option<DofvQualification>,
 }
@@ -172,6 +173,8 @@ pub struct GroupOccasionParameterUncertaintyReport {
     pub fitted_point: ParameterPoint,
     pub parameters: Vec<GroupOccasionNaturalParameterDescriptor>,
     pub metric: MetricReport,
+    /// The selected metric at the fitted point before any ridge (issue #106).
+    pub metric_spectrum: crate::metric_spectrum::MetricSpectrum,
     pub provenance: GroupOccasionUncertaintyProvenance,
     pub counts: DrawCounts,
     pub draws: Vec<UncertaintyDraw>,
@@ -192,9 +195,12 @@ fn regularized_group_occasion_field_and_metric<'a>(
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
     request: &GroupOccasionParameterUncertaintyRequest,
-) -> Result<(GroupOccasionMetricField<'a>, MetricTensor, f64)> {
-    escalate_ridge(&request.regularization, |ridge| {
-        GroupOccasionMetricField::new(
+) -> Result<RegularizedField<GroupOccasionMetricField<'a>>> {
+    escalate_ridge(
+        &request.regularization,
+        |_| "group-occasion expected block-product information".into(),
+        |ridge| {
+            GroupOccasionMetricField::new(
         model,
         population,
         policy,
@@ -203,7 +209,8 @@ fn regularized_group_occasion_field_and_metric<'a>(
         request.logdet_finite_difference_step,
         ridge,
         )
-    })
+        },
+    )
 }
 
 pub fn estimate_group_occasion_parameter_uncertainty(
@@ -249,8 +256,12 @@ fn estimate_group_occasion_parameter_uncertainty_in_region(
     }
     // Issue #81 axis 3 phase 10: no guard needed any more, mirroring `GroupOccasionMetricField::
     // new`'s identical phase 10 change.
-    let (field, metric, effective_ridge) =
-        regularized_group_occasion_field_and_metric(&model, population, policy, request)?;
+    let RegularizedField {
+        field,
+        metric,
+        ridge: effective_ridge,
+        spectrum,
+    } = regularized_group_occasion_field_and_metric(&model, population, policy, request)?;
     let run = run_uncertainty(
         &field,
         &metric,
@@ -280,11 +291,12 @@ fn estimate_group_occasion_parameter_uncertainty_in_region(
     let fit_qualified = fit_qualification.converged
         && fit_qualification.no_non_converged_groups
         && fit_qualification.no_boundary_diagnostics;
-    let qualified = run.qualified(fit_qualified);
+    let qualified = run.qualified(fit_qualified, spectrum.outcome);
     let diagnostics = unqualified_diagnostics(
         qualified,
         "group_occasion_parameter_uncertainty_unqualified",
         "group+occasion parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+        &spectrum,
         run.block_evaluations.as_ref(),
     );
     let metric_provenance = field.provenance()?;
@@ -351,9 +363,11 @@ fn estimate_group_occasion_parameter_uncertainty_in_region(
         qualification: GroupOccasionUncertaintyQualification {
             qualified,
             fit: fit_qualification,
+            metric: spectrum.outcome,
             draws: draw_qualification,
             d_ofv,
         },
+        metric_spectrum: spectrum,
         block_evaluations,
     })
 }

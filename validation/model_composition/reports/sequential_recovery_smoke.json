@@ -36,30 +36,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.08225474445213549,
-              "standard_error": 0.03968708183069249
+              "standard_error": 0.03968715599806382
             },
             "pd.IC50": {
               "estimate": 1.1996587391482436,
-              "standard_error": 0.22540083225973367
+              "standard_error": 0.2254114908495261
             },
             "pd.IMAX": {
               "estimate": 0.8387827564931732,
-              "standard_error": 0.04417206141732354
+              "standard_error": 0.044174760592970534
             },
             "pd.KIN": {
               "estimate": 11.245725324787216,
-              "standard_error": 0.8375023397305753
+              "standard_error": 0.8375683938488483
             },
             "pd.KOUT": {
               "estimate": 0.3802957295229345,
-              "standard_error": 0.02546359912408536
+              "standard_error": 0.025465605198956274
             },
             "pd.SIGMA_RESP": {
               "estimate": 1.056414387246,
-              "standard_error": 0.09078402815491339
+              "standard_error": 0.09078407453081591
             }
           },
-          "seconds": 0.791796917,
+          "seconds": 0.795227125,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -71,30 +71,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.08200118049613926,
-              "standard_error": 0.0395307882418473
+              "standard_error": 0.039530859846048906
             },
             "pd.IC50": {
               "estimate": 1.2044433121097995,
-              "standard_error": 0.2260285107664413
+              "standard_error": 0.22603910433539062
             },
             "pd.IMAX": {
               "estimate": 0.8402117881078949,
-              "standard_error": 0.04400886530100748
+              "standard_error": 0.044011520354181335
             },
             "pd.KIN": {
               "estimate": 11.226009668534443,
-              "standard_error": 0.8330342186548286
+              "standard_error": 0.8330992109023291
             },
             "pd.KOUT": {
               "estimate": 0.37961931845616587,
-              "standard_error": 0.0252662912833737
+              "standard_error": 0.025268260024053982
             },
             "pd.SIGMA_RESP": {
               "estimate": 1.0576088457982404,
-              "standard_error": 0.09071778785400932
+              "standard_error": 0.09071783429115758
             }
           },
-          "seconds": 0.657127584,
+          "seconds": 0.657510708,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -106,30 +106,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.07566936511775166,
-              "standard_error": 0.06504066353544724
+              "standard_error": 0.0650408552758012
             },
             "pd.IC50": {
               "estimate": 1.1919344417054252,
-              "standard_error": 0.2685073872639907
+              "standard_error": 0.26851016321817184
             },
             "pd.IMAX": {
               "estimate": 0.8230967118059097,
-              "standard_error": 0.04216350382238479
+              "standard_error": 0.042164293348993666
             },
             "pd.KIN": {
               "estimate": 12.968404856402788,
-              "standard_error": 0.9373507850026036
+              "standard_error": 0.9374174322578903
             },
             "pd.KOUT": {
               "estimate": 0.4286795065378709,
-              "standard_error": 0.02686419466968364
+              "standard_error": 0.02686610643305468
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.9332224852482526,
-              "standard_error": 0.08496557981686018
+              "standard_error": 0.08496564703900185
             }
           },
-          "seconds": 0.737390084,
+          "seconds": 0.748286375,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -141,30 +141,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.08259385134734831,
-              "standard_error": 0.0390452369534154
+              "standard_error": 0.03904530757425362
             },
             "pd.IC50": {
               "estimate": 1.2276117001255404,
-              "standard_error": 0.2331208160960028
+              "standard_error": 0.23313237976304504
             },
             "pd.IMAX": {
               "estimate": 0.8454323691672525,
-              "standard_error": 0.04583440943402691
+              "standard_error": 0.04583730374529287
             },
             "pd.KIN": {
               "estimate": 11.117368675452068,
-              "standard_error": 0.8436536069890168
+              "standard_error": 0.8437208114745598
             },
             "pd.KOUT": {
               "estimate": 0.37648915797266946,
-              "standard_error": 0.02566859487881686
+              "standard_error": 0.025670636749001587
             },
             "pd.SIGMA_RESP": {
               "estimate": 1.080232827324411,
-              "standard_error": 0.0901793668803505
+              "standard_error": 0.09017941933682386
             }
           },
-          "seconds": 0.385124958,
+          "seconds": 0.37350025,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -176,30 +176,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.08254852338690462,
-              "standard_error": 0.039793140118442094
+              "standard_error": 0.03979321186831806
             },
             "pd.IC50": {
               "estimate": 1.1868372508276317,
-              "standard_error": 0.22323885260752027
+              "standard_error": 0.22324934126334173
             },
             "pd.IMAX": {
               "estimate": 0.8378998010735819,
-              "standard_error": 0.04371812566959793
+              "standard_error": 0.04372077134631176
             },
             "pd.KIN": {
               "estimate": 11.213758021506017,
-              "standard_error": 0.8328308299895327
+              "standard_error": 0.8328959785663501
             },
             "pd.KOUT": {
               "estimate": 0.37927810087467084,
-              "standard_error": 0.02527004877157267
+              "standard_error": 0.025272023078897032
             },
             "pd.SIGMA_RESP": {
               "estimate": 1.058130800444787,
-              "standard_error": 0.0906691268317163
+              "standard_error": 0.0906691734428635
             }
           },
-          "seconds": 0.770251709,
+          "seconds": 0.747462708,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -211,30 +211,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.08279676883478337,
-              "standard_error": 0.039131027845950975
+              "standard_error": 0.03913109780419837
             },
             "pd.IC50": {
               "estimate": 1.222891106166628,
-              "standard_error": 0.23150514907402106
+              "standard_error": 0.2315165412638804
             },
             "pd.IMAX": {
               "estimate": 0.8440285982814526,
-              "standard_error": 0.04544988160625433
+              "standard_error": 0.04545273452313033
             },
             "pd.KIN": {
               "estimate": 11.165302603846497,
-              "standard_error": 0.845480824613779
+              "standard_error": 0.8455479392692661
             },
             "pd.KOUT": {
               "estimate": 0.3781859156001337,
-              "standard_error": 0.02572656377504838
+              "standard_error": 0.025728603091941547
             },
             "pd.SIGMA_RESP": {
               "estimate": 1.0790690116825632,
-              "standard_error": 0.09008130097512541
+              "standard_error": 0.09008135322266712
             }
           },
-          "seconds": 1.7939289999999999,
+          "seconds": 1.7956863749999998,
           "status": "fitted",
           "uncertainty_failure": null
         }
@@ -244,7 +244,7 @@
       "upstream_fit": {
         "converged": true,
         "objective": 42.47437002594816,
-        "seconds": 0.033116333
+        "seconds": 0.034525709
       }
     },
     {
@@ -258,30 +258,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.07423903606972315,
-              "standard_error": 0.03475302247665745
+              "standard_error": 0.034753116496307156
             },
             "pd.IC50": {
               "estimate": 0.9194219235894485,
-              "standard_error": 0.1326659629627113
+              "standard_error": 0.1326710029217335
             },
             "pd.IMAX": {
               "estimate": 0.7986957551202152,
-              "standard_error": 0.027772385537958317
+              "standard_error": 0.02777393435500801
             },
             "pd.KIN": {
               "estimate": 11.319372745038724,
-              "standard_error": 0.6511285789755402
+              "standard_error": 0.6511774896470127
             },
             "pd.KOUT": {
               "estimate": 0.3826126260484455,
-              "standard_error": 0.019813791516388894
+              "standard_error": 0.01981528015820167
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.8100696678082947,
-              "standard_error": 0.0699347985638365
+              "standard_error": 0.06993483644001532
             }
           },
-          "seconds": 0.866508042,
+          "seconds": 0.858578667,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -293,30 +293,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.07456071208514778,
-              "standard_error": 0.034851203244553854
+              "standard_error": 0.03485129124837857
             },
             "pd.IC50": {
               "estimate": 0.917550177739636,
-              "standard_error": 0.13197973334794866
+              "standard_error": 0.13198460729363606
             },
             "pd.IMAX": {
               "estimate": 0.797674624411346,
-              "standard_error": 0.027138137878985936
+              "standard_error": 0.027139611013715082
             },
             "pd.KIN": {
               "estimate": 11.333116349598603,
-              "standard_error": 0.6470851789408856
+              "standard_error": 0.6471327821979824
             },
             "pd.KOUT": {
               "estimate": 0.38314042043531116,
-              "standard_error": 0.01962198568040014
+              "standard_error": 0.019623429088579454
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.8107179314184642,
-              "standard_error": 0.06987124980257324
+              "standard_error": 0.06987128842877488
             }
           },
-          "seconds": 0.680459417,
+          "seconds": 0.6453375,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -328,30 +328,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.16396583705705642,
-              "standard_error": 0.1049751794151021
+              "standard_error": 0.10497553708483584
             },
             "pd.IC50": {
               "estimate": 0.8062709284425824,
-              "standard_error": 0.18312198665350876
+              "standard_error": 0.1831240269233565
             },
             "pd.IMAX": {
               "estimate": 0.7755800759449863,
-              "standard_error": 0.030951625306413735
+              "standard_error": 0.030952503653322465
             },
             "pd.KIN": {
               "estimate": 11.665825712414644,
-              "standard_error": 0.7173747258816386
+              "standard_error": 0.7174327788291853
             },
             "pd.KOUT": {
               "estimate": 0.39300044681203716,
-              "standard_error": 0.021418091340131888
+              "standard_error": 0.021419826790109057
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.7791214923569428,
-              "standard_error": 0.07151087910757915
+              "standard_error": 0.07151091761932397
             }
           },
-          "seconds": 0.746604584,
+          "seconds": 0.751732375,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -363,30 +363,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.07283769950147577,
-              "standard_error": 0.0332132434561588
+              "standard_error": 0.03321331399192285
             },
             "pd.IC50": {
               "estimate": 0.914742880629486,
-              "standard_error": 0.13021789240309503
+              "standard_error": 0.1302229359185779
             },
             "pd.IMAX": {
               "estimate": 0.797828608452781,
-              "standard_error": 0.027293885512752525
+              "standard_error": 0.027295414028641114
             },
             "pd.KIN": {
               "estimate": 11.259012165478453,
-              "standard_error": 0.6527586987196214
+              "standard_error": 0.652806659343624
             },
             "pd.KOUT": {
               "estimate": 0.3810702651165509,
-              "standard_error": 0.01984592555264902
+              "standard_error": 0.019847383352990935
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.8331191246128495,
-              "standard_error": 0.06935451675616457
+              "standard_error": 0.06935455177037986
             }
           },
-          "seconds": 0.376311625,
+          "seconds": 0.377686083,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -398,30 +398,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.07528202927600608,
-              "standard_error": 0.03517307473174607
+              "standard_error": 0.03517316211262214
             },
             "pd.IC50": {
               "estimate": 0.905256337345148,
-              "standard_error": 0.13039455414577744
+              "standard_error": 0.13039936735644278
             },
             "pd.IMAX": {
               "estimate": 0.7959797461694172,
-              "standard_error": 0.0269625718605288
+              "standard_error": 0.02696403733506706
             },
             "pd.KIN": {
               "estimate": 11.319837311633723,
-              "standard_error": 0.6463773278601145
+              "standard_error": 0.6464248897165615
             },
             "pd.KOUT": {
               "estimate": 0.3827903281227765,
-              "standard_error": 0.019610739518660575
+              "standard_error": 0.0196121824419111
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.8115700585064863,
-              "standard_error": 0.06996511590899414
+              "standard_error": 0.0699651544652102
             }
           },
-          "seconds": 0.754664291,
+          "seconds": 0.721423334,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -433,30 +433,30 @@
           "parameters": {
             "omega[pd.ETA_IC50]": {
               "estimate": 0.0730406809179945,
-              "standard_error": 0.03330763323136906
+              "standard_error": 0.03330770334576369
             },
             "pd.IC50": {
               "estimate": 0.9122519081917837,
-              "standard_error": 0.1298347170653026
+              "standard_error": 0.12983972105626046
             },
             "pd.IMAX": {
               "estimate": 0.7968441439686296,
-              "standard_error": 0.027180878665837384
+              "standard_error": 0.02718239512376303
             },
             "pd.KIN": {
               "estimate": 11.301147853173775,
-              "standard_error": 0.65566352903434
+              "standard_error": 0.6557116314198114
             },
             "pd.KOUT": {
               "estimate": 0.3825926731886803,
-              "standard_error": 0.019937687298733384
+              "standard_error": 0.019939149644778432
             },
             "pd.SIGMA_RESP": {
               "estimate": 0.8339865433791096,
-              "standard_error": 0.06942671560385097
+              "standard_error": 0.06942675064983748
             }
           },
-          "seconds": 1.728705167,
+          "seconds": 1.725303583,
           "status": "fitted",
           "uncertainty_failure": null
         }
@@ -466,11 +466,11 @@
       "upstream_fit": {
         "converged": true,
         "objective": 35.351763302725935,
-        "seconds": 0.012538375
+        "seconds": 0.0120625
       }
     }
   ],
-  "seconds": 11.447053333,
+  "seconds": 11.358654166,
   "truth": {
     "indirect response": {
       "omega[pd.ETA_IC50]": 0.08,

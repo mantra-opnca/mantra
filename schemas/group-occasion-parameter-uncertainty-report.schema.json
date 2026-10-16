@@ -262,6 +262,15 @@
       ],
       "type": "object"
     },
+    "EigenvalueSign": {
+      "description": "The sign class of an eigenvalue at the rank tolerance.",
+      "enum": [
+        "negative",
+        "numerically_zero",
+        "positive"
+      ],
+      "type": "string"
+    },
     "EtaOptimizerMode": {
       "description": "Which curvature (and step mechanism) the per-subject conditional-mode (EBE) search uses.\n`DampedNewton` (the original, still-default behavior) uses the full exact observed Hessian of\nthe subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing) and a Cholesky-damped Newton direction with backtracking line search.\n`FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block,\npaired with the same damped-Newton/backtracking step mechanism as `DampedNewton`.\n`TrustRegion` keeps `DampedNewton`'s exact observed Hessian but replaces the step mechanism\nwith plain (non-Riemannian) Steihaug-Toint truncated CG on a trust-region subproblem — the\nsame algorithm family as the population-level `OptimizerKind::Rtr`, specialized to the flat,\nsingle-chart per-subject eta coordinate (no metric/retraction machinery needed there, since\nthere is no heterogeneous-chart problem to correct for at this scale); it handles indefinite\ncurvature natively via the negative-curvature boundary rule instead of Cholesky damping. Every\nmode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
       "enum": [
@@ -767,13 +776,18 @@
         "fit": {
           "$ref": "#/$defs/GroupOccasionFitQualification"
         },
+        "metric": {
+          "$ref": "#/$defs/MetricOutcome",
+          "description": "What became of the selected metric at the fitted point (issue #106)."
+        },
         "qualified": {
           "type": "boolean"
         }
       },
       "required": [
         "qualified",
-        "fit"
+        "fit",
+        "metric"
       ],
       "type": "object"
     },
@@ -834,8 +848,39 @@
       ],
       "type": "object"
     },
+    "MetricOutcome": {
+      "description": "What became of the selected metric at the fitted point.",
+      "oneOf": [
+        {
+          "const": "positive_definite",
+          "description": "The metric factors as it is and has full numerical rank: the covariance is its inverse,\nwith no ridge.",
+          "type": "string"
+        },
+        {
+          "const": "numerically_rank_deficient",
+          "description": "The metric factors as it is but an eigenvalue is numerically zero (or negative) at the\nrank tolerance: the covariance is its inverse, with no ridge, and along that direction it\nis set by rounding, not by the data.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_rank_deficient",
+          "description": "It does not factor and has a numerically zero eigenvalue and no negative one: a direction\nthe metric carries no information on. The covariance along it is set by the ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indefinite",
+          "description": "It does not factor and has an eigenvalue below minus the rank tolerance: along that\ndirection the metric is negative. The covariance along it is set by the ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_ill_conditioned",
+          "description": "It does not factor although every eigenvalue is above the rank tolerance: the\nfactorization's own pivot test failed on a positive but ill-conditioned matrix.",
+          "type": "string"
+        }
+      ]
+    },
     "MetricRegularizationPolicy": {
       "additionalProperties": false,
+      "description": "How the selected metric is made invertible where it does not factor as it is. The metric is\nfactored first with no ridge; only if that fails is it factored at `initial_relative_ridge`,\nthen `multiplier` times more, for `maximum_attempts` ridged attempts (issue #106). A covariance\nread from a ridged metric is reported, with the metric's spectrum, and is not qualified.",
       "properties": {
         "initial_relative_ridge": {
           "format": "double",
@@ -886,6 +931,115 @@
         "parameters",
         "values",
         "log_determinant"
+      ],
+      "type": "object"
+    },
+    "MetricSpectrum": {
+      "additionalProperties": false,
+      "description": "The selected metric at the fitted point before any ridge, and what the ridge escalation did\nwith it.",
+      "properties": {
+        "attempts": {
+          "description": "Factorizations attempted, the unregularized one included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "condition_number": {
+          "description": "`lambda_max / lambda_min` of `D A D`; absent where `lambda_min` is not above the rank\ntolerance.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "directions": {
+          "description": "The eigenpairs of `D A D`, by ascending eigenvalue.",
+          "items": {
+            "$ref": "#/$defs/SpectralDirection"
+          },
+          "type": "array"
+        },
+        "effective_relative_ridge": {
+          "description": "The relative ridge of the metric the covariance was read from; zero where it factored\nas it is.",
+          "format": "double",
+          "type": "number"
+        },
+        "factors_unregularized": {
+          "description": "The metric factored with no ridge.",
+          "type": "boolean"
+        },
+        "negative": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "description": "The count of eigenvalues above the rank tolerance.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerically_zero": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operator": {
+          "description": "The metric this is the spectrum of, as the report's provenance names it.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/MetricOutcome"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positive": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rank_tolerance": {
+          "description": "[`NULL_EIGENVALUE_RELATIVE_TOLERANCE`] times the largest eigenvalue's magnitude: an\neigenvalue within it of zero is numerically zero.",
+          "format": "double",
+          "type": "number"
+        },
+        "units": {
+          "items": {
+            "$ref": "#/$defs/SpectrumUnit"
+          },
+          "type": "array"
+        },
+        "unregularized_values": {
+          "description": "The metric as its operator produced it, in the chart's own coordinates, before any ridge.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "operator",
+        "parameters",
+        "units",
+        "unregularized_values",
+        "directions",
+        "rank_tolerance",
+        "positive",
+        "negative",
+        "numerically_zero",
+        "numerical_rank",
+        "factors_unregularized",
+        "attempts",
+        "effective_relative_ridge",
+        "outcome"
       ],
       "type": "object"
     },
@@ -1151,6 +1305,58 @@
       ],
       "type": "object"
     },
+    "SpectralDirection": {
+      "additionalProperties": false,
+      "description": "One eigenpair of the unit-scaled unregularized metric.",
+      "properties": {
+        "eigenvalue": {
+          "description": "The information of a step of one chart unit along `vector`.",
+          "format": "double",
+          "type": "number"
+        },
+        "sign": {
+          "$ref": "#/$defs/EigenvalueSign"
+        },
+        "vector": {
+          "description": "The unit eigenvector, one entry per coordinate in chart units (`units`); the direction in\nthe chart's own coordinates is `s_i v_i`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "eigenvalue",
+        "sign",
+        "vector"
+      ],
+      "type": "object"
+    },
+    "SpectrumUnit": {
+      "additionalProperties": false,
+      "description": "The unit a coordinate's spectrum is read in.",
+      "properties": {
+        "basis": {
+          "description": "`chart_unit` for a coordinate with a unit of its own, `own_entry` for one taken in the\nunit its own metric entry gives it.",
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit_squared": {
+          "description": "`s_i^2`: the spectrum is that of `s_i s_j a_ij`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "basis",
+        "unit_squared"
+      ],
+      "type": "object"
+    },
     "Status": {
       "enum": [
         "ok",
@@ -1382,6 +1588,10 @@
     "metric": {
       "$ref": "#/$defs/MetricReport"
     },
+    "metric_spectrum": {
+      "$ref": "#/$defs/MetricSpectrum",
+      "description": "The selected metric at the fitted point before any ridge (issue #106)."
+    },
     "natural_matrix_summary": {
       "$ref": "#/$defs/MatrixSummary"
     },
@@ -1430,6 +1640,7 @@
     "fitted_point",
     "parameters",
     "metric",
+    "metric_spectrum",
     "provenance",
     "counts",
     "draws",
