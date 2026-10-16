@@ -91,27 +91,33 @@ chart, a constructed near-singular-Omega case, and the nonlinear `generic_ode` T
 its checked-in events file's placeholder `value: 0.0` observations replaced by a genuine
 `simulate_population_stochastic` draw against the truth model, seed 167, replicate 0 — the
 checked-in file is a dosing/timing template only, per the calibration-ladder harness's own
-convention). An 8-iteration budget (not full convergence) was used deliberately: it is cheap enough
-to run all five fixtures in under 10 seconds release-mode, and it is exactly the early-iteration,
-away-from-stationary regime where the two Hessians are predicted to differ most.
+convention).
+<!-- budget:start -->
+An 8-iteration budget (not full convergence) was used deliberately: the five
+fixtures' ten fits take 10.1 s of wall-clock time in a release build, and the budget is exactly
+the early-iteration, away-from-stationary regime where the two Hessians are predicted to differ most.
+<!-- budget:end -->
 
-| Fixture | D | Variant | Iters | Converged | Final NLL | Final \|grad\| | Wall (ms) | Extra `assemble_metric` calls |
+<!-- ablation:start -->
+| Fixture | D | Variant | Iters | Converged | Final NLL | Final grad norm | Wall (ms) | Extra `assemble_metric` calls |
 |---|---:|---|---:|:---:|---:|---:|---:|---:|
 | `tier1_well_conditioned` | 5 | pullback | 8 | no | **-116.5720** | **0.0302** | 36 | — |
-| | | intrinsic | 8 | no | -116.5469 | 0.2290 | 86 | 80 |
-| `tier4_moderate` | 13 | pullback | 8 | no | **-9.3996** | **1.0198** | 1040 | — |
-| | | intrinsic | 8 | no | -7.4521 | 0.7845 | 2478 | 208 |
+|  |  | intrinsic | 8 | no | -116.5469 | 0.2290 | 86 | 80 |
+| `tier4_moderate` | 13 | pullback | 8 | no | **-9.3996** | 1.0198 | 1040 | — |
+|  |  | intrinsic | 8 | no | -7.4521 | **0.7845** | 2478 | 208 |
 | `mixed_domain_chart` | 8 | pullback | 6 | **yes** | 18.17806077 | **2.6e-7** | 139 | — |
-| | | intrinsic | 6 | **yes** | 18.17806073 | 2.3e-5 | 367 | 96 |
+|  |  | intrinsic | 6 | **yes** | 18.17806073 | 2.3e-5 | 367 | 96 |
 | `near_singular_omega` | 11 | pullback | 8 | no | **-32.9843** | **0.0068** | 53 | — |
-| | | intrinsic | 8 | no | -32.9813 | 0.0201 | 162 | 176 |
+|  |  | intrinsic | 8 | no | -32.9813 | 0.0201 | 162 | 176 |
 | `tier6_generic_ode_nonlinear` | 6 | pullback | 8 | no | **42.2020** | **13.78** | 922 | — |
-| | | intrinsic | 8 | no | 258.4468 | 241.06 | 4851 | 96 |
+|  |  | intrinsic | 8 | no | 258.4468 | 241.06 | 4851 | 96 |
+<!-- ablation:end -->
 
 Machine-readable: [`reports/intrinsic_hessian_rtr_ablation.json`](reports/intrinsic_hessian_rtr_ablation.json).
 
 **Observations:**
-- On `mixed_domain_chart`, both variants converge to the same optimum in the same number of
+<!-- observations:start -->
+- On `mixed_domain_chart`, both variants converge to the same optimum (objectives 3.7e-08 apart) in the same number of
   iterations — the connection term made no material difference here, consistent with a fixture
   that already converges quickly (few away-from-stationary iterations to differ on).
 - On `tier1_well_conditioned` and `near_singular_omega`, pullback is slightly *ahead* of intrinsic
@@ -119,12 +125,13 @@ Machine-readable: [`reports/intrinsic_hessian_rtr_ablation.json`](reports/intrin
   not help, and mildly hurt.
 - On `tier4_moderate`, results were budget-sensitive: at this 8-iteration cut intrinsic's final
   gradient norm is lower but its objective is worse than pullback's; an earlier, unbounded
-  (uncapped-cost) 15-iteration run of the same fixture instead showed intrinsic's objective ahead.
+  (uncapped-cost) 15-iteration run of the same fixture instead showed intrinsic's objective ahead
+  (measured once at `334e10db`, not regenerated; producer change pending).
   Non-monotonic ranking across iteration budgets on the same fixture points to *added variance*,
   not a *consistent* improvement.
 - On `tier6_generic_ode_nonlinear` — the nonlinear `generic_ode` fixture issue #167 specifically
-  asks for — intrinsic is dramatically worse: final objective more than 6x worse, final gradient
-  norm more than 17x worse, at over 5x the wall-clock cost. This is the fixture where
+  asks for — intrinsic is dramatically worse: final objective 6.1x pullback's, final gradient
+  norm 17.5x, at 5.3x the wall-clock cost. This is the fixture where
   `assemble_metric`'s per-subject conditional-mode search is most exposed to stiffness, and is
   consistent with Section 1's noise-amplification concern: differentiating an already
   noisy/conditional-mode-dependent metric to build a correction term that then gets contracted
@@ -134,6 +141,7 @@ Machine-readable: [`reports/intrinsic_hessian_rtr_ablation.json`](reports/intrin
   `assemble_metric` calls per outer iteration (`intrinsic_extra_assemble_metric_calls` above),
   translating to 2.4x-5.3x wall-clock overhead across these fixtures at equal iteration count —
   before any benefit is realized, and here no fixture showed a robust benefit.
+<!-- observations:end -->
 
 Not run: the full multi-start/failure-rate/peak-memory/parallel-scaling sweep issue #167's
 methodology describes (`validation/parallel/`, `validation/large_scale/` conventions) — the
@@ -153,6 +161,7 @@ work if that decision is ever revisited.
   (`numerical_metric_jacobian`'s `2D` extra metric assemblies per iteration), so a diagnostic that
   reports it every iteration would carry nearly the full cost measured in Section 3 for
   informational purposes only.
+<!-- decision-cost:start -->
 - **(c) Opt-in intrinsic-Hessian RTR variant for production**: **not adopted.** Across five
   fixtures spanning well-conditioned, mixed-chart, near-singular-Omega, and nonlinear
   `generic_ode` cases, the intrinsic Hessian never produced a robust improvement in trajectory,
@@ -160,6 +169,7 @@ work if that decision is ever revisited.
   2.4x-5.3x more wall-clock time per iteration. `fit_rtr`'s current retraction-pullback Hessian
   remains the sole production RTR path; `fit_rtr_intrinsic_experimental` stays an experimental,
   `#[doc(hidden)]` research comparator, not part of `OptimizerKind`/`fit_with_optimizer`/the CLI.
+<!-- decision-cost:end -->
 
 No follow-up implementation issue is filed: the evidence supports *not* changing the default, which
 is the outcome issue #167 itself anticipated as a valid answer ("Preserve the current default
