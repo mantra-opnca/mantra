@@ -51,10 +51,10 @@ Checked by hand against two plausible wrong implementations (each mutated in iso
 reverted):
 
 - scoring every record with the first endpoint's error model (`primary_residual()` instead of
-  `endpoint_residual(row.endpoint)` in `observation_nll_for_plan`) fails five tests — the
+  `endpoint_residual(row.endpoint)` in `observation_nll_for_plan`) fails the
   hand-derived sum, the factorization, both derivative tests and the two-assay test;
 - reading endpoint 0's compartment for every record (`amounts[endpoint_compartments[0]]` in the
-  matrix-exponential kernel) fails four tests — the per-record readout, the hand-derived sum, the
+  matrix-exponential kernel) fails the per-record readout, the hand-derived sum, the
   factorization and the joint derivatives.
 
 The existing single-endpoint goldens (`absorption_history_golden`, `occasion_dose_paths_golden`) still
@@ -153,7 +153,7 @@ Every guard Stage 1 left in place is lifted; each site now selects a record's er
 
 | Path | Evidence (each fails under the first-endpoint mutant it targets) |
 |---|---|
-| Expected / conditional Gauss-Newton / matrix-free information, residual-log information (`mantra-information`) | `cargo test -p mantra-information --test multi_endpoint`: hand-derived eta=0 FIM (`1/sigma^2` additive, `1/(sigma^2 f^2) + 2/f^2` proportional), factorization into endpoint-filtered single-endpoint FIMs to 1e-10, dense = matrix-free, residual block = a per-record count on the owning endpoint's coordinate. Mutant (every record weighted by the first endpoint) fails 5 of 7. |
+| Expected / conditional Gauss-Newton / matrix-free information, residual-log information (`mantra-information`) | `cargo test -p mantra-information --test multi_endpoint`: hand-derived eta=0 FIM (`1/sigma^2` additive, `1/(sigma^2 f^2) + 2/f^2` proportional), factorization into endpoint-filtered single-endpoint FIMs to 1e-10, dense = matrix-free, residual block = a per-record count on the owning endpoint's coordinate. A mutant weighting every record by the first endpoint fails the tests of this row that target it. |
 | Record attribution, geometry, CLI `information` / `geometry` | `endpoint` on every observation-class record's information and geometry contribution (missing and excluded rows included); `cargo test -p mantra-cli --test multi_endpoint_cli`. |
 | All eight optimizers and the uncertainty report (`mantra-fit`) | `cargo test -p mantra-fit --test multi_endpoint`: each optimizer improves the objective and moves both endpoints' error scales toward their truth from a perturbed start; RTR recovers every parameter within 25%; the uncertainty report names the endpoint that owns each residual coordinate. |
 | Occasion-level and `iov_lumped` execution, conditional objective, joint derivatives, directional third-order contraction | `cargo test -p mantra-engine --test multi_endpoint_occasion`: factorization block by block in the joint coordinate (zero cross-endpoint residual curvature), central finite differences on each endpoint's own residual coordinate, third-order contraction against a finite difference of the joint Hessian, and endpoint-declaration-order invariance of the joint Laplace, `block_elimination` and `linearized_kappa` objectives (the marginal objectives do not factorize by endpoint). |
@@ -238,8 +238,8 @@ All eight optimizers are exercised on a smaller identifiable two-endpoint model 
 - **Per-endpoint weighting: not needed.** The likelihood already weights every record by its own
   endpoint's estimated variance, which is the principled weighting; extra objective weights would stop the
   estimator being maximum likelihood, and a fitted weight is not identifiable against its sigma (only
-  `w / sigma^2` enters). The metabolite dominating the information trace (69%) and the eta curvature (86%)
-  above is real information, not a defect. Fisher-type metrics (natural gradient, RTR) already account for
+  `w / sigma^2` enters). The metabolite dominating the information trace and the eta curvature (the shares
+  are in the Stage 2 evidence above) is real information, not a defect. Fisher-type metrics (natural gradient, RTR) already account for
   it and are scale-invariant, and all eight optimizers converged or improved on the two-endpoint models
   without any weighting. Revisit only if an optimizer fails on a markedly more lopsided model; a metric
   scaling for the Euclidean optimizers would be an optimizer-only change that leaves the optimum alone.
