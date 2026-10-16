@@ -256,7 +256,13 @@ impl Output {
 
 enum Message {
     Lifecycle(Lifecycle),
+    /// Handled like any other wake-up, then acknowledged once its lines are written.
+    #[cfg(test)]
+    Settle(SyncSender<()>),
 }
+
+/// The time since the run started, as the reporter thread reads it.
+type Clock = Arc<dyn Fn() -> Duration + Send + Sync>;
 
 struct Running {
     sender: SyncSender<Message>,
@@ -309,6 +315,17 @@ impl Reporter {
 
     /// [`Reporter::start`] on a given writer.
     pub fn with_writer(resolved: Resolved, command: &str, writer: Writer) -> Self {
+        let started = Instant::now();
+        Self::with_clock(
+            resolved,
+            command,
+            writer,
+            Arc::new(move || started.elapsed()),
+        )
+    }
+
+    /// [`Reporter::with_writer`] reading the time from `clock`.
+    fn with_clock(resolved: Resolved, command: &str, writer: Writer, clock: Clock) -> Self {
         let verbose = resolved.verbosity == Verbosity::Verbose;
         let shared = Arc::new(Shared::new(verbose));
         let output = Arc::new(Mutex::new(Output {
@@ -330,7 +347,6 @@ impl Reporter {
             resolved.interval,
             resolved.format == ProgressFormat::Jsonl,
         );
-        let started = Instant::now();
         let started_unix_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_millis() as u64);
@@ -353,11 +369,18 @@ impl Reporter {
                 let mut taken = 0;
                 loop {
                     let message = receiver.recv_timeout(POLL);
-                    let now = started.elapsed();
+                    let now = clock();
                     let mut events = Vec::new();
+                    #[cfg(test)]
+                    let mut settled = None;
                     let stop = match message {
                         Ok(Message::Lifecycle(lifecycle)) => {
                             events.extend(controller.lifecycle(now, lifecycle));
+                            false
+                        }
+                        #[cfg(test)]
+                        Ok(Message::Settle(acknowledge)) => {
+                            settled = Some(acknowledge);
                             false
                         }
                         Err(RecvTimeoutError::Timeout) => false,
@@ -372,6 +395,10 @@ impl Reporter {
                         }
                     }
                     write(events);
+                    #[cfg(test)]
+                    if let Some(acknowledge) = settled {
+                        let _ = acknowledge.send(());
+                    }
                     if stop {
                         if let Ok(mut output) = thread_output.lock() {
                             output.clear_line();
@@ -590,6 +617,36 @@ mod tests {
         }
     }
 
+    /// A clock the test moves by hand, so what the reporter writes depends on the test alone.
+    #[derive(Clone, Default)]
+    struct ManualClock(Arc<AtomicU64>);
+
+    impl ManualClock {
+        fn advance(&self, by: Duration) {
+            self.0.fetch_add(by.as_nanos() as u64, Ordering::SeqCst);
+        }
+
+        fn clock(&self) -> Clock {
+            let nanos = Arc::clone(&self.0);
+            Arc::new(move || Duration::from_nanos(nanos.load(Ordering::SeqCst)))
+        }
+    }
+
+    /// Returns once the reporter thread has handled everything sent before, at the clock's time.
+    fn settle(reporter: &Reporter) {
+        let (acknowledge, settled) = mpsc::sync_channel(1);
+        let sender = reporter
+            .running
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .sender
+            .clone();
+        sender.send(Message::Settle(acknowledge)).unwrap();
+        settled.recv().unwrap();
+    }
+
     fn snapshot(iteration: usize) -> IterationSnapshot<'static> {
         IterationSnapshot {
             iteration,
@@ -605,7 +662,8 @@ mod tests {
     #[test]
     fn a_run_writes_jsonl_lines_that_parse_and_end_with_its_outcome() {
         let collect = Collect::default();
-        let reporter = Reporter::with_writer(
+        let time = ManualClock::default();
+        let reporter = Reporter::with_clock(
             resolved(
                 ProgressFormat::Jsonl,
                 Verbosity::Normal,
@@ -613,13 +671,16 @@ mod tests {
             ),
             "fit",
             Writer::Stream(Box::new(collect.clone())),
+            time.clock(),
         );
         let observer = reporter.observer().unwrap();
         {
             let _phase = reporter.phase("fit");
+            settle(&reporter);
             for iteration in 0..20 {
                 observer.iteration(Loop::Fit, &snapshot(iteration));
-                std::thread::sleep(Duration::from_millis(20));
+                time.advance(Duration::from_millis(20));
+                settle(&reporter);
             }
         }
         reporter.failures("failed_subjects", 2);
@@ -644,12 +705,9 @@ mod tests {
             assert_eq!(metrics.gradient_norm, Some(0.5));
             assert_eq!(event.message, None);
         }
-        // 20 updates over ~400 ms at a 250 ms interval: coalesced, never one line each.
-        assert!(
-            iterations.len() <= 3,
-            "{} iteration lines",
-            iterations.len()
-        );
+        // 20 updates over 400 ms at a 250 ms interval: coalesced into the one line due at 260 ms.
+        assert_eq!(iterations.len(), 1, "{text}");
+        assert_eq!(iterations[0].completed, Some(12));
         for (index, event) in events.iter().enumerate() {
             assert_eq!(event.sequence, index as u64);
         }
@@ -756,11 +814,17 @@ mod tests {
         );
         resolved.in_place = true;
         resolved.sink = Sink::Stderr;
-        let reporter =
-            Reporter::with_writer(resolved, "fit", Writer::Stream(Box::new(collect.clone())));
+        let time = ManualClock::default();
+        let reporter = Reporter::with_clock(
+            resolved,
+            "fit",
+            Writer::Stream(Box::new(collect.clone())),
+            time.clock(),
+        );
         let observer = reporter.observer().unwrap();
         observer.advance(Unit::Axis(mantra_api::exec::Axis::Replicate), 1, Some(4));
-        std::thread::sleep(Duration::from_millis(400));
+        time.advance(Duration::from_millis(400));
+        settle(&reporter);
         reporter.before_print(true);
         reporter.finish(Outcome::Completed);
         let text = String::from_utf8(collect.0.lock().unwrap().clone()).unwrap();

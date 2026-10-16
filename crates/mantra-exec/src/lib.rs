@@ -697,6 +697,43 @@ mod tests {
         static DEPTH: Cell<usize> = const { Cell::new(0) };
     }
 
+    /// How long a test waits for work it expects to run at the same time before it fails.
+    const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
+
+    /// A meeting of `parties` tasks: each waits until all of them have arrived, so they are known
+    /// to have run at once, on as many threads, whatever the machine's load or core count.
+    struct Rendezvous {
+        arrived: std::sync::Mutex<usize>,
+        all_here: std::sync::Condvar,
+        parties: usize,
+    }
+
+    impl Rendezvous {
+        fn new(parties: usize) -> Self {
+            Self {
+                arrived: std::sync::Mutex::new(0),
+                all_here: std::sync::Condvar::new(),
+                parties,
+            }
+        }
+
+        fn meet(&self) {
+            let mut arrived = self.arrived.lock().unwrap();
+            *arrived += 1;
+            self.all_here.notify_all();
+            let (arrived, waited) = self
+                .all_here
+                .wait_timeout_while(arrived, PATIENCE, |arrived| *arrived < self.parties)
+                .unwrap();
+            assert!(
+                !waited.timed_out(),
+                "{} of {} tasks met: the others never ran beside them",
+                *arrived,
+                self.parties
+            );
+        }
+    }
+
     /// One outer task: like a replicate fit, it enters a region of its own and then fans out, so
     /// its thread waits. Records how many outer tasks were on this thread's stack while it ran,
     /// itself included.
@@ -805,25 +842,38 @@ mod tests {
     /// is what each call site used to do, and runs past the ceiling.
     #[test]
     fn nested_regions_never_run_more_work_at_once_than_the_outermost_request() {
-        fn leaf(running: &AtomicUsize, peak: &AtomicUsize) {
+        /// A leaf: counts the leaves running beside it, and meets the others of `meeting` when it
+        /// is one of them.
+        fn leaf(running: &AtomicUsize, peak: &AtomicUsize, meeting: Option<&Rendezvous>) {
             peak.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-            std::thread::sleep(std::time::Duration::from_millis(2));
+            if let Some(meeting) = meeting {
+                meeting.meet();
+            }
             running.fetch_sub(1, Ordering::SeqCst);
         }
+        // The first leaf of each of three outer tasks meets the other two: three leaves run at
+        // once, which is the ceiling, and nothing may run beside them.
         let (running, peak) = (AtomicUsize::new(0), AtomicUsize::new(0));
-        map_outer(Axis::Replicate, Some(3), 12, |_| {
+        let ceiling = Rendezvous::new(3);
+        map_outer(Axis::Replicate, Some(3), 12, |outer| {
             scope(Some(8), || {
-                (0..8usize)
-                    .into_par_iter()
-                    .for_each(|_| leaf(&running, &peak))
+                (0..8usize).into_par_iter().for_each(|inner| {
+                    leaf(
+                        &running,
+                        &peak,
+                        (outer < 3 && inner == 0).then_some(&ceiling),
+                    )
+                })
             })
             .unwrap()
         })
         .unwrap();
-        let peak = peak.load(Ordering::SeqCst);
-        assert!((2..=3).contains(&peak), "peak concurrent leaves {peak}");
+        assert_eq!(peak.load(Ordering::SeqCst), 3, "peak concurrent leaves");
 
+        // The control: four leaves of one task meet, which only a pool wider than the request
+        // allows.
         let (running, peak) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let past_the_ceiling = Rendezvous::new(4);
         let pool = |threads| {
             rayon::ThreadPoolBuilder::new()
                 .num_threads(threads)
@@ -831,11 +881,12 @@ mod tests {
                 .unwrap()
         };
         pool(3).install(|| {
-            (0..12usize).into_par_iter().for_each(|_| {
+            (0..12usize).into_par_iter().for_each(|outer| {
                 pool(8).install(|| {
-                    (0..8usize)
-                        .into_par_iter()
-                        .for_each(|_| leaf(&running, &peak))
+                    (0..8usize).into_par_iter().for_each(|inner| {
+                        let meets = outer == 0 && inner % 2 == 0;
+                        leaf(&running, &peak, meets.then_some(&past_the_ceiling))
+                    })
                 })
             })
         });
@@ -923,13 +974,23 @@ mod tests {
         assert_eq!(map(Axis::Subject, &[] as &[u64], |x| *x), Vec::<u64>::new());
     }
 
-    /// The workload: the first item fails slowly, every item in the upper half fails at once.
-    /// The error that belongs to the inputs is the first item's.
-    fn fails(index: &usize) -> std::result::Result<usize, usize> {
+    /// The workload: the first item fails only after an item of the upper half has failed, and
+    /// every item of the upper half fails at once. The error that belongs to the inputs is the
+    /// first item's.
+    fn fails(index: &usize, upper_failed: &AtomicBool) -> std::result::Result<usize, usize> {
         if *index == 0 {
-            std::thread::sleep(std::time::Duration::from_millis(40));
+            let waiting = std::time::Instant::now();
+            while !upper_failed.load(Ordering::SeqCst) {
+                assert!(waiting.elapsed() < PATIENCE, "no upper item ever ran");
+                std::thread::yield_now();
+            }
+            // A collect records an error after the task that returned it, on that task's thread,
+            // and nothing a task can observe marks the record: this margin is what lets the
+            // control's upper error be recorded first. It only affects the control.
+            std::thread::sleep(std::time::Duration::from_millis(20));
             Err(0)
         } else if *index >= 32 {
+            upper_failed.store(true, Ordering::SeqCst);
             Err(*index)
         } else {
             Ok(*index)
@@ -943,13 +1004,18 @@ mod tests {
     fn a_failed_leaf_axis_reports_its_lowest_failing_index() {
         let items: Vec<usize> = (0..64).collect();
         for _ in 0..8 {
-            let reported = scope(Some(4), || try_map(Axis::Subject, &items, fails)).unwrap();
+            let upper_failed = AtomicBool::new(false);
+            let reported = scope(Some(4), || {
+                try_map(Axis::Subject, &items, |index| fails(index, &upper_failed))
+            })
+            .unwrap();
             assert_eq!(reported, Err(0));
         }
+        let upper_failed = AtomicBool::new(false);
         let control = scope(Some(4), || {
             items
                 .par_iter()
-                .map(fails)
+                .map(|index| fails(index, &upper_failed))
                 .collect::<std::result::Result<Vec<usize>, usize>>()
         })
         .unwrap();
@@ -1023,10 +1089,12 @@ mod tests {
         });
     }
 
-    /// What a task saw: the context value, and which thread it ran on.
-    fn seen() -> (Option<u32>, std::thread::ThreadId) {
-        // Long enough that one thread does not take every task before the others wake.
-        std::thread::sleep(std::time::Duration::from_millis(2));
+    /// What a task saw: the context value, and which thread it ran on. A task that is one of
+    /// `meeting` waits for the others first, so the tasks are known to span several threads.
+    fn seen(meeting: Option<&Rendezvous>) -> (Option<u32>, std::thread::ThreadId) {
+        if let Some(meeting) = meeting {
+            meeting.meet();
+        }
         (
             context::<u32>().map(|value| *value),
             std::thread::current().id(),
@@ -1045,13 +1113,24 @@ mod tests {
     #[test]
     fn a_context_reaches_every_task_of_a_region_and_none_after_it() {
         let items: Vec<usize> = (0..64).collect();
+        // The first task of each half waits for the other: a thread blocked in one cannot run the
+        // other, so the halves run on two workers.
+        let halves = || Rendezvous::new(2);
+        fn meets(index: usize, meeting: &Rendezvous) -> Option<&Rendezvous> {
+            (index == 0 || index == 32).then_some(meeting)
+        }
         let inside = with_context(Arc::new(7u32), || {
             assert_eq!(context::<u32>().as_deref(), Some(&7));
             scope(Some(4), || {
-                let mapped = map(Axis::Subject, &items, |_| seen());
-                let indexed = map_indexed(Axis::Subject, items.len(), |_| seen());
+                let (first, second, third) = (halves(), halves(), halves());
+                let mapped = map(Axis::Subject, &items, |&index| seen(meets(index, &first)));
+                let indexed = map_indexed(Axis::Subject, items.len(), |index| {
+                    seen(meets(index, &second))
+                });
                 let tried: std::result::Result<Vec<_>, ()> =
-                    try_map(Axis::Subject, &items, |_| Ok(seen()));
+                    try_map(Axis::Subject, &items, |&index| {
+                        Ok(seen(meets(index, &third)))
+                    });
                 (
                     context::<u32>().map(|v| *v),
                     mapped,
@@ -1080,7 +1159,11 @@ mod tests {
         }
         // The same pool, entered again without a context: no worker kept the value.
         assert_eq!(context::<u32>(), None);
-        let after = scope(Some(4), || map(Axis::Subject, &items, |_| seen())).unwrap();
+        let fourth = halves();
+        let after = scope(Some(4), || {
+            map(Axis::Subject, &items, |&index| seen(meets(index, &fourth)))
+        })
+        .unwrap();
         assert!(after.iter().all(|(value, _)| value.is_none()));
         assert!(threads_of(&after) > 1);
     }
@@ -1090,10 +1173,12 @@ mod tests {
     #[test]
     fn a_context_reaches_the_tasks_of_an_outer_axis_and_what_they_open() {
         let items: Vec<usize> = (0..16).collect();
+        // Outer tasks 0 and 1 meet: a worker blocked in one claims nothing more.
+        let first_two = Rendezvous::new(2);
         let seen_by_tasks = with_context(Arc::new(11u32), || {
-            map_outer(Axis::Replicate, Some(4), 8, |_| {
-                let own = seen();
-                let leaf = scope(None, || map(Axis::Subject, &items, |_| seen())).unwrap();
+            map_outer(Axis::Replicate, Some(4), 8, |index| {
+                let own = seen((index < 2).then_some(&first_two));
+                let leaf = scope(None, || map(Axis::Subject, &items, |_| seen(None))).unwrap();
                 (own, leaf)
             })
             .unwrap()
