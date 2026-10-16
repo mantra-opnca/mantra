@@ -1,13 +1,12 @@
 # Occasion-aware (IOV) parameter uncertainty (issue #52 Stage 4)
 
-Closes the last item Gate B named as planned-but-not-attempted
-(`validation/iov_fitting/README.md` §4): parameter uncertainty reporting for a model with an
-occasion-level random-effect block. Before this round, `mantra fit-occasion` could not estimate
-uncertainty at all — `PopulationMetricField`/`estimate_parameter_uncertainty` (the eta-only path's
-metric/report machinery) have no occasion-aware counterpart, so the CLI required
-`--acknowledge-no-uncertainty` to proceed.
+Parameter uncertainty reporting for a model with an occasion-level random-effect block, the last
+item Gate B named as planned ([`../iov_fitting`](../iov_fitting/README.md) §4).
+`PopulationMetricField`/`estimate_parameter_uncertainty` (the eta-only path's metric/report
+machinery) have no occasion-aware counterpart, so `mantra fit-occasion` once required
+`--acknowledge-no-uncertainty`; it now estimates uncertainty through the siblings below.
 
-## What this round built
+## What was built
 
 - `OccasionMetricField` (`crates/mantra-fit/src/geometric_uncertainty_occasion.rs`) — a new sibling
   of `PopulationMetricField`, on the chart `[fixed_log; omega_log_cholesky; pi_log_cholesky;
@@ -18,12 +17,12 @@ metric/report machinery) have no occasion-aware counterpart, so the CLI required
   own block-diagonal metric. That function stays block-diagonal because its only consumer (the
   trust-region fitter) always accepts steps against the exact objective, so an imperfect metric
   only costs iterations; a reported *uncertainty* covariance has no such downstream correction, so
-  this round includes the already-measured (~11% of `sqrt(omega·pi)`,
-  `occasion_information::tests::omega_pi_cross_information_relative_magnitude`) cross terms rather
-  than silently dropping them. An occasion-aware analog of the eta-only path's
+  the reported covariance includes the cross terms
+  (`occasion_information::tests::omega_pi_cross_information_relative_magnitude` prints their size
+  relative to `sqrt(omega·pi)`; no report holds it) rather than silently dropping them. An occasion-aware analog of the eta-only path's
   `ObservedLaplaceHessian` metric kind is out of scope: the occasion population closure's Hessian
   deliberately excludes the Laplace log-determinant's curvature (Research Question A,
-  `validation/occasion_logdet_backend_spike/README.md`, still open), so there is no dense
+  [`../occasion_logdet_backend_spike`](../occasion_logdet_backend_spike/README.md), still open), so there is no dense
   observed-information primitive to build an occasion analog from without new AD infrastructure.
 - `estimate_occasion_parameter_uncertainty`/`OccasionParameterUncertaintyReport`
   (`crates/mantra-fit/src/occasion_uncertainty.rs`) — the occasion-aware sibling of
@@ -45,38 +44,50 @@ with a Jacobian matching central differences.
 
 **Independent Monte Carlo cross-check (`just iov-uncertainty-spike`,
 `crates/mantra-fit/examples/occasion_uncertainty_monte_carlo.rs`):** the one-compartment IV-bolus
-IOV fixture (`CL_i = CL·exp(η_CL + κ_CL)`, truth `CL 4, V 20, ω² 0.09, π² 0.04, σ 0.2`), 8 subjects
-× 2 occasions, held fixed across replicates. 300 independent replicate cohorts are simulated at the
-truth with fresh `N(0, ω²)`/`N(0, π²)` latent draws and fresh `N(0, σ²)` observation noise per
-replicate (`KeyedRng`, seeded and reproducible), each refit from the same perturbed start
-(`CL 3, V 24, ω² 0.04, π² 0.01, σ 0.4`). Every replicate's outcome — converged, non-converged, or
+IOV fixture (`CL_i = CL·exp(η_CL + κ_CL)`) on a design held fixed across replicates. Independent
+replicate cohorts are simulated at the truth with fresh `N(0, ω²)`/`N(0, π²)` latent draws and fresh
+`N(0, σ²)` observation noise per replicate (`KeyedRng`, seeded and reproducible), each refit from the
+same perturbed start. Every replicate's outcome — converged, non-converged, or
 errored — is counted and reported; none are silently dropped. The empirical covariance of the
 converged replicates' fitted natural values is compared against two analytic covariances computed
-once at the truth on the shared design: the dense metric this round built, and a block-diagonal
+once at the truth on the shared design: the dense metric above, and a block-diagonal
 comparator (same blocks, cross terms zeroed) — both pushed to the natural scale by the same
 first-order Jacobian delta method the production report uses.
 
-**Result (300 replicates, seed 20260917): 239 converged, 61 non-converged, 0 errored.**
-`V`, `omega_variance`, `pi_variance`, and `SIGMA_ADD` all calibrate close to 1
-(empirical/analytic SD ratio 0.89–1.06 for both the dense and block-diagonal comparators); which
-comparator calibrates marginally closer varies by parameter and is close either way (mean
-`|ratio - 1]` across those four parameters: dense ≈0.06, block-diagonal ≈0.06) — reported as
-measured, not asserted in a specific direction, mirroring how
-`omega_pi_cross_information_relative_magnitude` itself only reports the cross term's magnitude
-rather than asserting how large it "should" be.
+<!-- monte-carlo:start -->
+Design: 8 subjects x 2 occasions; truth `CL 4, SIGMA_ADD 0.2, V 20, omega_variance 0.09, pi_variance 0.04`; start `CL 3, SIGMA_ADD 0.4, V 24, omega_variance 0.04, pi_variance 0.01`.
 
-**`CL`'s empirical/analytic SD ratio is ≈5, for both comparators identically** (the fixed block
-never carries a cross term against anything in either comparator, so the two are exactly equal for
-`CL`). This is not a defect in this round's dense-metric change — `V` shares the same fixed-block
+**Result (300 replicates, seed 20260917): 298 converged, 2 non-converged, 0 errored.**
+
+| parameter | empirical SD | dense SD | empirical / dense | block-diagonal SD | empirical / block-diagonal |
+|---|--:|--:|--:|--:|--:|
+| `CL` | 0.500 | 0.0868 | 5.760 | 0.0868 | 5.760 |
+| `V` | 0.333 | 0.321 | 1.039 | 0.321 | 1.039 |
+| `omega_variance` | 0.0581 | 0.0578 | 1.005 | 0.0566 | 1.027 |
+| `pi_variance` | 0.0217 | 0.0238 | 0.915 | 0.0232 | 0.938 |
+| `SIGMA_ADD` | 0.0257 | 0.0250 | 1.029 | 0.0249 | 1.032 |
+
+`V`, `omega_variance`, `pi_variance`, `SIGMA_ADD` calibrate close to 1 (empirical/analytic SD ratio 0.92–1.04 over both comparators); which comparator is closer varies by parameter and is close either way (mean `abs(ratio - 1)` over those 4 parameters: dense 0.039, block-diagonal 0.040).
+<!-- monte-carlo:end -->
+
+Which comparator calibrates closer is reported as measured, not asserted in a specific direction,
+mirroring how `omega_pi_cross_information_relative_magnitude` itself only reports the cross term's
+magnitude rather than asserting how large it "should" be.
+
+<!-- cl-ratio:start -->
+**`CL`'s empirical/analytic SD ratio is 5.76, for both comparators identically.**
+<!-- cl-ratio:end -->
+
+The fixed block never carries a cross term against anything in either comparator, so the two are
+exactly equal for `CL`. This is not a defect of the dense metric — `V` shares the same fixed-block
 treatment and calibrates fine — but a separate, expected consequence of
 `occasion_fixed_information_at_zero`'s own declared approximation (fixed-effect information
-evaluated at `latent = 0`, mirroring `expected_fim_eta_zero`'s own eta-only precedent): at `n = 8`
-subjects, a lognormal-multiplicative random effect on `CL` (both `ω` and `π`, `ω² + π² = 0.13`)
+evaluated at `latent = 0`, mirroring `expected_fim_eta_zero`'s own eta-only precedent): at the design's
+small subject count, a lognormal-multiplicative random effect on `CL` (both `ω` and `π`)
 contributes real finite-sample averaging noise to the fixed-effect estimate that a Gauss-Newton
-sensitivity evaluated at the population-typical individual does not capture. Left as a known,
-reported limitation of the shared `..._at_zero` fixed-block convention (not new to this round, not
-specific to the occasion-aware path, and not something the dense-vs-block-diagonal question this
-round investigated could fix), not attempted here.
+sensitivity evaluated at the population-typical individual does not capture. It is a known,
+reported limitation of the shared `..._at_zero` fixed-block convention (not specific to the
+occasion-aware path, and not something the dense-vs-block-diagonal question could fix).
 
 ## Reproducing
 
@@ -87,4 +98,12 @@ just iov-uncertainty-spike
 Regenerates `reports/occasion_uncertainty_monte_carlo.json` (the full replicate-by-replicate
 record and per-parameter SD comparison), and the checked-in schema fixtures
 `fixtures/occasion.uncertainty-request.json`/`reports/occasion_uncertainty_round_trip.json`
-(`validation/scripts/verify_iov_uncertainty.py` checks the invariants above).
+(`validation/scripts/verify_iov_uncertainty.py` checks the invariants above);
+`python3 validation/scripts/render_iov_uncertainty.py .` renders the design, the result and the
+ratios above from the report.
+
+## History
+
+- d6ba6f1b (2026-09-17): the first run, 239 of 300 replicates converged (61 non-converged), SD
+  ratios 0.89–1.06 outside `CL` and `CL` about 5; superseded by the rerun at 4f3bc5ca rendered
+  above; see git history at d6ba6f1b.
