@@ -127,6 +127,7 @@ point: the dense closure, the plain adjoint gradient, the operator's constructio
 
 **Wall time:**
 
+<!-- rq3-wall-time:start -->
 | `n_fixed` | dense (ms) | adjoint grad (ms) | operator `new` (ms) | operator `apply` (ms) | crossover directions |
 |---:|---:|---:|---:|---:|---:|
 | 2 | 23.4 | 11.7 | 12.1 | 22.7 | 0.50 |
@@ -137,34 +138,36 @@ point: the dense closure, the plain adjoint gradient, the operator's constructio
 | 16 | 1,750.1 | 53.9 | 53.9 | 338.7 | 5.01 |
 | 20 | 4,930.9 | 75.6 | 75.9 | 485.6 | 10.00 |
 | 24 | 11,587.1 | 102.9 | 102.0 | 704.4 | 16.30 |
+<!-- rq3-wall-time:end -->
 
 Full data: `reports/laplace_hessian_vector_benchmark.json`.
 
-1. **`operator new` tracks the plain adjoint gradient almost exactly at every dimension** (e.g.
-   103.0ms vs. 102.9ms at `n_fixed=24`), as expected, since both call the *same*
-   `conditional_nll_joint_third_order_derivatives(.., GradingPolicy::Gradient, ..)` jet: the
+<!-- rq3-findings:start -->
+1. **`operator new` tracks the plain adjoint gradient at every dimension** (`new` / adjoint gradient between 0.99 and 1.04; 102.0 ms vs. 102.9 ms at `n_fixed=24`), as expected,
+   since both call the *same* `conditional_nll_joint_third_order_derivatives(.., GradingPolicy::Gradient, ..)` jet: the
    operator's construction cost is no worse than the shipped adjoint-gradient backend.
 2. **The dense closure's cost grows far more steeply than either.** From `n_fixed=2` to `24` (12x),
-   the dense closure grows ~495x (23.4ms → 11.6 **seconds**), `operator apply` ~31x
-   (22.7ms → 704ms) and the adjoint gradient ~8.8x: the "quartic-ish blowup vs. a much shallower
+   the dense closure grows ~496x (23.4 ms → 11.6 **seconds**), `operator apply` ~31x
+   (22.7 ms → 704 ms) and the adjoint gradient ~8.8x: the "quartic-ish blowup vs. a much shallower
    one" pattern every #128/#129 study measures for this theta-degree-≤2-vs-≤1 distinction.
 3. **`crossover_directions` grows with `n_fixed`, which favors the operator at practical scale.**
    It answers "how many directions can I afford before the dense closure's flat cost wins": at
-   `n_fixed=24`, ~16 directions, comfortably inside a typical Steihaug-Toint tCG iteration budget
+   `n_fixed=24`, ~16 directions, inside a typical Steihaug-Toint tCG iteration budget
    for a well-conditioned trust-region subproblem, at a dimension where the dense closure alone
-   costs 11.6 seconds *per subject per outer iterate*. At `n_fixed=2` the crossover is below 1
-   direction: the dense closure is cheap enough to reuse there, where the operator's cost profile
-   matters least.
+   costs 11.6 seconds *per subject per outer iterate*. At `n_fixed=2` the crossover is below 1 direction (0.50): the dense closure is cheap enough to reuse there, where the operator's cost profile matters least.
+<!-- rq3-findings:end -->
 
 **Peak memory** (`--features memory-benchmark`, `n_fixed ∈ {4, 8, 12}`; `n_fixed=24` is excluded,
 following `adjoint_gradient_backend_scaling_round2.rs`'s tier cut, for the reason in the
 benchmark's module doc):
 
+<!-- rq3-memory:start -->
 | `n_fixed` | dense peak incremental | operator `new` peak incremental | operator `apply` peak incremental |
 |---:|---:|---:|---:|
 | 4 | 3.60 MB | 80.1 KB | 163.3 KB |
 | 8 | 3.09 MB | 172.1 KB | 323.7 KB |
 | 12 | 12.28 MB | 353.3 KB | 564.3 KB |
+<!-- rq3-memory:end -->
 
 Full data: `reports/laplace_hessian_vector_benchmark_memory.json`. **Caveat**: the three
 operations run back to back in one process, and `mantra-model`'s thread-local `Tensor3`/`Tensor4`
@@ -173,9 +176,11 @@ last-slot caches) are not deallocated between measurements, so each point's *bas
 before reporting `peak_incremental_bytes`) already reflects the previous operation's cache growth.
 The **within-point** comparison (dense vs. `new` vs. `apply`, measured in immediate succession) is
 unaffected, since each reading nets out whatever was live when that operation started, but the
-numbers are not a clean absolute-memory reading for the whole process. The dense closure's peak
-allocation is 20-45x the operator's `new`+`apply` combined at every measured point, corroborating
-the theta-degree-≤2-vs-≤1 tensor-size story directly (not just via wall time).
+numbers are not a clean absolute-memory reading for the whole process.
+
+<!-- rq3-memory-ratio:start -->
+The dense closure's peak allocation is 6.2-14.8x the operator's `new`+`apply` combined (14.8x at `n_fixed=4`, 6.2x at `n_fixed=8`, 13.4x at `n_fixed=12`) and 18.0-44.9x `new` alone, corroborating the theta-degree-≤2-vs-≤1 tensor-size story directly (not just via wall time).
+<!-- rq3-memory-ratio:end -->
 
 ### Cost analysis: not O(1) in `p`
 
@@ -219,9 +224,9 @@ gradient.
   grading (theta-degree ≤ 1), one per requested direction: lower tensor cost than the dense
   closure's theta-degree-≤2 fourth-order tensor, but not lower than the second-order ODE
   augmentation both share.
-- **Memory/runtime crossover against the existing closure**: measured above.
-  `crossover_directions` ranges 0.5 (`n_fixed=2`) to 16.3 (`n_fixed=24`); peak allocation favors
-  the operator 20-45x at every measured point.
+- **Memory/runtime crossover against the existing closure**: measured above, as
+  `crossover_directions` in the wall-time table and as the dense-to-operator peak-allocation ratio
+  under the memory table.
 - **What stays dense**: the `q×q` eta-eta Hessian `H` and its Cholesky factor (small; `q` is never
   hyperdimensional by design); the Omega/residual blocks (small, closed-form-adjacent, composed from
   the dense closure rather than re-derived here, until #153's joint extension).
@@ -310,11 +315,12 @@ for an abstract linear solve, but able to hand `apply()` an aphysical direction 
 collapse the ODE integrator outright (`OdeSolverFailure::MinimumStepSizeReached`). On the
 `two_compartment_iv_bolus` fixture's fixed-effect block (`p=4`; inter-compartmental clearance and
 peripheral volume, indices 1 and 2), the Schur complement's off-diagonal correlation between those
-two parameters is **≈0.95–0.97 regardless of sampling density or subject count** (checked at a
-sparse 6-point/20-subject schedule, a denser 14-point/20-subject schedule, and the same denser
-schedule at 60 subjects): a structural near-non-identifiability, not a data-density problem.
-Plain CG on that block drives an intermediate iterate to `~8.0e6` against a true solution of
-magnitude `~1.7e4` (a ~470x overshoot) before crashing the ODE solver; a Jacobi preconditioner
+two parameters is **close to one regardless of sampling density or subject count** (checked at a
+sparse schedule, a denser schedule, and the denser schedule at three times the subjects; measured
+once at `9f52430c`, not regenerated; producer change pending): a structural
+near-non-identifiability, not a data-density problem. Plain CG on that block drives an intermediate
+iterate orders of magnitude past the true solution's magnitude (measured once at `9f52430c`, not
+regenerated; producer change pending) before crashing the ODE solver; a Jacobi preconditioner
 alone still crashes it; only bounding the trust region (following `mantra-fit`'s
 `steihaug_toint_tcg` boundary-intersection formula in `rtr.rs`) keeps every intermediate direction
 at a physically sane scale.
@@ -356,6 +362,7 @@ from. It never runs CG to convergence, so it does not need the fixture's (by des
 confounded) decoy fixed effects to be well identified. Full data:
 `reports/laplace_hessian_vector_uncertainty_boundary.json`.
 
+<!-- rq5-wall-time:start -->
 | `n_fixed` | dense closure (ms) | operator `new` (ms) | schur setup (ms) | schur `apply` (ms) | extra / dense |
 |---|---|---|---|---|---|
 | 2 | 36.5 | 12.7 | 0.0003 | 40.5 | 1.109 |
@@ -366,13 +373,16 @@ confounded) decoy fixed effects to be well identified. Full data:
 | 16 | 2835.5 | 80.8 | 0.0005 | 643.3 | 0.227 |
 | 20 | 6961.5 | 118.7 | 0.0005 | 909.1 | 0.131 |
 | 24 | 16886.6 | 168.1 | 0.0006 | 1343.3 | 0.080 |
+<!-- rq5-wall-time:end -->
 
-`schur setup` is negligible at every scale (it reads the dense closure's small nuisance rows:
+<!-- rq5-extra-cost:start -->
+`schur setup` is negligible at every scale (at most 8e-06 of the dense closure; it reads the dense closure's small nuisance rows:
 `O(p·m)` dense arithmetic plus one `m×m` Cholesky factorization, `m` fixed at 2 throughout).
 `extra / dense`, `(schur setup + one schur apply) / dense closure`, is the fraction the *first* CG
 iteration adds on top of the mandatory dense closure; it falls from ~111% at `n_fixed=2` to ~8% at
 `n_fixed=24`, mirroring RQ3's finding that this operator's per-direction cost grows far more slowly
 than the dense closure's.
+<!-- rq5-extra-cost:end -->
 
 ### Cost analysis: dense assembly is not avoided
 
