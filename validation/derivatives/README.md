@@ -21,27 +21,30 @@ migration record of the fit behavior before/after.
 across steps `1e-2` down to `1e-8`, on `fixtures/one_compartment_oral.model.json`'s first subject
 at its converged conditional mode:
 
+<!-- conditional-mode-grid:start -->
 | step | gradient max abs error | Hessian max abs error |
 |---:|---:|---:|
-| 1e-2 | 1.675e-2 | 8.224e-2 |
-| 1e-3 | 1.694e-4 | 7.990e-4 |
-| 1e-4 | 3.583e-6 | 2.621e-5 |
-| 1e-5 | 1.924e-6 | 2.431e-5 |
-| 1e-6 | 1.908e-6 | 4.172e-4 |
-| 1e-7 | 1.911e-6 | 3.215e-2 |
-| 1e-8 | 1.913e-6 | 5.205e0 |
+| 1e-2 | 1.675e-2 | 8.226e-2 |
+| 1e-3 | 1.675e-4 | 8.226e-4 |
+| 1e-4 | 1.675e-6 | 8.213e-6 |
+| 1e-5 | 1.676e-8 | 1.581e-5 |
+| 1e-6 | 2.922e-10 | 8.510e-4 |
+| 1e-7 | 5.945e-9 | 1.210e-1 |
+| 1e-8 | 4.059e-8 | 8.026e0 |
 
 The error curve is the classic finite-difference U-shape: truncation error falls as the step
-shrinks (roughly `O(step^2)`) until floating-point rounding takes over below about `1e-5`-`1e-6`,
-then the FD error grows again — by `1e-8` the Hessian estimate is off by a factor of five. The
-exact result has no step parameter at all and sits at the U-curve's floor, which is the strongest
-evidence an FD comparison alone can give.
+shrinks (roughly `O(step^2)`) until floating-point rounding takes over, below `1e-4` for the
+Hessian (best error `8.213e-6`) and below `1e-6` for the gradient (best error `2.922e-10`), then the FD error
+grows again: at `1e-8` the Hessian estimate's largest absolute error is `8.026e0`. The exact result
+has no step parameter at all and sits at the U-curve's floor, which is the strongest evidence an FD
+comparison alone can give.
+<!-- conditional-mode-grid:end -->
 
 The censored/BLQ branch scores `-ln Phi(z)` with the tail-stable `ln Phi` of the `log_ndtr` leaf
 and differentiates it through the inverse Mills ratio `lambda = phi/Phi` (`nll' = -lambda`,
 `nll'' = lambda (z + lambda)`), to fourth order in the dual-number path. Until issue #249 it used an
-Abramowitz-Stegun 7.1.26 CDF whose relative error grew in the lower tail (1.6e-3 at z = -5, 3% at
--12, saturation below about -38); the unit tests now compare value, score, Hessian and the third
+Abramowitz-Stegun 7.1.26 CDF whose relative error grew in the lower tail and saturated far below;
+the unit tests now compare value, score, Hessian and the third
 and fourth derivatives against 60-digit mpmath constants out to z = -40 (and -100 for the value),
 so the censored FD-vs-exact comparison sits at the same floor as the observed branch.
 
@@ -235,27 +238,20 @@ Hessian error falls as `h^2` and then rises as `1/h^2`, the signature of an exac
 central-difference oracle whose objective is clean to rounding.
 
 **Why the oracle owns its modes (issue #273).** This grid's oracle used to sum
-`evaluate_subject(...).laplace_nll` at `RuntimePolicy::default()`. That was accurate only while the
-production mode search happened to converge far past its `1e-5` tolerance. Since commit `0e9ca46e`
-(issue #154, 2026-09-12) the search stops nearer the tolerance, and the log-determinant term is first
+`evaluate_subject(...).laplace_nll` at `RuntimePolicy::default()`, which is accurate only while the
+production mode search converges far past its `1e-5` tolerance. The log-determinant term is first
 order in the mode error (the conditional term is second order, which is why the issue #25 grid moved
-far less), so this grid's Hessian error at `h = 1e-4` went from `3.3e-5` to `0.98` with the closure
-unchanged; a build at `0e9ca46e` and at its parent reproduces both numbers. The regression sat in
-the committed report from 2026-09-14 on, under a hand-typed table that still showed the old values.
-Tightening the oracle's `eta_tolerance` did not repair it: on this fixture the production search
-(`DampedNewton` and `TrustRegion` alike) exited unconverged with the mode gradient near `4e-7` at some
-perturbed points at every tolerance tried from `1e-9` to `1e-14`. Both accepted a step only on an
-observed objective decrease, and that test cannot be decided once the predicted decrease reaches the
-objective's rounding error: at one stalled point the Newton step's predicted decrease was `1.1e-15`
-against one ulp of the objective at `6.9e-16`, while that same step, taken unchecked, moves the mode
-gradient from `3.6e-7` to `7e-14`. One such subject in a four-point stencil is an `error / h^2`
-outlier (measured: `4.6` at `h = 1e-5`). The same issue then gave the production searches a rounding
-floor, so they now reach a tight tolerance (`validation/conditional_mode_resolution/README.md`); the
-oracle keeps its own modes regardless, since an oracle should not lean on the search it checks.
-The oracle therefore
-polishes each mode itself and refuses a point whose mode gradient norm exceeds `1e-12`, the tables
-are generated, and both examples exit non-zero when the best step of the grid exceeds the bounds
-declared in their source.
+far less), so a search that stops nearer its tolerance shows as a Hessian error with the closure
+unchanged. Tightening the oracle's `eta_tolerance` did not repair it: the production search
+exited unconverged at some perturbed points at every tolerance tried, because it accepted a step
+only on an observed objective decrease and that test cannot be decided once the predicted decrease
+reaches the objective's rounding error. One such subject in a four-point stencil is an `error / h^2`
+outlier. The same issue then gave the production searches a rounding floor, so they now reach a
+tight tolerance (`validation/conditional_mode_resolution/README.md`); the oracle keeps its own modes
+regardless, since an oracle should not lean on the search it checks. The oracle therefore polishes
+each mode itself and refuses a point whose mode gradient norm exceeds the bound stated with the
+table, the tables are generated, and both examples exit non-zero when the best step of the grid
+exceeds the bounds declared in their source.
 
 ### Production wiring
 
@@ -280,16 +276,19 @@ can't be regenerated from the current tree — the finite-difference conditional
 longer exists to run) on `mantra-fit`'s `joint_fit_recovers_fixed_effects_omega_and_residual_towards_truth`
 fixture, 60-iteration budget:
 
+<!-- migration-objective:start -->
 | engine | objective at iteration 59 |
 |---|---:|
 | finite-difference conditional mode | &minus;18.6813 |
 | exact conditional mode | &minus;19.4708 |
 
-The exact engine descends faster and reaches a lower (better) objective at every iteration past
-the first handful — not just a smoother path to the same place. Run both trees out to 1,500
+The exact engine reaches a lower (better) objective at every iteration from iteration 3 on — not
+just a smoother path to the same place. Run both trees out to 1,500
 iterations on the same fixture and they converge to the same fixed point to within
 floating-point-level agreement:
+<!-- migration-objective:end -->
 
+<!-- migration-fixed-point:start -->
 | quantity | finite-difference @ 1500 iter | exact @ 1500 iter |
 |---|---:|---:|
 | `Omega[0][0]` | 0.018623 | 0.018608 |
@@ -297,6 +296,7 @@ floating-point-level agreement:
 | `SIGMA_ADD` | 0.050376 | 0.050377 |
 | `CL` | 4.0052 | 4.0093 |
 | `V` | 20.5568 | 20.5532 |
+<!-- migration-fixed-point:end -->
 
 This is what motivated updating `crates/mantra-fit/src/lib.rs`'s
 `joint_fit_recovers_fixed_effects_omega_and_residual_towards_truth` test: its original
@@ -433,11 +433,13 @@ obtained from the log-Cholesky chart Jacobians and second derivatives.
 
 ### Verification against independent external & internal oracles
 
+<!-- omega-oracle:start -->
 1. **External Oracle (`validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py`)**:
    - **Symbolic verification**: Proves exact symbolic equivalence in SymPy for 2D SpdPoint log-Cholesky coordinates, confirming that the coordinate-level chain rule and algebraic matrix formula are symbolically identical.
-   - **Numerical finite-difference oracle**: Evaluates central finite differences $\frac{\Delta (\Omega^{-1})}{\Delta \theta}$ and $\frac{\Delta^2 (\Omega^{-1})}{\Delta \theta_a \Delta \theta_b}$ in NumPy across $q \in \{1, 2, 3, 4, 5, 6, 8\}$, confirming machine-precision agreement ($\le 2.66 \times 10^{-15}$) between the legacy contraction and the algebraic matrix formulation (`validation/derivatives/reports/omega_derivatives_external_oracle.json`).
+   - **Numerical finite-difference oracle**: Evaluates central finite differences $\frac{\Delta (\Omega^{-1})}{\Delta \theta}$ and $\frac{\Delta^2 (\Omega^{-1})}{\Delta \theta_a \Delta \theta_b}$ in NumPy across $q \in \{1, 2, 3, 4, 5, 6, 8\}$ (largest first-derivative error `4.77e-11`, second-derivative `2.84e-8`), and compares the legacy contraction with the algebraic matrix formulation at $q \in \{1, 2, 3, 4, 5\}$, where they agree to machine precision ($\le 2.66 \times 10^{-15}$; `validation/derivatives/reports/omega_derivatives_external_oracle.json`). The legacy contraction is not evaluated at $q \in \{6, 8\}$ (its entries are `null` in the report).
+<!-- omega-oracle:end -->
 2. **Internal Oracle (`validation/derivatives/reports/population_laplace_nll_closure_step_size_grid.json`)**:
-   - Compares the optimized full Laplace population IFT closure against the independent re-optimized conditional mode finite-difference oracle, confirming that the contraction rewrite left the closure's agreement with the oracle intact (`hessian_max_abs_error = 3.33e-5` at $h=10^{-4}$ when issue #83 landed; the current grid, with the oracle issue #273 repaired, is the generated table under "Step-size error grid" above).
+   - Compares the optimized full Laplace population IFT closure against the independent re-optimized conditional mode finite-difference oracle, confirming that the contraction rewrite left the closure's agreement with the oracle intact (the current grid, with the oracle issue #273 repaired, is the generated table under "Step-size error grid" above).
 
 ### Visual and tabular benchmark evidence
 
@@ -447,18 +449,34 @@ Generated by `cargo run --release -p mantra-information --example ift_tensor_con
 and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py .`
 (`validation/derivatives/reports/ift_tensor_contraction_benchmark.json`):
 
+<!-- contraction-benchmark:start -->
 | $q$ | $\dim(\Omega)$ | $\theta_D$ | Coordinate Contraction (ms) | Algebraic Matrix Calculus (ms) | Contraction Speedup | Full Subject Eval (ms) | Max Abs Diff ($\varepsilon$) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1 | 6 | 0.033 | 0.013 | **2.6x** | 0.80 | 2.22e-16 |
-| 2 | 3 | 8 | 0.100 | 0.041 | **2.4x** | 1.51 | 8.88e-16 |
-| 3 | 6 | 11 | 0.362 | 0.136 | **2.7x** | 2.45 | 3.66e-15 |
-| 4 | 10 | 15 | 1.401 | 0.452 | **3.1x** | 5.28 | 1.68e-14 |
-| 5 | 15 | 20 | 6.591 | 1.751 | **3.8x** | 8.64 | 1.07e-14 |
-| 6 | 21 | 26 | 27.791 | 5.859 | **4.7x** | 14.69 | 7.11e-15 |
-| 8 | 36 | 41 | 343.348 | 42.660 | **8.0x** | 56.48 | 9.77e-15 |
+| 1 | 1 | 6 | 0.062 | 0.021 | **2.9x** | 0.34 | 4.44e-16 |
+| 2 | 3 | 8 | 0.153 | 0.058 | **2.6x** | 0.34 | 8.88e-16 |
+| 3 | 6 | 11 | 0.605 | 0.212 | **2.9x** | 0.48 | 3.33e-15 |
+| 4 | 10 | 15 | 2.014 | 0.772 | **2.6x** | 0.77 | 7.11e-15 |
+| 5 | 15 | 20 | 8.985 | 2.992 | **3.0x** | 1.75 | 1.60e-14 |
+| 6 | 21 | 26 | 35.804 | 9.916 | **3.6x** | 3.56 | 8.88e-15 |
+| 8 | 36 | 41 | 395.063 | 70.566 | **5.6x** | 12.81 | 1.84e-14 |
 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
-floating-point machine precision ($\max |\Delta| \le 1.68 \times 10^{-14}$), while accelerating the contraction kernel by **8.0x** at $q=8$ in this rerun.
-For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **34.3 seconds** for coordinate contraction versus **4.27 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
+floating-point machine precision ($\max |\Delta| \le 1.84 \times 10^{-14}$), while accelerating the contraction kernel by **5.6x** at $q=8$.
+For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **39.5 seconds** for coordinate contraction versus **7.06 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
+<!-- contraction-benchmark:end -->
+
+
+## History
+
+- 2026-09-14 to 2026-10-09 (`0e9ca46e`, issue #154; repaired in `8efc5e5f`, issue #273): the committed
+  Laplace closure grid showed a Hessian error that had grown by orders of magnitude with the closure
+  unchanged, under a hand-typed table that still showed the earlier values; superseded by the
+  generated table above and an oracle that owns its modes; see git history at `8efc5e5f`.
+- 2026-10-04 (`1f561dad`, issue #249): the censored contribution moved from an Abramowitz-Stegun 7.1.26
+  CDF, whose relative error grew in the lower tail, to a tail-stable `ln Phi`.
+- 2026-09-06 (`3ca85945`, issue #83): the Omega-inverse contraction rewrite; the closure grid's Hessian
+  error at that revision is in git history at `3ca85945`.
+- 2026-10-16 (issue #174): numbers in this page are rendered from the reports; the earlier hand-typed
+  step-size and contraction-benchmark tables had drifted from them (see git history at `cd727180`).
 
 <!-- evidence-tier: full -->
