@@ -12,13 +12,14 @@ code paths can be found before they become a follow-up issue.
 
 This layer answers that with sampling profiles (pprof + flamegraph), not with
 a new correctness gate. Existing timing evidence already hints at where to
-look: `validation/large_scale`'s checked-in single-thread numbers show the
+look: the single-thread timings of `validation/large_scale` and `validation/parallel`
+([`validation/parallel/README.md`](../parallel/README.md), section 2) show the
 population Laplace closure (`population_laplace_nll_implicit_function_theorem_closure`,
 in-repo commented as doing "third/fourth-order tensor work per subject")
-costing ~3.9x more than `evaluate_population`; `validation/optimizer_scaling`'s
-tier4 (D=13 parameters, only 16 subjects) costs ~2.9-5.4s for 4 iterations vs.
-under 0.5s for tiers 1-3 — cost still grows sharply with parameter dimension,
-not subject count, even after issue #94's fix (see Findings below). Neither
+costing several times what `evaluate_population` costs; `validation/optimizer_scaling`'s
+tier4 (D=13 parameters, only 16 subjects) costs far more per step than tiers 1-3
+([`validation/optimizer_scaling/README.md`](../optimizer_scaling/README.md), observation 2) —
+cost grows sharply with parameter dimension, not subject count (see Findings below). Neither
 existing benchmark measures anything more granular than "whole
 evaluate_population call" / "whole closure call" / "whole fit" — this layer
 exists to see inside those lump sums.
@@ -99,13 +100,14 @@ representation/allocation contract plus a timing characterization; it writes
 ## Findings
 
 - **Issue #94** (fixed): the first-pass flamegraphs showed allocator functions
-  (`alloc`, `dealloc_nonnull`) consuming over 85% of self-time samples in both
+  (`alloc`, `dealloc_nonnull`) consuming most of the self-time samples in both
   targets, traced to `HigherOrderDual`'s O(dimension^3) nested-`Vec` tensor
   allocations and heap-allocated index buffers in `leibniz_sum`/
   `composed_derivative`. Both are now flat, single-allocation buffers and
   fixed-size stack arrays respectively. The issue #96 rerun still contains allocator frames from
   other fit-wide values and contains `leibniz_sum` computation itself, but not the nested tensor
-  allocation scheme or heap-allocated Leibniz index buffers that issue #94 removed.
+  allocation scheme or heap-allocated Leibniz index buffers that issue #94 removed. (The
+  first-pass profiles were overwritten by the reruns; see History.)
 - **Issue #96** (fixed): `Tensor3` and `Tensor4` now retain only permutation-unique
   mixed partials, and consuming arithmetic/composition reuses the left-hand derivative buffers.
   The tuple-indexed API and exact derivative values are unchanged. In the rerun profiles,
@@ -117,30 +119,20 @@ representation/allocation contract plus a timing characterization; it writes
   whole-fit profiles because fitting still constructs other vectors and derivative carriers;
   the deterministic microbenchmark confirms that a consuming `HigherOrderDual` multiply and
   composite expression perform zero heap allocations after their inputs exist.
-- The same tier4 benchmark before/after issue #96 shows material end-to-end improvement despite
-  normal timing noise:
-
-  | Optimizer | Before (ms/step) | After (ms/step) | Speedup |
-  |---|---:|---:|---:|
-  | Natural gradient | 718.9 | 235.1 | 3.06x |
-  | Fisher scoring | 1,025.4 | 561.2 | 1.83x |
-  | BFGS | 1,249.9 | 722.9 | 1.73x |
-  | L-BFGS | 987.7 | 428.4 | 2.31x |
-  | R-BFGS | 1,787.0 | 1,311.3 | 1.36x |
-  | RTR | 844.6 | 268.5 | 3.15x |
-  | Euclidean | 806.0 | 295.2 | 2.73x |
-
-  These are whole-step measurements on the same checked-in tier4 fixture, not an isolated tensor
-  claim. The q=8 IFT contraction microbenchmark became slower in isolation because packed tuple
-  canonicalization adds indexing cost; `validation/derivatives/README.md` reports that regression
-  explicitly alongside the nearly unchanged full-subject time.
+- Whole-step times on the same tier4 fixture improved materially despite normal timing noise
+  (the before/after table is in History; the current times are in
+  [`validation/optimizer_scaling/README.md`](../optimizer_scaling/README.md)). These are
+  whole-step measurements, not an isolated tensor claim. The q=8 IFT contraction microbenchmark
+  became slower in isolation because packed tuple canonicalization adds indexing cost;
+  `validation/derivatives/README.md` reports that regression explicitly alongside the nearly
+  unchanged full-subject time.
 - **Issue #95** (fixed): low-thread profiles were dominated by subject-level higher-order
   contraction/allocation frames, not Rayon pool construction or waiting. Inspection found that
-  the closure cloned complete subject event histories and constructed 56,401 record-attribution
-  placeholders only after parallel derivative evaluation. It now clones only subject identifiers
-  and constructs placeholders inside the indexed parallel subject map before deterministic ordered
-  aggregation. Fresh measured medians give 20.07 s at 1 thread and 1.95 s at 14 threads; the
-  least-squares Amdahl fit is $p=0.9615$.
+  the closure cloned complete subject event histories and constructed one record-attribution
+  placeholder per source record only after parallel derivative evaluation. It now clones only
+  subject identifiers and constructs placeholders inside the indexed parallel subject map before
+  deterministic ordered aggregation. The scaling it gave is in
+  [`validation/parallel/README.md`](../parallel/README.md).
 
 ### Exact fourth-order storage and allocation benchmark
 
@@ -177,19 +169,22 @@ $$
 1+n+n^2+{n+2 \choose 3}+{n+3 \choose 4}\quad\mathrm{f64\ entries}.
 $$
 
+<!-- generated:storage:begin -->
 | `n` | Dense d0-d4 bytes | Packed bytes | Reduction | Owned composite time | Owned multiply/composite allocations |
 |---:|---:|---:|---:|---:|---:|
-| 5 | 6,248 | 1,088 | 5.74x | 0.033 ms | 0 / 0 |
-| 10 | 88,888 | 8,368 | 10.62x | 0.257 ms | 0 / 0 |
-| 13 | 247,528 | 19,664 | 12.59x | 0.635 ms | 0 / 0 |
-| 20 | 1,347,368 | 86,528 | 15.57x | 3.048 ms | 0 / 0 |
-| 32 | 8,659,208 | 475,208 | 18.22x | 19.795 ms | 0 / 0 |
-| 56 | 80,106,440 | 3,913,400 | 20.47x | 102.577 ms | 0 / 0 |
+| 5 | 6,248 | 1,088 | 5.74x | 0.011 ms | 0 / 0 |
+| 10 | 88,888 | 8,368 | 10.62x | 0.100 ms | 0 / 0 |
+| 13 | 247,528 | 19,664 | 12.59x | 0.189 ms | 0 / 0 |
+| 20 | 1,347,368 | 86,528 | 15.57x | 0.790 ms | 0 / 0 |
+| 32 | 8,659,208 | 475,208 | 18.22x | 1.986 ms | 0 / 0 |
+| 56 | 80,106,440 | 3,913,400 | 20.47x | 13.913 ms | 0 / 0 |
+<!-- generated:storage:end -->
 
 Timings are characterization data from this machine, not a portable performance guarantee.
 Numeric payload counts are exact and hardware-independent. They exclude small `Vec`/struct metadata
 and allocator bookkeeping. Projected `f64` payload bytes for one carrier are:
 
+<!-- generated:projected:begin -->
 | `n` | Packed entries | Packed bytes | Approximate binary size |
 |---:|---:|---:|---:|
 | 64 | 816,401 | 6,531,208 | 6.23 MiB |
@@ -198,9 +193,32 @@ and allocator bookkeeping. Projected `f64` payload bytes for one carrier are:
 | 256 | 186,076,225 | 1,488,609,800 | 1.39 GiB |
 | 512 | 2,919,749,761 | 23,357,998,088 | 21.75 GiB |
 | 1,024 | 46,262,432,001 | 370,099,456,008 | 344.68 GiB |
+<!-- generated:projected:end -->
 
-The report's 256 MiB marker is only a representative per-carrier numeric-payload budget used by the automated
-check; it is not a MANTRA limit. Users should combine the exact byte counts with the number of
+<!-- generated:budget:begin -->
+The report's 256 MiB marker is only a representative per-carrier numeric-payload budget used by the automated check; it is not a MANTRA limit.
+<!-- generated:budget:end -->
+Users should combine the exact byte counts with the number of
 simultaneously live carriers and their own workstation or HPC capacity. The scientific limitation
 is the remaining quartic growth, which makes full materialization unsuitable for neural-scale
 parameter counts regardless of the substantial constant-factor reduction here.
+
+## History
+
+- 2026-09-07 (`899539e7`, issue #94): the first-pass flamegraphs of both targets showed allocator
+  functions consuming over 85% of self-time samples; the profiles were overwritten by the issue
+  #96 reruns, so no report keeps them. Sampling profiles are not reproducible numbers (see the
+  caveat above).
+- 2026-09-07 (`899539e7`, issue #96): the tier4 whole-step times, before then after the packed
+  tensors and buffer reuse (ms/step): natural gradient 718.9 then 235.1 (3.06x), Fisher scoring
+  1,025.4 then 561.2 (1.83x), BFGS 1,249.9 then 722.9 (1.73x), L-BFGS 987.7 then 428.4 (2.31x),
+  R-BFGS 1,787.0 then 1,311.3 (1.36x), RTR 844.6 then 268.5 (3.15x), Euclidean 806.0 then 295.2
+  (2.73x). Later work (issues #254 and #256 among them) lowered them further; see
+  `validation/optimizer_scaling/README.md` for the current times.
+- 2026-09-07 (`93df5f59`, issue #95): after the closure stopped constructing record-attribution
+  placeholders serially, the 300-subject closure took 20.07 s at 1 thread and 1.95 s at 14 threads
+  (least-squares Amdahl fit $p=0.9615$); superseded by the sweep in `validation/parallel/README.md`.
+- 2026-09-07 (`899539e7`): the page's context cited the closure at about 3.9x the cost of
+  `evaluate_population` (43.2 s against 11.1 s) and the tier4 fit at 2.9-5.4 s for four iterations;
+  both quantities have moved with later work (the population evaluation became much cheaper than the
+  closure), and the pages above carry the current values.
