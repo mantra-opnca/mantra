@@ -10,17 +10,20 @@ sampling-importance-resampling (SIR) implementation remains a comparator and #10
 
 ![Single-pass geometric uncertainty and secondary SIR diagnostics](assets/geometric-uncertainty-diagnostics.svg)
 
+<!-- study-scope:start -->
 Issue #168: the 128-draw / (1000,200)+(1000,400)-SIR-schedule study above is the on-demand full
 study (`just geometric-uncertainty-full`), not what runs every commit. `just validation` runs a
-reduced 32-draw / (250,50)+(250,100) smoke slice inline instead (same two-iteration SIR structure
+reduced 32-draw / (250,50)+(250,100) smoke slice inline instead (same 2-iteration SIR structure
 and resample ratios), written to `reports/draws_smoke.json` and plotted to
 `assets/geometric-uncertainty-diagnostics-smoke.svg` — the observations and images below describe
 the full study only.
+<!-- study-scope:end -->
 
 ## Headline result
 
 The geometry-first methods achieve both parts of the spike's objective.
 
+<!-- headline:start -->
 First, they produce useful uncertainty draws and summaries in one pass. All geometric dOFV
 quantile curves meet the at-or-below-$\chi^2_8$ rule within the declared sampling allowance. The
 expected-product affine and connection constructions place 100% of their evaluated quantile
@@ -32,7 +35,8 @@ These are unweighted one-pass results: they require neither importance weighting
 
 Second, full-observed geometry is a competitive SIR initializer after the single matched update.
 At iteration 2 the empirical df ratio $\hat{k}/D$ for the full-observed arm is 0.90–0.91 across both
-charts, and both arms retain adequate resampled dOFV curves.
+charts, and every arm retains an adequate resampled dOFV curve.
+<!-- headline:end -->
 
 That is a positive result: the realized-data `LaplaceContinuous` geometry is already competitive as
 a single-pass uncertainty source and provides adequate SIR initialization across both chart
@@ -44,21 +48,25 @@ confidence regions, or chart-invariance claims.
 
 ## Qualified validation population
 
+<!-- qualification:start -->
 The validation uses 48 subjects, two doses, 12 rich samples per subject, and a $2\times 2$ block IIV
 covariance on CL and V (3 free Omega parameters: variance of $\eta_\mathrm{CL}$, covariance of
 $\eta_\mathrm{CL}$ and $\eta_\mathrm{V}$, and variance of $\eta_\mathrm{V}$). The total estimated
 parameter dimension is $D=8$ (3 fixed/structural, 2 residual error parameters, and 3 Omega terms).
 The population provides 16 subjects per free Omega term, exceeding the $\ge 10$ qualification rule.
 The positive-only and mixed real/bounded parameterizations fit the same simulated observations with
-`LaplaceContinuous`; both converged in five Riemannian trust-region iterations to objectives equal
-within $2\times10^{-14}$.
+`LaplaceContinuous`; both converged in 5 Riemannian trust-region iterations to objectives that differ by
+$9.9\times10^{-8}$ (the oracle requires at most $10^{-6}$).
 
-The fitted fixed and residual parameters are within 2% of their generating values, diagonal Omega
-variances are within 7% and 17%, empirical eta SD shrinkages are $-0.55\%$ and $0.75\%$, and all 48
-subjects evaluate without a failure or fitted-point boundary diagnostic. The harness refuses to run
+The fitted fixed effects' largest relative error against their generating values is 2.0%, the
+residual parameters' errors are `SIGMA_ADD` 13.2% and `SIGMA_PROP` 3.8%, the diagonal Omega variances'
+6.7% and 16.2%; empirical eta SD shrinkages are $-0.55\%$ and $0.75\%$, and all 48
+subjects evaluate without a failure, with no fitted-point boundary diagnostic. The harness refuses to run
 if there are fewer than ten subjects per free Omega term, absolute empirical eta SD shrinkage exceeds
 20%, any subject fails, or the fit has a boundary diagnostic. The independent oracle additionally
-gates parameter recovery.
+gates parameter recovery (20% for fixed and residual parameters, 30% for Omega variances, 0.025
+absolute for the Omega covariance).
+<!-- qualification:end -->
 
 ## Primary result: single-pass uncertainty
 
@@ -82,7 +90,10 @@ This is a tangent-Gaussian exponential-map approximation, not a Riemannian norma
 The full RK4 exponential map is checked on analytical metrics; the NLME audit uses the displayed
 second-order connection correction.
 
-Four methods receive the same 128 keyed standard-normal vectors: the current block-covariance
+<!-- draw-count:start -->
+Four methods receive the same 128 keyed standard-normal vectors:
+<!-- draw-count:end -->
+the current block-covariance
 approximation, affine draws from the full realized-data Hessian of `LaplaceContinuous`, and affine
 or connection-corrected draws from the expected block-product metric. That expected metric combines
 continuous expected fixed-effect information at $\eta=0$ with conditional-mode expected residual
@@ -95,8 +106,11 @@ $$
 dOFV=2\{\operatorname{NLL}(x')-\operatorname{NLL}(\hat x)\}.
 $$
 
+<!-- comparator:start -->
 The comparator (SIR) is the final resample of block-covariance-initialized SIR at iteration 2
-(n=400); the geometric methods are single-pass first draws (n=128). All are assessed on the
+(n=400); the geometric methods are single-pass first draws (n=128).
+<!-- comparator:end -->
+All are assessed on the
 same adequacy rule: the empirical dOFV quantile curve must lie at or below $\chi^2_D$ within the
 one-sided 99% Dvoretzky-Kiefer-Wolfowitz (DKW) sampling allowance
 
@@ -107,34 +121,41 @@ $$
 where $M$ is the draw count. SIR's final-iteration $\hat{k}$ and the one-pass geometric $\hat{k}$
 are directly comparable as dOFV distribution diagnostics, not as iteration counts.
 
+<!-- primary-table:start -->
 | chart | method | $\hat{k}$ (mean dOFV) | $\hat{k}/D$ | ordinates at/below $\chi^2_8$ | dOFV rule met |
 |---|---|---:|---:|---:|:---:|
 | Positive | **SIR final resample** (iter 2, n=400) | **7.38** | **0.92** | 100.0% | ✅ |
 | Positive | Block covariance (n=128) | 8.35 | 1.04 | 15.6% | ✅ |
 | Positive | Full observed affine (n=128) | 8.31 | 1.04 | 15.6% | ✅ |
-| Positive | Expected-product affine (n=128) | 6.41 | 0.80 | **100.0%** | ✅ |
-| Positive | Expected-product connection (n=128) | 6.42 | 0.80 | **100.0%** | ✅ |
+| Positive | Expected-product affine (n=128) | 6.41 | 0.80 | 100.0% | ✅ |
+| Positive | Expected-product connection (n=128) | 6.42 | 0.80 | 100.0% | ✅ |
 | Real/bounded | **SIR final resample** (iter 2, n=400) | **6.97** | **0.87** | 95.5% | ✅ |
 | Real/bounded | Block covariance (n=128) | 8.09 | 1.01 | 46.1% | ✅ |
 | Real/bounded | Full observed affine (n=128) | 8.12 | 1.02 | 35.2% | ✅ |
-| Real/bounded | Expected-product affine (n=128) | 6.11 | 0.76 | **100.0%** | ✅ |
-| Real/bounded | Expected-product connection (n=128) | 6.15 | 0.77 | **100.0%** | ✅ |
+| Real/bounded | Expected-product affine (n=128) | 6.11 | 0.76 | 100.0% | ✅ |
+| Real/bounded | Expected-product connection (n=128) | 6.15 | 0.77 | 100.0% | ✅ |
+<!-- primary-table:end -->
 
+<!-- primary-prose:start -->
 With the 2-IIV block covariance model, single-pass Block covariance and Full observed affine
-produce $\hat{k} \approx 8.1 - 8.4$ ($\hat{k}/D \approx 1.01 - 1.04$), matching the theoretical
+produce $\hat{k} \approx 8.1–8.3$ ($\hat{k}/D \approx 1.01–1.04$), matching the theoretical
 $\chi^2_8$ expectation closely. Their quantile curves sit along and slightly above the reference
 in the central region (16%–46% ordinates below $\chi^2_8$), which is typical of un-inflated
 covariance proposals before iterative resampling. Expected-product geometry yields conservative draws
-($\hat{k} \approx 6.1 - 6.4$, 100% ordinates below $\chi^2_8$). All single-pass methods meet the
+($\hat{k} \approx 6.1–6.4$, 100% ordinates below $\chi^2_8$). All single-pass methods meet the
 one-sided DKW adequacy threshold.
+<!-- primary-prose:end -->
 
+<!-- parameter-metrics:start -->
 Every method also emits parameter-level uncertainty metrics: coordinate and natural-scale standard
 deviations, natural medians and 95% intervals, eligible percent RSEs, boundary distances, failures,
 and chart/metric provenance. In the mixed chart, `LOG_CL` has no percent RSE because it is a real
-log-parameter. Bounded $Ka\in(0.05,3)$ has natural-scale median 1.0023 and 95% interval
+log-parameter. Under the full-observed affine method, bounded
+$Ka\in(0.05,3)$ has natural-scale median 1.0023 and 95% interval
 [0.9752, 1.0290]; its scaled-logit coordinate SD is 0.0237 and natural SD is 0.0153. Percent RSE is
 reported only for natural ratio-scale quantities and omitted for real, bounded, and covariance
 quantities.
+<!-- parameter-metrics:end -->
 
 ## Secondary result: geometry as a SIR initializer
 
@@ -150,10 +171,13 @@ replacement at the declared count (`cap_resampling=1`). The conventional block-c
 primary comparator; the natural-Lebesgue and declared-coordinate sensitivity arms are reported
 alongside it.
 
-In both validated charts, Box-Cox fitted 5–8 of 8 parameters with non-identity $\lambda$ after each
-iteration, confirming the resampled distributions are meaningfully non-Gaussian and the transformation
-is active.
+<!-- box-cox:start -->
+In both validated charts, Box-Cox fitted 4–8 of 8 parameters with a non-identity $\lambda$ after each
+iteration (a parameter with no fitted $\lambda$ is untransformed), confirming the resampled distributions are
+meaningfully non-Gaussian and the transformation is active.
+<!-- box-cox:end -->
 
+<!-- diagnostics:start -->
 Two diagnostics are tracked per iteration and defined here for reference:
 
 - **Empirical chi-square degrees of freedom** $\hat{k}$: the moment-matching estimate of the
@@ -165,15 +189,20 @@ Two diagnostics are tracked per iteration and defined here for reference:
 - **Effective sample size** $\mathrm{ESS} = 1 / \sum_i \tilde{w}_i^2$ where $\tilde{w}_i$ are
   the normalised importance weights. ESS summarises proposal efficiency on a scale of 1
   (all weight on one candidate) to $N$ (uniform weights, proposal = target). It is a secondary
-  metric: in this $D=8$ correlated IIV fixture, ESS/N is in the realistic 10%–40% range.
+  metric: in this $D=8$ correlated IIV fixture, ESS/N for the block-covariance and full-observed arms is
+  9.9%–40.2% over both iterations and charts.
+<!-- diagnostics:end -->
 
+<!-- cdf-excess:start -->
 The conventional block-covariance SIR resample satisfies the dOFV-quantile rule on both iterations
 for both charts. At iteration 2 the maximum chi-square-CDF excess over the empirical CDF is 0.0016
 and 0.0123, respectively, against a 0.076 allowance. The full-observed arm also satisfies the rule
 on both charts (excess 0.0030 and 0.0018). The expected-product arm satisfies it on both charts
 after Box-Cox adaptation (excess 0.0010 and 0.0001), but its $\hat{k}$ is consistently lower
 (5.58–5.64), indicating a more concentrated resample.
+<!-- cdf-excess:end -->
 
+<!-- sir-table:start -->
 | chart | SIR initializer | iter 2 $\hat{k}$ | $\hat{k}/D$ | dOFV p97.5 / $\chi^2_{8,\,0.975}$ | adequate |
 |---|---|---:|---:|---:|:---:|
 | Positive | Block covariance | **7.38** | **0.92** | 0.914 | ✅ |
@@ -182,19 +211,20 @@ after Box-Cox adaptation (excess 0.0010 and 0.0001), but its $\hat{k}$ is consis
 | Real/bounded | Block covariance | 6.97 | 0.87 | 0.815 | ✅ |
 | Real/bounded | Full observed geometry | **7.30** | **0.91** | 0.854 | ✅ |
 | Real/bounded | Expected-product geometry | 5.58 | 0.70 | 0.746 | ✅ |
+<!-- sir-table:end -->
 
+<!-- sir-prose:start -->
 The p97.5 column is the ratio of the empirical 97.5th percentile to the chi-squared(8) 97.5th
 percentile (17.53). All values are below 1, confirming the resampled distribution is slightly
 left-shifted — the resample draws are modestly concentrated near the MLE — and all `sir_result_cdf_adequacy`
 gates pass (Kolmogorov–Smirnov excess $\le$ DKW allowance).
 
-The expected-product arm's lower $\hat{k}$ (0.73–0.77) is an efficiency deficit, not an adequacy
+The expected-product arm's lower $\hat{k}/D$ (0.70–0.71) is an efficiency deficit, not an adequacy
 failure. Its `sir_result_cdf_adequacy` passes in both charts.
 
-ESS/N for the block-covariance and full-observed arms is 57–69%, higher than typical in clinical
-models. This reflects the deliberately well-characterised validation population (48 subjects,
-1 IIV parameter): the posterior is near-Gaussian and the observed-Hessian proposal approximates it
-closely. ESS is reported in the machine-readable report and oracle for transparency.
+At iteration 2, ESS/N for the block-covariance and full-observed arms is 9.9%–40.2%, and for the
+expected-product arm 1.2%–6.5%. ESS is reported in the machine-readable report and oracle for transparency.
+<!-- sir-prose:end -->
 
 
 ## Deviations from PsN gold standard
@@ -243,4 +273,5 @@ MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib \
   python3 validation/scripts/plot_geometric_uncertainty.py .
 ```
 
-These commands are part of `just validation`.
+These are the steps of `just geometric-uncertainty-full`; `just validation` runs the fits and the smoke slice
+(`--mode smoke`) instead.
