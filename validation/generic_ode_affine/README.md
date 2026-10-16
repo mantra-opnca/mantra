@@ -223,15 +223,15 @@ than from the proof's tape.
 ### Cost and fit
 
 <!-- generated:backend-benchmark:begin -->
-Revision `4a306f8c67161e650ed612345b06aef58cd0f26d`; optimizer `Rtr`; times in ms, integrator / matrix exponential, median of 5.
+Revision `c2a0c657c3fcf8996ba9b1c33a924493d72672ab`; optimizer `Rtr`; times in ms, integrator / matrix exponential, median of 5.
 
 | case | subjects | simulate | objective | gradient | fit | fit speedup | fit objective gap | largest parameter difference |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|
-| warfarin, depot and central (FeRx) | 10 | 2.14 / 1.22 | 10 / 3.12 | 26.6 / 8.23 | 0.771 s, 28 it / 0.251 s, 28 it | 3.1x | 3.1e-08 | 1.2e-07 |
-| PK and PD, two endpoints (FeRx) | 12 | 0.649 / 0.486 | 1.25 / 0.851 | 2.75 / 1.62 | 0.0295 s, 4 it / 0.0188 s, 4 it | 1.6x | 2.4e-08 | 5.1e-10 |
-| random slope, constant input only (FeRx) | 8 | 0.154 / 0.123 | 0.171 / 0.202 | 0.362 / 0.395 | 0.00773 s, 5 it / 0.00718 s, 5 it | 1.1x | 1.7e-13 | 3.4e-14 |
-| categorical covariate | 60 | 3.14 / 1.52 | 5.37 / 2.02 | 15.3 / 3.96 | 0.22 s, 8 it / 0.0618 s, 8 it | 3.6x | 5.2e-08 | 6.7e-05 |
-| composed PK and effect compartment | 30 | 7.34 / 5.76 | 17.4 / 8.74 | 144 / 74.5 | 1.1 s, 6 it / 0.562 s, 6 it | 2.0x | 1.7e-07 | 2.8e-08 |
+| warfarin, depot and central (FeRx) | 10 | 2.85 / 1.17 | 11.3 / 3.48 | 25.9 / 8.13 | 0.764 s, 28 it / 0.268 s, 28 it | 2.8x | 3.1e-08 | 1.2e-07 |
+| PK and PD, two endpoints (FeRx) | 12 | 0.626 / 0.45 | 1.26 / 0.866 | 2.88 / 1.67 | 0.0316 s, 4 it / 0.019 s, 4 it | 1.7x | 2.4e-08 | 5.1e-10 |
+| random slope, constant input only (FeRx) | 8 | 0.15 / 0.116 | 0.198 / 0.173 | 0.375 / 0.392 | 0.0079 s, 5 it / 0.00696 s, 5 it | 1.1x | 1.7e-13 | 3.4e-14 |
+| categorical covariate | 60 | 3.03 / 1.51 | 5.33 / 1.95 | 16.4 / 4 | 0.212 s, 8 it / 0.0653 s, 8 it | 3.3x | 5.2e-08 | 6.7e-05 |
+| composed PK and effect compartment | 30 | 7.1 / 6.31 | 16.2 / 8.84 | 133 / 74.9 | 1.08 s, 6 it / 0.552 s, 6 it | 2.0x | 1.7e-07 | 2.8e-08 |
 <!-- generated:backend-benchmark:end -->
 
 ![Integrator time over matrix-exponential time](assets/benchmark.svg)
@@ -243,13 +243,13 @@ What this shows:
   same reference, and `1e-10` to `1e-8` at `rtol 1e-11`. On an affine component the exponential is
   the more accurate of the two, not merely the faster.
 - **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues
-  #253/#254, the gain is modest: 1.5 to 3.9 times on the objective and gradient, and 1.6 to 3.6
+  #253/#254, the gain is modest: 1.5 to 4.1 times on the objective and gradient, and 1.7 to 3.3
   times on a fit, on every case but one. It is not the 121 to 254 times
   `validation/matrix_exponential/README.md` reported against the integrator of its time. It is
   largest where the integrator works hardest: a depot feeding a central compartment, and a
   60-subject population. Where the right-hand side is trivial (`dX/dt = B`, the random slope) the
-  exponential of the augmented generator costs a little more than the integrator: 0.85 times on
-  the objective, and 1.1 times on the fit.
+  two cost the same within the noise of a run (0.85 to 1.15 times on the objective and gradient
+  across runs, 1.1 times on the fit).
 - **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to
   the integrator's tolerance (objective gaps `1e-13` to `2e-7`).
 
