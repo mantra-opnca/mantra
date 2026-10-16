@@ -85,22 +85,24 @@ for anything but the shared trust-region controller (which `fit-occasion`, `fit-
 
 Reading the tables:
 
+<!-- reading:start -->
 - **Plateau form.** Relative scales the change by `1 + |objective|`, so at a given tolerance it stops
   earlier where the objective is large and, on this fixture, never later. `historical` is each family's
   own form, so it matches `absolute` for `rtr` and `relative` for the others; the comparator, sign
   convention and gradient norm of each family stay its own (`docs/extending-optimizers.md`).
 - **Step gate.** The plateau needs a short accepted step. With the default gate `rtr` here stops on the
-  plateau a little later than with a looser or no gate. A gate of `0` can never be met, so the plateau
+  plateau after 8 iterations, where a looser or no gate stops it after 6. A gate of `0` can never be met, so the plateau
   never stops the fit. It ends instead at the objective's resolution (issue #34): with no step left
   that the objective can tell apart from its own error, under the same gradient bound the plateau is
   held to, which these configs make vacuous. Before that stop it ran to its budget.
 - **Acceptance ratio.** On this fixture every accepted step already agrees with the model far above
   the ratios a declared value may take (`[0, 0.25)`), so the ratio changes nothing here; the unit test
   `acceptance_ratio_decides_which_steps_the_trust_region_takes` shows the mechanism on a problem
-  built to have a step with `rho = 0.1`. The radius cap, by contrast, slows the fit threefold.
+  built to have a step with `rho = 0.1`. The radius cap, by contrast, slows the fit threefold (21 iterations against 7).
 - **Armijo.** `armijo_backtrack` 0.9 and `armijo_max_trials` 1 cannot reach an acceptable step from an
   initial step of 100, so the fit stops after one iteration with no step taken; `armijo_c1` 0.9 accepts
   shorter steps and, on `bfgs` and `rbfgs`, does not converge within the budget.
+<!-- reading:end -->
 
 ## Tests
 
