@@ -96,43 +96,51 @@ Regenerate with `cargo run --release -p mantra-engine --example mammillary_indep
 **Two-compartment (1 peripheral, IV bolus, quadratic root solver)** — state across both boluses;
 sensitivity on the first segment (t < 6):
 
+<!-- state-two-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
 | 1 | 0.0 | 8.9e-16 |
 | 2 | 0.0 | 1.3e-15 |
 | 4 | 1.8e-15 | 2.2e-15 |
 | 8 | 4.4e-15 | — (2nd segment) |
-| 12 | 8.9e-15 | — (2nd segment) |
-| 24 | 1.3e-15 | — (2nd segment) |
+| 12 | 8.9e-15 | — |
+| 24 | 1.3e-15 | — |
+<!-- state-two-compartment:end -->
 
 **Three-compartment (2 peripherals, infusion, cubic root solver)** — state across both infusion
 episodes; sensitivity on the first infusion (t < 4):
 
+<!-- state-three-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
 | 2 | 2.1e-15 | 1.2e-15 |
-| 5 | 4.1e-15 | — (infusion stopped) |
-| 8 | 2.6e-15 | — |
+| 5 | 4.0e-15 | — (infusion stopped) |
+| 8 | 2.5e-15 | — |
 | 12 | 7.8e-16 | — |
-| 18 | 2.2e-16 | — |
-| 30 | 5.6e-17 | — |
+| 18 | 3.3e-16 | — |
+| 30 | 2.8e-17 | — |
+<!-- state-three-compartment:end -->
 
 **Four-compartment (3 peripherals, first-order extravascular absorption, Ferrari quartic root
 solver + Ka-factored gut root)** — state across both doses; sensitivity on the first segment
 (t < 8):
 
+<!-- state-four-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 1 | 1.7e-14 | 2.5e-14 |
+| 1 | 1.7e-14 | 2.6e-14 |
 | 2 | 2.0e-14 | 4.4e-14 |
 | 4 | 9.3e-15 | 3.8e-14 |
 | 9 | 1.2e-14 | — (2nd segment) |
 | 16 | 2.3e-14 | — |
 | 36 | 2.7e-14 | — |
+<!-- state-four-compartment:end -->
 
-Errors land at machine precision (1e-14-1e-17) across all three fixtures, every observation, both
-in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities — an order
-of magnitude tighter than `validation/ode/`'s diffsol-backed comparison (1e-7-1e-9), since this
+<!-- first-order-range:start -->
+Errors land at machine precision (between 2.8e-17 and 4.4e-14, zero aside)
+<!-- first-order-range:end --> across all three fixtures, every observation, both
+in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities — tighter
+than [`validation/ode/`](../ode/README.md)'s diffsol-backed comparison, since this
 kernel is a closed-form evaluation with no adaptive-solver tolerance in the loop at all.
 
 ## Joint second-order (eta-Hessian) comparison
@@ -145,9 +153,11 @@ three-compartment (cubic) fixture, as a representative case (the eta-only Hessia
 peripheral count; see the example's module doc for why this reduces to a single-parameter oracle
 call). First infusion segment (t < 4):
 
+<!-- second-order:start -->
 | t | gradient max abs error | Hessian max abs error |
 |---:|---:|---:|
-| 2 | 3.6e-16 | 2.8e-16 |
+| 2 | 3.3e-16 | 3.1e-16 |
+<!-- second-order:end -->
 
 ## Joint third-/fourth-order comparison
 
@@ -165,13 +175,17 @@ the joint log/eta coordinate it becomes a pure exponential of a linear functiona
 `ode_higher_order_independent_oracle_validation.rs`'s own derivation, generalized from 4 natural
 parameters to 9. Full-study first dosing segment (t < 8):
 
+<!-- higher-order:start -->
 | t | d3 max abs error | d4 max abs error |
 |---:|---:|---:|
-| 1 | 1.7e-13 | 1.1e-12 |
-| 2 | 2.6e-13 | 1.3e-12 |
-| 4 | 2.7e-13 | 1.5e-12 |
+| 1 | 1.9e-13 | 1.3e-12 |
+| 2 | 2.3e-13 | 1.0e-12 |
+| 4 | 1.5e-13 | 7.2e-13 |
+<!-- higher-order:end -->
 
-Errors land at 1e-12-1e-16 across every validated order and fixture — see
+<!-- all-orders-range:start -->
+Errors stay at or below 1.3e-12 (the fourth order, the largest) across every validated order and fixture
+<!-- all-orders-range:end --> — see
 `assets/mammillary-error-by-order.svg` below for all five orders side by side on one log-scale
 axis, and `assets/mammillary-state-error.svg` for state error across each fixture's full multi-dose
 trajectory.
@@ -198,18 +212,22 @@ state across both infusion episodes into the depot; sensitivity on the first epi
 new depot-forcing math's derivative-correctness check (the unit-level cross-check below only
 compares values):
 
-| | max abs error |
+<!-- dual-absorption:start -->
+|  | max abs error |
 |---|---:|
-| state (full trajectory) | 4.7e-15 |
+| state (full trajectory) | 5.1e-15 |
 | sensitivity (first segment) | 1.1e-15 |
+<!-- dual-absorption:end -->
 
 **Multiple/parallel depot absorption** (`mammillary_multi_depot_absorption`: 0 peripherals, two
 `dosing: bolus` depots splitting one dose by `dose_fraction` 0.6/0.4) — state across both doses.
 Sensitivities are not compared for this fixture; see "Capability boundary" below.
 
-| | max abs error |
+<!-- multi-depot:start -->
+|  | max abs error |
 |---|---:|
 | state (full trajectory) | 1.1e-14 |
+<!-- multi-depot:end -->
 
 Both land at machine precision, consistent with the three peripheral-only fixtures above.
 
@@ -346,7 +364,9 @@ two depots splitting each dose in `(log CL, log KA_1, log FR_1)`.
 ### A rate near a disposition eigenvalue
 
 A first-order input whose rate is near, or on, the negative of a disposition eigenvalue
-(`-0.7845` for three peripherals) is a near-repeated eigenvalue of the system with the input as a
+<!-- resonance-ka:start -->
+(`-0.7845` for three peripherals)
+<!-- resonance-ka:end --> is a near-repeated eigenvalue of the system with the input as a
 state. The matrix-exponential backend has no such case. The analytical convolution
 `(exp(λt) - exp(-ka t)) / (λ + ka)` cancels there, and each order of derivative loses a further
 factor of `λ + ka`: issue #285 (found under #92) widened its series band from `|x| <= 1e-4` to `|x| <= 0.5`
