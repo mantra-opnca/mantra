@@ -1946,8 +1946,9 @@ with different seeds. It is one loop for every kernel with a lane form. A kernel
 `LaneKernel`: how its state advances over an interval, what a dose record of each kind does to
 it, and what an observation reads; the loop owns the records, the times, the masks and the
 faults. The lanes share a trip count and nothing else: the subjects of a lane group have the
-same number of lowered records (the length bucket, which covers 99% of the 300-subject study
-where the same sequence of record kinds covers half). At one step a lane may dose its depot while
+same number of lowered records (the length bucket, which covers nearly all of the
+300-subject study where the same sequence of record kinds covers about half; finding 9 of
+section 4 and the census table have the figures). At one step a lane may dose its depot while
 another stops an infusion, a third reads out and a fourth has not moved in time, so every action
 of a record is applied under the mask of the lanes whose record it is.
 
@@ -2724,40 +2725,41 @@ The measurements are rows of section 10's tables, regenerated with this kernel i
 pass alone (`just execution-lane-pass`) and whole fits (`just execution-lane-fits`). Every
 pass returns the per-subject pass's bits and every fit writes what it writes without lanes.
 
-- **The fourth-order pass gains as the other kernels' does.** A two-compartment system, one
-  subject at sixteen dose levels: 1.66x at two lanes, 2.27x at four, 2.86x at eight. The
-  seven-compartment system of `validation/multi_endpoint`, twelve subjects: 1.57x, 1.93x and
-  1.61x. Twelve subjects at eight lanes are one full pass and one half empty, which is why the
-  last is below the one before it.
-- **The second-order pass is slower in lanes at every lane count**: 0.84x, 0.71x and 0.56x for
-  the two-compartment system. The other kernels' second-order passes are between 0.81x and
-  1.20x. *Inference, not measured:* a fixed-width carrier is already one vector operation over
-  its derivative entries, so lanes add nothing to share there, and this kernel moves whole
-  matrices of carriers that are as many times larger as there are lanes.
-- **So no closure takes that pass in lanes.** The one caller of a second-order lane pass is
-  the quadrature closure's observed Hessian, at the nodes of a subject's grid. The capability
-  table says for each kernel whether a closure takes it (`second_order_in_lanes`), and for
-  this kernel it does not; the pass is still built, tested and timed, so the row that says why
-  is regenerated with the others. With the node passes in lanes as well, the quadrature fit of
-  the 96-subject cell below was 1.08x, 1.09x and 1.09x by lane count on one thread, against
-  the 1.09x, 1.13x and 1.15x of the table. That comparison is one run of three repetitions
-  with a temporary switch and is not regenerated.
-- **Fits gain 8% to 37% on one thread.** The seven-compartment fit, 3.46 s without lanes:
-  1.26x, 1.37x and 1.27x. The two-compartment, two-endpoint cell the quadrature benchmarks of
-  issue #252 were timed on, with thirteen records a subject: 1.11x to 1.20x at 24 subjects and
-  1.12x to 1.23x at 96 under the Laplace objective, and 1.08x to 1.15x by quadrature with
-  three nodes, where 96 or 384 of the 864 or 3,456 passes are at a mode and the rest are the
-  node passes that stay per subject.
+<!-- r-stage4:start -->
+- **The fourth-order pass gains as the other kernels' does.** A two-compartment system, one subject
+  at sixteen dose levels: 1.66x at two lanes, 2.27x at four, 2.86x at eight. The seven-compartment
+  system of `validation/multi_endpoint`, twelve subjects: 1.57x, 1.93x and 1.61x. Twelve subjects at
+  eight lanes are one full pass and one half empty, which is why the last is below the one before
+  it.
+- **The second-order pass is slower in lanes at every lane count**: 0.84x, 0.71x and 0.56x for the
+  two-compartment system. The other kernels' second-order passes are between 0.81x and 1.20x.
+  *Inference, not measured:* a fixed-width carrier is already one vector operation over its
+  derivative entries, so lanes add nothing to share there, and this kernel moves whole matrices of
+  carriers that are as many times larger as there are lanes.
+- **So no closure takes that pass in lanes.** The one caller of a second-order lane pass is the
+  quadrature closure's observed Hessian, at the nodes of a subject's grid. The capability table says
+  for each kernel whether a closure takes it (`second_order_in_lanes`), and for this kernel it does
+  not; the pass is still built, tested and timed, so the row that says why is regenerated with the
+  others. With the node passes in lanes as well, the quadrature fit of the 96-subject cell below
+  gained less than the 1.09x, 1.13x and 1.15x of the table by lane count on one thread (one run of
+  three repetitions with a temporary switch, not regenerated; the figures are in History).
+- **Fits gain 8% to 37% on one thread.** The seven-compartment fit, 3.46 s without lanes: 1.26x,
+  1.37x and 1.27x. The two-compartment, two-endpoint cell the quadrature benchmarks of issue #252
+  were timed on, with thirteen records a subject: 1.11x to 1.20x at 24 subjects and 1.12x to 1.23x
+  at 96 under the Laplace objective, and 1.08x to 1.15x by quadrature with three nodes, where 96 or
+  384 of the 864 or 3,456 passes are at a mode and the rest are the node passes that stay per
+  subject.
 - **On eight threads they are within 5% of the fit without lanes, on both sides.** The
-  seven-compartment fit takes no pass in lanes there: twelve subjects on eight threads are a
-  task each by the thread rule (0.99x to 1.03x). The cells are 0.98x to 1.05x under the
-  Laplace objective and 0.96x to 1.00x by quadrature, on runs of 52 to 174 ms.
+  seven-compartment fit takes no pass in lanes there: twelve subjects on eight threads are a task
+  each by the thread rule (0.99x to 1.03x). The cells are 0.98x to 1.05x under the Laplace objective
+  and 0.96x to 1.00x by quadrature, on runs of 52 to 174 ms.
 - **Against the bar of section 10**, this kernel adds one fit over 1.25x on one thread (the
   seven-compartment system, at every lane count) and no cell under 0.95x.
-- **The lane loop's changes cost the kernels of stage 3 nothing measurable.** The loop now
-  keeps a kernel at rest and gathers seeds through one function, and the dispatch has a fifth
-  kernel. The 300-subject fit and the two-compartment fit are where they were (the last row
-  of section 10's table of builds).
+- **The lane loop's changes cost the kernels of stage 3 nothing measurable.** The loop now keeps a
+  kernel at rest and gathers seeds through one function, and the dispatch has a fifth kernel. The
+  300-subject fit and the two-compartment fit are where they were (the build of section 10's table
+  above).
+<!-- r-stage4:end -->
 
 ### What this is not yet
 
@@ -2819,14 +2821,15 @@ is now one model at three binding speeds and the tables below are measured on te
 | stiff binding, 64x | `validation/execution/fixtures/stiff_binding_64x.model.json` | 36 | 468 | 3 | 2 | 8 | yes | 1455 / 1466 |
 <!-- generated:ode-gate-fixtures:end -->
 
+<!-- r-ode-fixtures:start -->
 All ten are checked in or built by an existing benchmark. The stiff cases are target-mediated
-disposition with fast binding (`validation/execution/fixtures/stiff_binding*`, the next
-subsection): the ligand binds its receptor at 200, 1,600 and 12,800 per unit time while the
-receptor is free, and is eliminated at 0.05. The two `validation/ferx`
-cases that differ from another only in their solver setting are left out. The last column is a
-control for what follows: the step attempts are counted on the value pass, and the jet stepper,
-which steps on the values alone, makes within 14% of the same number (it differences its Jacobian
-where the value stepper has it exactly).
+disposition with fast binding (`validation/execution/fixtures/stiff_binding*`, the next subsection):
+the ligand binds its receptor at 200, 1,600 and 12,800 per unit time while the receptor is free, and
+is eliminated at 0.05. The two `validation/ferx` cases that differ from another only in their solver
+setting are left out. The last column is a control for what follows: the step attempts are counted
+on the value pass, and the jet stepper, which steps on the values alone, makes within 14% of the
+same number (it differences its Jacobian where the value stepper has it exactly).
+<!-- r-ode-fixtures:end -->
 
 ### The stiff fixtures, and the designs they replaced
 
@@ -2887,24 +2890,25 @@ terminal phase. The 8x and 64x rungs scale `KON` and `KOFF` together and take th
 | six dose levels, sampled from 3.13e-05 | 64x | defaults, from 20% to 50% away | converged, gradient norm 1.4e-06 | 24 | 0 | 1665.1368 | 1.09x | 0.97x | 0.98x to 1.04x |
 <!-- generated:stiff-fixture-fits:end -->
 
-The fit of the issue is the first row. It no longer stops, and what it does shows the
-design. Its first step multiplies `KON` and `KOFF` by about eight and moves no other structural
-parameter by more than a few percent. Thirty iterations later the two rates are over twenty
-thousand times their true values, their ratio still within 17% of the true one, for an objective
-1.2 lower than after the first step. With `KOFF` held at its true value the same fit keeps `KON`
-within 15% and ends at an objective 0.02 from the free one. Before the fixes above this fit
-stopped on the retry count (1), and with that fixed in the fourth-order pass's step budget (3),
-at a model eight times stiffer than the true one.
+<!-- r-stiff-first:start -->
+The fit of the issue is the first row. It no longer stops, and what it does shows the design. Its
+first step multiplies `KON` and `KOFF` by about eight and moves no other structural parameter by
+more than a few percent. Thirty iterations later the two rates are over 21,000 times their true
+values, their ratio still within 17% of the true one, for an objective 1.2 lower than after the
+first step. With `KOFF` held at its true value the same fit keeps `KON` within 15% and ends at an
+objective 0.02 from the free one. Before the fixes above this fit stopped on the retry count (1),
+and with that fixed in the fourth-order pass's step budget (3), at a model eight times stiffer than
+the true one.
+<!-- r-stiff-first:end -->
 
 Each rung of the current design converges from its true values and from the start 20% to 50%
 away, to the same objective.
 
 The column of rejected steps is zero in every row, and is kept so that a change shows. It was not
-zero while fix 6 was missing. With fix 5 alone the 64x fit from the far start converged in 37
-iterations, three of them candidates rejected for a derivative pass that stopped on the
-error-test count, and the withdrawn design's fit met six. Before fix 5 the first such candidate
-ended the fit with that error. Those counts are from one run each and are not regenerated; the
-tests below hold the property.
+zero while fix 6 was missing: with fix 5 alone the 64x fit from the far start met rejected
+candidates, for a derivative pass that stopped on the error-test count (the counts are in History).
+Before fix 5 the first such candidate ended the fit with that error. The tests below hold the
+property.
 
 **What the fits recover**, from the start 20% to 50% away:
 
@@ -2944,14 +2948,16 @@ speed and fitted at the defaults from the true values:
 | six dose levels, 36 subjects (current) | 64x | 3 of 4 | seed 11: not converged in 30 iterations | 0.22x to 4.82x | seed 11 with 5 nodes per dimension: converged in 19 iterations. Smallest log-determinant of a subject's conditional Hessian 5.82 at `s31` (median 7.85); at the end of the Laplace fit 3.39 at `s20` (median 7.94). The Laplace fit's report names `s20` (smallest prior-whitened eigenvalue 0.018, 55 times the prior's variance); the quadrature fit's names no subject |
 <!-- generated:stiff-fixture-data-sets:end -->
 
-The design of commit `82eae107` fits its own data set and fails one or two of four others
-at every speed. The fit does not converge in the default thirty iterations and ends with the
-correlation of the two random effects at one. Twenty-four subjects are too few for this model's
-two-by-two covariance.
+<!-- r-stiff-screen:start -->
+The design of commit `82eae107` fits its own data set and fails one or two of four others at every
+speed. The fit does not converge in the default thirty iterations and ends with the correlation of
+the two random effects at one. Twenty-four subjects are too few for this model's two-by-two
+covariance.
 
-The current design passes four of four at 1x and at 8x. At 64x one data set (seed 11) does not
-converge, and it is neither the solver nor the optimizer. **The Laplace approximation fails for
-one subject of that data set**, and the fit follows the failure:
+The current design passes four of four at 1x and 8x. At 64x one data set (seed 11) does not
+converge, and it is neither the solver nor the optimizer. **The Laplace approximation fails for one
+subject of that data set**, and the fit follows the failure:
+<!-- r-stiff-screen:end -->
 
 - **One subject's conditional posterior is nearly flat in one direction.** At the point the
   default fit reaches, the log-determinant of its conditional Hessian is far below every other
@@ -2973,7 +2979,8 @@ one subject of that data set**, and the fit follows the failure:
 - **It is not the solver.** No solve stops; the same seed at 8x converges; and the Rosenbrock
   stepper at every derivative order gives the same crawl.
 
-The tight-tolerance fit and the Rosenbrock fit were run once each and are not regenerated; the
+The tight-tolerance fit, the Rosenbrock fit and the comparison of the two mode searches at the
+default tolerance were run once each and are not regenerated (producer change pending); the
 five-node fit is, and the three-node fit is part of `validation/laplace_curvature`. A Laplace
 fit that meets this ends with no step left and says `converged: false`. Since issue #271 its
 report also says why: every fit audits each subject's conditional Hessian against the
@@ -2981,17 +2988,17 @@ random-effect prior, and this one names the subject (the last column), says its 
 unreliable and points to `--agq-nodes`. The finding is a boundary diagnostic, so the fit's
 uncertainty report is unqualified for it. `validation/laplace_curvature/README.md` has what
 the audit measures and where its threshold was put. So the 64x rung is a fixture for
-solver work on its committed data set, and its count is reported as measured. Before fix 6 the
-same row read two of four: the fit of seed 33 stopped at its start point, on the solve the last
+solver work on its committed data set, and its count is reported as measured. Before fix 6 one
+more data set of this row failed: the fit of seed 33 stopped at its start point, on the solve the last
 test of the table below now holds.
 
 **What the second-order default costs on a stiff model.** The second-order default is `auto`
 (issue #251): the explicit `tsit45`, and `bdf` when that meets stiffness. Until this change an
 attempt met stiffness only by running out of its 5,000 steps. On the two faster rungs every
-attempt did, so a default fit spent most of its time on steps it threw away: 9.2 s and 10.2 s
-against 3.7 s and 3.9 s with second order set to `bdf`, for the same bits. At 1x the attempts of
-the two lowest dose levels finish and the others do not (8.4 s). Those times were measured once
-with the binary of commit `2d50376d` and are not regenerated.
+attempt did, so a default fit spent most of its time on steps it threw away, against a fit
+with second order set to `bdf` and the same bits (the times, measured once with the binary of
+commit `2d50376d` and not regenerated, are in History). At 1x the attempts of the two lowest dose
+levels finish and the others do not.
 
 An attempt now looks at its own pace every 250 steps. It is given up when reaching the end of
 its run inside the budget would take more than twenty times the pace of its last 250 steps. The
@@ -3008,8 +3015,8 @@ fallback and its result are what they were; only the steps spent before it chang
 - **Why twenty.** An explicit stepper held by stability keeps one pace. An attempt that finishes
   starts slower than it ends. Over twelve fits (the three rungs from both starts, the four
   `generic_ode` cases of `validation/ferx`, the Michaelis-Menten fit of the calibration ladder
-  and the covariate fixture), 3,781 attempts reached a look and finished, and the most any of
-  them needed at a look was 5.2 times its recent pace.
+  and the covariate fixture), every attempt that reached a look and finished needed well under
+  twenty times its recent pace at every look (the census is in History).
 - **What it changes.** On those twelve fits, nothing: each writes the report it wrote before,
   whole. The invariance gate of section 1 moves no case. That comparison was run once.
 - **What it could change.** An attempt that would have finished after a slower start than any
@@ -3019,9 +3026,9 @@ fallback and its result are what they were; only the steps spent before it chang
   attempt falls back, by the steps each attempt takes before it is given up.
 - **Two alternatives were weighed and not built.** Skipping the attempt when the Jacobian at
   the start says it cannot finish: taking the largest rate at the start times the length of the
-  run, over a stability limit of 3.5, the 1x rung gives 6,400 and 12,800 steps for the two dose
-  levels whose attempts finish (in about 1,900 and 3,700) and 35,200 for the first that fails,
-  which leaves no threshold with a margin on both sides. Remembering a subject's fallback
+  run, over a stability limit of 3.5, the 1x rung estimates the steps of the attempts that finish
+  and of the first that fails (the estimates are in History) so close together that no threshold
+  has a margin on both sides. Remembering a subject's fallback
   within a fit: it makes a solve's result depend on the solves before it.
 
 **The directional solves were measured and left as they are.** The first-order directional
@@ -3029,9 +3036,9 @@ solves (`solve_ode_*_directional`, issue #128) run their Newton iteration on the
 block-diagonal matrix that stopped the fourth-order solves (fix 3). They do not need the exact
 one: what the matrix leaves out there is one level deep, where the fourth-order system's is
 four. On the two subjects of the tests below at 1x, 8x and 64x they finish, agree with the
-Rosenbrock stepper's first-order pass to 1e-6, and take 480 to 1,170 steps with 0 to 40 Newton
-retries, with no growth as binding gets faster. The fourth-order pass took 84 retries in 2,812
-steps at 1x and then ran out of budget. A row of the table below holds that.
+Rosenbrock stepper's first-order pass to 1e-6, and take a number of steps that does not grow as
+binding gets faster, with few Newton retries (the counts are in History). The fourth-order pass
+took far more retries per step at 1x and then ran out of budget. A row of the table below holds that.
 
 **What is tested of the fixes.**
 
@@ -3143,37 +3150,38 @@ tables show.
 Each time is the median of at least three passes (raw samples in the report). A pass that does
 not reach the end of every subject has no time.
 
+<!-- r-precondition:start -->
 The scalar Rosenbrock stepper is not close to the default. Leaving out `tier0_random_slope`, whose
 solve is one step, it costs 2.1x to 6.3x the default at value order, 2.8x to 7.3x at first order,
-9.2x to 30x at second order on the six fixtures that are not stiff, and 4.0x to 12x at fourth
-order. At the same tolerance it is 3.5x to 15x, the stiff fixtures at second order apart. The
-second-order gap is the widest because the
-default there is `tsit45`, which is both cheaper and more accurate than `bdf` on a model that is
-not stiff (`validation/generic_ode_stepper_default/README.md`), so the Rosenbrock stepper has to
-tighten to 1e-9 or 1e-10 to match it.
+9.2x to 30x at second order on the six fixtures that are not stiff, and 4.0x to 12x at fourth order.
+At the same tolerance it is 3.5x to 15x, the stiff fixtures at second order apart. The second-order
+gap is the widest because the default there is `tsit45`, which is both cheaper and more accurate
+than `bdf` on a model that is not stiff (`validation/generic_ode_stepper_default/README.md`), so the
+Rosenbrock stepper has to tighten to 1e-9 or 1e-10 to match it.
 
 `tier0_random_slope` is within the bar at three orders and is not a workload. The closest any
-workload comes is the three stiff fixtures at second order, at 1.4x, 1.5x and 1.9x as binding
-gets faster. The default there is `auto`: its explicit attempt is given up for its pace and
-`bdf` takes over. Before that attempt was cut short (the eighth entry of the table above) it ran
-its whole budget on every solve, and the Rosenbrock stepper was faster than the default on
-these three, at 0.89x, 0.75x and 0.56x ("After gate G5a", below, has the two side by side).
+workload comes is the three stiff fixtures at second order, at 1.4x, 1.5x and 1.9x as binding gets
+faster. The default there is `auto`: its explicit attempt is given up for its pace and `bdf` takes
+over. Before that attempt was cut short (the eighth entry of the table above) it ran its whole
+budget on every solve, and the Rosenbrock stepper was faster than the default on these three, at
+0.89x, 0.75x and 0.56x ("After gate G5a", below, has the two side by side).
 
 The stiff fixtures have three more things to report.
 
-- Their tightest two rungs (`rtol` 1e-9 and 1e-10) exceed the Rosenbrock stepper's budget of
-  5,000 steps per run, at every order and every speed.
+- Their tightest two rungs (`rtol` 1e-9 and 1e-10) exceed the Rosenbrock stepper's budget of 5,000
+  steps per run, at every order and every speed.
 - Their reference is the default at a tighter tolerance at three of the four orders, because
   `tsit45` exceeds its own step budget on a stiff model at every order but the first. There the
   default is measured against itself.
-- At fourth order on the two faster ones the Rosenbrock stepper has no matched tolerance. At
-  1e-8, the tightest rung it finishes, its error is 1.9e-6 and 2.5e-6 where the default's is
-  7.4e-7 and 8.0e-7. Those two cells are counted as outside the bar and shown as not measured;
-  at the same tolerance the Rosenbrock stepper costs 11.2x and 8.2x there.
+- At fourth order on the two faster ones the Rosenbrock stepper has no matched tolerance. At 1e-8,
+  the tightest rung it finishes, its error is 1.9e-6 and 2.5e-6 where the default's is 7.4e-7 and
+  8.0e-7. Those two cells are counted as outside the bar and shown as not measured; at the same
+  tolerance the Rosenbrock stepper costs 11.2x and 8.2x there.
 
 The default's fourth-order pass takes 2.0 to 2.2 s on the 36 subjects at every speed. Before the
 exact Newton matrix of issue #270 (above) it exceeded its step budget on these subjects at every
 speed.
+<!-- r-precondition:end -->
 
 ### Step attempts by lane
 
@@ -3218,12 +3226,14 @@ tolerance.
 | stiff binding, 64x | 8 | 0.90 | 0.93 | 0.93 | 0.36 | 0.53 | 0.53 |
 <!-- generated:ode-gate-utilisation:end -->
 
-The nodes of one subject use 85% to 100% of their lane slots wherever the lanes wait: the nodes
-sit within a few posterior standard deviations of one mode, and the curves they integrate are
-alike. Subjects are less alike. Waiting at every record, as the lane loop does today, they use
-36% to 100%; waiting only where a run ends they use 53% to 100%. The low ends are the stiff
-fixtures at eight lanes. *Inference, not measured:* their six dose levels put subjects of very
-different step counts in one group.
+<!-- r-utilisation:start -->
+The nodes of one subject use 85% to 100% of their lane slots wherever the lanes wait: the nodes sit
+within a few posterior standard deviations of one mode, and the curves they integrate are alike.
+Subjects are less alike. Waiting at every record, as the lane loop does today, they use 36% to 100%;
+waiting only where a run ends they use 53% to 100%. The low ends are the stiff fixtures at eight
+lanes. *Inference, not measured:* their six dose levels put subjects of very different step counts
+in one group.
+<!-- r-utilisation:end -->
 
 ### One step size for every lane
 
@@ -3270,13 +3280,15 @@ and counted only if every lane then made the same attempts as the others.
 | stiff binding, 64x | 8 | 1.05x (2 of 36 groups left step) | 1.27x (2 of 36 groups left step) | not on one schedule | not on one schedule |
 <!-- generated:ode-gate-lockstep:end -->
 
-For the nodes of one subject the waste is at most 1.05x under the stacked norm, inside the
-ceiling of 1.25x at every lane count. Under the largest norm it is at most 1.21x in every cell
-but one, the 64x stiff fixture at eight lanes, at 1.27x. Every group was on one schedule. Of the
-1,568 groups, 13 did not stay in step, all on the two faster stiff fixtures: a lane did not
-finish under the shared norm, or the lanes' attempts came apart. They are left out of the ratios
-and counted in the table. For subjects the waste reaches 1.48x and 1.79x, and five of the ten
-fixtures have no group of subjects on one schedule.
+<!-- r-lockstep:start -->
+For the nodes of one subject the waste is at most 1.05x under the stacked norm, inside the ceiling
+of 1.25x at every lane count. Under the largest norm it is at most 1.21x in every cell but one, the
+64x stiff fixture at eight lanes, at 1.27x. Every group was on one schedule. Of the 1,568 groups, 13
+did not stay in step, all on the two faster stiff fixtures: a lane did not finish under the shared
+norm, or the lanes' attempts came apart. They are left out of the ratios and counted in the table.
+For subjects the waste reaches 1.48x and 1.79x, and five of the ten fixtures have no group of
+subjects on one schedule.
+<!-- r-lockstep:end -->
 
 ### The right-hand side in lanes
 
@@ -3309,11 +3321,13 @@ stored dense.
 | stiff binding, 64x | 8 | 1.73x | 2.58x | 3.33x | 1.23x | 1.62x | 0.58x | 1.41x | 1.21x | 1.02x | 1.70x | 2.11x | 2.50x |
 <!-- generated:ode-gate-tape:end -->
 
-All ten tapes have a lane form. The value alone and the fourth-order carrier gain the most
-(2.4x to 2.9x and 2.1x to 2.7x at four lanes); the second-order carrier gains 1.0x to 1.7x and
-does not grow with the lane count, and the first-order carrier falls back at eight lanes. This
-is the tape and nothing else: a stage's linear solve is left out, and stage 4 measured a solve
-with per-lane pivoting on the second-order carrier as slower in lanes than out (section 11).
+<!-- r-tape:start -->
+All ten tapes have a lane form. The value alone and the fourth-order carrier gain the most (2.4x to
+2.9x and 2.1x to 2.7x at four lanes); the second-order carrier gains 1.0x to 1.7x and does not grow
+with the lane count, and the first-order carrier falls back at eight lanes. This is the tape and
+nothing else: a stage's linear solve is left out, and stage 4 measured a solve with per-lane
+pivoting on the second-order carrier as slower in lanes than out (section 11).
+<!-- r-tape:end -->
 
 ### The rule against the measurement
 
@@ -3342,31 +3356,36 @@ with per-lane pivoting on the second-order carrier as slower in lanes than out (
 pass of the Rosenbrock stepper would be against the scalar pass a caller runs today, taking the
 tape's speedup for the whole stage. It is an upper estimate for that reason.
 
-- **The precondition fails.** It holds on one of ten fixtures at value, first and fourth order
-  and on none at second order. Reading "holds" as two thirds of the fixtures, or as all of them,
-  gives the same answer.
+<!-- r-rule:start -->
+- **The precondition fails.** It holds on one of ten fixtures at value, first and fourth order and
+  on none at second order. Reading "holds" as two thirds of the fixtures, or as all of them, gives
+  the same answer.
 - **Utilisation passes** with room: its median is 0.94 to 0.97 against a floor of 0.70.
 - **`sigma(L) * U` passes at value order** at every lane count, **at fourth order** (eight of ten
-  fixtures at two lanes, ten of ten at four and eight) and at first order with four lanes; it
-  does not at second order.
+  fixtures at two lanes, ten of ten at four and eight) and at first order with four lanes; it does
+  not at second order.
 - **Lanes do not make up the difference.** The median fixture's lane pass would run at 0.82x the
   scalar default at value order with eight lanes, and at 0.12x to 0.36x for the passes above it.
-  Apart from the one-step fixture, the estimate is above one in a single place: one stiff
-  fixture at second order, at most 1.32x.
-- **Lockstep passes its own ceiling** for the nodes of one subject in every cell but one (above).
-  It is the same stepper, so it starts from the same precondition.
+  Apart from the one-step fixture, the estimate is above one in three places, none at second order:
+  `covariate` at value order with eight lanes, at 1.11x; `ferx pkpd_two_endpoint` at value order
+  with four lanes, at 1.24x; `ferx pkpd_two_endpoint` at value order with eight lanes, at 1.53x.
+- **Lockstep passes its own ceiling** for the nodes of one subject in every cell but one (above). It
+  is the same stepper, so it starts from the same precondition.
+<!-- r-rule:end -->
 
 ### The device boundary
 
 The plan asks for this verdict apart from the CPU one. What the measurement supports:
 
+<!-- r-device-boundary:start -->
 - The right-hand side lowers to lanes with the scalar walk's bits, for all ten fixtures.
 - The nodes of one subject are on one schedule of runs and written times in every group measured
   (1,568 groups), so their event semantics are one stream's and only the step size differs by lane.
 - With a step size per lane, 85% or more of the lane slots do work.
-- The stepper a device would run is the Rosenbrock one, and it does 2.1x to 30x the work of the
-  CPU default for the same accuracy on the fixtures that are not stiff. A device has to be that
-  much faster per lane step before it is level.
+- The stepper a device would run is the Rosenbrock one, and it does 2.1x to 30x the work of the CPU
+  default for the same accuracy on the fixtures that are not stiff. A device has to be that much
+  faster per lane step before it is level.
+<!-- r-device-boundary:end -->
 
 So the pieces a device backend needs exist in a lowerable form, and the cost of the only stepper
 that can be lowered is what stands between that and a gain. On the CPU the subject-local path
@@ -3402,10 +3421,12 @@ either one counting accepted attempts only, and either one swapping accepted and
 the trace, a shared norm ignored, a sharing that outlives its call, an inner sharing that ends
 the outer one, and an inner trace that drops the outer one.
 
-The lockstep exchange in the example is not unit tested. Its result is counted only when every
-lane reports the same attempts at every record as the others and the number of rounds equals
-that count, and a group that fails either is reported, not dropped. Thirteen of 1,568 did, on
-the two faster stiff fixtures.
+<!-- r-thirteen:start -->
+The lockstep exchange in the example is not unit tested. Its result is counted only when every lane
+reports the same attempts at every record as the others and the number of rounds equals that count,
+and a group that fails either is reported, not dropped. Thirteen of 1,568 did, on the two faster
+stiff fixtures.
+<!-- r-thirteen:end -->
 
 ### After gate G5a: what was measured more
 
@@ -3419,7 +3440,7 @@ section is that second measurement. What changed between the two:
   Jacobian, and each evaluation used to build an id-keyed map of the state and compare leaf
   names through the tape. Two fits run under it at every derivative order took 14% and 11% less
   processor time (108.4 s to 93.1 s and 49.0 s to 43.4 s) and wrote the same reports, byte for
-  byte. Run once.
+  byte. Run once, not regenerated (producer change pending).
 - **The default changed too**, under issue #270: the fourth-order solve's exact Newton matrix,
   and the second-order default's explicit attempt cut short on a stiff model.
 
@@ -3432,13 +3453,15 @@ section is that second measurement. What changed between the two:
 | Fourth order | 1.00x (0.98x to 1.01x) | 0.94x (0.91x to 0.99x) | 4.4x to 12.1x | 4.0x to 11.5x | 11.7x to 11.7x | 11.6x to 11.6x |
 <!-- generated:ode-gate-since:end -->
 
-- **The Rosenbrock stepper's passes take 13%, 8% and 6% less time** at first, second and
-  fourth order (medians). Value order is another stepper (`rodas4`), which this did not touch.
-- **The default's second-order pass on the stiff fixtures takes 0.28 to 0.61 times what it
-  took.** So the three cells in which the Rosenbrock stepper had been inside the bar, because
-  the default was wasting its explicit attempt, are outside it now, at 1.4x to 1.9x.
-- **Nothing crosses the bar the other way.** The precondition holds on the one-step fixture at
-  three orders and on no workload at any.
+<!-- r-since:start -->
+- **The Rosenbrock stepper's passes take 13%, 8% and 6% less time** at first, second and fourth
+  order (medians). Value order is another stepper (`rodas4`), which this did not touch.
+- **The default's second-order pass on the stiff fixtures takes 0.28 to 0.61 times what it took.**
+  So the three cells in which the Rosenbrock stepper had been inside the bar, because the default
+  was wasting its explicit attempt, are outside it now, at 1.4x to 1.9x.
+- **Nothing crosses the bar the other way.** The precondition holds on the one-step fixture at three
+  orders and on no workload at any.
+<!-- r-since:end -->
 
 **What is left in the Rosenbrock stepper** (one profile of one fit, not regenerated): the jet
 arithmetic of the tape, and about 45% of its samples in allocating, freeing and copying. It
@@ -3454,29 +3477,31 @@ no ODE lanes are built.
   one subject's solve, not a lane of one.
 - What a device stepper would need exists in a lowerable form and is listed under "The device
   boundary" above: the right-hand side in lanes, a step size per lane, and a stepper that costs
-  2.1x to 30x the CPU default's work at the same accuracy.
+  several times the CPU default's work at the same accuracy (the range is under "The device
+  boundary" above).
 - One shared step size (lockstep) was kept as a candidate for the relaxed mode at the first
   step of this gate. It is not carried further: the relaxed mode's one measured sub-gate is
   tree reductions (stage 7), and lockstep starts from the same failed precondition.
 
 ### Limits
 
-- `sigma(L)` is the tape alone, on carriers stored dense at fourth order where the production
-  pass uses a graded one, with states seeded dense in every coordinate.
+<!-- r-ode-limits:start -->
+- `sigma(L)` is the tape alone, on carriers stored dense at fourth order where the production pass
+  uses a graded one, with states seeded dense in every coordinate.
 - Step attempts are from the value pass; the jet stepper's differ by up to 14% on these fixtures.
-- The random-effect lanes are quadrature nodes at three per dimension. Mixture classes and
-  wider grids are not measured.
+- The random-effect lanes are quadrature nodes at three per dimension. Mixture classes and wider
+  grids are not measured.
 - Ten fixtures of 8 to 60 subjects, three of them one stiff model at three binding speeds, one
   machine.
-- The matched tolerance is a rung of a ladder a decade apart, so a matched ratio is good to
-  about the cost of half a decade of tolerance.
-- The stiff fixtures' value, second-order and fourth-order references are the default at a
-  tighter tolerance, the only tight solve that finished: there the default is measured against
-  itself.
-- Two of the ten fixtures have no matched ratio at fourth order, and thirteen lockstep groups
-  are left out (both above).
+- The matched tolerance is a rung of a ladder a decade apart, so a matched ratio is good to about
+  the cost of half a decade of tolerance.
+- The stiff fixtures' value, second-order and fourth-order references are the default at a tighter
+  tolerance, the only tight solve that finished: there the default is measured against itself.
+- Two of the ten fixtures have no matched ratio at fourth order, and thirteen lockstep groups are
+  left out (both above).
 - The stiff fixtures are one model. Its stiffness runs from a fast rate of 200 to one of 12,800
   against a slow rate of 0.05; no other stiff mechanism is measured.
+<!-- r-ode-limits:end -->
 
 ## 13. Stage 7: the sweep again, the relaxed mode and the batch boundary
 
@@ -3500,20 +3525,23 @@ settings return the same bits, or the run fails.
 | 10,000 | 2.87x | 4.82x | 2.30x | 3.49x | 93% | 75% |
 <!-- generated:scaling-now-summary:end -->
 
-On one thread the closure takes about a third of what it took at stage 0 (2.87x to 2.95x
-faster), and a fifth with its passes in four lanes (4.82x to 5.02x). At fourteen threads it is
-2.2x to 2.65x faster per subject and 3.45x to 3.68x in lanes: the 10,000-subject closure takes
-2.7 s, or 1.8 s in lanes, where it took 6.3 s. One evaluation of the objective is 5.0x to 5.1x
-faster on one thread (12.39 s to 2.48 s on 10,000 subjects); lanes do not change it, because no
-value pass is taken in lanes.
+<!-- r-sweep:start -->
+On one thread the closure takes about a third of what it took at stage 0 (2.87x to 2.95x faster),
+and a fifth with its passes in four lanes (4.82x to 5.02x). At fourteen threads it is 2.20x to 2.65x
+faster per subject and 3.45x to 3.68x in lanes: the 10,000-subject closure takes 2.7 s, or 1.8 s in
+lanes, where it took 6.3 s. One evaluation of the objective is 5.0x to 5.1x faster on one thread
+(12.39 s to 2.48 s on 10,000 subjects); lanes do not change it, because no value pass is taken in
+lanes.
 
 The same closure scales less far across threads than it did: 6.8x to 8.6x over one thread at
 fourteen, where stage 0 reached 9.2x to 9.5x. The machine's own ceiling was measured at 10.0x in
-this run and 10.9x in that one, so the closure reaches 68% to 86% of it where it reached 92% to
-95%. The scheduling ceiling from per-subject costs is 13.8x or more at fourteen threads, so the
-order tasks are handed out in is not the limit. What does limit it was not measured. An
-inference, not a measurement: a pass that takes a third of the time leaves a larger share to what does not divide
-among threads. The table:
+this run, so stage 0's 9.2x to 9.5x is 92% to 95% of it (the table above) and the closure now
+reaches 68% to 86%; against the ceiling stage 0 measured for itself, 10.9x, stage 0 reached 85% to
+88%. The scheduling ceiling from per-subject costs is 13.8x or more at fourteen threads, so the
+order tasks are handed out in is not the limit. What does limit it was not measured. An inference,
+not a measurement: a pass that takes a third of the time leaves a larger share to what does not
+divide among threads. The table:
+<!-- r-sweep:end -->
 
 <!-- generated:scaling-now:begin -->
 | Subjects | Threads | Closure at stage 0 (s) | Now (s) | Now against stage 0 | Now, 4 lanes (s) | Lanes against per subject | Lanes against stage 0 | Speedup over one thread now | Of this machine's ceiling | Scheduling ceiling from per-subject costs | Evaluation at stage 0 (s) | Evaluation now (s) |
@@ -3568,16 +3596,18 @@ The first two numeric columns say how far apart the two modes are. The next two 
 each is from the exactly rounded sum of the same per-subject terms (Shewchuk's exact summation,
 in the example), for the entry where that is largest, counted in that entry's own spacing.
 
+<!-- r-relaxed-fixed:start -->
 - The two modes differ in 120 to 127 of the 133 entries and by at most `6.2e-15` of the largest
   entry of a quantity.
-- The tree is the closer of the two to the exact sum at every size. At 10,000 subjects the
-  strict objective is 24 representable numbers from it and the relaxed objective is the exact
-  sum; the gradient's worst entry is 88 away against 1, and the Hessian's 973 against 22.
-- The strict objective's distance grows with the cohort (2, 8, 24) and the relaxed one's does
-  not (1, 1, 0), which is the textbook behaviour of the two orders.
-- The Hessian's counts are the largest and are not ordered by cohort size. They are counts of
-  the worst entry in its own spacing, so an entry whose terms nearly cancel would dominate them;
-  that is the likely reason and was not checked entry by entry.
+- The tree is the closer of the two to the exact sum at every size. At 10,000 subjects the strict
+  objective is 24 representable numbers from it and the relaxed objective is the exact sum; the
+  gradient's worst entry is 88 away against 1, and the Hessian's 973 against 22.
+- The strict objective's distance grows with the cohort (2, 8, 24) and the relaxed one's does not
+  (1, 1, 0), which is the textbook behaviour of the two orders.
+- The Hessian's counts are the largest and are not ordered by cohort size. They are counts of the
+  worst entry in its own spacing, so an entry whose terms nearly cancel would dominate them; that is
+  the likely reason and was not checked entry by entry.
+<!-- r-relaxed-fixed:end -->
 
 **What it costs.** The closure of the sweep, with every pass per subject:
 
@@ -3589,8 +3619,10 @@ in the example), for the entry where that is largest, counted in that entry's ow
 | 10,000 | 20.476 | 20.433 | 2.726 | 2.439 | 0.89x to 1.00x |
 <!-- generated:relaxed-cost:end -->
 
-No cost this measurement resolves: between 0.86x and 1.10x over the fifteen cells, each a median
-of three. The sum is a few thousand additions beside a closure.
+<!-- r-relaxed-cost:start -->
+No cost this measurement resolves: between 0.86x and 1.10x over the fifteen cells, each a median of
+three. The sum is a few thousand additions beside a closure.
+<!-- r-relaxed-cost:end -->
 
 **At fit level.** Each case is fitted in both modes from the same start, at most 300 iterations,
 and the relaxed fit is repeated at two threads, where it must be the same bytes:
@@ -3624,22 +3656,24 @@ The last two pairs of columns hold the control. Beside each relaxed fit is the s
 from a start whose first fixed-effect coordinate is moved by four units in its last place. What
 that does to a fit is what rounding does to it.
 
+<!-- r-relaxed-fits:start -->
 - **Sixteen of the twenty fits are the same fit in both modes, to rounding.** The same number of
-  iterations, estimates within `4.1e-12` of each other and objectives within `7.5e-11`. The
-  moved start does the same to them (at most `9.0e-12`). Three of these are first-order
-  optimizers that stop at the 300-iteration cap in every run; a relaxed fit that does not
-  converge is still its strict fit's twin there.
+  iterations, estimates within `4.1e-12` of each other and objectives within `7.5e-11`. The moved
+  start does the same to them (at most `9.0e-12`). Three of these are first-order optimizers that
+  stop at the 300-iteration cap in every run; a relaxed fit that does not converge is still its
+  strict fit's twin there.
 - **The joint simultaneous optimizer's relaxed fit is its strict fit bit for bit.** It takes its
   steps from sums of its own, which are left folds in both modes (the table above).
-- **The four mixture fits end elsewhere, and the moved start sends them as far.** Their traces
-  part from the strict fit's between iterations 2 and 10 and their estimates end `2.2e-4` to
-  `1.2` apart, relative to each estimate. The strict fit from the moved start parts at the same
-  iterations (1 to 11) and ends `2.0e-4` to `1.2` away. These are ten subjects with three random
-  effects each, and these fits amplify a change in the last bit, whatever makes it.
-- **The two mixture fits that converge do so in every run**, to objectives `1.0e-8` and
-  `5.2e-9` apart between the modes. The two with fixed weights converge in no run. From the start
-  where the two classes are the same, the strict run stops after 72 iterations and the relaxed
-  one after 109, 7.7 apart in objective.
+- **The four mixture fits end elsewhere, and the moved start sends them as far.** Their traces part
+  from the strict fit's between iterations 2 and 10 and their estimates end `2.2e-4` to `1.2e0`
+  apart, relative to each estimate. The strict fit from the moved start parts at the same iterations
+  (1 to 11) and ends `2.0e-4` to `1.2e0` away. These are ten subjects with three random effects
+  each, and these fits amplify a change in the last bit, whatever makes it.
+- **The two mixture fits that converge do so in every run**, to objectives `1.0e-8` and `5.2e-9`
+  apart between the modes. The two with fixed weights converge in no run. From the start where the
+  two classes are the same, the strict run stops after 72 iterations and the relaxed one after 109,
+  7.7 apart in objective.
+<!-- r-relaxed-fits:end -->
 
 So the relaxed mode does to a fit what any change in a last bit does. Where a fit's path is
 stable that is nothing a reader would see. Where it is not, the relaxed fit is another run of
@@ -3856,3 +3890,29 @@ just validation                                      # the shape census, checks,
   committed).
 - 2026-10-08 (`7a9b5539`): the run at the end of stage 3 had one cell under 0.95x and the runs before
   it three and none, with the same rows between 0.93x and 0.96x each time.
+- 2026-10-08 (`7a9b5539`): with the node passes in lanes as well, the quadrature fit of the 96-subject
+  matrix-exponential cell was 1.08x, 1.09x and 1.09x by lane count on one thread, against the 1.09x,
+  1.13x and 1.15x of the table; one run of three repetitions with a temporary switch, not regenerated.
+- 2026-10-08 (`2d50376d`): with fix 5 alone the 64x fit from the far start converged in 37 iterations,
+  three of them candidates rejected for a derivative pass that stopped on the error-test count, and
+  the withdrawn design's fit met six; before fix 6 the 64x row of the data-set screen read two of four
+  (the fit of seed 33 stopped at its start point). One run each, not regenerated.
+- 2026-10-08 (`f2c74c80`): before the explicit attempt of the second-order default was given up for its
+  pace, a default fit took 9.2 s and 10.2 s at 8x and 64x against 3.7 s and 3.9 s with second order
+  set to `bdf`, for the same bits, and 8.4 s at 1x (measured once with the binary of commit
+  `2d50376d`). The census behind the threshold of twenty: over twelve fits, 3,781 attempts reached a
+  look and finished, and the most any of them needed at a look was 5.2 times its recent pace. The
+  estimates of the alternative that skips the attempt from the Jacobian at the start: 6,400 and
+  12,800 steps for the two dose levels whose attempts finish at 1x (in about 1,900 and 3,700) and
+  35,200 for the first that fails.
+- 2026-10-08 (`cecf54f2`): the first-order directional solves at 1x, 8x and 64x took 480 to 1,170
+  steps with 0 to 40 Newton retries, and the fourth-order pass 84 retries in 2,812 steps at 1x
+  before it ran out of budget; the tight-tolerance fit of seed 11 had a log-determinant of 1.5, a
+  trust radius near 2e-4, a gradient norm over 200 and an objective falling 0.004 an iteration, and
+  at the default tolerance the mode search stopped 0.018 short of the mode, the conditional
+  objective differing by 2e-6 and the log-determinant by 1.2, so that the population objective moved
+  by up to 0.6.
+- 2026-10-09 (`5027b043`): after the Rosenbrock jet stepper resolved its leaves once per drive, two
+  fits at every derivative order took 14% and 11% less processor time (108.4 s to 93.1 s and 49.0 s
+  to 43.4 s), run once; one profile of one fit had about 45% of the stepper's samples in allocating,
+  freeing and copying.
