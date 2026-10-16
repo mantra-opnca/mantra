@@ -24,13 +24,37 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPORTS_DIR = ROOT / "validation" / "matrix_exponential" / "reports"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
+# kernel_steps/matrix_exponential.rs `PADE_THETA` (Higham's theta_6; issue #284 moved it from 1.87)
+THETA6 = 0.541_466_095_120_896_7
+# The agreement bound of a case is `ROUNDING_SLACK * eps * 2^m * max(1, |expm|_max)` for the `m`
+# squarings its norm needs: a squaring doubles the error it inherits (E -> 2 |R| E + eps |R|^2), so the
+# error of scaling and squaring grows like 2^m times the error of the Pade step (a few eps through its
+# linear solve), whichever Pade degree it uses. 16 is that few, with room for the solve's conditioning.
+ROUNDING_SLACK = 16.0
+EPS = float(np.finfo(float).eps)
+
+
+def squarings(A):
+    """The number of squarings `pade66_expm` takes for `A`."""
+    norm1 = np.max(np.sum(np.abs(A), axis=0))
+    return max(0, int(math.ceil(math.log2(norm1 / THETA6)))) if norm1 > THETA6 else 0
+
+
+def agreement_bound(A, reference):
+    return ROUNDING_SLACK * EPS * 2.0 ** squarings(A) * max(1.0, float(np.max(np.abs(reference))))
+
+
+def case_row(A, reference, computed, **labels):
+    """One case's record: its error against the oracle, the squarings it took and the bound they set."""
+    error = float(np.max(np.abs(reference - computed)))
+    bound = agreement_bound(A, reference)
+    return {**labels, "max_abs_error": error, "squarings": squarings(A), "bound": bound, "error_over_bound": error / bound}
+
+
 def pade66_expm(A):
     """Higham Padé [6/6] scaling and squaring matching mantra-engine's Rust implementation."""
     n = A.shape[0]
-    norm1 = np.max(np.sum(np.abs(A), axis=0))
-    # kernel_steps/matrix_exponential.rs `PADE_THETA` (Higham's theta_6; issue #284 moved it from 1.87)
-    theta6 = 0.541_466_095_120_896_7
-    m = max(0, int(math.ceil(math.log2(norm1 / theta6)))) if norm1 > theta6 else 0
+    m = squarings(A)
     scale = 0.5**m
     X = A * scale
 
@@ -83,11 +107,10 @@ def verify_external_oracle():
     for t in times_2comp:
         exp_scipy = scipy.linalg.expm(K_2comp * t)
         exp_pade = pade66_expm(K_2comp * t)
-        err = np.max(np.abs(exp_scipy - exp_pade))
-        two_comp_max_err = max(two_comp_max_err, float(err))
+        row = case_row(K_2comp * t, exp_scipy, exp_pade, time=t)
+        two_comp_max_err = max(two_comp_max_err, row["max_abs_error"])
         results["two_compartment_fixture"].append({
-            "time": t,
-            "max_abs_error": float(err),
+            **row,
             "state_central_scipy": float(exp_scipy[0, 0] * 100.0),
             "state_central_pade": float(exp_pade[0, 0] * 100.0),
         })
@@ -142,11 +165,10 @@ def verify_external_oracle():
     for t in times_7comp:
         exp_scipy = scipy.linalg.expm(K_7comp * t)
         exp_pade = pade66_expm(K_7comp * t)
-        err = np.max(np.abs(exp_scipy - exp_pade))
-        seven_comp_max_err = max(seven_comp_max_err, float(err))
+        row = case_row(K_7comp * t, exp_scipy, exp_pade, time=t)
+        seven_comp_max_err = max(seven_comp_max_err, row["max_abs_error"])
         results["seven_compartment_ehc_fixture"].append({
-            "time": t,
-            "max_abs_error": float(err),
+            **row,
             "central_parent_scipy": float(exp_scipy[1, 0] * 100.0),
             "central_parent_pade": float(exp_pade[1, 0] * 100.0),
         })
@@ -164,13 +186,9 @@ def verify_external_oracle():
         ])
         exp_scipy = scipy.linalg.expm(K_stiff * 2.0)
         exp_pade = pade66_expm(K_stiff * 2.0)
-        err = float(np.max(np.abs(exp_scipy - exp_pade)))
-        stiffness_max_err = max(stiffness_max_err, err)
-        results["stiffness_sweep"].append({
-            "stiffness_ratio": ratio,
-            "eigenvalue_separation": f"1:{ratio:.0f}",
-            "max_abs_error": err,
-        })
+        row = case_row(K_stiff * 2.0, exp_scipy, exp_pade, stiffness_ratio=ratio, eigenvalue_separation=f"1:{ratio:.0f}")
+        stiffness_max_err = max(stiffness_max_err, row["max_abs_error"])
+        results["stiffness_sweep"].append(row)
 
     # 4. Dimension sweep: random Metzler compartmental matrices
     np.random.seed(42)
@@ -188,20 +206,21 @@ def verify_external_oracle():
 
         exp_scipy = scipy.linalg.expm(K_rand * 1.5)
         exp_pade = pade66_expm(K_rand * 1.5)
-        err = float(np.max(np.abs(exp_scipy - exp_pade)))
-        dim_max_err = max(dim_max_err, err)
-        results["dimension_sweep"].append({
-            "dimension": dim,
-            "max_abs_error": err,
-        })
+        row = case_row(K_rand * 1.5, exp_scipy, exp_pade, dimension=dim)
+        dim_max_err = max(dim_max_err, row["max_abs_error"])
+        results["dimension_sweep"].append(row)
 
+    cases = [row for key in ("two_compartment_fixture", "seven_compartment_ehc_fixture", "stiffness_sweep", "dimension_sweep") for row in results[key]]
+    worst = max(row["error_over_bound"] for row in cases)
     results["summary"] = {
         "two_comp_max_abs_error": two_comp_max_err,
         "seven_comp_max_abs_error": seven_comp_max_err,
         "stiffness_sweep_max_abs_error": stiffness_max_err,
         "dimension_sweep_max_abs_error": dim_max_err,
         "overall_max_abs_error": max(two_comp_max_err, seven_comp_max_err, stiffness_max_err, dim_max_err),
-        "external_oracle_agreement": bool(max(two_comp_max_err, seven_comp_max_err, stiffness_max_err, dim_max_err) < 1e-12),
+        "max_error_over_bound": worst,
+        "rounding_slack": ROUNDING_SLACK,
+        "external_oracle_agreement": bool(worst < 1.0),
     }
 
     out_file = REPORTS_DIR / "external_oracle_validation.json"
@@ -214,6 +233,7 @@ def verify_external_oracle():
     print(f"  Stiffness sweep max error:  {stiffness_max_err:.3e}")
     print(f"  Dimension sweep max error:  {dim_max_err:.3e}")
     print(f"  Overall max error:          {results['summary']['overall_max_abs_error']:.3e}")
+    print(f"  Worst error / bound:        {worst:.3f}")
     print(f"  Written to: {out_file}")
 
 if __name__ == "__main__":

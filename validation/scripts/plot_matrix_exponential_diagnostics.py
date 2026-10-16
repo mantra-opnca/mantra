@@ -72,7 +72,7 @@ def plot_oracle_agreement():
 
     ax1.set_facecolor(BG_CARD)
     ax1.plot(dims, errs, "o-", color=COLOR_CYAN, linewidth=2.5, markersize=8, label="Max Absolute Error vs SciPy")
-    ax1.axhline(1e-12, color=COLOR_ROSE, linestyle="--", linewidth=1.5, label="Tolerance Threshold (10⁻¹²)")
+    ax1.plot(dims, [d["bound"] for d in dim_data], "--", color=COLOR_ROSE, linewidth=1.5, label="Bound 16·ε·2ᵐ (m squarings)")
     ax1.set_yscale("log")
     ax1.set_xlabel("System Dimension N (Compartments)", color=TEXT_LIGHT, fontsize=11)
     ax1.set_ylabel("Max Absolute Difference ‖exp(K) - expm(K)‖∞", color=TEXT_LIGHT, fontsize=11)
@@ -89,7 +89,7 @@ def plot_oracle_agreement():
 
     ax2.set_facecolor(BG_CARD)
     ax2.plot(ratios, stiff_errs, "s-", color=COLOR_EMERALD, linewidth=2.5, markersize=8, label="Stiff Two-Compartment Error")
-    ax2.axhline(1e-12, color=COLOR_ROSE, linestyle="--", linewidth=1.5, label="Tolerance Threshold (10⁻¹²)")
+    ax2.plot(ratios, [s_["bound"] for s_ in stiff_data], "--", color=COLOR_ROSE, linewidth=1.5, label="Bound 16·ε·2ᵐ (m squarings)")
     ax2.set_xscale("log")
     ax2.set_yscale("log")
     ax2.set_xlabel("Stiffness Ratio (k_fast / k_slow)", color=TEXT_LIGHT, fontsize=11)

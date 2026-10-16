@@ -54,6 +54,11 @@ NOISE = re.compile(
     re.IGNORECASE,
 )
 
+# The threads a run was given: a thread count never changes a result, and a parallel `just validation`
+# gives each study a share of the cores. Only where a report records its own run: a `threads` that is a
+# study's design (a scaling sweep's rows) is a leaf like any other.
+RUN_THREADS = re.compile(r"(^|/)(provenance|settings)/threads$")
+
 WATCHED = ("validation", "fixtures")
 GATE_DIRECTORY = Path("target") / "validation-gate"
 SVG_DATE = re.compile(r"<dc:date>[^<]*</dc:date>")
@@ -65,7 +70,7 @@ SVG_ID = re.compile(r'(?<=id=")[A-Za-z0-9_]*?[0-9a-f]{10}(?=")')
 def leaves(value, path=""):
     if isinstance(value, dict):
         for key, child in value.items():
-            if NOISE.search(key):
+            if NOISE.search(key) or RUN_THREADS.search(f"{path}/{key}"):
                 continue
             yield from leaves(child, f"{path}/{key}")
     elif isinstance(value, list):

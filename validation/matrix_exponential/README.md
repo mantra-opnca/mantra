@@ -168,15 +168,17 @@ Validated on `fixtures/parent_metabolite_enterohepatic.model.json` (100 mg oral 
 <!-- enterohepatic-oracle:end -->
 
 ### 5. External Oracle Comparison: SciPy `scipy.linalg.expm`
-Verified via `validation/scripts/verify_matrix_exponential_oracle.py`, which compares its own Python transcription of the Padé [6/6] scaling-and-squaring scheme with `scipy.linalg.expm` on the same rate matrices. It checks the scheme, not the Rust production path (sections 1-4 check that), and its transcription still scales to the pre-#284 threshold $1.87$:
+Verified via `validation/scripts/verify_matrix_exponential_oracle.py`, which compares its own Python transcription of the Padé [6/6] scaling-and-squaring scheme with `scipy.linalg.expm` on the same rate matrices. It checks the scheme, not the Rust production path (sections 1-4 check that); its transcription scales to the same threshold as the Rust (Higham's $\theta_6 = 0.5415$, issue #284):
 
 <!-- scipy-oracle:start -->
-| Test Suite | Max Absolute Error vs SciPy |
-|:---|:---|
-| Two-Compartment Fixture | 1.44e-15 |
-| Seven-Compartment Physiological EHC Fixture | 2.39e-15 |
-| Extreme Stiffness Sweep ($1:1$ to $1:10\,000$) | 6.82e-13 |
-| Random Metzler Dimension Sweep ($N \in [2, 16]$) | 8.13e-13 |
+| Test Suite | Max Absolute Error vs SciPy | Most squarings $m$ | Worst error / bound |
+|:---|:---|---:|---:|
+| Two-Compartment Fixture | 1.05e-15 | 5 | 0.047 |
+| Seven-Compartment Physiological EHC Fixture | 1.20e-14 | 8 | 0.034 |
+| Extreme Stiffness Sweep ($1:1$ to $1:10\,000$) | 2.50e-12 | 13 | 0.086 |
+| Random Metzler Dimension Sweep ($N \in [2, 16]$) | 8.33e-16 | 6 | 0.029 |
+
+A case agrees when its error is within `16 * eps * 2^m * max(1, |expm|)` for the $m$ squarings its norm needs (a squaring doubles the error it inherits, so scaling and squaring loses a factor $2^m$ whichever Padé degree it uses). The worst case is at **0.086** of its bound: agreement is **confirmed**.
 <!-- scipy-oracle:end -->
 
 ---

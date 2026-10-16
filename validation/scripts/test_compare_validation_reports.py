@@ -120,6 +120,27 @@ class Gate(unittest.TestCase):
         self.write("validation/other/reports/table.json", {"rows": [1, 2], "error": 2.0e-9, "us_per_eval": 7.0})
         self.assertEqual(run(self.root, "--gate").returncode, 1)
 
+    def test_the_threads_a_run_was_given_are_noise_but_a_sweeps_are_not(self):
+        self.write(
+            "validation/other/reports/table.json",
+            {"provenance": {"threads": 14}, "sweep": [{"threads": 1, "step": 2.0}, {"threads": 4, "step": 1.0}]},
+        )
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "threads")
+        self.begin()
+        self.write(
+            "validation/other/reports/table.json",
+            {"provenance": {"threads": 2}, "sweep": [{"threads": 1, "step": 2.0}, {"threads": 4, "step": 1.0}]},
+        )
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        # A study that sweeps threads and changes the sweep has changed its design.
+        self.write(
+            "validation/other/reports/table.json",
+            {"provenance": {"threads": 14}, "sweep": [{"threads": 1, "step": 2.0}, {"threads": 8, "step": 1.0}]},
+        )
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
     def test_a_change_to_a_script_is_not_evidence(self):
         self.begin()
         self.write("validation/scripts/render.py", "print(1)\n")

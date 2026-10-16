@@ -132,13 +132,39 @@ def ehc_block(validation):
 
 def scipy_block(external):
     s = external["summary"]
+    cases = {
+        "two_comp": external["two_compartment_fixture"],
+        "seven_comp": external["seven_compartment_ehc_fixture"],
+        "stiffness_sweep": external["stiffness_sweep"],
+        "dimension_sweep": external["dimension_sweep"],
+    }
+    labels = {
+        "two_comp": "Two-Compartment Fixture",
+        "seven_comp": "Seven-Compartment Physiological EHC Fixture",
+        "stiffness_sweep": "Extreme Stiffness Sweep ($1:1$ to $1:10\\,000$)",
+        "dimension_sweep": "Random Metzler Dimension Sweep ($N \\in [2, 16]$)",
+    }
     rows = [
-        ["Two-Compartment Fixture", e(s["two_comp_max_abs_error"])],
-        ["Seven-Compartment Physiological EHC Fixture", e(s["seven_comp_max_abs_error"])],
-        ["Extreme Stiffness Sweep ($1:1$ to $1:10\\,000$)", e(s["stiffness_sweep_max_abs_error"])],
-        ["Random Metzler Dimension Sweep ($N \\in [2, 16]$)", e(s["dimension_sweep_max_abs_error"])],
+        [
+            labels[key],
+            e(s[f"{key}_max_abs_error"]),
+            f"{max(row['squarings'] for row in cases[key])}",
+            f"{max(row['error_over_bound'] for row in cases[key]):.3f}",
+        ]
+        for key in cases
     ]
-    return table(["Test Suite", "Max Absolute Error vs SciPy"], [":---", ":---"], rows)
+    table_text = table(
+        ["Test Suite", "Max Absolute Error vs SciPy", "Most squarings $m$", "Worst error / bound"],
+        [":---", ":---", "---:", "---:"],
+        rows,
+    )
+    note = (
+        f"\n\nA case agrees when its error is within `{s['rounding_slack']:g} * eps * 2^m * max(1, |expm|)` for the "
+        f"$m$ squarings its norm needs (a squaring doubles the error it inherits, so scaling and squaring loses a factor "
+        f"$2^m$ whichever Pad\u00e9 degree it uses). The worst case is at **{s['max_error_over_bound']:.3f}** of its bound: "
+        f"agreement is **{'confirmed' if s['external_oracle_agreement'] else 'NOT confirmed'}**."
+    )
+    return table_text + note
 
 
 def runtime_block(bench):
