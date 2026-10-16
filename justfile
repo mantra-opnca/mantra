@@ -42,6 +42,15 @@ r-cli-parity:
     python3 validation/scripts/render_r_cli_parity.py .
     python3 validation/scripts/verify_r_cli_parity.py .
 
+# On demand (issue #76): what live status costs, `validation/cli_progress/README.md`. A 300-subject
+# fit, a simulation and a Monte Carlo information run, each with status off, automatically off,
+# verbose to a file and verbose to stderr, interleaved, with every result hashed. About 3 min in
+# release. Run it on a clean tree and commit the report.
+cli-progress:
+    python3 validation/scripts/cli_progress_overhead.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_cli_progress.py .
+    python3 validation/scripts/verify_cli_progress.py .
+
 # The R gate (issue #43): there is no CI (#13), so this is where `bindings/r` is checked. It
 # builds the `mantra` binary in release, installs the R package (which links the same
 # `mantra-cli` library), checks that `R/commands.R` was generated from the current CLI parser,
@@ -944,6 +953,8 @@ validation:
     python3 validation/r_cli_parity/generate_fixtures.py . --check
     python3 validation/scripts/render_r_cli_parity.py . --check
     python3 validation/scripts/verify_r_cli_parity.py .
+    python3 validation/scripts/render_cli_progress.py . --check
+    python3 validation/scripts/verify_cli_progress.py .
     ./target/release/examples/execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py . --check
