@@ -34,6 +34,9 @@ Parameter vector: [log_CL, log_V, log_Ka]
 
 ### Diagonal Elements & Condition
 
+The table below is the output of `mantra information` on that fixture (measured once at c622e227,
+not regenerated; producer change pending). No committed report holds it.
+
 | Metric | $\mathcal{I}_{1,1}$ ($\log \text{CL}$) | $\mathcal{I}_{2,2}$ ($\log V$) | $\mathcal{I}_{3,3}$ ($\log K_a$) | Factorization Status |
 |---|:---:|:---:|:---:|:---:|
 | **Expected at $\eta=0$** | 452.80 | 506.25 | 166.22 | `spd_cholesky` |
@@ -43,8 +46,8 @@ Parameter vector: [log_CL, log_V, log_Ka]
 | **Monte Carlo Expected FIM ($S=50$)** | 26.66 | 22.35 | 6.09 | `spd_cholesky` |
 
 ### Key Scientific Observations
-1. **Conditional vs. Marginal Curvature**: The conditional metrics (`Expected at eta=0` and `Conditional Gauss-Newton`) yield curvatures on the order of ~450–500, because they condition on fixed individual random effects without marginalization. The marginal population metrics (`Observed Hessian` and `Monte Carlo Expected FIM`) properly reflect population-level uncertainty, yielding curvatures on the order of ~20.
-2. **Information Equality Confirmation**: As $S$ increases, the empirical score outer product `MonteCarloExpectedFim` aligns with the `PopulationObservedHessian` ($\mathcal{I}_{\text{MC}} \approx [26.7, 22.4, 6.1]$ vs $\mathcal{I}_{\text{obs}} \approx [21.0, 18.9, 9.4]$), empirically validating the Fisher information equality $\mathbb{E}[\nabla \ell \nabla \ell^T] = \mathbb{E}[\nabla^2 \ell]$ for the Laplace objective.
+1. **Conditional vs. Marginal Curvature**: The conditional metrics (`Expected at eta=0` and `Conditional Gauss-Newton`) yield curvatures on the order of ~450–500, because they condition on fixed individual random effects without marginalization. The marginal population metrics (`Observed Hessian` and `Monte Carlo Expected FIM`) properly reflect population-level uncertainty, yielding curvatures on the order of ~20 (both orders measured once at c622e227, not regenerated; producer change pending).
+2. **Information Equality Confirmation**: As $S$ increases, the empirical score outer product `MonteCarloExpectedFim` aligns with the `PopulationObservedHessian` (diagonals in the table above, measured once at c622e227, not regenerated; producer change pending), empirically validating the Fisher information equality $\mathbb{E}[\nabla \ell \nabla \ell^T] = \mathbb{E}[\nabla^2 \ell]$ for the Laplace objective.
 3. **OPG Rank Honesty**: With $N=2$ subjects, `SubjectScoreOuterProduct` has mathematical rank $\le 2$ in a 3-dimensional parameter space. Rather than silently regularizing, MANTRA reports `not_positive_definite: numerical failure: matrix is not numerically positive definite`, preserving strict diagnostic honesty.
 
 ---
