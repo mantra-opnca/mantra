@@ -42,43 +42,13 @@ is not part of what is compared. The cases are
 A gate that cannot fail measures nothing, so `--control` rebuilds the baseline with one deliberate
 reassociation and requires the gate to notice.
 
-The baseline revision is recorded as `BASELINE` in `validation/scripts/execution_invariance.py`. A
-commit that changes results on purpose declares the cases it alters there, and the baseline is
-moved forward once those have accumulated, since a gate that expects many of its cases to differ
-tests little. It moved from `503bc80b` to `ea488bcd` at issues #275 and #277, when 168 of the 349
-cases differed from the old one: 146 because of those two issues (CWRES in every fit and
-diagnostics case, two curvature reports), 11 that had changed after the gate last passed and were
-never declared (issue #273's rounding floor for the conditional-mode search: eight mixture fits,
-one initial-state fit, and the multi-endpoint fit with its uncertainty report), and the declared
-differences of issues #17, #270 and #271. It moved from `ea488bcd` to `ad40f772` at issue #280,
-when 172 of the 349 differed: 5 declared under issue #272 (the metric-block repair rule) and 167
-because the single-level Laplace closure now eliminates the random effects in the basis where Omega
-is the identity, which moves the last digits of every gradient and Hessian it returns and of every
-fit, uncertainty, geometry and importance-sampling result that reads them. The 177 that did not
-move never reach that closure: simulation, point evaluation, diagnostics, expected-information
-reports, design, surface exploration, the joint-simultaneous optimizer, and the occasion and group
-fitters. It moved from `ad40f772` to `3c961b0f` at that issue's second stage, when 274 of the 349
-differed: every conditional-mode search and the Laplace value read at its mode run in the basis
-where the prior is the identity, which moves the last digits of every mode and so of every
-objective, fit and report computed at one. The 75 that did not move never search for a mode, or
-stop before they would: simulation, data binding and inspection, the eta-zero information and
-identifiability reports, design, the derived outputs of a typical subject, the fits whose
-configuration is rejected, and those that fail in their first evaluation. It moved from `3c961b0f`
-to `7d026ae1` at the second stage of issue #278, when 229 of the 349 differed: 25 declared at that
-issue's first stage, and the rest because a covariance is carried by its factor (a chart move hands
-its factor to the plan, and the single-level Laplace closures take a mode in its search's own
-coordinates and eliminate the random effects in the basis that moves with Omega's chart; 177 of
-the 229 differ from the commit between the two changes as well). The 120 that did not move neither
-move a covariance on its chart nor run a Laplace closure. It moved from `7d026ae1` to `9a46f194` at
-that issue's third stage, when 25 of the 349 differed, all by the fitters' metric rules being
-applied in chart units: the occasion fitter's eight fits and two uncertainty reports (a
-rank-deficient three-subject Omega block whose smallest eigenvalues the ridge sets), nine
-`Rbfgs`, `NaturalGradient` and `Fisher` fits on the stress cases and the `initial_state` no-reset
-control, and six with the same fit and another report of a collapsed variance
-(`validation/positive_definiteness/README.md` has them case by case). Moving it means
-committing first, running
-`just execution-invariance <that commit> --control`, and refreshing the control patch if it no
-longer applies to the baseline's source.
+The baseline revision is recorded as `BASELINE` in `validation/scripts/execution_invariance.py`;
+it is `9a46f194`, the tree of issue #278's third stage. A commit that changes results on purpose
+declares the cases it alters there, and the baseline is moved forward once those have
+accumulated, since a gate that expects many of its cases to differ tests little. Moving it means
+committing first, running `just execution-invariance <that commit> --control`, and refreshing the
+control patch if it no longer applies to the baseline's source. Each move, with how many of the
+349 cases differed and why, is in the History section at the end of this page.
 
 <!-- generated:invariance:begin -->
 Baseline `9a46f19496` against `ecc348d42d`: **319 of 349 cases identical**; 30 differ as declared.
@@ -294,17 +264,16 @@ compilation, plan binding, event lowering and scheduling, record placeholders) a
 stack claims the sample, because that work is repeated per call whatever it was doing inside;
 otherwise the innermost frame that names a category decides.
 
-**The stage 0 version of this table is withdrawn.** It was taken with a SIGPROF sampler inside the
-process, and its shares turned out not to be shares of time. The signal lands on whichever thread
-the kernel picks, so the caller's thread waiting on its one worker was sampled as work (its "thread
-pool" column reached 61%), and allocator frames were counted far above their cost: with one
-allocation site removed as an experiment, the sampled allocation share of the 300-subject fit fell
-from 42% to 16% while the fit's wall time moved 2%, and the wall-clock sampler below gives that
-site about 1%.
-Two things follow. The one-run timings of that report were taken before sampling started and are
-kept (section 7 uses them). And a share in the table below is still a count of samples, so a
-finding that matters is confirmed by timing the code with the work removed before anything is
-built on it; sections 6 and 7 do that for every change they report.
+**Why an out-of-process wall-clock sampler.** A SIGPROF sampler inside the process does not give
+shares of time: the signal lands on whichever thread the kernel picks, so a caller's thread
+waiting on its one worker is sampled as work (its "thread pool" column reached 61%), and allocator
+frames are counted far above their cost (with one allocation site removed as an experiment, the
+sampled allocation share of the 300-subject fit fell from 42% to 16% while the fit's wall time
+moved 2%; the wall-clock sampler gives that site about 1%). Stage 0's table was taken that way and
+is withdrawn; the one-run timings of that report were taken before sampling started and are kept
+(section 7 uses them). A share in the table below is still a count of samples, so a finding that
+matters is confirmed by timing the code with the work removed before anything is built on it;
+sections 6 and 7 do that for every change they report.
 
 <!-- generated:attribution:begin -->
 | Workload | Mean run (ms) | Working samples | jet arithmetic | allocation and copying | event lowering and scheduling | jet index arithmetic | other | ordered maps and identifiers | plan binding | model compilation | mode search and linear algebra | elementary functions | everything else |
@@ -333,14 +302,13 @@ Which part of a fit the same samples were in:
 | fit-occasion: 50 subjects | 55% | 19% | 17% | 8% | 1% | 0% |
 <!-- generated:attribution-phases:end -->
 
-**An earlier version of this table was wrong.** Its rule for a Hessian-vector product matched the
-name of the default optimizer's entry point (`fit_rtr_with_hessian_action`), which is on every
-stack of such a fit. It reported 81% to 85% of the three default-optimizer fits as Hessian-vector
-products and none of them as closure. These fits form no Hessian-vector product at all: at each
-accepted step the optimizer takes the exact gradient and Hessian from the Laplace closure, and the
-closure's fourth-order pass over each subject is where the time is. A phase is now named by its
-own frames only, and `validation/scripts/test_execution_attribution.py` holds the rule to that
-with the stacks that misled it.
+**A phase is named by its own frames only.** The default-optimizer fits form no Hessian-vector
+product: at each accepted step the optimizer takes the exact gradient and Hessian from the
+Laplace closure, and the closure's fourth-order pass over each subject is where the time is. A
+rule that matched the name of the default optimizer's entry point (`fit_rtr_with_hessian_action`),
+which is on every stack of such a fit, attributes 81% to 85% of those fits to Hessian-vector
+products and none to the closure; `validation/scripts/test_execution_attribution.py` holds the
+rule to its own frames with the stacks that misled it.
 
 ### Memory
 
@@ -2176,13 +2144,10 @@ How to read it:
   iterations of carrier arithmetic and nothing else, which is the part lanes share.
   Zero-order elimination, whose step is a subtraction and a comparison, gains 1.09x to 1.44x
   on a pass of seven microseconds a subject.
-- **A correction to those two rows.** They are named for one subject at sixteen dose levels,
-  and until stage 4 the sixteen copies were at one dose level: the code that scaled a copy's
-  dose looked for the dose kind the fixture is written in, and a loaded document's doses are
-  unified records. The copies differ now. Michaelis-Menten elimination is where it was
-  (1.82x, 2.49x and 3.49x before). Zero-order elimination was 1.22x to 1.64x on sixteen
-  identical subjects, whose amounts all reached zero at one step; with sixteen dose levels the
-  lanes reach it at different steps and both arms of the step run.
+- **Those two rows are one subject at sixteen dose levels**, and the copies' doses differ: the
+  code that scales a copy's dose reads the unified dose records a loaded document holds. With
+  sixteen dose levels the zero-order lanes reach zero at different steps and both arms of the
+  step run. (The numbers measured on sixteen identical copies are in the History section.)
 - **The second-order pass barely moves**: 1.17x at two lanes on the large study, 1.10x and 1.08x
   beyond, 1.09x to 1.20x under Michaelis-Menten elimination, and 0.81x to 0.99x on the other
   small populations of the kernels of this section, where a pass is a few microseconds per
@@ -3077,8 +3042,8 @@ Reproduce: `just execution-stiff-fixture` (about nine minutes once built).
 
 ### What the plan left open, and how it is read here
 
-These are this session's readings, made before the tables were rendered. None changes the
-outcome, as the tables show.
+These readings were fixed before the tables were rendered. None changes the outcome, as the
+tables show.
 
 - **Which pass and how many lanes.** The rule names neither. Every pass order (value, first,
   second, fourth) and every lane count (2, 4, 8) gets its own row.
@@ -3793,3 +3758,43 @@ just execution-stiff-fixture                         # section 12: the stiff fix
 just execution-scaling                               # section 13: the sweep again and the relaxed mode
 just validation                                      # the shape census, checks, tables and plots
 ```
+
+## History
+
+- 2026-10-08 (gate G3): lanes stay opt-in, stage 3 stops at its gaps, and a stream that is the
+  subject's own records is not copied (section 10).
+- 2026-10-08 (`01d92ca3`, corrected at stage 4, `7a9b5539`): the lane pass rows of the two
+  bolus-only kernels were first measured on sixteen copies at one dose level (the scaling code
+  looked for the fixture's own dose kind, and a loaded document's doses are unified records):
+  Michaelis-Menten elimination 1.82x, 2.49x and 3.49x, zero-order elimination 1.22x to 1.64x, with
+  every amount reaching zero at one step.
+- 2026-10-09 (`5027b043`, gate G5a): no ODE lanes; the subject-local path is the declared device
+  boundary for `generic_ode` (section 12).
+- 2026-10-09 (`3fc9579e`): the stage-0 sweep re-measured, the relaxed mode against the strict one,
+  and `docs/execution-contract.md` (section 13).
+- 2026-10-10 (`059ab904`, issues #275, #277): invariance baseline `503bc80b` → `ea488bcd`, 168 of 349
+  cases differing: 146 from those issues (CWRES in every fit and diagnostics case, two curvature
+  reports), 11 changed after the gate last passed and never declared (issue #273's rounding floor:
+  eight mixture fits, one initial-state fit, the multi-endpoint fit and its uncertainty report),
+  and the declared differences of issues #17, #270 and #271.
+- 2026-10-10 (`b6f54f95`, issue #280 first stage): `ea488bcd` → `ad40f772`, 172 differing: 5
+  declared under issue #272 (the metric-block repair rule) and 167 because the single-level Laplace
+  closure eliminates the random effects in the basis where Omega is the identity. The 177 that did
+  not move never reach that closure (simulation, point evaluation, diagnostics, expected-information
+  reports, design, surface exploration, the joint-simultaneous optimizer, the occasion and group
+  fitters).
+- 2026-10-11 (`e18e2db6`, issue #280 second stage): `ad40f772` → `3c961b0f`, 274 differing: every
+  conditional-mode search and the Laplace value at its mode run in the basis where the prior is the
+  identity. The 75 that did not move never search for a mode, or stop before they would.
+- 2026-10-12 (`b0b067dc`, issue #278 second stage): `3c961b0f` → `7d026ae1`, 229 differing: 25
+  declared at that issue's first stage, the rest because a covariance is carried by its factor (177
+  of the 229 differ from the commit between the two changes as well). The 120 that did not move
+  neither move a covariance on its chart nor run a Laplace closure.
+- 2026-10-12 (`098a68c2`, issue #278 third stage): `7d026ae1` → `9a46f194`, 25 differing, all from
+  the fitters' metric rules applied in chart units: the occasion fitter's eight fits and two
+  uncertainty reports, nine `Rbfgs`, `NaturalGradient` and `Fisher` fits on the stress cases and the
+  `initial_state` no-reset control, and six with the same fit and another report of a collapsed
+  variance (`validation/positive_definiteness/README.md` has them case by case).
+- 2026-10-16 (#174): the baseline chronology moved from section 1 into this list, and the notes on
+  the withdrawn stage-0 attribution and the entry-point attribution rule restated as the rules they
+  established; the earlier wording is in git history at `9d6f61b3`.
