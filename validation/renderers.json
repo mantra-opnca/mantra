@@ -1,0 +1,340 @@
+[
+ {
+  "script": "render_adjoint_laplace.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_analytical.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_basic.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_bounded_variability.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_calibration_ladder.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_categorical_covariates.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_cli_progress.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_commutability.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_conditional_mode_hessian.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_covariance_replication.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_covariates.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_covariates_time_varying.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_curvature_geometry.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_custom_likelihood.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_derivatives.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_diagnostics.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_error_handling.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_execution.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_generic_ode_admissibility.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_generic_ode_solver_comparison.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_generic_ode_speed.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_generic_ode_tape_evaluator.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_geometric_uncertainty.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_geometry.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_group_uncertainty.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_hidden_markov_likelihoods.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_hidden_markov_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_initial_state.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_iov.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_iov_fitting.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_iov_lumped_eta.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_iov_uncertainty.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_joint_simultaneous_step.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_mammillary.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_matrix_exponential.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_mbma.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_michaelis_menten.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_mixture_geometry.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_model_composition.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_nested_random_effects.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_ode.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_ode_fit_cost.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_optimizer_consolidation.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_optimizer_scaling.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_optimizers.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_parallel_readmes.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_parameter_domains.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_parameter_holding.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_profiling.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_r_cli_parity.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_riemannian_hessian_ablation.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_rodas4_jet_comparison.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_run_bundle.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_simulation.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_sir.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_solver_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_state_dependent_dosing.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_stopping_policy.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_transit_absorption.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_uncertainty_failure.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_validation_index.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_zero_order_elimination.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "write_generic_ode_stepper_default_readme.py",
+  "args": [],
+  "write": false
+ },
+ {
+  "script": "generic_ode_affine_evidence.py",
+  "args": [],
+  "write": false
+ },
+ {
+  "script": "laplace_curvature_evidence.py",
+  "args": [],
+  "write": false
+ },
+ {
+  "script": "model_composition_evidence.py",
+  "args": [],
+  "write": false
+ },
+ {
+  "script": "r_cli_parity/generate_fixtures.py",
+  "args": [],
+  "write": false
+ }
+]
