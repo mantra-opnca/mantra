@@ -30,8 +30,11 @@ A one-compartment IV-bolus system with allometric clearance scaling, `CL(WT) = C
 (WT/70)^theta`, has the closed-form segment solution `y(t1) = y(t0) * exp(-(CL/V)(t1-t0))`. A
 subject's weight changes once, from `WT1` to `WT2`, at `t_break` strictly inside `[0, t_end]` — the
 series-change breakpoint under test. Three independent computations of `y(t_end)` and its gradient
-with respect to `[CL_pop, V, theta]` are cross-checked against each other, across six parameter
-cases (`crates/mantra-engine/examples/covariate_series_breakpoint_spike.rs`):
+with respect to `[CL_pop, V, theta]` are cross-checked against each other, across
+<!-- case-count:start -->
+six
+<!-- case-count:end -->
+parameter cases (`crates/mantra-engine/examples/covariate_series_breakpoint_spike.rs`):
 
 1. **Method under test** — two `ForwardValue`-typed closed-form segment solves: `y1 =
    f(y0, CL(WT1), V, t_break)`, then `y2 = f(y1, CL(WT2), V, t_end - t_break)`. `y1`'s value *and*
@@ -56,16 +59,18 @@ is shown to disagree with the correct piecewise value on every case tested.
 
 ![Series-change breakpoint spike dashboard](assets/covariate-series-breakpoint-spike.png)
 
-| Check | Max across 6 cases | Gate |
-|---|---:|---:|
-| Segmented `ForwardValue` value vs. closed-form oracle | 2.2e-16 | < 1e-10 |
-| Segmented `ForwardValue` gradient vs. symbolic oracle | 1.7e-14 | < 1e-10 |
-| Symbolic oracle vs. finite-difference (oracle self-check) | 6.3e-7 | < 1e-4 |
-| Monolithic-wrong-value vs. truth (negative control, *min* across cases) | 4.3e-3 | must be large |
+<!-- checks:start -->
+| Check | Max across 6 cases | Gate | Met |
+|---|---:|---:|---|
+| Segmented `ForwardValue` value vs. closed-form oracle | 2.2e-16 | < 1e-10 | yes |
+| Segmented `ForwardValue` gradient vs. symbolic oracle | 1.7e-14 | < 1e-10 | yes |
+| Symbolic oracle vs. finite-difference (oracle self-check) | 6.3e-7 | < 1e-4 | yes |
+| Monolithic-wrong-value vs. truth (negative control, *min* across cases) | 4.3e-3 | must be large | n/a (read the value) |
+<!-- checks:end -->
 
 The method-under-test agrees with both independent oracles to floating-point precision (the
-`ForwardValue` chain rule has no approximation error to begin with — the tight 1e-14/1e-16 gates
-just confirm no bug crept into the segment-reseed bookkeeping), the oracles agree with each other
+`ForwardValue` chain rule has no approximation error to begin with — agreement at rounding level
+just confirms no bug crept into the segment-reseed bookkeeping), the oracles agree with each other
 to well within finite-difference precision, and the negative control confirms the breakpoint is
 doing real work: on every case tested, silently dropping the series-change record (today's
 production behavior) produces a value measurably different from the truth.
