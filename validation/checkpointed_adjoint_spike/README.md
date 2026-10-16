@@ -22,20 +22,24 @@ This is a research spike, not a scientific-invariant gate, and is not part of `j
 - **Positive, scope- and performance-limited.** A validated, composable adjoint API exists:
   `conditional_nll_adjoint_gradient` (`mantra-engine`), `bdf` only, over arbitrary interleaved
   boluses and infusions.
+<!-- decision:start -->
 - **Against the dense joint gradient/Hessian path** (the path production calls for a per-subject Newton step): the
-  adjoint wins decisively as dimension grows, ~600x at `n_fixed=24`.
-- **Against #128's batched forward JVP**: the adjoint still loses in absolute wall time, 4.4-10.4x,
-  with the gap shrinking as dimension grows.
+  adjoint wins decisively as dimension grows, 607x at `n_fixed=24`.
+- **Against #128's batched forward JVP**: the adjoint still loses in absolute wall time at every measured point,
+  4.5-9.7x, with the gap shrinking as dimension grows.
 - **Composability with #128**: the adjoint gradient dotted with `v` agrees with
   `conditional_nll_directional_derivative` to 8.1e-5 / 9.4e-7 rel.
+<!-- decision:end -->
 - **Research questions 2-5** are answered elsewhere: RQ2 in
   `validation/conditional_mode_directional_spike/`; RQ3-RQ5 in
   `validation/laplace_hessian_vector_spike/` (and its joint-coordinate extension,
   `validation/laplace_joint_hessian_vector_spike/`). #129 is closed.
-- **Open, not tracked by an open issue:** whether the remaining 4-10x gap against the batched JVP
+<!-- open:start -->
+- **Open, not tracked by an open issue:** whether the remaining 4.5-9.7x gap against the batched JVP
   is implementation overhead or intrinsic to a full backward diffsol solve; and whether
   `rtol=1e-10`/`atol=1e-12` is necessary for a production adjoint path or a cheaper intermediate
   tolerance suffices.
+<!-- open:end -->
 
 ## Architecture
 
@@ -84,7 +88,8 @@ segment chaining: diffsol 0.16.2's source and test suite
 - A boundary at exactly `t=0` is folded into the initial condition (`y0` for a bolus,
   `initial_infusion_rate` for an infusion start/stop) instead of becoming a root. A root registered
   exactly at the start of integration breaks diffsol's root detection (both single-segment
-  fixtures' errors jump from ~1e-6 to O(1)-O(1e4)), so this is a genuine restriction on where a
+  fixtures' errors jump from ~1e-6 to O(1)-O(1e4); measured once at `1a936ce6`, not regenerated;
+  producer change pending), so this is a genuine restriction on where a
   root may be placed. Because dose amounts are data, the initial state is parameter-independent
   (`dy0/dtheta = 0`) and `init_sens_adjoint` is the zero closure.
 - The active infusion rate is a piecewise-constant function of `t` inside `rhs`/`jac`
@@ -112,29 +117,36 @@ after.
 Independent evaluations, per AGENTS.md's production/reference separation. Single-bolus-at-`t0`
 fixtures:
 
+<!-- correctness:start -->
 | Check | Fixtures | Reference | Max error |
 |---|---|---|---|
 | `ode_adjoint_gradient_oracle_validation` | `two_compartment_iv_bolus` (linear), `one_compartment_iv_bolus_michaelis_menten` (nonlinear MM) | `conditional_nll_joint_gradient_hessian`'s already-validated dense gradient, component by component (not just a dot product: the adjoint recovers the *whole* gradient in one solve) | 9.5e-7 / 1.5e-5 rel. (gate: 1e-4) |
-| `ode_adjoint_finite_difference_cross_check` | `one_compartment_iv_bolus_michaelis_menten` | independent central-FD re-solve of the plain value-only `conditional_nll` path at `theta +/- h*e_k` for every standard-basis coordinate | 9.3e-4 rel. (gate: 3e-3, this fixture/likelihood's own measured FD plateau; see `ode_directional_finite_difference_cross_check.rs`'s module doc) |
+| `ode_adjoint_finite_difference_cross_check` | `one_compartment_iv_bolus_michaelis_menten` | independent central-FD re-solve of the plain value-only `conditional_nll` path at `theta +/- h*e_k` for every standard-basis coordinate (`h = 0.0001`) | 9.3e-4 rel. (gate: 3e-3, this fixture/likelihood's own measured FD plateau; see `ode_directional_finite_difference_cross_check.rs`'s module doc) |
+<!-- correctness:end -->
 
+<!-- composability:start -->
 **Composability with #128**, folded into `ode_adjoint_gradient_oracle_validation`: for a battery
 of directions `v` (standard basis plus two mixed directions, in the joint
 `[fixed_log; residual_log; eta]` coordinate), the adjoint gradient dotted with `v` must agree with
 `conditional_nll_directional_derivative(.., &[v], ..)[0]`, the same directional derivative
 computed by opposite AD sweeps (forward JVP vs. reverse VJP). Measured 8.1e-5 rel. (MM fixture)
 and 9.4e-7 rel. (linear fixture), inside the 1e-4 gate.
+<!-- composability:end -->
 
 Multi-segment fixtures, `checkpointed_adjoint_multisegment_oracle_validation`
 (`crates/mantra-fit/examples/`, since the fixtures are built programmatically from #128's
 `synthetic_generic_ode` family), against the same two checks:
 
+<!-- multisegment:start -->
 | Fixture | Shape | Max rel. error | Max composability rel. error |
 |---|---|---|---|
 | `synthetic_chain_multibolus` | 3 boluses, interleaved observations | 3.3e-6 | 3.3e-6 |
 | `synthetic_chain_infusion` | `InfusionStart`/`InfusionStop` pair at `t=0`/`t=2`, observations during and after | 1.5e-6 | 1.5e-6 |
 
-Both are inside the 1e-4 gate, comparable to the single-segment fixtures. The single-segment
-examples reproduce their numbers exactly with multi-segment support in place, confirming that the
+Both are inside the 1e-4 gate, comparable to the single-segment fixtures.
+<!-- multisegment:end -->
+
+The single-segment examples reproduce their numbers exactly with multi-segment support in place, confirming that the
 `nroots=0` case (no boundary after `t=0`) degenerates to the single-segment behavior; they also
 reproduce them exactly with the batched-probe closures, confirming that change is a pure
 algorithmic restructuring.
@@ -142,7 +154,9 @@ algorithmic restructuring.
 **Tolerance.** All examples run at diffsol tolerances `rtol=1e-10`/`atol=1e-12`, tighter than the
 module's usual `1e-8`/`1e-10` (`solve_ode_segment`'s choice). At the usual tolerance the oracle
 checks pass on the linear fixture (1.8e-5 rel.) but the nonlinear MM fixture fails the 1e-4 gate
-at ~9.2e-4 rel.; tightening drops both fixtures' error by roughly two orders of magnitude, so the
+at ~9.2e-4 rel. (measured once at `7b5e7016`, not regenerated; producer change pending; the
+committed reports are at the tighter tolerance only); tightening drops both fixtures' error by
+roughly two orders of magnitude, so the
 gap is diffsol's adjoint-checkpointing accuracy at that tolerance (consistent with
 `adjoint_demo.rs`'s test needing a loose 1e-3 tolerance at its tolerances), not a defect in the new
 code. The tighter tolerance is more expensive than the module's other solves.
@@ -158,23 +172,27 @@ code. The tighter tolerance is more expensive than the module's other solves.
 - `conditional_nll_joint_gradient_hessian`: the dense joint gradient/Hessian path
   (forward-over-forward second order), which is what production calls for a per-subject Newton step.
 
+<!-- axes:start -->
 Two independent axes, following #128's sweep shape: `n_states` 1-8 at fixed dimension
 (`n_fixed=4`, `n_eta=1`), and `n_fixed` 2-24 at fixed `n_states=3` (`REPEATS=5`, lower than #128's
 benchmarks because the dense comparator's cost at the top of this range makes a larger repeat count
 prohibitively slow). Full numbers: `reports/checkpointed_adjoint_benchmark.json`.
+<!-- axes:end -->
 
 Two opposite-direction findings:
 
+<!-- benchmark:start -->
 - **Against the batched forward JVP, the adjoint loses in absolute wall time at every point**, by
-  a factor that *shrinks* as dimension grows (`n_fixed=4`, `n_states=1..8`: 10.4x down to 4.4x;
-  `n_fixed=2..24` at `n_states=3`: 9.1x down to 5.1x). The remaining gap is consistent with real
+  a factor that *shrinks* as dimension grows (`n_fixed=4`, `n_states=1..8`: 9.7x down to 4.5x;
+  `n_fixed=2..24` at `n_states=3`: 9.1x down to 5.2x). The remaining gap is consistent with real
   structural cost: the adjoint pays for a full backward diffsol solve (its own Newton iterations,
   its own checkpointed forward pass) on top of the O(n) probe cost per callback, where the batched
   JVP is exactly one augmented forward solve.
 - **Against the dense joint gradient/Hessian path, the adjoint wins decisively** as dimension
-  grows: at `n_fixed=2` (`n=4`) it is ~2.6x slower (7.7ms vs. 3.0ms); by `n_fixed=6` (`n=8`) it is
-  faster (0.54x); at `n_fixed=24` (`n=26`) the dense path costs **15.4 seconds** per call against
-  the adjoint's **25.6ms**, a ~600x win.
+  grows: at `n_fixed=2` (`n=4`) it is 2.6x slower (7.8ms vs. 2.9ms); by `n_fixed=6` (`n=8`) it is
+  faster (0.51x); at `n_fixed=24` (`n=26`) the dense path costs **15.6 seconds** per call against
+  the adjoint's **25.7ms**, a 607x win.
+<!-- benchmark:end -->
 
 The crossover evidence #129's decision gate and #128's "Benchmark design" section ask for exists
 and favors the adjoint at realistic-to-large parameter counts, though it remains slower than #128's
@@ -200,13 +218,12 @@ On demand; not part of `just validation`.
 ## History
 
 - 2026-09-12 (`7b5e7016`): adjoint VJP primitive, single continuous segment (at most one bolus at
-  `t=0`), oracle/FD/composability checks; its benchmark (17-34x slower than the batched JVP,
-  worsening with dimension; ~90x faster than the dense path at `n_fixed=24`) is superseded by the
-  batched-probe rerun below.
-- 2026-09-12 (`1a936ce6`): per-(row, column) `BTreeMap` rebuild and `ode_derivative_forward` calls
-  (O(n²) for `rhs_adjoint`, O(n·(p+q)) for `rhs_sens_adjoint`) replaced by one batched probe per
-  callback, making the adjoint side ~6-7x faster; multi-bolus/infusion support via diffsol
-  root/reset events.
+  `t=0`), oracle/FD/composability checks, and a benchmark with per-(row, column) probe closures;
+  superseded by the batched-probe rerun at `1a936ce6`; see git history at `7b5e7016`.
+- 2026-09-12 (`1a936ce6`): one batched probe per callback replaced the per-(row, column)
+  `BTreeMap` rebuild and `ode_derivative_forward` calls (O(n²) for `rhs_adjoint`, O(n·(p+q)) for
+  `rhs_sens_adjoint`); multi-bolus/infusion support via diffsol root/reset events; the committed
+  benchmark report is this run.
 - 2026-09-12 (`bfac63eb`): research question 2 (conditional-mode `Dη̂[v]`) landed in
   `validation/conditional_mode_directional_spike/`; RQ3-RQ5 follow in
   `validation/laplace_hessian_vector_spike/`.
