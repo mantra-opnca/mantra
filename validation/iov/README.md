@@ -312,72 +312,63 @@ covers both kernels (§8).
 
 ### Carry-over gap (K=2, group 0 `CarryOverOnly`) vs the 3D quadrature oracle
 
-An unsampled dose at 0, then a dose at `gap` followed by six samples. Group 0's kappa reaches the
-likelihood only through the amount it leaves behind; its data information (right panel) falls from
-~45 to ~0.02 as the gap grows.
+<!-- lt-carry-intro:start -->
+An unsampled dose at 0, then a dose at `gap` followed by six samples. Group 0's kappa reaches the likelihood only through the amount it leaves behind; its data information (right panel) falls from 47.2 to 0.018 as the gap grows from 6 h to 36 h.
+<!-- lt-carry-intro:end -->
 
 ![latent treatments vs carry-over gap](assets/latent-treatment-carry-over.png)
 
+<!-- lt-carry-table:start -->
 | gap (h) | joint | structural | shrink (thr 1) | block | FO | FOCE | composed |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 6 | +0.027 | +0.027 | +0.027 | −0.056 | −0.107 | −0.014 | +0.027 ‡ |
 | 9 | +0.043 | +0.043 | +0.043 | −0.178 | −0.345 | −0.002 | +0.043 ‡ |
 | 12 | +0.046 | +0.046 | +0.046 | −0.066 | −0.325 | +0.023 | +0.046 ‡ |
-| 18 | +0.034 | +0.034 | +0.034 | +0.148 | −0.136 | +0.121 | +0.034 ‡ |
+| 18 | +0.033 | +0.033 | +0.033 | +0.148 | −0.136 | +0.121 | +0.033 ‡ |
 | 24 | −0.099 | −0.099 | −0.032 | +0.170 | −0.375 | +0.180† | −0.099 ‡ |
 | 36 | +0.019 | +0.019 | +0.026 | +0.075 | −0.675 | +0.095 | +0.026 ‡ |
+<!-- lt-carry-table:end -->
 
-`laplace_nll − oracle`, nats. `structural_marginalization` has nothing to marginalize here (no group
-is structurally non-informative), so it reproduces `joint_laplace`; `shrink_to_prior_mean` engages
-only once group 0's information drops below the threshold (gaps 24 and 36). The gap-24 row is
-worth noting: `joint_laplace` itself is 0.10 nats off there — the oracle was cross-checked against
-independent importance sampling (−0.149 vs −0.138) — because group 0's posterior is shaped by the
-nonlinear `exp(−k·T·e^κ)` carry-over path; shrinking that group happened to land *closer* to the
-truth. FOCE's single † is an iteration cap at the gap where the carry-over information crosses
-the prior's scale. ‡ marks a composed evaluation that fell back to the full-width path: on this
-design every gap does (normalized dropped sensitivity 0.07–0.47), so `composed` reproduces
-`joint_laplace`, or `shrink_to_prior_mean` where full-width screening pins group 0 (gap 36).
+<!-- lt-carry-reading:start -->
+`laplace_nll − oracle`, nats. `structural_marginalization` has nothing to marginalize here (no group is structurally non-informative), so it reproduces `joint_laplace`; `shrink_to_prior_mean` engages only once group 0's information drops below the threshold (gaps 24 and 36). The gap-24 row is worth noting: `joint_laplace` itself is 0.10 nats off there (the oracle was cross-checked against independent importance sampling, a hand check no report holds) because group 0's posterior is shaped by the nonlinear `exp(−k·T·e^κ)` carry-over path; shrinking that group happened to land *closer* to the truth. FOCE's single † is an iteration cap at the gap (24 h) where the carry-over information crosses the prior's scale. ‡ marks a composed evaluation that fell back to the full-width path: on this design every gap does (normalized dropped sensitivity 0.07–0.47), so `composed` reproduces `joint_laplace`, or `shrink_to_prior_mean` where full-width screening pins group 0 (gap 36).
+<!-- lt-carry-reading:end -->
 
 ### Occasion spacing (K=3, every occasion sampled) vs `joint_laplace`
 
 ![latent treatments vs occasion spacing](assets/latent-treatment-spacing.png)
 
-`block_elimination`'s error tracks its reported dropped carry-over sensitivity (right panel): +0.26
-nats at 12h spacing (dropped ‖∂state/∂κ_prev‖ ≈ 28 mg), +0.01 at 36h, and indistinguishable from
-`joint_laplace` from 72h on (dropped sensitivity 1e-2 → 4e-9). `composed` falls back through 36h
-(normalized 0.56 → 0.14) and keeps the block result from 72h on (0.002, +0.0001 nats). FO sits 0.8–1.1 nats low throughout:
-these occasions deviate from the typical profile by ±20–30%, well into where a first-order expansion
-in κ at 0 breaks down; FOCE stays within 0.03–0.08.
+<!-- lt-spacing:start -->
+`block_elimination`'s error tracks its reported dropped carry-over sensitivity (right panel): +0.26 nats at 12 h spacing (dropped ‖∂state/∂κ_prev‖ ≈ 28 mg), +0.01 at 36 h, and indistinguishable from `joint_laplace` from 72 h on (dropped sensitivity 1e-02 at 72 h, 4e-09 at 168 h). `composed` falls back through 36 h (normalized 0.56 → 0.14) and keeps the block result from 72 h on (0.002, +0.0001 nats). FO sits 0.8–1.1 nats low throughout: these occasions deviate from the typical profile by ±20–30%, well into where a first-order expansion in κ at 0 breaks down; FOCE stays within 0.03–0.08.
+<!-- lt-spacing:end -->
 
 ### π sweep (K=2, occasions disagreeing with the typical profile) vs the 3D oracle
 
 ![latent treatments vs pi](assets/latent-treatment-pi.png)
 
-With both occasions sampled and far from any carry-over, `joint_laplace`, `structural_marginalization`,
-`shrink_to_prior_mean`, and `block_elimination` coincide (0.013–0.022 nats from the oracle). FOCE is
-within 0.05 at every π and within 0.004 from π ≥ 0.3. FO's error is not monotone in π (−0.35 at
-π=0.05, +0.10–0.11 beyond): it depends on how far the fixed κ=0 expansion point sits from where the
-data put kappa relative to the prior's width.
+<!-- lt-pi:start -->
+With both occasions sampled and far from any carry-over, `joint_laplace`, `structural_marginalization`, `shrink_to_prior_mean`, and `block_elimination` coincide (0.013–0.022 nats from the oracle). FOCE is within 0.04 at every π and within 0.004 from π ≥ 0.3. FO's error is not monotone in π (−0.35 at π=0.05, +0.10 to +0.11 beyond): it depends on how far the fixed κ=0 expansion point sits from where the data put kappa relative to the prior's width.
+<!-- lt-pi:end -->
 
 ### `shrink_to_prior_mean` threshold on a sparse 10-dose regimen
 
-Ten IV doses q12h, two samples after doses 1, 4, 7 and 10 only. Groups alternate between directly
-observed (information ≈ 424), carry-over-only one dose before a sampled occasion (≈ 9.7), and
-carry-over-only two doses before (≈ 0.08); the prior precision `1/π²` is ≈ 11.
+<!-- lt-shrink-intro:start -->
+Ten IV doses q12h, two samples after doses 1, 4, 7 and 10 only. Groups alternate between directly observed (information ≈ 424), carry-over-only one dose before a sampled occasion (≈ 9.7), and carry-over-only two doses before (≈ 0.08); the prior precision `1/π²` is ≈ 11.
+<!-- lt-shrink-intro:end -->
 
 ![shrink_to_prior_mean threshold sweep](assets/latent-treatment-shrink-threshold.png)
 
+<!-- lt-shrink-table:start -->
 | threshold | shrunk | laplace_nll − joint_laplace |
-|---:|---:|---:|
+|---:|---|---:|
 | 0, 0.01 | 0 | 0 |
 | 0.1, 1 | 3 (occasions 2, 5, 8) | +0.0017 |
 | 10, 100 | 6 (+ occasions 3, 6, 9) | +0.41 |
 | 1000 | 10 (every occasion) | +6.8 |
+<!-- lt-shrink-table:end -->
 
-Shrinking groups whose information is two orders below the prior precision costs 0.002 nats;
-shrinking groups whose information is comparable to it costs 0.4. Information *relative to the
-prior precision*, not an absolute threshold, is the quantity that predicts the cost — an input to
-Decision Gate 1's eligibility rule (§7).
+<!-- lt-shrink-reading:start -->
+Shrinking groups whose information is two orders below the prior precision costs 0.002 nats; shrinking groups whose information is comparable to it costs 0.4. Information *relative to the prior precision*, not an absolute threshold, is the quantity that predicts the cost — an input to Decision Gate 1's eligibility rule (§7).
+<!-- lt-shrink-reading:end -->
 
 ### Cost vs number of occasions
 
@@ -386,21 +377,19 @@ every other number in the report is deterministic).
 
 ![latent treatment cost vs K](assets/latent-treatment-cost.png)
 
-| K | joint | structural | shrink | block | FO | FOCE | composed |
+<!-- lt-cost-table:start -->
+| K | joint (ms) | structural | shrink | block | FO | FOCE | composed |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 0.02 ms | 0.02 | 0.02 | 0.02 | 0.08 | 0.08 | 0.03 |
-| 4 | 0.20 | 0.20 | 0.23 | 0.18 | 0.67 | 0.70 | 0.42 ‡ |
-| 16 | 2.99 | 2.91 | 3.25 | 0.72 | 8.0 | 9.4 | 4.2 ‡ |
+| 1 | 0.01 | 0.01 | 0.01 | 0.01 | 0.05 | 0.05 | 0.02 |
+| 2 | 0.03 | 0.03 | 0.03 | 0.04 | 0.17 | 0.13 | 0.07 ‡ |
+| 4 | 0.08 | 0.07 | 0.09 | 0.10 | 0.29 | 0.28 | 0.19 ‡ |
+| 8 | 0.21 | 0.22 | 0.25 | 0.19 | 9.34 | 0.82 | 0.46 ‡ |
+| 16 | 0.78 | 0.76 | 0.84 | 0.36 | 3.08 | 2.76 | 1.24 ‡ |
+<!-- lt-cost-table:end -->
 
-`block_elimination` is the only strategy whose sensitivity width stays flat (`q + r = 2`) as `K`
-grows, and at K=16 it is already 4× faster than `joint_laplace`. Both `linearized_kappa` variants
-are *slower* than `joint_laplace` in this implementation: they still run the full-width
-second-order pass (for `∂J/∂η`) and add dense `N×N` marginal-covariance algebra, and FOCE adds an
-inner kappa solve per outer evaluation. That is a property of this research implementation, not
-of linearization in general — a first-order-only pass would change it — but as implemented,
-linearization buys no speed. At 24h spacing every `composed` evaluation with K ≥ 2 falls back (normalized dropped
-sensitivity ≈ 0.05), so it pays for the block attempt *and* `joint_laplace` — the cost side of the
-calibration problem §5 documents.
+<!-- lt-cost-reading:start -->
+`block_elimination` is the only strategy whose sensitivity width stays flat (`q + r = 2`) as `K` grows; it is no faster than `joint_laplace` below K = 8, and at K=16 it is 2.2× faster. Both `linearized_kappa` variants are *slower* than `joint_laplace` in this implementation: they still run the full-width second-order pass (for `∂J/∂η`) and add dense `N×N` marginal-covariance algebra, and FOCE adds an inner kappa solve per outer evaluation. That is a property of this research implementation, not of linearization in general — a first-order-only pass would change it — but as implemented, linearization buys no speed. At 24h spacing every `composed` evaluation with K ≥ 2 falls back (normalized dropped sensitivity 0.25–0.32), so it pays for the block attempt *and* `joint_laplace` — the cost side of the calibration problem §5 documents.
+<!-- lt-cost-reading:end -->
 
 ## 5. Composed latent treatment
 
