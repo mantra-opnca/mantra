@@ -127,10 +127,10 @@ Model: one_compartment_linear routes {iv, extravascular}, route-scoped F; operat
   declare a `generic_ode` direct extravascular route instead.
 - The checkpointed adjoint splits a `generic_ode` subject into chained chunks at every bolus after
   `t = 0`, as it does at a partial reset, instead of handing the jump to diffsol as a root + reset
-  (issue #261: that reset-with-jump adjoint was off by up to 100% for a bolus into the *first*,
+  (issue #261: that reset-with-jump adjoint was far off for a bolus into the *first*,
   unobserved compartment of a depot-first model, on the unchanged single-route `direct` dosing and on
-  a route set alike). `multi_route_generic_ode.rs` asserts adjoint = dense gradient (1e-4) for those
-  designs, which failed at 0.6-1.0 before the split and now agree at ~1e-6. The root cause inside
+  a route set alike; see History). `multi_route_generic_ode.rs` asserts adjoint = dense gradient (1e-4) for those
+  designs, which failed before the split. The root cause inside
   diffsol's reset path was not isolated; an infusion boundary (an identity reset) was never affected.
   The cost is one forward-only and one backward chunk solve per bolus after `t = 0`.
 - The PharmPy adapter refuses every route set explicitly: PharmPy fixes the dose type in the
@@ -147,3 +147,7 @@ cargo test -p mantra-engine --test route_acceptance_matrix --test multi_route \
 cargo test -p mantra-fit --release --test multi_route_recovery
 cargo test -p mantra-identifiability --test design_ablations
 ```
+
+## History
+
+- Issue #261 (development-time measurement, no report): handing a bolus after `t = 0` to diffsol's reset-with-jump adjoint left the adjoint off the dense gradient by up to 100% (scaled differences of 0.6 to 1.0 in the failing designs); superseded by the chained-chunk split described above, after which the designs agree to about `1e-6`; the measurements were never written to a report.
