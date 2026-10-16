@@ -18,14 +18,15 @@ directory is the evidence for what the audit measures and for where its threshol
 
 ## Findings
 
+<!-- generated:findings:begin -->
 1. **One threshold range separates every failing fit of this kind from every converged fit.**
    Any threshold from 0.02 to 0.5 flags the same 16 fits, all of them fits that did not
    converge, and none of the 810 that did (section 5). The nearest converged fit is at 0.553;
-   the issue's fit at its default 30 iterations is at 0.018.
+   the issue's fit at its default 30 iterations is at 0.0180.
 2. **The statistic measures the error it claims, in nats.** Followed down the issue's descent,
    the subject's Laplace term is below the Simpson integral of its marginal by half the
-   logarithm of the eigenvalue, to within 0.12 nats over two decades (section 3). An
-   eigenvalue of 0.5 is a term off by 0.35 nats, 0.3 by 0.6, 0.1 by 1.15, 0.018 by 2.0.
+   logarithm of the eigenvalue, to within 0.12 nats over the 2.4 decades of eigenvalue the descent spans (section 3). An
+   eigenvalue of 0.5 is a term off by 0.35 nats, 0.3 by 0.60, 0.1 by 1.15, 0.0180 by 2.01.
 3. **It is a detector of this failure, not a ranking of Laplace accuracy.** Among ordinary
    subjects (eigenvalue above 1) the term's error is a few hundredths of a nat and does not
    follow the eigenvalue. `mantra laplace-adequacy` is the tool for that.
@@ -33,11 +34,11 @@ directory is the evidence for what the audit measures and for where its threshol
    population's, in median absolute deviations, puts the failing subjects no further out than
    ordinary subjects of other fits (section 3, third panel).
 5. **It tells this cause from the others.** Of the 43 fits that did not converge, 16 are this
-   pattern. The four-dose stiff fits that end with a covariance at its boundary read 1.00 and
-   carry their own diagnostics; the remaining calibration fits read 0.65 and above.
+   pattern. The 5 four-dose stiff fits that end with a covariance at its boundary read 1.000
+   and carry their own diagnostics; the other 22 read 0.65 and above.
 6. **Issue #252's failed Laplace fits are this pattern.** The calibration's weak/sparse
-   scenario has nine fits at 0.005 or below, none of them converged, and nothing else under
-   0.56.
+   scenario has 9 fits at 0.00504 or below, none of them converged, and nothing else under
+   0.560.
 7. **More nodes is the remedy only when there are enough of them.** On the issue's data set
    three nodes per dimension crawl as Laplace does (0.006); five converge with the subject at
    0.82. Issue #268's descent is the three-node objective reaching 5e-05.
@@ -45,10 +46,11 @@ directory is the evidence for what the audit measures and for where its threshol
    have ended 10 of the 19 replayed fits that never converge, a median of 87 iterations early,
    and none of the 214 that go on to converge. On the issue's data set the estimates at that
    stop are those at 100 iterations to within 0.3 percentage points of every structural
-   parameter and 13 points of a variance; the fit has already left the answer by then
+   parameter and 14 points of a variance; the fit has already left the answer by then
    (section 6).
 9. **Every block was auditable.** All 25,357 recomputed Hessians matched the log-determinant
    their fit reported, and none was indefinite.
+<!-- generated:findings:end -->
 <!-- generated:block-evaluation-finding:begin -->
 10. **No evaluation reads a Laplace term from a shifted factor (issue #276, section 11).** A block whose Hessian has no Cholesky factor where its mode search ended has no Laplace term and fails by name, on the occasion and group carriers as on the single-level one. Of the 33 committed structured fits the invariance gates run, 7 meet a trial that lands on such a block and refuse it; all 7 are fits of the three-subject occasion fixture that do not converge. Every one of the 33 has the model, the objective and the objective at every iteration that it had before the rule, to the bit: the shifted values those trials used to return were never good enough to be accepted.
 <!-- generated:block-evaluation-finding:end -->
@@ -95,9 +97,9 @@ The eigenvalue is not read off `W` as formed. Where `H` has a Cholesky factor `R
 (`H = R R^T`), `W^-1 = N N^T` with `N = L^-1 R^-T`, and the smallest eigenvalue of `W` is
 `1 / sigma_max(N)^2`: a singular value decomposition is accurate to `eps * sigma_max`, which for
 `N` is relative accuracy at the small end of `W`'s spectrum. Decomposing `W` itself is accurate to
-`eps * lambda_max(W)`, and a fit that has driven a variance to 1e20 then loses the small
+`eps * lambda_max(W)`, and a fit that has driven a variance far out then loses the small
 eigenvalue entirely, sign included. The invariance gate caught exactly that: a diverged Fisher
-fit of the consolidation suite, with an `Omega` of condition 5e21, was reported as indefinite
+fit of the consolidation suite, with a nearly singular `Omega`, was reported as indefinite
 although its Hessian has a Cholesky factor. Whether a Hessian is positive definite is its own
 factor's to say; the eigenvalue only says how nearly singular it is.
 
@@ -391,20 +393,18 @@ decomposition of a matrix the size of the block.
 
 Taken by the maintainer on 2026-10-09 with the sections above.
 
+<!-- generated:decisions:begin -->
 | Question | Decision | What it rests on |
 |---|---|---|
-| Where the threshold sits | **0.3**, a default the caller can change (`FitConfig::conditional_hessian_flag_below`, `--conditional-hessian-flag-below` on every `fit*` command) | A Laplace term off by about 0.6 nats. 1.8 times below the nearest converged fit (0.553) and 17 times above the issue's fit at its default 30 iterations (0.018), which it names from iteration 12 (section 6). The same value for adaptive-quadrature fits and for every class of a mixture. |
+| Where the threshold sits | **0.3**, a default the caller can change (`FitConfig::conditional_hessian_flag_below`, `--conditional-hessian-flag-below` on every `fit*` command) | A Laplace term off by about 0.6 nats. 1.8 times below the nearest converged fit (0.553) and 17 times above the issue's fit at its default 30 iterations (0.0180), which it names from iteration 12 (section 6). The same value for adaptive-quadrature fits and for every class of a mixture. |
 | Whether a finding un-qualifies the fit's uncertainty | **Yes, every finding**: a nearly singular block, one that is not positive definite, and one that could not be audited. The finding's message is a line of `boundary_diagnostics` | At 0.3 it changes no converged fit of the corpus (0 of 810): every flagged fit had already failed to converge. |
 | Whether a fit stops on it | **Opt-in** (`StoppingPolicy::conditional_hessian_stop_below`, `--conditional-hessian-stop-below`), off by default | A stop below 0.3 would have ended 10 of 19 never-converging fits a median of 87 iterations early and none of 214 converging ones, and would have changed no estimate (section 6). It costs one Hessian per block per iteration. |
 | Other surfaces | The `fit*` commands print the finding to **stderr**; `mantra laplace-adequacy` reports each subject's **eigenvalue** | A fit writes a JSON result, so a finding reached nobody who did not open it; a model can now be audited at a point without fitting it. |
+<!-- generated:decisions:end -->
 
-What the audit changes in results that existed before it: `just consolidation-invariance
-a38277e3` (every optimizer, the four structured fitters, their uncertainty reports and the fit
-commands, against the commit before the audit) leaves 245 of 255 cases byte-identical. The ten
-that differ are the four `--help` texts of the fit commands, and six cases on the checked-in
-three-subject occasion fixture, whose `subject-2` ends at an eigenvalue of 0.0009 to 0.08: its
-fits now carry the finding and its two uncertainty reports are unqualified for it. Those are
-declared in `validation/scripts/execution_invariance.py`.
+<!-- generated:occasion-fixture:begin -->
+The audit's finding on committed results: on the checked-in three-subject occasion fixture, `subject-2` ends at an eigenvalue of 8.65e-04 in the study's unconverged occasion fit (section 7), so that fixture's fits carry the finding and the uncertainty reports computed at them are unqualified for it. The invariance gates declare those differences in `validation/scripts/execution_invariance.py`.
+<!-- generated:occasion-fixture:end -->
 
 What was not built, and why:
 
@@ -527,7 +527,7 @@ no factor in one of two cases.
   definite at its root. Two of the eight block searches recorded by the engine's golden
   dose-path test (`crates/mantra-engine/tests/occasion_dose_paths_golden.rs`, a deliberate
   misfit of a `generic_ode` amount against observations a hundred times smaller) used to return
-  a Laplace term read from a matrix shifted by over a hundred, one of them from a search that
+  a Laplace term read from a shifted matrix, one of them from a search that
   reports `converged`. Both are now refused by name; the other six recorded results are
   unchanged to the bit. The shrink treatment is a third instance of the same thing: its
   full-width curvature is evaluated at a point that is a mode of the searched problem only, and
@@ -717,12 +717,9 @@ count. The two invariance gates are the evidence for that:
 `just execution-invariance 9a46f194` at `ecc348d4`, its own baseline: 319 of 349 cases byte-identical, as at `0b853a1d` before the issue. Of its cases, every CLI line of `just validation` at one and four threads, the 1 whose document is not the one it was before the issue is `uncertainty/occasion/connection-aware`, under the declaration its earlier difference already had, now naming this issue too.
 <!-- generated:reader-gate:end -->
 
-That one report differs by what this issue adds and by nothing else. It is the three-subject
-occasion fixture's connection-aware report, which section 11 counts 15 of 16 failed draws in. Its
-one evaluated draw was read where all three subjects' searches stopped short. That draw now names
-them in `unconverged_blocks`, `d_ofv.unconverged_draws` is 1, the record and its sentence are
-there, and the report says, as before, that it is not qualified. Every exploration, geometry and
-other uncertainty case of the gates is quiet.
+<!-- generated:reader-draw:begin -->
+That one report differs by what this issue adds and by nothing else. It is the three-subject occasion fixture's connection-aware report, which section 11 counts 15 of 16 failed draws in. Its one evaluated draw was read where all three subjects' searches stopped short. That draw now names them in `unconverged_blocks`, `d_ofv.unconverged_draws` counts it, the record and its sentence are there, and the report says, as before, that it is not qualified. Every exploration, geometry and other uncertainty case of the gates is quiet.
+<!-- generated:reader-draw:end -->
 
 ### Tests
 
@@ -785,3 +782,19 @@ just laplace-curvature-mutations   # sections 10, 11 and 12; writes reports/muta
 just block-evaluation-census       # section 11; writes reports/block_evaluations.json
 just validation                    # re-renders this README from the committed reports
 ```
+
+## History
+
+- c66be454 (2026-10-09): the diverged Fisher fit that showed why the eigenvalue is read from the
+  factor (a variance driven to about `1e20`, an `Omega` of condition about `5e21`), seen once in
+  an invariance-gate run with no kept report; superseded by the factor-based eigenvalue section 1
+  describes; see git history at c66be454.
+- c66be454 (2026-10-09): `just consolidation-invariance a38277e3`, the audit against the commit
+  before it, left 245 of 255 cases byte-identical (the four fit commands' `--help` texts and six
+  cases on the three-subject occasion fixture differed); its report was not kept; superseded by
+  the kept gate runs of sections 11 and 12 (`reports/invariance_c9e10c4d.json`,
+  `reports/invariance_638ec9ef.json`); see git history at c66be454.
+- db50fbf3 (2026-10-13): the size of the shift the block-elimination treatment used to take on
+  the golden dose-path test's two misfit searches ("over a hundred"), read from the test's output
+  with no kept report; superseded by their refusal by name (section 11); see git history at
+  db50fbf3.

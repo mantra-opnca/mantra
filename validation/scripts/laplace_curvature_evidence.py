@@ -416,6 +416,206 @@ def cost_block(report):
                  ["---", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
+# ---- prose rendered from the study (issue #174) --------------------------------------------------
+
+DEFAULT_THRESHOLD = 0.3   # FitConfig::conditional_hessian_flag_below's default
+ISSUE_FIT = "stiff.screen_6_64_11"
+
+
+def finished_fits(fits):
+    return [f for f in fits if f.get("finished") and least(f)]
+
+
+def separating_range(fits):
+    """The thresholds of THRESHOLDS that flag exactly the fits the default flags and no converged
+    fit: (lowest, highest, the flagged fits)."""
+    finished = finished_fits(fits)
+    flagged = {f["tag"] for f in finished if least(f)[0] < DEFAULT_THRESHOLD}
+    same = [t for t in THRESHOLDS
+            if {f["tag"] for f in finished if least(f)[0] < t} == flagged]
+    if any(f["converged"] for f in finished if f["tag"] in flagged):
+        raise SystemExit("the default threshold flags a converged fit; rewrite findings 1 and 9")
+    return min(same), max(same), [f for f in finished if f["tag"] in flagged]
+
+
+def early_stop_at(fits, threshold):
+    """(fits that never converge stopped, of how many; median iterations saved; converging fits
+    stopped before they did, of how many)."""
+    replayed = [f for f in fits if f.get("finished") and "replay" in f and least(f)]
+    converged = [f for f in replayed if f["converged"]]
+    unconverged = [f for f in replayed if not f["converged"]]
+    stops = [(f, s) for f in unconverged if (s := first_below(f, threshold))]
+    false_stops = [f for f in converged if (s := first_below(f, threshold)) and not s.get("final")]
+    saved = [f["iterations"] - s["cap"] for f, s in stops]
+    return len(stops), len(unconverged), statistics.median(saved), len(false_stops), len(converged)
+
+
+def stop_against_long(report, threshold):
+    """Percentage-point differences, from the truth, between the issue's data set stopped below
+    `threshold` and at 100 iterations: (largest over structural parameters, over variances)."""
+    by_tag = {f["tag"]: f for f in report["fits"]}
+    long = by_tag[f"{ISSUE_FIT}.i100"]
+    truth = report["corpus"]["stiff_truth_64x"]
+    stop = first_below(long, threshold)
+    structural = max(abs(100 * (stop["parameters"][n] - long["parameters"][n]) / truth["parameters"][n])
+                     for n in truth["parameters"])
+    variance = max(abs(100 * (a[i][i] - b[i][i]) / truth["variance"])
+                   for key in long["covariances"]
+                   for a, b in [(stop["covariances"][key], long["covariances"][key])]
+                   for i in range(len(a)))
+    return structural, variance
+
+
+def findings_block(report):
+    fits = report["fits"]
+    by_tag = {f["tag"]: f for f in fits}
+    finished = finished_fits(fits)
+    converged = [f for f in finished if f["converged"]]
+    unconverged = [f for f in finished if not f["converged"]]
+    low, high, flagged = separating_range(fits)
+    nearest = min(least(f)[0] for f in converged)
+    issue = least(by_tag[ISSUE_FIT])[0]
+
+    descent = [row for _, row in descent_rows(fits)]
+    gap = max(abs(r["laplace_term_error"] - 0.5 * math.log(r["eigenvalue"])) for r in descent)
+    spread = [r["eigenvalue"] for r in descent]
+    decades = math.log10(max(spread) / min(spread))
+    nats = ", ".join(f"{value:g} by {-0.5 * math.log(value):.2f}" for value in (0.3, 0.1))
+
+    four_dose = [f for f in unconverged if f["corpus"] == "stiff"
+                 and f.get("design", "").startswith("four") and least(f)[0] >= DEFAULT_THRESHOLD]
+    others = [f for f in unconverged if f not in flagged and f not in four_dose]
+    if not four_dose or any(f["boundary_diagnostics"] == 0 for f in four_dose):
+        raise SystemExit("finding 5 says the four-dose stiff fits carry their own diagnostics; rewrite it")
+
+    weak = [f for f in finished if group_of(f) == "calibration, weak/sparse"]
+    weak_flagged = [f for f in weak if least(f)[0] < DEFAULT_THRESHOLD]
+    if any(f["converged"] for f in weak_flagged):
+        raise SystemExit("finding 6 says no flagged weak/sparse fit converged; rewrite it")
+    weak_rest = min(least(f)[0] for f in weak if least(f)[0] >= DEFAULT_THRESHOLD)
+
+    three, five = by_tag[f"{ISSUE_FIT}.n3"], by_tag[f"{ISSUE_FIT}.n5"]
+    if three["converged"] or not five["converged"]:
+        raise SystemExit("finding 7 says three nodes do not converge and five do; rewrite it")
+    ravine = least(by_tag["ravine.bfgs_n3"])[0]
+
+    stopped, never, saved, false_stops, going_on = early_stop_at(fits, DEFAULT_THRESHOLD)
+    if false_stops:
+        raise SystemExit("finding 8 says a stop at the default ends no converging fit; rewrite it")
+    structural, variance = stop_against_long(report, DEFAULT_THRESHOLD)
+
+    audited = sum(f["audited_blocks"] or 0 for f in fits if f.get("finished"))
+    not_audited = sum(len(f["not_audited"]) for f in fits if f.get("finished"))
+    indefinite = sum(f["not_positive_definite"] for f in fits if f.get("finished"))
+    if not_audited or indefinite:
+        raise SystemExit("finding 9 says every block was auditable and none indefinite; rewrite it")
+
+    return f"""1. **One threshold range separates every failing fit of this kind from every converged fit.**
+   Any threshold from {low:g} to {high:g} flags the same {len(flagged)} fits, all of them fits that did not
+   converge, and none of the {len(converged)} that did (section 5). The nearest converged fit is at {sig(nearest)};
+   the issue's fit at its default 30 iterations is at {sig(issue)}.
+2. **The statistic measures the error it claims, in nats.** Followed down the issue's descent,
+   the subject's Laplace term is below the Simpson integral of its marginal by half the
+   logarithm of the eigenvalue, to within {math.ceil(gap * 100) / 100:.2f} nats over the {decades:.1f} decades of eigenvalue the descent spans (section 3). An
+   eigenvalue of 0.5 is a term off by {-0.5 * math.log(0.5):.2f} nats, {nats}, {sig(issue)} by {-0.5 * math.log(issue):.2f}.
+3. **It is a detector of this failure, not a ranking of Laplace accuracy.** Among ordinary
+   subjects (eigenvalue above 1) the term's error is a few hundredths of a nat and does not
+   follow the eigenvalue. `mantra laplace-adequacy` is the tool for that.
+4. **The issue's own suggestion separates poorly.** A log-determinant far below the
+   population's, in median absolute deviations, puts the failing subjects no further out than
+   ordinary subjects of other fits (section 3, third panel).
+5. **It tells this cause from the others.** Of the {len(unconverged)} fits that did not converge, {len(flagged)} are this
+   pattern. The {len(four_dose)} four-dose stiff fits that end with a covariance at its boundary read {sig(min(least(f)[0] for f in four_dose))}
+   and carry their own diagnostics; the other {len(others)} read {sig(min(least(f)[0] for f in others), 2)} and above.
+6. **Issue #252's failed Laplace fits are this pattern.** The calibration's weak/sparse
+   scenario has {len(weak_flagged)} fits at {sig(max(least(f)[0] for f in weak_flagged))} or below, none of them converged, and nothing else under
+   {sig(weak_rest)}.
+7. **More nodes is the remedy only when there are enough of them.** On the issue's data set
+   three nodes per dimension crawl as Laplace does ({sig(least(three)[0], 1)}); five converge with the subject at
+   {sig(least(five)[0], 2)}. Issue #268's descent is the three-node objective reaching {sig(ravine, 1)}.
+8. **Stopping on it would save iterations and change no estimate.** Below {DEFAULT_THRESHOLD:g} a stop would
+   have ended {stopped} of the {never} replayed fits that never converge, a median of {saved:g} iterations early,
+   and none of the {going_on} that go on to converge. On the issue's data set the estimates at that
+   stop are those at 100 iterations to within {math.ceil(structural * 10) / 10:.1f} percentage points of every structural
+   parameter and {math.ceil(variance):.0f} points of a variance; the fit has already left the answer by then
+   (section 6).
+9. **Every block was auditable.** All {audited:,} recomputed Hessians matched the log-determinant
+   their fit reported, and none was indefinite."""
+
+
+def decisions_block(report):
+    fits = report["fits"]
+    by_tag = {f["tag"]: f for f in fits}
+    converged = [f for f in finished_fits(fits) if f["converged"]]
+    nearest = min(least(f)[0] for f in converged)
+    issue = least(by_tag[ISSUE_FIT])[0]
+    named_from = first_below(by_tag[f"{ISSUE_FIT}.i100"], DEFAULT_THRESHOLD)["cap"]
+    flagged_converged = sum(least(f)[0] < DEFAULT_THRESHOLD for f in converged)
+    stopped, never, saved, false_stops, going_on = early_stop_at(fits, DEFAULT_THRESHOLD)
+    rows = [
+        ["Where the threshold sits",
+         f"**{DEFAULT_THRESHOLD:g}**, a default the caller can change (`FitConfig::conditional_hessian_flag_below`, "
+         "`--conditional-hessian-flag-below` on every `fit*` command)",
+         f"A Laplace term off by about {-0.5 * math.log(DEFAULT_THRESHOLD):.1f} nats. "
+         f"{nearest / DEFAULT_THRESHOLD:.1f} times below the nearest converged fit ({sig(nearest)}) and "
+         f"{DEFAULT_THRESHOLD / issue:.0f} times above the issue's fit at its default 30 iterations "
+         f"({sig(issue)}), which it names from iteration {named_from} (section 6). The same value for "
+         "adaptive-quadrature fits and for every class of a mixture."],
+        ["Whether a finding un-qualifies the fit's uncertainty",
+         "**Yes, every finding**: a nearly singular block, one that is not positive definite, and one "
+         "that could not be audited. The finding's message is a line of `boundary_diagnostics`",
+         f"At {DEFAULT_THRESHOLD:g} it changes no converged fit of the corpus ({flagged_converged} of "
+         f"{len(converged)}): every flagged fit had already failed to converge."],
+        ["Whether a fit stops on it",
+         "**Opt-in** (`StoppingPolicy::conditional_hessian_stop_below`, `--conditional-hessian-stop-below`), "
+         "off by default",
+         f"A stop below {DEFAULT_THRESHOLD:g} would have ended {stopped} of {never} never-converging fits "
+         f"a median of {saved:g} iterations early and {'none' if not false_stops else false_stops} of "
+         f"{going_on} converging ones, and would have changed no estimate (section 6). It costs one "
+         "Hessian per block per iteration."],
+        ["Other surfaces",
+         "The `fit*` commands print the finding to **stderr**; `mantra laplace-adequacy` reports each "
+         "subject's **eigenvalue**",
+         "A fit writes a JSON result, so a finding reached nobody who did not open it; a model can now "
+         "be audited at a point without fitting it."],
+    ]
+    return table(["Question", "Decision", "What it rests on"], ["---", "---", "---"], rows)
+
+
+def occasion_fixture_block(report):
+    occasion = next(f for f in report["fits"] if f["tag"] == "structured.0")
+    value, block = least(occasion)
+    if value >= DEFAULT_THRESHOLD:
+        raise SystemExit("section 9 says the three-subject occasion fixture is flagged; rewrite it")
+    return (f"The audit's finding on committed results: on the checked-in three-subject occasion "
+            f"fixture, `{block}` ends at an eigenvalue of {sig(value)} in the study's "
+            f"{'converged' if occasion['converged'] else 'unconverged'} occasion fit (section 7), so "
+            "that fixture's fits carry the finding and the uncertainty reports computed at them are "
+            "unqualified for it. The invariance gates declare those differences in "
+            "`validation/scripts/execution_invariance.py`.")
+
+
+def reader_draw_block():
+    report = census()
+    if report is None:
+        return NOT_COUNTED
+    entry = next(e for e in report["uncertainty_reports"]
+                 if e["case"] == "uncertainty/occasion/connection-aware")
+    evaluated = entry["draws"] - entry["failed"]
+    return (f"That one report differs by what this issue adds and by nothing else. It is the "
+            f"three-subject occasion fixture's connection-aware report, which section 11 counts "
+            f"{entry['failed']} of {entry['draws']} failed draws in. "
+            + (f"Its one evaluated draw was read" if evaluated == 1
+               else f"Its {evaluated} evaluated draws were read")
+            + " where all three subjects' searches stopped short. "
+            + ("That draw now names them" if evaluated == 1 else "Those draws now name them")
+            + " in `unconverged_blocks`, `d_ofv.unconverged_draws` counts "
+            + ("it" if evaluated == 1 else "them")
+            + ", the record and its sentence are there, and the report says, as before, that it is "
+            "not qualified. Every exploration, geometry and other uncertainty case of the gates is "
+            "quiet.")
+
+
 def mutations_block(issue=271):
     """The wrong implementations of one issue; a row with no issue of its own is #271's."""
     path = HERE / "reports/mutations.json"
@@ -790,6 +990,10 @@ def main():
         "block-evaluation-mutations": mutations_block(276),
         "reader-gate": reader_gate_block(),
         "reader-mutations": mutations_block(283),
+        "findings": findings_block(report),
+        "decisions": decisions_block(report),
+        "occasion-fixture": occasion_fixture_block(report),
+        "reader-draw": reader_draw_block(),
     }
     original = README.read_text()
     text = original
