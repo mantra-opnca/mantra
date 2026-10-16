@@ -23,12 +23,17 @@ matched fixtures and a demonstrated win; a negative result is a valid outcome.
 
 - **Shipped (Phase 1): shared-factorization Newton solve.** `SharedBlockLU` is the solver at all
   12 `bdf`/`esdirk34` × {second-order, directional, higher-order} × {segment, run} call sites. It
-  is a 4-8x win on the dense (second-order/directional) paths once `n_compartments > 1` and a
-  root-unchanged no-op everywhere else. Issue #130 closed with it (`ddc00aa0`).
-- **Rejected (Phase 2): finite-difference block-lower-triangular coupling (second-order only).**
-  The mechanism is real (Newton iterations drop by up to 27%), but computing the coupling terms by
+  is a several-fold win on the dense (second-order/directional) paths once `n_compartments > 1`
+  and a root-unchanged no-op everywhere else ([Phase 1's isolated effect](#phase-1s-isolated-effect-mammillary_carrier-linear-kinetics-version-n3-dim7)).
+  Issue #130 closed with it (`ddc00aa0`).
+- **Not a net win (Phase 2): finite-difference block-lower-triangular coupling (second-order
+  only).** The mechanism is real (Newton iterations drop), but computing the coupling terms by
   restricted finite differencing costs more than it saves at the scales tested, even after
-  caching. Not pursued further without a specific new idea for cutting its per-slot FD cost
+  caching ([Phase 2's isolated effect](#phase-2s-isolated-effect-mammillary_carrier-nonlinear-mm-elimination-version-n3-dim11)).
+  It is nonetheless wired into the second-order `bdf`/`esdirk34` call sites: `ode.rs` hands
+  `second_order_coupling_dependencies` to `SharedBlockLayoutGuard` in
+  `solve_ode_segment_second_order`/`solve_ode_run_second_order`, so the shipped-state snapshot
+  below runs with it. Not extended without a specific new idea for cutting its per-slot FD cost
   (analytic coupling derivation, or resolving the coloring interaction below).
 - **Higher-order path: exact Newton matrix shipped by another route (issue #270).** See
   [The higher-order path (issue #270)](#the-higher-order-path-issue-270).
@@ -77,14 +82,16 @@ Harness: `crates/mantra-fit/examples/newton_block_triangular_spike.rs`. Raw repo
 `reports/newton_block_triangular_spike.json`. Verification:
 `validation/scripts/verify_newton_block_triangular_spike.py`.
 
-The Phase 1 and Phase 2 before/after tables below were measured by comparing the tree against the
-pre-Phase-1 and pre-Phase-2 code, which no longer exists in the tree by design; they are not
-reproducible from the checked-in harness. The harness reproduces the shipped-state snapshot as an
-ongoing regression check.
+The Phase 1 and Phase 2 before/after tables below were measured once, at `ddc00aa0`, by comparing
+the tree against the pre-Phase-1 and pre-Phase-2 code, which no longer exists in the tree by
+design; no report holds them and the checked-in harness does not reproduce them. The harness
+reproduces the shipped-state snapshot as an ongoing regression check.
 
 ## Evidence
 
 ### Phase 1's isolated effect (`mammillary_carrier`, linear-kinetics version, n=3, dim=7)
+
+Measured once at `ddc00aa0`, not regenerated; producer change pending:
 
 | method | order | pre-Phase-1 | Phase 1 only | speedup | steps/Newton-iters |
 |---|---|---:|---:|---:|---|
@@ -102,30 +109,40 @@ there, and at higher order the dominant wall-time cost is RHS/Jacobian tape eval
 linear solve.
 
 The three n=1 fixtures (`linear_twin`/`mm_stiff`/`wide_carrier`) show no measurable Phase 1 win
-at any order (ratios cluster at 0.9x-1.4x, noise), as expected for a 1x1 shared block.
+at any order (ratios within run-to-run noise; measured once at `ddc00aa0`, not regenerated; producer change
+pending), as expected for a 1x1 shared block.
 
 ### Phase 2's isolated effect (`mammillary_carrier`, nonlinear MM-elimination version, n=3, dim=11)
+
+Measured once at `ddc00aa0`, not regenerated; producer change pending:
 
 | method | Phase 1 only | Phase 1+2 (no cache) | Phase 1+2 (cached) | Newton iters |
 |---|---:|---:|---:|---|
 | bdf | 13.27ms | 37.93ms (2.9x) | **27.43ms (2.1x)** | 263 → **252** (−4%) |
 | esdirk34 | 94.80ms | 218.75ms (2.3x) | **198.15ms (2.1x)** | 3424 → **2495** (−27%) |
 
-Exploiting the true coupling cuts Newton iterations, by up to 27% for `esdirk34`, but computing
-the coupling terms by restricted finite differencing of the real nonlinear `rhs` (one extra full
-RHS evaluation per coupling-bearing slot per `jac()` call) costs more than the iterations it
-saves. Caching the baseline `rhs(x)` evaluation across the many `jac()` calls diffsol makes per
-linearisation point is a measured 10-28% improvement, not enough to flip the sign. Predictions
-stay consistent with the `bdf` baseline (~1e-6 to 1e-9, see the full report), and the existing
-closed-form/finite-difference oracle suite
+Exploiting the true coupling cuts Newton iterations, most for `esdirk34`, but computing the
+coupling terms by restricted finite differencing of the real nonlinear `rhs` (one extra full RHS
+evaluation per coupling-bearing slot per `jac()` call) costs more than the iterations it saves.
+Caching the baseline `rhs(x)` evaluation across the many `jac()` calls diffsol makes per
+linearisation point improves on the uncached probe, not enough to flip the sign (both in the
+table above). The checked-in report is a later run of the cached Phase 1+2 configuration, the one
+the tree ships:
+
+<!-- phase2-shipped:start -->
+`mammillary_carrier` at second order: `bdf` 26.09ms and 252 Newton iterations; `esdirk34` 190.80ms and 2495 Newton iterations (median wall time; the snapshot below has every fixture).
+<!-- phase2-shipped:end -->
+
+The existing closed-form/finite-difference oracle suite
 (`ode::tests::generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point`,
-`ode::tests::generic_ode_eta_hessian_matches_closed_form_and_finite_difference`, and 21 others)
-passes unchanged.
+`ode::tests::generic_ode_eta_hessian_matches_closed_form_and_finite_difference`, and the rest of
+that module's second-order oracles) passes unchanged.
 
 ### Shipped-state snapshot (all four fixtures, `bdf`/`esdirk34` × second/higher order)
 
 See `reports/newton_block_triangular_spike.json` for the full machine-readable report; summary:
 
+<!-- snapshot:start -->
 | fixture | order | bdf steps/iters | esdirk34 steps/iters | esdirk34 pred diff vs bdf |
 |---|---|---|---|---:|
 | linear_twin (n=1) | second_order | 201/206 | 352/1338 | 1.3e-6 |
@@ -137,17 +154,21 @@ See `reports/newton_block_triangular_spike.json` for the full machine-readable r
 | mammillary_carrier (n=3) | second_order | 234/252 | 418/2495 | 2.3e-6 |
 | mammillary_carrier (n=3) | higher_order | 271/314 | 546/4323 | 9.9e-7 |
 
+Every run's largest prediction difference from `bdf`'s own second-order prediction at the same fixture lies between 1.5e-8 and 2.3e-6 (`bdf` higher-order included; `prediction_max_abs_diff_vs_bdf_second_order`).
+<!-- snapshot:end -->
+
 ## Decision gate
 
 1. **Does reusing the block-lower-triangular structure measurably improve Newton convergence
    (fewer iterations) or step acceptance rate, without changing the converged root?** Partial
    yes. The root is unchanged everywhere (bit-identical telemetry for Phase 1; predictions
-   consistent with `bdf` to 1e-6-1e-9 for Phase 2). Newton iterations drop with the true coupling
-   (up to 27% on the one fixture where it was tested), confirming the mechanism, but the
-   finite-difference implementation of that coupling costs more than it saves, so there is **no
-   net wall-time win from Phase 2 as implemented**. Phase 1 (the shared-factorization half of the
-   structure argument) *is* an unconditional win, 4-8x, for the dense (second-order/directional)
-   paths once `n_compartments > 1`, and a safe no-op everywhere else.
+   consistent with `bdf` for Phase 2, within the band the snapshot reports). Newton iterations
+   drop with the true coupling (on the one fixture where it was tested), confirming the
+   mechanism, but the finite-difference implementation of that coupling costs more than it saves,
+   so there is **no net wall-time win from Phase 2 as implemented**. Phase 1 (the
+   shared-factorization half of the structure argument) *is* an unconditional several-fold win for
+   the dense (second-order/directional) paths once `n_compartments > 1`, and a safe no-op
+   everywhere else (both from the one-off before/after tables above).
 
 2. **Is a shared factorization/preconditioner across sensitivity blocks feasible given diffsol's
    direct-solve-only integration points, or does it require bypassing diffsol's linear-solve
@@ -180,16 +201,15 @@ size the error test would allow, and the fourth-order pass exceeded its step bud
   packed system's linearisation is `(I - c J)` in jet arithmetic, with `J` an `n x n` matrix of
   jets differenced once per compartment from the packed right-hand side; it is factored by the
   Rosenbrock stepper's jet LU (`ode.rs` `JetNewton`, `shared_block_solver.rs` `ExactNewton`).
-- **What it costs where it is not needed.** Nothing measurable. The fourth-order pass of seven
-  fixtures that are not stiff takes 0.98 to 1.01 times as long as before. Six return the same
-  bits; the seventh met ten Newton failures before and differs at 6e-8. Always exact took 0.85
-  to 1.30 times as long, which is why it is not the rule.
+- **What it costs where it is not needed.** Nothing measurable on the fourth-order pass of
+  fixtures that are not stiff; always solving on the exact matrix costs more, which is why it is
+  not the rule.
 - **The directional solves stay block-diagonal**, measured and not assumed: on the same stiff
-  subjects at 1, 8 and 64 times the binding speed they finish with 0 to 40 Newton retries in 480
-  to 1,170 steps and no growth with stiffness. What their matrix leaves out is one level deep.
+  subjects their Newton retries do not grow with stiffness. What their matrix leaves out is one
+  level deep.
 
-The measurements, the tests and their controls are in `validation/execution/README.md`,
-section 12 ("The stiff fixtures, and the designs they replaced").
+The measurements, the tests and their controls are in
+[`validation/execution/README.md`, "The stiff fixtures, and the designs they replaced"](../execution/README.md#the-stiff-fixtures-and-the-designs-they-replaced).
 
 ## Scope limits
 
@@ -236,6 +256,10 @@ runs
 cargo run --release -p mantra-fit --example newton_block_triangular_spike
 python3 validation/scripts/verify_newton_block_triangular_spike.py
 ```
+
+and the snapshot table and the shipped-state paragraph are rendered from the report by
+`python3 validation/scripts/render_newton_block_triangular_spike.py` (`--check` fails when the page
+is out of date).
 
 On demand: an exploratory investigation, not a correctness/scientific-invariant gate, and not
 part of `just validation`.
