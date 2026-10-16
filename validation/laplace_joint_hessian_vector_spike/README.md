@@ -4,17 +4,18 @@
 coordinate. Issue #129 research question 3's `SubjectLaplaceHessianVectorOperator` covered only the
 `p x p` fixed-effect block, and the only source of the nuisance and cross blocks was the dense joint
 closure. That meant one `Hessian`-graded assembly per outer iterate, which is exactly what the
-matrix-free operator exists to avoid. This round asks whether the matrix-free machinery itself
+matrix-free operator exists to avoid. This study asks whether the matrix-free machinery itself
 extends to those blocks.
 
+<!-- header-finding:start -->
 **Header finding: yes, exactly, at no extra ODE cost.** One joint Hessian-vector product over the
 full `d = p + r + m` coordinate (`m = q(q+1)/2` Omega log-Cholesky coordinates) costs the same as
-research question 3's fixed-block product: measured `apply_joint / apply` = 0.95–1.01 at every
-point of every sweep. No derivative assembly on the joint-coordinate optimization path needs the
-dense closure anymore. The fixed-effect count `p` is the only dimension that moves the crossover
-against dense assembly; `q` and `r` leave it flat.
+research question 3's fixed-block product: measured `apply_joint / apply` = 0.99–1.01 at every point of every sweep. No derivative assembly on the joint-coordinate
+optimization path needs the dense closure anymore. The fixed-effect count `p` is the only dimension
+that moves the crossover against dense assembly; `q` and `r` leave it flat.
+<!-- header-finding:end -->
 
-## What this round delivers
+## What is built
 
 1. **`SubjectLaplaceHessianVectorOperator::apply_joint` /
    `apply_joint_with_logdet_directional_trace`** (`crates/mantra-information/src/laplace_hessian_vector.rs`),
@@ -74,11 +75,13 @@ sensitivity `u = Dη̂[w] = −H⁻¹(Qηθ·w)`.
 Per call, the cost is one augmented jet solve along `(w_f, w_r)`, at the same width RQ3 already
 pays, plus `O((p+r) q³ + m² q²)` dense algebra.
 
+<!-- pure-direction-cost:start -->
 **What is not free.** A pure-Omega or pure-residual direction still pays a jet solve: the η-only and
-theta-degree-1 slots come from the same jet. Measured cost is 0.77–0.87x of a mixed direction,
+theta-degree-1 slots come from the same jet. Measured cost is 0.74–0.90x of a mixed direction,
 because the direction column is zero, not skipped. Caching those slots once per subject would need
 an extra zero-direction `HessianVector` jet at construction. That costs roughly one apply, and
 Krylov directions are generically mixed, so it would not pay back. It was not built.
+<!-- pure-direction-cost:end -->
 
 ## Validation (`crates/mantra-information/src/laplace_hessian_vector.rs::tests`)
 
@@ -91,7 +94,7 @@ Two fixtures:
 
 | Check | Result |
 |---|---|
-| `apply_joint(e_i)` vs. **every** block of the dense closure (fixed, residual, Omega, all cross blocks), every basis direction plus a mixed direction | analytical: < 1e-10 relative (measured ~1e-14); `generic_ode`: < 1e-5 relative (measured ~4e-6, see below) |
+| `apply_joint(e_i)` vs. **every** block of the dense closure (fixed, residual, Omega, all cross blocks), every basis direction plus a mixed direction | analytical: < 1e-10 relative; `generic_ode`: < 1e-5 relative (see below) |
 | Symmetry `uᵀHw == wᵀHu` for directions mixing all three blocks | same per-fixture tolerances |
 | `apply` bit-equals the leading `p` rows of `apply_joint` (and the logdet trace) | exact equality |
 | **Independent FD re-solve oracle**: central-difference the full adjoint gradient along pure-residual, pure-Omega, and mixed directions, rebuilding the model via `with_residual_log_coordinates`/`with_omega(SpdPoint::from_coordinates)` and re-solving the mode at each point | < 1e-2 relative, both fixtures |
@@ -102,16 +105,19 @@ Two fixtures:
 
 About the `generic_ode` tolerance: the adaptive solver integrates the directional jet and the dense
 closure's augmentation on different step sequences. The operator's own `H[i][j]` and `H[j][i]`
-differ by the same ~4e-6 as it differs from the dense closure, so this is solver tolerance, not
-derivation error. The analytical fixture, with no such error source, agrees to ~1e-14. That is the
-check that pins the derivation. The benchmark re-asserts the mixed action against the dense closure
+differ by about as much as it differs from the dense closure, so this is solver tolerance, not
+derivation error. The analytical fixture, with no such error source, agrees to rounding (both
+measured once at `bcfa9878`, not regenerated; producer change pending). That is the check that pins
+the derivation. The benchmark re-asserts the mixed action against the dense closure
 at every sweep point before timing it.
 
 ## Benchmark (research question 4)
 
+<!-- setup:start -->
 Setup: `cargo run --release -p mantra-fit --example laplace_joint_hessian_vector_benchmark`, single
 subject, `n_states=3`, 5 repeats. Each axis is swept independently. Full data:
 `reports/laplace_joint_hessian_vector_benchmark.json`.
+<!-- setup:end -->
 
 Column definitions:
 
@@ -123,70 +129,64 @@ Column definitions:
 
 ### `p` axis (`q=1`, `r=1` additive)
 
+<!-- p-axis:start -->
 | `p` | `q` (`m`) | `r` | `d` | dense (ms) | `new` (ms) | `apply` fixed (ms) | `apply_joint` mixed (ms) | Ω-only (ms) | resid-only (ms) | crossover k | joint/fixed | MF Schur / dense |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2 | 1 (1) | 1 | 4 | 22.3 | 11.9 | 23.0 | 23.1 | 17.0 | 17.2 | 0.45 | 1.01 | 2.61 |
-| 4 | 1 (1) | 1 | 6 | 49.2 | 14.9 | 44.3 | 44.8 | 35.1 | 35.1 | 0.76 | 1.01 | 2.12 |
-| 6 | 1 (1) | 1 | 8 | 98.3 | 19.9 | 71.5 | 72.5 | 60.1 | 60.5 | 1.08 | 1.01 | 1.68 |
-| 9 | 1 (1) | 1 | 11 | 254.1 | 28.4 | 123.4 | 124.3 | 107.6 | 107.2 | 1.82 | 1.01 | 1.09 |
-| 12 | 1 (1) | 1 | 14 | 610.8 | 36.6 | 202.8 | 202.9 | 163.2 | 164.8 | 2.83 | 1.00 | 0.72 |
-| 16 | 1 (1) | 1 | 18 | 1,740.2 | 54.1 | 340.6 | 338.9 | 389.1 | 283.5 | 4.98 | 0.99 | 0.42 |
-| 20 | 1 (1) | 1 | 22 | 4,931.8 | 75.3 | 481.1 | 479.2 | 396.7 | 395.4 | 10.13 | 1.00 | 0.21 |
-| 24 | 1 (1) | 1 | 26 | 11,419.3 | 101.6 | 695.9 | 697.7 | 539.0 | 542.0 | 16.22 | 1.00 | 0.13 |
+| 2 | 1 (1) | 1 | 4 | 23.2 | 12.0 | 24.4 | 24.7 | 18.2 | 18.2 | 0.45 | 1.01 | 2.64 |
+| 4 | 1 (1) | 1 | 6 | 51.6 | 15.7 | 49.0 | 48.4 | 37.9 | 37.9 | 0.74 | 0.99 | 2.18 |
+| 6 | 1 (1) | 1 | 8 | 104.5 | 20.3 | 77.6 | 77.9 | 64.7 | 64.9 | 1.08 | 1.00 | 1.69 |
+| 9 | 1 (1) | 1 | 11 | 267.9 | 29.1 | 132.8 | 132.7 | 114.6 | 113.6 | 1.80 | 1.00 | 1.10 |
+| 12 | 1 (1) | 1 | 14 | 643.2 | 37.6 | 219.9 | 220.1 | 178.6 | 178.1 | 2.75 | 1.00 | 0.74 |
+| 16 | 1 (1) | 1 | 18 | 1,833.7 | 56.6 | 355.3 | 355.6 | 284.0 | 280.2 | 5.00 | 1.00 | 0.42 |
+| 20 | 1 (1) | 1 | 22 | 5,193.3 | 76.5 | 508.1 | 511.4 | 420.4 | 420.7 | 10.01 | 1.01 | 0.21 |
+| 24 | 1 (1) | 1 | 26 | 11,857.2 | 102.2 | 730.8 | 732.7 | 566.7 | 563.9 | 16.04 | 1.00 | 0.13 |
+<!-- p-axis:end -->
 
-This axis reproduces RQ3's `laplace_hessian_vector_benchmark.json` to within run-to-run noise. At
-`p=24` the fixed-block apply was 704.4 ms then and is 695.9 ms now.
+This axis repeats RQ3's `n_fixed` sweep on the same fixture; compare its fixed-block `apply` column
+with RQ3's
+([RQ3 wall time](../laplace_hessian_vector_spike/README.md#benchmark-wall-time-and-peak-memory)).
 
 ### `q` axis (`p=8`, `r=1` additive)
 
+<!-- q-axis:start -->
 | `p` | `q` (`m`) | `r` | `d` | dense (ms) | `new` (ms) | `apply` fixed (ms) | `apply_joint` mixed (ms) | Ω-only (ms) | resid-only (ms) | crossover k | joint/fixed | MF Schur / dense |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 8 | 1 (1) | 1 | 10 | 191.6 | 24.8 | 112.0 | 113.5 | 93.5 | 93.9 | 1.47 | 1.01 | 1.31 |
-| 8 | 2 (3) | 1 | 12 | 539.4 | 44.7 | 292.6 | 294.1 | 247.6 | 246.6 | 1.68 | 1.01 | 2.27 |
+| 8 | 2 (3) | 1 | 12 | 539.4 | 44.7 | 292.6 | 294.1 | 247.6 | 246.6 | 1.68 | 1.01 | 2.26 |
 | 8 | 3 (6) | 1 | 15 | 1,070.6 | 77.3 | 605.5 | 604.7 | 511.2 | 508.1 | 1.64 | 1.00 | 4.03 |
 | 8 | 4 (10) | 1 | 19 | 2,001.6 | 125.3 | 1,125.9 | 1,120.4 | 947.6 | 944.2 | 1.67 | 1.00 | 6.22 |
-| 8 | 6 (21) | 1 | 30 | 4,961.7 | 294.8 | 2,896.5 | 2,882.2 | 2,536.7 | 2,541.2 | 1.62 | 0.99 | 12.84 |
+| 8 | 6 (21) | 1 | 30 | 4,961.7 | 294.7 | 2,896.5 | 2,882.2 | 2,536.7 | 2,541.2 | 1.62 | 1.00 | 12.84 |
+<!-- q-axis:end -->
 
-**Resolved (#154).** An earlier run of this table showed `new` and the plain adjoint gradient
-jumping ~10x at `q>=3` (471.0/880.0/2,019.6 ms, marked `†`) while the jet itself grew smoothly —
-traced to `evaluate_subject_seeded`'s conditional-mode search: the synthetic chain's decoy etas
-are exchangeable (all multiplied, `ETA_0` included, into one carrier), making the data term's
-eta-eta Hessian exactly rank-one, regularized only by the diagonal `Omega^-1` prior.
-`damped_newton_direction`'s Gershgorin-bound damping floor was being applied *unconditionally*
-every outer iteration, before ever checking whether the caller's current (already-adequate)
-damping already gave a PD matrix — on this dense, non-diagonally-dominant curvature the
-Gershgorin bound is far more pessimistic than the true minimum eigenvalue (confirmed
-independently: `validation/damped_newton_exchangeable_decoys_spike/reports/spike.json` shows the
-eta-eta Hessian at the true mode has `q-1` eigenvalues at exactly `1/0.04 = 25` — the prior alone —
-and one larger eigenvalue from the data term, a condition number under 8 at every `q` tested, not
-remotely singular). Forcing damping up to that floor regardless turned every Newton step into a
-near-steepest-descent one, stalling `DampedNewton` at 108/164 iterations with `converged=false`
-just above the `1e-5` tolerance instead of the 7-8 iterations `q=1,2` take. Fixed by trying the
-persistent damping first and only computing/applying the Gershgorin floor as a fallback when that
-fails; `q=3,4,6` now converge in 8 iterations too (regression test:
-`damped_newton_converges_on_exchangeable_decoy_etas` in `crates/mantra-engine/src/ode.rs`). The
-table above is the post-fix rerun — no more `†` marks, and `new`/`apply_joint`/`crossover k` now
-track `q` smoothly, matching the growth this section originally expected. Separately, neither the
-dense closure nor the matrix-free operator checked `evaluation.converged` before this fix's
-companion change: both now carry a `converged` field (or `unconverged_subjects` at the population
-level) so an unconverged mode is flagged rather than silently trusted — see the closure/operator
-types in `crates/mantra-information/src/population_conditional_nll_closure.rs` and
-`laplace_hessian_vector.rs`.
+The synthetic chain's decoy etas are exchangeable (all multiplied, `ETA_0` included, into one
+carrier), which is what this axis stresses in the conditional-mode search; the table is the run after
+issue #154's `damped_newton_direction` fix (regression test
+`damped_newton_converges_on_exchangeable_decoy_etas` in `crates/mantra-engine/src/ode.rs`; the
+eta-eta spectrum at the mode is in
+[`damped_newton_exchangeable_decoys_spike`](../damped_newton_exchangeable_decoys_spike/README.md)).
+The dense closure and the matrix-free operator both carry a `converged` field (or
+`unconverged_subjects` at the population level), so an unconverged mode is flagged rather than
+silently trusted (`crates/mantra-information/src/population_conditional_nll_closure.rs`,
+`laplace_hessian_vector.rs`).
 
 ### `r` axis (`p=8`, `q=1`, custom power-sum-variance likelihood)
 
+<!-- r-axis:start -->
 | `p` | `q` (`m`) | `r` | `d` | dense (ms) | `new` (ms) | `apply` fixed (ms) | `apply_joint` mixed (ms) | Ω-only (ms) | resid-only (ms) | crossover k | joint/fixed | MF Schur / dense |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 | 1 (1) | 1 | 10 | 187.1 | 26.6 | 109.9 | 110.2 | 92.6 | 92.4 | 1.46 | 1.00 | 1.32 |
-| 8 | 1 (1) | 2 | 11 | 216.0 | 24.0 | 124.2 | 123.7 | 110.1 | 110.2 | 1.55 | 1.00 | 1.83 |
-| 8 | 1 (1) | 4 | 13 | 327.5 | 31.8 | 197.9 | 199.4 | 173.8 | 172.2 | 1.48 | 1.01 | 3.14 |
-| 8 | 1 (1) | 8 | 17 | 340.1 | 45.2 | 199.1 | 201.4 | 170.7 | 171.6 | 1.46 | 1.01 | 5.46 |
+| 8 | 1 (1) | 1 | 10 | 199.0 | 27.6 | 119.1 | 119.1 | 98.9 | 99.5 | 1.44 | 1.00 | 1.34 |
+| 8 | 1 (1) | 2 | 11 | 230.4 | 27.5 | 133.5 | 133.6 | 118.6 | 119.6 | 1.52 | 1.00 | 1.86 |
+| 8 | 1 (1) | 4 | 13 | 344.4 | 33.7 | 227.7 | 227.0 | 188.2 | 190.4 | 1.37 | 1.00 | 3.39 |
+| 8 | 1 (1) | 8 | 17 | 358.8 | 46.4 | 223.3 | 223.5 | 186.1 | 185.3 | 1.40 | 1.00 | 5.74 |
+<!-- r-axis:end -->
 
 ### Combined corner
 
+<!-- corner:start -->
 | `p` | `q` (`m`) | `r` | `d` | dense (ms) | `new` (ms) | `apply` fixed (ms) | `apply_joint` mixed (ms) | Ω-only (ms) | resid-only (ms) | crossover k | joint/fixed | MF Schur / dense |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 24 | 4 (10) | 4 | 38 | 74,282.4 | 1,049.0† | 12,599.0 | 12,676.5 | 10,700.0 | 10,710.8 | 5.78 | 1.01 | 2.40 |
+| 24 | 4 (10) | 4 | 38 | 73,416.0 | 1,051.8 | 12,683.1 | 12,804.5 | 11,088.3 | 11,077.1 | 5.65 | 1.01 | 2.46 |
+<!-- corner:end -->
 
 ### Peak memory (`--features memory-benchmark`)
 
@@ -194,56 +194,57 @@ The same allocator-cache caveat as RQ3's README applies: per-thread `Tensor3`/`T
 not freed between measurements. The within-point comparison is still valid. Full data:
 `reports/laplace_joint_hessian_vector_benchmark_memory.json`.
 
-| axis point (`p`, `q`, `r`) | dense peak incremental | `new` peak incremental | `apply_joint` peak incremental |
-|---|---:|---:|---:|
-| 4, 1, 1 | 0.39 MB | 80.4 KB | 162.5 KB |
-| 8, 1, 1 | 3.09 MB | 172.4 KB | 323.7 KB |
-| 12, 1, 1 | 12.28 MB | 353.6 KB | 564.6 KB |
-| 8, 2, 1 | 4.57 MB | 244.9 KB | 561.8 KB |
-| 8, 3, 1 | 6.54 MB | 353.2 KB | 893.5 KB |
-| 8, 1, 4 | 3.11 MB | 190.9 KB | 412.6 KB |
+<!-- memory:start -->
+| axis | point (`p`, `q`, `r`) | residual | dense peak incremental | `new` peak incremental | `apply_joint` peak incremental |
+|---|---|---|---:|---:|---:|
+| `p` | 4, 1, 1 | `additive_normal` | 0.39 MB | 80.4 KB | 162.5 KB |
+| `p` | 8, 1, 1 | `additive_normal` | 3.09 MB | 172.4 KB | 323.7 KB |
+| `p` | 12, 1, 1 | `additive_normal` | 12.28 MB | 353.6 KB | 564.6 KB |
+| `q` | 8, 1, 1 | `additive_normal` | 3.09 MB | 172.4 KB | 323.7 KB |
+| `q` | 8, 2, 1 | `additive_normal` | 4.57 MB | 244.9 KB | 561.8 KB |
+| `q` | 8, 3, 1 | `additive_normal` | 6.54 MB | 353.2 KB | 893.5 KB |
+| `r` | 8, 1, 1 | `custom_power_sum_variance` | 3.82 MB | 173.7 KB | 325.0 KB |
+| `r` | 8, 1, 4 | `custom_power_sum_variance` | 3.11 MB | 190.9 KB | 412.6 KB |
+<!-- memory:end -->
 
-The extension adds no measurable memory over RQ3's fixed-block apply: 323.7 KB at `p=8` in both
-reports.
+<!-- memory-note:start -->
+At `p=8` the joint apply peaks at 323.7 KB incremental; compare RQ3's fixed-block apply at
+the same point ([RQ3 peak memory](../laplace_hessian_vector_spike/README.md#benchmark-wall-time-and-peak-memory)).
+<!-- memory-note:end -->
 
 ## Cost analysis
 
+<!-- cost-analysis:start -->
 1. **Omega and residual rows and directions are free at the margin.** `joint/fixed` stays within
-   0.95–1.01 everywhere, including `m=21` and `r=8`. The added closed-form algebra is invisible next
+   0.99–1.01 everywhere, including `m=21` and `r=8`. The added closed-form algebra is invisible next
    to the jet solve.
 2. **`p` is the only dimension that moves the crossover.** Along `q` (1→6) and `r` (1→8) at `p=8`,
-   the crossover stays pinned at 1.46–1.71. The dense closure and the directional jet both grow with
-   the eta width and the residual seeding in lockstep. Along `p` it climbs from 0.45 to 16.2, the
+   the crossover stays pinned at 1.37–1.68. The dense closure and the directional jet both grow with
+   the eta width and the residual seeding in lockstep. Along `p` it climbs from 0.45 to 16.04, the
    same theta-degree-≤2-vs-≤1 separation RQ3 measured. The corner (`p=24` with `q=4, r=4`) keeps a
-   5.8 crossover, so the `p`-driven advantage survives realistic nuisance dimensions but is diluted
+   5.65 crossover, so the `p`-driven advantage survives realistic nuisance dimensions but is diluted
    by `q`.
 3. **Unlike RQ5's uncertainty case, this path never needs the dense closure.** RQ5 found the
    Schur-complement composition "always at least as expensive as the dense closure alone", because
    its nuisance blocks came *from* that closure. With `new_matrix_free`, that no longer transfers:
-   - The last column of the `p` axis falls below 1 from `p=12` (0.72) and reaches 0.13 at `p=24`.
-     There, matrix-free fixed-effect Schur setup is 7.7x cheaper than the dense closure.
-   - It stays above 1 whenever `m + r` is large relative to the `p`-driven dense cost: the whole
-     `q` and `r` axes at `p=8`, and the corner at 2.40.
+   - The last column of the `p` axis falls below 1 from `p=12` (0.74) and reaches 0.13 at `p=24`.
+     There, matrix-free fixed-effect Schur setup is 7.6x cheaper than the dense closure.
+   - It stays above 1 whenever `m + r` is large relative to the `p`-driven dense cost: the whole `q` and `r` axes at `p=8`, and the corner at 2.46.
    - For uncertainty, the matrix-free path therefore wins in the high-`p`, small-nuisance regime and
      loses otherwise. The CG conditioning caveats from RQ5 still apply to the subsequent solves.
+<!-- cost-analysis:end -->
 
 ## Decision gate
 
-- **Exact vs. approximate**: exact. The derivation is pinned to ~1e-14 on an analytical kernel,
-  and independent FD re-solve oracles agree along every block.
+- **Exact vs. approximate**: exact. The derivation is pinned to rounding on an analytical kernel
+  (see [Validation](#validation-cratesmantra-informationsrclaplace_hessian_vectorrstests)), and
+  independent FD re-solve oracles agree along every block.
 - **Lowest derivative order or operator actions required**: none beyond RQ3's `HessianVector`
   jet. Omega adds only closed-form matrix calculus already present in `OmegaPrecomputedDerivatives`.
 - **When the extended operator beats dense assembly for joint-coordinate optimization**: RTR's
   `fit_rtr` spends `2 + (tCG iterations)` actions per outer iterate (the curvature-disagreement
   check, the predicted reduction, and tCG), so the matrix-free action wins when tCG iterations are
-  below `crossover k − 2`. On this fixture family that is:
-  - `p ≤ 9` (crossover < 2): **never**. `DenseHessianAction` should stay the default.
-  - `p = 12` (2.8): only for a sub-1-iteration tCG, so effectively dense.
-  - `p = 16` (5.0): up to ~3 tCG iterations.
-  - `p = 20` (10.1): up to ~8.
-  - `p = 24` (16.2): up to ~14.
-  - `p = 24, q = 4, r = 4` (5.8): up to ~3.8.
-
+  below `crossover k − 2`; the table after this list gives it per point of this fixture family.
   These are single-subject ratios. Both paths are per-subject sums, so population ratios match
   given similar subjects.
 - **What would still be dense in a fully matrix-free RTR iterate**:
@@ -253,10 +254,25 @@ reports.
     `d x d` Cholesky. That is pure small linear algebra, not higher-order derivative assembly.
 
   No `Hessian`-graded assembly remains.
-- **Production wiring**: out of scope and tracked in #152. It covers a `HessianAction` backed by
-  `PopulationLaplaceHessianVectorOperator::new_with_scope(.., JointRtrOrder)`, a `p`-driven
-  selector with a crossover rule per the gate above, and the `calibration_ladder`/`large_scale`/
-  `parallel` reruns.
+- **Production wiring**: issue #152's (closed), a `HessianAction` backed by
+  `PopulationLaplaceHessianVectorOperator::new_with_scope(.., JointRtrOrder)` in `fit_rtr`, selected
+  from `policy.laplace_gradient_backend`.
+
+<!-- gate-crossovers:start -->
+| point | crossover k | tCG iterations before dense wins (`crossover k − 2`) | matrix-free wins for |
+|---|---:|---:|---|
+| `p=2` | 0.45 | -1.55 | never (crossover below 2): dense |
+| `p=4` | 0.74 | -1.26 | never (crossover below 2): dense |
+| `p=6` | 1.08 | -0.92 | never (crossover below 2): dense |
+| `p=9` | 1.80 | -0.20 | never (crossover below 2): dense |
+| `p=12` | 2.75 | 0.75 | only a sub-1-iteration tCG: effectively dense |
+| `p=16` | 5.00 | 3.00 | up to ~3.0 tCG iterations |
+| `p=20` | 10.01 | 8.01 | up to ~8 tCG iterations |
+| `p=24` | 16.04 | 14.04 | up to ~14 tCG iterations |
+| `p=24`, `q=4`, `r=4` | 5.65 | 3.65 | up to ~3.7 tCG iterations |
+
+On the `p` axis the matrix-free action never wins up to `p=9`, so `DenseHessianAction` should stay the default there.
+<!-- gate-crossovers:end -->
 
 ## Follow-ups (noted here, not filed separately, per this repo's issue-filing-granularity convention)
 
@@ -266,3 +282,11 @@ reports.
 2. **Batched directions within one jet.** The per-direction jet solve dominates. #128's batched-`k`
    jet could make block-Krylov tCG variants cheaper per direction, but plain Steihaug–Toint tCG is
    sequential, so this would change the subproblem solver.
+
+## History
+
+- 2026-09-12 (`bcfa9878`): first run of the four sweeps; in it `new` and the plain adjoint gradient
+  jumped about tenfold at `q >= 3` because `damped_newton_direction` applied its Gershgorin damping
+  floor unconditionally, stalling the conditional-mode search on the exchangeable decoy etas.
+  Superseded by the post-fix rerun of all four sweeps (`0e9ca46e`, issue #154) that the tables
+  render; see git history at `bcfa9878`.
