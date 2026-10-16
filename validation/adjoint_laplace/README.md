@@ -1,12 +1,37 @@
 # Exact implicit-adjoint differentiation of `LaplaceContinuous`
 
-This layer validates the gradient-only implicit-adjoint backend introduced for issue #36. It is
-motivated by the `FULL-implicit`, `FULL-unroll`, and STOP comparison in the supplied 2026
-Jajamovich paper and by Margossian et al.'s adjoint-differentiated Laplace construction. MANTRA's
-pre-existing full implicit-function-theorem (IFT) closure remains the default because it also
-returns the population Hessian. The optional adjoint backend reorganizes the **same**
-`LaplaceContinuous` gradient calculation; it does not introduce a different objective and is not
-an ODE continuous adjoint.
+This layer validates the gradient-only implicit-adjoint backend of issue #36: an exact
+reorganization of the **same** `LaplaceContinuous` gradient that the full implicit-function-theorem
+(IFT) closure computes, through one adjoint solve per subject instead of a fourth-order pass. It is
+not a different objective and not an ODE continuous adjoint. The construction follows the
+`FULL-implicit`, `FULL-unroll` and STOP comparison of the 2026 Jajamovich paper and Margossian et
+al.'s adjoint-differentiated Laplace approximation. The layer shows that the adjoint reproduces the
+full IFT gradient to rounding, measures what it saves, shows why holding the modes fixed (STOP) or
+differentiating a solver trace (unrolling) is not an estimator, and records at the fit level where
+the gradient-only backend pays.
+
+## Status and decisions
+
+- **Backends.** `RuntimePolicy.laplace_gradient_backend` is `full_implicit_closure`,
+  `implicit_adjoint` or `auto`, the default (CLI `--laplace-gradient-backend
+  full-implicit-closure|implicit-adjoint|auto`). `auto` (issue #253) picks `implicit_adjoint` for a
+  `generic_ode` plan under `bfgs`, `lbfgs` or `rbfgs` (measured 2.5-6x faster there,
+  [`validation/generic_ode_speed/`](../generic_ode_speed/README.md)) and `full_implicit_closure`
+  everywhere else, `rtr` included; the choice is written to the fit result's
+  `laplace_gradient_backend`, and an explicit value is never overridden. Every other consumer
+  (information, uncertainty, geometry) treats `auto` as the full closure, which is also what returns
+  the population Hessian.
+- **STOP is a diagnostic, never an estimator backend; unrolling is validation-only** (§§4-5).
+- **Fit-level evidence on the closed-form fixtures (issue #89, §§6a-6b): positive at small joint
+  dimension, not a reason to change a default there.** Paired with `Fisher`, `Euclidean`, `Bfgs`,
+  `Lbfgs` or `Rbfgs`, the adjoint is 2-4x faster to tolerance up to `D = 11`, and the win shrinks to
+  parity by `D = 19`. `NaturalGradient` should not be paired with it: its Omega/residual curvature
+  always calls the full closure, so the adjoint adds work, and the regression grows with `D`.
+- **Open, carried on issue #89:** whether `fit_natural_gradient`'s Omega/residual curvature can be
+  made backend-aware; the stiff `mm_stiff` fixture, which neither study ran; the `D = 19`
+  peak-memory number; the exact directional implicit-adjoint
+  Hessian-vector product, which exists as a fixed-effect-block prototype (issue #129 research
+  question 3) without `O(1)`-in-`p` cost and without its residual/Omega blocks or full RTR wiring.
 
 ## 1. Declared estimand and derivative organizations
 
@@ -32,8 +57,8 @@ and the Laplace log-determinant is included.
 
 | Organization | Mode treatment | Highest derivative order | Returned quantity | Status |
 |---|---|---:|---|---|
-| Full IFT closure | Exact derivative of converged mode equation | 4 | gradient and Hessian | production default |
-| Implicit adjoint | Exact derivative of converged mode equation | 3 | gradient | optional production backend |
+| Full IFT closure | Exact derivative of converged mode equation | 4 | gradient and Hessian | production; what `auto` resolves to outside the case above |
+| Implicit adjoint | Exact derivative of converged mode equation | 3 | gradient | production backend, selected explicitly or by `auto` |
 | STOP | Holds `eta_hat` fixed | 3 | approximate gradient diagnostic | never an estimator backend |
 | Full unroll | Differentiates a frozen optimizer trace | depends on trace | path-dependent gradient | validation-only scalar fixture |
 
@@ -61,7 +86,18 @@ just adjoint-laplace-benchmark-full
 
 `just validation` runs a two-repeat smoke slice of the same benchmark into
 [`README.smoke.md`](README.smoke.md), `reports/analytical_benchmark_smoke.json` and
-`assets/adjoint-laplace-evidence-smoke.*`, and never rewrites the full tier's files.
+`assets/adjoint-laplace-evidence-smoke.*`, and never rewrites the full tier's files. It also
+regenerates [`reports/oral_ebe_sensitivity_geometry.json`](reports/oral_ebe_sensitivity_geometry.json)
+(§5). The fit-level studies of §§6a-6b are on demand:
+
+```sh
+just adjoint-gradient-backend-benchmark       # §6a: D = 5, 8, 11, 13 at 30 iterations
+just adjoint-gradient-backend-scaling-round2  # §6b: D = 13 and 19 at 100 iterations, peak memory at D = 13
+```
+
+The equality tests of §3 are `mantra-information` unit tests, run by `just check`
+(`cargo test -p mantra-information implicit_adjoint_matches_full_ift_and_exposes_exact_stop_decomposition`,
+`cargo test -p mantra-information subject_implicit_function_theorem_closure_supports_generic_ode`).
 
 The fixture is the checked-in one-compartment oral model with two subjects. Its joint AD
 dimension is eight. Timings are fixture evidence from the machine that generated the artifact, not
@@ -112,12 +148,12 @@ organization reproduces that already independently validated result.
 | STOP decomposition identity | yes | yes | structural equality |
 
 Captured subject failures are retained explicitly as `total_subjects`, `evaluated_subjects`, and
-`failed_subjects`; failed subjects are not silently removed from the reported denominator. As of
-issue #157, `failed_subjects` (here, and the analogous field now on every `mantra-information`
-population-decomposition function) is also consumed downstream: `mantra-fit`'s `FullImplicitClosure`
-and `ImplicitAdjoint` gradient backends both record it into `FitResult.boundary_diagnostics` when an
-intermediate outer-iteration evaluation hard-fails a strict subset of subjects, rather than it being
-computed but left unread.
+`failed_subjects`; failed subjects are not silently removed from the reported denominator.
+`failed_subjects` (here, and the analogous field on every `mantra-information`
+population-decomposition function) is read downstream (issue #157): `mantra-fit`'s
+`FullImplicitClosure` and `ImplicitAdjoint` gradient backends both record it into
+`FitResult.boundary_diagnostics` when an intermediate outer-iteration evaluation hard-fails a
+strict subset of subjects.
 
 ## 4. Validation-only unrolling experiment
 
@@ -180,12 +216,12 @@ STOP—not a general theorem about all models or datasets.
 ## 6. When a gradient-only adjoint is useful
 
 The backend is useful when an algorithm requests the exact objective gradient repeatedly but does
-not require the realized-data observed Hessian at every iteration. In the current fitter that
-includes natural-gradient and Fisher-scoring directions built from separately declared information
-operators, Euclidean steepest descent, BFGS/L-BFGS/Riemannian BFGS secant methods, and objective
-line searches around those directions. The expected benefit grows with joint derivative dimension,
-because fourth-order canonical storage grows as $\binom{n+3}{4}$, and with expensive structural
-execution when many population gradients are evaluated.
+not require the realized-data observed Hessian at every iteration: natural-gradient and
+Fisher-scoring directions built from separately declared information operators, Euclidean steepest
+descent, BFGS/L-BFGS/Riemannian BFGS secant methods, and objective line searches around those
+directions. The expected benefit grows with joint derivative dimension, because fourth-order
+canonical storage grows as $\binom{n+3}{4}$, and with expensive structural execution when many
+population gradients are evaluated.
 
 It is not a drop-in acceleration for a request whose scientific result is the observed Hessian,
 for observed-Hessian uncertainty, or for an optimizer step that consumes that exact curvature.
@@ -198,45 +234,43 @@ distinctions:
 
 | Companion to exact adjoint gradient | What it is | What it is not | Present status |
 |---|---|---|---|
-| Declared expected/observed information operator | Riemannian metric or preconditioner used to raise the gradient covector | the realized-data observed Hessian unless explicitly requested as that operator | existing capability; round-1-benchmarked pairing with `ImplicitAdjoint`, see §6a |
-| BFGS, L-BFGS, or Riemannian BFGS | Secant approximation accumulated from exact gradients | an information operator or exact curvature report | existing capability; round-1-benchmarked pairing with `ImplicitAdjoint`, see §6a |
-| Directional implicit-adjoint HVP | Potential exact action $v\mapsto \nabla^2\ell^{\mathrm{Lap}}v$ without a dense matrix | fixed-effect-block prototype landed | scoped research in [issue #89](https://github.com/jprybylski/mantra/issues/89) and continued as issue #129 research question 3; see [`validation/laplace_hessian_vector_spike/README.md`](../laplace_hessian_vector_spike/README.md) — exact for the fixed-effect block, but does **not** achieve O(1)-in-p cost, and residual/Omega blocks/full RTR wiring remain deferred |
+| Declared expected/observed information operator | Riemannian metric or preconditioner used to raise the gradient covector | the realized-data observed Hessian unless explicitly requested as that operator | existing capability; fit-level pairing with `ImplicitAdjoint` in §§6a-6b |
+| BFGS, L-BFGS, or Riemannian BFGS | Secant approximation accumulated from exact gradients | an information operator or exact curvature report | existing capability; fit-level pairing with `ImplicitAdjoint` in §§6a-6b |
+| Directional implicit-adjoint HVP | Potential exact action $v\mapsto \nabla^2\ell^{\mathrm{Lap}}v$ without a dense matrix | a full-joint RTR-ready operator | fixed-effect-block prototype ([issue #89](https://github.com/jprybylski/mantra/issues/89), issue #129 research question 3, [`validation/laplace_hessian_vector_spike/README.md`](../laplace_hessian_vector_spike/README.md)): exact for the fixed-effect block, but not `O(1)`-in-`p` in cost, and the residual/Omega blocks and full RTR wiring are not built |
 
 Using an information operator as a metric can yield a Hessian-like *step direction*, but the report
 must retain that operator's expectation, chart, random-effect treatment, approximation, rank, and
 regularization. It cannot be substituted into observed-curvature or uncertainty output under the
-name “Hessian.” Issue #89 is tagged `gen:G1`/`type:research` and asks whether metric-preconditioned
-adjoint optimization or an exact matrix-free HVP provides a defensible speed/convergence gain on
-analytical and `GenericOde` fixtures.
+name “Hessian.” Issue #89 (`gen:G1`/`type:research`) asks whether metric-preconditioned adjoint
+optimization or an exact matrix-free HVP gives a defensible speed/convergence gain on analytical
+and `GenericOde` fixtures. `matrix_free.rs`'s `directional_laplace_hessian_vector_product` is a
+different, already validated capability (a central-finite-difference HVP through the *full*
+closure), not this candidate. Issue #146's chart-informed diagonal reparametrization
+(`validation/logdet_chart_curvature_spike/README.md`) is complementary: it shrinks the same
+third-order tensor the adjoint depends on, with a modest (single-digit to low-double-digit
+percent), solver-dependent ODE-solve payoff, while §§6a-6b compare which curvature companion to
+pair with the unmodified adjoint gradient.
 
-## 6a. Round 1: benchmarking the two already-wired companions
+## 6a. Fit-level benchmark at D = 5 to 13 (issue #89, study 1)
 
-Round 1 of issue #89 tests the first two candidates from §6's table, since both were already fully
-wired end to end and simply never benchmarked at the fit level: `NaturalGradient`, `Fisher`,
-`Euclidean`, `Bfgs`, `Lbfgs`, and `Rbfgs` all compute their gradient through `mantra-fit`'s
-`full_gradient`, which is already switchable on `RuntimePolicy.laplace_gradient_backend`, while their
-curvature/metric objects are computed independently of that choice. `Rtr` is the sole exception — it
-calls the full IFT closure directly for its mandatory trust-region Hessian and, as of this round,
-explicitly rejects `laplace_gradient_backend = implicit_adjoint`
-(`validate_laplace_gradient_backend_optimizer_compatibility`, `mantra-fit/src/lib.rs`) rather than
-silently ignoring it.
+`NaturalGradient`, `Fisher`, `Euclidean`, `Bfgs`, `Lbfgs` and `Rbfgs` compute their gradient
+through `mantra-fit`'s `full_gradient`, which follows `RuntimePolicy.laplace_gradient_backend`,
+while their curvature or metric objects are computed independently of that choice, so each is a
+switchable pairing. `Rtr` ran once per tier as a full-closure reference: when this study ran it
+called the full IFT closure for its trust-region Hessian and refused `implicit_adjoint` by name.
 
-**Method.** `cargo run --release -p mantra-fit --example adjoint_gradient_backend_benchmark` (`just
-adjoint-gradient-backend-benchmark`) runs each of the six switchable optimizers under both backends,
-plus `Rtr` once as a `full_implicit_closure`-only reference, across the four dimension-scaled
-fixtures from issues #75/#84 (`validation/optimizer_scaling/fixtures/`, `D = 5, 8, 11, 13`), at the
-same `gradient_tolerance = objective_tolerance = 1e-4`, `max_iterations = 30` used by
-`optimizer_ablation_benchmark.rs`. Full results:
+**Method.** `just adjoint-gradient-backend-benchmark`
+(`cargo run --release -p mantra-fit --example adjoint_gradient_backend_benchmark`) runs each of the
+six switchable optimizers under both backends, plus `Rtr`, across the four dimension-scaled
+fixtures of issues #75/#84 (`validation/optimizer_scaling/fixtures/`, `D = 5, 8, 11, 13`), at
+`gradient_tolerance = objective_tolerance = 1e-4` and `max_iterations = 30`, as
+`optimizer_ablation_benchmark.rs`. Results:
 [`reports/gradient_backend_optimizer_scaling_benchmark.json`](reports/gradient_backend_optimizer_scaling_benchmark.json).
 
-**Result: a real, substantial, dimension-persistent wall-time win for every switchable optimizer
-except `NaturalGradient` — which shows no win, and a growing regression.**
-
-`ImplicitAdjoint` / `FullImplicitClosure` wall-time ratio per optimizer (lower is faster under the
-adjoint backend; iteration counts were bit-identical between backends for every row except `rbfgs`
-at tiers 3-4 and `fisher` at tier 4, where they differ by 1-2 iterations — floating-point-level
-path divergence once curvature/gradient values differ at the last decimal, not a correctness gap;
-see §3's independent equality checks):
+`ImplicitAdjoint` / `FullImplicitClosure` wall-time ratio (lower is faster under the adjoint).
+Iteration counts are identical between backends except `rbfgs` at tiers 3-4 and `fisher` at tier
+4, which differ by 1-2 iterations: path divergence once values differ in the last digit, not a
+correctness gap (§3).
 
 | Optimizer | Tier 1 (D=5) | Tier 2 (D=8) | Tier 3 (D=11) | Tier 4 (D=13) |
 |---|---:|---:|---:|---:|
@@ -247,109 +281,46 @@ see §3's independent equality checks):
 | `euclidean` | 0.47 | 0.27 | 0.37 | 0.94 |
 | `natural-gradient` | 0.92 | 1.16 | 1.12 | 1.52 |
 
-Tier 1-3 wins are large (2-4x faster) and consistent in direction across every switchable optimizer
-but `natural-gradient`. Tier 4's ratios move back toward parity (and past it for several
-optimizers) for two compounding reasons disclosed rather than smoothed over: several tier-4 runs
-did not converge within the shared 30-iteration budget on *either* backend (so the comparison is
-"wall time for a fixed iteration count," not "wall time to a fixed tolerance," for those rows —
-`fisher`, `natural-gradient`, `euclidean`, `lbfgs`, `rbfgs` all show `converged: false` on at least
-one backend at tier 4), and single-run wall-clock timings at this fixture's largest, slowest tier
-(multi-second per run) are more exposed to ordinary machine load noise than the sub-second tiers
-1-3. The `bfgs`/`rtr` rows that do converge at tier 4 still finish in comparable or fewer iterations
-under `ImplicitAdjoint`, consistent with tiers 1-3's direction, just with a smaller wall-time margin.
+- **Tiers 1-3: a 2-4x win for every switchable optimizer but `natural-gradient`**, consistent in
+  direction. The Tier 4 column is not to tolerance for every row: at 30 iterations several Tier 4
+  runs report `converged: false` on at least one backend (`fisher`, `natural-gradient`,
+  `euclidean`, `lbfgs`, `rbfgs`), and single runs of several seconds are exposed to machine-load
+  noise. §6b removes that confound.
+- **`natural-gradient` is not a good `ImplicitAdjoint` pairing, because of an implementation gap,
+  not adjoint overhead.** Its Omega/residual blocks use observed diagonal curvature
+  (`omega_and_residual_diagonal_curvature`), which calls `evaluate_cached_closure`, and that always
+  calls the full closure (`population_laplace_nll_implicit_function_theorem_closure_cached`)
+  whatever `policy.laplace_gradient_backend` says. Under `ImplicitAdjoint` it pays for a full
+  closure and a separate adjoint gradient, where `FullImplicitClosure` reuses one closure call for
+  both through `CLOSURE_CACHE`. The policy is honoured, so this is a benchmark finding and not a
+  silent no-op.
+- **Decision.** The five other pairings give a real, mechanism-explained wall-time reduction up to
+  `D = 11`. That did not justify changing `RuntimePolicy`'s default backend: the larger-dimension
+  evidence was confounded, and, per issue #123's precedent, four fixtures do not establish a
+  default across the model space `mantra-fit` supports.
 
-**`natural-gradient` is not a good `ImplicitAdjoint` pairing today, and the cause is a genuine,
-disclosed implementation gap, not adjoint-gradient overhead.** `fit_natural_gradient`'s Omega/residual
-blocks use *observed* diagonal curvature (`omega_and_residual_diagonal_curvature`,
-`mantra-fit/src/lib.rs`), which calls `evaluate_cached_closure` — and that helper always calls
-`population_laplace_nll_implicit_function_theorem_closure_cached`, the full closure, **regardless of
-`policy.laplace_gradient_backend`**. So under `ImplicitAdjoint`, `fit_natural_gradient` pays for both
-a full closure evaluation (for its own curvature) and a separate adjoint gradient evaluation (for
-`full_gradient`'s gradient) — strictly more work than `FullImplicitClosure` alone, which reuses one
-closure call for both via `CLOSURE_CACHE`. This is not the silent-no-op class of bug the `Rtr` guard
-closes (the policy *is* honored — `full_gradient`'s branch genuinely uses the adjoint path — it's
-simply redundant with a curvature call this optimizer independently needs), so it is disclosed here
-as a benchmark finding rather than fixed as a validation guard in this round.
+## 6b. To tolerance at D = 13, a D = 19 tier, and peak memory (issue #89, study 2)
 
-**Decision: positive, not yet a production default.** `Fisher`, `Euclidean`, `Bfgs`, `Lbfgs`, and
-`Rbfgs` paired with `ImplicitAdjoint` give a real, mechanism-explained (not noise) fit-level
-wall-time reduction at small-to-moderate joint dimension (tiers 1-3, `D` up to 11); `NaturalGradient`
-should not be paired with `ImplicitAdjoint` under the current implementation. This does not yet
-justify changing `RuntimePolicy::default()`'s `laplace_gradient_backend`, both because tier 4's
-larger-dimension evidence is confounded by non-convergence within the shared iteration budget (so
-the dimension-scaling claim is only cleanly confirmed through `D = 11`) and because — per issue
-#123's precedent — a wall-time result on four fixtures does not by itself establish a new default
-is correct across the broader model space `mantra-fit` supports.
-
-**Follow-ups (not resolved by round 1):**
-
-1. Re-run tier 4 (and higher-dimension fixtures generally) with a larger iteration budget or a
-   looser tolerance so the comparison is genuinely wall-time-to-convergence rather than
-   wall-time-for-a-fixed-budget, to confirm whether the win keeps growing with `D` past 11 or
-   plateaus/reverses the way tier 4's raw numbers suggest.
-2. A memory-footprint axis (peak RSS, matching `optimizer_scaling_benchmark.rs`'s
-   `memory-benchmark` feature, deliberately not built in round 1) — fourth-order tensor avoidance
-   should show up there even where wall time doesn't move much (tier 4).
-3. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale — #150 (`DampedNewton`'s
-   non-convergence on this stiff surface, the actual defect blocking that fixture's
-   Laplace-objective truth point; #149 asked whether the conditional-mode Hessian was genuinely
-   non-PD there and found no) is now fixed, so this is unblocked but not yet run.
-4. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware (e.g. an
-   expected-information alternative to the observed diagonal it uses today) so it, too, benefits
-   from `ImplicitAdjoint` — a genuine follow-up capability, not scoped into round 1.
-5. The exact directional implicit-adjoint HVP (§6's third candidate) is no longer purely deferred:
-   issue #129 research question 3 (`validation/laplace_hessian_vector_spike/README.md`) landed an
-   exact, validated fixed-effect-block prototype, generalizing #128's directional-jet seeding to a
-   `HessianVector`-graded fourth-order jet across every structural kernel. It is not yet a
-   drop-in replacement for RTR's full-joint tCG (residual/Omega blocks and a full
-   `RtrHessianAction` wiring remain open), and it does not achieve O(1)-in-p cost — see that
-   spike's own "cost analysis" section. `matrix_free.rs`'s existing
-   `directional_laplace_hessian_vector_product` remains a different, already-validated capability
-   (a central-finite-difference HVP through the *full* closure), not this candidate.
-
-This is complementary to, not overlapping with, issue #146's chart-informed diagonal reparametrization
-(`validation/logdet_chart_curvature_spike/README.md`): #146 shrinks the same 3rd-order tensor
-`ImplicitAdjoint` depends on via a curvature-informed chart change, with a modest (single-digit to
-low-double-digit percent), solver-dependent ODE-solve-cost payoff; this round instead measures the
-already-existing choice of which curvature companion to pair with the (unmodified) adjoint gradient
-at the optimizer level. Neither depends on the other.
-
-## 6b. Round 2: an unconfounded D=13 read, a new D=19 tier, and peak memory
-
-Round 1's tier-4 (`D = 13`) numbers were confounded: several optimizers showed `converged: false`
-on at least one backend at the shared 30-iteration budget, so those cells compared "wall time for a
-fixed iteration count," not "wall time to tolerance." Round 2 closes that gap and adds two things
-round 1 explicitly deferred: a fifth, larger tier (`D = 19`) to see whether the `D <= 11` win keeps
-growing past 13, and a peak-memory axis.
-
-**Method.** `cargo run --release -p mantra-fit --example adjoint_gradient_backend_scaling_round2`
-(`just adjoint-gradient-backend-scaling-round2`) re-runs tier 4 and a new tier 5
-(`tier5_3cmt_mammillary`: a 3-compartment mammillary model with IIV on 4 of 7 fixed effects,
-`p = 7, q = 4, dim(Omega) = 10, r = 2, D = 19`; added to
-`validation/scripts/generate_optimizer_scaling_study.py`) at `max_iterations = 100` (up from round
-1's 30), holding `gradient_tolerance = objective_tolerance = 1e-4` fixed so only the iteration-budget
-variable moves. Tiers 1-3 are not re-run — round 1 already established them as unconfounded. Every
-cell now also reports a `stop_reason` (`gradient_or_objective_tolerance_met`,
-`iteration_budget_exhausted`, or `line_search_stalled`), derived from already-logged data
-(`converged`, `iterations_count`, `max_iterations`) with no core `mantra-fit` changes. Full results:
+**Method.** `just adjoint-gradient-backend-scaling-round2`
+(`cargo run --release -p mantra-fit --example adjoint_gradient_backend_scaling_round2`) re-runs
+tier 4 and a fifth tier (`tier5_3cmt_mammillary`: a three-compartment mammillary model with IIV on
+4 of 7 fixed effects, `p = 7, q = 4, dim(Omega) = 10, r = 2, D = 19`, generated by
+`validation/scripts/generate_optimizer_scaling_study.py`) at `max_iterations = 100`, with the
+tolerances of §6a, so only the budget moves. Tiers 1-3 were unconfounded at 30 iterations and are
+not re-run. Each cell reports a `stop_reason` (`gradient_or_objective_tolerance_met`,
+`iteration_budget_exhausted` or `line_search_stalled`) derived from logged data (`converged`,
+`iterations_count`, `max_iterations`). Results:
 [`reports/gradient_backend_optimizer_scaling_round2.json`](reports/gradient_backend_optimizer_scaling_round2.json).
 
-**Correction to round 1's framing: the `D = 13` confound was narrower than it looked.** Re-reading
-round 1's own raw data shows that only `euclidean` and `lbfgs` actually hit the 30-iteration cap
-(`iterations_count == 30`) at tier 4. `fisher` (4-5 iters), `rbfgs` (5-6 iters), and
-`natural-gradient` (21 iters) all terminated early via `run_descent`'s line-search failure path
-(`mantra-fit/src/lib.rs`, hit when none of 20 step-halving trials produces an acceptable step) — a
-numerical stall unrelated to the iteration budget. At `max_iterations = 100`, `euclidean` (41 iters)
-and `lbfgs` (37 iters) now genuinely converge, exactly as the budget-limited diagnosis predicted.
-`fisher`, `rbfgs`, and `natural-gradient` still stop at the *same* iteration counts as round 1 (4-5,
-5-6, and 21 respectively) — confirming these three were never budget-limited, and a larger budget
-cannot resolve them. This is disclosed as a real, unresolved-by-configuration finding, not a bug
-this round fixes.
+**What limited §6a's tier 4.** Only `euclidean` and `lbfgs` hit the 30-iteration cap there; at 100
+they converge (41 and 37 iterations). `fisher` (4-5 iterations), `rbfgs` (5-6) and
+`natural-gradient` (21) stop through `run_descent`'s line-search failure path (none of 20
+step-halving trials gives an acceptable step) at the same counts at either budget: a numerical
+stall unrelated to the budget, which a larger budget cannot resolve, and which is not resolved
+here.
 
-**Result: the `D <= 11` wall-time win shrinks sharply and mostly vanishes by `D = 13`-`19`; it does
-not keep growing.** `ImplicitAdjoint` / `FullImplicitClosure` wall-time ratio per optimizer (lower
-is faster under the adjoint backend; tiers 1-3 are round 1's unconfounded numbers, tier 4 is round
-2's unconfounded re-run, tier 5 is new):
+**Result: the win shrinks with dimension and is mostly gone by `D = 13`-`19`.** Tiers 1-3 are §6a's
+numbers, tier 4 is the re-run to 100 iterations, tier 5 is new:
 
 | Optimizer | D=5 | D=8 | D=11 | D=13 (round 2) | D=19 (new) |
 |---|---:|---:|---:|---:|---:|
@@ -360,26 +331,19 @@ is faster under the adjoint backend; tiers 1-3 are round 1's unconfounded number
 | `euclidean` | 0.47 | 0.27 | 0.37 | 0.95 | 0.91 |
 | `natural-gradient` | 0.92 | 1.16 | 1.12 | 1.57 | 1.77 |
 
-Every switchable optimizer but `natural-gradient` trends monotonically toward parity (ratio -> 1)
-as `D` grows from 11 to 19 — `fisher`'s 4x win at `D = 11` is essentially gone by `D = 19`
-(`0.99`), and `bfgs`/`lbfgs`/`euclidean` show the same pattern. `rbfgs` was already near parity by
-`D = 11` and stays there. This refutes, rather than confirms, the hypothesis that tier 4's raw
-round-1 numbers were merely hiding a continued 2-4x win behind the budget confound: with the
-confound removed, the win at `D = 13` (`euclidean` 0.95, `lbfgs` 0.88) is still modest, not
-dramatic, and `D = 19` doesn't recover it. `natural-gradient`'s regression instead *worsens*
-monotonically with `D` (0.92 -> 1.16 -> 1.12 -> 1.57 -> 1.77), consistent with round 1's disclosed
-mechanism (`fit_natural_gradient`'s Omega/residual curvature always pays for a full closure call
-regardless of backend, so `ImplicitAdjoint` adds a second, redundant adjoint solve on top) — more
-Omega/residual dimensions make the redundant work relatively larger, not smaller. At tier 5,
-`rtr` (the fixed `FullImplicitClosure`-only reference) itself hits `iteration_budget_exhausted` at
-100 iterations without converging — the first cell in either round genuinely limited by *this
-round's own* larger budget, a reminder that "genuinely converged" is itself dimension-dependent and
-not free to assume even at 100 iterations.
+- Every switchable optimizer but `natural-gradient` moves toward parity as `D` grows from 11 to 19:
+  `fisher`'s 4x win at `D = 11` is `0.99` at `D = 19`, and `bfgs`, `lbfgs` and `euclidean` follow
+  the same pattern; `rbfgs` is near parity from `D = 11`. The hypothesis that §6a's tier 4 hid a
+  continued 2-4x win behind the budget is refuted.
+- `natural-gradient`'s regression worsens with `D` (0.92 → 1.16 → 1.12 → 1.57 → 1.77), as §6a's
+  mechanism predicts: more Omega/residual dimensions make the redundant work larger.
+- At tier 5, `rtr` (the full-closure reference) exhausts its 100 iterations without converging, so
+  "converged" is itself dimension-dependent and not free to assume at 100 iterations.
 
-**Peak memory (tier 4, `D = 13`, only — see below for why tier 5 is not measured).** A 2-iteration
-`memory-benchmark` pass (peak memory is dominated by per-iteration closure tensor allocations,
-which are the same size on iteration 1 as iteration 100 — `SubjectModeCache` is bounded by subject
-count and does not grow across iterations — so a short run reveals the same peak a full run would):
+**Peak memory at tier 4 (`D = 13`).** A 2-iteration `memory-benchmark` pass. Peak memory is set by
+per-iteration closure tensor allocations, which are the same size on the first iteration as on the
+hundredth (`SubjectModeCache` is bounded by the subject count), so a short run shows the peak a
+full run would.
 
 | Optimizer | `full-implicit-closure` peak live bytes | `implicit-adjoint` peak live bytes | Reduction |
 |---|---:|---:|---:|
@@ -390,65 +354,55 @@ count and does not grow across iterations — so a short run reveals the same pe
 | `fisher` | 3,332,971 | 2,906,095 | 12.8% |
 | `natural-gradient` | 3,325,438 | 3,337,139 | -0.4% (no reduction) |
 
-Every switchable optimizer except `natural-gradient` shows a consistent ~12-14% peak-live-heap
-reduction under `ImplicitAdjoint` — modest in absolute terms at this scale (megabytes, not the
-dramatic multiples the wall-time numbers showed at low `D`), but directionally exactly what
-avoiding a 4th-order tensor should produce, and consistent across five independent optimizer
-implementations. `natural-gradient` shows *no* reduction (Rust noise-level difference), which is
-exactly what the mechanism above predicts: it calls the full closure for its own curvature
-regardless of backend, so choosing `ImplicitAdjoint` does not avoid the 4th-order allocation for
-this optimizer — the memory axis independently corroborates the wall-time finding via a completely
-different signal.
+Every switchable optimizer but `natural-gradient` holds about 12-14% less peak live heap under
+`ImplicitAdjoint`: megabytes at this scale, in the direction avoiding a fourth-order tensor should
+give, across five optimizer implementations. `natural-gradient` shows no reduction, because it
+calls the full closure for its own curvature whatever the backend: the memory axis corroborates the
+wall-time mechanism through an independent signal.
 
-**Tier 5's (`D = 19`) peak memory was not measured — disclosed, not silently skipped.** The
-`memory-benchmark` allocator-tracking instrumentation proved 30-1000x slower than plain timing at
-these tiers (directly observed: a single tier-5 `bfgs`/`full-implicit-closure` cell took 1132s
-instrumented for 5 iterations vs 41s uninstrumented for the same iterations), and its
-intermediate-tensor allocation volume at `D = 19` risked exhausting host memory during this round's
-own development (one run was killed by the host's low-memory protection). Rather than chase that
-number at operational risk, the round-2 example restricts memory instrumentation to tier 4 and
-discloses tier 5 as not measured. The tier-4 result above is taken as representative of the
-mechanism; a future round could revisit tier 5 with lighter-weight instrumentation (e.g. sampling
-`/proc`-style RSS out-of-process instead of a global-allocator wrapper) if the exact number becomes
-load-bearing for a decision.
+**Tier 5's peak memory is not measured.** The allocator-tracking instrumentation is 30-1000x slower
+than plain timing at these tiers (one tier-5 `bfgs`/`full-implicit-closure` cell took 1132 s
+instrumented for 5 iterations against 41 s uninstrumented), and its allocation volume at `D = 19`
+risked exhausting host memory (one run was killed by the host's low-memory protection). The example
+instruments tier 4 only, taken as representative of the mechanism; lighter-weight out-of-process
+RSS sampling would be the way to get tier 5's number if it becomes load-bearing.
 
-**Decision: reinforces, does not weaken, round 1's "not yet a production default."** Removing the
-`D = 13` budget confound does not recover a large win at moderate-to-high joint dimension — it
-shows the opposite: the `D <= 11` wall-time advantage genuinely shrinks with dimension for every
-switchable optimizer, and vanishes by `D = 19` for all but a small residual (`euclidean`,
-`~9-12%`). `natural-gradient` should still not be paired with `ImplicitAdjoint`, now with stronger
-evidence its regression grows, not shrinks, at scale. `RuntimePolicy::default()`'s
-`laplace_gradient_backend` remains correctly `FullImplicitClosure`: the case for ever defaulting to
-`ImplicitAdjoint` is now visibly narrower than round 1's four-fixture read suggested, bounded to
-small-to-moderate joint dimension where the win is real but the practical payoff (sub-second
-absolute wall-time difference at `D <= 11`) is also smallest in absolute terms.
-
-**Follow-ups (not resolved by round 1 or round 2; per this project's issue-filing-granularity
-convention, carried forward here rather than filed as new issues since they are this issue's own
-next steps, not independent problems):**
-
-1. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale — #150 (`DampedNewton`'s
-   non-convergence on this stiff surface; #149 asked the separate, now-resolved question of
-   whether the conditional-mode Hessian was genuinely non-PD there) is now fixed, unblocking that
-   fixture's Laplace-objective truth point, but unresolved by rounds 1-2, which stayed on
-   closed-form analytical/mammillary fixtures throughout.
-2. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware — round 2
-   makes this look like a smaller payoff than round 1 suggested, since the underlying win it would
-   unlock shrinks with dimension anyway, but the mechanism (a redundant full-closure call) is
-   unchanged and still a real, disclosed gap.
-3. Tier 5's peak-memory number, if a lighter-weight instrumentation approach makes it safe to
-   collect (see above).
-4. The exact directional implicit-adjoint HVP (§6's third candidate): see the update above — issue
-   #129 research question 3 has since landed a validated fixed-effect-block prototype
-   (`validation/laplace_hessian_vector_spike/README.md`), not a full-joint RTR-ready operator.
+**Decision.** With the budget confound removed, the `D <= 11` advantage shrinks with dimension for
+every switchable optimizer and is gone by `D = 19` but for a small residual (`euclidean`, about
+9-12%). The case for a default of `ImplicitAdjoint` on these closed-form fixtures is narrower than
+§6a suggested: it is bounded to small-to-moderate joint dimension, where the absolute saving
+(sub-second at `D <= 11`) is also smallest. `natural-gradient` should not be paired with it. The
+`generic_ode` fixtures, which these studies did not run, were measured under issue #253, and that
+is the case `auto` selects the adjoint for.
 
 ## 7. Production boundary
 
-The runtime policy serializes `full_implicit_closure` (default) or `implicit_adjoint`; the matching
-CLI values are `full-implicit-closure` and `implicit-adjoint`. Curvature requests continue through
-the full fourth-order IFT closure. Every
-result retains the objective, chart, random-effect treatment, observation model, censoring,
-missingness, and failure provenance. Neither backend changes model grammar execution or claims
-NONMEM/FOCEI compatibility.
+The runtime policy serializes `full_implicit_closure`, `implicit_adjoint` or `auto`; the matching
+CLI values are `full-implicit-closure`, `implicit-adjoint` and `auto`. Curvature requests continue
+through the full fourth-order IFT closure. Every result retains the objective, chart, random-effect
+treatment, observation model, censoring, missingness, and failure provenance. Neither backend
+changes model grammar execution or claims NONMEM/FOCEI compatibility.
+
+## History
+
+- 2026-09-06 (`6c8d1945`, #36): optional implicit-adjoint Laplace gradients and this layer.
+- 2026-09-11 (`1e119e22`, #89 study 1): fit-level benchmark at `D = 5` to 13; the guard that
+  refused `implicit_adjoint` under `Rtr` was added with it.
+- 2026-09-11 (`d9c8665e`, #89 study 2): tier 4 to 100 iterations, the `D = 19` tier and the memory
+  axis; the study 1 reading that tier 4's confound was budget-wide is corrected in §6b.
+- 2026-09-12 (`d121881e`, #150): `DampedNewton` no longer stalls on the stiff `mm_stiff` surface
+  (#149 had found its conditional-mode Hessian positive definite), unblocking that fixture for a
+  fit-level run that has not been made.
+- 2026-09-12 (`5b10740a`, #129 research question 3): exact fixed-effect-block Hessian-vector product
+  prototype.
+- 2026-09-13 (`f03e76ed`, #157): hard-failed-subject accounting surfaced into fit boundary
+  diagnostics.
+- 2026-09-13 (`ef3b2c18`, #152): `Rtr` gained an `ImplicitAdjoint` path through a matrix-free
+  Hessian action, superseding the study 1 guard that refused it.
+- 2026-10-02 (`d9cbc059`, #253): `auto` became the default backend. The page's earlier statement
+  that the policy default is `full_implicit_closure` is superseded by §7 and the status above.
+- 2026-10-09 (`8efc5e5f`, #273): the smoke slice writes `README.smoke.md` and smoke-marked files.
+- 2026-10-16 (#174): page rewritten as the current record; the round-by-round narrative is in git
+  history at `8efc5e5f`.
 
 <!-- evidence-tier: full -->
