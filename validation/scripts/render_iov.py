@@ -2298,7 +2298,7 @@ def g1_tolerance_reading():
             f"data ({gate['as_is']['total_ms'] / 1000:.0f} s against {per['as_is']['total_ms'] / 1000:.0f} s) because it sends {kept_diff} more "
             "subjects to the exact carrier. That is the guard doing its job at a price worth paying.",
             f"- Median per-subject time is {joint['as_is']['median_ms'] / 1000:.1f} s under `joint_laplace` and "
-            f"{min(medians):.0f}–{max(medians):.0f} ms under each composed variant in the table — a "
+            f"{span_values(medians, 0)} ms under each composed variant in the table — a "
             f"{absolute['as_is']['median_speedup_vs_joint']:.0f}× median speed-up. The population totals differ from that ratio because they "
             "are dominated by whichever subjects fell back.",
         ]
@@ -2320,6 +2320,217 @@ BLOCKS_6 = {
     "g1-tolerance-intro": g1_tolerance_intro,
     "g1-tolerance-table": g1_tolerance_table,
     "g1-tolerance-reading": g1_tolerance_reading,
+}
+
+
+# --------------------------------------------------------------------------------------------
+# §9 Shrinkage and EBE diagnostics
+# --------------------------------------------------------------------------------------------
+
+
+def shrinkage(mode):
+    return report(f"shrinkage_{mode}.json")["designs"]
+
+
+def sh_sweep_table():
+    sweep = shrinkage("full")["threshold_sweep"]["sweep"]
+    groups = []
+    for row in sweep:
+        key = (row["provenance_summary"]["estimated"], row["provenance_summary"]["pinned"], row["provenance_summary"]["marginalized"],
+               round(row["filtered_sd_shrinkage_percent"], 6), round(row["naive_unfiltered_sd_shrinkage_percent"], 6))
+        if groups and groups[-1][0] == key:
+            groups[-1][1].append(row["threshold"])
+        else:
+            groups.append((key, [row["threshold"]]))
+    rows = []
+    for (estimated, pinned, marginalized, filtered, naive), thresholds in groups:
+        label = format(thresholds[0], "g") if len(thresholds) == 1 else f"{thresholds[0]:g} – {thresholds[-1]:g}"
+        rows.append([label, f"{estimated} / {pinned}", f"{filtered:.1f}%", f"{naive:.1f}%"])
+    return table(["threshold", "estimated / pinned", "Pooled (filtered) SD shrinkage", "naive (unfiltered) SD shrinkage"],
+                 ["---:", "---", "---:", "---:"], rows)
+
+
+def sh_sweep_reading():
+    sweep = shrinkage("full")["threshold_sweep"]["sweep"]
+    first = sweep[0]
+    flat = [row for row in sweep if row["provenance_summary"] == first["provenance_summary"]]
+    gap = first["naive_unfiltered_sd_shrinkage_percent"] - first["filtered_sd_shrinkage_percent"]
+    need(gap > 0, "naive pooling no longer overstates shrinkage")
+    need(len(flat) >= 2, "the threshold sweep no longer has a flat range")
+    return (
+        "Naive pooling — folding the pinned occasion's conditional-prior-mean value into the same pool as the three freely estimated "
+        f"ones — overstates shrinkage by {gap:.1f} percentage points here, exactly the direction `SHRINKAGE.md`'s Pooled section "
+        "predicts: a value pinned at its conditional mean adds no spread, so including it makes the pool look more concentrated than "
+        "the estimated coordinates alone actually are. This design's information gap is wide enough that no threshold between "
+        f"`{flat[0]['threshold']:g}` and `{flat[-1]['threshold']:g}` changes which occasion gets pinned; a sweep with a graded information profile "
+        "(more than one pinned coordinate crossing at different thresholds) is not built."
+    )
+
+
+def sh_placement_table():
+    placements = shrinkage("full")["coupled_vs_decoupled"]["placements"]
+    value = lambda key: placements[key]["candidates"]["posterior_variance"]["kappa_shrinkage"][0]["mean_individual_shrinkage_percent"]
+    need(value("kappa_on_cl") < value("kappa_on_v"), "a coupled kappa no longer shrinks less than a decoupled one")
+    return table(["placement", "shrinkage"], ["---", "---:"],
+                 [["kappa on CL (coupled)", f"{value('kappa_on_cl'):.1f}%"], ["kappa on V (decoupled)", f"{value('kappa_on_v'):.1f}%"]])
+
+
+def sh_placement_reading():
+    placements = shrinkage("full")["coupled_vs_decoupled"]["placements"]
+    value = lambda key: placements[key]["candidates"]["posterior_variance"]["kappa_shrinkage"][0]["mean_individual_shrinkage_percent"]
+    return (
+        "Consistent with Stage 2's own RQ3 finding: a coupled kappa borrows posterior curvature from eta's own estimation and shrinks "
+        f"measurably less ({value('kappa_on_v') - value('kappa_on_cl'):.1f} points here) than a decoupled one, even though both sit under the same `Π`."
+    )
+
+
+def sh_per_index():
+    buckets = shrinkage("full")["heterogeneous_k"]["candidates"]["per_index"]["kappa_shrinkage"][0]["buckets"]
+    kept = [b for b in buckets if not b["low_n"]]
+    low = [b for b in buckets if b["low_n"]]
+    need(all(b["sd_shrinkage_percent"] is not None for b in kept) and all(b["sd_shrinkage_percent"] is None for b in low),
+         "the low-n guard no longer suppresses exactly the low-n buckets")
+    counts = sorted({b["estimated_count"] for b in kept})
+    low_counts = sorted({b["estimated_count"] for b in low})
+    span = lambda items: f"{items[0]['index']}–{items[-1]['index']}"
+    return (
+        "5 subjects at K = 6, 1 subject at K = 9, `joint_laplace` (isolates the guard from screening): "
+        f"indices {span(kept)} ({', '.join(map(str, counts))} contributing subjects each) all report a shrinkage percentage; indices {span(low)} "
+        f"(the one K = 9 subject only, {', '.join(map(str, low_counts))} contributor) all report `low_n: true` and `None`, never a spurious percentage "
+        "from a one-point sample."
+    )
+
+
+def ranks(values):
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    out = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            out[order[k]] = (i + j) / 2 + 1
+        i = j + 1
+    return out
+
+
+def spearman(x, y):
+    rx, ry = ranks(x), ranks(y)
+    mx, my = mean(rx), mean(ry)
+    num = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    den = math.sqrt(sum((a - mx) ** 2 for a in rx) * sum((b - my) ** 2 for b in ry))
+    return num / den
+
+
+def sh_recovery():
+    full = shrinkage("full")["iov_rich"]["recovery"]
+    smoke = shrinkage("smoke")["iov_rich"]["recovery"]
+    pv = [r["posterior_variance"] for r in full]
+    se = [r["squared_error"] for r in full]
+    rho = spearman(pv, se)
+    rho_smoke = spearman([r["posterior_variance"] for r in smoke], [r["squared_error"] for r in smoke])
+    need(rho < 0.2, "the recovery correlation is now clearly positive; rewrite the negative-result paragraph")
+    order = sorted(range(len(pv)), key=lambda i: pv[i])
+    size = len(order) // 4
+    quartile = [mean([se[i] for i in order[q * size:(q + 1) * size if q < 3 else len(order)]]) for q in range(4)]
+    need(quartile[0] < quartile[1] < quartile[2] and quartile[3] < quartile[2], "the quartile pattern changed")
+    return (
+        "**Negative result.** The Spearman rank correlation between `PosteriorVariance`'s reported value and the actual squared "
+        f"recovery error against the known draws is **{signed(rho, 3)}** at n = {len(full)} ({signed(rho_smoke, 3)} at the smoke scale, "
+        f"n = {len(smoke)}) — not the positive, meaningfully-sized correlation a well-calibrated uncertainty should show. Binning by "
+        f"posterior variance quartile shows a partial signal (mean squared error rises from {quartile[0]:.5f} to {quartile[2]:.5f} across "
+        f"the first three quartiles) that breaks in the fourth ({quartile[3]:.5f}) rather than continuing to rise. The design's "
+        f"per-occasion posterior variance only spans a narrow range here ({min(pv):.4f}–{max(pv):.4f}, about {max(pv) / min(pv):.0f}×), and each "
+        "(subject, occasion) has exactly one simulated noise draw — posterior variance predicts the *expected* squared error over "
+        "repeated draws, not any single realization's, so a single-draw check at this narrow an information range is dominated by "
+        "Monte Carlo noise rather than by genuine miscalibration. This is a validation *methodology* finding, not a candidate finding: "
+        "checking recovery-quality correlation properly needs either repeated draws averaged per occasion or a design with a much wider "
+        "information range; neither is built. `verify_iov_shrinkage.py` reports this correlation but does not hard-fail on it for exactly "
+        "this reason (it only guards against a sign flip large enough to suggest the formula itself is backwards)."
+    )
+
+
+def cohort_report():
+    return report("shrinkage_cohort.json")["cohort"]
+
+
+def sh_cohort_intro():
+    c = cohort_report()
+    e = c["evaluation"]
+    summary = c["candidates"]["posterior_variance"]["provenance_summary"]
+    total = sum(summary.values())
+    return (
+        f"The #16 cohort (300 subjects), resimulated with every-dose `KAPPA_KA` at `π = 0.3`, evaluated under "
+        f"`ComposedLatentTreatmentPolicy::production()` (Gate 1's default) plus the population carry-over budget — {e['seconds']:.1f} s, "
+        f"objective {e['objective']:.2f}, {e['failed_subjects']} failed subjects, {e['non_converged_subjects']} non-converged, "
+        f"{e['fallback_subjects']} fallback-to-joint. Of {total:,} subject × occasion-group kappa coordinates: {summary['estimated']:,} "
+        f"`Estimated`, {summary['pinned']:,} `Pinned`, {summary['marginalized']:,} `Marginalized`."
+    )
+
+
+def sh_cohort_table():
+    c = cohort_report()
+    cands = c["candidates"]
+    others = [cands[n]["seconds"] for n in cands if n != "geometry_first"]
+    ratio = cands["geometry_first"]["seconds"] / mean(others)
+    low = cands["per_index"]["degeneracy"]
+    estimated = cands["per_index"]["provenance_summary"]["estimated"]
+    rows = []
+    for name in ("posterior_variance", "pooled", "per_index", "stratified", "geometry_first"):
+        item = cands[name]
+        if name == "posterior_variance":
+            note = "reads substrate fields already computed by the evaluation above"
+        elif name == "per_index":
+            note = (f"same; {low['per_index_low_n_buckets']} of {low['per_index_total_buckets']} index buckets "
+                    f"({100 * low['per_index_low_n_buckets'] / low['per_index_total_buckets']:.0f}%) are `low_n` (< 5 `Estimated` contributors) — "
+                    f"expected given only {estimated:,} `Estimated` coordinates spread over up to {low['per_index_total_buckets']} indices, and the "
+                    "guard correctly suppresses rather than fabricates a number for them, but it means raw occasion-ordinal indexing gives a "
+                    "mostly-suppressed profile at this scale; a coarser index key (e.g. by study or dose-count bucket) may serve this cohort's "
+                    "Gate 2 default better than the ordinal position `PerIndex` currently uses")
+        elif name == "geometry_first":
+            share = item["seconds"] / c["evaluation"]["seconds"]
+            need(share > 0.5, "geometry_first is no longer more than half the evaluation's cost")
+            note = (f"re-derives the data-only Fisher information per subject (its one documented departure from \"read the substrate, never "
+                    f"re-evaluate\") — **≈{round(ratio, -2):,.0f}× the other four candidates**, and more than half the cost of the underlying "
+                    "population evaluation itself")
+        else:
+            note = "same"
+        seconds = f"{item['seconds']:.3f} s" if name != "geometry_first" else f"**{item['seconds']:.1f} s**"
+        rows.append([f"`{name}`", seconds, note])
+    return table(["candidate", "wall time", "notes"], ["---", "---:", "---"], rows)
+
+
+def sh_cohort_reading():
+    c = cohort_report()
+    cands = c["candidates"]
+    need(all(v["degeneracy"]["unexpected_nan_posterior_variance_entries"] == 0 for v in cands.values()), "an unexpected NaN posterior variance appeared")
+    sizes = [v["report_bytes"] for v in cands.values()]
+    cheap = max(v["seconds"] for n, v in cands.items() if n != "geometry_first")
+    extra = cands["geometry_first"]["seconds"] / c["evaluation"]["seconds"]
+    return (
+        "No defects: `unexpected_nan_posterior_variance_entries` is `0` for every candidate (every `None` is an expected `Marginalized` "
+        f"coordinate, never a fabricated number). Each candidate's own in-memory report is large at this scale (~{mean(sizes) / 1e6:.0f} MB, one entry "
+        "per subject × occasion-group), while the population-level rollups are far smaller, which is why the schema makes per-subject detail "
+        "optional (§10).\n\n"
+        f"**This decides Gate 2's opt-in-vs-default question**: `geometry_first` computed by default would add about {100 * extra:.0f}% to a "
+        f"diagnostics call's wall time on a cohort this size, while the other four are effectively free (at most {cheap:.3f} s; they read fields "
+        "the evaluation already computed), so `geometry_first` is opt-in, mirroring `DiagnosticsConfig::enable_shash`. `posterior_variance` is cheap "
+        "here only *because* the composed policy's block-elimination carrier already computes the arrow posterior-variance extraction in its own "
+        "search; a `joint_laplace`-only population pays a real, if smaller, dense-extraction cost per subject."
+    )
+
+
+BLOCKS_7 = {
+    "sh-sweep-table": sh_sweep_table,
+    "sh-sweep-reading": sh_sweep_reading,
+    "sh-placement-table": sh_placement_table,
+    "sh-placement-reading": sh_placement_reading,
+    "sh-per-index": sh_per_index,
+    "sh-recovery": sh_recovery,
+    "sh-cohort-intro": sh_cohort_intro,
+    "sh-cohort-table": sh_cohort_table,
+    "sh-cohort-reading": sh_cohort_reading,
 }
 
 

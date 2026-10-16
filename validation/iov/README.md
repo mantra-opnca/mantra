@@ -1035,12 +1035,13 @@ The #16 cohort: 300 subjects, 181 once-daily doses each, every-dose `KAPPA_KA`, 
 - **The per-switch tolerance is what makes the block carrier pay off at this `K`.** An absolute 0.01 nats rejects the subjects whose error accumulated over the most switches — exactly the richly sampled ones the full-width fallback costs most on, which then pay for the block attempt *and* the full pass. Moving to a per-switch allowance takes the population from 164 s to 57 s (as is) and 110 s to 13 s (resimulated), against `joint_laplace`'s 1861 s and 2401 s.
 - **It buys that with 0.02–0.03 nats on the worst subject**, i.e. under 1.6e-04 nats per switch, against a population objective of order a thousand.
 - **The mode guard's cost is visible and small.** The Gate 1 default is slower than the per-switch tolerance alone on the as-is data (72 s against 57 s) because it sends 2 more subjects to the exact carrier. That is the guard doing its job at a price worth paying.
-- Median per-subject time is 5.6 s under `joint_laplace` and 17–17 ms under each composed variant in the table — a 332× median speed-up. The population totals differ from that ratio because they are dominated by whichever subjects fell back.
+- Median per-subject time is 5.6 s under `joint_laplace` and 17 ms under each composed variant in the table — a 332× median speed-up. The population totals differ from that ratio because they are dominated by whichever subjects fell back.
 <!-- g1-tolerance-reading:end -->
 
 ## 8. Unit and integration tests
 
-All `mantra-engine` unless named otherwise; all run in `just check`.
+All `mantra-engine` unless named otherwise; all run in `just check`. Figures quoted below are the tests' own
+tolerances and thresholds, not measurements (the tests print their measured values and write no report).
 
 **Execution and carry-over** (`occasion_execution::tests`)
 - Value and second-order occasion-aware simulation match finite differences for both kernels; a
@@ -1079,9 +1080,9 @@ All `mantra-engine` unless named otherwise; all run in `just check`.
   it matches `joint_laplace` to 1e-10; its error and dropped carry-over sensitivity both grow
   strictly as occasions move closer; `generic_ode` agrees. Arrow damping: an indefinite arrow matrix
   gets the dense damped Cholesky's step and `logdet` to 1e-10 and a bounded step, where per-block
-  damping gave ~1e10. Prior trust region: on a sparse six-occasion design at `π = 0.8` the unbounded
-  Jacobian search converges to a root 2.9 prior standard deviations out and 8.9 nats from
-  `joint_laplace`, while the bounded search stays on its own branch within 0.006 nats.
+  damping gave an enormous one. Prior trust region: on a sparse six-occasion design at `π = 0.8` the unbounded
+  Jacobian search converges to a root several prior standard deviations out and nats away from
+  `joint_laplace`, while the bounded search stays on its own branch within the test's tolerance.
 - `block_elimination::tests` (lookahead passes): shifting kappa blocks is the explicit block
   permutation and, for one block, exactly the washout drop; a lookahead covering every segment
   reproduces the full carrier to 1e-12 for both kernels with `r = 2`; a pooled group live in two
@@ -1107,10 +1108,10 @@ All `mantra-engine` unless named otherwise; all run in `just check`.
   at 72 h; dropped curvature alone triggers it on an off-profile carry-over design where a
   gradient-only measure would not; a non-converged block search falls back and is recorded; invalid
   policy numbers are rejected; `generic_ode` agrees; an every-dose oral Ka design stays within 5e-3
-  nats of `joint_laplace` while reporting 2–10% normalized carry-over.
+  nats of `joint_laplace` while reporting its normalized carry-over.
 - Nats checks: both estimates vanish under a one-week washout and fall within 10% of the actual
-  block error from 0.002 to 0.16 nats as occasions close; neither term alone would do (the decrement
-  is ~0.5% of the error at 24 h, and the `logdet` term alone misses ~30% of it at 12 h); with two
+  block error from 0.002 to 0.16 nats as occasions close; neither term alone would do (at 24 h the decrement
+  is a small share of the error, and at 12 h the `logdet` term alone misses a large share of it); with two
   segments the lookahead estimate equals the full-width one; on every-dose Ka both nats checks keep
   the block result the normalized check rejects and estimate its negative error to 3e-4; on the
   off-profile carry-over design both fall back, matching the gap to the *screened* fallback, not to
@@ -1197,8 +1198,8 @@ All `mantra-engine` unless named otherwise; all run in `just check`.
   design exactly, and every bucket below the low-n guard reports `None`; Stratified's stratum
   membership is threshold-invariant while the provenance split within it is not, and
   `(informativeness, provenance)` cells are reported distinctly; Geometry-first's `d_info²` is
-  materially π-invariant across a 4× π sweep (measured ratio 1.91×) where the naive `κ̂ᵀΠ⁻¹κ̂` form
-  scales with `1/π²` (measured ratio 0.12×).
+  materially π-invariant across a 4× π sweep where the naive `κ̂ᵀΠ⁻¹κ̂` form
+  scales with `1/π²`.
 
 ---
 
@@ -1233,39 +1234,38 @@ One subject, two richly-sampled IV occasions (0h, 24h) and two occasions with no
 their own (12h, 36h — the second unreachable by any later data at all), under
 `ComposedLatentTreatmentPolicy` at increasing `RelativeInformation` thresholds:
 
+<!-- sh-sweep-table:start -->
 | threshold | estimated / pinned | Pooled (filtered) SD shrinkage | naive (unfiltered) SD shrinkage |
 |---:|---|---:|---:|
-| 1e-8 – 1.0 | 3 / 1 | 65.2% | 70.7% |
-| 100.0 | 0 / 4 | 100.0% | 100.0% |
+| 1e-08 – 1 | 3 / 1 | 65.2% | 70.7% |
+| 100 | 0 / 4 | 100.0% | 100.0% |
+<!-- sh-sweep-table:end -->
 
-Naive pooling — folding the pinned occasion's conditional-prior-mean value into the same pool as
-the three freely estimated ones — overstates shrinkage by 5.5 percentage points here, exactly the
-direction `SHRINKAGE.md`'s Pooled section predicts: a value pinned at its conditional mean adds no
-spread, so including it makes the pool look more concentrated than the estimated coordinates alone
-actually are. This design's information gap is wide enough that no threshold between `1e-8` and
-`1.0` changes which occasion gets pinned; a sweep with a graded information profile (more than one
-pinned coordinate crossing at different thresholds) is not built.
+<!-- sh-sweep-reading:start -->
+Naive pooling — folding the pinned occasion's conditional-prior-mean value into the same pool as the three freely estimated ones — overstates shrinkage by 5.5 percentage points here, exactly the direction `SHRINKAGE.md`'s Pooled section predicts: a value pinned at its conditional mean adds no spread, so including it makes the pool look more concentrated than the estimated coordinates alone actually are. This design's information gap is wide enough that no threshold between `1e-08` and `1` changes which occasion gets pinned; a sweep with a graded information profile (more than one pinned coordinate crossing at different thresholds) is not built.
+<!-- sh-sweep-reading:end -->
 
 ### Placement contrast (issue #52 Stage 2 RQ3), K = 4
 
 `PosteriorVariance`'s `mean_individual_shrinkage_percent`, kappa on CL (shares eta's own parameter)
 vs. kappa on V (a parameter eta never touches), both `joint_laplace` (no screening):
 
+<!-- sh-placement-table:start -->
 | placement | shrinkage |
 |---|---:|
 | kappa on CL (coupled) | 78.4% |
 | kappa on V (decoupled) | 87.7% |
+<!-- sh-placement-table:end -->
 
-Consistent with Stage 2's own RQ3 finding: a coupled kappa borrows posterior curvature from eta's
-own estimation and shrinks measurably less (9.3 points here) than a decoupled one, even though both
-sit under the same `Π`.
+<!-- sh-placement-reading:start -->
+Consistent with Stage 2's own RQ3 finding: a coupled kappa borrows posterior curvature from eta's own estimation and shrinks measurably less (9.3 points here) than a decoupled one, even though both sit under the same `Π`.
+<!-- sh-placement-reading:end -->
 
 ### Per-index low-n guard at harness scale
 
-5 subjects at K = 6, 1 subject at K = 9, `joint_laplace` (isolates the guard from screening):
-indices 0–5 (6 contributing subjects each) all report a shrinkage percentage; indices 6–8 (the one
-K = 9 subject only) all report `low_n: true` and `None`, never a spurious percentage from a
-one-point sample.
+<!-- sh-per-index:start -->
+5 subjects at K = 6, 1 subject at K = 9, `joint_laplace` (isolates the guard from screening): indices 0–5 (6 contributing subjects each) all report a shrinkage percentage; indices 6–8 (the one K = 9 subject only, 1 contributor) all report `low_n: true` and `None`, never a spurious percentage from a one-point sample.
+<!-- sh-per-index:end -->
 
 ### IOV-rich design: recovery vs. reported posterior variance
 
@@ -1273,30 +1273,17 @@ one-point sample.
 (`π = 0.4`), decoupled placement so the whole posterior precision comes from data — the design
 property Stage 2's mostly near-zero-information Ka designs did not have.
 
-**Negative result.** The Spearman rank correlation between `PosteriorVariance`'s reported value and
-the actual squared recovery error against the known draws is **−0.035** at n = 240 (−0.208 at the
-smoke scale, n = 64) — not the positive, meaningfully-sized correlation a well-calibrated
-uncertainty should show. Binning by posterior variance quartile shows a partial signal (mean
-squared error rises from 0.00048 to 0.00093 across the first three quartiles) that breaks in the
-fourth (0.00043) rather than continuing to rise. The design's per-occasion posterior variance only
-spans a narrow range here (0.0043–0.0173, about 4×), and each (subject, occasion) has exactly one
-simulated noise draw — posterior variance predicts the *expected* squared error over repeated
-draws, not any single realization's, so a single-draw check at this narrow an information range is
-dominated by Monte Carlo noise rather than by genuine miscalibration. This is a validation
-*methodology* finding, not a candidate finding: checking recovery-quality correlation properly
-needs either repeated draws averaged per occasion or a design with a much wider information range;
-neither is built. `verify_iov_shrinkage.py` reports this correlation but does not hard-fail on it
-for exactly this reason (it only guards against a sign flip large enough to suggest the formula
-itself is backwards).
+<!-- sh-recovery:start -->
+**Negative result.** The Spearman rank correlation between `PosteriorVariance`'s reported value and the actual squared recovery error against the known draws is **−0.035** at n = 240 (−0.208 at the smoke scale, n = 64) — not the positive, meaningfully-sized correlation a well-calibrated uncertainty should show. Binning by posterior variance quartile shows a partial signal (mean squared error rises from 0.00048 to 0.00093 across the first three quartiles) that breaks in the fourth (0.00043) rather than continuing to rise. The design's per-occasion posterior variance only spans a narrow range here (0.0043–0.0173, about 4×), and each (subject, occasion) has exactly one simulated noise draw — posterior variance predicts the *expected* squared error over repeated draws, not any single realization's, so a single-draw check at this narrow an information range is dominated by Monte Carlo noise rather than by genuine miscalibration. This is a validation *methodology* finding, not a candidate finding: checking recovery-quality correlation properly needs either repeated draws averaged per occasion or a design with a much wider information range; neither is built. `verify_iov_shrinkage.py` reports this correlation but does not hard-fail on it for exactly this reason (it only guards against a sign flip large enough to suggest the formula itself is backwards).
+<!-- sh-recovery:end -->
 
 ### Cohort-scale evidence, K = 181 (`just iov-shrinkage-cohort`)
 
-The #16 cohort (300 subjects), resimulated with every-dose `KAPPA_KA` at `π = 0.3`, evaluated under
-`ComposedLatentTreatmentPolicy::production()` (Gate 1's default) plus the population carry-over
-budget — 87.1 s, objective 1651.73, 0 failed subjects, 1 non-converged, 12 fallback-to-joint. Of
-54,300 subject × occasion-group kappa coordinates: 2,519 `Estimated`, 43,973 `Pinned`, 7,808
-`Marginalized`.
+<!-- sh-cohort-intro:start -->
+The #16 cohort (300 subjects), resimulated with every-dose `KAPPA_KA` at `π = 0.3`, evaluated under `ComposedLatentTreatmentPolicy::production()` (Gate 1's default) plus the population carry-over budget — 87.1 s, objective 1651.73, 0 failed subjects, 1 non-converged, 12 fallback-to-joint. Of 54,300 subject × occasion-group kappa coordinates: 2,519 `Estimated`, 43,973 `Pinned`, 7,808 `Marginalized`.
+<!-- sh-cohort-intro:end -->
 
+<!-- sh-cohort-table:start -->
 | candidate | wall time | notes |
 |---|---:|---|
 | `posterior_variance` | 0.016 s | reads substrate fields already computed by the evaluation above |
@@ -1304,20 +1291,13 @@ budget — 87.1 s, objective 1651.73, 0 failed subjects, 1 non-converged, 12 fal
 | `per_index` | 0.015 s | same; 94 of 181 index buckets (52%) are `low_n` (< 5 `Estimated` contributors) — expected given only 2,519 `Estimated` coordinates spread over up to 181 indices, and the guard correctly suppresses rather than fabricates a number for them, but it means raw occasion-ordinal indexing gives a mostly-suppressed profile at this scale; a coarser index key (e.g. by study or dose-count bucket) may serve this cohort's Gate 2 default better than the ordinal position `PerIndex` currently uses |
 | `stratified` | 0.015 s | same |
 | `geometry_first` | **49.4 s** | re-derives the data-only Fisher information per subject (its one documented departure from "read the substrate, never re-evaluate") — **≈3,300× the other four candidates**, and more than half the cost of the underlying population evaluation itself |
+<!-- sh-cohort-table:end -->
 
-No defects: `unexpected_nan_posterior_variance_entries` is `0` for every candidate (every `None` is
-an expected `Marginalized` coordinate, never a fabricated number). Each candidate's own in-memory
-report is large at this scale (~13 MB, one entry per subject × occasion-group), while the
-population-level rollups are far smaller, which is why the schema makes per-subject detail optional
-(§10).
+<!-- sh-cohort-reading:start -->
+No defects: `unexpected_nan_posterior_variance_entries` is `0` for every candidate (every `None` is an expected `Marginalized` coordinate, never a fabricated number). Each candidate's own in-memory report is large at this scale (~13 MB, one entry per subject × occasion-group), while the population-level rollups are far smaller, which is why the schema makes per-subject detail optional (§10).
 
-**This decides Gate 2's opt-in-vs-default question**: `geometry_first` computed by default would
-roughly double a diagnostics call's wall time on a cohort this size, while the other four are
-effectively free (they read fields the evaluation already computed), so `geometry_first` is opt-in,
-mirroring `DiagnosticsConfig::enable_shash`. `posterior_variance` is cheap here only *because* the
-composed policy's block-elimination carrier already computes the arrow posterior-variance extraction
-in its own search; a `joint_laplace`-only population pays a real, if smaller, dense-extraction cost
-per subject.
+**This decides Gate 2's opt-in-vs-default question**: `geometry_first` computed by default would add about 57% to a diagnostics call's wall time on a cohort this size, while the other four are effectively free (at most 0.016 s; they read fields the evaluation already computed), so `geometry_first` is opt-in, mirroring `DiagnosticsConfig::enable_shash`. `posterior_variance` is cheap here only *because* the composed policy's block-elimination carrier already computes the arrow posterior-variance extraction in its own search; a `joint_laplace`-only population pays a real, if smaller, dense-extraction cost per subject.
+<!-- sh-cohort-reading:end -->
 
 ### Provenance-mixing guard: already vacuously satisfied
 
@@ -1332,10 +1312,10 @@ can mix provenances and no no-op check is added.
 | Choice | Decided | Why |
 |---|---|---|
 | Report a winner, or all five? | All five, together | The five candidates answer different questions; nothing to eliminate. |
-| Default candidate set | `{PosteriorVariance, Pooled, PerIndex, Stratified}` | ~0.015s each at K = 181 — cheap enough to always compute. |
-| `GeometryFirst` | Opt-in only | 49.4s at K = 181, ≈3,300× the other four. |
+| Default candidate set | `{PosteriorVariance, Pooled, PerIndex, Stratified}` | Negligible cost at K = 181 (the cohort table above) — cheap enough to always compute. |
+| `GeometryFirst` | Opt-in only | Orders of magnitude costlier than the other four at K = 181 (the cohort table above). |
 | Pinned-coordinate exclusion | Absolute, no configuration | A pinned value sits at its conditional prior mean; admitting it would overstate shrinkage for a reason unrelated to the data. |
-| `PerIndex` pooling key | Raw occasion ordinal, kept | The 52% low-n rate at K = 181 is the guard doing its job on a genuinely heterogeneous cohort, not evidence the key is wrong. |
+| `PerIndex` pooling key | Raw occasion ordinal, kept | The high low-n rate at K = 181 (the cohort table above) is the guard doing its job on a genuinely heterogeneous cohort, not evidence the key is wrong. |
 | `PerIndex` minimum-n threshold | 5, decided | Between the bare `n ≥ 2` an SD needs and `enable_shash`'s `n ≥ 10` (a higher moment). |
 
 Full derivations in `SHRINKAGE.md`'s "Decision Gate 2 — decided" section.
@@ -1360,7 +1340,7 @@ payload variants, `OccasionPopulationDiagnostics`) derive `Serialize`/`Deseriali
 `schemas/occasion-diagnostics-request.schema.json`) mirrors `GeometryRequest`'s shape: a
 `candidates` list (defaulting to `KappaShrinkageCandidate::default_candidates()`, per §9's decided
 default) and an `include_subject_detail` flag (default `false` — the per-subject detail array is
-~13MB at K = 181 cohort scale, three orders of magnitude larger than the five rollups; §9).
+very large at K = 181 cohort scale, orders of magnitude larger than the five rollups; §9).
 
 `PopulationDiagnostics` carries two additive fields on the same `mantra.diagnostics-report/v1alpha1`
 schema (no version bump, matching how `variability` was added): `kappa_shrinkage:
