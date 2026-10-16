@@ -104,30 +104,26 @@ cargo run -p mantra-cli -- information --kind monte_carlo_expected_fim validatio
 | recovery through the default `Rtr` | an objective that is exact but cannot be fitted |
 | continuous-time value, eta gradient and structural validation against a closed-form 2-state generator (`exp(Q t)` eigenvalue solution, algebraically independent of the production Padé [6/6] matrix exponential) | a wrong generator sign/orientation, a `dt`-scaling bug, a hand-rolled or mis-derived generator-matrix derivative (checked by step-size-independent agreement, not a single finite-difference step), and an ill-formed `transition_rates` declaration (both transition kinds present, neither present, a self-loop rate, a negative constant rate) silently accepted |
 
+<!-- cost:start -->
 Every row above except "recovery through the default `Rtr`" is also exercised every commit by
-`crates/*/tests/hidden_markov_*.rs` (part of `just check`). Issue #224 found the 9-seed recovery
-fit alone costing ~115s of `examples/hidden_markov_evidence.rs`'s ~119s total (profiled: almost
-entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo metric assembly, expected since this
-likelihood has no per-record Fisher weight), so `just validation` no longer regenerates this file's
-evidence/plots inline — run `just hidden-markov-evidence-full` on demand instead. Issue #229 then
-profiled *why* that assembly was expensive: `monte_carlo_score_information` ran its 16 Monte Carlo
-replicates as 16 separate, sequential rayon dispatches of only 20 subjects each, rather than one
-dispatch across all replicates — dispatch/join overhead, not the per-subject computation itself,
-dominated wall time (98.8% of profiled samples inside rayon's own worker-wait latch, not
-arithmetic). Fixing that (batching every `monte_carlo_*_score_information` variant's replicates
-into one dispatch, `crates/mantra-information/src/monte_carlo.rs`) is a pure dispatch-mechanics
-change: regenerating this file's evidence immediately before and after landing the fix reproduces
-every seed's iteration count, convergence flag and objective value to full float precision (the
-fit behavior is unchanged) while measuring `0.44s -> 0.34s` for the isolated 16-replicate/
-20-subject assembly (`theta.monte_carlo_metric.seconds_per_assembly` below), `0.83s -> 0.53s` for
-the 60-replicate/8-subject information-accuracy check, and the 9-seed recovery total from
-`60.2s -> 50.5s` (median per fit `6.0s -> 5.0s`) — a real, if more modest than the profiled 99%,
-speedup, consistent with dispatch overhead being a meaningful but not overwhelming fraction of
-wall time on this particular fixture/machine.
+`crates/*/tests/hidden_markov_*.rs` (part of `just check`). The recovery fits are most of the cost of
+`examples/hidden_markov_evidence.rs` (9 seeds, 50.1 s of fits in `reports/evidence.json`, median
+4.95 s per fit; profiled: almost entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo
+metric assembly, expected since this likelihood has no per-record Fisher weight), so `just validation` no longer
+regenerates this file's evidence/plots inline: run `just hidden-markov-evidence-full` on demand instead. The
+isolated 16-replicate/20-subject assembly takes 0.333 s (`theta.monte_carlo_metric.seconds_per_assembly`) and the 60-replicate/8-subject information-accuracy check 0.549 s. Issue #229 profiled *why* that assembly was expensive:
+`monte_carlo_score_information` ran its Monte Carlo replicates as separate, sequential rayon dispatches of only a few
+subjects each, rather than one dispatch across all replicates, so dispatch/join overhead, not the per-subject
+computation itself, dominated wall time (see History). Batching every `monte_carlo_*_score_information` variant's
+replicates into one dispatch (`crates/mantra-information/src/monte_carlo.rs`) is a pure dispatch-mechanics change:
+regenerating this file's evidence immediately before and after landing the fix reproduced every seed's iteration
+count, convergence flag and objective value to full float precision (the fit behavior is unchanged) and shortened
+the timings above.
+<!-- cost:end -->
 
 Mutation check (run for this stage): transposing the transition matrix inside the production recursion
 (`log_transition[k][j]` for `[j][k]`) fails exactly the three all-paths-oracle tests (`objective`, `occasions`,
-`paths`) and moves the scipy-grid errors from `1e-15` to order one. The finite-difference derivative tests still
+`paths`) and moves the scipy-grid errors from rounding level to order one (a hand-run mutation, not recorded in a report). The finite-difference derivative tests still
 pass under that mutation, because they check the derivative of *whatever* value is produced; that is why every
 value is also checked against an independent oracle. The sampler test is a check of the sampler against the
 likelihood at the declared parameters (it stays green under this particular mutation, whose score mean happens to
@@ -451,3 +447,8 @@ Timings are one call on a 26-record `generic_ode` subject on the same baseline (
 
 ![Generality](assets/hidden-markov-generality.png)
 <!-- evidence:end -->
+
+## History
+
+- Issue #224 (before the dispatch fix): the 9-seed recovery fits alone cost about 115 s of the roughly 119 s `examples/hidden_markov_evidence.rs` took, almost entirely in the Monte Carlo metric assembly; superseded by the cost paragraph above (the measured seconds are in `reports/evidence.json`); the profile was never written to a report.
+- Issue #229: profiling found 98.8% of the sampled time in rayon's worker-wait latch, not arithmetic. Batching the replicates into one dispatch moved the isolated assembly from 0.44 s to 0.34 s, the information-accuracy check from 0.83 s to 0.53 s, and the 9-seed recovery total from 60.2 s to 50.5 s (median per fit 6.0 s to 5.0 s), with every seed's iteration count, convergence flag and objective unchanged; superseded by the current timings in `reports/evidence.json`; the before values were never written to a report.
