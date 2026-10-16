@@ -424,9 +424,10 @@ and rendered by `validation/scripts/plot_iov_composed_latent_treatment.py`.
 **Arrow damping.** When the conditional-mode curvature is indefinite, `block_elimination`'s arrow
 solve damps the whole matrix uniformly with the dense Cholesky's own floor and backoff, so its step
 and `logdet` equal the dense damped ones (§8). Damping each kappa block by its own Gershgorin floor
-instead lets a 1×1 block sit at `1e-8`; the Newton step reaches κ ≈ 90 and the gradient-norm merit
-accepts it, because the gradient vanishes where predictions underflow (on simulated IV data: capped
-at 100 iterations, `laplace_nll` ≈ 5e24).
+instead lets a 1×1 block sit at `1e-8`; the Newton step reaches a κ far outside the prior and the gradient-norm merit
+accepts it, because the gradient vanishes where predictions underflow (on simulated IV data it
+ran to the iteration cap with an astronomically large `laplace_nll`; a measurement of the rejected
+implementation that no report holds).
 
 ### Every-dose oral Ka regimen
 
@@ -438,87 +439,88 @@ latents.
 
 ![composed treatment on the every-dose oral Ka regimen](assets/composed-oral-ka.png)
 
-| design | K | joint | block | normalized check 0.01 | full-width check 0.01 nats | lookahead check 0.01 nats | no fallback |
+<!-- ka-table:start -->
+| design | K | joint (ms) | block | normalized check 0.01 | full-width check 0.01 nats | lookahead check 0.01 nats | no fallback |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| rich | 15 | 5.8 ms | 1.7 | 8.0 ‡ (+0.0003) | 2.3 (+0.0046) | 2.0 (+0.0046) | 1.8 (+0.0046) |
-| sparse | 15 | 4.3 | 1.2 | 3.4 ‡ (+0.0001) | 1.2 (+0.0011) | 1.1 (+0.0011) | 1.0 (+0.0011) |
-| rich | 30 | 16.7 | 2.3 | 21.1 ‡ (+0.0003) | 4.5 (−0.0004) | 2.9 (−0.0004) | 2.6 (−0.0004) |
-| sparse | 30 | 14.3 | 2.1 | 8.7 ‡ (+0.0002) | 2.4 (+0.0014) | 2.0 (+0.0014) | 1.8 (+0.0014) |
-| rich | 60 | 92.0 | 3.8 | 117.0 ‡ (+0.0007) | 16.3 (+0.0031) | 5.3 (+0.0031) | 4.8 (+0.0031) |
-| sparse | 60 | 79.6 | 4.4 | 41.6 ‡ (+0.0001) | 6.9 (+0.0013) | 4.0 (+0.0013) | 3.5 (+0.0013) |
+| rich | 15 | 4.27 | 0.59 | 1.91 ‡ (+0.0003) | 0.89 (+0.0046) | 0.69 (+0.0046) | 0.57 (+0.0046) |
+| sparse | 15 | 0.81 | 0.32 | 0.71 ‡ (+0.0001) | 0.39 (+0.0011) | 0.33 (+0.0011) | 0.26 (+0.0011) |
+| rich | 30 | 3.54 | 0.90 | 5.46 ‡ (+0.0003) | 2.14 (−0.0004) | 1.09 (−0.0004) | 0.91 (−0.0004) |
+| sparse | 30 | 2.87 | 0.78 | 1.86 ‡ (+0.0002) | 0.93 (+0.0014) | 0.66 (+0.0014) | 0.54 (+0.0014) |
+| rich | 60 | 21.4 | 1.86 | 23.9 ‡ (+0.0007) | 8.63 (+0.0031) | 2.39 (+0.0031) | 2.00 (+0.0031) |
+| sparse | 60 | 14.3 | 1.61 | 6.81 ‡ (+0.0001) | 3.08 (+0.0013) | 1.33 (+0.0013) | 1.06 (+0.0013) |
+<!-- ka-table:end -->
 
-Wall time per subject (minimum of repeats, machine-dependent) and, in parentheses,
-`laplace_nll − joint_laplace` in nats. ‡ fell back. Every composed column uses structural trimming
-and relative-information screening at 0.01; `structural_marginalization` alone matches `joint_laplace`
-on rich subjects and costs 2.8 / 5.8 / 29.0 ms on sparse ones.
+<!-- ka-caption:start -->
+Wall time per subject (minimum of 3 run(s) at K = 15, 30; minimum of 1 run(s) at K = 60; machine-dependent) and, in parentheses, `laplace_nll − joint_laplace` in nats. ‡ fell back. Every composed column uses structural trimming and relative-information screening at 0.01; `structural_marginalization` alone matches `joint_laplace` on rich subjects and costs 0.54 / 1.32 / 5.60 ms on sparse ones.
+<!-- ka-caption:end -->
 
-- **`block_elimination` is the speed-up the target scenario needs,** and it is accurate here. At
-  K = 60 it is 18–25× faster than `joint_laplace`, and within 0.005 nats on every subject. From
-  K = 15 to 60 its cost roughly doubles, while `joint_laplace`'s grows about as K² (17–18×).
-- **`structural_marginalization` pays off on sparse subjects** (2.7× at K = 60), where most doses
-  follow the last sample.
-- **Screening removes what the block carrier already ignores.** At thresholds ≤ 0.1 only groups with
-  exactly zero own-occasion information are shrunk (unsampled doses). They shrink the searched width
-  from 63 to 14 (rich) or 6 (sparse) without moving the value.
-- **The normalized check defeats the purpose on this scenario.** Ka's effect persists through the
-  central compartment across a 24 h interval. The carried curvature is ~5.5% of the peak, so every
-  subject exceeds the 0.01 tolerance and pays for block *and* joint, to buy ≤ 0.005 nats.
-- **Both nats checks keep every Ka block result at 0.01 nats.** The lookahead check adds 10–25% to the
-  block cost (5.3 ms against 4.8 at rich K = 60), so composed stays 17–20× faster than `joint_laplace`.
-  The full-width check costs about one `joint_laplace` iteration and grows like it (16.3 ms at rich
-  K = 60), which leaves 5.6×.
+<!-- ka-reading:start -->
+- **`block_elimination` is the speed-up the target scenario needs,** and it is accurate here. At K = 60 it is 9–11× faster than `joint_laplace`, and within 0.005 nats on every subject. From K = 15 to 60 its cost grows 3.1–5.1×, while `joint_laplace`'s grows 5–18× (rich, sparse).
+- **`structural_marginalization` pays off on sparse subjects** (2.6× at K = 60), where most doses follow the last sample.
+- **Screening removes what the block carrier already ignores.** At thresholds ≤ 0.1 only groups with exactly zero own-occasion information are shrunk (unsampled doses). They shrink the searched width from 63 to 14 (rich) or 6 (sparse) without moving the value.
+- **The normalized check defeats the purpose on this scenario.** Ka's effect persists through the central compartment across a 24 h interval. The carried curvature is 5.4–6.1% of the peak, so every subject exceeds the 0.01 tolerance and pays for block *and* joint, to buy ≤ 0.005 nats.
+- **Both nats checks keep every Ka block result at 0.01 nats.** The lookahead check costs 2.39 ms against the block's 1.86 at rich K = 60, so composed is 9–11× faster than `joint_laplace` (21.4 ms). The full-width check costs about one `joint_laplace` iteration and grows like it (8.6 ms at rich K = 60), which leaves 2.5×.
+<!-- ka-reading:end -->
 
 ### Relative-information threshold (K = 30)
 
 ![relative-information screening](assets/composed-threshold.png)
 
+<!-- threshold-table:start -->
 | threshold | rich: shrunk / Δ nats | sparse: shrunk / Δ nats |
 |---:|---:|---:|
 | 0 | 0 / −0.0004 | 0 / +0.0014 |
 | 0.001 – 0.1 | 23 / −0.0004 | 18 / +0.0014 |
 | 0.3 – 3 | 28 / +0.096 | 21 / +0.096 |
 | 10 | 29 / +1.16 | 21 / +0.096 |
+<!-- threshold-table:end -->
 
-A trough carries 0.155 of the prior precision and a 3h sample 0.27, against 7–12 for a rich day;
-shrinking the sparse samples costs ~0.1 nats per subject. The
-thresholds that are free here (≤ 0.1) are the same range §4's IV evidence found cheap (0.002 nats at
-ratio ≈ 0.007, 0.4 at ≈ 0.9).
+<!-- threshold-reading:start -->
+A trough carries 0.155 of the prior precision and a 3h sample 0.27, against 7–12 for a rich day; shrinking the sparse samples costs ~0.1 nats per subject. The thresholds that are free here (≤ 0.1) are the same range [§4](#shrink_to_prior_mean-threshold-on-a-sparse-10-dose-regimen)'s IV evidence found cheap (0.002 nats at ratio ≈ 0.007, 0.4 at ≈ 0.9).
+<!-- threshold-reading:end -->
 
 ### Which check is calibrated?
 
 Each check is compared against the actual error it has to judge. That error is the composed block
 attempt minus what the fallback would return: `joint_laplace` on the same trimmed, *screened*
-subject, not unscreened `joint_laplace`. The two differ only where screening pins a carry-over-only
-group (gap 36 h: 0.049 against 0.056). The cases are the six Ka subjects and two IV clearance families:
+subject, not unscreened `joint_laplace`. <!-- calibration-pin:start -->
+The two differ only where screening pins a carry-over-only group (gap 36 h: 0.049 against 0.056).
+<!-- calibration-pin:end --> The cases are the six Ka subjects and two IV clearance families:
 occasion spacing, and an unsampled dose followed by off-profile data.
 
 ![check calibration](assets/composed-calibration.png)
 
 ![what each tolerance would do](assets/composed-check-sweep.png)
 
-| check | tolerance | block results kept (of 20) | worst kept error | fell back although < 0.01 nats |
-|---|---:|---:|---:|---:|
-| normalized | 1e-3 – 1e-2 | 3 | 0.0002 | 10 |
-| normalized | 0.1 | 13 | 0.049 | 1 |
-| full-width | 1e-3 | 6 | 0.0010 | 7 |
-| full-width | 3e-3 | 10 | 0.0024 | 3 |
-| full-width | 0.01 | 13 | 0.0093 | 0 |
-| lookahead-1 | 1e-3 | 6 | 0.0010 | 7 |
-| lookahead-1 | 3e-3 | 10 | 0.0024 | 3 |
-| lookahead-1 | 0.01 | 13 | 0.0093 | 0 |
+<!-- calibration-table:start -->
+| check | tolerance | block results kept (of 20) | worst kept error | fell back although < 0.01 nats | kept although error above tolerance |
+|---|---:|---:|---:|---:|---:|
+| normalized | 0.0001 | 1 | 0.0000 | 12 | 0 |
+| normalized | 0.001 – 0.01 | 3 | 0.0002 | 10 | 0 |
+| normalized | 0.03 | 5 | 0.0086 | 8 | 0 |
+| normalized | 0.1 | 13 | 0.0492 | 1 | 0 |
+| normalized | 0.3 | 14 | 0.2474 | 1 | 0 |
+| normalized | 1 | 20 | 0.2942 | 0 | 0 |
+| full-width | 0.0001 | 2 | 0.0000 | 11 | 0 |
+| full-width | 0.0003 | 4 | 0.0002 | 9 | 0 |
+| full-width | 0.001 | 6 | 0.0010 | 7 | 0 |
+| full-width | 0.003 | 10 | 0.0024 | 3 | 0 |
+| full-width | 0.01 – 0.03 | 13 | 0.0093 | 0 | 0 |
+| full-width | 0.1 | 16 | 0.0767 | 0 | 0 |
+| lookahead-1 | 0.0001 | 2 | 0.0000 | 11 | 0 |
+| lookahead-1 | 0.0003 | 4 | 0.0002 | 9 | 0 |
+| lookahead-1 | 0.001 | 6 | 0.0010 | 7 | 0 |
+| lookahead-1 | 0.003 | 10 | 0.0024 | 3 | 0 |
+| lookahead-1 | 0.01 – 0.03 | 13 | 0.0093 | 0 | 0 |
+| lookahead-1 | 0.1 | 16 | 0.0767 | 0 | 0 |
+<!-- calibration-table:end -->
 
-- **The normalized check is not calibrated.** The same value (~0.05–0.3) corresponds to 0.001 nats
-  for Ka, 0.009 for 24 h IV spacing, and 0.25 for an off-profile carry-over gap.
-- **Both nats estimates are.** Below 0.1 nats they fall within about 10% of the actual error on every
-  case, with the right sign, including the Ka subjects whose block value sits *below* joint. At every
-  tolerance, neither check kept a result whose error exceeded that tolerance.
-- **At large errors the estimates are conservative.** Where the block error is 0.2–0.3 nats (short
-  off-profile gaps), the second-order estimate overshoots it by up to 3× (0.63 against 0.20 at 18 h).
-  It reads as further off, never nearer.
-- **Lookahead-1 is as good as full-width here.** Every row of its sweep is identical. On Ka it misses
-  carry-over two doses back, which is a 0.006 normalized tail sensitivity (reported by the pass itself).
-  That moves its estimate by ≤ 0.0002 nats. On 12 h IV spacing the tail is 0.085 and the estimate
-  is 0.0755 against 0.0767.
+<!-- calibration-reading:start -->
+- **The normalized check is not calibrated.** Ka subjects at a normalized value of 0.05–0.06 carry block errors of 0.0007–0.0043 nats; 24 h IV spacing at 0.31 carries 0.009; a 6h off-profile carry-over gap at 0.27 carries 0.25.
+- **Both nats estimates are.** Below 0.1 nats they fall within about 24% of the actual error on every case with an error of at least 0.0005 nats, with the right sign, including the Ka subjects whose block value sits *below* joint (rich K=30). At every tolerance, neither check kept a result whose error exceeded that tolerance.
+- **At large errors the estimates are conservative.** Where the block error is 0.1–0.5 nats (short off-profile gaps), the second-order estimate overshoots it by up to 3.2× (0.63 against 0.20 at 18h). It reads as further off, never nearer.
+- **Lookahead-1 is as good as full-width here.** Every row of its sweep is identical. On Ka it misses carry-over two doses back, which is a 0.007 normalized tail sensitivity (reported by the pass itself). That moves its estimate by ≤ 0.0002 nats. On 12h IV spacing the tail is 0.085 and the estimate is 0.0755 against 0.0767.
+<!-- calibration-reading:end -->
 
 ### Off-profile robustness
 
@@ -526,41 +528,46 @@ Three IV occasions 12 h apart (the spacing case above), with every observation s
 model's profile. The block search runs along either of two directions (below); both look for the
 same zero of the truncated gradient `F`.
 
+<!-- off-profile-table:start -->
 | observations | `joint_laplace` | block, arrow direction | block, Jacobian direction | composed (lookahead check), arrow / Jacobian |
 |---|---|---|---|---|
-| × 0.2 | 8 it, 0.30 ms | **stopped** (line search, 1 it) | converged, 22 it, +0.112 nats | fell back (stopped) 0.71 ms / estimate 0.114 → fell back 1.11 ms |
-| × 0.3 | 8, 0.26 | **stopped** (1 it) | 12 it, +0.192 | 0.68 / estimate 0.194, 0.75 |
-| × 0.5 | 8, 0.25 | **stopped** (1 it) | 9 it, +0.304 | 0.66 / estimate 0.304, 0.60 |
-| × 0.7 | 7, 0.27 | 13 it, +0.256 | 10 it, +0.256 | estimate 0.255, 0.58 / 0.56 |
-| × 1 | 6, 0.16 | 11 it, +0.077 | 8 it, +0.077 | estimate 0.075, 0.43 / 0.40 |
-| × 1.5 | 8, 0.18 | 18 it, +1.68 | 9 it, +1.68 | estimate 1.46, 0.64 / 0.44 |
-| × 2 | 9, 0.20 | **stopped** (3 it) | 12 it, +7.08 | 0.66 / estimate 5.68, 0.55 |
-| × 3 | 10, 0.23 | **stopped** (3 it) | 17 it, +14.0 | 0.68 / estimate 9.21, 0.71 |
-| × 5 | 12, 0.27 | **stopped** (3 it) | 20 it, +7.61 | 0.74 / estimate 5.69, 0.83 |
+| × 0.2 | 8 it, 0.09 ms | **failed by name** (no Laplace term; LineSearchExhausted after 1 it) | converged, 15 it, +0.112 | fell back (block stopped), 0.27 ms / estimate 0.114, fell back, 0.39 ms |
+| × 0.3 | 8 it, 0.11 ms | **failed by name** (no Laplace term; LineSearchExhausted after 1 it) | converged, 15 it, +0.192 | fell back (block stopped), 0.31 ms / estimate 0.194, fell back, 0.43 ms |
+| × 0.5 | 7 it, 0.11 ms | converged, 14 it, +0.304 | converged, 8 it, +0.304 | estimate 0.304, fell back, 0.29 ms / estimate 0.304, fell back, 0.25 ms |
+| × 0.7 | 6 it, 0.08 ms | converged, 13 it, +0.256 | converged, 8 it, +0.256 | estimate 0.255, fell back, 0.24 ms / estimate 0.255, fell back, 0.22 ms |
+| × 1 | 6 it, 0.07 ms | converged, 11 it, +0.077 | converged, 7 it, +0.077 | estimate 0.0755, fell back, 0.20 ms / estimate 0.0755, fell back, 0.19 ms |
+| × 1.5 | 8 it, 0.08 ms | **stopped** (2 it, +24.5) | converged, 9 it, +1.681 | fell back (block stopped), 0.28 ms / estimate 1.46, fell back, 0.20 ms |
+| × 2 | 9 it, 0.09 ms | **stopped** (3 it, +41.3) | converged, 12 it, +7.082 | fell back (block stopped), 0.29 ms / estimate 5.68, fell back, 0.24 ms |
+| × 3 | 10 it, 0.10 ms | **stopped** (3 it, +304.2) | converged, 18 it, +14.0 | fell back (block stopped), 0.30 ms / estimate 9.21, fell back, 0.33 ms |
+| × 5 | 12 it, 0.11 ms | **stopped** (8 it, +40.5) | converged, 17 it, +7.609 | fell back (block stopped), 0.37 ms / estimate 5.69, fell back, 0.34 ms |
+<!-- off-profile-table:end -->
 
-Every composed run returns the `joint_laplace` value, and records why it fell back. The arrow
-direction stops at × 0.5 and below: the prior trust region (below) bounds its first steps and so
-removes the excursion it would otherwise converge from, to a value the check rejects anyway.
+<!-- off-profile-reading:start -->
+Every composed run returns the `joint_laplace` value (difference 0 at every scale), and records why it fell back. The arrow direction fails by name at × 0.2, 0.3 (the block's conditional Hessian has no Cholesky factor where its search ended, so the block has no Laplace term, issue #276), converges at × 0.5, 0.7, 1 to the Jacobian direction's value, and stops short of a mode at × 1.5, 2, 3, 5. Its behaviour at these scales moved with the whitened mode searches (`4154b5ac`, issue #280) and the no-Laplace-term rule (`638ec9ef`, issue #276); the composed treatments, which fall back to `joint_laplace`, are unchanged, so this is a property of the arrow search direction alone, not a change in what the production policy returns (the Jacobian direction is the production one).
+<!-- off-profile-reading:end -->
 
 **What stalled, and why.** The arrow direction steps along `H_trunc⁻¹F`, where `H_trunc` is the truncated
 Hessian. `H_trunc` is not `F`'s Jacobian, because each kappa also moves the *next* occasion's
 records through carry-over in the prediction values. Off-profile the residual-weighted cross terms
 dominate, and `H_trunc⁻¹F` stops being a descent direction for `‖F‖`. At × 0.2 the truncated Hessian
-is indefinite at the start (damping 770), and no step along it lowers `‖F‖` at all. Two mechanisms
-handle this:
+is indefinite at the start, and no step along it lowers `‖F‖` at all. Two mechanisms
+handle this.
 
-- **Fail fast.** A gradient-norm search stops with `LineSearchExhausted` once backtracking passes
-  `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs 0.6–0.7 ms, 2–3×
-  `joint_laplace`; force-accepting a ~1e-8 step 100 times costs ~45 ms, ~150×.
-- **`BlockSearchDirection::LookaheadJacobian`.** The step is `J⁻¹F`, where `J` is `F`'s Jacobian from a
-  lookahead-1 pass (dual width `q + 2r`). It keeps `F` itself, and so the root, the mode and the
-  Laplace value, exactly. It converges on every scale above.
+**Fail fast.**
 
-**Converging does not rescue these subjects.** `F` has a root at every scale (confirmed independently
-with finite-difference Levenberg–Marquardt). But off-profile that root sits 0.1–14 nats from
-`joint_laplace`, so the nats check rightly rejects it. The Jacobian direction's value is that the
-*calibrated* check decides, with an estimate of the error (within 2% below 0.3 nats), rather than a
-non-convergence. It costs about the same as failing fast.
+<!-- failfast:start -->
+A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs 0.27–0.37 ms, 3–4× `joint_laplace`; force-accepting a ~1e-8 step 100 times costs about two orders of magnitude more (measured once while building the guard; no report holds it).
+<!-- failfast:end -->
+
+**`BlockSearchDirection::LookaheadJacobian`.** The step is `J⁻¹F`, where `J` is `F`'s Jacobian from a
+lookahead-1 pass (dual width `q + 2r`). It keeps `F` itself, and so the root, the mode and the
+Laplace value, exactly. It converges on every scale above.
+
+**Converging does not rescue these subjects.**
+
+<!-- converge:start -->
+`F` has a root at every scale (confirmed independently with finite-difference Levenberg–Marquardt, an ablation run no report holds). But off-profile that root sits 0.1–14 nats from `joint_laplace`, so the nats check rightly rejects it. The Jacobian direction's value is that the *calibrated* check decides, with an estimate of the error (within 2% below 0.3 nats), rather than a non-convergence. It costs about the same as failing fast.
+<!-- converge:end -->
 
 **Globalization the Jacobian direction needs.** Both mechanisms were checked by removing them, and
 each is required at × 0.2:
@@ -568,33 +575,34 @@ each is required at × 0.2:
 - the step is damped (`J + λI`) until `Fᵀs > 0`, where `s` is the step;
 - a step is accepted when it lowers either `‖F‖` or the NLL.
 
-Without these, the Newton step from zero heads to a spurious minimum of `‖F‖` (η ≈ −1.1, `‖F‖` ≈ 50),
-the same one Levenberg–Marquardt finds from zero.
+Without these, the Newton step from zero heads to a spurious minimum of `‖F‖` (an ablation run no report holds), the same one Levenberg–Marquardt finds from zero.
 
 **A prior trust region bounds the first steps.** The estimating equation has more than one root on
 sparse data at large `π`. An unbounded Jacobian step out of the prior mean could jump into a far
 root's basin in a single iteration, converge there, and be *kept*: the nats checks estimate the error
-local to whatever root was reached, so at a far root their estimate is small and wrong (§6 measures a
-17-nat population offset built from three such subjects). Each block step is therefore bounded by one
+local to whatever root was reached, so at a far root their estimate is small and wrong (§6 measures the
+population offset built from such subjects). Each block step is therefore bounded by one
 prior standard deviation per coordinate, doubling after every step the line search accepts in full —
 so the off-profile modes above, tens of standard deviations out, are still reached in a few
-iterations, by walking rather than jumping. The bound moves no accepted value elsewhere: every §2–§5
-result is the same within 3e-9 with and without it.
+iterations, by walking rather than jumping. The bound moves no accepted value elsewhere (checked by ablation; no
+report holds it).
 
-**Cost on the Ka regimen.** Where both directions converge they reach the same mode to 1e-8. The
-Jacobian direction's wider pass costs up to 1.5× per iteration, and it sometimes saves iterations.
+**Cost on the Ka regimen.** Both directions on the same designs:
 
-| design | K | `joint_laplace` | block, arrow / Jacobian | composed (lookahead check), arrow / Jacobian |
+<!-- ka-cost-table:start -->
+| design | K | `joint_laplace` (ms) | block, arrow / Jacobian | composed (lookahead check), arrow / Jacobian |
 |---|---:|---:|---:|---:|
-| rich | 15 | 6.1 ms | 2.1 / 2.2 | 1.9 / 2.2 |
-| sparse | 15 | 4.3 | 1.2 / 0.7 | 1.0 / 0.6 |
-| rich | 30 | 16.2 | 2.3 / 2.6 | 2.8 / 3.1 |
-| sparse | 30 | 14.1 | 2.2 / 1.8 | 1.9 / 1.5 |
-| rich | 60 | 90.5 | 3.8 / 5.7 | 5.2 / 7.0 |
-| sparse | 60 | 78.0 | 4.4 / 3.5 | 3.9 / 2.9 |
+| rich | 15 | 4.27 | 0.59 / 0.47 | 0.69 / 0.59 |
+| sparse | 15 | 0.81 | 0.32 / 0.41 | 0.33 / 0.36 |
+| rich | 30 | 3.54 | 0.90 / 0.97 | 1.09 / 1.20 |
+| sparse | 30 | 2.87 | 0.78 / 0.88 | 0.66 / 0.66 |
+| rich | 60 | 21.4 | 1.86 / 2.21 | 2.39 / 2.53 |
+| sparse | 60 | 14.3 | 1.61 / 1.84 | 1.33 / 1.26 |
+<!-- ka-cost-table:end -->
 
-K = 60 timings are single runs. The Jacobian direction leaves composed 13–27× faster than `joint_laplace`
-at K = 60.
+<!-- ka-cost-reading:start -->
+Where both directions converge they reach the same Laplace value to within 6e-10 nats. The Jacobian direction's wider pass costs up to 1.3× per iteration, and it saves iterations on 3 of 6 cases. K = 60 timings: minimum of 1 run(s), machine-dependent. The Jacobian direction leaves composed 8–11× faster than `joint_laplace` at K = 60.
+<!-- ka-cost-reading:end -->
 
 ### Every-dose Ka on the large-scale cohort (K = 181)
 

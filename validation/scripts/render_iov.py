@@ -608,6 +608,439 @@ BLOCKS_2 = {
 
 
 # --------------------------------------------------------------------------------------------
+# §5 Composed latent treatment
+# --------------------------------------------------------------------------------------------
+
+import re  # noqa: E402
+
+
+def composed():
+    return report("composed_latent_treatment_evidence.json")
+
+
+def named(case, name):
+    return next(s for s in case["strategies"] if s["strategy"] == name)
+
+
+def ms_text(value):
+    return f"{value:.2f}" if value < 10 else f"{value:.1f}"
+
+
+def delta_text(value, places=4):
+    return signed(value, places)
+
+
+KA_COLUMNS = ["composed", "composed_full_width_check", "composed_lookahead_check", "composed_no_fallback"]
+
+
+def ka_cell(strategy_row):
+    fell = strategy_row.get("fallback") is not None
+    return f"{ms_text(strategy_row['wall_time_ms'])}{' ‡' if fell else ''} ({delta_text(strategy_row['delta_vs_joint'])})"
+
+
+def ka_table():
+    data = composed()
+    settings = data["settings"]
+    rows = []
+    for case in data["oral_ka_regimen"]["cases"]:
+        rows.append(
+            [case["design"], str(case["occasions"]), ms_text(named(case, "joint_laplace")["wall_time_ms"]),
+             ms_text(named(case, "block_elimination")["wall_time_ms"])]
+            + [ka_cell(named(case, name)) for name in KA_COLUMNS]
+        )
+    return table(
+        ["design", "K", "joint (ms)", "block",
+         f"normalized check {settings['normalized_dropped_sensitivity_tolerance']:g}",
+         f"full-width check {settings['nats_tolerance']:g} nats", f"lookahead check {settings['nats_tolerance']:g} nats",
+         "no fallback"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def ka_caption():
+    data = composed()
+    cases = data["oral_ka_regimen"]["cases"]
+    rich = [c for c in cases if c["design"] == "rich"]
+    sparse = [c for c in cases if c["design"] == "sparse"]
+    for case in rich:
+        need(abs(named(case, "structural_marginalization")["delta_vs_joint"]) < 1e-9, "structural marginalization no longer matches joint_laplace on rich subjects")
+    sparse_ms = " / ".join(ms_text(named(c, "structural_marginalization")["wall_time_ms"]) for c in sparse)
+    timing = {}
+    for c in cases:
+        timing.setdefault(c["timing"].replace(", machine-dependent", ""), []).append(c["occasions"])
+    timing_text = "; ".join(f"{what} at K = {', '.join(str(k) for k in sorted(set(ks)))}" for what, ks in timing.items())
+    settings = data["settings"]
+    return (
+        f"Wall time per subject ({timing_text}; machine-dependent) and, in parentheses, `laplace_nll − joint_laplace` in "
+        "nats. ‡ fell back. Every composed column uses structural trimming and relative-information screening at "
+        f"{settings['relative_information_threshold']:g}; `structural_marginalization` alone matches `joint_laplace` on rich subjects and "
+        f"costs {sparse_ms} ms on sparse ones."
+    )
+
+
+def ka_reading():
+    data = composed()
+    cases = data["oral_ka_regimen"]["cases"]
+    by = {(c["design"], c["occasions"]): c for c in cases}
+    ks = sorted({c["occasions"] for c in cases})
+    kmin, kmax = ks[0], ks[-1]
+    need(all(abs(named(c, "block_elimination")["delta_vs_joint"]) < 0.005 for c in cases), "block_elimination exceeds 0.005 nats")
+    big = [by[(d, kmax)] for d in ("rich", "sparse")]
+    speed = [named(c, "joint_laplace")["wall_time_ms"] / named(c, "block_elimination")["wall_time_ms"] for c in big]
+    block_growth = [named(by[(d, kmax)], "block_elimination")["wall_time_ms"]
+                    / named(by[(d, kmin)], "block_elimination")["wall_time_ms"] for d in ("rich", "sparse")]
+    joint_growth = [named(by[(d, kmax)], "joint_laplace")["wall_time_ms"]
+                    / named(by[(d, kmin)], "joint_laplace")["wall_time_ms"] for d in ("rich", "sparse")]
+    sm = named(by[("sparse", kmax)], "structural_marginalization")["wall_time_ms"]
+    sm_speed = named(by[("sparse", kmax)], "joint_laplace")["wall_time_ms"] / sm
+    widths = {d: (named(by[(d, kmax)], "composed_no_fallback")["full_width"],
+                  named(by[(d, kmax)], "composed_no_fallback")["searched_width"]) for d in ("rich", "sparse")}
+    sweep = data["threshold_sweep"]
+    free = {}
+    for sw in sweep:
+        counts = {c["threshold"]: c["result"]["shrunk_count"] for c in sw["cases"] if 0 < c["threshold"] <= 0.1}
+        need(len(set(counts.values())) == 1, "the shrunk set changes below threshold 0.1")
+    normalized = [named(c, "composed")["max_normalized_dropped_carry_over_sensitivity"] for c in cases]
+    tol = data["settings"]["normalized_dropped_sensitivity_tolerance"]
+    need(all(v > tol for v in normalized) and all(named(c, "composed").get("fallback") for c in cases),
+         "the normalized check no longer rejects every Ka subject")
+    for c in cases:
+        for name in ("composed_full_width_check", "composed_lookahead_check"):
+            need(named(c, name).get("fallback") is None, f"{name} no longer keeps every Ka block result")
+    rich = by[("rich", kmax)]
+    look = named(rich, "composed_lookahead_check")["wall_time_ms"]
+    block = named(rich, "block_elimination")["wall_time_ms"]
+    joint = named(rich, "joint_laplace")["wall_time_ms"]
+    full = named(rich, "composed_full_width_check")["wall_time_ms"]
+    look_speed = [named(by[(d, kmax)], "joint_laplace")["wall_time_ms"]
+                  / named(by[(d, kmax)], "composed_lookahead_check")["wall_time_ms"] for d in ("rich", "sparse")]
+    return "\n".join(
+        [
+            f"- **`block_elimination` is the speed-up the target scenario needs,** and it is accurate here. At "
+            f"K = {kmax} it is {min(speed):.0f}–{max(speed):.0f}× faster than `joint_laplace`, and within 0.005 nats "
+            f"on every subject. From K = {kmin} to {kmax} its cost grows {min(block_growth):.1f}–{max(block_growth):.1f}×, "
+            f"while `joint_laplace`'s grows {min(joint_growth):.0f}–{max(joint_growth):.0f}× (rich, sparse).",
+            f"- **`structural_marginalization` pays off on sparse subjects** ({sm_speed:.1f}× at K = {kmax}), where "
+            "most doses follow the last sample.",
+            "- **Screening removes what the block carrier already ignores.** At thresholds ≤ 0.1 only groups with "
+            "exactly zero own-occasion information are shrunk (unsampled doses). They shrink the searched width "
+            f"from {widths['rich'][0]} to {widths['rich'][1]} (rich) or {widths['sparse'][1]} (sparse) without moving "
+            "the value.",
+            "- **The normalized check defeats the purpose on this scenario.** Ka's effect persists through the "
+            f"central compartment across a 24 h interval. The carried curvature is {100 * min(normalized):.1f}–"
+            f"{100 * max(normalized):.1f}% of the peak, so every subject exceeds the {tol:g} tolerance and pays for "
+            f"block *and* joint, to buy ≤ {max(abs(named(c, 'block_elimination')['delta_vs_joint']) for c in cases):.3f} nats.",
+            f"- **Both nats checks keep every Ka block result at {data['settings']['nats_tolerance']:g} nats.** "
+            f"The lookahead check costs {look:.2f} ms against the block's {block:.2f} at rich K = {kmax}, so composed is "
+            f"{min(look_speed):.0f}–{max(look_speed):.0f}× faster than `joint_laplace` ({joint:.1f} ms). The full-width "
+            f"check costs about one `joint_laplace` iteration and grows like it ({full:.1f} ms at rich K = {kmax}), "
+            f"which leaves {joint / full:.1f}×.",
+        ]
+    )
+
+
+def threshold_table():
+    sweep = {sw["design"]: sw for sw in composed()["threshold_sweep"]}
+    rich, sparse = sweep["rich"]["cases"], sweep["sparse"]["cases"]
+    need([c["threshold"] for c in rich] == [c["threshold"] for c in sparse], "the threshold grids differ")
+    groups = []
+    for r, s in zip(rich, sparse):
+        key = (r["result"]["shrunk_count"], round(r["result"]["delta_vs_joint"], 6),
+               s["result"]["shrunk_count"], round(s["result"]["delta_vs_joint"], 6))
+        if groups and groups[-1][0] == key:
+            groups[-1][1].append(r["threshold"])
+        else:
+            groups.append((key, [r["threshold"]]))
+    rows = []
+    for (rc, rd, sc, sd), thresholds in groups:
+        label = f"{thresholds[0]:g}" if len(thresholds) == 1 else f"{thresholds[0]:g} – {thresholds[-1]:g}"
+        rows.append([label, f"{rc} / {delta_text(rd, 4 if abs(rd) < 0.01 else 3 if abs(rd) < 1 else 2)}",
+                     f"{sc} / {delta_text(sd, 4 if abs(sd) < 0.01 else 3 if abs(sd) < 1 else 2)}"])
+    return table(["threshold", "rich: shrunk / Δ nats", "sparse: shrunk / Δ nats"], ["---:", "---:", "---:"], rows)
+
+
+def threshold_reading():
+    sweep = {sw["design"]: sw for sw in composed()["threshold_sweep"]}
+    info = sweep["rich"]["cases"][0]["result"]["relative_information"]
+    positive = sorted({round(v, 3) for v in info if v > 0})
+    low = [v for v in positive if v < 1]
+    rich_days = [v for v in positive if v >= 1]
+    comparison = report("latent_treatment_comparison.json")["shrink_threshold"]
+    prior = 1 / comparison["pi"] ** 2
+    cases = {c["shrunk_count"]: c for c in comparison["cases"]}
+    counts = sorted(cases)
+    kappa = comparison["data_information_diagonal"][1:]
+    kinds = comparison["group_informativeness"]
+    two_before = [v for v, k in zip(kappa, kinds) if k == "carry_over_only" and v <= 1]
+    one_before = [v for v, k in zip(kappa, kinds) if k == "carry_over_only" and v > 1]
+    sparse_cost = sweep["sparse"]["cases"][-1]["result"]["delta_vs_joint"]
+    return (
+        f"A trough carries {low[0]:.3f} of the prior precision and a 3h sample {low[1]:.2f}, against "
+        f"{min(rich_days):.0f}–{max(rich_days):.0f} for a rich day; shrinking the sparse samples costs "
+        f"~{sparse_cost:.1f} nats per subject. The thresholds that are free here (≤ 0.1) are the same range "
+        f"[§4](#shrink_to_prior_mean-threshold-on-a-sparse-10-dose-regimen)'s IV evidence found cheap "
+        f"({cases[counts[1]]['delta_vs_joint_laplace']:.3f} nats at ratio ≈ {max(two_before) / prior:.3f}, "
+        f"{cases[counts[2]]['delta_vs_joint_laplace']:.1f} at ≈ {max(one_before) / prior:.1f})."
+    )
+
+
+def calibration_pin():
+    data = composed()
+    point = next(p for p in data["check_calibration"]["points"] if p["case"] == "gap 36h")
+    comparison = report("latent_treatment_comparison.json")["carry_over_gap"]["cases"]
+    case = next(c for c in comparison if c["gap_hours"] == 36.0)
+    unscreened = strategy(case, "block_elimination")["laplace_nll"] - strategy(case, "joint_laplace")["laplace_nll"]
+    return (
+        f"The two differ only where screening pins a carry-over-only group (gap 36 h: "
+        f"{point['block_error_nats']:.3f} against {unscreened:.3f})."
+    )
+
+
+def calibration_table():
+    sweeps = composed()["check_calibration"]["tolerance_sweeps"]
+    labels = {"normalized_sensitivity": "normalized", "full_width_one_step": "full-width", "lookahead_one_step": "lookahead-1"}
+    rows = []
+    total = None
+    for key in ("normalized_sensitivity", "full_width_one_step", "lookahead_one_step"):
+        groups = []
+        for row in sweeps[key]:
+            stats = (row["kept_block"], round(row["worst_kept_abs_error_nats"], 4), row["fell_back_despite_error_below_0_01_nats"],
+                     row["kept_despite_error_above_tolerance"])
+            if groups and groups[-1][0] == stats:
+                groups[-1][1].append(row["tolerance"])
+            else:
+                groups.append((stats, [row["tolerance"]]))
+            total = row["converged_cases"]
+        for (kept, worst, fell, above), tolerances in groups:
+            label = f"{tolerances[0]:g}" if len(tolerances) == 1 else f"{tolerances[0]:g} – {tolerances[-1]:g}"
+            rows.append([labels[key], label, str(kept), f"{worst:.4f}", str(fell), str(above)])
+    return table(
+        ["check", "tolerance", f"block results kept (of {total})", "worst kept error",
+         "fell back although < 0.01 nats", "kept although error above tolerance"],
+        ["---", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def calibration_reading():
+    data = composed()
+    points = data["check_calibration"]["points"]
+    by = {p["case"]: p for p in points}
+    sweeps = data["check_calibration"]["tolerance_sweeps"]
+    ka = [p for p in points if p["family"] == "oral_ka_every_dose"]
+    ka_norm = [p["max_normalized_dropped_carry_over_sensitivity"] for p in ka]
+    ka_err = [abs(p["block_error_nats"]) for p in ka]
+    sp = by["spacing 24h"]
+    gap = by["gap 6h"]
+    need(all(row["kept_despite_error_above_tolerance"] == 0 for key in sweeps for row in sweeps[key]),
+         "a check kept a result whose error exceeded its tolerance")
+    small = [p for p in points if 5e-4 <= abs(p["block_error_nats"]) < 0.1]
+    rel = max(abs(p["lookahead_estimate"]["estimated_nats_error"] - p["block_error_nats"]) / abs(p["block_error_nats"]) for p in small)
+    rel_full = max(abs(p["full_width_estimate"]["estimated_nats_error"] - p["block_error_nats"]) / abs(p["block_error_nats"]) for p in small)
+    need(all((p["lookahead_estimate"]["estimated_nats_error"] > 0) == (p["block_error_nats"] > 0) for p in small), "an estimate has the wrong sign")
+    negative = [p["case"] for p in small if p["block_error_nats"] < 0]
+    large = [p for p in points if 0.1 <= abs(p["block_error_nats"]) < 0.5]
+    over = max(large, key=lambda p: p["full_width_estimate"]["estimated_nats_error"] / p["block_error_nats"])
+    ratio = over["full_width_estimate"]["estimated_nats_error"] / over["block_error_nats"]
+    need(all(p["full_width_estimate"]["estimated_nats_error"] >= 0.9 * p["block_error_nats"] for p in large), "an estimate reads nearer than the actual error at a large error")
+    need(sweeps["full_width_one_step"] == sweeps["lookahead_one_step"], "the lookahead sweep differs from the full-width sweep")
+    tail = max(p["lookahead_estimate"]["tail_normalized_dropped_carry_over_sensitivity"] for p in ka)
+    moved = max(abs(p["lookahead_estimate"]["estimated_nats_error"] - p["full_width_estimate"]["estimated_nats_error"]) for p in ka)
+    iv = by["spacing 12h"]
+    return "\n".join(
+        [
+            "- **The normalized check is not calibrated.** Ka subjects at a normalized value of "
+            f"{min(ka_norm):.2f}–{max(ka_norm):.2f} carry block errors of {min(ka_err):.4f}–{max(ka_err):.4f} nats; 24 h IV "
+            f"spacing at {sp['max_normalized_dropped_carry_over_sensitivity']:.2f} carries {abs(sp['block_error_nats']):.3f}; "
+            f"a {gap['case'].split()[1]} off-profile carry-over gap at {gap['max_normalized_dropped_carry_over_sensitivity']:.2f} "
+            f"carries {abs(gap['block_error_nats']):.2f}.",
+            f"- **Both nats estimates are.** Below 0.1 nats they fall within about {100 * max(rel, rel_full):.0f}% of the "
+            f"actual error on every case with an error of at least 0.0005 nats, with the right sign, including the Ka subjects whose block "
+            f"value sits *below* joint ({', '.join(negative)}). At every tolerance, neither check kept a result whose "
+            "error exceeded that tolerance.",
+            f"- **At large errors the estimates are conservative.** Where the block error is 0.1–0.5 nats (short "
+            f"off-profile gaps), the second-order estimate overshoots it by up to {ratio:.1f}× "
+            f"({over['full_width_estimate']['estimated_nats_error']:.2f} against {over['block_error_nats']:.2f} at "
+            f"{over['case'].split()[1]}). It reads as further off, never nearer.",
+            "- **Lookahead-1 is as good as full-width here.** Every row of its sweep is identical. On Ka it misses "
+            f"carry-over two doses back, which is a {tail:.3f} normalized tail sensitivity (reported by the pass "
+            f"itself). That moves its estimate by ≤ {moved:.4f} nats. On {iv['case'].replace('spacing ', '')} IV spacing the tail is "
+            f"{iv['lookahead_estimate']['tail_normalized_dropped_carry_over_sensitivity']:.3f} and the estimate is "
+            f"{iv['lookahead_estimate']['estimated_nats_error']:.4f} against {iv['block_error_nats']:.4f}.",
+        ]
+    )
+
+
+def scale_text(scale):
+    return f"× {scale:g}"
+
+
+def block_cell(row):
+    if "error" in row:
+        match = re.search(r"\((\w+) after (\d+) iterations\)", row["error"])
+        detail = f"{match.group(1)} after {match.group(2)} it" if match else "no Laplace term"
+        return f"**failed by name** (no Laplace term; {detail})"
+    delta = signed(row["delta_vs_joint"], 3 if abs(row["delta_vs_joint"]) < 10 else 1)
+    if not row["converged"]:
+        return f"**stopped** ({row['iterations']} it, {delta})"
+    return f"converged, {row['iterations']} it, {delta}"
+
+
+def composed_cell(row):
+    fallback = row.get("fallback")
+    estimate = (row.get("carry_over_estimate") or {}).get("estimated_nats_error")
+    ms = ms_text(row["wall_time_ms"])
+    if fallback is None:
+        return f"kept, {ms} ms"
+    if fallback.startswith("BlockNotConverged"):
+        return f"fell back (block stopped), {ms} ms"
+    if fallback.startswith("DroppedSensitivity"):
+        return f"fell back (normalized), {ms} ms"
+    if fallback.startswith("EstimatedError"):
+        return f"estimate {estimate:.3g}, fell back, {ms} ms"
+    return f"fell back ({fallback.split(' ')[0]}), {ms} ms"
+
+
+def off_profile_table():
+    rows = []
+    for item in composed()["off_profile_robustness"]:
+        s = {row["strategy"]: row for row in item["strategies"]}
+        need(all(abs(row["delta_vs_joint"]) < 1e-9 for name, row in s.items() if name.startswith("composed") and name != "composed_no_fallback"),
+             "a composed run no longer returns the joint_laplace value")
+        joint = s["joint_laplace"]
+        rows.append(
+            [scale_text(item["observation_scale"]), f"{joint['iterations']} it, {ms_text(joint['wall_time_ms'])} ms",
+             block_cell(s["block_elimination"]), block_cell(s["block_elimination_jacobian"]),
+             composed_cell(s["composed_lookahead_check"]) + " / " + composed_cell(s["composed_lookahead_check_jacobian"])]
+        )
+    return table(
+        ["observations", "`joint_laplace`", "block, arrow direction", "block, Jacobian direction",
+         "composed (lookahead check), arrow / Jacobian"],
+        ["---", "---", "---", "---", "---"],
+        rows,
+    )
+
+
+def off_profile_reading():
+    items = composed()["off_profile_robustness"]
+    failed, stopped, converged = [], [], []
+    for item in items:
+        arrow = next(s for s in item["strategies"] if s["strategy"] == "block_elimination")
+        jac = next(s for s in item["strategies"] if s["strategy"] == "block_elimination_jacobian")
+        need(jac["converged"], "the Jacobian direction no longer converges at every scale")
+        if "error" in arrow:
+            failed.append(item["observation_scale"])
+        elif not arrow["converged"]:
+            stopped.append(item["observation_scale"])
+        else:
+            converged.append(item["observation_scale"])
+            need(abs(arrow["delta_vs_joint"] - jac["delta_vs_joint"]) < 1e-3, "the two directions reach different roots where both converge")
+    join = lambda scales: ", ".join(f"{s:g}" for s in scales)
+    return (
+        "Every composed run returns the `joint_laplace` value (difference 0 at every scale), and records why it "
+        f"fell back. The arrow direction fails by name at × {join(failed)} (the block's conditional Hessian has no "
+        f"Cholesky factor where its search ended, so the block has no Laplace term, issue #276), converges at × "
+        f"{join(converged)} to the Jacobian direction's value, and stops short of a mode at × {join(stopped)}. "
+        "Its behaviour at these scales moved with the whitened mode searches (`4154b5ac`, issue #280) and the "
+        "no-Laplace-term rule (`638ec9ef`, issue #276); the composed treatments, which fall back to "
+        "`joint_laplace`, are unchanged, so this is a property of the arrow search direction alone, not a "
+        "change in what the production policy returns (the Jacobian direction is the production one)."
+    )
+
+
+def failfast_reading():
+    items = composed()["off_profile_robustness"]
+    ratios = []
+    for item in items:
+        s = {row["strategy"]: row for row in item["strategies"]}
+        row = s["composed_lookahead_check"]
+        if (row.get("fallback") or "").startswith("BlockNotConverged"):
+            ratios.append((row["wall_time_ms"], row["wall_time_ms"] / s["joint_laplace"]["wall_time_ms"]))
+    return (
+        "A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never "
+        f"force-accepts a step. The composed fallback then costs {min(r[0] for r in ratios):.2f}–"
+        f"{max(r[0] for r in ratios):.2f} ms, {min(r[1] for r in ratios):.0f}–{max(r[1] for r in ratios):.0f}× "
+        "`joint_laplace`; force-accepting a ~1e-8 step 100 times costs about two orders of magnitude more "
+        "(measured once while building the guard; no report holds it)."
+    )
+
+
+def converge_reading():
+    items = composed()["off_profile_robustness"]
+    deltas = [next(s for s in item["strategies"] if s["strategy"] == "block_elimination_jacobian")["delta_vs_joint"] for item in items]
+    relative = []
+    for item in items:
+        s = {row["strategy"]: row for row in item["strategies"]}
+        actual = s["block_elimination_jacobian"]["delta_vs_joint"]
+        estimate = (s["composed_lookahead_check_jacobian"].get("carry_over_estimate") or {}).get("estimated_nats_error")
+        if estimate is not None and actual < 0.3:
+            relative.append(abs(estimate - actual) / actual)
+    return (
+        "`F` has a root at every scale (confirmed independently with finite-difference Levenberg–Marquardt, "
+        f"an ablation run no report holds). But off-profile that root sits {min(deltas):.1f}–{max(deltas):.0f} nats "
+        "from `joint_laplace`, so the nats check rightly rejects it. The Jacobian direction's value is that the "
+        f"*calibrated* check decides, with an estimate of the error (within {100 * max(relative):.0f}% below 0.3 "
+        "nats), rather than a non-convergence. It costs about the same as failing fast."
+    )
+
+
+def ka_cost_table():
+    cases = composed()["oral_ka_regimen"]["cases"]
+    rows = []
+    for case in cases:
+        def pair(a, b):
+            return f"{ms_text(named(case, a)['wall_time_ms'])} / {ms_text(named(case, b)['wall_time_ms'])}"
+
+        rows.append(
+            [case["design"], str(case["occasions"]), ms_text(named(case, "joint_laplace")["wall_time_ms"]),
+             pair("block_elimination", "block_elimination_jacobian"),
+             pair("composed_lookahead_check", "composed_lookahead_check_jacobian")]
+        )
+    return table(
+        ["design", "K", "`joint_laplace` (ms)", "block, arrow / Jacobian", "composed (lookahead check), arrow / Jacobian"],
+        ["---", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def ka_cost_reading():
+    cases = composed()["oral_ka_regimen"]["cases"]
+    gap = max(abs(named(c, "block_elimination")["delta_vs_joint"] - named(c, "block_elimination_jacobian")["delta_vs_joint"]) for c in cases)
+    per_iteration = [(named(c, "block_elimination_jacobian")["wall_time_ms"] / named(c, "block_elimination_jacobian")["iterations"])
+                     / (named(c, "block_elimination")["wall_time_ms"] / named(c, "block_elimination")["iterations"]) for c in cases]
+    saved = [c for c in cases if named(c, "block_elimination_jacobian")["iterations"] < named(c, "block_elimination")["iterations"]]
+    kmax = max(c["occasions"] for c in cases)
+    speed = [named(c, "joint_laplace")["wall_time_ms"] / named(c, "composed_lookahead_check_jacobian")["wall_time_ms"]
+             for c in cases if c["occasions"] == kmax]
+    timing = sorted({c["timing"] for c in cases if c["occasions"] == kmax})
+    return (
+        f"Where both directions converge they reach the same Laplace value to within {gap:.0e} nats. The Jacobian "
+        f"direction's wider pass costs up to {max(per_iteration):.1f}× per iteration, and it saves iterations on "
+        f"{len(saved)} of {len(cases)} cases. K = {kmax} timings: {'; '.join(timing)}. The Jacobian direction leaves "
+        f"composed {min(speed):.0f}–{max(speed):.0f}× faster than `joint_laplace` at K = {kmax}."
+    )
+
+
+BLOCKS_3 = {
+    "ka-table": ka_table,
+    "ka-caption": ka_caption,
+    "ka-reading": ka_reading,
+    "threshold-table": threshold_table,
+    "threshold-reading": threshold_reading,
+    "calibration-pin": calibration_pin,
+    "calibration-table": calibration_table,
+    "calibration-reading": calibration_reading,
+    "off-profile-table": off_profile_table,
+    "off-profile-reading": off_profile_reading,
+    "failfast": failfast_reading,
+    "converge": converge_reading,
+    "ka-cost-table": ka_cost_table,
+    "ka-cost-reading": ka_cost_reading,
+}
+
+
+# --------------------------------------------------------------------------------------------
 
 
 def all_blocks():
