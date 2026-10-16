@@ -88,9 +88,11 @@ and `design-sampling`, at one and four threads.
 
 ## Reproduce
 
+<!-- reproduce:start -->
 ```sh
-just cli-progress        # about 3 min: runs the study, renders this page, verifies it
+just cli-progress        # runs the study (its 84 timed runs took 140 s here), renders this page, verifies it
 ```
+<!-- reproduce:end -->
 
 The report is stamped with the revision it ran at (issue #279). Run it on a clean tree and commit
 the report.

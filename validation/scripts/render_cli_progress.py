@@ -103,6 +103,18 @@ def figure(report, assets):
     plt.close(fig)
 
 
+def reproduce_block(report):
+    runs = [run for workload in report["workloads"] for runs in workload["runs"].values()
+            for run in runs]
+    seconds = sum(run["seconds"] for run in runs)
+    return (
+        "```sh\n"
+        f"just cli-progress        # runs the study (its {len(runs)} timed runs took {seconds:.0f} s "
+        "here), renders this page, verifies it\n"
+        "```"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -110,7 +122,8 @@ def main():
     args = parser.parse_args()
     layer = Path(args.root) / "validation" / "cli_progress"
     report = json.loads((layer / "reports" / "cli_progress.json").read_text())
-    blocks = {"summary": summary_block(report), "workloads": workloads_block(report)}
+    blocks = {"summary": summary_block(report), "workloads": workloads_block(report),
+              "reproduce": reproduce_block(report)}
     path = readme_path(layer, "full")
     before = path.read_text()
     splice_readme_blocks(layer, "full", blocks, TITLE, "cli-progress")
