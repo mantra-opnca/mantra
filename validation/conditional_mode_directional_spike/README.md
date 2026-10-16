@@ -1,15 +1,16 @@
 # Matrix-free conditional-mode directional differentiation — issue #129 research question 2
 
-This is a research spike, not a scientific-invariant gate: it is not wired into `just validation`.
-Per issue #129's own decision gate, "production integration should be a follow-up, not part of
-this research issue." This spike adds and validates a new primitive; it does not replace
-`mantra-information`'s existing production consumer.
+This is a research spike for issue #129 (closed), not a scientific-invariant gate: it runs on
+demand (`just conditional-mode-directional-spike`), not in `just validation`. Per issue #129's
+decision gate, "production integration should be a follow-up, not part of this research issue."
+The spike adds and validates a new primitive; it does not replace `mantra-information`'s existing
+production consumer.
 
-#128 provides the directional/JVP seeding trick this round generalizes to second order (seed `k`
-arbitrary directions through one augmented solve instead of the full parameter basis); #129 rounds
-1-2 established the composability/independent-oracle validation convention (multiple independent
-checks: an exact algebraic identity, a production-path cross-check, and a finite-difference oracle)
-this round follows.
+#128 provides the directional/JVP seeding trick this spike generalizes to second order (seed `k`
+arbitrary directions through one augmented solve instead of the full parameter basis); #129's
+earlier research questions established the composability/independent-oracle validation convention
+(multiple independent checks: an exact algebraic identity, a production-path cross-check, and a
+finite-difference oracle) this spike follows.
 
 ## Motivation
 
@@ -33,7 +34,7 @@ avoid for hyperdimensional theta.
 
 ### Scope: only the fixed-effect sub-block
 
-Re-reading the production consumer's own assembly showed `Qηθ`'s residual-parameter and
+The production consumer's own assembly shows that `Qηθ`'s residual-parameter and
 Omega-log-Cholesky sub-blocks are already cheap: the residual cross term needs only the
 first-order eta-gradient of the prediction (already available from
 `simulate_subject_with_second_order_sensitivities`'s eta-only seeding), and the Omega cross term is
@@ -105,7 +106,9 @@ dimension sweep for the benchmark).
 basis plus two mixed directions), against `conditional_nll_joint_gradient_hessian`'s dense
 `joint_hessian[j][p+r+k]` block dotted with the same direction:
 
-**max relative error: 3.5e-8** — well inside the 1e-6 gate.
+<!-- check-1:start -->
+**max relative error: 3.5e-8** (gate `1e-6`).
+<!-- check-1:end -->
 
 ### Check 2 — against the production IFT closure
 
@@ -113,17 +116,22 @@ basis plus two mixed directions), against `conditional_nll_joint_gradient_hessia
 direction, against `subject_implicit_function_theorem_closure_with_precomputed_cached`'s own
 `eta_theta_sensitivity` columns, at the same `eta_hat`:
 
-**max relative error: 2.6e-8** — well inside the 1e-6 gate.
+<!-- check-2:start -->
+**max relative error: 2.6e-8** (gate `1e-6`).
+<!-- check-2:end -->
 
 ### Check 3 — independent finite-difference oracle
 
 Perturbs the fixed-effect coordinates via `ExecutableModelPlan::with_fixed_coordinates`, re-runs
 the full production conditional-mode Newton search (`evaluate_subject_seeded`, seeded from the same
 `eta_hat` at every perturbed point), and central-differences the resulting `η̂` — the only check
-that never calls the new primitive internally to produce its own answer. Swept `h ∈ {1e-3, 1e-4,
-1e-5}`:
+that never calls the new primitive internally to produce its own answer.
 
-**best max relative error: 5.3e-9** — well inside the 1e-4 FD gate.
+<!-- check-3:start -->
+Swept `h ∈ {1e-3, 1e-4, 1e-5}`:
+
+**best max relative error: 5.3e-9** (gate `1e-4`).
+<!-- check-3:end -->
 
 ### Benchmark — dimension-sweep crossover
 
@@ -132,45 +140,51 @@ Sweeping `p` (fixed-effect count) at fixed `q=1`, comparing one
 against one `conditional_nll_joint_gradient_hessian` call (the dominant cost inside the production
 IFT closure, amortized over up to `p` directions):
 
-| p | directional (µs, per direction) | dense joint Hessian (µs) | crossover directions |
-|---:|---:|---:|---:|
-| 4 | 1136 | 2988 | 2.6 |
-| 8 | 1434 | 17953 | 12.5 |
-| 16 | 2118 | 328893 | 155.3 |
-| 24 | 2753 | 3529742 | 1282.1 |
+<!-- benchmark:start -->
+| p | directional (µs, per direction) | dense joint Hessian (µs) | dense repeats | crossover directions |
+|---:|---:|---:|---:|---:|
+| 4 | 1136 | 2988 | 30 | 2.6 |
+| 8 | 1434 | 17953 | 27 | 12.5 |
+| 16 | 2118 | 328893 | 2 | 155.3 |
+| 24 | 2753 | 3529742 | 1 | 1282.1 |
 
-The directional primitive's cost stays nearly flat as `p` grows (1.1ms → 2.8ms, roughly the fixed
-augmented-solve overhead plus a small per-parameter chart contraction), while the dense joint
-Hessian's cost explodes (3ms → 3.5 **seconds** across the same range) — consistent with issue #129
-round 1/2's own "quartic-ish blowup" finding for the same function. "Crossover directions" is how
-many directions would need to be requested before the dense joint Hessian's amortized per-direction
-cost beats calling the directional primitive that many times separately; at `p=24` that is over
-1300 directions — far beyond any realistic Krylov/quasi-Newton use case (which typically needs a
-handful of directions per outer iteration, not `O(p)`). This is the measured runtime crossover
-point research question 2's own decision gate asks for.
+The directional primitive's cost grows slowly with `p` (1.1 ms to 2.8 ms from `p=4` to `p=24`,
+roughly the fixed augmented-solve overhead plus a small per-parameter chart contraction), while
+the dense joint Hessian's cost explodes (3.0 ms to 3.5 **seconds** across the same range),
+consistent with the "quartic-ish blowup" issue #129 recorded for the same function. "Crossover
+directions" is how many directions would need to be requested before the dense joint Hessian's
+amortized per-direction cost beats calling the directional primitive that many times
+separately; at `p=24` that is about 1282 directions, far beyond any realistic
+Krylov/quasi-Newton use case (which typically needs a handful of directions per outer
+iteration, not `O(p)`). This is the measured runtime crossover research question 2's decision
+gate asks for. The dense timing is time-budgeted (the `dense repeats` column; the directional
+timing is the mean of 30 calls), so its top points rest on one or two calls.
+<!-- benchmark:end -->
 
 Full report:
 `validation/conditional_mode_directional_spike/reports/conditional_mode_directional_oracle_validation.json`.
 
 ## Decision: positive
 
+<!-- decision:start -->
 A concrete, validated, matrix-free primitive for `Qηθ_fixed · v` exists, agrees with the dense
-joint Hessian and the production IFT closure to ~1e-8 relative and with an independent
-finite-difference oracle to ~1e-9 relative, and decisively beats the dense approach's amortized
-cost at realistic direction counts. Consistent with the issue's decision gate: this generalizes
-issue #128's own seeding trick to second order, and demonstrates the runtime crossover the research
-question asked for.
+joint Hessian and the production IFT closure to within 3.5e-8 relative and with an
+independent finite-difference oracle to 5.3e-9 relative (best step), and decisively beats the
+dense approach's amortized cost at realistic direction counts. Consistent with the issue's
+decision gate: it generalizes issue #128's seeding trick to second order and measures the
+runtime crossover the research question asked for.
+<!-- decision:end -->
 
-**Not done in this round** (explicitly out of scope, per the issue's own decision gate that
-production integration is a follow-up):
+**Not done** (explicitly out of scope, per the issue's decision gate that production integration
+is a follow-up):
 
 - Wiring this primitive into `subject_implicit_function_theorem_closure_with_precomputed_cached` in
-  place of its per-column dense-Hessian slicing — that is production-integration work for a later
-  round, once a caller (e.g. a Krylov solve needing only a handful of directions per outer
+  place of its per-column dense-Hessian slicing — that is production-integration work for when a
+  caller (e.g. a Krylov solve needing only a handful of directions per outer
   iteration) actually needs it.
 - Research questions 3 (population-objective Hessian-vector products, `mantra-fit`'s
   `steihaug_toint_tcg`), 4 (log-determinant directional trace), and 5 (uncertainty boundary
-  documentation) — untouched by this round. Research question 3 has since landed a fixed-effect-
-  block prototype building directly on this round's `(q+1)`-wide seeding pattern, generalized to a
+  documentation) are outside this spike. Research question 3 built a fixed-effect-block prototype
+  directly on this spike's `(q+1)`-wide seeding pattern, generalized to a
   fourth-order jet across every structural kernel — see
   `validation/laplace_hessian_vector_spike/README.md`.
