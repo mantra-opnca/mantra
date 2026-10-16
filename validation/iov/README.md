@@ -1,62 +1,88 @@
 # Inter-occasion variability (issue #52)
 
-IOV in MANTRA is being landed as a **research capability**, in stages. Occasions come from
-**event-triggered rules**, never from a running dataset occasion column. A rule's trigger can be a
-dose (every dose, every *n*th dose, a route change, a declared dose-tag change) or a **declared event
-series** (each occurrence, or each value change) — the same typed series substrate that will carry
-time-varying covariates (issue #60). Each occasion-level block also declares whether occasions draw
-independently or pool by key, and what happens to records before the first boundary. Grammar
-reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag binding:
-[`docs/data-binding.md`](../../docs/data-binding.md).
+This layer validates occasion-level random effects (IOV): a `kappa` vector per occasion group with
+covariance `Π`, alongside the subject's `eta` with covariance `Ω`. Occasions come from
+**event-triggered rules**, never from a running dataset occasion column: a rule's trigger is a dose
+(every dose, every *n*th dose, a route change, a declared dose-tag change) or a **declared event
+series** (each occurrence or each value change), the same typed series substrate that carries
+time-varying covariates (issue #60); each occasion-level block also declares whether occasions draw
+independently or pool by key, and what happens to records before the first boundary. Grammar:
+[`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag binding:
+[`docs/data-binding.md`](../../docs/data-binding.md). IOV widens each subject's latent vector to
+`[eta; kappa_group_0; ...; kappa_group_{K-1}]`, so the questions are whether the occasion schedule is
+resolved exactly, how the inner problem can be kept tractable as K grows without biasing the Laplace
+objective, whether `ω` and `π` are recoverable and identifiable (including at `π → 0`), and how
+shrinkage should be reported when some occasions carry no information of their own.
 
-| Stage | Scope | Status |
+## Status and decisions
+
+Issue #52 is closed (2026-09-17).
+
+| Stage | Scope | Outcome |
 |---|---|---|
-| 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | **Complete — evidence below** |
-| 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **Complete — Decision Gate 1 is decided (§7).** All five RQ1 latent treatments are implemented for both Stage 2-supported kernels and compared on shared designs (§4), composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5), and measured on the K = 181 acceptance scenario (§5). RQ2–RQ4 have an estimator and their full evidence (§6): ω/π recovery against an exact control and the 3D oracle, identifiability in (log ω², log π²), and π → 0. Gate 1 added four guards — nats screening, a per-switch carry-over tolerance, a far-root mode guard, and a population carry-over budget — and chose `ComposedLatentTreatmentPolicy::production()` from their evidence (§7, [`STRATEGIES.md`](STRATEGIES.md)) |
-| 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | **Complete — Decision Gate 2 is decided (§9, [`SHRINKAGE.md`](SHRINKAGE.md)).** All five candidates are implemented, compared on shared designs, and measured at K = 181 cohort scale. Unlike Gate 1, Gate 2 does not pick a winner: production reports all five together, with `GeometryFirst` opt-in (≈3,300× the other four's cost at cohort scale) and the other four (`KappaShrinkageCandidate::default_candidates()`) computed by default. A properly powered recovery-accuracy check stays open in issue #52 as a loose end, not a blocker. |
-| 4 | Production completion across kernels, information, fitting, simulation, diagnostics | **In progress.** User-facing API surfacing is landed (§10): `kappa_shrinkage` on `PopulationDiagnostics`, `OccasionDiagnosticsRequest`, `RuntimePolicy.occasion_latent_treatment`, `mantra diagnostics --bundle`, and `mantra fit-occasion`. Still open: a scalable log-determinant backend, an expected-information Π block wired into `fit_rtr` proper, `information`/`geometry` support, and a K = 181 fit. |
+| 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | Complete (§1) |
+| 2 | Inner-problem dimensionality and identifiability: five latent treatments and their composition, ω/π recovery, ω/π confounding, `π → 0` | **Decision Gate 1 decided** (§4–§7, [`STRATEGIES.md`](STRATEGIES.md)) |
+| 3 | Shrinkage and EBE diagnostics under IOV (pooled, per-index, posterior-variance, stratified, geometry-first) | **Decision Gate 2 decided** (§9, [`SHRINKAGE.md`](SHRINKAGE.md)) |
+| 4 | Production surfacing | Schema, CLI and run bundles (§10); fitting in [`validation/iov_fitting/`](../iov_fitting/README.md), uncertainty in [`validation/iov_uncertainty/`](../iov_uncertainty/README.md) |
 
-**A lighter-weight alternative for small K (issue #183).** The kappa/Π machinery above is the
-theoretically general path, but it is heavyweight by construction (a separate diagnostics type
-hierarchy, `O((q+Kr)^3)` Newton cost, five latent-treatment strategies to choose among). Issue #183
-proposes letting small-K models opt into the ordinary IIV/eta machinery instead: one eta per
-IOV-carrying parameter per occasion group, with groups after the first tied to the first via
-covariance replication ("same," issue #98) so they share one fitted variance rather than each
-needing its own. The "same" primitive itself — subject-level Omega covariance replication, its
-grammar (`RandomEffectBlock.same`), fitting coordinate reduction, and expected-information/
-uncertainty reporting — is landed in issue #186; `fixtures/one_compartment_oral_iov_same.model.json`
-shows the JSON shape a #183 toggle would eventually generate (three occasion etas summing into one
-individual parameter), but that construction only identifies their *sum* from data, not the tie
-itself, so it is a grammar/syntax illustration only. `validation/covariance_replication/README.md`
-is the actual identifiability-sound, numerically evidenced worked example (two *different*
-structural parameters' etas tied to one shared variance) and documents that `same` is fully usable
-end to end: every `mantra fit` optimizer's exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace
-closure gradient now differentiates the reduced, free-only Omega chart and expands back to the full
-shape, so a `same`-declared model can be declared, validated, simulated, diagnosed, fit, and
-reported on around either a fitted or an externally-supplied parameter point. `same` is still
-rejected outright on an occasion-level block itself, and combining a subject-level `same`
-declaration with a separate occasion-level block is rejected too (`OccasionMetricField`) — the two
-approaches are alternatives, not intended to compose.
-See `docs/model-ir.md`'s "Covariance replication" section for the full grammar/reporting contract.
-#183's own toggle/lumping logic — the `ScientificModel.iov_lumped` grammar, masked-eta segment
-execution, and correctness evidence and open items across both rounds — is tracked separately in
-[`validation/iov_lumped_eta/README.md`](../iov_lumped_eta/README.md); `fixtures/
-one_compartment_oral_iov_lumped.model.json` is the corrected (identifiability-sound) sibling of
-the illustration fixture named above. Round 2 landed masked-eta sensitivities through every order
-the kappa/Pi path here supports and a population-level equivalence study (`mantra fit
---optimizer joint-simultaneous` vs. `mantra fit-occasion` on one shared simulated truth); it
-remains a research spike, not a production toggle.
+**Decisions.**
 
-Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two
-kernels — the analytical one-compartment kernel and `generic_ode` — under all five Stage 2
-latent-treatment strategies (`joint_laplace`, `structural_marginalization`,
+- **Gate 1**: four guards — nats screening (`ScreeningRule::EstimatedNats`), a per-switch carry-over
+  tolerance, a far-root mode guard at 3 prior standard deviations, and a population carry-over
+  budget — and `ComposedLatentTreatmentPolicy::production()` as the chosen policy (§7). The guards'
+  derivations and the choices are in [`STRATEGIES.md`](STRATEGIES.md).
+- **Gate 2**: all five shrinkage candidates are reported together, since they answer different
+  questions; `KappaShrinkageCandidate::default_candidates()` is
+  `{PosteriorVariance, Pooled, PerIndex, Stratified}`, and `GeometryFirst` (≈3,300× the others' cost
+  at K = 181) is opt-in (§9).
+- **Runtime policy**: `RuntimePolicy.occasion_latent_treatment` defaults to `Production`; it is
+  consulted only by forward evaluation (`mantra diagnostics`). `mantra fit-occasion` is fixed to
+  `joint_laplace`, the treatment under which its closure is differentiable (§10).
+- **Lighter alternatives are separate and do not compose with an occasion block.** Lumped etas
+  (`iov_lumped`, issue #183, [`validation/iov_lumped_eta/`](../iov_lumped_eta/README.md)) and
+  subject-level covariance replication (`same`, issue #186,
+  [`validation/covariance_replication/README.md`](../covariance_replication/README.md); grammar in
+  `docs/model-ir.md`'s "Covariance replication") put IOV in the ordinary eta machinery. `same` is
+  rejected on an occasion-level block, and a subject-level `same` combined with an occasion-level
+  block is rejected (`OccasionMetricField`). `fixtures/one_compartment_oral_iov_same.model.json`
+  (three occasion etas summed into one individual parameter) identifies only their *sum* and is a
+  syntax illustration only; `fixtures/one_compartment_oral_iov_lumped.model.json` is its
+  identifiability-sound sibling.
+
+**Scope.** This layer's evidence runs on the analytical one-compartment kernel and `generic_ode`
+under all five latent treatments (`joint_laplace`, `structural_marginalization`,
 `shrink_to_prior_mean`, `block_elimination`, `linearized_kappa`) and their composition
-(`composed_latent_treatment`); every other kernel still returns
-an explicit, kernel-named unsupported error when an occasion-level block is present.
+(`composed_latent_treatment`). Occasion-level execution on the other closed-form kernels is
+[`validation/occasion_kernels/`](../occasion_kernels/README.md) (issue #100); occasion-aware
+`mantra simulate` is [`validation/occasion_simulate/`](../occasion_simulate/README.md) (issue #184).
+
+**Open.**
+
+- A scalable log-determinant backend
+  ([`validation/occasion_logdet_backend_spike/`](../occasion_logdet_backend_spike/README.md)).
+- An expected-information Π block wired into `fit_rtr` proper, so `fit_fisher`/`fit_natural_gradient`
+  can reach an IOV model (parameter uncertainty for `fit_trust_region_occasion_experimental` does not
+  depend on it).
+- `information`/`geometry` support for an occasion-block model beyond the kinds the generic commands
+  dispatch for occasion-only plans (`validation/nested_random_effects/README.md`, axis 1).
+- A K = 181 fit, and a `generic_ode` fit (the closure and carrier are tested on it; the fitter is not
+  exercised there).
+- A properly powered recovery-accuracy check of reported posterior variance (§9).
+- Joint eta+kappa CWRES/leverage/NPDE for an occasion-block model (§10).
+- `linearized_kappa`'s speed and adaptive lookahead (left open after Gate 1).
+
+**Research questions.**
+
+| RQ | Question | Answer |
+|---|---|---|
+| RQ1 | How should the inner problem's dimensionality be handled as K grows? | `block_elimination` keeps the search width at `q + r` and is the speed-up the every-dose scenario needs (120–150× faster than `joint_laplace` per subject at K = 181), provided a calibrated nats check decides when to fall back (§4, §5); structural trimming is exact; linearization buys no speed as implemented. Gate 1 chose the composed policy (§7). |
+| RQ2 | Are ω and π recoverable, and what does an IIV-only fit do with IOV? | π is recovered with a small downward bias that grows with K on the Ka designs; an IIV-only fit absorbs the occasion variance into ω only where κ shares η's parameter — a structural, not statistical, answer (§6). |
+| RQ3 | Are ω and π confounded? | Mildly, and only where the placement predicts it (κ on the same parameter as η): asymptotic correlation −0.08 to −0.14, against ≤ 0.006 with κ on Ka. Individual subjects are much weaker than the pooled information (§6). |
+| RQ4 | What happens as π → 0? | `joint_laplace` is continuous into the boundary; relative-information screening is not, and moves the K = 181 profile's minimum from π = 0.03 to 0.1. Gate 1's nats screening restores it. With no IOV in the data the cohort's π̂ is 0.03, not 0 (§6, §7). |
 
 ---
 
-## 1. Occasion schedules (Stage 1)
+## 1. Occasion schedules
 
 `mantra inspect-occasions MODEL EVENTS` resolves a model's occasion rule over the compiled records of
 every subject and reports occasions, occasion groups (one effect vector per group), the group of every
@@ -67,7 +93,7 @@ record, and a **structural informativeness** class for each group, derived from 
   reach the likelihood only through carried-over state or doses;
 - **structurally non-informative** — no included observation is ordered at or after its first
   record, so its effects cannot reach any likelihood term. That is the exact precondition for
-  marginalizing those effects instead of estimating them — one of the Stage 2 questions.
+  marginalizing those effects instead of estimating them (§3).
 
 Missing and excluded observations are never counted as included. Series events never need an
 occasion of their own. A trigger record, and every record ordered after it, belongs to the new
@@ -88,7 +114,7 @@ occasion: a predose trough explicitly ordered before a same-time dose stays in t
 | `sparse/administration_pooled` | complex: extravascular → IV → extravascular | route change, pooled by route, `join_first` | 3 | 2 | 2 | 0 | 0 |
 | `sparse/every_dose_reject_baseline` | complex | every dose, `reject` | — | — | explicit rejection (baseline sample precedes the first dose) | | |
 
-The complex design makes the Stage 2 identifiability question concrete. Re-rolling at every dose of a
+The complex design makes the identifiability question concrete. Re-rolling at every dose of a
 sparsely sampled regimen yields 10 groups, and **6 of them have no sample of their own**: 3 can reach
 the likelihood only through carry-over, and 3 cannot reach it at all. Coarsening the rule (every 2nd
 dose) or pooling by a scientific key (formulation, route) changes the number of groups a subject
@@ -136,15 +162,14 @@ some cases, or the check fails:
 
 ---
 
-## 2. `joint_laplace` execution (Stage 2)
+## 2. `joint_laplace` execution
 
-Stage 2 builds a full derivative contract (value, first, second order) for occasion-level random
-effects on the two kernels the plan scopes for this stage — the analytical one-compartment kernel and
-`generic_ode` — and wires them into `joint_laplace`, the strategy that runs an unreduced Newton search
-over the subject's whole `[eta; kappa_group_0; ...; kappa_group_{K-1}]` latent vector (no
-marginalization, no linearization). This execution layer is what every other Stage 2 latent-treatment
-strategy builds on — see [`STRATEGIES.md`](STRATEGIES.md) for all five and how they relate;
-`structural_marginalization` (§3 below) is the first to reuse it directly. The evidence below is generated by
+The derivative contract (value, first, second order) for occasion-level random effects on the
+analytical one-compartment kernel and `generic_ode` feeds `joint_laplace`, the strategy that runs an
+unreduced Newton search over the subject's whole `[eta; kappa_group_0; ...; kappa_group_{K-1}]`
+latent vector (no marginalization, no linearization). Every other latent treatment builds on this
+execution layer — see [`STRATEGIES.md`](STRATEGIES.md) for all five and how they relate;
+`structural_marginalization` (§3) reuses it directly. The evidence below is generated by
 `cargo run -p mantra-engine --example iov_joint_laplace_evidence` (report:
 [`reports/joint_laplace_evidence.json`](reports/joint_laplace_evidence.json)) and rendered by
 `validation/scripts/plot_iov_joint_laplace.py`.
@@ -209,13 +234,13 @@ confusing occasions with each other, alongside the expected MAP shrinkage toward
 prior mean under only 7 observations per occasion — real statistical behavior of a MAP estimate under
 sparse per-occasion data (documented in `occasion_execution.rs`'s
 `joint_laplace_recovers_known_kappa_across_four_occasions` test), not a bug. Precise bias/coverage
-characterization across designs is RQ2's later simulation-estimation sweep, not this sanity check.
+characterization across designs is §6's simulation-estimation sweep, not this sanity check.
 
 ---
 
-## 3. `structural_marginalization` execution (Stage 2)
+## 3. `structural_marginalization` execution
 
-The second Stage 2 latent-treatment strategy: for a subject's trailing block of
+For a subject's trailing block of
 `StructurallyNonInformative` occasion groups — those whose effects provably cannot reach any
 likelihood term (§1's informativeness classification) — truncate the subject down to its
 informative prefix and delegate, unmodified, to `joint_laplace` on the smaller problem
@@ -265,7 +290,7 @@ is unaffected by the two marginalized occasions, which are correctly identified
 (`marginalized_groups = [2, 3]`) and excluded from the Newton search entirely (reduced dimension 3
 of a full 5).
 
-## 4. All five latent treatments on shared designs (Stage 2, RQ1)
+## 4. All five latent treatments on shared designs (RQ1)
 
 Generated by `cargo run -p mantra-engine --example iov_latent_treatment_comparison` (report:
 [`reports/latent_treatment_comparison.json`](reports/latent_treatment_comparison.json)) and rendered
@@ -277,12 +302,10 @@ information 0.01 → `block_elimination`, falling back to `joint_laplace` above 
 sensitivity of 0.01). The math, approximations, and rejected alternatives for each strategy are in
 [`STRATEGIES.md`](STRATEGIES.md).
 
-> **Correction landed with this work.** Before commit `421ff09`, both kernels' occasion-aware
-> passes re-seeded the entering group's parameters *before* integrating up to the switch, so the
-> interval ending at a switch ran under the wrong group's clearance and a never-sampled occasion's
-> kappa could not reach later records at all. §2 and §3's checked-in numbers were regenerated
-> after the fix (the K=4 recovery table in §2 moved slightly, closer to truth); a closed-form
-> carry-over regression test now covers both kernels.
+Both kernels' occasion-aware passes integrate the interval ending at a switch under the outgoing
+group's parameters and re-seed the entering group's only at the switch, so a never-sampled occasion's
+kappa reaches later records through carried-over state; a closed-form carry-over regression test
+covers both kernels (§8).
 
 ### Carry-over gap (K=2, group 0 `CarryOverOnly`) vs the 3D quadrature oracle
 
@@ -351,7 +374,7 @@ carry-over-only two doses before (≈ 0.08); the prior precision `1/π²` is ≈
 Shrinking groups whose information is two orders below the prior precision costs 0.002 nats;
 shrinking groups whose information is comparable to it costs 0.4. Information *relative to the
 prior precision*, not an absolute threshold, is the quantity that predicts the cost — an input to
-Decision Gate 1's eligibility rule, not yet a default.
+Decision Gate 1's eligibility rule (§7).
 
 ### Cost vs number of occasions
 
@@ -371,12 +394,12 @@ grows, and at K=16 it is already 4× faster than `joint_laplace`. Both `lineariz
 are *slower* than `joint_laplace` in this implementation: they still run the full-width
 second-order pass (for `∂J/∂η`) and add dense `N×N` marginal-covariance algebra, and FOCE adds an
 inner kappa solve per outer evaluation. That is a property of this research implementation, not
-of linearization in general — a first-order-only pass would change it — but as landed, linearization
-buys no speed. At 24h spacing every `composed` evaluation with K ≥ 2 falls back (normalized dropped
+of linearization in general — a first-order-only pass would change it — but as implemented,
+linearization buys no speed. At 24h spacing every `composed` evaluation with K ≥ 2 falls back (normalized dropped
 sensitivity ≈ 0.05), so it pays for the block attempt *and* `joint_laplace` — the cost side of the
 calibration problem §5 documents.
 
-## 5. Composed latent treatment (Stage 2)
+## 5. Composed latent treatment
 
 `crate::composed_latent_treatment::evaluate_subject_occasion_aware_composed` stacks the strategies
 for the scenario IOV is meant to serve — every-dose IOV added to a large regimen without hand
@@ -395,7 +418,7 @@ tuning:
    - a **lookahead-1** nats estimate from a pass that keeps each kappa's carry-over into exactly one
      more occasion (dual width `q + 2r`).
 
-Neither the threshold nor any tolerance has a default; the values below are evidence settings. The
+The threshold and tolerances below are evidence settings; the production defaults are §7's. The
 normalized diagnostic divides each compartment's dropped gradient *and* Hessian norms (both are
 discarded) by that compartment's peak `|state|` over the subject. See [`STRATEGIES.md`](STRATEGIES.md)
 for why neither the state at the switch nor the gradient alone is used. Both nats estimates are
@@ -406,14 +429,12 @@ Generated by `cargo run -p mantra-engine --example iov_composed_latent_treatment
 [`reports/composed_latent_treatment_evidence.json`](reports/composed_latent_treatment_evidence.json))
 and rendered by `validation/scripts/plot_iov_composed_latent_treatment.py`.
 
-> **Fix landed with this work.** `block_elimination`'s arrow solve damped each kappa block by its
-> own Gershgorin floor when the conditional-mode curvature was indefinite. A 1×1 block then sat at
-> `1e-8`, the Newton step reached κ ≈ 90, and the gradient-norm merit accepted it because the
-> gradient vanishes where predictions underflow. On simulated IV data it converged nowhere (capped at
-> 100 iterations, `laplace_nll` ≈ 5e24). The arrow solve now damps the whole matrix uniformly with
-> the dense Cholesky's own floor and backoff, so its step and `logdet` equal the dense damped ones
-> (new test on an indefinite arrow matrix). No checked-in §4 number changed: damping never triggered
-> on those designs.
+**Arrow damping.** When the conditional-mode curvature is indefinite, `block_elimination`'s arrow
+solve damps the whole matrix uniformly with the dense Cholesky's own floor and backoff, so its step
+and `logdet` equal the dense damped ones (§8). Damping each kappa block by its own Gershgorin floor
+instead lets a 1×1 block sit at `1e-8`; the Newton step reaches κ ≈ 90 and the gradient-norm merit
+accepts it, because the gradient vanishes where predictions underflow (on simulated IV data: capped
+at 100 iterations, `laplace_nll` ≈ 5e24).
 
 ### Every-dose oral Ka regimen
 
@@ -475,9 +496,8 @@ ratio ≈ 0.007, 0.4 at ≈ 0.9).
 
 Each check is compared against the actual error it has to judge. That error is the composed block
 attempt minus what the fallback would return: `joint_laplace` on the same trimmed, *screened*
-subject. This is not raw `block_elimination` against unscreened `joint_laplace`, as the previous
-version of this section used. The two differ only where screening pins a carry-over-only group
-(gap 36 h: 0.049 against 0.056). The cases are the six Ka subjects and two IV clearance families:
+subject, not unscreened `joint_laplace`. The two differ only where screening pins a carry-over-only
+group (gap 36 h: 0.049 against 0.056). The cases are the six Ka subjects and two IV clearance families:
 occasion spacing, and an unsampled dose followed by off-profile data.
 
 ![check calibration](assets/composed-calibration.png)
@@ -527,21 +547,19 @@ same zero of the truncated gradient `F`.
 | × 5 | 12, 0.27 | **stopped** (3 it) | 20 it, +7.61 | 0.74 / estimate 5.69, 0.83 |
 
 Every composed run returns the `joint_laplace` value, and records why it fell back. The arrow
-direction stops at × 0.5 and below since the prior trust region landed (§ below): bounding its first
-steps removes the excursion it used to converge from, and the value it used to return there was
-rejected by the check anyway.
+direction stops at × 0.5 and below: the prior trust region (below) bounds its first steps and so
+removes the excursion it would otherwise converge from, to a value the check rejects anyway.
 
 **What stalled, and why.** The arrow direction steps along `H_trunc⁻¹F`, where `H_trunc` is the truncated
 Hessian. `H_trunc` is not `F`'s Jacobian, because each kappa also moves the *next* occasion's
 records through carry-over in the prediction values. Off-profile the residual-weighted cross terms
 dominate, and `H_trunc⁻¹F` stops being a descent direction for `‖F‖`. At × 0.2 the truncated Hessian
-is indefinite at the start (damping 770), and no step along it lowers `‖F‖` at all. Before this
-change, the line search then force-accepted a ~1e-8 step and repeated that 100 times (~45 ms). Two
-fixes landed:
+is indefinite at the start (damping 770), and no step along it lowers `‖F‖` at all. Two mechanisms
+handle this:
 
-- **Fail fast.** A gradient-norm search now stops with `LineSearchExhausted` once backtracking passes
-  `2⁻²⁰`. It no longer force-accepts. The composed fallback is then 0.6–0.7 ms against ~45 ms,
-  2–3× `joint_laplace` instead of ~150×.
+- **Fail fast.** A gradient-norm search stops with `LineSearchExhausted` once backtracking passes
+  `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs 0.6–0.7 ms, 2–3×
+  `joint_laplace`; force-accepting a ~1e-8 step 100 times costs ~45 ms, ~150×.
 - **`BlockSearchDirection::LookaheadJacobian`.** The step is `J⁻¹F`, where `J` is `F`'s Jacobian from a
   lookahead-1 pass (dual width `q + 2r`). It keeps `F` itself, and so the root, the mode and the
   Laplace value, exactly. It converges on every scale above.
@@ -549,8 +567,8 @@ fixes landed:
 **Converging does not rescue these subjects.** `F` has a root at every scale (confirmed independently
 with finite-difference Levenberg–Marquardt). But off-profile that root sits 0.1–14 nats from
 `joint_laplace`, so the nats check rightly rejects it. The Jacobian direction's value is that the
-*calibrated* check decides, with an estimate of the error (within 2% below 0.3 nats). A
-non-convergence no longer decides. It costs about the same as failing fast.
+*calibrated* check decides, with an estimate of the error (within 2% below 0.3 nats), rather than a
+non-convergence. It costs about the same as failing fast.
 
 **Globalization the Jacobian direction needs.** Both mechanisms were checked by removing them, and
 each is required at × 0.2:
@@ -568,8 +586,8 @@ local to whatever root was reached, so at a far root their estimate is small and
 17-nat population offset built from three such subjects). Each block step is therefore bounded by one
 prior standard deviation per coordinate, doubling after every step the line search accepts in full —
 so the off-profile modes above, tens of standard deviations out, are still reached in a few
-iterations, by walking rather than jumping. No accepted value elsewhere moved: every §2–§5 result
-regenerates within 3e-9.
+iterations, by walking rather than jumping. The bound moves no accepted value elsewhere: every §2–§5
+result is the same within 3e-9 with and without it.
 
 **Cost on the Ka regimen.** Where both directions converge they reach the same mode to 1e-8. The
 Jacobian direction's wider pass costs up to 1.5× per iteration, and it sometimes saves iterations.
@@ -592,7 +610,8 @@ This is the acceptance scenario for "no fuss" IOV. An analyst adds an occasion-l
 that re-rolls at every dose (`π = 0.3`) to the #16 cohort's truth model
 ([`validation/large_scale`](../large_scale/README.md)): 300 subjects, 181 once-daily oral doses each.
 That gives `K = 181` and a latent width of 184 per subject. Every treatment runs on every subject at
-the truth fixed effects; population fitting under IOV is Stage 4. Two data variants:
+the truth fixed effects (population fitting under IOV is
+[`validation/iov_fitting/`](../iov_fitting/README.md)). Two data variants:
 
 - **as is:** the checked-in observations, simulated with no IOV (true `π = 0`);
 - **resimulated:** the same subjects, doses and sample times, with every observation redrawn from
@@ -634,7 +653,7 @@ Compare them only within the run.
 
 ![cost by study](assets/large-scale-ka-cost.png)
 
-Against the expectations written down before the measure existed:
+Against the expectations stated before the measurement:
 
 - **`joint_laplace` costs about a second per subject evaluation.** Confirmed: 0.9–1.4 s single-threaded.
   With every strategy in the same parallel run, the population takes 1623 s (as is) or 2202 s
@@ -677,28 +696,28 @@ Jacobian search converged to a root 64 nats from the fallback, and the estimate 
 Summed over kept results, the population objective moves by +0.19 nats (as is, 1104.6 total) and
 −0.02 (resimulated).
 
-> **Fixes landed with this measure.** Each was found here, and none changes a checked-in number in
-> §2–§5 above.
->
-> - **The screened fallback backtracked on rounding noise.** Near convergence, a screened
->   full-width search (the composed fallback, and `shrink_to_prior_mean`) rejected its exact Newton
->   step because the recomputed NLL rose by ~2e-14. It then halved the step about 20 times per
->   iteration, and every trial was a 184-wide pass: 11 s against 1.2 s for `joint_laplace` on
->   SUBJ-001. Both searches now take the roundoff slack `linearized_kappa` already used (1.5 s).
-> - **The screened block search dropped the Jacobian direction's globalization.** It used the
->   gradient-norm merit whenever screening pinned a coordinate, so the Jacobian direction stopped at
->   iteration 0 on 22–29 subjects, including on-profile ones. It now uses the merit the unscreened
->   search uses.
-> - **That either-or merit could cycle.** Accepting a step that lowers either `‖F‖` or the NLL took
->   an exact three-step cycle on as-is SUBJ-052 (NLL 99 → 2710 → 3832 → 99, κ ≈ 10) until the
->   iteration limit. A step that returns to an accepted (`‖F‖`, NLL) pair within 1e-6 relative is now
->   refused. Two stronger guards were tried and rejected: a Fletcher–Leyffer filter, and requiring a
->   record-low NLL. Both broke convergence on the × 0.2 off-profile subjects, whose search must pass
->   back above earlier values. After these fixes, composed with the Jacobian direction fails to
->   converge on 2 subjects as is (was 29) and on 1 resimulated (was 22), plus one resimulated
->   subject where the damped Jacobian gives no descent direction (`BlockFailed`).
+**Search safeguards this cohort requires.** None of them changes a number in §2–§5.
 
-## 6. Variance components: ω and π recovery, identifiability, and π → 0 (Stage 2, RQ2–RQ4)
+- **Roundoff slack in the screened full-width search** (the composed fallback, and
+  `shrink_to_prior_mean`), the slack `linearized_kappa` uses. Without it, near convergence the exact
+  Newton step is rejected because the recomputed NLL rises by ~2e-14, the step is halved about 20
+  times per iteration, and every trial is a 184-wide pass: 11 s against 1.2 s for `joint_laplace` on
+  SUBJ-001 (1.5 s with the slack).
+- **The screened block search uses the unscreened search's merit.** Under the gradient-norm merit,
+  used whenever screening pinned a coordinate, the Jacobian direction stops at iteration 0 on 22–29
+  subjects, including on-profile ones.
+- **A revisit guard on the either-or merit.** Accepting a step that lowers either `‖F‖` or the NLL
+  takes an exact three-step cycle on as-is SUBJ-052 (NLL 99 → 2710 → 3832 → 99, κ ≈ 10) until the
+  iteration limit; a step that returns to an accepted (`‖F‖`, NLL) pair within 1e-6 relative is
+  refused. Two stronger guards were rejected: a Fletcher–Leyffer filter, and requiring a record-low
+  NLL. Both break convergence on the × 0.2 off-profile subjects, whose search must pass back above
+  earlier values.
+
+With these, composed with the Jacobian direction fails to converge on 2 subjects as is (29 without
+them) and on 1 resimulated (22 without), plus one resimulated subject where the damped Jacobian gives
+no descent direction (`BlockFailed`).
+
+## 6. Variance components: ω and π recovery, identifiability, and π → 0 (RQ2–RQ4)
 
 Everything above evaluates the objective at fixed variance components. This section estimates them.
 
@@ -706,8 +725,8 @@ Everything above evaluates the objective at fixed variance components. This sect
 `(log ω, log π)` is searched, by a bounded Nelder–Mead over the population sum of per-subject
 occasion-aware Laplace NLLs (`mantra_engine::occasion_population::evaluate_population_occasion_aware`).
 `π` is bounded below by `π_min = 1e-3`, because `Π` must be positive definite; an estimate there is
-recorded as a boundary hit and stays in every denominator. Fitting with a `Π` block — outer gradients,
-its own chart — is Stage 4. Treatments: `joint_laplace`, and composed (structural trimming,
+recorded as a boundary hit and stays in every denominator. Fitting with a `Π` block — outer
+gradients, its own chart — is [`validation/iov_fitting/`](../iov_fitting/README.md). Treatments: `joint_laplace`, and composed (structural trimming,
 relative-information screening at 0.01, `block_elimination` along the lookahead Jacobian with the
 lookahead-1 nats check) at nats tolerances 0.01 and 0.1. Evidence settings, not Gate 1 defaults.
 
@@ -773,11 +792,9 @@ below it. A relative screening threshold is scale-free in the data but not in π
 where a fit searching towards a small π̂ would be misled: the same rule that makes screening free at
 π = 0.3 breaks the π → 0 limit.
 
-**This is what Gate 1 replaced.** The `composed` column above is the relative rule, kept because
-every number in §2–§6 was measured under it. Decision Gate 1 chose `ScreeningRule::EstimatedNats`
-instead, and §7 runs both rules over this same π grid: the nats rule holds the π = 0.01 row to
-+0.003 nats of `joint_laplace` where the relative rule is +3.58, and agrees with it exactly at
-π ≥ 0.03.
+**Gate 1 replaced this rule.** §2–§6 are measured under the relative rule; Gate 1 chose
+`ScreeningRule::EstimatedNats`, and §7 runs both over this π grid: the nats rule holds π = 0.01 to
++0.003 nats of `joint_laplace` where the relative rule is +3.58, and agrees with it at π ≥ 0.03.
 
 ### Identifiability: information in (log ω², log π²)
 
@@ -956,8 +973,8 @@ choices and the reasoning are in
 Generated by the same two examples as §5 and §6 — `iov_variance_component_evidence`'s `guards` and
 `continuity` sections, and `iov_large_scale_ka_evidence`'s `composed_per_switch_tolerance` and
 `composed_gate1_default` strategies — so every number here sits beside the evidence it replaces. The
-smoke slices run inline in `just validation` (`guards` 1.3 s, `continuity` 8.1 s; the warm run is now
-4.6 min); the tables below are the on-demand `--mode full` runs.
+smoke slices run inline in `just validation` (`guards` 1.3 s, `continuity` 8.1 s); the tables below
+are the on-demand `--mode full` runs.
 
 The π → 0 and guard claims below are checked, not just recorded:
 `validation/scripts/verify_iov_variance_components.py` asserts that the nats screening rule is never
@@ -983,7 +1000,7 @@ screening columns differ in nothing but which coordinates screening pinned.
   whole IOV signal, which is 7.55 — and it puts the composed objective *above* the eta-only objective
   the exact value sits below. That is the defect §6 recorded, and it is what moved the cohort π̂ from
   0.03 to 0.1.
-- **The nats rule is free where the old rule was right.** At π ≥ 0.03 the two pin the same
+- **The nats rule is free where the relative rule is right.** At π ≥ 0.03 the two pin the same
   coordinates and their columns agree exactly. It diverges only where the relative rule breaks, and
   there it is three orders of magnitude closer: +0.008 nats against +9.44.
 - **Its error is bounded by construction**, at `nats_threshold` per pinned coordinate. Deep in the
@@ -1090,142 +1107,136 @@ truth fixed effects. The whole population, summed, on 14 threads.
 
 ## 8. Unit and integration tests
 
-- `mantra-engine` `occasion_execution::tests` (Stage 2): value/second-order occasion-aware
-  simulation matches finite differences for both kernels; a switch changes clearance but state
-  carries over across it; K=0 degenerates bit-for-bit to the plain (non-occasion) simulation for
-  both kernels; cross-occasion derivative slots are exactly zero before a kappa's own group exists,
-  and only *nearly* zero (real PK carry-over) after it, in the other direction; `joint_laplace`'s
-  Newton search recovers K=4 known kappa with the expected MAP shrinkage; `generic_ode`'s
-  occasion-aware value simulation matches an independent closed form and the analytical kernel to
-  BDF tolerance.
-- `mantra-engine` `structural_marginalization::tests`: matches an independent 2D quadrature oracle
-  on a K=2 design with one marginalized group; agrees with `joint_laplace`'s own `laplace_nll` on
-  the same full, untruncated problem to near machine precision, for one and for two marginalized
-  trailing groups; survivors' predictions are bit-for-bit identical between the full and truncated
-  views; degenerates to a bit-for-bit no-op when every group is directly observed, and to the plain
-  eta-only prior when every group is marginalized (a subject with no included observations at all).
-- `mantra-engine` `occasion_execution::tests` (carry-over regression): an unsampled occasion's
-  kappa reaches later records through carried-over state, matching an independent closed form in
-  value and in `∂/∂κ₀` for both kernels.
-- `mantra-engine` `shrink_to_prior_mean::tests`: threshold 0 reproduces `joint_laplace`
-  bit-for-bit; structurally non-informative groups have exactly zero data information, are shrunk,
-  and match both `joint_laplace` and `structural_marginalization` to 1e-8; a `CarryOverOnly` group's
-  error against the 3D oracle stays bounded and its gap to `joint_laplace` falls monotonically as
-  carry-over washes out; shrinking an informative kappa is visibly worse; a partial-group shrink
-  under a correlated 2×2 Π lifts to an independent hand solve of `Π_UA Π_AA⁻¹ κ_A`; the data
-  information diagonal matches finite-difference sensitivities; `generic_ode` agrees with the
-  analytical kernel.
-- `mantra-engine` `block_elimination::tests`: the Schur-complement step and `logdet` match a dense
-  Cholesky of the same arrow matrix to 1e-12; a single-occasion truncated carrier equals the full
-  carrier bit-for-bit; the truncated Hessian is exactly arrow-shaped where the full one is not;
-  under a one-week washout it matches `joint_laplace` to 1e-10; its error and its dropped
-  carry-over sensitivity both grow strictly as occasions move closer; `generic_ode` agrees.
-- `mantra-engine` `occasion_execution::tests` (search robustness, Stage 2): a Newton step that no
-  backtracking can evaluate stops the search at its last evaluable point with `StepNotEvaluable`
-  instead of propagating the error; the prior trust region's caps are the prior standard deviations
-  of `[eta; kappa_0; ...]` and scale a step to the tightest of them.
-- `mantra-engine` `block_elimination::tests` (prior trust region): on a sparse six-occasion design at
-  `π = 0.8` the same Jacobian search run unbounded converges to a root 2.9 prior standard deviations
-  out and 8.9 nats from `joint_laplace`, while the bounded search stays on its own branch and within
-  0.006 nats.
-- `mantra-engine` `occasion_population::tests`: the population objective equals a hand loop over
-  subjects for both treatments and is bitwise identical across thread counts; a failing subject is
-  reported and leaves the objective undefined rather than being dropped; a plan with no occasion
-  block is rejected.
-- `mantra-engine` `simulate::tests::occasion_aware`: drawn latents match `Ω ⊕ (I_K ⊗ Π)` in mean and
-  covariance over 4000 replicates, with groups uncorrelated with each other and with eta; records are
-  the occasion-aware predictions at the drawn latent, with noise from the same residual stream the
-  eta-only simulator uses.
-- `mantra-engine`/`mantra-fit`/`mantra-information`/`mantra-geometry` rejection tests: every eta-only
-  entry point (simulation, conditional NLL and its derivatives, subject and population evaluation,
-  stochastic simulation, every optimizer, every information kind, geometry) rejects a plan with an
-  occasion-level block as `Unsupported`, naming issue #52, rather than failing later on an unresolved
-  kappa.
-- `mantra-reference` `marginal_likelihood::tests`: the dense Gaussian marginal reproduces the
-  compound-symmetry closed form for a random intercept, and a hand-expanded bivariate density for a
-  two-latent design with a correlated `G`.
-- `mantra-engine` `block_elimination::tests` (arrow damping): an indefinite arrow matrix gets the
-  dense damped Cholesky's step and `logdet` to 1e-10, and a bounded step, where per-block damping
-  gave ~1e10.
-- `mantra-engine` `composed_latent_treatment::tests`: degenerate policies reproduce `joint_laplace`,
-  `structural_marginalization`, `block_elimination`, and `shrink_to_prior_mean` bit-for-bit; a
-  `CarryOverOnly` group has exactly zero truncated information and stays exactly at the prior mean
-  under the block carrier (screening it changes nothing); structural trimming then block matches
-  `joint_laplace` to 1e-10 under washout at reduced width; a partial-group shrink under a correlated
-  2×2 Π keeps the projected Hessian arrow-shaped and the variable-block arrow solve exact to 1e-12;
-  the normalized diagnostic is invariant to dose scale, matches its closed form
-  `max(kT, √3·|kT(kT−1)|)·e^{−kT}/(1+e^{−kT})`, and falls with washout while the rejected at-switch
-  ratio `kT` rises; the fallback engages at 12h spacing (and then equals the full-width path
-  exactly) and not at 72h; dropped curvature alone triggers it on an off-profile carry-over design
-  where the gradient-only measure would not; a non-converged block search falls back and is
-  recorded; invalid policy numbers are rejected; `generic_ode` agrees with the analytical kernel;
-  and an every-dose oral Ka design stays within 5e-3 nats of `joint_laplace` while reporting a
-  2–10% normalized carry-over.
-- `mantra-engine` `composed_latent_treatment::tests` (nats checks): both estimates vanish under a
-  one-week washout and fall within 10% of the actual block error from 0.002 to 0.16 nats as
-  occasions close; neither term alone would do (the decrement is ~0.5% of the error at 24 h, and the
-  `logdet` term alone misses ~30% of it at 12 h); with two segments the lookahead estimate equals the
-  full-width one; on the every-dose Ka design both nats checks keep the block result that the
-  normalized check rejects, and estimate its negative error to 3e-4; on the off-profile carry-over
-  design both fall back, and their estimate matches the gap to the *screened* fallback, not to
-  unscreened joint; an estimate that needed damping is never trusted, whatever the tolerance; negative
-  or NaN nats tolerances are rejected; `generic_ode` estimates agree with the analytical kernel's.
-- `mantra-engine` `block_elimination::tests` (lookahead passes): shifting kappa blocks is the explicit
-  block permutation and, for one block, exactly the original washout drop; a lookahead covering every
-  segment reproduces the full carrier to 1e-12 for both kernels with `r = 2`; a pooled group live in
-  two segments accumulates both derivatives (lookahead 2 equals the full carrier, lookahead 1 visibly
+All `mantra-engine` unless named otherwise; all run in `just check`.
+
+**Execution and carry-over** (`occasion_execution::tests`)
+- Value and second-order occasion-aware simulation match finite differences for both kernels; a
+  switch changes clearance but state carries over; K = 0 is bit for bit the plain simulation;
+  cross-occasion derivative slots are exactly zero before a kappa's own group exists and only
+  *nearly* zero (real PK carry-over) after it; `joint_laplace` recovers K = 4 known kappa with the
+  expected MAP shrinkage; `generic_ode`'s value simulation matches an independent closed form and
+  the analytical kernel to BDF tolerance.
+- Carry-over regression: an unsampled occasion's kappa reaches later records through carried-over
+  state, matching an independent closed form in value and in `∂/∂κ₀` for both kernels.
+- Search robustness: a Newton step no backtracking can evaluate stops at the last evaluable point
+  with `StepNotEvaluable`; the prior trust region's caps are the prior standard deviations of `[eta;
+  kappa_0; ...]` and scale a step to the tightest of them.
+- Line-search merits: on a stiff quadratic whose recomputed NLL rounds up by 2e-14 near the mode,
+  the roundoff-slack merit converges in two evaluations while the plain objective merit backtracks
+  more than 50 times and does not converge; on three points the Newton step visits in turn (values
+  from as-is SUBJ-052), the either-or merit refuses the revisit and stops within the first cycle,
+  and without the revisit guard runs to its iteration limit.
+
+**Latent treatments**
+- `structural_marginalization::tests`: matches an independent 2D quadrature oracle on K = 2 with one
+  marginalized group; agrees with `joint_laplace` on the full problem to near machine precision for
+  one and two marginalized trailing groups; survivors' predictions are bit for bit identical between
+  the full and truncated views; a bit-for-bit no-op when every group is directly observed, and the
+  plain eta-only prior when every group is marginalized.
+- `shrink_to_prior_mean::tests`: threshold 0 reproduces `joint_laplace` bit for bit; structurally
+  non-informative groups have exactly zero data information, are shrunk, and match `joint_laplace`
+  and `structural_marginalization` to 1e-8; a `CarryOverOnly` group's error against the 3D oracle
+  stays bounded and its gap to `joint_laplace` falls monotonically as carry-over washes out;
+  shrinking an informative kappa is visibly worse; a partial-group shrink under a correlated 2×2 Π
+  lifts to an independent hand solve of `Π_UA Π_AA⁻¹ κ_A`; the data-information diagonal matches
+  finite-difference sensitivities; `generic_ode` agrees.
+- `block_elimination::tests`: the Schur-complement step and `logdet` match a dense Cholesky of the
+  same arrow matrix to 1e-12; a single-occasion truncated carrier equals the full one bit for bit;
+  the truncated Hessian is exactly arrow-shaped where the full one is not; under a one-week washout
+  it matches `joint_laplace` to 1e-10; its error and dropped carry-over sensitivity both grow
+  strictly as occasions move closer; `generic_ode` agrees. Arrow damping: an indefinite arrow matrix
+  gets the dense damped Cholesky's step and `logdet` to 1e-10 and a bounded step, where per-block
+  damping gave ~1e10. Prior trust region: on a sparse six-occasion design at `π = 0.8` the unbounded
+  Jacobian search converges to a root 2.9 prior standard deviations out and 8.9 nats from
+  `joint_laplace`, while the bounded search stays on its own branch within 0.006 nats.
+- `block_elimination::tests` (lookahead passes): shifting kappa blocks is the explicit block
+  permutation and, for one block, exactly the washout drop; a lookahead covering every segment
+  reproduces the full carrier to 1e-12 for both kernels with `r = 2`; a pooled group live in two
+  segments accumulates both derivatives (lookahead 2 equals the full carrier, lookahead 1 visibly
   does not); lookahead 1 keeps adjacent kappa coupling, zeroes coupling two segments apart exactly,
-  cuts the band error by more than 5× against lookahead 0, and equals the full carrier under washout.
-- `mantra-engine` `block_elimination::tests` and `composed_latent_treatment::tests` (search
-  directions):
-  - **Jacobian carrier.** It keeps the truncated NLL and gradient, to 1e-12 on the analytical kernel
-    and 1e-8 on `generic_ode`. Its Jacobian matches finite differences of `F` to 1e-6 when lookahead 1
-    covers every segment, and is non-symmetric there. With three occasions it is more than 5×
-    closer to them than the arrow Hessian. Under a one-week washout it equals the arrow Hessian.
-  - **Linear algebra.** The structured bordered block-triangular solve equals a dense LU. A pooled
+  cuts the band error by more than 5× against lookahead 0, and equals the full carrier under
+  washout.
+- `linearized_kappa::tests`: FO and FOCE match an independent closed-form Gaussian marginal to 1e-6
+  for a model exactly linear in kappa; both outer gradients (fixed reference, and FOCE's total
+  derivative through `κ̂(η)`) match finite differences, and dropping the `κ̂(η)` path gives a
+  visibly wrong gradient; FO's error grows with π while FOCE stays within 0.3 nats; log-normal
+  residuals and censored records are rejected explicitly; `generic_ode` agrees.
+
+**Composition and checks** (`composed_latent_treatment::tests`)
+- Degenerate policies reproduce `joint_laplace`, `structural_marginalization`, `block_elimination`
+  and `shrink_to_prior_mean` bit for bit; a `CarryOverOnly` group has exactly zero truncated
+  information and stays at the prior mean under the block carrier; structural trimming then block
+  matches `joint_laplace` to 1e-10 under washout at reduced width; a partial-group shrink under a
+  correlated 2×2 Π keeps the projected Hessian arrow-shaped and the variable-block arrow solve exact
+  to 1e-12; the normalized diagnostic is invariant to dose scale, matches its closed form `max(kT,
+  √3·|kT(kT−1)|)·e^{−kT}/(1+e^{−kT})`, and falls with washout while the rejected at-switch ratio
+  `kT` rises; the fallback engages at 12 h spacing (then equals the full-width path exactly) and not
+  at 72 h; dropped curvature alone triggers it on an off-profile carry-over design where a
+  gradient-only measure would not; a non-converged block search falls back and is recorded; invalid
+  policy numbers are rejected; `generic_ode` agrees; an every-dose oral Ka design stays within 5e-3
+  nats of `joint_laplace` while reporting 2–10% normalized carry-over.
+- Nats checks: both estimates vanish under a one-week washout and fall within 10% of the actual
+  block error from 0.002 to 0.16 nats as occasions close; neither term alone would do (the decrement
+  is ~0.5% of the error at 24 h, and the `logdet` term alone misses ~30% of it at 12 h); with two
+  segments the lookahead estimate equals the full-width one; on every-dose Ka both nats checks keep
+  the block result the normalized check rejects and estimate its negative error to 3e-4; on the
+  off-profile carry-over design both fall back, matching the gap to the *screened* fallback, not to
+  unscreened joint; an estimate that needed damping is never trusted; negative or NaN tolerances are
+  rejected; `generic_ode` estimates agree.
+- Search directions (with `block_elimination::tests`):
+  - **Jacobian carrier.** Keeps the truncated NLL and gradient (1e-12 analytical, 1e-8
+    `generic_ode`); its Jacobian matches finite differences of `F` to 1e-6 when lookahead 1 covers
+    every segment, and is non-symmetric there; with three occasions it is more than 5× closer to
+    them than the arrow Hessian; under a one-week washout it equals the arrow Hessian.
+  - **Linear algebra.** The structured bordered block-triangular solve equals a dense LU; a pooled
     group recurring after a newer one takes the dense solve and reaches the arrow direction's mode
-    to 1e-8. The Jacobian has no `logdet`.
-  - **Off-profile searches.** On × 0.2, × 2 and × 5 data, the arrow search stops with
-    `LineSearchExhausted`, and the composed fallback follows within 5 iterations (it used to spend
-    all 100). The Jacobian direction converges in ≤ 25 iterations to an independently verified zero
-    of `F`, 0.05+ nats from joint. Composed with it then falls back on the nats estimate rather than
-    on non-convergence. Both return the joint value exactly.
+    to 1e-8; the Jacobian has no `logdet`.
+  - **Off-profile searches.** On × 0.2, × 2 and × 5 data the arrow search stops with
+    `LineSearchExhausted` and the composed fallback follows within 5 iterations; the Jacobian
+    direction converges in ≤ 25 iterations to an independently verified zero of `F`, 0.05+ nats from
+    joint, and composed with it falls back on the nats estimate rather than on non-convergence; both
+    return the joint value exactly.
   - **Where both converge.** On every-dose Ka and 24 h IV, including a screened composed search, the
-    two directions agree to 1e-8 in the mode and 1e-9 in the Laplace value.
-  - **Kernels.** `generic_ode` agrees with the analytical kernel.
-  - **Screened Jacobian search.** Behind a leading unsampled dose that screening pins, the × 0.2,
-    × 2 and × 5 off-profile searches still converge through the screened path, and composed falls
-    back on the check rather than on non-convergence (it stopped at iteration 0 under the gradient-norm
-    merit).
-- `mantra-engine` `occasion_execution::tests` (line-search merits):
-  - **Rounding noise.** On a stiff quadratic whose recomputed NLL rounds up by 2e-14 near the mode,
-    the roundoff-slack merit converges in two evaluations. The plain objective merit backtracks more
-    than 50 times and does not converge.
-  - **Cycles.** On three points the Newton step visits in turn, each lowering `‖F‖` or the NLL
-    against the one it leaves (values from as-is SUBJ-052), the either-or merit refuses the revisit and
-    stops within the first cycle. Without the revisit guard the search runs to its iteration limit.
-- `mantra-engine` `linearized_kappa::tests`: FO and FOCE both match an independent closed-form
-  Gaussian marginal to 1e-6 for a model exactly linear in kappa; both outer gradients (fixed
-  reference, and FOCE's total derivative through `κ̂(η)`) match finite differences, and dropping
-  the `κ̂(η)` path gives a visibly wrong gradient; FO's error grows with π while FOCE stays within
-  0.3 nats; log-normal residuals and censored records are rejected explicitly; `generic_ode`
-  agrees for both variants.
-- `mantra-reference` `marginal_likelihood::tests`: the 3D oracle matches 2D × 1D when an axis is
-  independent, and a closed-form correlated linear-Gaussian marginal.
-- `mantra-engine` `latent_prior::tests`: `LatentPrior`'s `K=0` case reproduces `eta_prior_nll`
-  bit-for-bit; its `logdet` matches an independent dense block-diagonal Cholesky for `K∈{1,2,5}`;
-  gradient/Hessian match finite differences.
-- `mantra-engine` `occasions::tests`: A, B, A pooled (2 groups) vs independent (3); trough order
-  before/after a simultaneous dose; `every_nth` counting from the first dose; route changes; all
-  pre-boundary policies, including subjects with no boundary; series change vs occurrence; missing
-  states under `reject`/`as_level`; declaration checks (undeclared series, marker change, numeric
-  pooling, required `missing_value`); `find_marginalizable_boundary` identifies the trailing
-  non-informative suffix and rejects a pooled group interleaved across the marginalization
-  boundary rather than truncating it incorrectly; `truncate_for_marginalization` reproduces the
-  original schedule bit-for-bit for every surviving group.
+    two directions agree to 1e-8 in the mode and 1e-9 in the Laplace value; `generic_ode` agrees.
+  - **Screened Jacobian search.** Behind a leading unsampled dose that screening pins, the × 0.2, ×
+    2 and × 5 off-profile searches converge through the screened path, and composed falls back on
+    the check rather than on non-convergence.
+
+**Population, simulation, priors and oracles**
+- `occasion_population::tests`: the population objective equals a hand loop over subjects for both
+  treatments and is bitwise identical across thread counts; a failing subject is reported and leaves
+  the objective undefined rather than being dropped; a plan with no occasion block is rejected;
+  `JointLaplace` and `Composed` both retain the per-subject kappa mode, posterior variance and
+  provenance.
+- `simulate::tests::occasion_aware`: drawn latents match `Ω ⊕ (I_K ⊗ Π)` in mean and covariance over
+  4000 replicates, with groups uncorrelated with each other and with eta; records are the
+  occasion-aware predictions at the drawn latent, with noise from the eta-only simulator's residual
+  stream.
+- `latent_prior::tests`: K = 0 reproduces `eta_prior_nll` bit for bit; `logdet` matches an
+  independent dense block-diagonal Cholesky for `K ∈ {1, 2, 5}`; gradient and Hessian match finite
+  differences.
+- `mantra-reference` `marginal_likelihood::tests`: the dense Gaussian marginal reproduces the
+  compound-symmetry closed form for a random intercept and a hand-expanded bivariate density for a
+  correlated `G`; the 3D oracle matches 2D × 1D when an axis is independent, and a closed-form
+  correlated linear-Gaussian marginal.
+- Rejection tests (`mantra-engine`/`mantra-fit`/`mantra-information`/`mantra-geometry`): every
+  eta-only entry point (simulation, conditional NLL and its derivatives, subject and population
+  evaluation, stochastic simulation, every optimizer, every information kind, geometry) rejects a
+  plan with an occasion-level block as `Unsupported`, naming issue #52, rather than failing later on
+  an unresolved kappa.
+
+**Schedules, binding and grammar**
+- `occasions::tests`: A, B, A pooled (2 groups) vs independent (3); trough order before/after a
+  simultaneous dose; `every_nth` counting from the first dose; route changes; all pre-boundary
+  policies, including subjects with no boundary; series change vs occurrence; missing states under
+  `reject`/`as_level`; declaration checks (undeclared series, marker change, numeric pooling,
+  required `missing_value`); `find_marginalizable_boundary` identifies the trailing non-informative
+  suffix and rejects a pooled group interleaved across the boundary rather than truncating it;
+  `truncate_for_marginalization` reproduces the original schedule bit for bit for every surviving
+  group.
 - `mantra-cli` `inspect_occasions_cli`: binding
-  [`fixtures/one_compartment_oral_iov.csv`](../../fixtures/one_compartment_oral_iov.csv) reproduces the
-  checked-in event fixture exactly. The formulation-pooled model
+  [`fixtures/one_compartment_oral_iov.csv`](../../fixtures/one_compartment_oral_iov.csv) reproduces
+  the checked-in event fixture exactly; the formulation-pooled model
   ([`fixtures/one_compartment_oral_iov_formulation.model.json`](../../fixtures/one_compartment_oral_iov_formulation.model.json))
   and an independent period-change variant resolve to their expected assignments, and an undeclared
   series is rejected. The pooled report is checked in at
@@ -1236,70 +1247,52 @@ truth fixed effects. The whole population, summed, on 14 threads.
   fixture.
 - `mantra-data`: series and dose-tag declarations and rejections, simultaneous series ordering,
   OCC-column lowering at value changes only, and row-order inheritance for lowered series events.
-- `mantra-engine` `posterior_variance::tests` (Stage 3 substrate): the dense Cholesky-based
-  diagonal-of-inverse extraction matches an independent Jacobi-eigendecomposition oracle
-  (`mantra_reference::diagnostics::reference_posterior_variance_diagonal_via_eigendecomposition`)
-  to machine precision on a coupled fixture.
-- `mantra-engine` `block_elimination::tests` (Stage 3 substrate): the closed-form arrow posterior
-  variance `[H⁻¹]_{gg} = D_g⁻¹ + W_g S⁻¹ W_gᵀ` matches a dense inversion of the same full Hessian on
-  a coupled (non-diagonal η–κ) design to 1e-8 relative; a naive `D_g⁻¹`-only shortcut is shown to
-  diverge on the same fixture.
-- `mantra-engine` `occasion_diagnostics::tests` (Stage 3, all five candidates): posterior-variance
-  shrinkage differs meaningfully between coupled and decoupled kappa placement; a marginalized
-  group reports no posterior variance or information distance, never a fabricated value; a
-  population/evaluation subject-count mismatch is rejected; Pooled's provenance-filtered shrinkage
-  matches naive pooling exactly when nothing is pinned, and is measurably lower than naive pooling
-  once something is; Per-index's bucket membership matches a known-in-advance heterogeneous-K
+
+**Shrinkage substrate and candidates**
+- `posterior_variance::tests`: the dense Cholesky diagonal-of-inverse extraction matches an
+  independent Jacobi-eigendecomposition oracle
+  (`mantra_reference::diagnostics::reference_posterior_variance_diagonal_via_eigendecomposition`) to
+  machine precision on a coupled fixture.
+- `block_elimination::tests`: the closed-form arrow posterior variance `[H⁻¹]_{gg} = D_g⁻¹ + W_g S⁻¹
+  W_gᵀ` matches a dense inversion of the full Hessian on a coupled (non-diagonal η–κ) design to 1e-8
+  relative; a naive `D_g⁻¹`-only shortcut diverges on the same fixture.
+- `occasion_diagnostics::tests`: posterior-variance shrinkage differs meaningfully between coupled
+  and decoupled kappa placement; a marginalized group reports no posterior variance or information
+  distance, never a fabricated value; a population/evaluation subject-count mismatch is rejected;
+  Pooled's provenance-filtered shrinkage matches naive pooling exactly when nothing is pinned and is
+  measurably lower once something is; Per-index's bucket membership matches a known heterogeneous-K
   design exactly, and every bucket below the low-n guard reports `None`; Stratified's stratum
   membership is threshold-invariant while the provenance split within it is not, and
-  `(informativeness, provenance)` cells are reported distinctly rather than merged; Geometry-first's
-  `d_info²` is materially π-invariant across a 4× π sweep (measured ratio 1.91×) where the naive
-  `κ̂ᵀΠ⁻¹κ̂` form visibly scales with `1/π²` (measured ratio 0.12×).
-- `mantra-engine` `occasion_population::tests`: `JointLaplace` and `Composed` both retain the
-  per-subject kappa mode, posterior variance, and provenance (Stage 3 substrate; `JointLaplace`
-  previously dropped `mode` entirely for this population treatment).
-
-Regenerate with `just validation` (the schedule gallery, the oracle, the `joint_laplace`,
-`structural_marginalization`, cross-strategy comparison, composed-treatment, large-scale Ka smoke,
-and shrinkage-evidence smoke examples, and every figure run inline; the comparison's 3D quadrature
-oracles take about fifteen seconds in release, the large-scale smoke slice about sixteen, the
-composed evidence about two, and the shrinkage smoke slice under a second). The full large-scale Ka
-measure runs on demand with `just iov-large-scale-ka-full`; the full shrinkage comparison with
-`just iov-shrinkage-full`.
+  `(informativeness, provenance)` cells are reported distinctly; Geometry-first's `d_info²` is
+  materially π-invariant across a 4× π sweep (measured ratio 1.91×) where the naive `κ̂ᵀΠ⁻¹κ̂` form
+  scales with `1/π²` (measured ratio 0.12×).
 
 ---
 
 ## 9. Shrinkage and EBE diagnostics under IOV (Stage 3)
 
-All five candidates named in the Stage 3 status row above are implemented in
+All five candidates are implemented in
 `crates/mantra-engine/src/occasion_diagnostics.rs` and compared by
 `crates/mantra-engine/examples/iov_shrinkage_evidence.rs` over four hand-built designs plus the
 K = 181 large-scale cohort (`--mode cohort`). The math, applicability, cost, and each candidate's
-own falsifying test are in [`SHRINKAGE.md`](SHRINKAGE.md); this section is the running evidence
-record.
+own falsifying test are in [`SHRINKAGE.md`](SHRINKAGE.md); this section is the evidence.
 
-**Decision Gate 2 is decided.** Unlike Decision Gate 1, which picked one composed latent-treatment
-policy, Gate 2 does not pick a winner among the five candidates below — a user decision, not one
-the comparative evidence alone produced — since they report genuinely different diagnostic facts
-(empirical spread, per-subject curvature, an informativeness-stratified split, an
-information-weighted distance), not competing estimates of the same one. Production will report
-all five together under a `kappa_shrinkage` schema section whenever a model declares an
-occasion-level block (Stage 4's job). What the cohort-scale evidence below *did* decide is which
-four are cheap enough to compute by default (`KappaShrinkageCandidate::default_candidates()`) and
-which one (`GeometryFirst`) is opt-in only. See `SHRINKAGE.md`'s "Decision Gate 2 — decided"
-section for the full choices table.
+**Decision Gate 2 picks no winner** (an owner decision): the five candidates report different
+diagnostic facts (empirical spread, per-subject curvature, an informativeness-stratified split, an
+information-weighted distance), not competing estimates of one, and production reports all five
+under `kappa_shrinkage` (§10). The cohort-scale evidence decides which four are computed by default
+and that `GeometryFirst` is opt-in (`SHRINKAGE.md`, "Decision Gate 2 — decided").
 
-### What landed
+### Substrate
 
-Issue #52 Stage 3's substrate: `KappaCoordinateProvenance` (`Estimated`/`Pinned`/`Marginalized`)
-and a `posterior_variance` field threaded through every occasion-aware result type
-(`OccasionAwareLaplaceResult`, `BlockEliminationResult`, `ShrinkToPriorMeanResult`,
-`ComposedLatentTreatmentResult`, `OccasionSubjectEvaluation`), reusing a Hessian each search
-already computes and previously discarded, plus a closed-form arrow extraction for the
-block-elimination carrier. An independent Jacobi-eigendecomposition oracle in
-`mantra_reference::diagnostics` cross-checks it. All five candidates —
-`PosteriorVariance`, `Pooled`, `PerIndex`, `Stratified`, `GeometryFirst` — then landed on that
-substrate, one at a time, each with its own falsifying test (`SHRINKAGE.md`).
+`KappaCoordinateProvenance` (`Estimated`/`Pinned`/`Marginalized`) and a `posterior_variance` field
+are threaded through every occasion-aware result type (`OccasionAwareLaplaceResult`,
+`BlockEliminationResult`, `ShrinkToPriorMeanResult`, `ComposedLatentTreatmentResult`,
+`OccasionSubjectEvaluation`), reusing the Hessian each search already computes, plus a closed-form
+arrow extraction for the block-elimination carrier. An independent Jacobi-eigendecomposition oracle
+in `mantra_reference::diagnostics` cross-checks it. All five candidates — `PosteriorVariance`,
+`Pooled`, `PerIndex`, `Stratified`, `GeometryFirst` — are built on that substrate, each with its own
+falsifying test (`SHRINKAGE.md`).
 
 ### Threshold sweep: provenance-filtered vs. naive pooled shrinkage
 
@@ -1317,9 +1310,8 @@ the three freely estimated ones — overstates shrinkage by 5.5 percentage point
 direction `SHRINKAGE.md`'s Pooled section predicts: a value pinned at its conditional mean adds no
 spread, so including it makes the pool look more concentrated than the estimated coordinates alone
 actually are. This design's information gap is wide enough that no threshold between `1e-8` and
-`1.0` changes which occasion gets pinned; a threshold sweep with a genuinely graded information
-profile (more than one pinned coordinate crossing at different thresholds) is a natural addition
-for the full on-demand design.
+`1.0` changes which occasion gets pinned; a sweep with a graded information profile (more than one
+pinned coordinate crossing at different thresholds) is not built.
 
 ### Placement contrast (issue #52 Stage 2 RQ3), K = 4
 
@@ -1359,8 +1351,8 @@ simulated noise draw — posterior variance predicts the *expected* squared erro
 draws, not any single realization's, so a single-draw check at this narrow an information range is
 dominated by Monte Carlo noise rather than by genuine miscalibration. This is a validation
 *methodology* finding, not a candidate finding: checking recovery-quality correlation properly
-needs either repeated draws averaged per occasion or a design with a much wider information range,
-neither built yet. `verify_iov_shrinkage.py` reports this correlation but does not hard-fail on it
+needs either repeated draws averaged per occasion or a design with a much wider information range;
+neither is built. `verify_iov_shrinkage.py` reports this correlation but does not hard-fail on it
 for exactly this reason (it only guards against a sign flip large enough to suggest the formula
 itself is backwards).
 
@@ -1382,31 +1374,25 @@ budget — 87.1 s, objective 1651.73, 0 failed subjects, 1 non-converged, 12 fal
 
 No defects: `unexpected_nan_posterior_variance_entries` is `0` for every candidate (every `None` is
 an expected `Marginalized` coordinate, never a fabricated number). Each candidate's own in-memory
-report is large at this scale (~13 MB, one entry per subject × occasion-group) — worth noting for
-Stage 4's schema design, since a `kappa_shrinkage` section with full per-subject/per-occasion detail
-for all five candidates would be substantial; the population-level rollup numbers are far smaller
-than the per-subject detail arrays and may want to be the schema's non-optional part.
+report is large at this scale (~13 MB, one entry per subject × occasion-group), while the
+population-level rollups are far smaller, which is why the schema makes per-subject detail optional
+(§10).
 
-**This is decisive, measured evidence for Gate 2's opt-in-vs-default question**: `geometry_first`
-computed eagerly by default would roughly double a diagnostics call's total wall time on a cohort
-this size, while the other four are effectively free (they read fields the evaluation already
-computed). Strengthens the case for `geometry_first` (and, more weakly, `posterior_variance`, which
-is only cheap here *because* the composed policy's block-elimination carrier already computes the
-arrow posterior-variance extraction as part of its own search — a `joint_laplace`-only population
-would pay a real, if smaller, dense-extraction cost per subject) being opt-in, mirroring
-`DiagnosticsConfig::enable_shash`'s existing precedent — a Stage 4 decision, not made here.
+**This decides Gate 2's opt-in-vs-default question**: `geometry_first` computed by default would
+roughly double a diagnostics call's wall time on a cohort this size, while the other four are
+effectively free (they read fields the evaluation already computed), so `geometry_first` is opt-in,
+mirroring `DiagnosticsConfig::enable_shash`. `posterior_variance` is cheap here only *because* the
+composed policy's block-elimination carrier already computes the arrow posterior-variance extraction
+in its own search; a `joint_laplace`-only population pays a real, if smaller, dense-extraction cost
+per subject.
 
 ### Provenance-mixing guard: already vacuously satisfied
 
-The plan named "a provenance-mixing interface guard... erroring rather than silently computing a
-number when a caller hasn't declared how pinned coordinates are treated" as a guard to build
-regardless of evidence. `occasion_diagnostics` has exactly one public function,
-`compute_occasion_population_diagnostics`, and it takes no caller-supplied flag for how pinned or
-marginalized coordinates are treated at all — every candidate's provenance handling (exclude from
-pooling; report a separate pinned/marginalized summary; never fabricate a number) is fixed in the
-implementation, not caller-configurable. There is no interface surface through which a caller could
-mix provenances incorrectly, so this guard is satisfied by the API's own shape rather than needing
-new code. Recorded here rather than adding a no-op check.
+Stage 3's plan named a guard that errors when a caller has not declared how pinned coordinates are
+treated. `occasion_diagnostics`'s one public function, `compute_occasion_population_diagnostics`,
+takes no such flag: every candidate's provenance handling (exclude from pooling, report a separate
+pinned/marginalized summary, never fabricate a number) is fixed in the implementation, so no caller
+can mix provenances and no no-op check is added.
 
 ### Decision Gate 2 — the choices
 
@@ -1421,41 +1407,40 @@ new code. Recorded here rather than adding a no-op check.
 
 Full derivations in `SHRINKAGE.md`'s "Decision Gate 2 — decided" section.
 
-### What stays open in issue #52 (does not block the gate)
+### Open (does not block the gate)
 
 A properly powered recovery-accuracy check (repeated draws, or a wider information range, per the
-negative result above) is real, unresolved work — but no candidate's inclusion depends on it, so it
-does not block closing the gate. It stays tracked in #52 as a loose end, the same way
-`linearized_kappa`'s speed and adaptive lookahead stayed open after Decision Gate 1 closed.
+negative result above) is unresolved, but no candidate's inclusion depends on it. It was left open
+when issue #52 closed, as were `linearized_kappa`'s speed and adaptive lookahead after Decision
+Gate 1.
 
 ## 10. Production surfacing: schema, CLI, and run bundles (Stage 4)
 
-The user-facing API wiring `SHRINKAGE.md` deferred to Stage 4 (`kappa_shrinkage`'s schema section,
-every CLI/schema wiring question it raised, and the opt-in-vs-default expression) is landed.
+The user-facing API wiring `SHRINKAGE.md` deferred to Stage 4: `kappa_shrinkage`'s schema section,
+every CLI/schema wiring question it raised, and the opt-in-vs-default expression.
 
 ### `kappa_shrinkage` on `PopulationDiagnostics`
 
 `crate::occasion_diagnostics`'s types (`KappaShrinkageCandidate`, `KappaShrinkage` and its five
-payload variants, `OccasionPopulationDiagnostics`) now derive `Serialize`/`Deserialize`/
-`JsonSchema`, and a new `OccasionDiagnosticsRequest` (`mantra.occasion-diagnostics-request/v1alpha1`,
+payload variants, `OccasionPopulationDiagnostics`) derive `Serialize`/`Deserialize`/
+`JsonSchema`, and `OccasionDiagnosticsRequest` (`mantra.occasion-diagnostics-request/v1alpha1`,
 `schemas/occasion-diagnostics-request.schema.json`) mirrors `GeometryRequest`'s shape: a
 `candidates` list (defaulting to `KappaShrinkageCandidate::default_candidates()`, per §9's decided
 default) and an `include_subject_detail` flag (default `false` — the per-subject detail array is
-~13MB at K = 181 cohort scale, three orders of magnitude larger than the five rollups; §9's own
-"worth flagging for Stage 4's schema design" note).
+~13MB at K = 181 cohort scale, three orders of magnitude larger than the five rollups; §9).
 
-`PopulationDiagnostics` gains two additive fields on the same `mantra.diagnostics-report/v1alpha1`
+`PopulationDiagnostics` carries two additive fields on the same `mantra.diagnostics-report/v1alpha1`
 schema (no version bump, matching how `variability` was added): `kappa_shrinkage:
 Option<OccasionPopulationDiagnostics>` and `eta_level_diagnostics_computed: bool`. `None` means the
 model has no occasion-level block at all (structurally inapplicable, the field is omitted from
 JSON, never serialized as `null`); `Some(report)` with an empty inner `kappa_shrinkage` list means
 an occasion block exists but the request's candidate list was empty. `compute_population_diagnostics`
-now rejects an occasion-block model explicitly; a new sibling,
-`compute_population_diagnostics_for_occasion_block`, computes the occasion-block report and leaves
+rejects an occasion-block model explicitly; its sibling
+`compute_population_diagnostics_for_occasion_block` computes the occasion-block report and leaves
 `eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` empty/placeholder
 (`eta_level_diagnostics_computed: false` states this explicitly, never a fabricated zero) — building
 the real joint eta+kappa CWRES/leverage/NPDE formulas is a new diagnostics algorithm, not schema/CLI
-wiring, and stays out of scope here (the same judgment already applied to `fit_rtr`'s Π-metric).
+wiring, and is out of scope (the same judgment as for `fit_rtr`'s Π metric).
 
 ### `RuntimePolicy.occasion_latent_treatment`
 
@@ -1470,28 +1455,24 @@ this setting and never exposes the choice.
 
 ### `mantra diagnostics` and `mantra fit-occasion`
 
-`mantra diagnostics` now detects an occasion-level block and branches to
-`evaluate_population_occasion_aware` + `compute_population_diagnostics_for_occasion_block`, with a
-new `--occasion-diagnostics-request <path>` flag. It also gains `--bundle`/`--overwrite` (it had
-neither before — a diagnostics-only run had no atomic-capture route at all), capturing
+`mantra diagnostics` detects an occasion-level block and branches to
+`evaluate_population_occasion_aware` + `compute_population_diagnostics_for_occasion_block`, with an
+`--occasion-diagnostics-request <path>` flag, and `--bundle`/`--overwrite` capture
 `diagnostics.json` always and, for an occasion-block model, `occasion-diagnostics-request.json` and
 `occasion-population-evaluation.json` as their own artifacts (a genuinely different type from the
 eta-only `PopulationEvaluation` `mantra fit` already captures under `subject-results`).
 
-`mantra fit-occasion` is a new, separate subcommand wrapping
+`mantra fit-occasion` is a separate subcommand wrapping
 `fit_trust_region_occasion_experimental` — not a new `mantra fit --optimizer` value, because
 `OccasionFitResult` is not `FitResult`-shaped and forcing it into that shape would need an invasive
-breaking change. `OccasionFitResult` did not originally carry an `uncertainty` field and the
-subcommand required `--acknowledge-no-uncertainty`; a later Stage 4 round added
-`OccasionMetricField`/`estimate_occasion_parameter_uncertainty`
-(`validation/iov_uncertainty/README.md`) and dropped that requirement — `mantra fit-occasion` now
-estimates uncertainty by default, the same as `mantra fit`. It defaults `--inner-treatment` to
+breaking change. It estimates uncertainty by default, the same as `mantra fit`
+(`OccasionMetricField`/`estimate_occasion_parameter_uncertainty`,
+`validation/iov_uncertainty/README.md`). It defaults `--inner-treatment` to
 `warm-start-with-predictor`, matching `validation/iov_fitting/README.md` §4's own decided
 recommendation ("Gate B" there) rather than plain `warm-start`. `OccasionFitResult` also carries the
 fit's own final
 `occasion_population_evaluation` and a `diagnostics: Option<PopulationDiagnostics>` (computed the
-same way `fit_with_optimizer` auto-populates its own `diagnostics` field) — both were computed
-internally already and previously discarded. Its bundle captures `estimates.json`,
+same way `fit_with_optimizer` auto-populates its own `diagnostics` field). Its bundle captures `estimates.json`,
 `configuration.json`, `occasion-population-evaluation.json`, and `diagnostics.json` (reusing the
 `population_diagnostics` artifact kind unchanged, since the payload type is identical regardless of
 which fitter produced it).
@@ -1502,11 +1483,40 @@ implementation (silently dropping `kappa_shrinkage` from a bundle, defaulting to
 set, `include_subject_detail` parsed but not consulted, `Option::None` serializing as `null`
 instead of being omitted, `--no-uncertainty` accepted but not honored), not a bare round trip.
 
-### Still open
+## Regenerating
 
-A scalable log-determinant backend, an expected-information Π block wired into `fit_rtr` proper (so
-`fit_fisher`/`fit_natural_gradient` can reach an IOV model — parameter uncertainty for
-`fit_trust_region_occasion_experimental` itself no longer depends on this, see
-`validation/iov_uncertainty/README.md`), `information`/`geometry` support for an occasion-block
-model, a K = 181 fit, and a `generic_ode` fit (the closure and carrier are tested on it; the fitter
-is not yet exercised there).
+`just validation` runs, inline: the fixture binding and `inspect-occasions` schedule report, the
+schedule gallery (`iov_occasion_gallery`) and its oracle (`verify_iov_occasion_oracle.py`), the
+`joint_laplace`, `structural_marginalization`, latent-treatment comparison and composed-treatment
+examples, the large-scale Ka smoke slice, the variance-component smoke slice (24 s; `guards` and
+`continuity` included) with `verify_iov_variance_components.py`, the shrinkage smoke slice with
+`verify_iov_shrinkage.py`, the `mantra diagnostics` kappa-shrinkage smoke report with
+`verify_iov_kappa_shrinkage_cli.py`, and every figure. In release the comparison's 3D quadrature
+oracles take about fifteen seconds, the large-scale smoke slice about sixteen, the composed evidence
+about two and the shrinkage smoke slice under a second.
+
+On demand:
+
+| Recipe | Regenerates |
+|---|---|
+| `just iov-large-scale-ka-full` | §5's K = 181 cohort run, `reports/large_scale_ka_full.json` (about 14 minutes, 14 threads) |
+| `just iov-variance-components-full` | §6's and §7's full grid, `reports/variance_components_full.json` (17 minutes) |
+| `just iov-variance-components-cohort` | the K = 181 profiles, `reports/variance_components_cohort.json` (50 minutes) |
+| `just iov-shrinkage-full` | §9's full shrinkage comparison, `reports/shrinkage_full.json` |
+| `just iov-shrinkage-cohort` | §9's K = 181 shrinkage cost, `reports/shrinkage_cohort.json` |
+| `just iov-fit-occasion-spike` | `reports/fit_occasion_spike.json`, a reachability check of `mantra fit-occasion` on the checked-in IOV fixture |
+
+Tests (§8): `just check`.
+
+## History
+
+- 2026-09-14 (`139c3d4b`): Stage 1 occasion schedules and their oracle.
+- 2026-09-15 (`421ff093`): fixed re-seeding the entering group before integrating to the switch; §2 and §3 regenerated (§2's K = 4 recovery moved slightly closer to truth).
+- 2026-09-15 (`5c8987d1`, `7b4e455c`, `f0063c3b`): per-block Gershgorin arrow damping replaced by uniform damping (no §4 number moved); check calibration switched from unscreened `joint_laplace` to the screened fallback.
+- 2026-09-15 (`bb6666d9`, `4c035397`): fail-fast replaced force-accepting ~1e-8 steps (~45 ms); the prior trust region stopped the arrow direction converging at × 0.5 and below.
+- 2026-09-15 (`a468dc8d`): K = 181 Ka measure; its search safeguards cut non-converged subjects from 29 (as is) and 22 (resimulated).
+- 2026-09-16 (`491f40a0`, `c4792108`): Decision Gate 1 decided after the relative screening rule's `π → 0` defect (`8c3e6dc6`, `1d37bdeb`, `c7961e45`).
+- 2026-09-16 (`254ccd45`, `2f5d5341`, `a769c701`): Decision Gate 2 decided; `JointLaplace`'s population treatment stopped dropping the per-subject `mode`.
+- 2026-09-16 (`1efe7d7f`, `8b42588e`): Stage 4 surfacing; `fit-occasion` then required `--acknowledge-no-uncertainty`, and missing `fit_rtr`/Π wiring had been mislabelled "Gate B".
+- 2026-09-17 (`d6ba6f1b`): `fit-occasion` estimates uncertainty (`validation/iov_uncertainty/`); issue #52 closed.
+- 2026-09-17 (`c545bde9`, `513ba304`): `same` (#186) and `iov_lumped` (#183) alternatives; evidence in their own layers.
