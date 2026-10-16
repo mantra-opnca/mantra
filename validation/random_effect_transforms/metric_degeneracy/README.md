@@ -8,8 +8,11 @@ just transform-metric-spike
 
 runs `crates/mantra-fit/examples/transform_metric_degeneracy_spike.rs` and writes the current
 tree's grid to `reports/transform_metric_degeneracy_spike_issue278.json`. The report the spike was
-decided on is `reports/transform_metric_degeneracy_spike.json`; it is history and is not
-regenerated.
+decided on is `reports/transform_metric_degeneracy_spike_6264ff64.json` (the run of 2026-09-18, at
+the revision in its name); it is history and is not regenerated. Every measured number below is
+rendered from those two reports and `reports/sufficient_decrease_grid.json` by
+`validation/scripts/render_random_effect_transforms.py`, except where a sentence says it was
+measured once.
 
 Sections 1 to 5 are the record of the spike as it was run on 2026-09-18, and of the decisions taken
 on it. The tree has moved since: `heavy_tail` was removed, the shape-parameter domains changed
@@ -72,7 +75,7 @@ Results, and which predictions held, follow in §3.
 
 ---
 
-## 3. Results (`reports/transform_metric_degeneracy_spike.json`, 150-iteration budget)
+## 3. Results (`reports/transform_metric_degeneracy_spike_6264ff64.json`, 150-iteration budget)
 
 ### 3.1 Metric rank at the start point — prediction 1 **held**
 
@@ -81,33 +84,36 @@ Results, and which predictions held, follow in §3.
 `1e-10`). `shape share` is the fraction of the fixed-block natural-gradient direction
 `(G + ridge)⁻¹ ∇f`'s squared norm that lands on the shape coordinates.
 
+<!-- rank-table:start -->
 | fixture | eta=0 FIM: min pivot / shape share | conditional GN at modes: min pivot / shape share |
 |---|---|---|
 | `declared_shash` | **0** / 0.98 | 5.9e-2 / 0.41 |
 | `declared_tukey_g_h` | **0** (zero diagonal) / 1.00 | 3.7e-2 / 0.92 |
-| `declared_heavy_tail` | **0** (zero diagonal) / 1.00 | 3.7e-1 / 0.53 |
-| `declared_heavy_tail_t_dist` | **0** (zero diagonal) / 1.00 | 3.7e-1 / 1.00 † |
-| `declared_box_cox` | **0** (zero diagonal) / 1.00 | 1.8e-1 / 0.68 |
+| `declared_heavy_tail` | **0** (zero diagonal) / 1.00 | 0.37 / 0.53 |
+| `declared_heavy_tail_t_dist` | **0** (zero diagonal) / 1.00 | 0.37 / 1.00 † |
+| `declared_box_cox` | **0** (zero diagonal) / 1.00 | 0.18 / 0.68 |
 | 3 identity controls | 0.26 | 0.18–0.37 |
 | regression: `optimizer_scaling` tiers 1–5, `simple_population`, `mixed_domain_chart` | 2.1e-3 (tier 5) – 0.39 | 1.0e-2 – 0.39 |
+<!-- rank-table:end -->
 
 † `df` (real-domain, start `30`) is on a very different scale from the log-chart structural
 parameters, so the direction is still dominated by it in raw coordinates even with an informative
 metric — see RQ4 below.
 
-The smallest regression-set pivot (tier 5's 3-compartment mammillary block, `2.1e-3`) sits seven
-orders of magnitude above `Auto`'s floor, and `Auto` does not switch on any identity control or
-regression fixture.
+<!-- rank-prose:start -->
+The smallest regression-set pivot (tier 5's 3-compartment mammillary block, `2.1e-3`) sits 7 orders of magnitude above `Auto`'s floor (`1e-10`), and `Auto` does not switch on any identity control or regression fixture.
+<!-- rank-prose:end -->
 
 ### 3.2 Cross-optimizer grid — prediction 2 **mostly held, two exceptions**
 
-Objectives (lower is better) from the identical perturbed start; **bold** = converged. Start
-objectives: shash `-320.5`, tukey_g_h `-110.0`, heavy_tail `2326.9`, heavy_tail_t_dist `3722.3`,
-box_cox `-334.7`.
+<!-- grid-lead:start -->
+Objectives (lower is better) from the identical perturbed start; **bold** = converged. Start objectives (the ‡ cells' value, available where an optimizer took no step): tukey_g_h `-110.02`, heavy_tail `2326.92`, heavy_tail_t_dist `3722.25`, box_cox `-334.71`.
+<!-- grid-lead:end -->
 
-| optimizer / fixed block | shash | tukey_g_h | heavy_tail | heavy_tail_t_dist | box_cox |
+<!-- grid-table:start -->
+| optimizer / fixed block | `shash` | `tukey_g_h` | `heavy_tail` | `heavy_tail_t_dist` | `box_cox` |
 |---|---|---|---|---|---|
-| `rtr` / eta-zero (default) | -627.97 | -417.98 | +316.50 | +129.60 | -488.69 |
+| `rtr` / eta-zero (default) | -627.97 | -417.98 | 316.50 | 129.60 | -488.69 |
 | `rtr` fallback fraction, default | 0.00 | 1.00 | 0.71 | 0.92 | 0.99 |
 | `rbfgs` / eta-zero | -628.07 | -110.02 ‡ | 2326.92 ‡ | 3722.25 ‡ | **-695.42** |
 | `natural-gradient` / eta-zero | -507.08 | -110.02 ‡ | 2326.92 ‡ | 3722.25 ‡ | -334.71 ‡ |
@@ -119,63 +125,49 @@ box_cox `-334.7`.
 | **`rtr` / conditional GN** | **-628.19** | **-628.07** | -224.37 | **-218.55** | **-695.42** |
 | **`rbfgs` / conditional GN** | **-628.19** | **-628.07** | -155.37 | **-218.55** | **-695.42** |
 | `natural-gradient` / conditional GN | -621.80 | -603.90 | -173.83 | -182.96 | -654.13 |
-| `fisher` / conditional GN | -621.81 | -603.60 | +1655.71 | -214.57 | -653.47 |
+| `fisher` / conditional GN | -621.81 | -603.60 | 1655.71 | -214.57 | -653.47 |
+<!-- grid-table:end -->
 
 ‡ zero accepted steps: the objective is exactly the start objective. `Auto` reproduced the
 `conditional GN` row for every optimizer and fixture bit for bit (it switched at every assembly,
 as §3.1 predicts), so it is not tabulated separately.
 
-- **The Fisher-metric group fails on these models under the default block**, and the failure is
-  worse than #190 recorded: `rbfgs`/`natural-gradient`/`fisher` take *zero* accepted steps on
-  `tukey_g_h`, `heavy_tail`, and `heavy_tail_t_dist` (and `natural-gradient`/`fisher` on `box_cox`
-  too) — a ~`1e6` shape-dominated direction fails every backtracking trial.
-- **`rtr` + conditional GN reaches the best Euclidean objective to ~1e-6 at the same parameter
-  values, converged, on shash/tukey_g_h/heavy_tail_t_dist/box_cox** — in 14-23 iterations
-  (2-4 s) against `lbfgs`'s 47-100 (6-16 s). `rbfgs` + conditional GN does the same in 36-54.
-- **The shash "ridge" reading in #190 was the optimizer, not the likelihood**: `rtr`'s `-627.97`
-  vs `lbfgs`'s `-628.19` was `rtr` stalling (18 of 90 steps accepted, trust region collapsing);
-  with an informative metric `rtr`, `rbfgs`, and `lbfgs` all reach `-628.19` at the same
-  `CL = 2.778, epsilon = 0.600, delta = 0.732`. (`CL`'s own truth-recovery error in
-  `../README.md` §3.2 is a separate question about the *data*, unaffected by this.)
-- **Exception 1 — shash does not trip the fallback** (fraction `0.00`, contrary to #190's "fallback
-  throughout" for every kind): `shash`'s eta=0 block is rank-deficient through *collinearity*,
-  not a zero diagonal, so `assemble_metric`'s relative ridge (`1e-6·|G_ii|`) leaves the null
-  direction at ~`0.3` rather than `1e-6`, and `χ` stays below the `1e6` ceiling. `rtr` still stalls,
-  through ordinary trust-region collapse on a badly shaped ball.
-- **Exception 2 — `rbfgs` with the default block converges on `box_cox`**: its secant update
-  learns the missing curvature from the gradient differences. It does not do so on the other four.
-- `natural-gradient`/`fisher` improve dramatically with conditional GN but remain first-order
-  line-search methods that do not converge in 150 iterations; `natural-gradient` + conditional GN
-  drove `heavy_tail_t_dist`'s real-domain `df` to `4.9e34` (RQ4).
+<!-- grid-bullets:start -->
+- **The Fisher-metric group fails on these models under the default block**, and the failure is worse than #190 recorded: `rbfgs`/`natural-gradient`/`fisher` take *zero* accepted steps on `tukey_g_h`, `heavy_tail`, and `heavy_tail_t_dist` (and `natural-gradient`/`fisher` on `box_cox` too) — a ~`1e6` shape-dominated direction fails every backtracking trial.
+- **`rtr` + conditional GN reaches the best Euclidean objective to ~4e-6 at the same parameter values, converged, on shash/tukey_g_h/heavy_tail_t_dist/box_cox** — in 14-23 iterations (2-4 s) against `lbfgs`'s 47-100 (6-16 s). `rbfgs` + conditional GN does the same in 36-54.
+- **The shash "ridge" reading in #190 was the optimizer, not the likelihood**: `rtr`'s `-627.97` vs `lbfgs`'s `-628.19` was `rtr` stalling (18 of 90 steps accepted, trust region collapsing); with an informative metric `rtr`, `rbfgs`, and `lbfgs` all reach `-628.19` at the same `CL = 2.778, epsilon = 0.600, delta = 0.732`. (`CL`'s own truth-recovery error in `../README.md` §3.2 is a separate question about the *data*, unaffected by this.)
+- **Exception 1 — shash does not trip the fallback** (fraction `0.00`, contrary to #190's "fallback throughout" for every kind): `shash`'s eta=0 block is rank-deficient through *collinearity*, not a zero diagonal, so `assemble_metric`'s relative ridge (`1e-6·|G_ii|`) leaves the null direction far above `1e-6` and `χ` stays below the `1e6` ceiling. `rtr` still stalls, through ordinary trust-region collapse on a badly shaped ball.
+- **Exception 2 — `rbfgs` with the default block converges on `box_cox`**: its secant update learns the missing curvature from the gradient differences. It does not do so on the other four.
+- `natural-gradient`/`fisher` improve dramatically with conditional GN but remain first-order line-search methods that do not converge in 150 iterations; `natural-gradient` + conditional GN drove `heavy_tail_t_dist`'s real-domain `df` to `4.9e34` (RQ4).
+<!-- grid-bullets:end -->
 
 ### 3.3 `joint-simultaneous` — not blind, but does not fit these models either
 
 Its theta metric is built at the current (conditional-mode) etas, so it is not affected by the
-eta=0 blind spot, and it converges on `box_cox`. On the other four it stops early: on
-`tukey_g_h`, 44 of 86 iterations are rejected by its per-subject safeguard
-(`subject-step-disagreement`) until the trust region collapses, with 57 of 150 subjects'
-conditional modes unconverged at its final point. The pattern points at these heavy-tailed
-datasets' extreme etas (at the `heavy_tail` start, unconverged subjects' median |ETA_CL| is
-`~1.44` vs `~0.46` for converged ones; the kurtosis-only identity model's cold start already has
-20 unconverged mode searches with ETA_CL modes near `3`) interacting with the safeguard, not a
-metric defect — recorded here, not pursued further in this spike.
+eta=0 blind spot, and it converges on `box_cox`.
+
+<!-- joint:start -->
+On the other four it stops early or runs out its budget: on `tukey_g_h` only 36 of 86 iterations are accepted, with 57 of 150 subjects' conditional modes unconverged at its final point. The kurtosis-only identity model's cold start already has 20 failed or unconverged mode searches.
+<!-- joint:end -->
+
+The pattern points at these heavy-tailed datasets' extreme etas interacting with the per-subject safeguard, not a
+metric defect (the safeguard's rejection count and the median `|ETA_CL|` of unconverged against converged subjects were
+measured once at `3b0cc80a`, not regenerated; producer change pending) — recorded here, not pursued further in this spike.
 
 ### 3.4 heavy_tail — prediction 4 **held**: a second mechanism the metric fix does not remove
 
-At `heavy_tail`'s start (`nu = 0.3`) a cold population evaluation has 92 unconverged mode searches
-and 11 hard `laplace_log_determinant` positive-definiteness failures. With conditional GN, `rtr`
-reaches `-224.37` — *better* than every Euclidean optimizer (`lbfgs` `-219.00`) — but still does
-not converge in 150 iterations (40 of 102 steps accepted). The metric fix removes the
-`+316.50` pathology; the non-C² inner problem (`z·|z|^nu` has unbounded second derivative at
-`z = 0` for `0 < nu < 1`) remains.
+<!-- heavy:start -->
+At `heavy_tail`'s start (`nu = 0.3`) a cold population evaluation has 103 of 150 subjects failed or unconverged. With conditional GN, `rtr` reaches `-224.37` — *better* than every Euclidean optimizer (`lbfgs` `-219.00`) — but still does not converge in 150 iterations (40 of 102 steps accepted). The metric fix removes the `316.50` pathology; the non-C² inner problem (`z·|z|^nu` has unbounded second derivative at `z = 0` for `0 < nu < 1`) remains.
+<!-- heavy:end -->
 
 ### 3.5 `Auto` bitwise invariance — prediction 3 **held**
 
-`rtr` default vs `rtr` + `Auto` (8 iterations) on `tier1_1cmt_add`, `simple_population`, and
-`mixed_domain_chart`: identical objectives (to the bit), models, and iteration traces, no switch.
-The three identity-control `rtr` fits in §3.2 are likewise identical, and the
-`validation/large_scale` 300-subject cohort's eta=0 fixed block has minimum correlation pivot
-`0.124` (checked when `Auto` became the default), so its benchmark rows are unaffected too. Unit-test coverage:
+<!-- bitwise:start -->
+`rtr` default vs `rtr` + `Auto` on `tier1_1cmt_add`, `simple_population`, and `mixed_domain_chart`: identical objectives (to the bit), models, and iteration traces, no switch. The three identity-control `rtr` fits in §3.2 are likewise identical.
+<!-- bitwise:end -->
+
+The 300-subject cohort of [`validation/large_scale`](../../large_scale/README.md) was checked when `Auto` became the default,
+and its benchmark rows are unaffected too. Unit-test coverage:
 `auto_fixed_effect_metric_is_bitwise_identical_to_eta_zero_on_a_full_rank_model`.
 
 ## 4. What shipped
@@ -217,20 +209,25 @@ The three identity-control `rtr` fits in §3.2 are likewise identical, and the
     Restricting to `nu >= 1` would therefore have hidden the failure, not fixed it.
   - `heavy_tail` could not fit data generated from its own family.
   - `compile()` now rejects the kind with that explanation.
-  - A separate finding, tracked here in #190: the default damped-Newton inner optimizer stalls at
-    high-ω points for every transform, while Fisher scoring converges.
+  - A separate finding, tracked here in #190: the default damped-Newton inner optimizer stalls on the
+    `shash_kurtosis_only` base point for every transform, while Fisher scoring converges (the trigger
+    was a damping ratchet, not the size of Ω; see
+    [`../../damped_newton_high_omega_spike/README.md`](../../damped_newton_high_omega_spike/README.md)).
+<!-- rq4:start -->
 - **RQ4 — shape-parameter domains: resolved (2026-09-18).** This spike's fixtures declared `nu`
   and `h` `real` and `df` `positive`. `df` reached `0.28` (default-metric `rtr`, just above the
   Cornish-Fisher polynomial's monotonicity threshold `df = 1/4`) and `4.9e34`
-  (`natural-gradient` + conditional GN), and `tukey_g_h`'s `h` went negative (non-monotone for
+  (`natural-gradient` + conditional GN), and `tukey_g_h`'s `h` went negative (`-0.14`, non-monotone for
   any `h < 0`). `compile()` now requires every shape parameter's domain to lie inside the set on
   which its transform is monotone in `z`: `h >= 0`, `df > 1/4` (and `nu > -1`, moot since RQ3 removed `heavy_tail`). Two new grammar
   pieces support this. `greater_than {lower}` is a shifted-log domain. Structural `nonnegative`
   is now allowed, on a square chart, so the legitimate `h = 0` sits at a finite coordinate. On a
-  log chart, `rtr` falsely converged at `h ≈ 1e-160`. See `../README.md` §3.2 and
+  log chart, `rtr` falsely converged at `h ≈ 1e-160` (measured once at `01920a24`, not regenerated; producer
+  change pending). See `../README.md` §3.2 and
   `docs/model-ir.md`. `df -> inf` is the Gaussian limit and stays reachable; it is an
   identifiability boundary, not a validity violation. This report is left as recorded, with the
   old domains.
+<!-- rq4:end -->
 
 ## 6. The same grid on the current tree (issue #278, 2026-10-12)
 
@@ -252,11 +249,9 @@ above:
 
 ### 6.1 Metric rank at the start point
 
-Unchanged in kind: the eta=0 block's smallest correlation pivot is `0` for all four declared
-kinds and `Auto` switches on each; conditional Gauss-Newton at the modes has pivots `5.9e-2`
-(`shash`), `3.7e-2` (`tukey_g_h`), `3.7e-1` (`heavy_tail_t_dist`) and `1.8e-1` (`box_cox`). The
-identity controls (`0.26`) and the regression set (`2.1e-3` for tier 5, up to `0.39`) do not
-switch.
+<!-- current-rank:start -->
+Unchanged in kind: the eta=0 block's smallest correlation pivot is `0` for all 4 declared kinds and `Auto` switches on each; conditional Gauss-Newton at the modes has pivots `5.9e-2` (`shash`), `3.7e-2` (`tukey_g_h`), `3.7e-1` (`heavy_tail_t_dist`) and `1.8e-1` (`box_cox`). The identity controls (`0.26`) and the regression set (`2.1e-3` for tier 5, up to `0.39`) do not switch.
+<!-- current-rank:end -->
 
 ### 6.2 What an explicit `eta-zero` request does now
 
@@ -277,7 +272,8 @@ default: `Auto` never uses the blind block.
 Objective and (iterations) from the identical perturbed start, 150-iteration budget; **bold** =
 converged; ‡ = zero accepted steps (the start objective).
 
-| optimizer / fixed block | shash | tukey_g_h | heavy_tail_t_dist | box_cox |
+<!-- current-table:start -->
+| optimizer / fixed block | `shash` | `tukey_g_h` | `heavy_tail_t_dist` | `box_cox` |
 |---|---|---|---|---|
 | `rtr` / eta-zero | **-628.19** (52) | refused | 91.14 (150) | refused |
 | `rtr` fallback fraction, eta-zero | 0.00 | refused | 0.92 | refused |
@@ -292,32 +288,23 @@ converged; ‡ = zero accepted steps (the start objective).
 | `rbfgs` / conditional GN | **-628.19** (53) | **-628.07** (56) | **-218.55** (52) | **-695.42** (36) |
 | `natural-gradient` / conditional GN | -621.80 (150) | -603.55 (150) | 73.94 (29) | -654.13 (150) |
 | `fisher` / conditional GN | -621.81 (150) | -603.63 (150) | -214.52 (150) | -653.47 (150) |
+<!-- current-table:end -->
 
-`Auto` reproduces the `conditional GN` row for every optimizer and fixture, objective and
-iteration count, as it did when recorded. On the three identity controls `rtr` under `eta-zero`
-and under `Auto` are the same fit (`-208.24` in 36 iterations, `-618.42` in 17, `-692.78` in 15),
-and on `tier1_1cmt_add`, `simple_population` and `mixed_domain_chart` they agree bit for bit in
-objective, model and trace, with no switch.
+<!-- current-after:start -->
+`Auto` reproduces the `conditional GN` row for every optimizer and fixture, objective and iteration count, as it did when recorded. On the three identity controls `rtr` under `eta-zero` and under `Auto` are the same fit (`-208.24` in 36 iterations, `-618.42` in 17 iterations, `-692.78` in 15 iterations), and on `tier1_1cmt_add`, `simple_population` and `mixed_domain_chart` they agree bit for bit in objective, model and trace, with no switch.
+<!-- current-after:end -->
 
-- **The decision of §5 stands on the current tree.** The default (`rtr` with `Auto`) converges
-  on all four kinds in 14 to 21 iterations, at the best objective any optimizer reaches, and
-  `rbfgs` with an informative metric converges on all four as well.
-- **`shash` under `eta-zero` now runs to the optimum** for `rtr` and `rbfgs` (`-628.19`, where the
-  record has `rtr` stalled at `-627.97`); `rbfgs` gets there in 103 iterations and its line search
-  then finds no further step, so it does not report convergence. Its block is collinear, not
-  zero, so it was never the fallback storm; which of the changes since the record did this was not
-  isolated.
-- `natural-gradient` and `fisher` remain first-order line-search methods that do not converge in
-  150 iterations on any kind, at about the objectives the record has. On `heavy_tail_t_dist`
-  `natural-gradient` stops after 29 iterations at `73.94` with `df` on its bound of `1/4`; it
-  ended there before issue #278 as well, at `-163.62` after 47.
+<!-- current-bullets:start -->
+- **The decision of §5 stands on the current tree.** The default (`rtr` with `Auto`) converges on all four kinds in 14 to 21 iterations, at the best objective any optimizer reaches, and `rbfgs` with an informative metric converges on all four as well.
+- **`shash` under `eta-zero` now runs to the optimum** for `rtr` and `rbfgs` (`-628.19`, where the record has `rtr` stalled at `-627.97`); `rbfgs` gets there in 103 iterations and its line search then finds no further step, so it does not report convergence. Its block is collinear, not zero, so it was never the fallback storm; which of the changes since the record did this was not isolated.
+- `natural-gradient` and `fisher` remain first-order line-search methods that do not converge in 150 iterations on any kind, at about the objectives the record has. On `heavy_tail_t_dist` `natural-gradient` stops after 29 iterations at `73.94` with `df` on its bound of `1/4`; it stopped on that bound before issue #278 as well (History).
+<!-- current-bullets:end -->
 
 ### 6.4 The sufficient-decrease constant (issue #278)
 
-The `heavy_tail_t_dist` column above is with the default Armijo constant at `1e-2`. With the
-textbook `1e-4` that every line-search optimizer ran until this issue, the same grid has `rbfgs` /
-conditional GN stopped after 10 iterations at `2758.14` and `fisher` / conditional GN after 3 at
-`3493.70`, where the record (with `df` on a plain log chart) has them at `-218.55` and `-214.57`.
+<!-- decrease-lead:start -->
+The `heavy_tail_t_dist` column above is with the default Armijo constant at `1e-2`. With the textbook `1e-4` that every line-search optimizer ran until this issue, the same grid has `rbfgs` / conditional GN stopped after 10 iterations at `2758.14` and `fisher` / conditional GN after 3 at `3493.70`, where the record (with `df` on a plain log chart) has them at `-218.55` and `-214.57`.
+<!-- decrease-lead:end -->
 
 The cause is the first step. At this start the data have heavy tails and the model has an Omega
 of `0.06` on `ETA_CL` with `df = 30`: the gradient on that effect's logged standard deviation is
@@ -325,7 +312,8 @@ of `0.06` on `ETA_CL` with `df = 30`: the gradient on that effect's logged stand
 in that coordinate, a variance multiplied by `e^44`. The objective at the resulting variance of
 `7.6e17` is `39` lower than at the start, against the `1.3e5` the gradient predicts. Armijo at
 `1e-4` asks for `13`, takes the step, and the fit is left where its information matrix is
-numerically singular (it needed a damping of `1.5e19`) and no later step recovers.
+numerically singular (it needed a damping of `1.5e19`) and no later step recovers. (These first-step figures were
+measured once at `15a04921`, not regenerated; producer change pending.)
 
 It had not always done this. A bisect over the 600 commits since the domains of RQ4 lands on
 `9b2ea40d`, "Relax damped-Newton damping on every well-predicted step": before it the per-subject
@@ -333,11 +321,12 @@ mode searches did not converge at such an Omega, the trial failed to evaluate, a
 backtracked to a sane step. That commit fixed the mode search and is right; the failed trial had
 been acting as a step limiter nobody declared.
 
-Sufficient decrease is the test that is meant to refuse a step that is too long. The four
-fixtures with every line-search optimizer, by its constant
+Sufficient decrease is the test that is meant to refuse a step that is too long. The
+`heavy_tail_t_dist` fixture with every line-search optimizer, by its constant
 (`python3 validation/scripts/sufficient_decrease_grid.py .`, on demand, writes
 `reports/sufficient_decrease_grid.json`; objective and iterations; `*` = converged):
 
+<!-- decrease-table:start -->
 | `heavy_tail_t_dist` | `1e-4` | `1e-3` | `1e-2` (default) | `0.1` |
 |---|---|---|---|---|
 | `rbfgs` | 2758.14 (10) | *-218.55 (52) | *-218.55 (52) | *-218.55 (45) |
@@ -346,17 +335,33 @@ fixtures with every line-search optimizer, by its constant
 | `bfgs` | -218.55 (82) | -218.55 (82) | -218.55 (82) | -218.55 (43) |
 | `lbfgs` | -218.55 (83) | -218.55 (83) | -218.55 (83) | -218.55 (150) |
 | `euclidean` | -215.06 (150) | -215.06 (150) | -215.52 (150) | -215.50 (150) |
+<!-- decrease-table:end -->
 
-On the other three fixtures `1e-3` changes nothing and `1e-2` changes only `bfgs` on `tukey_g_h`
-(53 iterations for 49, the same optimum) and the Euclidean descent in its last digits. `0.1` is
-too strict for the quasi-Newton optimizers: `bfgs` on `tukey_g_h` stops after 13 iterations at
-`-518.05` where it converged at `-628.07`, and `lbfgs` stops converging on two fixtures. The
-overshooting step delivered `0.03%` of its predicted decrease, so `1e-3` refuses it by a factor
+<!-- decrease-others:start -->
+On the other three fixtures `1e-3` changes only the Euclidean descent on `box_cox`, in its last digits, and `1e-2` changes only `bfgs` on `tukey_g_h` (53 iterations for 49, the same optimum) and the first-order descents (`natural-gradient`, `euclidean`) in their last digits. `0.1` is too strict for the quasi-Newton optimizers: `bfgs` on `tukey_g_h` stops after 13 iterations at `-518.05` where it converged at `-628.07`, `bfgs` loses its convergence flag on `shash`, and `lbfgs` loses it on `tukey_g_h` and reaches the 150-iteration cap on `heavy_tail_t_dist`.
+<!-- decrease-others:end -->
+
+The overshooting step delivered `0.03%` of its predicted decrease, so `1e-3` refuses it by a factor
 of 3 and `1e-2` by a factor of 33; the default is `1e-2` (`DEFAULT_ARMIJO_C1`), and
 `--armijo-c1 1e-4` is the old rule exactly. Of the 349 cases of the execution-invariance suite it
-moves 8 (`1e-3` moves 3, `0.1` moves 43). Gated by
+moves 8 (`1e-3` moves 3, `0.1` moves 43). These last figures were measured once at `15a04921`, not
+regenerated; producer change pending. Gated by
 `crates/mantra-fit/tests/line_search_sufficient_decrease.rs`.
 
-A bound on the step length in chart units was built first and withdrawn: it fixed the same
-fixture at every bound from 1 to 8, but its value was a judgement with nothing to anchor it, and
-it moved 51 of the 349 cases.
+## History
+
+- 3b0cc80a (2026-09-18, issue #190): the spike and its report, `transform_metric_degeneracy_spike.json`,
+  decided RQ1 to RQ4 (sections 3 to 5).
+- 6264ff64 (2026-09-18, issue #190): `Auto` became the default and the report gained its `Auto`
+  rows; this is the run sections 3 to 5 render from. It includes a kind that no longer compiles, is
+  not regenerated, and is kept as `reports/transform_metric_degeneracy_spike_6264ff64.json` (it was
+  committed under the name the example still writes by default, `transform_metric_degeneracy_spike.json`).
+- 1ec198b1 (2026-10-12, issue #278): the grid rerun on the current tree
+  (`transform_metric_degeneracy_spike_issue278.json`, section 6). The earlier tree had
+  `natural-gradient` on `heavy_tail_t_dist` stopped on the `df = 1/4` bound after 47 iterations at a
+  different objective; superseded by the section 6.3 row; see git history at 1ec198b1.
+- 15a04921 (2026-10-12, issue #278): the sufficient-decrease grid. A bound on the step length in chart
+  units was built first and withdrawn: it fixed the same fixture at every bound from 1 to 8, but its
+  value was a judgement with nothing to anchor it, and it moved 51 of the 349 cases of the
+  execution-invariance suite; superseded by the Armijo constant of section 6.4; see git history at
+  15a04921.
