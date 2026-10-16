@@ -11,18 +11,14 @@ joint one), so the direction was never the open question. What no existing optim
 marginal objective is only defined at converged modes, the merit function it scores against is the
 experimental variable.
 
-**What this page records.** The study was first run in September 2026 (`b264b1da`), and §§1-5
-were typed by hand from that run and from earlier ones. It stopped reproducing as the optimizers
-and the Laplace closures under it changed (issue #279), and was run again on 12 October 2026
-(`360e4956`). That run showed the simultaneous step not converging on Tier 4 under two of its
-settings. The cause was what the step stopped on, not where it went, and it was changed, with a
-second state for the random effects added beside the first
-([issue #282](https://github.com/jprybylski/mantra/issues/282), §3c). The run below is the one
-after that change. The tables of
-§§1-5 are rendered from the reports by `validation/scripts/render_joint_simultaneous_step.py`,
-`just validation` fails if the page is not what the reports render to, and
-`validation/scripts/verify_joint_simultaneous_step.py` asserts every number the prose states
-about the current run outside a table.
+**What this page records.** §§1-5 are the current run of the study, with the stop test and the
+second random-effect state of [issue #282](https://github.com/jprybylski/mantra/issues/282)
+(§3c). Their tables are rendered from the reports by
+`validation/scripts/render_joint_simultaneous_step.py`, `just validation` fails if the page is not
+what the reports render to, and `validation/scripts/verify_joint_simultaneous_step.py` asserts
+every number the prose states about the current run outside a table. §3b compares the study's
+September 2026 run (`b264b1da`) with its 12 October 2026 run (`360e4956`) and names the commits
+that moved it (issue #279); §3c compares the October run with the current one.
 
 <!-- generated:revision:begin -->
 Computed at `1026cbe9b1`: [`reports/joint_simultaneous_step_spike.json`](reports/joint_simultaneous_step_spike.json), at most 200 outer iterations per arm, 7.0 s for the whole study in release on 14 logical cores.
@@ -32,12 +28,10 @@ September's run is kept as
 [`reports/joint_simultaneous_step_spike_b264b1da.json`](reports/joint_simultaneous_step_spike_b264b1da.json)
 and the October run before issue #282 as
 [`reports/joint_simultaneous_step_spike_360e4956.json`](reports/joint_simultaneous_step_spike_360e4956.json).
-§3b sets those two side by side, arm by arm, and records which commits moved the results between
-them; §3c sets the second against the current run.
-Three of September's conclusions did not survive and are withdrawn in §3b: that RTR cannot reach
-Tier 4's optimum from this start, that RTR's Tier 4 stall points have indefinite Hessians, and
-that masking the cross blocks speeds RTR up on Tier 6. §§6-13 rest on the calibration ladder's
-own reports and on unit tests, not on this run, and are as they were.
+Three of September's conclusions are withdrawn in §3b: that RTR cannot reach Tier 4's optimum
+from this start, that RTR's Tier 4 stall points have indefinite Hessians, and that masking the
+cross blocks speeds RTR up on Tier 6. §§6-13 rest on the calibration ladder's own reports
+(September 2026) and on unit tests, not on this run.
 
 **Header findings, at the current tree.**
 
@@ -98,13 +92,13 @@ itself (the centered state, the default; §3c has the same arms carrying the non
   the configuration `OptimizerKind::JointSimultaneous` ships, then converges in 48 iterations
   where carrying `eta` it does not in 200, and on Tier 6 it takes 56 iterations where carrying
   `eta` it takes 23. `eta` stays the default.
-- **Step 3, the Steihaug–Toint trust region on the joint space, takes more iterations than
+- **The Steihaug–Toint trust region on the joint space takes more iterations than
   Levenberg–Marquardt with the same secant on every fixture where both converge**, and reaches
   the same fixed points. On Tier 4 from the conditional modes it does not converge in 200
   iterations; from zero it converges in 47. On Tier 6 from zero, where the Levenberg–Marquardt
   arm runs to the iteration cap, it stops with `TrustRegionCollapsed`.
-- **Step 4, the calibration ladder (September 2026, not re-run here; §6): the method is validated
-  on three of four tiers and has a real, non-noise gap on the fourth.** Tiers 0, 1, 6 match RTR
+- **On the calibration ladder (September 2026, not re-run here; §6) the method is validated on
+  three of four tiers and has a real, non-noise gap on the fourth.** Tiers 0, 1, 6 match RTR
   bit-for-bit on bias and coverage on every replicate at n = 500/500/30. **Tier 2 does not
   confirm convergence on 72/500 replicates (85.6% vs. RTR's 97.8%), at 47.9 mean outer
   iterations against RTR's 14.6, and coverage is systematically lower across every parameter**
@@ -122,12 +116,12 @@ itself (the centered state, the default; §3c has the same arms carrying the non
   at the start of issue #21's fixture and 0.003 at its optimum. Masking them costs RTR one
   iteration on four fixtures, four on Tier 4 and three on Tier 6, and never changes the point it
   reaches (§4).
-- **Side discovery of round 1, filed and fixed as
-  [#178](https://github.com/jprybylski/mantra/issues/178):** `fit_rtr` then reported `converged`
-  on `tier4_moderate` with a gradient norm of 2.5, because its plateau rule accepted a sub-1e-5
-  step after a run of rejected trust-region steps with no gradient gate. The gate
-  (`rtr_plateau_converged`) made September's two RTR arms stop honestly
-  (`TrustRegionCollapsed`). At the current tree neither stalls (§3a, §3b).
+- **`fit_rtr`'s plateau rule is gated on the gradient
+  ([#178](https://github.com/jprybylski/mantra/issues/178)).** This study found `fit_rtr`
+  reporting `converged` on `tier4_moderate` with a gradient norm of 2.5, because its plateau rule
+  accepted a sub-1e-5 step after a run of rejected trust-region steps. With the gate
+  (`rtr_plateau_converged`) September's two RTR arms stopped honestly (`TrustRegionCollapsed`);
+  at the current tree neither stalls (§3a, §3b).
 
 Generated by `crates/mantra-fit/examples/joint_simultaneous_step_spike.rs` via
 `just joint-simultaneous-step-spike`, checked by
@@ -150,10 +144,10 @@ commit. The IOV fitting substrate this issue was briefly routed through has its 
 
 ## 1. Method
 
-**Step control.** Round 1 (and steps 1–2 above) control the step by a scalar
+**Step control.** `JointStepControl::LevenbergMarquardt` controls the step by a scalar
 Levenberg–Marquardt damping `lambda`, raised ×4 on a rejected trial (and ×10 more if a damped
-block still fails to factor) and lowered ÷3 on a well-predicted one — `JointStepControl::LevenbergMarquardt`.
-Round 2 step 3 adds `JointStepControl::TrustRegion`: a Steihaug–Toint truncated-CG solve on the
+block still fails to factor) and lowered ÷3 on a well-predicted one.
+`JointStepControl::TrustRegion` is a Steihaug–Toint truncated-CG solve on the
 full joint space `[theta; eta_1; ...; eta_N]` against a matrix-free arrow operator
 (`JointArrowOperator`, block products only — `y_theta = Σ_i(H_θθ,i v_theta + C_iᵀ v_ηi)`,
 `y_ηi = C_i v_theta + H_ηη,i v_ηi`), preconditioned by the block-Jacobi metric of that same arrow
@@ -204,7 +198,7 @@ functions). §3c is why, and what each state costs.
 The Laplace merit's gradient is exact: the log-determinant's `theta`- and `eta`-derivatives come
 from third-order joint derivatives at the carried `eta`
 (`subject_half_logdet_and_gradient_at`). Its curvature enters the model according to
-`LogDetCurvature`: `excluded` (round 1's baseline, the source of the linear tail in §3) or
+`LogDetCurvature`: `excluded` (the baseline, the source of the linear tail in §3) or
 `exact` — the partial Hessian of `½ log det H_etaeta,i` over `(theta, eta_i)`,
 `½[tr(H⁻¹ ∂²H/∂x∂y) − tr(H⁻¹∂H/∂x · H⁻¹∂H/∂y)]`, from one `GradingPolicy::Hessian` fourth-order
 pass per subject per trial (`subject_half_logdet_jet_at`; the same jet the dense RTR closure
@@ -227,10 +221,10 @@ per-subject safeguard; the other settings here are reachable only from this harn
 |---|---|
 | `rtr` | `fit_rtr`: nested profiling, exact cross-block IFT Hessian, trust region on the marginal objective |
 | `rtr_cross_blocks_masked` | `fit_rtr` with every cross block of its Hessian model zeroed, nothing else changed (Q2 in isolation) |
-| `simultaneous/laplace_at_eta/modes` | the joint step, Laplace merit, `eta` initialized at the conditional modes of the initial `theta` (the only mode search it runs), log-determinant curvature excluded (round 1's baseline) |
-| `simultaneous/laplace_at_eta/modes/exact_curvature` | the same with the log-determinant's exact fourth-order curvature in the model (round 2, step 1) |
-| `simultaneous/laplace_at_eta/modes/secant_curvature` | the same with the per-subject SR1 secant model of that curvature (round 2, step 2) |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | the secant-curvature arm under the joint trust region instead of Levenberg-Marquardt (round 2, step 3) |
+| `simultaneous/laplace_at_eta/modes` | the joint step, Laplace merit, `eta` initialized at the conditional modes of the initial `theta` (the only mode search it runs), log-determinant curvature excluded (the baseline) |
+| `simultaneous/laplace_at_eta/modes/exact_curvature` | the same with the log-determinant's exact fourth-order curvature in the model |
+| `simultaneous/laplace_at_eta/modes/secant_curvature` | the same with the per-subject SR1 secant model of that curvature |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | the secant-curvature arm under the joint trust region instead of Levenberg-Marquardt |
 | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | the same, `eta` initialized at zero |
 | `simultaneous/laplace_at_eta/zero` | the same, `eta` initialized at zero (no mode search anywhere) |
 | `simultaneous/joint_penalized/modes` | the joint step on the joint penalized merit |
@@ -442,9 +436,9 @@ Reading the tables:
   marginal optimum. On `near_singular_omega` it runs to the cap with one Omega diagonal at 0.4 of
   RTR's and another at 15 times it, the joint mode trading one direction for another. It is what
   issue #21's path (b) would have estimated.
-- **Tier 4 is not a case of RTR failing.** September's page said the gap column on this fixture
-  measured RTR failing to get to the simultaneous arms' point. At the current tree it measures
-  the opposite: RTR is at the lowest point and the simultaneous arms are short of it (§3a, §3b).
+- **Tier 4 is not a case of RTR failing.** The gap column on this fixture measures the
+  simultaneous arms short of RTR, which is at the lowest point (§3a). September's run read it the
+  other way round (§3b).
 
 ### 3a. Tier 4: the optimum is on the boundary (issues #178, #275, #279)
 
@@ -559,7 +553,7 @@ spectrum satisfied the trace and Frobenius-norm identities to 1e-15.
 What that changed and what it did not:
 
 - The well-separated eigenvalues were right. Every largest eigenvalue, the two RTR stall points'
-  negative minima, and the 2.1e-2 and 2.0e-2 of the two round-1 simultaneous arms were unchanged
+  negative minima, and the 2.1e-2 and 2.0e-2 of the two curvature-free simultaneous arms were unchanged
   at the precision printed: after 100 rotations this matrix was diagonal to about 1e-6.
 - The eigenvalues near zero were not. An error of 1e-6 is larger than they are. The committed
   minimum was too high in every such arm, as an unconverged Jacobi diagonal must be (its entries
@@ -568,9 +562,9 @@ What that changed and what it did not:
   `simultaneous/laplace_at_eta/modes/secant_curvature` (2.7e-7, converged −8.9e-7).
 - The "positive-definite Hessian" and "genuine local minimum" of September's restarted RTR point
   were therefore withdrawn.
-- **Two days later the same points have a different Hessian** (§3b): the closure that computes
-  it was changed by issues #278 and #280, and at the current tree every near-zero eigenvalue in
-  this table is a small positive number proportional to how far Omega has collapsed. The negative
+- **At the current tree the same points have a different Hessian** (§3b): the closure that
+  computes it was changed by issues #278 and #280, and every near-zero eigenvalue in this table is
+  now a small positive number proportional to how far Omega has collapsed. The negative
   signs above were the old closure's rounding at a singular Omega, and so were the large negative
   eigenvalues of the two RTR stall points. What this subsection established stands as a statement
   about the eigenvalue routine; what it said about the surface does not.
@@ -1055,28 +1049,29 @@ region absorbs the missing blocks for a handful of iterations. September's run h
 model ahead on Tier 6 (36 iterations against 65) and the two RTR arms stalling at different
 points on Tier 4; neither survives at the current tree (§3b).
 
-## 5. Scope limits, and the next round in order
+## 5. Research questions and their answers
 
-This list is the record of round 2 (September 2026) and of the order its evidence argued for.
-Each of items 1-3 says what held then and what holds at the current tree; September's numbers are
-in §3b beside the current ones. Step 5 has since been decided (§12), and there is still no
-occasion-level fixture (the IOV substrate is `validation/iov_fitting/`).
+The questions the method was developed against, in the order the evidence argued for, each
+with its answer at the current tree; September's numbers are in §3b beside the current ones.
+There is no occasion-level fixture (the IOV substrate is `validation/iov_fitting/`).
 
-1. **Done: the log-determinant curvature in the Laplace-merit model** (`LogDetCurvature::Exact`,
+1. **Does a model of the log-determinant curvature remove the tail? Yes**
+   (`LogDetCurvature::Exact`,
    `subject_half_logdet_jet_at`). On `near_singular_omega` it removes the tail (134 → 25
    iterations, the same fixed point; 136 → 26 in the earlier runs). On Tier 4 it took 189 → 72
    in September, did not converge in 200 iterations in the October run before issue #282, and
    takes 28 since (§3, §3b, §3c). The Hessian-graded
    fourth-order pass per subject per trial costs between about the same as the curvature-free
    pass and three times it (cost table, §3).
-2. **Done, and it decided: the per-subject SR1 secant of the log-determinant blocks**
-   (`LogDetCurvature::Secant`, `J`'s Hessian exact). In September it matched the exact model's
+2. **Does a per-subject SR1 secant of the log-determinant blocks match it at lower cost? Yes,
+   and it is the default curvature** (`LogDetCurvature::Secant`, `J`'s Hessian exact). In
+   September it matched the exact model's
    iteration count on all six fixtures at the curvature-free cost, which is why it is the default
    curvature for (3) and (4) and for the shipped optimizer (§12). At the current tree it is
    within one iteration of the exact model on five fixtures, takes 42 iterations to its 28 on
    Tier 4, and still costs what the curvature-free arm costs per trial. `Exact` stays as the
    reference model.
-3. **Done, and mixed: a Steihaug–Toint trust region on the joint step** (tCG against the arrow
+3. **Is a Steihaug–Toint trust region on the joint step more robust? Mixed** (tCG against the arrow
    operator, one `q x q` solve per subject in the preconditioner, `fit_rtr`'s own radius rule)
    converges to the same fixed points as Levenberg–Marquardt everywhere it converges, at more
    iterations (tCG's forcing rule is more conservative). Its win is Tier 6's zero-initialization
@@ -1086,26 +1081,27 @@ occasion-level fixture (the IOV substrate is `validation/iov_fitting/`).
    `eta`, though it converges from zero (in 47 iterations now, 128 in September) and, with them
    carried non-centered, from the modes in 48 (§3c). The robustness story is therefore
    initialization-dependent, not uniformly better than LM.
-4. **Done, at both smoke and full scale.** `--population-optimizer joint-simultaneous` (§6):
+4. **Does the method hold up across the calibration ladder? On three tiers of four, at smoke
+   and full scale.** `--population-optimizer joint-simultaneous` (§6):
    Tiers 0/1/6 match RTR bit-for-bit on bias and coverage at n = 500/500/30. Tier 2's gap is
    confirmed real at n = 500 (72/500 non-converged, systematically low coverage across every
-   parameter), not the smoke run's Monte Carlo noise. `TrustRegion` (not step 3's
+   parameter), not the smoke run's Monte Carlo noise. `TrustRegion` (not
    `LevenbergMarquardt`) is the harness default: measured 2/20 Tier 2 failures under
    Levenberg-Marquardt against 0/20 under the trust region at smoke scale, the reverse ranking
    from `tier4_moderate` above.
-5. **The production question: decided in round 6 (§12).** Tier 2's gap answered (4)'s open
-   question: it is a real convergence-budget property of the method on that fixture, not noise.
+5. **Should it ship? Opt-in, with `Rtr` the default (§12).** Tier 2's gap is a real
+   convergence-budget property of the method on that fixture, not noise.
    `OptimizerKind::JointSimultaneous` shipped opt-in with `Rtr` the default, and Tier-2-like
    regimes documented as where `Rtr` should be preferred. Tier 4 at the current tree is a second
    such regime: an optimum on the boundary of the positive-definite cone (§3a), for which
    `--latent-coordinates non-centered` is the declared alternative within this method (§3c).
    (`fit_rtr`'s ungated plateau convergence, the side discovery, is fixed as #178.)
-6. **Only after (1)–(4), the occasion-level version**: the joint row band already exists
+6. **An occasion-level version: open.** The joint row band exists
    (`conditional_nll_occasion_aware_joint_gradient_hessian`), but the Laplace-at-η merit needs
-   third-order occasion derivatives that do not yet exist — issue #52 Stage 4's Research
-   Question A is the same gap seen from the other side.
+   third-order occasion derivatives that do not exist; issue #52 Stage 4's Research Question A is
+   the same gap seen from the other side.
 
-## 6. Monte Carlo on the calibration ladder (issue #21 round 2, step 4)
+## 6. Monte Carlo on the calibration ladder
 
 *This section is the calibration ladder's own reports of September 2026
 (`validation/calibration_ladder/reports/`), computed with September's optimizers and not re-run
@@ -1124,12 +1120,12 @@ log-determinant curvature (step 2's winner). Its own re-evaluation as an ordinar
 (`JointSimultaneousResult::fit`, built via `finalize_result` at the joint method's final theta)
 lets `estimate_parameter_uncertainty` and the ladder's existing bias/coverage machinery run
 unchanged. Paired analysis: `validation/scripts/compare_calibration_ladder_arms.py`. Both the
-**smoke** slice (20 replicates/tier, 5 for Tier 6) and the **full** slice (500/500/500/30,
-`just calibration-ladder-joint-simultaneous`, hours) have now been run, same seed (20260910) as
-their paired `Rtr` arms.
+**smoke** slice (20 replicates/tier, 5 for Tier 6, `just calibration-ladder-joint-simultaneous-smoke`)
+and the **full** slice (500/500/500/30, `just calibration-ladder-joint-simultaneous`, hours) are
+run at the same seed (20260910) as their paired `Rtr` arms.
 
-**Step control default: `TrustRegion`, not step 3's `LevenbergMarquardt` — reversed by this
-round's own evidence.** At smoke scale, Levenberg–Marquardt fails **2/20 Tier 2 replicates
+**Step control: `TrustRegion`, not `LevenbergMarquardt`, by this measurement.** At smoke scale,
+Levenberg–Marquardt fails **2/20 Tier 2 replicates
 outright** (`the damped joint Hessian is not numerically positive definite at any damping up to
 1e12`); the trust region completes all 20. This is the opposite ranking from
 `validation/optimizer_scaling`'s Tier 4 fixture (§5 item 3, `D = 13` mammillary, not a ladder
@@ -1174,13 +1170,13 @@ harness's default because it is strictly better on *these* tiers, measured, not 
   than being silently passed — n = 20 is exactly the regime this check is built to be permissive
   at, not immune to a single unlucky miss, and three of the twenty replicates are the
   non-converged points above. Whether this is Monte Carlo noise or a real coverage cost of the
-  fixed point is the question the full 500-replicate run answers; this round does not resolve it.
+  fixed point is the question the full 500-replicate run answers (below).
 - **`eta`-displacement from the conditional modes** on the converged Tier 2 replicates is
   `0.03`–`0.07` (`final_eta_distance_to_modes`), consistent with the single-fixture spike's
   1e-4–5e-3 on closed-form fixtures — an order of magnitude larger here, plausibly because these
   are the replicates nearest the non-converged ones' basin, not yet measured independently.
 
-**Results (full scale, n = 500/500/500/30), settling the open question above.**
+**Results (full scale, n = 500/500/500/30).**
 
 | tier | arm | converged | mean wall | mean outer it. |
 |---|---|---:|---:|---:|
@@ -1214,50 +1210,47 @@ harness's default because it is strictly better on *these* tiers, measured, not 
   `..._full_verification_full.json`, `joint_simultaneous_comparison_full.json`.
 
 **What this settles, for issue #21's decision:** Tier 2's convergence-budget gap and coverage
-miss are a real property of the method at the ladder's 250-iteration cap, not smoke-scale noise —
-step 5's `OptimizerKind` variant should not become a default production path without first
+miss are a real property of the method at the ladder's 250-iteration cap, not smoke-scale noise:
+an `OptimizerKind` variant of it should not become a default production path without first
 addressing it (larger iteration budget for the joint arm, a better `eta` predictor to shorten the
-tCG forcing-rule tail, or accepting `Rtr` as the sole production path for Tier 2's regime). The
-`eta`-displacement question from round 1 (§3: 1e-4 to 5e-3 on the single fixtures) remains confirmed
-negligible on three of four tiers and open on Tier 2's harder replicates.
+tCG forcing-rule tail, or accepting `Rtr` as the sole production path for Tier 2's regime; §12
+takes the last). The `eta` displacement from the conditional modes (§3: 1e-4 to 5e-3 on the single
+fixtures) is negligible on three of four tiers and open on Tier 2's harder replicates.
 
-## 7. Round 2's own coverage gap: closed
+## 7. The cross-eta log-determinant block on an ODE fixture
 
-A same-day follow-up to step 4 flagged that every `generic_ode` fixture used in this study
-(here and in `population_conditional_nll_closure.rs`'s `logdet_fixtures()`) has exactly one
-random effect, so `subject_half_logdet_jet_at`'s cross-eta block (`eta_hessian[k][l]`, `k != l`)
-was checked against finite differences only on closed-form kernels — never together with
-adaptive-solver (ODE) sensitivities, the regime nonlinear PK models with correlated IIV actually
-exercise. Closed by adding `fixtures/two_compartment_iv_bolus_correlated_etas.model.json` (the
-same two-compartment IV bolus dynamics, with a second lognormal random effect on `V1` correlated
-with `ETA_CL` at 0.4) to `logdet_fixtures()`. Both finite-difference oracles pass, including the
+The `generic_ode` fixtures of this study have exactly one random effect, so
+`subject_half_logdet_jet_at`'s cross-eta block (`eta_hessian[k][l]`, `k != l`) would be checked
+against finite differences only on closed-form kernels, never together with adaptive-solver (ODE)
+sensitivities, the regime nonlinear PK models with correlated IIV exercise.
+`population_conditional_nll_closure.rs`'s `logdet_fixtures()` therefore includes
+`fixtures/two_compartment_iv_bolus_correlated_etas.model.json` (the same two-compartment IV bolus
+dynamics, with a second lognormal random effect on `V1` correlated with `ETA_CL` at 0.4). Both finite-difference oracles pass, including the
 one that exercises the cross-eta block directly; the new fixture needed its own (still tight,
 5e-5 vs. the existing single-eta fixture's 1e-5) tolerance in the gradient-vs-value-FD check,
 justified by a step-size scaling probe showing the residual discrepancy is non-monotonic in `h` —
 the signature of adaptive-solver noise, not FD truncation or a formula error.
 
-Not yet wired into this file's `build_fixtures`: the new model's companion events file has only
+It is not among this study's `build_fixtures`: the model's companion events file has only
 one subject, and a 2x2 correlated Omega needs at least 3 free log-Cholesky coordinates' worth of
 subjects to be population-identifiable (`fit_rtr` fails outright with exactly that validation
 error against it). Adding it here needs a freshly simulated multi-subject dataset
-(`build_tier6_fixture`'s pattern), not a reuse of the single-subject events file — left as a
-follow-up, since the unit-test coverage above is the issue-tracked gap.
+(`build_tier6_fixture`'s pattern), not a reuse of the single-subject events file; it is not done,
+and the unit-test coverage above is what was tracked.
 
-## 8. Exposing the joint optimizer's remaining knobs, and a smoke-scale sweep (issue #21 round 2, step 5 prep)
+## 8. The joint optimizer's knobs: a smoke-scale sweep
 
-**Method.** §6 left step 5 (an `OptimizerKind` variant exposing this optimizer in production)
-blocked on whether Tier 2's convergence-budget gap is intrinsic to the method or an artifact of
-round 2's own hardcoded knob choices. Two of `JointSimultaneousConfig`'s four knobs were still
-hardcoded in the calibration-ladder harness rather than exposed at the CLI: `logdet_curvature`
-(fixed at `Secant`) and `eta_initialization` (fixed at `ConditionalModes`). Both are now flags —
-`--logdet-curvature secant|exact` and `--eta-initialization conditional-modes|zero` — defaulting to
-round 2's own choices, so every prior invocation still reproduces byte-for-byte. `merit` stays
-hardcoded at `LaplaceAtCurrentEta` (`JointPenalized` is already established as biased everywhere).
+**Method.** Is Tier 2's convergence-budget gap intrinsic to the method or an artifact of the
+harness's knob choices? The calibration-ladder harness exposes `JointSimultaneousConfig`'s
+`logdet_curvature` and `eta_initialization` as `--logdet-curvature secant|exact` and
+`--eta-initialization conditional-modes|zero`, defaulting to `Secant` and `ConditionalModes`, so
+an invocation without them reproduces §6 byte for byte. `merit` stays `LaplaceAtCurrentEta`
+(`JointPenalized` is biased everywhere).
 
 This section sweeps all 2×2×2 = 8 combinations of `{step_control} × {logdet_curvature} ×
 {eta_initialization}` at smoke scale (n = 20/20/20/5, seed 20260910, same RTR baseline as §6:
 `calibration_ladder_smoke.json`, 20/20 converged, 12.7 mean outer iterations on Tier 2), to see
-whether any combination closes Tier 2's gap before step 5 is picked up. Only Tier 2 is examined —
+whether any combination closes Tier 2's gap. Only Tier 2 is examined —
 Tiers 0/1/6 already match RTR regardless of these knobs (§6). Promotion bar, fixed before running
 the sweep: a combination is worth a full-scale (n = 500) confirmation if it reaches **convergence
 ≥ 19/20 or all 8 of Tier 2's coverage gates pass** at smoke scale.
@@ -1319,14 +1312,12 @@ which have no iteration count).
 **What this settles, for issue #21's decision:** neither `logdet_curvature` nor `eta_initialization`
 closes Tier 2's convergence-budget gap, at any of the four combinations tested against either step
 control. The gap is a property of the joint-simultaneous method and/or its step control on this
-fixture, not a hyperparameter artifact of round 2's specific choices — round 2's default
-(`TrustRegion` + `Secant` + `ConditionalModes`) remains the best-supported configuration among the
-eight tested, and no combination here crosses the promotion bar, so **no full-scale confirmation
-run is warranted from this sweep** (unlike §6, where the smoke-scale signal was confirmed, not
-ruled out, at n = 500). Step 5's `OptimizerKind` production decision (§5 item 5) remains exactly as
-open as §6 left it — a larger iteration cap, a better `eta` predictor, or accepting `Rtr` as the
-sole production path for Tier 2's regime are still the live options, now with two more ruled-out
-avenues on record.
+fixture, not a hyperparameter artifact. The default (`TrustRegion` + `Secant` +
+`ConditionalModes`) is the best-supported configuration among the eight tested, and no combination
+crosses the promotion bar, so **no full-scale confirmation run is warranted from this sweep**
+(unlike §6, where the smoke-scale signal was confirmed, not ruled out, at n = 500). It leaves a
+larger iteration cap, a better `eta` predictor, or `Rtr` as the sole production path for Tier 2's
+regime, with two avenues ruled out.
 
 ## 9. An information-geometry candidate for Tier 2: a Schur-corrected trust-region metric — measured, and it does not help
 
@@ -1344,17 +1335,16 @@ iteration (`schur = theta_hessian − cross · eta_hessian⁻¹ · crossᵀ`) �
 `theta` after eliminating `eta`'s local curvature, the same object RTR computes exactly via a full
 IFT mode re-solve. `BlockJacobiMetric` was simply missing the equivalent correction.
 
-**Implementation.** A new `TrustRegionMetric` enum (`BlockJacobi` — round 2's default, unchanged;
-`SchurCorrected` — the theta-theta block corrected to the block's Schur complement, mirroring
-`arrow_step`'s exact correction, applied to the metric instead of the step) is now a
-`JointSimultaneousConfig` field, exposed via `--trust-region-metric block-jacobi|schur-corrected`
+**Implementation.** A `TrustRegionMetric` enum (`BlockJacobi`, the default; `SchurCorrected`, the
+theta-theta block corrected to the block's Schur complement, mirroring `arrow_step`'s exact
+correction, applied to the metric instead of the step) is a `JointSimultaneousConfig` field, exposed via `--trust-region-metric block-jacobi|schur-corrected`
 in the calibration-ladder harness, defaulting to `block-jacobi` (every existing invocation still
 reproduces byte-for-byte). Each subject's `eta`-`eta` block is left untouched — correcting it too
 would need a block-triangular/constraint preconditioner (MINRES/GMRES), not Steihaug-Toint CG.
 
 **Result: measured, and it does not help.** A targeted unit test
 (`joint_simultaneous::tests::schur_corrected_trust_region_metric_on_tier2_known_slow_replicates`)
-reproduces round 2's exact smoke-scale ChaCha8 stream (seed 20260910) and compares both metrics on
+reproduces §6's exact smoke-scale ChaCha8 stream (seed 20260910) and compares both metrics on
 Tier 2's known-slow replicates (0, 6, 8 — did not confirm convergence within 250 iterations) and
 known-converged controls (5, 10), before running anything at Monte Carlo scale:
 
@@ -1387,9 +1377,7 @@ iterations the way an off-mode preconditioner's error can be.
 metric's missing coupling term is the cause — is ruled out by direct measurement, cheaply, before
 any smoke-scale sweep was run (per §8's own promotion-bar discipline). `TrustRegionMetric` and its
 `SchurCorrected` variant are kept in the codebase, tested, and documented as a negative result —
-not promoted to a default or a production candidate. Step 5's `OptimizerKind` decision remains
-exactly as open as §8 left it: a larger iteration cap, a better `eta` predictor, or accepting `Rtr`
-as the sole production path for Tier 2's regime.
+not promoted to a default or a production candidate. It leaves the options §8 left.
 
 ## 10. Why Tier 2 specifically: an eta runaway in a near-flat direction, found by comparing against RTR's own failures
 
@@ -1465,19 +1453,15 @@ is judged only in aggregate — rather than a generic "off-mode quadratic models
 story. It is consistent with, and sharper than, §9's correlated-omega motivation: the failure isn't
 that the trust-region metric ignores the `theta`-`eta` coupling (§9's hypothesis, measured and
 ruled out), but that nothing checks whether an *accepted* step is sane at the per-subject level
-before committing to it. This was confirmed-or-denied only, per scope — no fix is designed or
-implemented here. It does narrow the field for step 5's `OptimizerKind` decision: a fix would need
-to guard step acceptance (or the step itself) at the per-subject/per-block level, not just refine
-the aggregate trust-region metric or curvature model, which is a different kind of change than
-anything tried in §§8-9.
+before committing to it. A fix has to guard step acceptance (or the step itself) at the
+per-subject/per-block level, not refine the aggregate trust-region metric or curvature model,
+which is a different kind of change from anything in §§8-9; §11 is that guard.
 
 ## 11. A per-subject step-sanity safeguard: prevents the runaway, does not by itself recover convergence
 
-**Motivation.** §10 diagnosed the mechanism but explicitly did not attempt a fix. The user asked for
-a fix hypothesis built from that diagnosis, prioritizing a robust joint method over a merit- or
-metric-only patch, and noted a preference for one that would generalize to the per-subject
-conditional-mode search too if that came naturally. MANTRA had already solved almost exactly this
-class of failure once before, in that single-subject setting: `crates/mantra-engine/src/lib.rs`'s
+**Motivation.** A fix built from §10's diagnosis, aimed at a robust joint method rather than a
+merit- or metric-only patch. MANTRA solves almost exactly this class of failure in the
+single-subject setting: `crates/mantra-engine/src/lib.rs`'s
 `trust_region_eta_search`/`damped_newton_eta_search` (used by `Rtr`'s own per-subject mode search)
 compute their accept/reject `rho` from that *one subject's own* predicted-vs-actual reduction — never
 a population aggregate — and independently cap the raw step length (`DAMPED_NEWTON_RADIUS_MIN/MAX =
@@ -1486,7 +1470,7 @@ undamped-enough Newton direction can still satisfy Armijo while jumping many uni
 mode"). This is *why* RTR itself never exhibits the joint method's bug: it never carries `eta` as
 shared iteration state to begin with.
 
-**Implementation.** A new `PerSubjectSafeguard` (`Disabled`/`Enabled`, default `Disabled`,
+**Implementation.** `PerSubjectSafeguard` (`Disabled`/`Enabled`, config default `Disabled`, `Enabled` in the shipped configuration of §12,
 `crates/mantra-fit/src/joint_simultaneous.rs`) adds two mechanisms to `JointStepControl::TrustRegion`
 (and, since both live in code shared by both step-control arms, `LevenbergMarquardt` picks up the
 step cap too, for free):
@@ -1495,7 +1479,7 @@ step cap too, for free):
    the same bound as `mantra-engine`'s): after the joint step is solved (`trust_region_step`/
    `arrow_step`), any subject whose own raw Euclidean eta-step norm exceeds the cap is rescaled down
    to it, direction preserved, before the candidate is even evaluated.
-2. **A per-subject acceptance backstop**: a candidate is rejected — via a new
+2. **A per-subject acceptance backstop**: a candidate is rejected — via
    `IterationRejectionReason::SubjectStepDisagreement`, with `rho` left `None` so a step judged
    unsafe can never grow the trust-region radius — if any subject's own eta gradient norm at the
    candidate exceeds `ETA_GRADIENT_CEILING = 200.0` and is no smaller than it already was (a
@@ -1503,8 +1487,7 @@ step cap too, for free):
    is always still allowed, so the safeguard cannot itself strand the fit at a point it has no legal
    move out of).
 
-Two earlier, discarded designs are worth recording since they measurably didn't work, per this
-project's own honesty discipline: (a) gating on a per-subject *merit* regression (rather than
+Two alternative designs were measured and rejected: (a) gating on a per-subject *merit* regression (rather than
 gradient) misses the mechanism almost by construction — the runaway direction is near-flat, so the
 subject's own merit barely changes even as its gradient explodes (measured: caught only 2/5 known
 joint-only failures); (b) gating on a single-step *relative* gradient-growth factor (e.g. "5x larger
@@ -1549,40 +1532,32 @@ prevents the fit from making the specific mistake that leads to numerical blowup
 supply an alternative, *good* direction out of the underlying near-singular curvature Tier 2's
 sparse-plus-correlated geometry creates for that subject. That remains open.
 
-**What this settles:** the diagnosis in §10 is now backed by a concrete, measured mitigation for its
-worst consequence (unbounded numerical divergence), landed as `PerSubjectSafeguard::Enabled`
-(opt-in, default `Disabled`, so every existing invocation reproduces byte-for-byte) — a genuine
-robustness improvement for any caller of the joint method, independent of whether it is ever chosen
-as a production default. It is not a fix for Tier 2's convergence gap itself: step 5's `OptimizerKind`
-decision remains exactly where §8 left it — a larger iteration cap, a better `eta` predictor, or
-accepting `Rtr` as the sole production path for Tier 2's regime — now informed by the fact that
-whichever of those is pursued, the joint method's failure mode in the meantime is bounded and safe,
-not catastrophic.
+**What this settles:** the diagnosis in §10 has a measured mitigation for its worst consequence
+(unbounded numerical divergence), `PerSubjectSafeguard::Enabled`: a robustness property for any
+caller of the joint method. It is not a fix for Tier 2's convergence gap, which leaves the options
+§8 left, with the joint method's failure mode bounded rather than catastrophic.
 
 ## 12. Ship as opt-in `OptimizerKind::JointSimultaneous`; deciding `PerSubjectSafeguard`'s default
 
-**Motivation.** §11 left `PerSubjectSafeguard`'s production default undecided pending a
-smoke-scale `{step_control} x {per_subject_safeguard}` sweep against §8's promotion bar
-(convergence ≥19/20, or all 8 of Tier 2's coverage gates pass, at smoke scale). Asked directly
-which of the three remaining paths for issue #21's step 5 to take — ship opt-in with `Rtr`
-staying the default, keep trying to close Tier 2's gap first, or don't promote and close out
-research — **the user chose to ship opt-in**, with Tier-2-like regimes (correlated multi-eta
-Omega + sparse per-subject sampling) documented as a known caveat. This section runs the
-deferred sweep to pick the shipped default before the `OptimizerKind` wiring lands.
+**Motivation.** Of the three paths left for issue #21 (ship opt-in with `Rtr` the default, keep
+working on Tier 2's gap first, or close the research without promoting), **the project owner
+chose to ship opt-in**, with Tier-2-like regimes (correlated multi-eta Omega + sparse per-subject
+sampling) documented as a known caveat. The sweep below, `{step_control} x
+{per_subject_safeguard}` at smoke scale against §8's promotion bar (convergence ≥19/20, or all 8 of
+Tier 2's coverage gates pass), picked the shipped defaults.
 
 **Method.** All 4 combinations of `{TrustRegion, LevenbergMarquardt} x {Disabled, Enabled}`, smoke
 scale (n=20/20/20/5, seed 20260910), holding `logdet_curvature=Secant` and
 `eta_initialization=ConditionalModes` fixed (§8's established best combo), against the same `Rtr`
 baseline as §6/§8 (`calibration_ladder_smoke.json`). Unlike §8, this sweep checks **every** tier,
-not just Tier 2 — round 5's own tests only exercised `PerSubjectSafeguard::Enabled` against known
-Tier 2 replicates, never against the full ladder, so a regression on Tiers 0/1/6 was still an open
-possibility.
+not just Tier 2: §11's tests exercise `PerSubjectSafeguard::Enabled` on known Tier 2 replicates
+only, so a regression on Tiers 0/1/6 would not show there.
 
 **Results.**
 
 | step control | per-subject safeguard | Tier 0 | Tier 1 | Tier 2 converged/20 | Tier 2 coverage gates/8 | Tier 6 |
 |---|---|---|---|---:|---:|---|
-| trust-region | disabled (round 2 default) | 20/20 | 20/20 | 17/20 | 7/8 (CL: 0.85) | 5/5 |
+| trust-region | disabled (§6's configuration) | 20/20 | 20/20 | 17/20 | 7/8 (CL: 0.85) | 5/5 |
 | trust-region | enabled | 20/20 | 20/20 | 17/20 | 7/8 (CL: 0.85) | 5/5 |
 | levenberg-marquardt | disabled | 20/20 | 20/20 | 17/20\* | 7/8 (CL: 0.80) | 5/5 |
 | levenberg-marquardt | enabled | 20/20 | 20/20 | 17/20 | **8/8** | **1/5** |
@@ -1594,24 +1569,24 @@ also prevents the runaway that drives the Hessian non-positive-definite), conver
 
 - **No combination cleanly crosses the promotion bar.** No combo reaches 19/20 Tier 2 convergence.
   `levenberg-marquardt` + `enabled` reaches all 8 Tier 2 coverage gates — technically crossing the
-  bar's OR-clause — but at a severe, previously-unmeasured cost: **Tier 6 convergence collapses
-  from 5/5 to 1/5** (`tier6_conditional_relative_bias_SIGMA_ADD` fails at 86.4% mean absolute
-  relative bias vs. a 70% bound, driven by the 4 non-converged replicates' garbage estimates). This
-  is a new finding this sweep exists specifically to catch: a knob that looks like a win on Tier 2
-  alone is disqualifying once checked against the tiers it was never tested against.
+  bar's OR-clause — but at a severe cost: **Tier 6 convergence collapses from 5/5 to 1/5**
+  (`tier6_conditional_relative_bias_SIGMA_ADD` fails at 86.4% mean absolute relative bias vs. a 70%
+  bound, driven by the 4 non-converged replicates' garbage estimates). A knob that looks like a win
+  on Tier 2 alone is disqualifying once checked against the other tiers, which is what this sweep
+  is for.
 - **`trust-region` + `enabled` is measurably identical to `trust-region` + `disabled` on every
   tier** (same convergence counts everywhere, same Tier 2 coverage gates, matching mean outer
   iterations within noise — 41.1 vs 42.9 — and matching Tier 6 iteration counts exactly, 25.8 vs
   25.8). Enabling the safeguard costs nothing measurable in `TrustRegion` mode at this scale.
 - **`levenberg-marquardt` stays disqualified from any production role regardless of the
-  safeguard**, now for two independent reasons: its own hard-failure rate (§8, 2-3/20 fit errors)
-  and, newly, its Tier 6 regression when paired with the safeguard.
+  safeguard**, for two independent reasons: its own hard-failure rate (§8, 2-3/20 fit errors) and
+  its Tier 6 regression when paired with the safeguard.
 
 **Decision: ship `OptimizerKind::JointSimultaneous` with `step_control: TrustRegion`,
-`per_subject_safeguard: PerSubjectSafeguard::Enabled`** (alongside round 2's already-established
-`logdet_curvature: Secant`, `eta_initialization: ConditionalModes`, `trust_region_metric:
-BlockJacobi`, `merit: LaplaceAtCurrentEta`). `TrustRegion` was already the best-supported step
-control; `Enabled` adds round 5's numerical-safety property (bounded `eta`, no risk of propagating
+`per_subject_safeguard: PerSubjectSafeguard::Enabled`** (with `logdet_curvature: Secant`,
+`eta_initialization: ConditionalModes`, `trust_region_metric: BlockJacobi`,
+`merit: LaplaceAtCurrentEta`, §§6-9). `TrustRegion` is the best-supported step control;
+`Enabled` adds §11's numerical-safety property (bounded `eta`, no risk of propagating
 non-physical values downstream) at zero measured cost, on every tier tested, in that step-control
 mode. `Rtr` remains `OptimizerKind`'s default; `JointSimultaneous` ships opt-in with Tier-2-like
 regimes (correlated multi-eta Omega + sparse per-subject sampling, ≤~3 observations/subject)
@@ -1619,20 +1594,19 @@ documented as a known limitation where `Rtr` should be preferred. `LevenbergMarq
 reachable only through the research harness (`calibration_ladder.rs`), never exposed at the
 `mantra fit` CLI surface.
 
-*Added by issue #282 (October 2026, §3c).* The shipped optimizer stops on the merit's gradient
-over `(theta, w)`, where this section's runs stopped on the gradient over `(theta, eta)`; its
-path from a given start is the same. It also takes one declared request this section did not
-have, `--latent-coordinates non-centered` (`FitConfig::latent_coordinates`), for a fit whose
-Omega is going singular: a second regime, beside the Tier-2-like one, where the default
-configuration does not converge and `Rtr` should be preferred.
+Since issue #282 (§3c) the shipped optimizer stops on the merit's gradient over `(theta, w)`,
+where this section's runs stopped on the gradient over `(theta, eta)`; its path from a given start
+is the same. It also takes the declared request `--latent-coordinates non-centered`
+(`FitConfig::latent_coordinates`) for a fit whose Omega is going singular: a second regime, beside
+the Tier-2-like one, where the default configuration does not converge and `Rtr` should be
+preferred.
 
 ## 13. `population_mixture` support (issue #175)
 
-**Motivation.** Issue #175 (mixture models / N-cohort) reached every other `OptimizerKind` before
-this one; `JointSimultaneous` was the last holdout, previously written off as "structurally
-incompatible" (it takes joint `(theta, eta)` Newton steps and never profiles `eta` out, unlike the
-Louis'-identity combination `mixture_information.rs` builds for every other optimizer). Asked
-directly, the user rejected leaving this deferred and asked for it done.
+**Motivation.** Issue #175 (mixture models / N-cohort) covers every `OptimizerKind`.
+`JointSimultaneous` takes joint `(theta, eta)` Newton steps and never profiles `eta` out, so the
+Louis'-identity combination `mixture_information.rs` builds for every other optimizer does not
+apply to it as it stands, and it needs its own derivation.
 
 **The derivation.** `mixture_information.rs`'s combination — `sum_k P_ik*H_ik - sum_k
 P_ik*(g_ik-ḡ)(g_ik-ḡ)ᵀ` — is exactly the second derivative of `-logsumexp_k(ln w_k - f_ik)`,
@@ -1661,12 +1635,12 @@ cross-class terms, match finite differences to `1e-6`/`1e-4`.
 `evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms` check the
 same thing wired into a real PK model (`crates/mantra-fit/src/rtr.rs`'s own
 `mixture_recovery_fixture`), confirming `bind_mixture_class`/`subject_joint_blocks_at`/the logdet
-calls feed the formula the right per-class inputs. (One dead end on the way: an earlier version of
-the Hessian test used `LogDetCurvature::Excluded` and found a ~5% mismatch — not a bug, but
-`Excluded`'s own documented, intentional omission of the logdet term's curvature; switching the
-test to `LogDetCurvature::Exact`, which bakes that curvature in, matched to 8 significant figures.)
+calls feed the formula the right per-class inputs. The Hessian test runs under
+`LogDetCurvature::Exact`, which carries the log-determinant's curvature, and matches to 8
+significant figures; under `LogDetCurvature::Excluded` it differs by about 5%, which is
+`Excluded`'s documented omission of that curvature, not a bug.
 
-**Recovery — a real, honest finding.** `fit_joint_simultaneous_recovers_separated_mixture_class_typical_clearances`
+**Recovery.** `fit_joint_simultaneous_recovers_separated_mixture_class_typical_clearances`
 (`crates/mantra-fit/src/rtr.rs`) is the primary evidence, on the same 2-class
 one-compartment-oral fixture `population_mixture_recovery.rs` uses. A `±0.2` start (this suite's
 own offset for `Lbfgs`/`Euclidean`/`Rbfgs`'s analogous recovery tests) leaves it stuck: the trust
@@ -1678,10 +1652,10 @@ mixture fitting's early-iteration class ambiguity (every subject's posterior res
 0.5/0.5 before separation starts) is exactly the near-degenerate regime this method already
 struggles with, non-mixture or not. A materially more informative `±2.5` start (still short of the
 exact truth) recovers cleanly, in well under 60 iterations, through the shipped production config.
-**The honest characterization is "works, but needs a better starting point than `Rtr`/`Lbfgs` do on
-this fixture," not "broken."**
+**It works, but needs a better starting point than `Rtr`/`Lbfgs` do on this fixture; it is not
+broken.**
 
-**`MixtureWeights::Fit` (a later session).** The weight-simplex hub block is now wired in:
+**`MixtureWeights::Fit`.** The weight-simplex hub block is wired in:
 `theta_order_to_coordinates` appends/extracts the `JointCoordinates` weight block (already shared
 with the profiled optimizers, via `mantra_manifolds::ProbabilitySimplexPoint`'s additive-log-ratio
 chart) after `[fixed; residual; omega]`, and `evaluate_mixture`/`assemble_model` build a
@@ -1691,17 +1665,14 @@ arrow solver again needed no structural change — extending `SubjectEvaluation.
 `arrow_step`/`JointArrowOperator`/`BlockJacobiMetric` already derive their own working dimension
 from those vectors' lengths rather than a hardcoded size.
 
-The derivation itself found a genuine gap in how this was scoped in an earlier session: the
-natural (pre-chart) weight gradient/Hessian/theta-cross terms are identical in form to
+The natural (pre-chart) weight gradient/Hessian/theta-cross terms are identical in form to
 `mixture_information.rs`'s own profiled-path formulas (the weight derivative never touches `f_ik`
-itself, so it doesn't matter whether `f_ik` is a profiled marginal NLL or, as here, an unprofiled
-per-class joint objective) — but a previous session's claim that the weight block's derivatives
-"don't involve `eta`" was not quite right. A new `d²(merit)/d(w_k)d(eta_ij) = dP_j/dw_k * g_ij^eta`
-cross-block (`dP_j/dw_k = delta_{jk}*(P_j/w_j) - P_j*P_k/w_k`, the standard softmax-derivative
+itself, so it does not matter whether `f_ik` is a profiled marginal NLL or, as here, an unprofiled
+per-class joint objective). The weight block's derivatives do involve `eta`, though: a
+`d²(merit)/d(w_k)d(eta_ij) = dP_j/dw_k * g_ij^eta` cross-block (`dP_j/dw_k = delta_{jk}*(P_j/w_j) - P_j*P_k/w_k`, the standard softmax-derivative
 identity) is required for an exact joint Hessian — it has no counterpart in the profiled path,
-which profiles `eta` out before this point. Verified both independently (a standalone numerical
-check against a hand-built toy example, before any Rust code was written) and as a committed
-FD oracle test end to end — natural formulas, ALR chart chaining, and hub embedding together —
+which profiles `eta` out before this point. It is verified by a standalone numerical check
+against a hand-built toy example and by a committed FD oracle test end to end — natural formulas, ALR chart chaining, and hub embedding together —
 against central finite differences of the merit taken directly over `[theta; eta_1..eta_K;
 phi_1..phi_{K-1}]` (`combine_mixture_classes_with_weight_block_matches_finite_differences_off_mode`,
 `crates/mantra-fit/src/joint_simultaneous.rs`; max relative error ~1.4e-6 against a `1e-4`
@@ -1719,3 +1690,28 @@ is consistent with, not in tension with, this optimizer's own convergence-budget
 that gap is specifically about early-iteration *class* ambiguity (every subject's posterior
 responsibility near 0.5/0.5 before separation starts), not about the weight simplex itself, and
 this test's classes are separated from the first iteration.
+
+## History
+
+- 2026-09-16 (`3d9239ff`, issue #21): the simultaneous joint step and this study; the first run
+  found `fit_rtr`'s ungated plateau convergence on Tier 4, fixed as #178 (`aa25a5fe`).
+- 2026-09-16 (`b728305e`, `74c8115c`, `b264b1da`): exact log-determinant curvature, its SR1 secant
+  and the joint trust region. The September run of §§1-5 is `b264b1da`
+  (`reports/joint_simultaneous_step_spike_b264b1da.json`).
+- 2026-09-16 (`6f3e6b65`, `4e0d071c`): the calibration-ladder arm at smoke and full scale (§6).
+- 2026-09-16 (`0238bd3a`, `5db74992`, `924947ec`): the knob sweep (§8), the Schur-corrected metric
+  (§9), the Tier 2 mechanism (§10) and the per-subject safeguard (§11).
+- 2026-09-17 (`239af360`): shipped opt-in as `OptimizerKind::JointSimultaneous` (§12).
+- 2026-09-24 (`e2ebf6ac`, issue #175): `population_mixture` support with fixed and fitted weights
+  (§13).
+- 2026-10-10 (`68ed316c`, issue #275): the 13x13 spectra re-audited with a converged eigensolver
+  (§3a); the "positive-definite Hessian" and "genuine local minimum" of the restarted RTR point
+  withdrawn.
+- 2026-10-12 (`360e4956`, `9a4c4a2b`, issue #279): the study stamped and re-run at the then tree,
+  §§1-5 rendered from reports, the September-to-October drift bisected (§3b); three September
+  conclusions withdrawn there.
+- 2026-10-12, 2026-10-13 (`6e9f2897`, `c9e10c4d`, issue #282): the step stops on the gradient over
+  `(theta, w)` and takes a declared non-centered state (§3c); the October run before it is kept as
+  `reports/joint_simultaneous_step_spike_360e4956.json`.
+- 2026-10-16 (#174): the hand-written prose restated as the current record (round and session
+  narration removed); the earlier wording is in git history at `c9e10c4d`.
