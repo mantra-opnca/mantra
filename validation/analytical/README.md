@@ -39,12 +39,14 @@ spectral convolution nor its closed-form formula. The checked-in result is
 [`reports/special_absorption_oracle.json`](reports/special_absorption_oracle.json); row-level
 values are in [`reports/special_absorption_oracle.csv`](reports/special_absorption_oracle.csv).
 
+<!-- special-absorption-oracle:start -->
 | model | doses | observations | maximum absolute error | tolerance |
 |---|---:|---:|---:|---:|
 | K0KA | 2 | 8 | 5.74e-13 | 5e-10 |
 | K0KA* | 2 | 8 | 5.76e-13 | 5e-10 |
 | K0KA (single) | 1 | 14 | 6.00e-13 | 5e-10 |
 | K0KA* (single) | 1 | 14 | 6.06e-13 | 5e-10 |
+<!-- special-absorption-oracle:end -->
 
 The Rust regression suite additionally checks (issue #102):
 - `k0ka_matches_independently_derived_sequential_formula`: formula agreement + confirms the
@@ -59,19 +61,22 @@ The Rust regression suite additionally checks (issue #102):
 
 ### Two-dose regression figure
 
-The multi-dose regression figure (`special-absorption-oracle.svg`) uses two doses (100 mg at t=0,
-60 mg at t=10 h) and shows two distinct absorption humps — one per dose. This is **correct and
+<!-- two-dose-design:start -->
+The multi-dose regression figure (`special-absorption-oracle.svg`) uses two doses (100 mg at t=0 h, 60 mg at t=10 h) and 8 observations, and shows two distinct absorption humps, one per dose. This is **correct and
 expected behavior**: K0KA uses linear superposition (each dose contributes independently), so
 every dose produces its own peak. A second hump in the multi-dose profile is not a bug; it is the
 direct consequence of a second dose arriving during the elimination phase of the first.
+<!-- two-dose-design:end -->
 
 ![MANTRA and independent ODE oracle — two-dose regression](assets/special-absorption-oracle.svg)
 
 ### Single-dose Holford-profile figure (issue #102)
 
-`fixtures/mammillary_k0ka_single.events.json` uses a single 100 mg dose with 14 dense
-observations (t = 0.25 to 24 h) that span the lag phase, zero-order absorption phase, transition
-at `Tlag + TK0 = 3.1 h`, first-order peak, and full elimination tail. The resulting profile is a
+<!-- single-dose-design:start -->
+`fixtures/mammillary_k0ka_single.events.json` uses a single 100 mg dose with 14 dense observations (t = 0.25 to 24 h) that span the lag phase, zero-order absorption phase, transition at `Tlag + TK0`, first-order peak, and full elimination tail.
+<!-- single-dose-design:end -->
+
+The resulting profile is a
 smooth **single peak** — the expected shape for a K0KA model, approximating the saturation
 absorption behaviour described in Holford et al. (1992). K0KA and K0KA* diverge after the
 transition because their first-order rate constants differ (Ka = 0.45 h⁻¹ vs Ka* ≈ 0.743 h⁻¹).
