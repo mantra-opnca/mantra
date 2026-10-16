@@ -180,16 +180,18 @@ fit to the one simulated population: `initial_occasion.model.json` (the occasion
 of the same generative structure) via `mantra fit-occasion`, and `initial_iov_lumped.model.json` via
 `mantra fit`.
 
-Results (`reports/fit_occasion.json`, `fit_iov_lumped.json`, `uncertainty_iov_lumped.json`; truth in
-parentheses):
+Results (`reports/fit_occasion.json`, `uncertainty_iov_lumped.json`; truth in parentheses, from
+`fixtures/truth.model.json`):
 
-| Parameter | Occasion arm (`fit-occasion`) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
+<!-- rq-a-table:start -->
+| Parameter (truth) | Occasion arm (`fit-occasion`) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
 |---|---|---|
-| CL (5.0) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
-| V (50.0) | 49.550 (SE 0.680) | 49.568 (SE 1.416) |
+| CL (5) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
+| V (50) | 49.550 (SE 0.680) | 49.568 (SE 1.416) |
 | SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2787 (SE 0.00850) |
 | Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03077 (SE 0.00830) |
 | Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06369 (SE 0.01334) |
+<!-- rq-a-table:end -->
 
 Every point estimate of one arm falls well within the other arm's standard error. The lumped arm's
 SEs come from `mantra uncertainty --request full_observed_laplace_hessian`, which reports
@@ -199,9 +201,9 @@ SEs come from `mantra uncertainty --request full_observed_laplace_hessian`, whic
 higher-order machinery of `mantra-information`/`mantra-geometry` reaches an `iov_lumped` model. The
 larger lumped-arm SEs for CL/V are explained by RQ-e (a metric-choice artifact).
 
-With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumped_rtr.json`) the
-lumped arm converges to CL=4.9612, V=49.555, SIGMA_ADD=0.2789, tied Omega=0.06270, matching the
-`joint-simultaneous` arm well within either arm's SE, and
+<!-- rq-a-rtr:start -->
+With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumped_rtr.json`) the lumped arm converges to CL=4.9612, V=49.555, SIGMA_ADD=0.2789, tied Omega=0.06270, matching the `joint-simultaneous` arm well within either arm's SE, and
+<!-- rq-a-rtr:end -->
 `mantra uncertainty --request expected_block_product.uncertainty-request.json` succeeds on that fit
 (`reports/uncertainty_iov_lumped_expected_block_product.json`).
 
@@ -235,14 +237,14 @@ structurally uninformed group even though the *individual* (posterior-variance) 
 eta stays near 0%: the known divergence between the two shrinkage metrics in sparse designs, here
 produced by design structure (a group nobody realizes) rather than sparse sampling.
 
-### RQ-e: occasion vs. lumped uncertainty (the round 4 comparison)
+### RQ-e: occasion vs. lumped uncertainty
 
 **Answer: the larger lumped-arm SEs for CL/V in RQ-a are a metric-choice artifact, not a property of
 the `iov_lumped` representation.**
 
 A structurally unified metric is out of scope: the occasion Laplace closure deliberately excludes the
-log-determinant's curvature (research question A of `validation/occasion_logdet_backend_spike/`, which
-measured a dense treatment at 4.2x the cost of finite differences at K=181 and stays open/negative), so
+log-determinant's curvature (research question A of [`../occasion_logdet_backend_spike`](../occasion_logdet_backend_spike/README.md),
+which measured a dense treatment as costlier than finite differences at K=181 and stays open/negative), so
 the occasion side has no dense observed-Hessian analog, and the two natural charts differ (the
 occasion chart carries a Pi block with dense Omega x Pi and Pi x residual cross-terms; the ordinary
 `PopulationMetricField` has no Pi). The comparison is therefore a three-arm Monte Carlo coverage study,
@@ -256,36 +258,32 @@ and the occasion metric are expected-information-family) and `full_observed_lapl
 Wilson 95% CI on empirical 95% coverage (boundary-respecting, the `verify_calibration_ladder.py`
 convention) and reports the ratio of the across-replicate SD of the estimates to the mean reported SE.
 
-Full run (N=150; Wilson half-width about ±3.5% at p=0.95), mean reported SE
-(`reports/uncertainty_comparison_full.json`, `reports/uncertainty_comparison_verification_full.json`):
+<!-- rq-e-table:start -->
+Full run (N=150; Wilson half-width about ±3.5% at p=0.95), mean reported SE (`reports/uncertainty_comparison_full.json`, `reports/uncertainty_comparison_verification_full.json`):
 
 | Parameter | occasion SE | lumped `expected_block_product` SE (ratio) | lumped `full_observed_laplace_hessian` SE (ratio) |
 |---|---|---|---|
-| CL | 0.0790 | 0.0790 (1.00x) | 0.1211 (1.53x) |
-| V | 0.7369 | 0.7362 (1.00x) | 1.5592 (2.12x) |
-| omega_variance[ETA_V] | 0.00963 | 0.00975 (1.01x) | 0.00996 (1.03x) |
+| CL | 0.07902 | 0.07903 (1.00x) | 0.1211 (1.53x) |
+| V | 0.7369 | 0.7362 (1.00x) | 1.559 (2.12x) |
+| omega_variance[ETA_V] | 0.009626 | 0.009753 (1.01x) | 0.009958 (1.03x) |
 | shared occasion variance | 0.01152 | 0.01123 (0.98x) | 0.01183 (1.03x) |
-| SIGMA_ADD | 0.00895 | 0.00865 (0.97x) | 0.00902 (1.01x) |
+| SIGMA_ADD | 0.00895 | 0.008652 (0.97x) | 0.00902 (1.01x) |
+<!-- rq-e-table:end -->
 
-- `expected_block_product_information` tracks the occasion arm's SE for every parameter
-  (0.97-1.01x). `full_observed_laplace_hessian` is 1.5-2.1x larger for the two fixed effects and
-  within about 3% on every variance-type parameter.
-- CL/V coverage runs below nominal in the occasion and `expected_block_product` arms alike
-  (CL ≈ 85.3%, V ≈ 56-58%): a finite-sample property of this K=3/50-subject design's two coupled fixed
-  effects, identical between the two arms and so a design property, not a representational one. It is
-  reported, not gated, following `calibration_ladder`'s handling of boundary/design-driven
-  under-coverage (issues #132, #134). `full_observed_laplace_hessian`'s larger CL/V SEs mask that
-  under-coverage with variance inflation rather than correcting it, so they are not "conservative".
-- Verification: smoke (N=20) 37/37 checks pass; full 36/37. The one miss,
-  `expected_block_product`'s `SIGMA_ADD` coverage at 90.0% against nominal 95% (Wilson CI
-  `[0.842, 0.938]`), is left gated and failing rather than tuned away; it matches the
-  boundary-constrained-parameter coverage pattern the calibration-ladder work documents, not a new
-  defect.
+<!-- rq-e-reading:start -->
+- `expected_block_product_information` tracks the occasion arm's SE for every parameter (0.97-1.01x). `full_observed_laplace_hessian` is 1.5-2.1x larger for the two fixed effects and within about 3% on every variance-type parameter.
+- CL/V empirical 95% coverage runs below nominal in the occasion and `expected_block_product` arms alike (CL 85.3%, V 56-58%): a finite-sample property of this K=3/50-subject design's two coupled fixed effects, the same in the two arms and so a design property, not a representational one. It is reported, not gated, following `calibration_ladder`'s handling of boundary/design-driven under-coverage (issues #132, #134). `full_observed_laplace_hessian`'s larger CL/V SEs cover 98% and 90%: variance inflation, not a correction of the under-coverage, so they are not "conservative".
+<!-- rq-e-reading:end -->
+<!-- rq-e-verification:start -->
+- Verification: smoke (N=20) 37/37 checks pass; full 36/37. The failing check is `lumped_expected_block_product`'s `SIGMA_ADD` coverage at 90.0% against nominal 95% (Wilson CI `[0.842, 0.938]`), left gated and failing rather than tuned away; it matches the boundary-constrained-parameter coverage pattern the calibration-ladder work documents, not a new defect.
+<!-- rq-e-verification:end -->
 
 ## Regenerating
 
 Everything here is on demand; nothing in this directory is part of `just validation`.
 `just evidence-age --path validation/iov_lumped_eta` lists how far each report is behind the source.
+`python3 validation/scripts/render_iov_lumped_eta.py .` renders RQ-a's and RQ-e's tables and figures from
+the reports.
 
 - Unit and CLI tests: `just check` (includes `cargo test -p mantra-cli --test iov_lumped_cli`).
 - RQ-e: `just iov-lumped-uncertainty-comparison` (full, 150 replicates) and
