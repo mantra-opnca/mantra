@@ -8,7 +8,12 @@ shell from the repository root (with the justfile's exported variables), and wri
 `target/recipe-timing/<recipe>.log`. A failing line stops the run unless `--keep-going`; `--from N`
 resumes at line N (1-based, counting command lines only) and `--only REGEX` times the matching lines.
 
-Usage: time_recipe.py ROOT RECIPE [--from N] [--only REGEX] [--keep-going] [--top K]
+`--footprint` also records, for every line, the files under `validation/` and `fixtures/` it
+created or rewrote (by modification time), in `target/recipe-timing/<recipe>.json`: what a parallel
+runner needs to know to keep two lines that touch the same layer in order
+(`validation/scripts/run_validation.py`).
+
+Usage: time_recipe.py ROOT RECIPE [--from N] [--only REGEX] [--keep-going] [--top K] [--footprint]
 """
 
 import argparse
@@ -49,6 +54,23 @@ def exported(dump):
     return environment
 
 
+WATCHED = ("validation", "fixtures")
+
+
+def snapshot(root):
+    """`{path: mtime_ns}` of every file under the watched directories."""
+    found = {}
+    for name in WATCHED:
+        for directory, _, files in os.walk(root / name):
+            for file in files:
+                path = os.path.join(directory, file)
+                try:
+                    found[os.path.relpath(path, root)] = os.stat(path).st_mtime_ns
+                except OSError:
+                    pass
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root")
@@ -57,6 +79,7 @@ def main():
     parser.add_argument("--only")
     parser.add_argument("--keep-going", action="store_true")
     parser.add_argument("--top", type=int, default=25)
+    parser.add_argument("--footprint", action="store_true")
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     dump = json.loads(
@@ -84,10 +107,15 @@ def main():
                 continue
             log.write(f"\n### [{number}] {line}\n")
             log.flush()
+            before = snapshot(root) if arguments.footprint else None
             begin = time.monotonic()
             status = subprocess.run([*command, line], cwd=root, env=environment, stdout=log, stderr=log).returncode
             seconds = time.monotonic() - begin
-            rows.append({"line": number, "command": line, "seconds": round(seconds, 3), "status": status})
+            row = {"line": number, "command": line, "seconds": round(seconds, 3), "status": status}
+            if before is not None:
+                after = snapshot(root)
+                row["writes"] = sorted(path for path, mtime in after.items() if before.get(path) != mtime)
+            rows.append(row)
             print(f"[{number:3d}/{len(lines)}] {seconds:8.1f} s  exit {status}  {line[:100]}", flush=True)
             if status != 0 and not arguments.keep_going:
                 print(f"stopped at line {number}; resume with --from {number}", file=sys.stderr)
