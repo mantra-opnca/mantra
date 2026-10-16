@@ -312,6 +312,7 @@ antisymmetric component is zero by symmetry and stays so.
 | Fit | Converged | Objective | KA | KE |
 |---|---|---:|---:|---:|
 | `rtr` | yes | 391.4926 | 1.083 | 0.1025 |
+| `bfgs` | yes | 1455.0929 | 8.326e-08 | 8.326e-08 |
 | `lbfgs` | yes | 391.4926 | 0.1025 | 1.083 |
 | `natural_gradient` | yes | 391.4926 | 1.083 | 0.1025 |
 | `fisher` | yes | 611.4909 | 0.1047 | 1.079 |
