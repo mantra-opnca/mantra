@@ -1683,6 +1683,48 @@ a compartment linearly and refuse an output endpoint by name.
 conditional negative log-likelihood and its joint gradient and Hessian, and through the
 higher-order path.
 
+**Affine dynamics and the matrix-exponential backend (issue #139).** Compilation proves, from
+the derivative expressions alone, whether a `generic_ode` component is affine in its state:
+`y' = A y + b`, with `A` and `b` functions of the parameters, random effects and covariates but
+not of the state, and constant between events. The proof is a structural rewrite of each
+derivative into `b_i + sum_j A_ij y_j` (`crates/mantra-model/src/affine_state.rs`): a state leaf
+is linear; a sum, difference or negation of affine terms is affine; a product is affine where at
+most one factor reads the state; a quotient where its denominator reads none; a data-conditioned
+`select` where both branches are. Every other operation applied to the state is nonlinear, and
+the degree is structural — `pow(x, 1)` and `x * x / x` are refused although their values are
+linear; nothing is decided by evaluating an expression. Two more things are refused because `A`
+or `b` would vary between events: a coefficient reading a covariate declared with `smooth`
+imputation (directly or through an individual parameter), and a transit input. Step-imputed and
+categorical covariate series are accepted; their values change only at breakpoints. Every reason
+is reported by name (`inspect-model`, `execution.components[].affine_in_state`).
+
+A component proved affine executes on the **matrix-exponential backend**: between events its
+state is advanced by the Padé exponential of the augmented generator `[[A, b + u], [0, 0]]`
+(`u` the running finite-duration doses), on the authored `matrix_exponential` component's own
+event loop and step, with `A` and `b` evaluated by a tape over the derivatives' own leaves at
+every derivative order. Dosing, routes, initial state and resets, model-sourced and
+event-scoped dose values, step-series covariate breakpoints and the endpoint read-out (a
+compartment or a declared output) are the component's own. Like issue #92's, this is an
+execution backend, not a change of model: the package, its canonical JSON and its semantic hash
+are unchanged, and the plan reports the choice as a compilation notice
+(`proved_affine_matrix_exponential_backend`, with the component id, authored kind, resolved
+backend and reason), printed under `execution` by `inspect-model`, written once to stderr per
+command and recorded in a run bundle's `model.compilation_notices`. On an affine component the
+exponential is exact to rounding where the integrator is exact to its tolerance
+(`validation/generic_ode_affine/README.md`), so its objective has no solver noise floor and the
+`--generic-ode-solver-*`/tolerance flags do not apply to it.
+
+A proved-affine component whose plan has occasion-level, period-level or lumped random effects
+stays on the integrator, with a `proved_affine_kept_on_integrator` notice: the occasion
+treatments' truncated derivative scopes (block elimination, washout, lookahead) exist only on the
+integrator's loop. The runtime policy chooses the integrator for any component with
+`GenericOdeSolverPolicy::backend = integrator` (`--generic-ode-backend integrator`); `auto`, the
+default, takes the backend compilation resolved. The checkpointed adjoint and the directional
+research primitives (issues #128/#129) integrate the right-hand side and refuse, by name, a
+component the exponential executes, as every other exact kernel does; the `ode_output_integral`
+of a compartment is exact on the exponential (an output's integral is refused on either
+backend).
+
 The existing `mantra.model-package/v1alpha1` one-compartment representation and
 v1alpha2/v1alpha3/v1alpha4 graphs are supported read-only migration inputs. Loading them
 constructs the equivalent v1alpha5 graph, reports zero dropped records and zero

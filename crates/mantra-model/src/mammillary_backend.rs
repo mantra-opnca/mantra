@@ -14,7 +14,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{CompiledComponent, SemanticId};
+use crate::{CompiledComponent, CompiledGenericOdeBackend, SemanticId};
 
 /// The largest number of reversible peripherals the analytical spectral kernel executes: the
 /// characteristic polynomial of the `(1 + peripherals)`-square rate matrix is then a quartic.
@@ -50,6 +50,47 @@ impl CompiledMammillaryBackend {
     }
 }
 
+/// The algorithm a compiled component's state is propagated by, where its kind has more than one
+/// (issues #92, #139): what `inspect-model` and a [`CompilationNotice`] report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionBackend {
+    /// `mammillary_linear`'s eigenvalues by radicals and Sylvester projectors.
+    AnalyticalSpectral,
+    /// The Padé scaling-and-squaring exponential of the augmented generator.
+    MatrixExponential,
+    /// A numerical, error-controlled integrator (`generic_ode`).
+    Integrator,
+}
+
+impl ExecutionBackend {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::AnalyticalSpectral => "analytical_spectral",
+            Self::MatrixExponential => "matrix_exponential",
+            Self::Integrator => "integrator",
+        }
+    }
+}
+
+impl From<CompiledMammillaryBackend> for ExecutionBackend {
+    fn from(backend: CompiledMammillaryBackend) -> Self {
+        match backend {
+            CompiledMammillaryBackend::AnalyticalSpectral => Self::AnalyticalSpectral,
+            CompiledMammillaryBackend::MatrixExponential => Self::MatrixExponential,
+        }
+    }
+}
+
+impl From<CompiledGenericOdeBackend> for ExecutionBackend {
+    fn from(backend: CompiledGenericOdeBackend) -> Self {
+        match backend {
+            CompiledGenericOdeBackend::Integrator => Self::Integrator,
+            CompiledGenericOdeBackend::MatrixExponential => Self::MatrixExponential,
+        }
+    }
+}
+
 /// The stable code of a [`CompilationNotice`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -57,6 +98,12 @@ pub enum CompilationNoticeCode {
     /// A `mammillary_linear` component with more peripherals than the analytical kernel solves
     /// executes on the matrix-exponential backend.
     InferredMatrixExponentialBackend,
+    /// A `generic_ode` component compilation proved affine in its state executes on the
+    /// matrix-exponential backend instead of the integrator (issue #139).
+    ProvedAffineMatrixExponentialBackend,
+    /// A `generic_ode` component compilation proved affine in its state is still integrated, for
+    /// the reason the notice gives (issue #139).
+    ProvedAffineKeptOnIntegrator,
 }
 
 /// What compilation decided about how a model executes that is not written in the model: the
@@ -69,8 +116,10 @@ pub struct CompilationNotice {
     pub component_id: SemanticId,
     /// The authored component kind.
     pub authored_kind: String,
-    pub resolved_backend: CompiledMammillaryBackend,
-    pub peripheral_count: usize,
+    pub resolved_backend: ExecutionBackend,
+    /// The number of reversible peripherals of a `mammillary_linear` component.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peripheral_count: Option<usize>,
     pub reason: String,
 }
 
@@ -98,8 +147,8 @@ pub(crate) fn notices(kernel: &CompiledComponent) -> Vec<CompilationNotice> {
                 code: CompilationNoticeCode::InferredMatrixExponentialBackend,
                 component_id: mammillary.id.clone(),
                 authored_kind: "mammillary_linear".into(),
-                resolved_backend: mammillary.backend,
-                peripheral_count: peripherals,
+                resolved_backend: mammillary.backend.into(),
+                peripheral_count: Some(peripherals),
                 reason: format!(
                     "{peripherals} reversible peripheral compartments exceed the analytical \
 kernel's limit of {ANALYTICAL_PERIPHERAL_LIMIT} (its characteristic polynomial would have degree \
@@ -110,6 +159,41 @@ are unchanged",
                 ),
             }]
         }
+        CompiledComponent::GenericOde(ode)
+            if ode.backend == CompiledGenericOdeBackend::MatrixExponential =>
+        {
+            let form = ode.affine_state.form();
+            vec![CompilationNotice {
+                code: CompilationNoticeCode::ProvedAffineMatrixExponentialBackend,
+                component_id: ode.id.clone(),
+                authored_kind: "generic_ode".into(),
+                resolved_backend: ExecutionBackend::MatrixExponential,
+                peripheral_count: None,
+                reason: format!(
+                    "its derivatives are affine in its {} compartments (y' = A y + b, with {} \
+nonzero rates and {} constant terms, constant between events), so the same system is propagated \
+exactly by the matrix exponential of its generator instead of the integrator; the model, its \
+dosing and its read-out are unchanged, and `--generic-ode-backend integrator` integrates it",
+                    ode.compartments.len(),
+                    form.map_or(0, |form| form.nonzero_rates()),
+                    form.map_or(0, |form| form.constant_terms()),
+                ),
+            }]
+        }
+        CompiledComponent::GenericOde(ode) => match &ode.kept_on_integrator {
+            Some(reason) => vec![CompilationNotice {
+                code: CompilationNoticeCode::ProvedAffineKeptOnIntegrator,
+                component_id: ode.id.clone(),
+                authored_kind: "generic_ode".into(),
+                resolved_backend: ExecutionBackend::Integrator,
+                peripheral_count: None,
+                reason: format!(
+                    "its derivatives are affine in its state, which the matrix exponential would \
+propagate exactly, but {reason}"
+                ),
+            }],
+            None => Vec::new(),
+        },
         _ => Vec::new(),
     }
 }

@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 env = dict(base_env)
                 if scale != "none":
                     env["MANTRA_EXPERIMENT_DERIV_ATOL"] = scale
-                cmd = [args.binary, "fit", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", opt,
+                cmd = [args.binary, "fit", "--generic-ode-backend", "integrator", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", opt,
                        "--threads", "1", "--max-iterations", "300", "--no-uncertainty", "--output", str(tmp / "fit.json"),
                        "--solver-telemetry", str(tmp / "tel.json"), "--generic-ode-solver-higher-order", higher]
                 if mapping.get("mantra_ode_solver"):

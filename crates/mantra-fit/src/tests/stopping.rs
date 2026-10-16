@@ -127,7 +127,19 @@ fn plateau_gate_holds_across_natural_gradient_and_bfgs_code_paths() {
 fn noise_floor_stop_engages_only_below_the_floor_after_resolved_trials() {
     let (ode, _) = generic_ode_fixture();
     let analytical = perturbed_initial_model();
-    let policy = RuntimePolicy::default();
+    // The integrator's floor: the fixture is affine in its state, and its own backend, the
+    // matrix exponential, has none (issue #139).
+    let policy = RuntimePolicy {
+        generic_ode_solver: mantra_model::GenericOdeSolverPolicy {
+            backend: mantra_model::GenericOdeBackendChoice::Integrator,
+            ..mantra_model::GenericOdeSolverPolicy::default()
+        },
+        ..RuntimePolicy::default()
+    };
+    assert_eq!(
+        NoiseFloorStop::new(&ode, &RuntimePolicy::default(), -59.5).floor,
+        0.0
+    );
     let rtol = policy.generic_ode_solver.tolerances.rtol;
 
     let floor = NoiseFloorStop::new(&ode, &policy, -59.5).floor;

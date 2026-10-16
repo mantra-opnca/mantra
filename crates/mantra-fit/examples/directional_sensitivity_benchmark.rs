@@ -27,7 +27,7 @@ use mantra_data::{compile_events, load_event_document, SubjectEvents};
 use mantra_engine::{
     simulate_subject_with_directional_sensitivities, simulate_subject_with_sensitivities, telemetry,
 };
-use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{load_model_package, ExecutableModelPlan};
 use serde::Serialize;
 
 const REPEATS: usize = 50;
@@ -73,7 +73,7 @@ fn benchmark_fixture(
         mantra_model::CompiledComponent::GenericOde(ode) => ode.compartments.len(),
         _ => panic!("directional sensitivities are generic_ode-only"),
     };
-    let policy = GenericOdeSolverPolicy::default();
+    let policy = integrator();
 
     telemetry::reset();
     telemetry::enable();
@@ -236,4 +236,13 @@ fn main() {
     )
     .expect("write report");
     println!("wrote {path}");
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

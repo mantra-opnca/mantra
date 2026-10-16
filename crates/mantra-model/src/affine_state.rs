@@ -842,7 +842,9 @@ mod tests {
             kernel.backend,
             crate::CompiledGenericOdeBackend::MatrixExponential
         );
-        assert!(!moved.kernel.is_numerically_integrated());
+        assert!(!moved.is_numerically_integrated(crate::GenericOdeBackendChoice::Auto));
+        // The integrator stays reachable through the runtime policy.
+        assert!(moved.is_numerically_integrated(crate::GenericOdeBackendChoice::Integrator));
     }
 
     #[test]

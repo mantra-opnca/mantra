@@ -135,6 +135,9 @@ fn main() {
                 .unwrap_or_else(|_| panic!("{variable} must be a number"));
         }
     }
+    // The cross-validation compares FeRx's integrator with MANTRA's, so a FeRx case that MANTRA
+    // proves affine in its state (warfarin_ode, issue #139) is integrated here too.
+    policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
     policy
         .generic_ode_solver
         .tolerances

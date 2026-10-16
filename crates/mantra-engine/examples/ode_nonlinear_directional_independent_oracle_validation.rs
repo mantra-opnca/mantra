@@ -17,7 +17,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_directional_sensitivities;
-use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+use mantra_model::load_model_package;
 use mantra_reference::nonlinear_ode::michaelis_menten_state_and_sensitivity;
 
 fn main() {
@@ -56,7 +56,7 @@ fn main() {
         subject,
         &eta,
         &directions,
-        GenericOdeSolverPolicy::default(),
+        integrator(),
     )
     .expect("production directional JVP");
 
@@ -112,4 +112,13 @@ fn main() {
         "directional JVP disagreed with the independent closed-form oracle by {:e}",
         directional_max_abs_error
     );
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

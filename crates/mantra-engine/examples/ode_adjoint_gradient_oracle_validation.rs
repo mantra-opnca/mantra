@@ -25,7 +25,7 @@ use mantra_engine::{
     conditional_nll_adjoint_gradient, conditional_nll_directional_derivative,
     conditional_nll_joint_gradient_hessian,
 };
-use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+use mantra_model::load_model_package;
 
 struct FixtureCase {
     name: &'static str,
@@ -45,7 +45,7 @@ fn check_fixture(case: &FixtureCase) -> (f64, f64, serde_json::Value) {
         .document;
     let population = compile_events(&document.records).expect("compile events");
     let subject: &SubjectEvents = &population.subjects[0];
-    let policy = GenericOdeSolverPolicy::default();
+    let policy = integrator();
 
     let p = plan.fixed_parameter_ids.len();
     let r = plan.residual_parameter_ids().len();
@@ -205,4 +205,13 @@ fn main() {
 identity) by {:e} relative",
         overall_max_composability_rel_error
     );
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

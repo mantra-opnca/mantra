@@ -124,7 +124,7 @@ def timed(cmd, env):
 def run_mantra(sc, events, threads, tmp, tag):
     model = sc.mantra_model(sc.start, tmp, tag)
     out = Path(tmp) / f"{tag}.fit.json"
-    cmd = [str(rc.MANTRA), "fit", str(model), str(events), "--optimizer", "rtr", "--threads", str(threads), "--max-iterations", "300",
+    cmd = [str(rc.MANTRA), "fit", "--generic-ode-backend", "integrator", str(model), str(events), "--optimizer", "rtr", "--threads", str(threads), "--max-iterations", "300",
            "--no-uncertainty", "--output", str(out)]
     env = {**os.environ, "RAYON_NUM_THREADS": str(threads), "OMP_NUM_THREADS": "1"}
     res, wall, rss, why = timed(cmd, env)

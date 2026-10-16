@@ -21,7 +21,7 @@ use mantra_engine::{
     conditional_nll_adjoint_gradient, conditional_nll_directional_derivative,
     conditional_nll_joint_gradient_hessian,
 };
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::ExecutableModelPlan;
 
 #[path = "support/synthetic_generic_ode.rs"]
 mod synthetic_generic_ode;
@@ -40,7 +40,7 @@ fn check_case(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> (f64, f64, serde_json::Value) {
-    let policy = GenericOdeSolverPolicy::default();
+    let policy = integrator();
 
     let p = plan.fixed_parameter_ids.len();
     let r = plan.residual_parameter_ids().len();
@@ -203,4 +203,13 @@ fn main() {
 (composability identity) by {:e} relative",
         overall_max_composability_rel_error
     );
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

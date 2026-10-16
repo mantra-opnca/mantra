@@ -15,7 +15,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_sensitivities;
-use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+use mantra_model::load_model_package;
 use mantra_reference::nonlinear_ode::michaelis_menten_state_and_sensitivity;
 
 fn main() {
@@ -40,13 +40,8 @@ fn main() {
     let dose = 100.0;
     let eta = vec![0.0]; // Vmax_i = Vmax * exp(eta) = Vmax at eta = 0.
 
-    let production = simulate_subject_with_sensitivities(
-        &plan,
-        subject,
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .expect("production diffsol-backed prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(&plan, subject, &eta, integrator())
+        .expect("production diffsol-backed prediction + sensitivities");
 
     let mut rows = Vec::new();
     let mut state_max_abs_error: f64 = 0.0;
@@ -108,4 +103,13 @@ fn main() {
     )
     .expect("write report");
     println!("wrote {path}");
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

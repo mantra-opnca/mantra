@@ -47,7 +47,7 @@ pub fn resolve_gradient_backend(
     let gradient_only =
         optimizer.spec().auto_gradient_backend == AutoGradientBackend::AdjointOnGenericOde;
     if gradient_only
-        && plan.kernel.is_numerically_integrated()
+        && plan.is_numerically_integrated(policy.generic_ode_solver.backend)
         && plan.population_mixture.is_none()
         && policy.eta_predictor == EtaPredictorMode::Off
     {

@@ -379,8 +379,11 @@ fn the_callers_generic_ode_solver_policy_reaches_the_latent_zero_screens() {
         let loaded = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
         let population = compile_event_document(&loaded.document).unwrap();
 
-        let default = RuntimePolicy::default();
-        let mut loose = RuntimePolicy::default();
+        // The integrator's tolerance: the grouped plan is affine in its state, and its own
+        // backend, the matrix exponential, has none to reach (issue #139).
+        let mut default = RuntimePolicy::default();
+        default.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
+        let mut loose = default.clone();
         loose.generic_ode_solver.tolerances = GenericOdeTolerances {
             rtol: 1e-2,
             atol: 1e-3,

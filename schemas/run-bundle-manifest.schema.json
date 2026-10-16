@@ -177,15 +177,19 @@
           "type": "string"
         },
         "peripheral_count": {
+          "description": "The number of reversible peripherals of a `mammillary_linear` component.",
           "format": "uint",
           "minimum": 0,
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "reason": {
           "type": "string"
         },
         "resolved_backend": {
-          "$ref": "#/$defs/CompiledMammillaryBackend"
+          "$ref": "#/$defs/ExecutionBackend"
         }
       },
       "required": [
@@ -193,7 +197,6 @@
         "component_id",
         "authored_kind",
         "resolved_backend",
-        "peripheral_count",
         "reason"
       ],
       "type": "object"
@@ -205,20 +208,35 @@
           "const": "inferred_matrix_exponential_backend",
           "description": "A `mammillary_linear` component with more peripherals than the analytical kernel solves\nexecutes on the matrix-exponential backend.",
           "type": "string"
+        },
+        {
+          "const": "proved_affine_matrix_exponential_backend",
+          "description": "A `generic_ode` component compilation proved affine in its state executes on the\nmatrix-exponential backend instead of the integrator (issue #139).",
+          "type": "string"
+        },
+        {
+          "const": "proved_affine_kept_on_integrator",
+          "description": "A `generic_ode` component compilation proved affine in its state is still integrated, for\nthe reason the notice gives (issue #139).",
+          "type": "string"
         }
       ]
     },
-    "CompiledMammillaryBackend": {
-      "description": "How a compiled `mammillary_linear` component propagates its disposition.",
+    "ExecutionBackend": {
+      "description": "The algorithm a compiled component's state is propagated by, where its kind has more than one\n(issues #92, #139): what `inspect-model` and a [`CompilationNotice`] report.",
       "oneOf": [
         {
           "const": "analytical_spectral",
-          "description": "Eigenvalues by radicals and Sylvester projectors (0-3 peripherals).",
+          "description": "`mammillary_linear`'s eigenvalues by radicals and Sylvester projectors.",
           "type": "string"
         },
         {
           "const": "matrix_exponential",
-          "description": "Padé scaling-and-squaring exponential of the rate matrix, augmented by the depots and the\nconstant inputs (4 or more peripherals).",
+          "description": "The Padé scaling-and-squaring exponential of the augmented generator.",
+          "type": "string"
+        },
+        {
+          "const": "integrator",
+          "description": "A numerical, error-controlled integrator (`generic_ode`).",
           "type": "string"
         }
       ]

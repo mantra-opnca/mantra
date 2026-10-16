@@ -33,7 +33,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_second_order_sensitivities;
-use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+use mantra_model::load_model_package;
 use mantra_reference::ode::{linear_ode_state_and_second_order_sensitivity, Mat};
 
 // First-order system matrix and its individual-parameter derivatives — identical to
@@ -178,13 +178,9 @@ fn main() {
     let eta: Vec<f64> = vec![0.15]; // Nontrivial, so eta-direction Hessian entries are exercised.
     let cl_i = cl * eta[0].exp();
 
-    let production = simulate_subject_with_joint_second_order_sensitivities(
-        &plan,
-        subject,
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .expect("production joint second-order sensitivities");
+    let production =
+        simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta, integrator())
+            .expect("production joint second-order sensitivities");
 
     let a = matrix(cl_i, v1, q, v2);
     let da = vec![
@@ -275,4 +271,13 @@ fn main() {
     )
     .expect("write report");
     println!("wrote {path}");
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

@@ -50,6 +50,13 @@ struct Cli {
     /// (`validation/generic_ode_speed/README.md`). Must be in (0, 1e-2].
     #[arg(long, global = true, value_name = "RTOL")]
     generic_ode_rtol: Option<f64>,
+    /// Which backend executes a `generic_ode` component (issue #139): `auto` (the default) takes
+    /// the one compilation resolved — the matrix exponential for a component proved affine in its
+    /// state (`inspect-model` reports `affine_in_state`), the integrator otherwise — and
+    /// `integrator` integrates every `generic_ode`, also a proved-affine one. The `--generic-ode-*`
+    /// solver and tolerance flags apply only where the integrator runs.
+    #[arg(long, global = true, value_name = "BACKEND")]
+    generic_ode_backend: Option<String>,
     /// Absolute error tolerance of every `generic_ode` solve. Default `1e-10`. Must be positive.
     #[arg(long, global = true, value_name = "ATOL")]
     generic_ode_atol: Option<f64>,
@@ -354,6 +361,13 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
             };
             tolerances.validate().map_err(anyhow::Error::msg)?;
             tolerances
+        },
+        backend: match cli.generic_ode_backend.as_deref() {
+            None | Some("auto") => model::GenericOdeBackendChoice::Auto,
+            Some("integrator") => model::GenericOdeBackendChoice::Integrator,
+            Some(other) => {
+                anyhow::bail!("--generic-ode-backend must be `auto` or `integrator`, got `{other}`")
+            }
         },
     })
 }
@@ -1968,6 +1982,12 @@ fn compile_checked(
 /// notice.
 fn warn_compilation_notices(plan: &model::ExecutableModelPlan) {
     for notice in plan.compilation_notices() {
+        // `--generic-ode-backend integrator` overrides the backend this notice announces.
+        if notice.code == model::CompilationNoticeCode::ProvedAffineMatrixExponentialBackend
+            && generic_ode_backend_choice() == model::GenericOdeBackendChoice::Integrator
+        {
+            continue;
+        }
         eprintln!("warning: {}", notice.message());
     }
 }
@@ -1983,10 +2003,14 @@ fn execution_summary(plan: &model::ExecutableModelPlan) -> serde_json::Value {
         "authored_kind": kernel.kind_name(),
         "resolved_backend": kernel
             .resolved_backend()
-            .map(model::CompiledMammillaryBackend::name),
+            .map(model::ExecutionBackend::name),
     });
     if let Some(analysis) = plan.generic_ode_affine_state() {
         component["affine_in_state"] = json!(analysis.summary());
+        // What this invocation runs, after `--generic-ode-backend` (issue #139).
+        component["executes_on"] = json!(plan
+            .generic_ode_backend(generic_ode_backend_choice())
+            .map(|backend| model::ExecutionBackend::from(backend).name()));
     }
     json!({
         "components": [component],
@@ -2062,8 +2086,18 @@ fn main() -> Result<()> {
     outcome
 }
 
+/// The run's `--generic-ode-backend` choice (issue #139), set once by [`run`] before any model is
+/// loaded: [`warn_compilation_notices`] does not announce a backend the run overrides.
+static GENERIC_ODE_BACKEND: std::sync::OnceLock<model::GenericOdeBackendChoice> =
+    std::sync::OnceLock::new();
+
+fn generic_ode_backend_choice() -> model::GenericOdeBackendChoice {
+    GENERIC_ODE_BACKEND.get().copied().unwrap_or_default()
+}
+
 fn run(cli: Cli) -> Result<()> {
     let generic_ode_solver = generic_ode_solver_policy_from_cli(&cli)?;
+    let _ = GENERIC_ODE_BACKEND.set(generic_ode_solver.backend);
     match cli.command {
         Command::BindData {
             source,

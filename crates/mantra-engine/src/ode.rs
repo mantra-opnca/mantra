@@ -94,11 +94,11 @@ const OBJECTIVE_NOISE_SAFETY: f64 = 10.0;
 /// disables every noise-aware shortcut, so those kernels are bitwise unchanged.
 pub(crate) fn objective_noise_floor(
     plan: &ExecutableModelPlan,
-    tolerances: GenericOdeTolerances,
+    solver: GenericOdeSolverPolicy,
     objective: f64,
 ) -> f64 {
-    if plan.kernel.is_numerically_integrated() {
-        OBJECTIVE_NOISE_SAFETY * tolerances.rtol * objective.abs().max(1.0)
+    if plan.is_numerically_integrated(solver.backend) {
+        OBJECTIVE_NOISE_SAFETY * solver.tolerances.rtol * objective.abs().max(1.0)
     } else {
         0.0
     }
@@ -16495,7 +16495,10 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &plan,
             &subject,
             &eta,
-            GenericOdeSolverPolicy::default(),
+            mantra_model::GenericOdeSolverPolicy {
+                backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                ..mantra_model::GenericOdeSolverPolicy::default()
+            },
         );
         crate::telemetry::disable();
         let snapshot = crate::telemetry::snapshot();
@@ -16988,7 +16991,10 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &plan,
             &subject,
             &eta,
-            GenericOdeSolverPolicy::default(),
+            mantra_model::GenericOdeSolverPolicy {
+                backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                ..mantra_model::GenericOdeSolverPolicy::default()
+            },
         );
         crate::telemetry::disable();
         let snapshot = crate::telemetry::snapshot();
@@ -17029,7 +17035,15 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default());
+        let result = simulate_subject(
+            &plan,
+            &subject,
+            &eta,
+            mantra_model::GenericOdeSolverPolicy {
+                backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                ..mantra_model::GenericOdeSolverPolicy::default()
+            },
+        );
         crate::telemetry::disable();
         let snapshot = crate::telemetry::snapshot();
         result.unwrap();
@@ -17302,6 +17316,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 &eta,
                 GenericOdeSolverPolicy {
                     second_order: method,
+                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
                     ..GenericOdeSolverPolicy::default()
                 },
             )
@@ -17457,6 +17472,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 &[0.0],
                 GenericOdeSolverPolicy {
                     second_order: method,
+                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
                     ..GenericOdeSolverPolicy::default()
                 },
             );

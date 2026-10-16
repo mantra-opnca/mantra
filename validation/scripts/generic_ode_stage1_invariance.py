@@ -59,7 +59,7 @@ def prepare(case_name, tmp):
 
 def run(binary, model, events, optimizer, tmp):
     out, tel = tmp / "fit.json", tmp / "tel.json"
-    cmd = [str(binary), "fit", str(model), str(events), "--optimizer", optimizer, "--threads", "1",
+    cmd = [str(binary), "fit", "--generic-ode-backend", "integrator", str(model), str(events), "--optimizer", optimizer, "--threads", "1",
            "--max-iterations", "300", "--no-uncertainty", "--solver-telemetry", str(tel), "--output", str(out)]
     t0 = time.perf_counter()
     res = subprocess.run(cmd, capture_output=True, text=True)

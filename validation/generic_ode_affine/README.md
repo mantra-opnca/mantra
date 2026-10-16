@@ -167,8 +167,9 @@ new value and evaluates the generator again. The loop is shared through a `Linea
 authored component's implementation does exactly what its loop did before, and its tests are
 unchanged.
 
-At this stage the backend is reached only through `ExecutableModelPlan::with_generic_ode_backend`,
-a validation override. The default is still the integrator.
+The evidence below was gathered with the backend forced by
+`ExecutableModelPlan::with_generic_ode_backend`, a validation override, before the decision in
+section 4 made it what compilation resolves.
 
 ### Agreement with the integrator
 
@@ -252,25 +253,67 @@ What this shows:
 - **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to
   the integrator's tolerance (objective gaps `1e-13` to `2e-7`).
 
-### What does not run on the backend yet
+### How each entry point runs it
 
-Only the kernel dispatch (`GenericOdeDispatch`) is routed, at every order. That covers simulation,
-the Laplace objective and its closures, and therefore every fit through the default gradient. The
-other `generic_ode`-specific entry points still run the integrator on a plan forced onto the
-backend:
+Every `generic_ode` path below the kernel dispatch (`GenericOdeDispatch`) is routed at every order:
+simulation, the Laplace objective and its closures, every fit. The other `generic_ode`-specific
+entry points:
 
-| entry point | what it is | what it needs |
+| entry point | what it is | on the matrix-exponential backend |
 |:--|:--|:--|
-| `conditional_nll_adjoint_gradient` | checkpointed adjoint (issue #129) | `Auto` no longer picks it for this backend; an explicit request falls back or is refused |
-| `simulate_subject_with_directional_sensitivities`, the conditional-mode directional cross term | matrix-free research primitives (issues #128/#129) | a directional seeding of the same loop, or a refusal as every other kernel has |
-| occasion-aware execution (`occasion_execution.rs`, value, second and directed third order) | IOV kernels (issue #244) | the loop already takes an occasion drive; it cannot yet combine one with series-covariate breakpoints |
-| `evaluate_probes` with decision seeds, `evaluate_ode_window_integral` | derived metrics (issues #64/#66) | probes through the same loop; an exact window integral of a compartment by an augmented exponential; an output's integral stays on the integrator |
-| lane passes (`lane_passes.rs`) | batched lanes (issue #17) | the matrix-exponential lane pass or none |
+| `conditional_nll_adjoint_gradient` | checkpointed adjoint (issue #129) | refused by name, as on every other exact kernel; `Auto` resolves to the closure |
+| `simulate_subject_with_directional_sensitivities`, the conditional-mode directional cross term | matrix-free research primitives (issues #128/#129) | refused by name |
+| occasion-aware execution (value and second order) | IOV kernels (issue #244) | the closed-form kernels' occasion loop, carrying series-covariate values across each reseed (held to the piecewise closed form in `crates/mantra-engine/tests/occasion_series_covariates.rs`); compilation keeps such a plan on the integrator (section 4) |
+| `evaluate_probes`, with or without decision seeds | derived metrics (issues #64/#66) | the same loop and read-out as an observation |
+| `evaluate_ode_window_integral` | derived metrics (issue #64) | a compartment's integral is exact (the system augmented by `z' = x_c`; held to a hand-derived closed form to `1e-12`); an output's is refused on either backend |
+| lane passes (`lane_passes.rs`) | batched lanes (issue #17) | the scalar loop, as for issue #92's inferred backend |
 
 Fixed in passing (issue #139): a backend a plan was set to now survives the recompile a value
 update makes (`ExecutableModelPlan::carry_held_into`). Before this, a fit of a plan forced onto the
 other backend ran the default one from its first step. That held for `with_mammillary_backend`
 too; none of issue #92's evidence fitted through it. The objective's noise floor, the `Auto`
 gradient backend, a fit's noise-floor wording and the event-scoped value trace now ask whether the
-kernel is numerically integrated (`CompiledComponent::is_numerically_integrated`), not whether it
-is a `generic_ode`.
+kernel is numerically integrated (`ExecutableModelPlan::is_numerically_integrated`, under the run's
+backend choice), not whether it is a `generic_ode`.
+
+## 4. The decision and what it changed
+
+The evidence went to the issue's decision gate, which chose:
+
+- **Automatic, with an override.** Compilation resolves the matrix-exponential backend for a
+  component it proves affine, from the proof alone, and says so in a compilation notice
+  (`proved_affine_matrix_exponential_backend`: `inspect-model`, once on stderr, a run bundle's
+  `model.compilation_notices`). The package and its semantic hash are unchanged. The runtime
+  policy can still ask for the integrator (`GenericOdeSolverPolicy::backend = integrator`,
+  `--generic-ode-backend integrator`).
+- **Occasion models stay on the integrator.** A proved-affine component whose plan has
+  occasion-level, period-level or lumped random effects is resolved to the integrator, with a
+  `proved_affine_kept_on_integrator` notice. The occasion treatments' truncated derivative scopes
+  (block elimination, washout, lookahead) exist only on the integrator's loop, and moving such a
+  plan would refuse what runs today or mix backends within one evaluation.
+- **Port every entry point, refuse what has no form.** See the table above.
+- **Studies that measure the integrator keep it.** The FeRx harness and its CLI benchmarks, the
+  `generic_ode` speed, stepper and admissibility studies, the fit-cost twin, the ODE oracle
+  validations, the adjoint and directional studies, the composition step traces, the
+  authored-versus-ODE benchmark and the `generic_ode` rows of the initial-state and
+  state-dependent-dosing kernel tables all pass the integrator explicitly. The tests that exercise
+  the integrator's own primitives do the same.
+
+Two parity rules keep the backend from accepting what the component's integrator refuses:
+
+- A model that sources dose values (issue #99) resolves only instantaneous, unlagged doses on
+  either backend. The integrator refuses a recorded lag or infusion by name, and so does this
+  backend.
+- A covariate bound with smooth imputation after compilation (`with_series_backed_covariates`)
+  sends the plan back to the integrator.
+
+**What moved in the every-commit evidence.** These are the `generic_ode` models that now execute
+exactly; each move is the integrator's error disappearing:
+
+- `validation/model_composition`: lowered one-compartment and mammillary children against their
+  closed forms, `1e-9` to `1e-14`. The Weibull objective gap that the integrator's absolute
+  tolerance caused (`0.00127`) is gone.
+- `validation/commutability`: a `generic_ode` fixture's prediction check, `2.7e-6` to `4e-14`.
+- `validation/nested_random_effects`: the group-hub kernel mismatch, `3.7e-13` to `0`.
+- `validation/derived_metrics`, `validation/diagnostics` and `validation/decision_uncertainty`:
+  values on `generic_ode` fixtures, below `1e-6` relative.

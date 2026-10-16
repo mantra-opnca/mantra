@@ -374,7 +374,12 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
     seeder: &'s dyn LatentSeeder<T>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    if !matches!(model.kernel, CompiledComponent::MammillaryLinear(_)) {
+    // Mammillary reseeds its drive at each breakpoint; a `generic_ode` on the matrix exponential
+    // enters each breakpoint's value and carries it across a reseed (issue #139).
+    if !matches!(
+        model.kernel,
+        CompiledComponent::MammillaryLinear(_) | CompiledComponent::GenericOde(_)
+    ) {
         require_no_series_covariates(model)?;
     }
     if dose_events::events_for_execution(model, subject)?
@@ -482,6 +487,17 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
             })?;
             crate::staged_absorption::simulate_subject_staged_forward(
                 model, subject, None, probes, &mut drive,
+            )
+        }
+        CompiledComponent::GenericOde(_) => {
+            // Reached only on the matrix-exponential backend (issue #139); the generator is
+            // evaluated from the seeded leaves, as for `matrix_exponential`.
+            let mut drive = drive(model, schedule, period_schedule, seeder, |_, (f, r)| {
+                Ok((f.clone(), r.clone()))
+            })?;
+            let (fixed, random) = seeder.maps(0, 0)?;
+            crate::generic_ode_exponential::simulate_subject_with_occasion(
+                model, subject, &fixed, &random, probes, &mut drive,
             )
         }
         _ => unreachable!("only the closed-form kernels this module covers reach it"),

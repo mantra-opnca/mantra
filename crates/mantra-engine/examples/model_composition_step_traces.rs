@@ -127,6 +127,15 @@ fn policy(rtol: f64, atol: f64) -> GenericOdeSolverPolicy {
             atol,
             ..GenericOdeTolerances::default()
         },
+        ..integrator()
+    }
+}
+
+/// The integrator, also for a composition compilation proves affine in its state: the study
+/// counts the integrator's steps and errors (issue #139).
+fn integrator() -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
         ..GenericOdeSolverPolicy::default()
     }
 }
@@ -139,8 +148,7 @@ fn trace(plan: &ExecutableModelPlan, dose: f64) -> (Vec<Value>, Vec<f64>) {
     let events = subject(&endpoints(plan), dose);
     let eta = vec![0.0; plan.eta_dimension()];
     let (predictions, steps) = traced_ode_steps(|| {
-        simulate_subject_predictions(plan, &events, &eta, GenericOdeSolverPolicy::default())
-            .unwrap()
+        simulate_subject_predictions(plan, &events, &eta, integrator()).unwrap()
     });
     (
         steps

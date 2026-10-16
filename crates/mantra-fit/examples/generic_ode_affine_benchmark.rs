@@ -2,8 +2,8 @@
 //! exponential costs and changes, beside the integrator, on checked-in models.
 //!
 //! Each case is a model and event document the affine survey accepts. On each backend (the
-//! integrator under the default `GenericOdeSolverPolicy`, and the matrix exponential forced by
-//! `ExecutableModelPlan::with_generic_ode_backend`) it times:
+//! integrator, under the default `GenericOdeSolverPolicy`'s steppers and tolerances, and the matrix
+//! exponential, each set by `ExecutableModelPlan::with_generic_ode_backend`) it times:
 //!
 //! - simulating every subject at the population values (value only);
 //! - the Laplace population objective (`evaluate_population`: every subject's conditional mode
@@ -176,6 +176,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (plan, population) = load(&root, model, events);
         let exponential =
             plan.with_generic_ode_backend(CompiledGenericOdeBackend::MatrixExponential)?;
+        // Compilation resolves the exponential for these models (issue #139); the integrator arm
+        // is forced.
+        let plan = plan.with_generic_ode_backend(CompiledGenericOdeBackend::Integrator)?;
         eprintln!("{label}: integrator");
         let integrator = measure(&plan, &population);
         eprintln!("{label}: matrix exponential");

@@ -190,7 +190,14 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   Higham's `θ_6 = 0.5415` (#284; it was `1.87`), and the closed-form convolutions take
   their series within `|x| <= 0.5` (`kernel_steps::PHI_SERIES_BAND`, #285), where the
   direct quotient's `k`-th derivative loses `eps / x^k`. `validation/mammillary/README.md`
-  is the evidence.
+  is the evidence. A `generic_ode` compilation proves affine in its state (`y' = A y + b`, `A` and
+  `b` constant between events; a structural rewrite, never a sample —
+  `crates/mantra-model/src/affine_state.rs`, #139) executes on the same matrix-exponential loop
+  (`matrix_exponential::simulate_linear_system`, `generic_ode_exponential.rs`), notice
+  `proved_affine_matrix_exponential_backend`; occasion/period/lumped plans stay on the integrator,
+  `--generic-ode-backend integrator` (`GenericOdeSolverPolicy::backend`) forces it, and the
+  checkpointed adjoint and directional primitives refuse the exponential by name.
+  `validation/generic_ode_affine/README.md` is the evidence.
 - The executable subset is exactly one structural component with one or more
   continuous endpoints (#46, staged). Endpoints are conditionally independent
   given the random effects, own disjoint residual parameters, and each

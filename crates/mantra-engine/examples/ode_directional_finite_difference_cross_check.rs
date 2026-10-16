@@ -45,7 +45,7 @@ use mantra_engine::{
     conditional_nll, conditional_nll_directional_derivative, conditional_nll_gradient_hessian,
     simulate_subject, simulate_subject_with_directional_sensitivities,
 };
-use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{load_model_package, ExecutableModelPlan};
 
 /// Perturbs every fixed effect's *value* along `direction`'s fixed-effect block by `h` in the
 /// log-positive chart (`new_value = value * exp(h * v)`), matching the identity
@@ -119,7 +119,7 @@ fn main() {
     let eta = vec![0.0];
     let p = plan.fixed_parameter_ids.len();
     let r = plan.residual_parameter_ids().len();
-    let policy = GenericOdeSolverPolicy::default();
+    let policy = integrator();
     let h = 1e-4;
 
     // Mixed fixed+residual+eta directions, distinct from (but overlapping in spirit with) the
@@ -289,4 +289,13 @@ fn main() {
          {:e} relative, beyond this fixture's measured plateau",
         nll_max_rel_error
     );
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

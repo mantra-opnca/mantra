@@ -20,6 +20,17 @@ use serde_json::{json, Value};
 
 use DoseAdministration::{Extravascular as Ev, Iv};
 
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
 fn fixture(name: &str) -> Value {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures")
@@ -264,7 +275,7 @@ fn the_checkpointed_adjoint_follows_both_inflows() {
     // The adjoint supports only the bdf method.
     let bdf = GenericOdeSolverPolicy {
         first_order: mantra_model::GenericOdeSolverMethod::Bdf,
-        ..GenericOdeSolverPolicy::default()
+        ..integrator()
     };
     let adjoint = conditional_nll_adjoint_gradient(&routed, &subject, &e, bdf).unwrap();
     let (_, dense, _) = conditional_nll_joint_gradient_hessian(&routed, &subject, &e, bdf).unwrap();
@@ -289,7 +300,7 @@ fn adjoint_error(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> f64 {
     let e = eta(plan);
     let bdf = GenericOdeSolverPolicy {
         first_order: mantra_model::GenericOdeSolverMethod::Bdf,
-        ..GenericOdeSolverPolicy::default()
+        ..integrator()
     };
     let adjoint = conditional_nll_adjoint_gradient(plan, subject, &e, bdf).unwrap();
     let (_, dense, _) = conditional_nll_joint_gradient_hessian(plan, subject, &e, bdf).unwrap();
@@ -658,7 +669,7 @@ fn the_matrix_free_directional_derivative_follows_both_inflows() {
         ],
     );
     let (_, dense, _) =
-        conditional_nll_joint_gradient_hessian(&routed, &subject, &e, solver()).unwrap();
+        conditional_nll_joint_gradient_hessian(&routed, &subject, &e, integrator()).unwrap();
     let n = dense.len();
     let directions: Vec<Vec<f64>> = (0..n)
         .map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
@@ -668,7 +679,7 @@ fn the_matrix_free_directional_derivative_follows_both_inflows() {
         &subject,
         &e,
         &directions,
-        solver(),
+        integrator(),
     )
     .unwrap();
     for (a, d) in directional.iter().zip(&dense) {

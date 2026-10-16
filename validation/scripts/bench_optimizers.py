@@ -76,7 +76,7 @@ def mantra_arm(case, template, mapping, optimizer, tmp, tag, max_iter=300):
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
     mpath.write_text(json.dumps(model))
     base_optimizer, extra_flags = ARM_FLAGS.get(optimizer, (optimizer, []))
-    cmd = [str(MANTRA), "fit", str(mpath), str(case / "mantra/events.json"), "--optimizer", base_optimizer, "--threads", "1",
+    cmd = [str(MANTRA), "fit", "--generic-ode-backend", "integrator", str(mpath), str(case / "mantra/events.json"), "--optimizer", base_optimizer, "--threads", "1",
            "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty", *extra_flags]
     if mapping.get("mantra_ode_solver"):
         cmd += ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]]

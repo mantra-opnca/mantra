@@ -47,7 +47,7 @@ sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     (tmp / "model.json").write_text(json.dumps(template))
-    cmd = [str(bin_), "fit", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", args.optimizer,
+    cmd = [str(bin_), "fit", "--generic-ode-backend", "integrator", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", args.optimizer,
            "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
            "--solver-telemetry", str(tmp / "tel.json"), "--output", str(tmp / "fit.json")] + args.extra.split()
     t0 = time.perf_counter()

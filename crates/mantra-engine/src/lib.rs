@@ -1081,7 +1081,9 @@ pub fn simulate_subject_with_event_scoped_values(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<EventScopedValues>)> {
-    if !model.event_scoped_parameters.is_empty() && model.kernel.is_numerically_integrated() {
+    if !model.event_scoped_parameters.is_empty()
+        && model.is_numerically_integrated(generic_ode_solver.backend)
+    {
         return Err(MantraError::Unsupported(
             "event-scoped values at observation records are not available for generic_ode \
 models: their observation records are integrated in one continuous run (issue #99)"
@@ -1670,7 +1672,7 @@ impl KernelDispatch for GenericOdeDispatch {
         // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
         // total BDF step count.
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-        if generic_ode_exponential::selected(model) {
+        if generic_ode_exponential::selected(model, generic_ode_solver) {
             return Ok(generic_ode_exponential::simulate_subject_forward(
                 model, subject, &fixed, &random, None,
             )?
@@ -1707,7 +1709,7 @@ impl KernelDispatch for GenericOdeDispatch {
         // exactly like any other id in the map — no change needed to `simulate_subject_ode_forward`
         // itself.
         let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
-        if generic_ode_exponential::selected(model) {
+        if generic_ode_exponential::selected(model, generic_ode_solver) {
             return Ok(generic_ode_exponential::simulate_subject_forward(
                 model, subject, &fixed, &random, probes,
             )?
@@ -1738,7 +1740,7 @@ impl KernelDispatch for GenericOdeDispatch {
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-        let predictions = if generic_ode_exponential::selected(model) {
+        let predictions = if generic_ode_exponential::selected(model, generic_ode_solver) {
             generic_ode_exponential::simulate_subject_forward(
                 model, subject, &fixed, &random, probes,
             )?
@@ -1780,7 +1782,7 @@ impl KernelDispatch for GenericOdeDispatch {
             policy,
             fixed_direction,
         );
-        let predictions = if generic_ode_exponential::selected(model) {
+        let predictions = if generic_ode_exponential::selected(model, generic_ode_solver) {
             generic_ode_exponential::simulate_subject_forward(
                 model, subject, &fixed, &random, None,
             )?
@@ -1809,7 +1811,7 @@ impl KernelDispatch for GenericOdeDispatch {
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
         carrier: CarrierChoice,
     ) -> Result<Vec<SecondOrderPrediction>> {
-        if generic_ode_exponential::selected(model) {
+        if generic_ode_exponential::selected(model, generic_ode_solver) {
             return second_order_pass::generic_ode_exponential(
                 model, subject, eta, seeding, probes, carrier,
             );
@@ -2765,6 +2767,11 @@ pub fn simulate_subject_with_directional_sensitivities(
     directions: &[Vec<f64>],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionDirectionalSensitivity>> {
+    generic_ode_exponential::reject(
+        model,
+        generic_ode_solver,
+        "simulate_subject_with_directional_sensitivities",
+    )?;
     reject_occasion_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
     reject_group_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
     reject_residual_effect_bindings(model, "simulate_subject_with_directional_sensitivities")?;
@@ -2934,6 +2941,11 @@ pub fn conditional_nll_adjoint_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    generic_ode_exponential::reject(
+        model,
+        generic_ode_solver,
+        "conditional_nll_adjoint_gradient",
+    )?;
     reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_group_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_residual_effect_bindings(model, "conditional_nll_adjoint_gradient")?;
@@ -3057,6 +3069,11 @@ pub fn simulate_subject_with_conditional_mode_directional_sensitivities(
     theta_fixed_direction: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionConditionalModeDirectionalSensitivity>> {
+    generic_ode_exponential::reject(
+        model,
+        generic_ode_solver,
+        "simulate_subject_with_conditional_mode_directional_sensitivities",
+    )?;
     reject_occasion_level_random_effects(
         model,
         "simulate_subject_with_conditional_mode_directional_sensitivities",
@@ -4259,6 +4276,11 @@ pub(crate) fn evaluate_probes(
         CompiledComponent::MatrixExponential(_) => {
             matrix_exponential::evaluate_probes(model, subject, eta)
         }
+        CompiledComponent::GenericOde(_)
+            if generic_ode_exponential::selected(model, generic_ode_solver) =>
+        {
+            generic_ode_exponential::evaluate_probes(model, subject, eta)
+        }
         CompiledComponent::GenericOde(_) => {
             let mut probes = Vec::new();
             if model.decision_seeds.is_some() {
@@ -4315,6 +4337,17 @@ pub(crate) fn evaluate_ode_window_integral(
              other kernel uses `adaptive_probe`"
                 .into(),
         ));
+    };
+    // On the matrix-exponential backend a compartment's integral is exact (issue #139); an
+    // output's, a nonlinear function of the state, is integrated as on the integrator.
+    if generic_ode_exponential::selected(model, generic_ode_solver)
+        && generic_ode_exponential::window_integral(model, subject, eta, integral)?
+    {
+        return Ok(());
+    }
+    let generic_ode_solver = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..generic_ode_solver
     };
     let (fixed, random) = ode::seed_fixed_and_random(model, eta);
     ode::simulate_subject_ode_forward_integrating(
@@ -6969,7 +7002,7 @@ pub fn population_objective_noise_floor(
     policy: &RuntimePolicy,
     objective: f64,
 ) -> f64 {
-    ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, objective)
+    ode::objective_noise_floor(model, policy.generic_ode_solver, objective)
 }
 
 /// Multiple of `f64::EPSILON * max(1, |objective|)` below which a predicted decrease of one
@@ -7009,7 +7042,7 @@ fn conditional_objective_resolution(
     policy: &RuntimePolicy,
     objective: f64,
 ) -> f64 {
-    ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, objective)
+    ode::objective_noise_floor(model, policy.generic_ode_solver, objective)
         .max(conditional_objective_rounding_floor(objective))
 }
 
@@ -9653,6 +9686,9 @@ mod tests {
 
     fn policy_with_rtol(rtol: f64) -> RuntimePolicy {
         let mut policy = RuntimePolicy::default();
+        // The integrator's tolerance: warfarin_ode is affine in its state, so its own backend
+        // would ignore it (issue #139).
+        policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
         policy.generic_ode_solver.tolerances.rtol = rtol;
         policy.generic_ode_solver.tolerances.atol = 1e-2 * rtol;
         policy
@@ -9669,7 +9705,9 @@ mod tests {
         // counts these solves.
         let _guard = crate::telemetry::test_guard();
         let (model, population) = warfarin_ode_perturbed_fixture();
-        let default = evaluate_population(&model, &population, &RuntimePolicy::default()).unwrap();
+        let mut integrated = RuntimePolicy::default();
+        integrated.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
+        let default = evaluate_population(&model, &population, &integrated).unwrap();
         let explicit = evaluate_population(&model, &population, &policy_with_rtol(1e-8)).unwrap();
         assert_eq!(
             default.objective, explicit.objective,
@@ -10202,10 +10240,19 @@ mod tests {
             "a rounding floor, not a tolerance: {large:e}"
         );
 
+        // warfarin_ode is affine in its state, so on its own backend it has no solver floor; the
+        // integrator's is the one compared here (issue #139).
         let (ode_model, _) = warfarin_ode_perturbed_fixture();
+        let policy = RuntimePolicy {
+            generic_ode_solver: mantra_model::GenericOdeSolverPolicy {
+                backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                ..Default::default()
+            },
+            ..policy
+        };
         assert_eq!(
             conditional_objective_resolution(&ode_model, &policy, 76.0),
-            ode::objective_noise_floor(&ode_model, policy.generic_ode_solver.tolerances, 76.0),
+            ode::objective_noise_floor(&ode_model, policy.generic_ode_solver, 76.0),
             "the solver floor is far above rounding and must win"
         );
     }
@@ -10220,16 +10267,35 @@ mod tests {
         let at = |rtol: f64| {
             ode::objective_noise_floor(
                 &model,
-                GenericOdeTolerances {
-                    rtol,
-                    atol: 1e-10,
-                    ..GenericOdeTolerances::default()
+                mantra_model::GenericOdeSolverPolicy {
+                    tolerances: GenericOdeTolerances {
+                        rtol,
+                        atol: 1e-10,
+                        ..GenericOdeTolerances::default()
+                    },
+                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                    ..Default::default()
                 },
                 76.0,
             )
         };
         assert!((at(1e-8) - 10.0 * 1e-8 * 76.0).abs() < 1e-18);
         assert!((at(1e-4) / at(1e-8) - 1e4).abs() < 1e-6);
+    }
+
+    /// A `generic_ode` executed by the matrix exponential (issue #139) is exact to rounding like
+    /// every closed-form kernel: no solver floor, whatever the tolerance says.
+    #[test]
+    fn objective_noise_floor_is_zero_for_a_generic_ode_on_the_matrix_exponential() {
+        let (model, _) = warfarin_ode_perturbed_fixture();
+        assert_eq!(
+            model.generic_ode_backend(mantra_model::GenericOdeBackendChoice::Auto),
+            Some(mantra_model::CompiledGenericOdeBackend::MatrixExponential)
+        );
+        assert_eq!(
+            ode::objective_noise_floor(&model, Default::default(), 76.0),
+            0.0
+        );
     }
 
     /// The floor is engaged only for `generic_ode`: an analytical kernel's objective is exact to

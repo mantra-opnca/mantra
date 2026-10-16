@@ -271,7 +271,7 @@ fn benchmark_dimension_sweep() -> serde_json::Value {
         let plan = synthetic_chain_model(spec);
         let subject = synthetic_chain_subject(100.0, &[0.5, 1.0, 2.0, 4.0]);
         let eta = vec![0.0; spec.n_eta];
-        let policy = mantra_model::GenericOdeSolverPolicy::default();
+        let policy = integrator();
         let p = plan.fixed_parameter_ids.len();
 
         let (_, _, hessian) = conditional_nll_gradient_hessian(&plan, &subject, &eta, policy)
@@ -344,7 +344,7 @@ fn main() {
     };
     let plan = synthetic_chain_model(spec);
     let subject = synthetic_chain_subject(100.0, &[0.5, 1.0, 2.0, 4.0, 8.0]);
-    let runtime_policy = RuntimePolicy::default();
+    let runtime_policy = integrated_policy();
     let generic_ode_solver = runtime_policy.generic_ode_solver;
 
     // Solve the conditional mode once, cold, and reuse this exact eta_hat for every check below --
@@ -403,4 +403,21 @@ fn main() {
     )
     .expect("write report");
     println!("wrote {path}");
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
+/// The default runtime policy on the integrator (issue #139); see [`integrator`].
+fn integrated_policy() -> mantra_model::RuntimePolicy {
+    mantra_model::RuntimePolicy {
+        generic_ode_solver: integrator(),
+        ..mantra_model::RuntimePolicy::default()
+    }
 }

@@ -58,7 +58,7 @@ def prepare(case_dir, point, tmp):
 def run(binary, model, events, extra, tmp):
     out, tel = tmp / "fit.json", tmp / "tel.json"
     t0 = time.perf_counter()
-    res = subprocess.run([binary, "fit", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
+    res = subprocess.run([binary, "fit", "--generic-ode-backend", "integrator", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
                           "--solver-telemetry", str(tel), "--output", str(out), *extra], capture_output=True, text=True, env=ONE_THREAD, timeout=300)
     wall = time.perf_counter() - t0
     if res.returncode:

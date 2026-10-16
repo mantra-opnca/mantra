@@ -67,7 +67,7 @@ def prepare(case, tmp):
 
 
 def fit(binary, model, events, extra, flags, out):
-    run([binary, "fit", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300", "--output", str(out), *extra, *flags])
+    run([binary, "fit", "--generic-ode-backend", "integrator", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300", "--output", str(out), *extra, *flags])
     return json.loads(out.read_text())
 
 

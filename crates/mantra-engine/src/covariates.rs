@@ -564,10 +564,27 @@ pub(crate) fn apply_due_series_breakpoints<T: DualNumber>(
     at_time: f64,
     dimension: usize,
 ) {
+    enter_due_series_breakpoints(breakpoints, fixed, None, at_time, dimension);
+}
+
+/// [`apply_due_series_breakpoints`] that also records each value it enters in `entered`, for a
+/// loop that rebuilds `fixed` from its seeds at an occasion switch and must carry the covariate
+/// values in force across it (the matrix-exponential loop, issue #139).
+pub(crate) fn enter_due_series_breakpoints<T: DualNumber>(
+    breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    fixed: &mut BTreeMap<SemanticId, T>,
+    mut entered: Option<&mut BTreeMap<SemanticId, T>>,
+    at_time: f64,
+    dimension: usize,
+) {
     while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
         let bp = breakpoints.remove(0);
         if !bp.stop_only {
-            fixed.insert(bp.id, T::constant(bp.value, dimension));
+            let value = T::constant(bp.value, dimension);
+            if let Some(entered) = entered.as_deref_mut() {
+                entered.insert(bp.id.clone(), value.clone());
+            }
+            fixed.insert(bp.id, value);
         }
     }
 }

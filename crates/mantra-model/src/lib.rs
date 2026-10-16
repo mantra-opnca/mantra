@@ -15,7 +15,7 @@ pub mod lanes;
 pub mod linalg;
 mod mammillary_backend;
 pub use mammillary_backend::{
-    CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend,
+    CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend, ExecutionBackend,
     ANALYTICAL_PERIPHERAL_LIMIT,
 };
 pub mod mbma;
@@ -3995,6 +3995,10 @@ pub struct CompiledOdeComponent {
     pub affine_state: AffineStateAnalysis,
     /// How the dynamics are propagated between events (issue #139).
     pub backend: CompiledGenericOdeBackend,
+    /// Why a component proved affine is still integrated, when it is: the plan has occasion-,
+    /// period-level or lumped random effects, whose truncated occasion derivative scopes exist
+    /// only on the integrator (issue #139).
+    pub kept_on_integrator: Option<String>,
 }
 
 /// How a compiled `generic_ode` component's dynamics are propagated between events (issue #139).
@@ -4109,21 +4113,13 @@ impl CompiledComponent {
     }
 
     /// The execution backend compilation resolved for this kernel, where its kind has more than
-    /// one (issue #92); `None` for a kind that executes one way.
-    pub fn resolved_backend(&self) -> Option<CompiledMammillaryBackend> {
+    /// one (issues #92, #139); `None` for a kind that executes one way.
+    pub fn resolved_backend(&self) -> Option<ExecutionBackend> {
         match self {
-            Self::MammillaryLinear(kernel) => Some(kernel.backend),
+            Self::MammillaryLinear(kernel) => Some(kernel.backend.into()),
+            Self::GenericOde(kernel) => Some(kernel.backend.into()),
             _ => None,
         }
-    }
-
-    /// Whether the kernel's state is advanced by a numerical, error-controlled integrator: a
-    /// `generic_ode` component on its integrator backend (issue #139). Its objective is then
-    /// resolved only to the solver's tolerance, and its gradient may take the checkpointed
-    /// adjoint; every other kernel, and a `generic_ode` executed by the matrix exponential, is
-    /// deterministic to rounding.
-    pub fn is_numerically_integrated(&self) -> bool {
-        matches!(self, Self::GenericOde(kernel) if kernel.backend == CompiledGenericOdeBackend::Integrator)
     }
 
     pub fn id(&self) -> &SemanticId {
@@ -6414,6 +6410,25 @@ fitter never touches"
         }
         let mut plan = self.clone();
         plan.series_backed_covariates = mapping.clone();
+        // The affine proof refused coefficients reading a covariate the model declares smooth; a
+        // binding that makes one smooth after compilation (the model's own declaration is what
+        // production binding reads, so only a direct call can) takes the integrator, which
+        // evaluates it continuously (issue #139).
+        if let Some(smooth) = mapping
+            .iter()
+            .find(|(_, binding)| matches!(binding.imputation, SeriesImputation::Smooth { .. }))
+        {
+            if let CompiledComponent::GenericOde(kernel) = &mut plan.kernel {
+                if kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+                    kernel.backend = CompiledGenericOdeBackend::Integrator;
+                    kernel.kept_on_integrator = Some(format!(
+                        "the covariate `{}` is bound with smooth imputation, which changes \
+continuously between events",
+                        smooth.0 .0
+                    ));
+                }
+            }
+        }
         Ok(plan)
     }
 
@@ -6735,6 +6750,51 @@ fitter never touches"
         };
         kernel.backend = backend;
         Ok(plan)
+    }
+
+    /// The backend a `generic_ode` component executes on under `choice` (issue #139): the one
+    /// compilation resolved, unless `choice` asks for the integrator. `None` for any other kind.
+    pub fn generic_ode_backend(
+        &self,
+        choice: GenericOdeBackendChoice,
+    ) -> Option<CompiledGenericOdeBackend> {
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return None;
+        };
+        Some(match choice {
+            GenericOdeBackendChoice::Integrator => CompiledGenericOdeBackend::Integrator,
+            GenericOdeBackendChoice::Auto => kernel.backend,
+        })
+    }
+
+    /// Whether the state is advanced by a numerical, error-controlled integrator under `choice`:
+    /// a `generic_ode` component on its integrator backend (issue #139). Its objective is then
+    /// resolved only to the solver's tolerance, and its gradient may take the checkpointed
+    /// adjoint; every other kernel, and a `generic_ode` executed by the matrix exponential, is
+    /// deterministic to rounding.
+    pub fn is_numerically_integrated(&self, choice: GenericOdeBackendChoice) -> bool {
+        self.generic_ode_backend(choice) == Some(CompiledGenericOdeBackend::Integrator)
+    }
+
+    /// A `generic_ode` proved affine whose plan has occasion-level, period-level or lumped random
+    /// effects stays on the integrator (issue #139): the occasion treatments' truncated derivative
+    /// scopes (block elimination, washout, lookahead) exist only on the integrator's loop, so moving
+    /// it would refuse what runs today, and a forward evaluation must not mix backends.
+    fn keep_occasion_models_on_the_integrator(&mut self) {
+        let occasions = self.occasion_block.is_some()
+            || self.period_block.is_some()
+            || !self.model.iov_lumped.is_empty();
+        if let CompiledComponent::GenericOde(kernel) = &mut self.kernel {
+            if occasions && kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+                kernel.backend = CompiledGenericOdeBackend::Integrator;
+                kernel.kept_on_integrator = Some(
+                    "its plan has occasion-level, period-level or lumped random effects, whose \
+truncated occasion derivative scopes (block elimination, washout, lookahead) exist only on the \
+integrator"
+                        .into(),
+                );
+            }
+        }
     }
 
     /// A copy of this plan whose `generic_ode` component executes on `backend`. Validation only:
@@ -15328,6 +15388,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
                 .map_or(&[][..], |occasion| &occasion.kappa_ids),
         )?;
         self.mark_aggregate_endpoints(&mut plan)?;
+        plan.keep_occasion_models_on_the_integrator();
         Ok(plan)
     }
 
@@ -16280,8 +16341,13 @@ declare exactly one"
                     landings,
                     routes: route_table,
                     tape,
+                    backend: if affine_state.form().is_some() {
+                        CompiledGenericOdeBackend::MatrixExponential
+                    } else {
+                        CompiledGenericOdeBackend::Integrator
+                    },
                     affine_state,
-                    backend: CompiledGenericOdeBackend::Integrator,
+                    kept_on_integrator: None,
                 })
             }
             StructuralComponent::MammillaryLinear {
@@ -24382,6 +24448,37 @@ pub struct GenericOdeSolverPolicy {
     /// Error tolerances every `generic_ode` solve runs at (issue #251, #253).
     #[serde(default)]
     pub tolerances: GenericOdeTolerances,
+    /// Which backend executes a `generic_ode` component (issue #139): the one compilation resolved
+    /// (`auto`, the default: the matrix exponential for a component proved affine in its state,
+    /// the integrator otherwise), or the integrator whatever compilation proved. Omitted from a
+    /// serialized policy at its default.
+    #[serde(default, skip_serializing_if = "GenericOdeBackendChoice::is_auto")]
+    pub backend: GenericOdeBackendChoice,
+}
+
+/// Which backend executes a `generic_ode` component (issue #139); see
+/// [`GenericOdeSolverPolicy::backend`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GenericOdeBackendChoice {
+    /// The backend compilation resolved.
+    #[default]
+    Auto,
+    /// The integrator, also for a component proved affine in its state.
+    Integrator,
+}
+
+impl GenericOdeBackendChoice {
+    pub fn is_auto(&self) -> bool {
+        *self == Self::Auto
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Integrator => "integrator",
+        }
+    }
 }
 
 fn default_second_order_method() -> GenericOdeSolverMethod {
@@ -24396,6 +24493,7 @@ impl Default for GenericOdeSolverPolicy {
             second_order: default_second_order_method(),
             higher_order: GenericOdeSolverMethod::Bdf,
             tolerances: GenericOdeTolerances::default(),
+            backend: GenericOdeBackendChoice::Auto,
         }
     }
 }
@@ -31356,7 +31454,7 @@ got {a1}"
             assert_eq!(kernel.backend, CompiledMammillaryBackend::MatrixExponential);
             assert_eq!(
                 plan.kernel.resolved_backend(),
-                Some(CompiledMammillaryBackend::MatrixExponential)
+                Some(ExecutionBackend::MatrixExponential)
             );
             assert_eq!(plan.kernel.kind_name(), "mammillary_linear");
             let notices = plan.compilation_notices();
@@ -31368,11 +31466,8 @@ got {a1}"
             );
             assert_eq!(notice.component_id.0, "PK");
             assert_eq!(notice.authored_kind, "mammillary_linear");
-            assert_eq!(
-                notice.resolved_backend,
-                CompiledMammillaryBackend::MatrixExponential
-            );
-            assert_eq!(notice.peripheral_count, peripheral_count);
+            assert_eq!(notice.resolved_backend, ExecutionBackend::MatrixExponential);
+            assert_eq!(notice.peripheral_count, Some(peripheral_count));
             assert!(notice.reason.contains("radicals"), "{}", notice.reason);
             let serialized = serde_json::to_value(notice).unwrap();
             assert_eq!(serialized["code"], "inferred_matrix_exponential_backend");
@@ -31426,7 +31521,7 @@ got {a1}"
             .unwrap();
         assert_eq!(
             plan.kernel.resolved_backend(),
-            Some(CompiledMammillaryBackend::AnalyticalSpectral)
+            Some(ExecutionBackend::AnalyticalSpectral)
         );
         assert!(plan.compilation_notices().is_empty());
         assert_eq!(plan.kernel.compartment_names().len(), 1 + 3 + 6);
@@ -31444,12 +31539,12 @@ got {a1}"
             .unwrap();
         assert_eq!(
             forced.kernel.resolved_backend(),
-            Some(CompiledMammillaryBackend::MatrixExponential)
+            Some(ExecutionBackend::MatrixExponential)
         );
         // The original is untouched.
         assert_eq!(
             plan.kernel.resolved_backend(),
-            Some(CompiledMammillaryBackend::AnalyticalSpectral)
+            Some(ExecutionBackend::AnalyticalSpectral)
         );
     }
 
@@ -31466,7 +31561,7 @@ got {a1}"
             );
             assert_eq!(
                 plan.kernel.resolved_backend(),
-                Some(CompiledMammillaryBackend::AnalyticalSpectral)
+                Some(ExecutionBackend::AnalyticalSpectral)
             );
             assert!(plan.compilation_notices().is_empty());
             let values = plan.mammillary_values(&[0.0]).unwrap();

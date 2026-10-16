@@ -409,6 +409,17 @@ use mantra_engine::{
     simulate_subject_with_joint_higher_order_sensitivities,
 };
 
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
 /// One-compartment IV as a `generic_ode` component predicting the Central *amount*: the oral
 /// fixture's IV reduction plus `A0`/`A0_i`, `dCentral/dt = -(CL_i / V_i) Central`.
 fn ode_model(initial_state: Value) -> Result<ExecutableModelPlan, String> {
@@ -572,7 +583,7 @@ fn generic_ode_reset_restores_the_baseline_and_drops_the_dose() {
 /// sensitivity is off by >= 1e-3 (measured) and fails.
 fn adjoint_matches_forward(plan: &ExecutableModelPlan, records: &[EventRecord], eta: &[f64]) {
     let population = compile_events(records).unwrap();
-    let solver = GenericOdeSolverPolicy::default();
+    let solver = integrator();
     let adjoint =
         conditional_nll_adjoint_gradient(plan, &population.subjects[0], eta, solver).unwrap();
     let dimension = adjoint.len();

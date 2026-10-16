@@ -360,6 +360,21 @@
       ],
       "type": "string"
     },
+    "GenericOdeBackendChoice": {
+      "description": "Which backend executes a `generic_ode` component (issue #139); see\n[`GenericOdeSolverPolicy::backend`].",
+      "oneOf": [
+        {
+          "const": "auto",
+          "description": "The backend compilation resolved.",
+          "type": "string"
+        },
+        {
+          "const": "integrator",
+          "description": "The integrator, also for a component proved affine in its state.",
+          "type": "string"
+        }
+      ]
+    },
     "GenericOdeSolverMethod": {
       "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the conservative,\nuniversally applicable method and the default at every order except `second_order`; `Auto`\n(issue #251) is the default there. `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures.\n`Tsit45`/`Esdirk34`/`Rodas4` remain explicit research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.\n\n`Auto` (issue #251) runs the explicit `Tsit45` stepper and, if that solve fails with a typed\nstiffness symptom (`OdeSolverFailureKind::StepBudgetExceeded` or `MinimumStepSizeReached`),\nre-solves the same segment with `Bdf`. It is stateless and deterministic: the same inputs\nalways take the same path, and a non-stiffness failure (a non-finite state, say) propagates\nunchanged. The reason it exists: at the same `rtol`, `bdf`'s global error is roughly 100x\n`tsit45`'s on a non-stiff model, and the conditional-mode search runs on the second-order\nsolve, so `bdf` there moves the reported mode (`validation/generic_ode_stepper_default/`).\nA stiff model pays for the failed explicit attempt before falling back. Supported at\n`value_only`, `first_order`, `second_order` and `higher_order` solves; the paths that cannot\nbe retried (window integrals, output integrals) reject it explicitly, and the checkpointed\nadjoint still requires `bdf` at `first_order`.",
       "oneOf": [
@@ -388,6 +403,10 @@
       "additionalProperties": false,
       "description": "Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is\ninsufficient because the physical ODE and its forward-over-forward augmented derivative\nsystems need not share the same stiffness characteristics — e.g. a non-stiff physical model's\nsecond-order augmented system can still be effectively stiff. Field names mirror\n`mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so\nthe mapping from policy to call site is unambiguous.\n\nDefaults (issue #251): `bdf` at `value_only`, `first_order` and `higher_order`, and `auto`\n(`tsit45` with a `bdf` fallback) at `second_order`. The measurement behind it\n(`validation/generic_ode_stepper_default/README.md`): every bit of the conditional mode's\nsolver error comes from the second-order solve, and `tsit45` there is more accurate at the same\n`rtol` and no slower on non-stiff models, while the other orders show no such gain.",
       "properties": {
+        "backend": {
+          "$ref": "#/$defs/GenericOdeBackendChoice",
+          "description": "Which backend executes a `generic_ode` component (issue #139): the one compilation resolved\n(`auto`, the default: the matrix exponential for a component proved affine in its state,\nthe integrator otherwise), or the integrator whatever compilation proved. Omitted from a\nserialized policy at its default."
+        },
         "first_order": {
           "$ref": "#/$defs/GenericOdeSolverMethod",
           "default": "bdf"

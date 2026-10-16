@@ -374,7 +374,9 @@ fn run_population(
 ) -> DoseBoundaryPopulationResult {
     let subjects = ETAS.len();
     let truth = generic_ode_model(TRUTH_CL, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
-    let policy = RuntimePolicy::default();
+    // The study measures the integrator, also on a model proved affine in its state (issue #139).
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
 
     telemetry::reset();
     telemetry::enable();

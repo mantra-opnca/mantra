@@ -563,7 +563,11 @@ per occasion group, not per (occasion, period) pair"
             crate::record_data::attach_record_data(model, subject, predictions.iter_mut())?;
             Ok(predictions)
         }
-        CompiledComponent::GenericOde(_) => {
+        // A `generic_ode` on the matrix-exponential backend (issue #139) runs the closed-form
+        // kernels' occasion loop below.
+        CompiledComponent::GenericOde(_)
+            if !crate::generic_ode_exponential::selected(model, generic_ode_solver) =>
+        {
             crate::ode::simulate_subject_ode_occasion_aware_forward_and_group(
                 model,
                 subject,
@@ -579,7 +583,8 @@ per occasion group, not per (occasion, period) pair"
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
         | CompiledComponent::MatrixExponential(_)
         | CompiledComponent::MammillaryLinear(_)
-        | CompiledComponent::TransitAbsorptionLinear(_) => {
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::GenericOde(_) => {
             // One loop per kernel, shared with the second-order pass; only the seeding differs.
             let seeder = crate::occasion_kernel_loops::ValueSeeder {
                 model,
@@ -1026,7 +1031,9 @@ pub(crate) fn occasion_aware_second_order_pass_over(
         ));
     }
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
-    if crate::occasion_kernel_loops::covers(model) {
+    if crate::occasion_kernel_loops::covers(model)
+        || crate::generic_ode_exponential::selected(model, generic_ode_solver)
+    {
         // Issue #100: the closed-form kernels run their own forward loop at the global width
         // (exact carry-over); a truncated scope would need per-kernel dropped-block bookkeeping.
         if !matches!(scope, DerivativeScope::Full) {

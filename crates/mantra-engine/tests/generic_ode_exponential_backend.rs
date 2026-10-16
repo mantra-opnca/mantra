@@ -405,6 +405,13 @@ fn disagreement(
     worst
 }
 
+/// `plan` on the integrator, whatever compilation resolved: the reference every comparison here
+/// holds the matrix exponential to.
+fn integrated(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
+    plan.with_generic_ode_backend(CompiledGenericOdeBackend::Integrator)
+        .unwrap()
+}
+
 fn exponential(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
     plan.with_generic_ode_backend(CompiledGenericOdeBackend::MatrixExponential)
         .unwrap()
@@ -432,7 +439,7 @@ fn assert_agrees_with_the_integrator(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Value {
-    let errors = disagreement(plan, &exponential(plan), subject, tight());
+    let errors = disagreement(&integrated(plan), &exponential(plan), subject, tight());
     for (order, (error, tolerance)) in errors.iter().zip(TOLERANCE).enumerate() {
         assert!(
             *error <= tolerance,
@@ -580,7 +587,7 @@ fn a_step_series_covariate_and_a_categorical_one_agree_with_the_integrator() {
         let mut worst = [0.0_f64; 5];
         for (plan, subject) in fixture_subjects(model, events, 4) {
             assert!(plan.generic_ode_affine_state().unwrap().form().is_some());
-            let errors = disagreement(&plan, &exponential(&plan), &subject, tight());
+            let errors = disagreement(&integrated(&plan), &exponential(&plan), &subject, tight());
             for (total, error) in worst.iter_mut().zip(errors) {
                 *total = total.max(error);
             }
@@ -739,8 +746,8 @@ fn the_matrix_exponential_backend_against_the_reference_through_fourth_order() {
     );
     // The integrator against the same reference, at its default and its tight tolerance: the
     // agreement it can be held to, recorded beside the exponential's.
-    let default = pkpd_reference_error(&plan, GenericOdeSolverPolicy::default());
-    let tight_errors = pkpd_reference_error(&plan, tight());
+    let default = pkpd_reference_error(&integrated(&plan), GenericOdeSolverPolicy::default());
+    let tight_errors = pkpd_reference_error(&integrated(&plan), tight());
     write_table(
         "reference_pkpd",
         vec![
@@ -796,4 +803,131 @@ fn the_two_compartment_fixture_reproduces_its_authored_matrix_exponential_twin()
                     "errors": orders(&errors)}),
         ],
     );
+}
+
+/// Compilation resolves the matrix exponential for a component it proved affine, says so in a
+/// notice, and leaves a nonlinear one on the integrator without one (issue #139).
+#[test]
+fn compilation_resolves_the_matrix_exponential_for_a_proved_affine_component() {
+    use mantra_model::{CompilationNoticeCode, ExecutionBackend};
+    let plan = pkpd_model();
+    assert_eq!(
+        plan.kernel.resolved_backend(),
+        Some(ExecutionBackend::MatrixExponential)
+    );
+    let notices = plan.compilation_notices();
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert_eq!(
+        notices[0].code,
+        CompilationNoticeCode::ProvedAffineMatrixExponentialBackend
+    );
+    assert_eq!(notices[0].authored_kind, "generic_ode");
+    assert_eq!(notices[0].peripheral_count, None);
+    let serialized = serde_json::to_value(&notices[0]).unwrap();
+    assert_eq!(
+        serialized["code"],
+        "proved_affine_matrix_exponential_backend"
+    );
+    assert_eq!(serialized["resolved_backend"], "matrix_exponential");
+    assert!(serialized.get("peripheral_count").is_none());
+
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let nonlinear = load_model_package(
+        &std::fs::read(format!(
+            "{root}fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    assert_eq!(
+        nonlinear.kernel.resolved_backend(),
+        Some(ExecutionBackend::Integrator)
+    );
+    assert!(nonlinear.compilation_notices().is_empty());
+}
+
+/// The runtime policy's `backend = integrator` integrates a proved-affine component: the result is
+/// the integrator's, bit for bit, and differs from the exponential's by the integrator's error.
+#[test]
+fn the_runtime_policy_can_ask_for_the_integrator() {
+    let plan = pkpd_model();
+    let (_, subject) = &pkpd_scenarios()[1];
+    let eta = eta(&plan);
+    let values = |plan: &ExecutableModelPlan, solver| {
+        simulate_subject(plan, subject, &eta, solver)
+            .unwrap()
+            .iter()
+            .map(|p| p.prediction)
+            .collect::<Vec<_>>()
+    };
+    let integrator = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    };
+    let overridden = values(&plan, integrator);
+    assert_eq!(
+        overridden,
+        values(&integrated(&plan), GenericOdeSolverPolicy::default())
+    );
+    let automatic = values(&plan, GenericOdeSolverPolicy::default());
+    assert_eq!(
+        automatic,
+        values(&exponential(&plan), GenericOdeSolverPolicy::default())
+    );
+    let gap = normwise(&overridden, &automatic);
+    assert!(gap > 0.0 && gap < 1e-6, "{gap:e}");
+}
+
+/// The integrator-only primitives refuse, by name, a component the matrix exponential executes,
+/// and run under the integrator override (issue #139).
+#[test]
+fn the_integrator_only_primitives_refuse_the_matrix_exponential_by_name() {
+    let plan = pkpd_model();
+    let (_, subject) = &pkpd_scenarios()[0];
+    let eta = eta(&plan);
+    let error = mantra_engine::conditional_nll_adjoint_gradient(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("conditional_nll_adjoint_gradient"),
+        "{error}"
+    );
+    assert!(error.contains("matrix-exponential backend"), "{error}");
+    let directions = vec![vec![
+        1.0;
+        plan.fixed_parameter_ids.len() + plan.eta_dimension()
+    ]];
+    let error = mantra_engine::simulate_subject_with_directional_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        &directions,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("matrix-exponential backend"), "{error}");
+    // Under the override the backend no longer refuses it; this model's output endpoint is what
+    // the adjoint itself refuses (issue #34), on the integrator as before.
+    let error = mantra_engine::conditional_nll_adjoint_gradient(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy {
+            backend: mantra_model::GenericOdeBackendChoice::Integrator,
+            ..GenericOdeSolverPolicy::default()
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(!error.contains("matrix-exponential backend"), "{error}");
+    assert!(error.contains("declared output"), "{error}");
 }

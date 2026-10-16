@@ -40,8 +40,8 @@ use mantra_engine::{
     step_trace, telemetry, SubjectErrorKind, SubjectModeCache,
 };
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GenericOdeTolerances, GradingPolicy, RuntimePolicy,
+    load_model_package, ExecutableModelPlan, GenericOdeBackendChoice, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, GenericOdeTolerances, GradingPolicy, RuntimePolicy,
 };
 use mantra_types::MantraError;
 use serde_json::{json, Value};
@@ -94,8 +94,10 @@ fn single_order_policy(
     order: &str,
     run: &Value,
 ) -> GenericOdeSolverPolicy {
+    // The study measures the integrator's steppers, also on a model proved affine (issue #139).
     let mut policy = GenericOdeSolverPolicy {
         tolerances: tolerances(run),
+        backend: GenericOdeBackendChoice::Integrator,
         ..Default::default()
     };
     match order {
@@ -121,6 +123,7 @@ fn every_order_policy(method: GenericOdeSolverMethod, run: &Value) -> GenericOde
         second_order: method,
         higher_order: method,
         tolerances: tolerances(run),
+        backend: GenericOdeBackendChoice::Integrator,
     }
 }
 

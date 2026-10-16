@@ -17,6 +17,17 @@ use mantra_engine::{
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use support::*;
 
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
 fn solver() -> GenericOdeSolverPolicy {
     GenericOdeSolverPolicy::default()
 }
@@ -120,8 +131,8 @@ fn the_directional_derivative_and_the_two_phase_adjoint_equal_the_joint_gradient
     let (x, p, r) = joint_point(plan);
     let (moved, eta) = at(plan, &x, p, r);
     let (_, gradient, _) =
-        conditional_nll_joint_gradient_hessian(&moved, &subject, &eta, solver()).unwrap();
-    let adjoint = conditional_nll_adjoint_gradient(&moved, &subject, &eta, solver()).unwrap();
+        conditional_nll_joint_gradient_hessian(&moved, &subject, &eta, integrator()).unwrap();
+    let adjoint = conditional_nll_adjoint_gradient(&moved, &subject, &eta, integrator()).unwrap();
     assert_eq!(adjoint.len(), gradient.len());
     for (i, (a, g)) in adjoint.iter().zip(&gradient).enumerate() {
         assert!(
@@ -138,7 +149,7 @@ fn the_directional_derivative_and_the_two_phase_adjoint_equal_the_joint_gradient
         })
         .collect();
     let directional =
-        conditional_nll_directional_derivative(&moved, &subject, &eta, &directions, solver())
+        conditional_nll_directional_derivative(&moved, &subject, &eta, &directions, integrator())
             .unwrap();
     for (d, direction) in directions.iter().enumerate() {
         let expected: f64 = gradient.iter().zip(direction).map(|(g, v)| g * v).sum();
@@ -163,7 +174,7 @@ fn the_eta_theta_cross_term_matches_a_finite_difference_of_the_eta_gradient() {
         &subject,
         &eta,
         &direction,
-        solver(),
+        integrator(),
     )
     .unwrap();
     let h = 1e-5;
@@ -174,7 +185,7 @@ fn the_eta_theta_cross_term_matches_a_finite_difference_of_the_eta_gradient() {
             .map(|(c, d)| c + sign * h * d)
             .collect();
         let moved = plan.with_fixed_log_coordinates(&coordinates).unwrap();
-        conditional_nll_gradient(&moved, &subject, &eta, solver())
+        conditional_nll_gradient(&moved, &subject, &eta, integrator())
             .unwrap()
             .1
     };

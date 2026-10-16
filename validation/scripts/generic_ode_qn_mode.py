@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as tmp:
             env = dict(base_env)
             if arm == "quasi_newton":
                 env["MANTRA_EXPERIMENT_QN_MODE"] = "1"
-            cmd = [args.binary, "fit", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", opt, "--threads", "1",
+            cmd = [args.binary, "fit", "--generic-ode-backend", "integrator", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", opt, "--threads", "1",
                    "--max-iterations", "300", "--no-uncertainty", "--output", str(tmp / "fit.json"),
                    "--solver-telemetry", str(tmp / "tel.json")]
             if mapping.get("mantra_ode_solver"):

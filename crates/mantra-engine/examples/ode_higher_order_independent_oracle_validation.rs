@@ -39,7 +39,6 @@ use std::fs;
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_higher_order_sensitivities;
 use mantra_model::load_model_package;
-use mantra_model::GenericOdeSolverPolicy;
 use mantra_model::GradingPolicy;
 use mantra_reference::ode::{linear_ode_state_and_higher_order_sensitivity, Mat};
 
@@ -137,7 +136,7 @@ fn main() {
         subject,
         &eta,
         GradingPolicy::Dense,
-        GenericOdeSolverPolicy::default(),
+        integrator(),
     )
     .expect("production joint higher-order sensitivities");
 
@@ -222,4 +221,13 @@ fn main() {
     )
     .expect("write report");
     println!("wrote {path}");
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

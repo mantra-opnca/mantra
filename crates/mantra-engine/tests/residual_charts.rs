@@ -18,6 +18,17 @@ use mantra_model::{
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
 const K: f64 = 0.3;
 const DOSE: f64 = 100.0;
 const OMEGA: f64 = 0.09;
@@ -236,14 +247,14 @@ fn directional_derivative_and_checkpointed_adjoint_use_the_same_charts() {
     let plan = plan();
     let subject = subject();
     let (_, gradient, _) =
-        conditional_nll_joint_gradient_hessian(&plan, &subject, &ETA, solver()).unwrap();
+        conditional_nll_joint_gradient_hessian(&plan, &subject, &ETA, integrator()).unwrap();
     let direction = vec![0.3, -0.7, 0.5, 0.2];
     let directional = conditional_nll_directional_derivative(
         &plan,
         &subject,
         &ETA,
         std::slice::from_ref(&direction),
-        solver(),
+        integrator(),
     )
     .unwrap()[0];
     let contracted: f64 = gradient.iter().zip(&direction).map(|(g, v)| g * v).sum();
@@ -268,7 +279,7 @@ fn directional_derivative_and_checkpointed_adjoint_use_the_same_charts() {
         (directional - fd_directional).abs() < 1e-4 * fd_directional.abs().max(1.0),
         "directional {directional} vs finite difference {fd_directional}"
     );
-    let adjoint = conditional_nll_adjoint_gradient(&plan, &subject, &ETA, solver()).unwrap();
+    let adjoint = conditional_nll_adjoint_gradient(&plan, &subject, &ETA, integrator()).unwrap();
     let adjoint_directional: f64 = adjoint.iter().zip(&direction).map(|(g, v)| g * v).sum();
     assert!(
         (adjoint_directional - fd_directional).abs() < 1e-4 * fd_directional.abs().max(1.0),

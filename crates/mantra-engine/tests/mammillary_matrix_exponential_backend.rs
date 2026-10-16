@@ -141,7 +141,7 @@ fn model(
         .unwrap();
     assert_eq!(
         plan.kernel.resolved_backend(),
-        Some(CompiledMammillaryBackend::for_peripherals(peripherals))
+        Some(CompiledMammillaryBackend::for_peripherals(peripherals).into())
     );
     plan
 }

@@ -2783,7 +2783,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             plan.kernel.resolved_backend(),
-            Some(CompiledMammillaryBackend::MatrixExponential)
+            Some(CompiledMammillaryBackend::MatrixExponential.into())
         );
         let events = load_event_document(include_bytes!(
             "../../../fixtures/mammillary_five_compartment.events.json"

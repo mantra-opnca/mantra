@@ -56,7 +56,7 @@ def mantra_model(case, tmp):
 def run_mantra(model, events, optimizer, extra, tmp):
     out, tel = tmp / "fit.json", tmp / "tel.json"
     t0 = time.perf_counter()
-    subprocess.run([str(root / "target/release/mantra"), "fit", str(model), str(events), "--optimizer", optimizer, "--threads", "1",
+    subprocess.run([str(root / "target/release/mantra"), "fit", "--generic-ode-backend", "integrator", str(model), str(events), "--optimizer", optimizer, "--threads", "1",
                     "--max-iterations", "300", "--no-uncertainty", "--solver-telemetry", str(tel), "--output", str(out), *extra],
                    check=True, capture_output=True, env=ONE_THREAD)
     wall = time.perf_counter() - t0

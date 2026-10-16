@@ -56,7 +56,9 @@ fn main() {
         .expect("load events")
         .document;
     let population = compile_event_document(&document).expect("compile events");
-    let policy = RuntimePolicy::default();
+    // The study measures the integrator, also on a model proved affine in its state (issue #139).
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
     let evaluation = evaluate_population(&plan, &population, &policy).expect("evaluate population");
 
     // Solves by order: the mode search alone (`evaluate_population`, run once per subject here) against the full closure.

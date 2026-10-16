@@ -28,8 +28,8 @@ use mantra_engine::{
     telemetry,
 };
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GenericOdeTolerances, GradingPolicy,
+    load_model_package, ExecutableModelPlan, GenericOdeBackendChoice, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, GenericOdeTolerances, GradingPolicy,
 };
 use serde_json::{json, Value};
 
@@ -155,6 +155,8 @@ fn main() {
                 atol,
                 ..GenericOdeTolerances::default()
             },
+            // The grid measures the integrator's steppers, also on a model proved affine (#139).
+            backend: GenericOdeBackendChoice::Integrator,
         };
         policy.tolerances.validate().expect("tolerances");
         for subject in &population.subjects {

@@ -97,7 +97,7 @@ def mantra_run(case_dir, template, mapping, events_path, base_opt, flags, thread
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
     mpath.write_text(json.dumps(model))
-    cmd = [str(MANTRA), "fit", str(mpath), str(events_path), "--optimizer", base_opt, "--threads", str(threads),
+    cmd = [str(MANTRA), "fit", "--generic-ode-backend", "integrator", str(mpath), str(events_path), "--optimizer", base_opt, "--threads", str(threads),
            "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty", *flags]
     if mapping.get("mantra_ode_solver"):
         cmd += ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]]

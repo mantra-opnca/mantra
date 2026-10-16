@@ -221,9 +221,24 @@ pub(crate) fn residual_uncertainty(
 /// number, which depends on the units the model was written in (issue #278). A variance or
 /// residual scale going to zero is reported from the fit's metric instead, where its coordinate's
 /// expected information is negligible in chart units.
+#[cfg(test)]
 pub(crate) fn boundary_diagnostics(
     model: &ExecutableModelPlan,
     population_evaluation: &PopulationEvaluation,
+) -> Result<Vec<String>> {
+    boundary_diagnostics_under(
+        model,
+        population_evaluation,
+        mantra_model::GenericOdeBackendChoice::Auto,
+    )
+}
+
+/// [`boundary_diagnostics`] under the run's `generic_ode` backend choice, which decides what a
+/// mode stopped at the objective's resolution stopped at (issue #139).
+pub(crate) fn boundary_diagnostics_under(
+    model: &ExecutableModelPlan,
+    population_evaluation: &PopulationEvaluation,
+    backend: mantra_model::GenericOdeBackendChoice,
 ) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     let unconverged = population_evaluation
@@ -250,7 +265,7 @@ pub(crate) fn boundary_diagnostics(
         // of the objective, and it is reached above `eta_tolerance` only where the conditional
         // curvature is enormous, so this keeps the warning an unconverged mode used to carry
         // there (issue #273).
-        let resolution = if model.kernel.is_numerically_integrated() {
+        let resolution = if model.is_numerically_integrated(backend) {
             "(generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the \
              mode is as precise as the objective allows and is reported as converged"
         } else {
@@ -626,8 +641,12 @@ pub(crate) fn finalize_result(
         (std::borrow::Cow::Owned(active), eval)
     };
 
-    let mut boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
-        .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
+    let mut boundary_diagnostics = boundary_diagnostics_under(
+        &model,
+        &population_evaluation,
+        policy.generic_ode_solver.backend,
+    )
+    .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.covariance_pivot_floor()?,
     ));

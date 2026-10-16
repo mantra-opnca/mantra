@@ -65,7 +65,16 @@ fn auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster() {
     use mantra_model::{EtaPredictorMode, LaplaceGradientBackend as B};
     let (ode, _) = generic_ode_fixture();
     let analytical = perturbed_initial_model();
-    let auto = RuntimePolicy::default();
+    // The fixture is affine in its state, so its default backend is the matrix exponential, exact
+    // to rounding like an analytical kernel (issue #139); the adjoint rule is for the integrator.
+    let default = RuntimePolicy::default();
+    let auto = RuntimePolicy {
+        generic_ode_solver: mantra_model::GenericOdeSolverPolicy {
+            backend: mantra_model::GenericOdeBackendChoice::Integrator,
+            ..mantra_model::GenericOdeSolverPolicy::default()
+        },
+        ..RuntimePolicy::default()
+    };
     assert_eq!(auto.laplace_gradient_backend, B::Auto);
 
     for kind in [
@@ -77,6 +86,11 @@ fn auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster() {
             resolve_gradient_backend(&ode, kind, &auto),
             B::ImplicitAdjoint,
             "{kind:?} on generic_ode"
+        );
+        assert_eq!(
+            resolve_gradient_backend(&ode, kind, &default),
+            B::FullImplicitClosure,
+            "{kind:?} on a generic_ode the matrix exponential executes"
         );
         assert_eq!(
             resolve_gradient_backend(&analytical, kind, &auto),
@@ -99,7 +113,7 @@ fn auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster() {
     }
     let predictor = RuntimePolicy {
         eta_predictor: EtaPredictorMode::AcceptedStep,
-        ..RuntimePolicy::default()
+        ..auto.clone()
     };
     assert_eq!(
         resolve_gradient_backend(&ode, OptimizerKind::Lbfgs, &predictor),
@@ -132,15 +146,34 @@ fn fit_result_reports_the_resolved_gradient_backend() {
         max_iterations: 2,
         ..FitConfig::default()
     };
-    let policy = RuntimePolicy::default();
+    let integrated = RuntimePolicy {
+        generic_ode_solver: mantra_model::GenericOdeSolverPolicy {
+            backend: mantra_model::GenericOdeBackendChoice::Integrator,
+            ..mantra_model::GenericOdeSolverPolicy::default()
+        },
+        ..RuntimePolicy::default()
+    };
     let backend = |plan: &ExecutableModelPlan, population, kind| {
-        fit_with_optimizer(kind, plan, population, &policy, &config)
+        fit_with_optimizer(kind, plan, population, &integrated, &config)
             .unwrap()
             .laplace_gradient_backend
     };
     assert_eq!(
         backend(&ode, &ode_population, OptimizerKind::Lbfgs),
         Some(B::ImplicitAdjoint)
+    );
+    // The same fixture on its own backend, the matrix exponential (issue #139).
+    assert_eq!(
+        fit_with_optimizer(
+            OptimizerKind::Lbfgs,
+            &ode,
+            &ode_population,
+            &RuntimePolicy::default(),
+            &config
+        )
+        .unwrap()
+        .laplace_gradient_backend,
+        Some(B::FullImplicitClosure)
     );
     assert_eq!(
         backend(&ode, &ode_population, OptimizerKind::Rtr),

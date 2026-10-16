@@ -11,11 +11,19 @@ use mantra_engine::{
     simulate_subject, simulate_subject_with_joint_third_order_sensitivities,
     simulate_subject_with_sensitivities,
 };
-use mantra_model::{
-    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
-};
+use mantra_model::{load_model_package, ExecutableModelPlan, GradingPolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
+
+/// The integrator for the `generic_ode` rows, also where compilation proves the model affine in
+/// its state: these tables cover the integrator's own handling, which the `matrix_exponential`
+/// rows and `validation/generic_ode_affine` cover for the exponential (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
@@ -67,16 +75,11 @@ fn compile(document: &Value) -> Result<ExecutableModelPlan, String> {
 }
 
 fn predictions(model: &ExecutableModelPlan, records: &[EventRecord], eta: &[f64]) -> Vec<f64> {
-    simulate_subject(
-        model,
-        &subject(records),
-        eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap()
-    .into_iter()
-    .map(|prediction| prediction.prediction)
-    .collect()
+    simulate_subject(model, &subject(records), eta, integrator())
+        .unwrap()
+        .into_iter()
+        .map(|prediction| prediction.prediction)
+        .collect()
 }
 
 fn state(id: &str) -> Value {
@@ -317,13 +320,8 @@ fn eta_deviation(
     if evidence_dir().is_none() {
         return Vec::new();
     }
-    let sens = simulate_subject_with_sensitivities(
-        plan,
-        &subject(records),
-        eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(plan, &subject(records), eta, integrator()).unwrap();
     (0..eta.len())
         .map(|index| {
             let mut up = eta.to_vec();
@@ -498,13 +496,8 @@ fn infusion_timing_sensitivities_match_finite_differences() {
         records.push(observe(schedule.len() + offset, *time));
     }
     let eta = [0.1, -0.15];
-    let sens = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     for index in 0..eta.len() {
         let h = 1e-6;
         let mut up = eta;
@@ -617,13 +610,8 @@ fn mammillary_depot_reads_central_and_depot_amounts_like_rk4() {
 
     // Sensitivities through the state-dependent timing and magnitude.
     let eta = [0.1, -0.1, 0.05];
-    let sens = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     for index in 0..eta.len() {
         let h = 1e-6;
         let mut up = eta;
@@ -782,13 +770,8 @@ fn nonlinear_case(kind: &'static str) {
     let eta: Vec<f64> = (0..eta_dimension)
         .map(|i| 0.05 * (i as f64 + 1.0))
         .collect();
-    let sens = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     for index in 0..eta_dimension {
         let h = 1e-6;
         let mut up = eta.clone();
@@ -848,19 +831,14 @@ fn third_order_path_agrees_with_first_order_through_dual_timing() {
         observe(4, 12.0),
     ];
     let eta = [0.1, -0.1];
-    let first = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let first =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     let third = simulate_subject_with_joint_third_order_sensitivities(
         &plan,
         &subject(&records),
         &eta,
         GradingPolicy::Dense,
-        GenericOdeSolverPolicy::default(),
+        integrator(),
     )
     .unwrap();
     let p = plan.fixed_parameter_ids.len();
@@ -1002,13 +980,8 @@ fn matrix_exponential_bolus_and_infusion_doses_match_rk4() {
     );
 
     let eta = [0.2];
-    let sens = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     let h = 1e-6;
     let (up, down) = (
         predictions(&plan, &records, &[eta[0] + h]),
@@ -1110,13 +1083,8 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
 
     // First-order sensitivities agree with finite differences of the value path.
     let eta = [0.1, -0.1];
-    let sens = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     for index in 0..eta.len() {
         let h = 1e-4;
         let mut up = eta;
@@ -1142,7 +1110,7 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
         &plan,
         &subject(&records),
         &eta,
-        GenericOdeSolverPolicy::default(),
+        integrator(),
     )
     .unwrap();
     for (a, b) in second.iter().zip(&sens) {
@@ -1158,7 +1126,7 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
         &subject(&records),
         &eta,
         GradingPolicy::Dense,
-        GenericOdeSolverPolicy::default(),
+        integrator(),
     )
     .unwrap();
     let p = plan.fixed_parameter_ids.len();
@@ -1313,13 +1281,8 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
 
     // Sensitivities through the state-dependent split.
     let eta = [0.2];
-    let sens = simulate_subject_with_sensitivities(
-        &plan,
-        &subject(&records),
-        &eta,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap();
+    let sens =
+        simulate_subject_with_sensitivities(&plan, &subject(&records), &eta, integrator()).unwrap();
     let h = 1e-6;
     let (up, down) = (
         predictions(&plan, &records, &[eta[0] + h]),

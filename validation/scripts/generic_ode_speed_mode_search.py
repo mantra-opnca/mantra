@@ -70,7 +70,7 @@ for name in names:
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / "m.json").write_text(json.dumps(template))
-        cmd = [str(binary), "fit", str(d / "m.json"), str(case / "mantra/events.json"), "--optimizer", optimizer,
+        cmd = [str(binary), "fit", "--generic-ode-backend", "integrator", str(d / "m.json"), str(case / "mantra/events.json"), "--optimizer", optimizer,
                "--threads", "1", "--max-iterations", "300", "--no-uncertainty", "--solver-telemetry", str(d / "t.json"),
                "--output", str(d / "f.json")] + extra
         if args.value_only_solver:

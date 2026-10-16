@@ -23,6 +23,17 @@ use mantra_types::{ObservedLag, SemanticId, SubjectId};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
 const PHI: f64 = 0.6;
 const SIG: f64 = 0.8;
 const HALF_LN_2PI: f64 = 0.918_938_533_204_672_7;
@@ -780,7 +791,7 @@ fn the_checkpointed_adjoint_keeps_a_lag_that_crosses_a_reset() {
     ];
     let subject = subject_of(&records);
     let eta = vec![0.15, -0.2];
-    let predictions = simulate_subject(&plan, &subject, &eta, solver()).unwrap();
+    let predictions = simulate_subject(&plan, &subject, &eta, integrator()).unwrap();
     let after_reset = predictions.iter().find(|p| p.source_row == 4).unwrap();
     assert_eq!(
         after_reset.lag,
@@ -790,13 +801,13 @@ fn the_checkpointed_adjoint_keeps_a_lag_that_crosses_a_reset() {
         })
     );
 
-    let adjoint = conditional_nll_adjoint_gradient(&plan, &subject, &eta, solver()).unwrap();
+    let adjoint = conditional_nll_adjoint_gradient(&plan, &subject, &eta, integrator()).unwrap();
     let dimension = adjoint.len();
     let directions: Vec<Vec<f64>> = (0..dimension)
         .map(|i| (0..dimension).map(|j| f64::from(i == j)).collect())
         .collect();
     let forward =
-        conditional_nll_directional_derivative(&plan, &subject, &eta, &directions, solver())
+        conditional_nll_directional_derivative(&plan, &subject, &eta, &directions, integrator())
             .unwrap();
     for (i, (a, f)) in adjoint.iter().zip(&forward).enumerate() {
         assert!(
@@ -806,7 +817,8 @@ fn the_checkpointed_adjoint_keeps_a_lag_that_crosses_a_reset() {
     }
     // The comparison is sensitive to the lag: a model with PHI = 0 has a different gradient.
     let flat = lag_plan(Kernel::GenericOde, 0.0);
-    let flat_adjoint = conditional_nll_adjoint_gradient(&flat, &subject, &eta, solver()).unwrap();
+    let flat_adjoint =
+        conditional_nll_adjoint_gradient(&flat, &subject, &eta, integrator()).unwrap();
     assert!(adjoint
         .iter()
         .zip(&flat_adjoint)

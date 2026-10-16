@@ -24,7 +24,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document, SubjectEvents};
 use mantra_engine::{conditional_nll, conditional_nll_adjoint_gradient};
-use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{load_model_package, ExecutableModelPlan};
 
 /// Perturbs one fixed effect's value by `h` in the log-positive chart (`new_value = value *
 /// exp(sign * h)`) — both of this fixture's fixed effects (Vmax, Km) declare a `Positive` domain,
@@ -85,7 +85,7 @@ fn main() {
     let r = plan.residual_parameter_ids().len();
     let q = eta.len();
     let n = p + r + q;
-    let policy = GenericOdeSolverPolicy::default();
+    let policy = integrator();
     let h = 1e-4;
 
     let production = conditional_nll_adjoint_gradient(&plan, subject, &eta, policy)
@@ -169,4 +169,13 @@ fn main() {
 beyond this fixture's measured plateau",
         max_rel_error
     );
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

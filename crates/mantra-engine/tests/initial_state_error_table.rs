@@ -17,15 +17,24 @@ use mantra_engine::{
     conditional_nll_adjoint_gradient, conditional_nll_directional_derivative,
     simulate_subject_with_joint_higher_order_sensitivities,
 };
-use mantra_model::{
-    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
-};
+use mantra_model::{load_model_package, ExecutableModelPlan, GradingPolicy};
 use mantra_reference::jet::{expm_jet, jet_mat_vec, Jet3, JetMat};
 use mantra_reference::nonlinear_ode::michaelis_menten_state_jet;
 use mantra_reference::zero_order_elimination::zero_order_elimination_jet;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
 
 const CL: f64 = 4.0;
 const V: f64 = 20.0;
@@ -549,7 +558,7 @@ fn measure(kernel: Kernel, scenario: &'static str, zero_baseline: bool) -> Measu
         &population.subjects[0],
         &eta,
         GradingPolicy::Dense,
-        GenericOdeSolverPolicy::default(),
+        integrator(),
     )
     .unwrap();
     assert_eq!(engine.len(), oracle_jets.len());
@@ -781,7 +790,7 @@ fn adjoint_cases() -> Vec<AdjointCase> {
 #[test]
 fn adjoint_versus_forward_gradient_table() {
     let plan = compile(&model_document(Kernel::GenericOde, false));
-    let solver = GenericOdeSolverPolicy::default();
+    let solver = integrator();
     let mut labels: Vec<String> = plan
         .fixed_parameter_ids
         .iter()
@@ -895,7 +904,7 @@ fn dense_trajectory_and_sensitivity_data_for_plots() {
             &population.subjects[0],
             &eta,
             GradingPolicy::Dense,
-            GenericOdeSolverPolicy::default(),
+            integrator(),
         )
         .unwrap();
         let a0 = coordinates.index["A0"];

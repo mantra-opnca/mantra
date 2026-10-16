@@ -61,8 +61,9 @@ pub enum LaneReadiness {
     History,
     /// An adaptive integrator (stage 5 of issue #17).
     Integrator,
-    /// A backend compilation inferred for a kernel whose lane form is another backend's (issue
-    /// #92): its subjects run the scalar loop, which gives the same result.
+    /// A backend compilation inferred for a kernel whose lane form is another backend's or none
+    /// (issue #92's mammillary matrix exponential, issue #139's proved-affine `generic_ode`): its
+    /// subjects run the scalar loop, which gives the same result.
     InferredBackend,
 }
 
@@ -107,7 +108,7 @@ const EVERY_DOSE: &[&str] = &[
 /// The capability table: every kernel a plan can compile to. A plan's row is
 /// [`lane_capability`]'s, and whether its kernel has a lane form is read from the row, so the
 /// table and the dispatch cannot disagree.
-pub const LANE_CAPABILITIES: [LaneCapability; 9] = [
+pub const LANE_CAPABILITIES: [LaneCapability; 10] = [
     LaneCapability {
         kernel: "one_compartment_linear",
         plans: "all",
@@ -175,8 +176,16 @@ pub const LANE_CAPABILITIES: [LaneCapability; 9] = [
     },
     LaneCapability {
         kernel: "generic_ode",
-        plans: "all",
+        plans: "integrated (not proved affine in its state, or kept on the integrator)",
         readiness: LaneReadiness::Integrator,
+        doses_in_lanes: &[],
+        second_order_in_lanes: false,
+        form: None,
+    },
+    LaneCapability {
+        kernel: "generic_ode",
+        plans: "proved affine in its state (the matrix-exponential backend, issue #139)",
+        readiness: LaneReadiness::InferredBackend,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
         form: None,
@@ -203,7 +212,15 @@ pub fn lane_capability(model: &ExecutableModelPlan) -> &'static LaneCapability {
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => 5,
         CompiledComponent::TransitAbsorptionLinear(_) => 6,
         CompiledComponent::MatrixExponential(_) => 7,
-        CompiledComponent::GenericOde(_) => 8,
+        CompiledComponent::GenericOde(_) => {
+            if model.generic_ode_backend(mantra_model::GenericOdeBackendChoice::Auto)
+                == Some(mantra_model::CompiledGenericOdeBackend::MatrixExponential)
+            {
+                9
+            } else {
+                8
+            }
+        }
     };
     &LANE_CAPABILITIES[row]
 }
@@ -1955,7 +1972,18 @@ mod tests {
                 "all",
                 true,
             ),
-            ("generic_ode_multi_route", "generic_ode", "all", false),
+            (
+                "generic_ode_multi_route",
+                "generic_ode",
+                "proved affine in its state (the matrix-exponential backend, issue #139)",
+                false,
+            ),
+            (
+                "one_compartment_iv_bolus_michaelis_menten",
+                "generic_ode",
+                "integrated (not proved affine in its state, or kept on the integrator)",
+                false,
+            ),
         ] {
             assert_eq!(row_of(&fixture(name)), (kernel, plans, in_lanes), "{name}");
         }

@@ -1074,3 +1074,67 @@ fn the_matrix_exponential_mammillary_backend_reseeds_at_every_breakpoint() {
         }
     }
 }
+
+/// Issue #139: `oracle_generic_ode` is affine in its state, and compilation keeps it on the
+/// integrator because its plan has an occasion-level block. Forced onto the matrix exponential, it
+/// runs the closed-form kernels' occasion loop, which carries each series-covariate value it has
+/// entered across the reseed at every occasion switch. The piecewise closed form holds it to
+/// rounding, and the frozen-at-entry alternative does not, so a loop that reseeded the covariate
+/// away at a switch fails here. Its joint sensitivities agree with the integrator's.
+#[test]
+fn the_matrix_exponential_backend_matches_the_piecewise_closed_form_under_occasions() {
+    use mantra_model::{CompilationNoticeCode, CompiledGenericOdeBackend, ExecutionBackend};
+    for imputation in STEP_IMPUTATIONS {
+        let truth = oracle(&LATENT, WEIGHT, imputation, Wrong::None);
+        let (plan, subject, sch) = bound(&model("oracle_generic_ode", WEIGHT, imputation), WEIGHT);
+        assert_eq!(
+            plan.kernel.resolved_backend(),
+            Some(ExecutionBackend::Integrator)
+        );
+        let notices = plan.compilation_notices();
+        assert_eq!(notices.len(), 1, "{notices:?}");
+        assert_eq!(
+            notices[0].code,
+            CompilationNoticeCode::ProvedAffineKeptOnIntegrator
+        );
+        let forced = plan
+            .with_generic_ode_backend(CompiledGenericOdeBackend::MatrixExponential)
+            .unwrap();
+        let got = values(&forced, &subject, &sch);
+        let error = max_rel(&got, &scaled(&truth, V));
+        assert!(error < 1e-11, "relative error {error:e}");
+        let frozen = oracle(&LATENT, WEIGHT, imputation, Wrong::FreezeAtOccasionEntry);
+        assert!(max_rel(&got, &scaled(&frozen, V)) > 1e-3);
+
+        let joint = |plan: &ExecutableModelPlan| {
+            simulate_subject_occasion_aware_with_joint_sensitivities(
+                plan,
+                &subject,
+                &sch,
+                &LATENT,
+                GenericOdeSolverPolicy {
+                    tolerances: mantra_model::GenericOdeTolerances {
+                        rtol: 1e-11,
+                        atol: 1e-13,
+                        ..Default::default()
+                    },
+                    ..solver()
+                },
+            )
+            .unwrap()
+        };
+        for (a, b) in joint(&plan).iter().zip(joint(&forced)) {
+            for (x, y) in a
+                .fixed_log_gradient
+                .iter()
+                .chain(&a.latent_gradient)
+                .zip(b.fixed_log_gradient.iter().chain(&b.latent_gradient))
+            {
+                assert!(
+                    (x - y).abs() <= 1e-7 * (1.0 + x.abs()),
+                    "integrator {x} vs matrix exponential {y}"
+                );
+            }
+        }
+    }
+}

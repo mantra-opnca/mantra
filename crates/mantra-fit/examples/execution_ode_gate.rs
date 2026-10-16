@@ -49,8 +49,8 @@ use mantra_engine::{
 use mantra_model::lanes::{LaneCarrier, Laned};
 use mantra_model::{
     load_model_package, AgqRule, DualNumber, ExecutableModelPlan, FirstOrderFixed,
-    GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTolerances, GradingPolicy,
-    HigherOrderDual, QuadratureGrid, RuntimePolicy, SecondOrderFixed,
+    GenericOdeBackendChoice, GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTolerances,
+    GradingPolicy, HigherOrderDual, QuadratureGrid, RuntimePolicy, SecondOrderFixed,
 };
 use serde_json::{json, Value};
 
@@ -200,6 +200,7 @@ fn rosenbrock(rtol: f64) -> GenericOdeSolverPolicy {
         second_order: GenericOdeSolverMethod::Rodas4Jet,
         higher_order: GenericOdeSolverMethod::Rodas4Jet,
         tolerances: tolerances(rtol),
+        backend: GenericOdeBackendChoice::Integrator,
     }
 }
 
@@ -211,6 +212,8 @@ fn every_order(method: GenericOdeSolverMethod, rtol: f64) -> GenericOdeSolverPol
         second_order: method,
         higher_order: method,
         tolerances: tolerances(rtol),
+        // The gate measures the integrator's steppers, also on a model proved affine (#139).
+        backend: GenericOdeBackendChoice::Integrator,
     }
 }
 

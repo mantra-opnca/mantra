@@ -247,7 +247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     } else {
                         mantra_model::EtaOptimizerMode::default()
                     },
-                    ..RuntimePolicy::default()
+                    ..integrated_policy()
                 };
 
                 let start = Instant::now();
@@ -343,7 +343,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let label = "rtr";
             print!("  Running {label:<18} / full-implicit-closure (reference) ... ");
             io::stdout().flush().unwrap();
-            let policy = RuntimePolicy::default();
+            let policy = integrated_policy();
             let start = Instant::now();
             let (fit_attempt, measured_memory) = run_benchmark(|| {
                 fit_with_optimizer(
@@ -462,4 +462,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\nWrote benchmark report to {}", report_path.display());
 
     Ok(())
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
+/// The default runtime policy on the integrator (issue #139); see [`integrator`].
+fn integrated_policy() -> mantra_model::RuntimePolicy {
+    mantra_model::RuntimePolicy {
+        generic_ode_solver: integrator(),
+        ..mantra_model::RuntimePolicy::default()
+    }
 }

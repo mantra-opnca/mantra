@@ -469,6 +469,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         probes,
         occasion,
         Vec::new(),
+        None,
     )
 }
 
@@ -596,6 +597,70 @@ impl LinearSystem for AuthoredRates {
     }
 }
 
+/// The integral of one compartment's amount over a window (issue #64), on a loop whose window
+/// edges are records: `compartment` is the observed one, and every interval inside the window adds
+/// its exact integral to `window`.
+pub(crate) struct CompartmentIntegral<'a> {
+    pub compartment: usize,
+    pub window: &'a mut crate::ode::WindowIntegral,
+}
+
+/// Advances `amounts` across the interval `[from, to]` (of length `elapsed`) under `generator`
+/// and the running doses. Inside an integral's window the system is augmented by `z' = x_c`, so
+/// the same exponential carries the exact integral of the observed compartment over the interval.
+#[allow(clippy::too_many_arguments)]
+fn propagate<T: DualNumber>(
+    generator: &Generator<T>,
+    infusion_rates: &[T],
+    amounts: &mut Vec<T>,
+    elapsed: &crate::dose_events::Elapsed<T>,
+    from: f64,
+    to: f64,
+    integral: Option<&mut CompartmentIntegral<'_>>,
+) -> Result<()> {
+    let inflow = inflows(generator.constant.as_deref(), infusion_rates);
+    let Some(integral) = integral.filter(|integral| {
+        // Wholly outside: an interval that only touches an edge has no interior overlap.
+        to > integral.window.start && from < integral.window.end
+    }) else {
+        return crate::kernel_steps::matrix_exponential::advance(
+            &generator.rates,
+            &inflow,
+            amounts,
+            elapsed,
+        )
+        .into_result();
+    };
+    let window = &mut *integral.window;
+    if from < window.start || to > window.end {
+        return Err(MantraError::Numerical(format!(
+            "output-integral window [{}, {}] has an edge inside the interval [{from}, {to}]; \
+             window edges must be event records",
+            window.start, window.end
+        )));
+    }
+    let n = amounts.len();
+    let dim = amounts.first().map_or(0, DualNumber::dimension);
+    let zero = T::constant(0.0, dim);
+    let mut rates: Vec<Vec<T>> = generator
+        .rates
+        .iter()
+        .map(|row| row.iter().cloned().chain([zero.clone()]).collect())
+        .collect();
+    let mut reading = vec![zero.clone(); n + 1];
+    reading[integral.compartment] = T::constant(1.0, dim);
+    rates.push(reading);
+    let inflow: Vec<T> = inflow.into_iter().chain([zero.clone()]).collect();
+    let mut augmented: Vec<T> = amounts.iter().cloned().chain([zero]).collect();
+    crate::kernel_steps::matrix_exponential::advance(&rates, &inflow, &mut augmented, elapsed)
+        .into_result()?;
+    window.value += augmented[n].value();
+    window.segments += 1;
+    augmented.truncate(n);
+    *amounts = augmented;
+    Ok(())
+}
+
 /// The inflow in force: the system's constant term plus the running finite-duration doses.
 fn inflows<T: DualNumber>(constant: Option<&[T]>, infusion_rates: &[T]) -> Vec<T> {
     match constant {
@@ -625,14 +690,8 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
     mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    mut integral: Option<CompartmentIntegral<'_>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    if occasion.is_some() && !breakpoints.is_empty() {
-        return Err(MantraError::Unsupported(
-            "the matrix-exponential event loop does not combine occasion draws with series \
-covariate breakpoints"
-                .into(),
-        ));
-    }
     let table = model.kernel.route_table();
     let compartments = system.compartments(model)?;
     let n = compartments.len();
@@ -654,7 +713,17 @@ covariate breakpoints"
     if let Some(drive) = occasion.as_mut() {
         (fixed, random) = (drive.params)(active.0, active.1, &Default::default())?;
     }
-    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, dim);
+    // Every series-covariate value entered so far, kept so an occasion reseed (which rebuilds
+    // `fixed` from the seeds) carries the values in force across the switch, as the integrator's
+    // occasion loop does by reseeding only the random effects.
+    let mut entered: BTreeMap<SemanticId, T> = BTreeMap::new();
+    crate::covariates::enter_due_series_breakpoints(
+        &mut breakpoints,
+        &mut fixed,
+        Some(&mut entered),
+        0.0,
+        dim,
+    );
     let mut generator = system.generator(model, &fixed, &random)?;
     let mut initial = model.initial_state_forward(&fixed, &random, dim)?;
     let mut amounts: Vec<T> = (0..n)
@@ -675,19 +744,22 @@ covariate breakpoints"
             let at = crate::dose_events::EventTime::<T>::fixed(breakpoints[0].time);
             let elapsed = current_time.until(&at)?;
             if !elapsed.is_exactly_zero() {
-                crate::kernel_steps::matrix_exponential::advance(
-                    &generator.rates,
-                    &inflows(generator.constant.as_deref(), &infusion_rates),
+                propagate(
+                    &generator,
+                    &infusion_rates,
                     &mut amounts,
                     &elapsed,
-                )
-                .into_result()?;
+                    current_time.value,
+                    at.value,
+                    integral.as_mut(),
+                )?;
                 current_time = at;
             }
             let time = breakpoints[0].time;
-            crate::covariates::apply_due_series_breakpoints(
+            crate::covariates::enter_due_series_breakpoints(
                 &mut breakpoints,
                 &mut fixed,
+                Some(&mut entered),
                 time,
                 dim,
             );
@@ -696,13 +768,15 @@ covariate breakpoints"
         let elapsed = current_time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
             // The step is written once for this loop and for a lane pass (issue #17).
-            crate::kernel_steps::matrix_exponential::advance(
-                &generator.rates,
-                &inflows(generator.constant.as_deref(), &infusion_rates),
+            propagate(
+                &generator,
+                &infusion_rates,
                 &mut amounts,
                 &elapsed,
-            )
-            .into_result()?;
+                current_time.value,
+                step.time.value,
+                integral.as_mut(),
+            )?;
             current_time = step.time.clone();
         }
         if (group, period) != active {
@@ -711,6 +785,11 @@ covariate breakpoints"
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
                 (fixed, random) = (drive.params)(group, period, &Default::default())?;
+                fixed.extend(
+                    entered
+                        .iter()
+                        .map(|(id, value)| (id.clone(), value.clone())),
+                );
                 generator = system.generator(model, &fixed, &random)?;
                 initial = model.initial_state_forward(&fixed, &random, dim)?;
             }

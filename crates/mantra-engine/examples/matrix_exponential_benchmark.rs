@@ -105,8 +105,8 @@ fn main() {
 
     // Warm-up
     for _ in 0..20 {
-        let _ = simulate_subject(&mat_plan, subject, &eta, GenericOdeSolverPolicy::default());
-        let _ = simulate_subject(&ode_plan, subject, &eta, GenericOdeSolverPolicy::default());
+        let _ = simulate_subject(&mat_plan, subject, &eta, integrator());
+        let _ = simulate_subject(&ode_plan, subject, &eta, integrator());
     }
 
     let iters = 2000;
@@ -114,16 +114,14 @@ fn main() {
     // State simulation benchmark
     let start = Instant::now();
     for _ in 0..iters {
-        let _ = simulate_subject(&mat_plan, subject, &eta, GenericOdeSolverPolicy::default())
-            .expect("mat sim");
+        let _ = simulate_subject(&mat_plan, subject, &eta, integrator()).expect("mat sim");
     }
     let mat_state_dur = start.elapsed();
     let mat_state_us = mat_state_dur.as_secs_f64() * 1e6 / (iters as f64);
 
     let start = Instant::now();
     for _ in 0..iters {
-        let _ = simulate_subject(&ode_plan, subject, &eta, GenericOdeSolverPolicy::default())
-            .expect("ode sim");
+        let _ = simulate_subject(&ode_plan, subject, &eta, integrator()).expect("ode sim");
     }
     let ode_state_dur = start.elapsed();
     let ode_state_us = ode_state_dur.as_secs_f64() * 1e6 / (iters as f64);
@@ -133,26 +131,16 @@ fn main() {
     let sens_iters = 1000;
     let start = Instant::now();
     for _ in 0..sens_iters {
-        let _ = simulate_subject_with_sensitivities(
-            &mat_plan,
-            subject,
-            &eta,
-            GenericOdeSolverPolicy::default(),
-        )
-        .expect("mat sens");
+        let _ = simulate_subject_with_sensitivities(&mat_plan, subject, &eta, integrator())
+            .expect("mat sens");
     }
     let mat_sens_dur = start.elapsed();
     let mat_sens_us = mat_sens_dur.as_secs_f64() * 1e6 / (sens_iters as f64);
 
     let start = Instant::now();
     for _ in 0..sens_iters {
-        let _ = simulate_subject_with_sensitivities(
-            &ode_plan,
-            subject,
-            &eta,
-            GenericOdeSolverPolicy::default(),
-        )
-        .expect("ode sens");
+        let _ = simulate_subject_with_sensitivities(&ode_plan, subject, &eta, integrator())
+            .expect("ode sens");
     }
     let ode_sens_dur = start.elapsed();
     let ode_sens_us = ode_sens_dur.as_secs_f64() * 1e6 / (sens_iters as f64);
@@ -166,7 +154,7 @@ fn main() {
             &mat_plan,
             subject,
             &eta,
-            GenericOdeSolverPolicy::default(),
+            integrator(),
         )
         .expect("mat hess");
     }
@@ -179,7 +167,7 @@ fn main() {
             &ode_plan,
             subject,
             &eta,
-            GenericOdeSolverPolicy::default(),
+            integrator(),
         )
         .expect("ode hess");
     }
@@ -346,4 +334,13 @@ fn main() {
     println!("  Two-comp Hessian: MatExp = {mat_hess_us:.2} µs | ODE = {ode_hess_us:.2} µs | Speedup = {hessian_speedup:.2}x");
     println!("  Caching Speedup (100 steps, N=7): {caching_speedup_ratio:.2}x");
     println!("  Report written to: {}", out_path.display());
+}
+
+/// The integrator for the `generic_ode` twin, which compilation proves affine in its state: the
+/// benchmark compares the authored exponential with integrating the same system (issue #139).
+fn integrator() -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    }
 }

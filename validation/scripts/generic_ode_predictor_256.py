@@ -70,7 +70,7 @@ def prepare(case_dir, point, tmp):
 
 def run(extra, model, events, tmp):
     out, tel = tmp / "fit.json", tmp / "tel.json"
-    cmd = [args.binary, "fit", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
+    cmd = [args.binary, "fit", "--generic-ode-backend", "integrator", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
            "--solver-telemetry", str(tel), "--output", str(out), *extra]
     t0 = time.perf_counter()
     try:

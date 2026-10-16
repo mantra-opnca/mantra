@@ -47,7 +47,9 @@ fn main() {
         .expect("load events")
         .document;
     let population = compile_event_document(&document).expect("compile events");
-    let policy = RuntimePolicy::default();
+    // The study measures the integrator, also on a model proved affine in its state (issue #139).
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
     let mut cache = SubjectModeCache::new();
     let evaluation = evaluate_population_with_cache(&plan, &population, &policy, Some(&cache))
         .expect("evaluate population");

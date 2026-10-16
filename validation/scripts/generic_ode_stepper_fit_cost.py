@@ -47,7 +47,7 @@ def fit_arm(root, case, flags, optimizer, timeout, tmp, tag):
     model["scientific_model"]["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
     mpath.write_text(json.dumps(model))
-    cmd = [str(root / "target/release/mantra"), "fit", str(mpath), str(ferx / "mantra/events.json"), "--optimizer", optimizer,
+    cmd = [str(root / "target/release/mantra"), "fit", "--generic-ode-backend", "integrator", str(mpath), str(ferx / "mantra/events.json"), "--optimizer", optimizer,
            "--threads", "1", "--max-iterations", "300", "--output", str(opath), "--no-uncertainty", *flags]
     started = time.perf_counter()
     try:

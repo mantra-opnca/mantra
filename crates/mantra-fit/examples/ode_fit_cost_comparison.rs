@@ -249,7 +249,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let analytical_truth = analytical_model(TRUTH_CL, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
     let generic_ode_truth = generic_ode_model(TRUTH_CL, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
     let population = synthetic_population();
-    let policy = RuntimePolicy::default();
+    // The study measures the integrator, also on a model proved affine in its state (issue #139).
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
 
     // --- Correctness gate: agreement to solver tolerance at the shared truth coordinates ---
     let solver_tolerance = 1e-6;

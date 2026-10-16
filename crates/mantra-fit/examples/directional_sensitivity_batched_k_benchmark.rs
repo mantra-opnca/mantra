@@ -36,7 +36,6 @@ use std::time::Instant;
 use mantra_engine::{
     simulate_subject_with_directional_sensitivities, simulate_subject_with_sensitivities, telemetry,
 };
-use mantra_model::GenericOdeSolverPolicy;
 use serde::Serialize;
 
 #[path = "support/synthetic_generic_ode.rs"]
@@ -80,7 +79,7 @@ fn main() {
     let plan = synthetic_chain_model(spec);
     let subject = synthetic_chain_subject(100.0, &[0.5, 1.0, 2.0, 4.0, 8.0]);
     let eta = vec![0.0; spec.n_eta];
-    let policy = GenericOdeSolverPolicy::default();
+    let policy = integrator();
     let dimension = plan.fixed_parameter_ids.len() + plan.eta_ids.len();
 
     let basis: Vec<Vec<f64>> = (0..dimension)
@@ -254,4 +253,13 @@ fn main() {
     )
     .expect("write report");
     println!("wrote {path}");
+}
+
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: this study
+/// measures or validates the integrator's own solves (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
 }

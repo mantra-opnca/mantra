@@ -22,6 +22,17 @@ use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPoli
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
+/// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
+/// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
+/// solves, its batching and tolerances), which the matrix-exponential backend refuses by name
+/// (issue #139).
+fn integrator() -> mantra_model::GenericOdeSolverPolicy {
+    mantra_model::GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..mantra_model::GenericOdeSolverPolicy::default()
+    }
+}
+
 const K12: f64 = 0.35;
 const KE: f64 = 0.25;
 const KM: f64 = 0.12;
@@ -710,14 +721,14 @@ fn directional_derivative_agrees_with_the_joint_gradient() {
     let events = subject(&records());
     let eta = [0.05];
     let (_, gradient, _) =
-        conditional_nll_joint_gradient_hessian(&ode, &events, &eta, solver()).unwrap();
+        conditional_nll_joint_gradient_hessian(&ode, &events, &eta, integrator()).unwrap();
     let direction: Vec<f64> = (0..gradient.len()).map(|i| 0.3 + 0.1 * i as f64).collect();
     let directional = conditional_nll_directional_derivative(
         &ode,
         &events,
         &eta,
         std::slice::from_ref(&direction),
-        solver(),
+        integrator(),
     )
     .unwrap();
     let expected: f64 = gradient.iter().zip(&direction).map(|(g, v)| g * v).sum();
@@ -739,8 +750,8 @@ fn checkpointed_adjoint_gradient_matches_the_forward_joint_gradient_on_two_endpo
     let events = subject(&records());
     let eta = [0.05];
     let (_, forward, _) =
-        conditional_nll_joint_gradient_hessian(&ode, &events, &eta, solver()).unwrap();
-    let adjoint = conditional_nll_adjoint_gradient(&ode, &events, &eta, solver()).unwrap();
+        conditional_nll_joint_gradient_hessian(&ode, &events, &eta, integrator()).unwrap();
+    let adjoint = conditional_nll_adjoint_gradient(&ode, &events, &eta, integrator()).unwrap();
     assert_eq!(adjoint.len(), forward.len());
     for (index, (a, f)) in adjoint.iter().zip(&forward).enumerate() {
         assert!(
