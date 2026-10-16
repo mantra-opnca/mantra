@@ -25,15 +25,15 @@ plan; a series-backed read is only legal from a structural kernel parameter
 
 ## A. Oracle check — production CLI vs. hand closed form
 
-`generate_fixture.py` simulates one subject <!-- oracle-design:start -->
-(IV bolus, dose 100) whose weight changes once, from 70 kg to 78.9 kg, at `t_break = 6.1h`
-<!-- oracle-design:end -->, through **three** structural kernels expressing the
+<!-- oracle-design:start -->
+`generate_fixture.py` simulates one subject (IV bolus, dose 100) whose weight changes once, from 70 kg to 78.9 kg, at `t_break = 6.1h`, through **three** structural kernels expressing the
 identical `CL_i(WT)` scaling: `one_compartment_linear`, `mammillary_linear` (with an
 astronomically small second peripheral compartment — `mammillary_linear` rejects a model with
 none — numerically indistinguishable from the pure one-compartment case), and `generic_ode`
 (`dCentral/dt = -(CL_i/V_i) * Central`, solved by diffsol). All three are checked against the
 same hand-derived piecewise closed form the spike used
 (`y(t) = dose/V * exp(-(CL(WT)/V) * t)` before `t_break`, re-seeded with `CL(WT2)` after).
+<!-- oracle-design:end -->
 
 <!-- oracle:start -->
 | Kernel | Max relative error vs. closed-form oracle |
@@ -43,15 +43,15 @@ same hand-derived piecewise closed form the spike used
 | `generic_ode` (diffsol, adaptive step) | 5.7e-07 |
 <!-- oracle:end -->
 
+<!-- naive-error:start -->
 A fourth run repeats the exact same scenario but with the event document declaring `WT` as a
 **time-invariant** covariate holding only the baseline value (70 kg) — the naive mistake of
 capturing a covariate's baseline and never updating it. Panel A2 below shows that this naive
 curve is *exact* before `t_break` (nothing has changed yet) and diverges afterward, reaching a
-<!-- naive-error:start -->
-**40.1% relative error by t=24h**
-<!-- naive-error:end --> — a real, structural error, not noise, and a negative control in
+**40.1% relative error by t=24h** — a real, structural error, not noise, and a negative control in
 the same spirit as the spike's own "monolithic-wrong" check, now exercised through the production
 compile → bind → simulate path instead of a hand-rolled example binary.
+<!-- naive-error:end -->
 
 ## B/C/D. Recovery — series-aware fit vs. a naive baseline-only fit
 
@@ -75,18 +75,13 @@ twice against the *same* simulated observations, `mantra fit ... --optimizer rtr
 | ω(ETA_CL) | 0.09 | 0.088302 | 0.082530 |
 <!-- recovery:end -->
 
+<!-- recovery-reading:start -->
 The series-aware fit recovers `THETA_ALLO` within its own sampling uncertainty (95% CI comfortably
-contains 0.75) and its objective is measurably better — <!-- recovery-nll:start -->
-**26% lower NLL**
-<!-- recovery-nll:end --> on the identical
+contains 0.75) and its objective is measurably better — **26% lower NLL** on the identical
 data — than the naive fit, which only ever sees each subject's baseline weight. The naive fit's
-`THETA_ALLO` is biased toward zero <!-- recovery-naive-allo:start -->
-(0.637 vs. 0.75
-<!-- recovery-naive-allo:end -->, since a stale covariate value carries less of
+`THETA_ALLO` is biased toward zero (0.637 vs. 0.75, since a stale covariate value carries less of
 the true concentration-vs-weight signal than the correctly time-updated one) and its `omega(ETA_CL)`
-is correspondingly deflated <!-- recovery-naive-omega:start -->
-(-8.3% vs. truth)
-<!-- recovery-naive-omega:end --> rather than inflated, the opposite direction from
+is correspondingly deflated (-8.3% vs. truth) rather than inflated, the opposite direction from
 Stage 1's dropped-term naive control — expected, since here the covariate term is *present* but
 *wrong* for roughly the back half of every subject's profile, not *absent*: the model still
 explains some of the weight effect (via the frozen baseline value, which is correlated with the
@@ -94,23 +89,25 @@ true weight), it just explains it worse, and what's left over doesn't systematic
 random effect the way *removing* a term does. The controlled comparison — same model file, same
 simulated data, only the event document's covariate-vs-series declaration differs — isolates that
 effect to the data-declaration choice alone.
+<!-- recovery-reading:end -->
 
+<!-- recovery-sd:start -->
 `THETA_ALLO` declares `domain: real` (`chart: identity_euclidean`), so its relative-standard-error
 percentage is `null`/`omitted_for_non_ratio_coupled_or_undefined_quantity` by design (only
-meaningful on a ratio scale); its coordinate standard deviation <!-- recovery-sd:start -->
-(`0.127`)
-<!-- recovery-sd:end --> is a real number computed
+meaningful on a ratio scale); its coordinate standard deviation (`0.127`) is a real number computed
 exactly like every other parameter's, giving the CI quoted above.
+<!-- recovery-sd:end -->
 
 ## Results
 
 ![Time-varying covariate dashboard](assets/covariates-time-varying.png)
 
+<!-- naive-error-results:start -->
 - **A / A2**: the segmented (series-declared) trajectory matches the closed-form oracle to
   floating-point precision throughout; the naive (baseline-only) trajectory is exact before the
-  breakpoint and <!-- naive-error-results:start -->
-grows to a 40% error by the end of the window
-<!-- naive-error-results:end -->.
+  breakpoint and grows to a 40% error by the end of the window.
+<!-- naive-error-results:end -->
+
 - **B**: all three structural kernels that support series-backed covariates
   (`one_compartment_linear`, `mammillary_linear`, `generic_ode`) agree with the same oracle, each
   at its own kernel's expected numerical precision (exact closed form, negligible-peripheral
@@ -173,24 +170,22 @@ curve to within `0.23%` throughout — a real, quantified difference, not a cosm
 entirely to the model's own declared imputation.
 <!-- stage3-oracle:end -->
 
+<!-- stage3-log:start -->
 **Curve toggle (panels B2/C).** The same two declared points, `smooth`'s `log` curve instead of the
 `linear` default, checked against its own independent closed-form oracle (`value_at_smooth_log`,
 derived from the observation that a geometrically-interpolated covariate makes `k(t) = (CL/V)*(WT(t)/70)^theta`
 a pure exponential of time, not the power-of-a-linear-function form `linear`'s own oracle needs):
-<!-- stage3-log:start -->
 `2.3e-3` relative error for `one_compartment_linear`'s event-resampled approximation and `1.3e-8` for
 `generic_ode`'s true continuous evaluation — a similarly many-orders-of-magnitude gap to `linear`'s
-own (`2.3e-3` vs. `1.3e-9`)
-<!-- stage3-log:end -->, confirming the approximation cost is a property of the closed-form
+own (`2.3e-3` vs. `1.3e-9`), confirming the approximation cost is a property of the closed-form
 kernel, not the curve shape.
 Panel B2 overlays the `log`-curve oracle against the `linear`-curve oracle directly: the two curves
-diverge by up to <!-- stage3-log-difference:start -->
-`0.11%`
-<!-- stage3-log-difference:end --> between the shared endpoints (t=0, t=T_BREAK) — nonzero and structurally
+diverge by up to `0.11%` between the shared endpoints (t=0, t=T_BREAK) — nonzero and structurally
 where expected (both curves agree exactly *at* the endpoints, by construction), confirming `curve` is
 live grammar, not dead. A negative control run against a one-off event document whose only declared
 `WT` occurrence is negative confirms `log` rejects it outright at simulate time
 (`"not strictly positive"` in the CLI's stderr) rather than propagating a `NaN`.
+<!-- stage3-log:end -->
 
 **Recovery (panels E/F).** A 60-subject population is simulated from a **genuinely continuous**
 truth (`truth_smooth.model.json`, weight interpolated `smooth`ly between two per-subject
@@ -205,17 +200,18 @@ measurements) and fit three times against the identical, unmodified event docume
 | `smooth` | **36.758** | 0.813 |
 <!-- stage3-recovery:end -->
 
+<!-- stage3-same-allo:start -->
 `smooth` achieves the lowest objective, as expected: it is the only declared imputation that
 matches the data-generating process's own continuous shape. `step_forward` and `step_backward` are
 each a *different* piecewise misspecification of the same continuous truth — neither is
 "more correct" than the other in general (see `SeriesImputation`'s own doc comment). The objective
 column is the primary reading here: `THETA_ALLO`'s own point estimate can land closer to truth by
-chance under a worse-fitting model <!-- stage3-same-allo:start -->
-(the worse-fitting `step_forward` lands closest, at `0.776`, while `step_backward` and
-`smooth` give it the *same* value to three decimals, `0.813`, and differ materially in objective)
-<!-- stage3-same-allo:end -->, so it is secondary, corroborating
+chance under a worse-fitting model (the worse-fitting `step_forward` lands closest, at `0.776`, while `step_backward` and
+`smooth` give it the *same* value to three decimals, `0.813`, and differ materially in objective), so it is secondary, corroborating
 evidence at best, not the comparison's own criterion.
+<!-- stage3-same-allo:end -->
 
+<!-- stage4-evaluation:start -->
 **Stage 4 (issue #215): `generic_ode`'s `DampedNewton`/joint-higher-order drivers.** The three
 recoveries above all use `one_compartment_linear`'s closed-form kernel, which never exercises the
 `DampedNewton`/joint-higher-order gap issue #215 closed — `one_compartment_linear` resamples the
@@ -227,29 +223,28 @@ prediction convention rather than concentration) and evaluated end to end via
 `mantra evaluate-population` under `RuntimePolicy::default()` — i.e. `DampedNewton`, exactly the
 driver this issue fixes, computing each subject's conditional mode *and* the Laplace
 log-determinant's Hessian. Before issue #215 this failed outright at the first subject
-(`Unsupported`); afterward, <!-- stage4-evaluation:start -->
-all 60 of 60 subjects evaluate, 54 clear the strict `1e-5` gradient-norm
+(`Unsupported`); afterward, all 60 of 60 subjects evaluate, 54 clear the strict `1e-5` gradient-norm
 convergence tolerance outright and the remaining 6 (the report's `failed_subjects`, status `unconverged`) plateau at a gradient norm of
-`1.4e-5`–`1.8e-3` (iterations 24–37, well under the 200-iteration budget)
-<!-- stage4-evaluation:end --> — the same "eta/objective have already
+`1.4e-5`–`1.8e-3` (iterations 24–37, well under the 200-iteration budget) — the same "eta/objective have already
 stopped moving at floating-point precision but the formal tolerance takes longer to clear" creep
 `RuntimePolicy::default()`'s own doc comment already documents as a known, benign optimizer
 characteristic, not a new defect. A perturbed-start `mantra fit` *recovery* check — the gap issue
 #217 closed — follows it; see "What this does and does not cover" below.
+<!-- stage4-evaluation:end -->
 
+<!-- stage4-recovery:start -->
 **Stage 4 recovery (issue #217).** From a perturbed `INITIAL`/`OMEGA_INITIAL` start (never the
 truth values), `mantra fit` against the identical simulated observations converges under both
 `--eta-optimizer damped-newton` (`mantra fit`'s default) and `--eta-optimizer fisher-scoring`,
-<!-- stage4-recovery:start -->
 landing on the same objective (`1320.83`) from both, and recovers `THETA_ALLO` to within `0.4%` of
 its truth value (`0.7470` vs. `0.75`). `CL`/`V` individually land off their truth values (`3.37`
-vs. `4.0`, `17.64` vs. `20.0`)
-<!-- stage4-recovery:end -->: `generic_ode_package` predicts a raw compartment *amount*, not a
+vs. `4.0`, `17.64` vs. `20.0`): `generic_ode_package` predicts a raw compartment *amount*, not a
 concentration, so `CL` and `V` enter only through the ratio `CL_i/V_i` and are not separately
 identifiable from this single-compartment IV-bolus oracle model — a property of the cross-kernel
 oracle construction, not a `mantra fit` defect (the `one_compartment_linear` recoveries above,
 built for concentration-scale recovery specifically, do recover `CL`/`V` individually; see their
 own numbers earlier in this section).
+<!-- stage4-recovery:end -->
 
 ## What this does and does not cover
 
