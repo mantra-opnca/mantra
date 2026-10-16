@@ -53,26 +53,23 @@ into the primitive `categorical_select`.
 (`one_compartment_linear`).** `initial_sex_categorical_ocl.model.json` (reads
 `categorical_condition(SEX...)`, same shape as truth) and `initial_sex_naive_ocl.model.json` (the
 SEX term dropped from `CL_i`, no `SEX_MALE_FACTOR` parameter) start from the same perturbed point
-and fit the *same* simulated data (`mantra fit ... --optimizer rtr`, both converged).
+and fit the *same* simulated data (`mantra fit ... --optimizer rtr`).
 
+<!-- story1:start -->
 | Quantity | truth | categorical model | naive model |
 |---|---:|---:|---:|
 | objective (final NLL) | — | **-16.5757** | -8.3201 |
-| `CL` | 4.0 | 4.1975 | 5.2059 |
-| `V` | 20.0 | 20.2350 | 20.2351 |
+| `CL` | 4 | 4.1975 | 5.2059 |
+| `V` | 20 | 20.2350 | 20.2351 |
 | `SEX_MALE_FACTOR` | 1.6 | **1.4464** (95% CI [1.213, 1.734], RSE 8.5%) | *(not a parameter)* |
 | `SIGMA_ADD` | 0.05 | 0.0488 | 0.0487 |
 | `SIGMA_PROP` | 0.1 | 0.1049 | 0.1050 |
 | ω(ETA_CL) | 0.09 | **0.1024** | 0.1356 |
+<!-- story1:end -->
 
-The categorical model recovers `SEX_MALE_FACTOR` with a 95% CI containing the generative truth
-(1.6), and leaves ω(ETA_CL) closer to truth (+14% vs. the naive model's +51%). The naive model, with
-nowhere to put the sex-driven part of each subject's clearance, absorbs it into pooled `CL` (5.21
-vs. truth 4.0: ~58% of this population is female at `SEX_MALE_FACTOR = 1.0` and ~42% male at
-`1.6`, so the pooled `CL` sits between the two, biased by the sample's sex mix) and into inflated
-`ETA_CL` variance, with a final objective **8.3 NLL units worse** on identical data. This is
-`validation/covariates/README.md`'s "independently reduced model" oracle logic applied to a
-*categorical* term.
+<!-- story1-reading:start -->
+Both fits are `mantra fit ... --optimizer rtr` (both converged). The categorical model recovers `SEX_MALE_FACTOR` with a 95% CI containing the generative truth (1.6), and leaves ω(ETA_CL) closer to truth (+14% vs. the naive model's +51%). The naive model, with nowhere to put the sex-driven part of each subject's clearance, absorbs it into pooled `CL` (5.21 vs. truth 4: 42% of this population is female at `SEX_MALE_FACTOR = 1.0` and 58% male at `1.6`, so the pooled `CL` sits between the two, biased by the sample's sex mix) and into inflated `ETA_CL` variance, with a final objective **8.3 NLL units worse** on identical data. This is `validation/covariates/README.md`'s "independently reduced model" oracle logic applied to a *categorical* term.
+<!-- story1-reading:end -->
 
 ## Story 2: a marker covariate raising clearance by a fitted magnitude (`marker_*`)
 
@@ -89,24 +86,22 @@ $$CL_i = CL_{pop} \cdot (1 + ADA_{CL} \cdot \text{has\_covariate\_occurred}(\tex
 legal, unlike `categorical_select`. Multiplying it by a fitted parameter rather than a literal makes
 this a recovery test of a *magnitude*, not just a detection test of an on/off switch.
 
+<!-- story2:start -->
 | Quantity | truth | marker-aware model | naive model |
 |---|---:|---:|---:|
 | objective (final NLL) | — | **308.6374** | 334.6618 |
-| converged | — | yes (32 iterations) | **no** (stopped at 103, boundary-stuck) |
-| `CL` | 4.0 | 4.5237 (95% CI [3.16, 6.76], RSE 18.6%) | 5.1770 |
-| `V` | 20.0 | 19.8186 | 19.3836 |
+| converged | — | yes (32 iterations) | **no** (stopped at 103) |
+| `CL` | 4 | 4.5237 (95% CI [3.164, 6.761], RSE 18.6%) | 5.1770 |
+| `V` | 20 | 19.8186 | 19.3836 |
 | `ADA_CL_FACTOR` | 0.4 | **0.3215** (95% CI [0.189, 0.513], RSE 23.7%) | *(not a parameter)* |
 | `SIGMA_ADD` | 0.05 | 0.2228 | 0.4026 |
 | `SIGMA_PROP` | 0.1 | 0.0794 | 1.3e-5 (boundary) |
 | ω(ETA_CL) | 0.05 | 0.0238 | 0.0220 |
+<!-- story2:end -->
 
-The marker-aware model's 95% CIs contain the generative `ADA_CL_FACTOR` (0.4) and `CL` (4.0), and
-it **converges cleanly**. The naive model, which drops the `has_covariate_occurred` term and the
-clearance-increase mechanism, has no structural place for a seroconverting subject's mid-record
-clearance shift: it drives `SIGMA_PROP` to a numerical boundary (~0, forcing `SIGMA_ADD` to explain
-a systematic pattern that is not additive noise) and **never reaches a converged optimum** in 103
-iterations (vs. the aware model's 32). That is a more decisive signal than Story 1's: the naive
-model cannot represent the data well enough to settle anywhere.
+<!-- story2-reading:start -->
+The marker-aware model's 95% CIs contain the generative `ADA_CL_FACTOR` (0.4) and `CL` (4), and it converges cleanly. The naive model, which drops the `has_covariate_occurred` term and the clearance-increase mechanism, has no structural place for a seroconverting subject's mid-record clearance shift: it drives `SIGMA_PROP` to a numerical boundary (1.3e-5, forcing `SIGMA_ADD` to explain a systematic pattern that is not additive noise) and **never reaches a converged optimum** in 103 iterations (vs. the aware model's 32). That is a more decisive signal than Story 1's: the naive model cannot represent the data well enough to settle anywhere.
+<!-- story2-reading:end -->
 
 ## Story 3: series-backed (time-varying) categorical covariate, `step_forward` vs. `step_backward` (`form_*`)
 
@@ -134,26 +129,21 @@ FORM record is at t=0, `step_backward` makes the switch record govern from t=0 o
 switcher the entire record collapses to "B", silently discarding the within-subject switch FORM was
 declared to capture, rather than shifting a boundary by a few hours.
 
+<!-- story3:start -->
 | Quantity | truth | `step_forward` (correct) | `step_backward` (wrong direction) |
 |---|---:|---:|---:|
 | objective (final NLL) | — | **-78.8378** | 287.9746 |
-| `CL` | 4.0 | 4.1600 (95% CI [3.95, 4.47], RSE 3.8%) | 4.5552 (95% CI [4.19, 5.11], RSE 5.3%) |
-| `V` | 20.0 | 20.1528 | 20.2093 |
+| `CL` | 4 | 4.1600 (95% CI [3.950, 4.466], RSE 3.8%) | 4.5552 (95% CI [4.190, 5.105], RSE 5.3%) |
+| `V` | 20 | 20.1528 | 20.2093 |
 | `FORM_B_FACTOR` | 1.35 | **1.3420** (95% CI [1.319, 1.365], RSE 0.8%) | 0.9545 (95% CI [0.818, 1.118], RSE 7.5%) |
 | `SIGMA_ADD` | 0.05 | 0.0477 | 0.1493 |
 | `SIGMA_PROP` | 0.1 | 0.1005 | 0.1022 |
 | ω(ETA_CL) | 0.09 | 0.0863 | 0.0820 |
+<!-- story3:end -->
 
-The correctly declared `step_forward` fit recovers `FORM_B_FACTOR` with a tight 95% CI containing
-the generative truth (1.35, RSE under 1%). The `step_backward` fit on the same data does not just
-estimate it less precisely: its 95% CI (`[0.818, 1.118]`) **straddles 1.0**, so it fails to detect
-that FORM affects clearance at all, because misdeclaring the imputation direction relabels every
-switcher's early, still-"A" observations as "B", averaging the switch's effect away. The undetected
-shift leaks into `SIGMA_ADD` (inflated 3.1x, 0.149 vs. truth 0.05, the same "absorb unmodeled
-structure into residual noise" signature as Stories 1 and 2's naive controls), into a much worse
-objective (**+366.8 NLL units**), and into `CL`, biased high (4.56 vs. truth 4.0) to compensate.
-`docs/model-ir.md`'s worked example shows the wire format is legal; this shows getting the
-imputation wrong on real data is not a cosmetic difference.
+<!-- story3-reading:start -->
+The correctly declared `step_forward` fit recovers `FORM_B_FACTOR` with a tight 95% CI containing the generative truth (1.35, RSE 0.8%). The `step_backward` fit on the same data does not just estimate it less precisely: its 95% CI (`[0.818, 1.118]`) **straddles 1.0**, so it fails to detect that FORM affects clearance at all, because misdeclaring the imputation direction relabels every switcher's early, still-"A" observations as "B", averaging the switch's effect away. The undetected shift leaks into `SIGMA_ADD` (inflated 3.1x, 0.149 vs. truth 0.05, the same "absorb unmodeled structure into residual noise" signature as Stories 1 and 2's naive controls), into a much worse objective (**+366.8 NLL units**), and into `CL`, biased high (4.56 vs. truth 4) to compensate. `docs/model-ir.md`'s worked example shows the wire format is legal; this shows getting the imputation wrong on real data is not a cosmetic difference.
+<!-- story3-reading:end -->
 
 ## `generic_ode`: categorical/marker legality in derivatives and likelihoods (#187's remaining item)
 
@@ -181,25 +171,19 @@ concentration ("no implicit unit conversion... a modeler who wants concentration
 expresses that directly in the model", `PredictionSource::Compartment`'s doc comment), which is why
 the comparison needs its own truth rather than Story 1's concentration-scale data.
 
+<!-- generic-ode:start -->
 | Quantity | truth | `generic_ode` categorical | `generic_ode` naive | (for reference) `one_compartment_linear` categorical |
 |---|---:|---:|---:|---:|
 | converged | — | yes (8 iterations) | yes (10 iterations) | yes (14 iterations) |
-| `CL` | 4.0 | 3.5275 | 3.9283 | 4.1975 |
-| `V` | 20.0 | 16.8652 | 15.1441 | 20.2350 |
+| `CL` | 4 | 3.5275 | 3.9283 | 4.1975 |
+| `V` | 20 | 16.8652 | 15.1441 | 20.2350 |
 | `SEX_MALE_FACTOR` | 1.6 | **1.4463** (95% CI [1.213, 1.734], RSE 8.5%) | *(not a parameter)* | 1.4464 (95% CI [1.213, 1.734], RSE 8.5%) |
 | ω(ETA_CL) | 0.09 | **0.1024** | 0.1356 | 0.1024 |
+<!-- generic-ode:end -->
 
-`SEX_MALE_FACTOR`'s estimate, 95% CI and RSE match the `one_compartment_linear` fit to four
-significant figures, and ω(ETA_CL) matches exactly: the same statistical inference through an
-entirely different lowering and solver path (`categorical_covariate_equals` + numerical ODE
-integration vs. `categorical_select` substitution + a closed-form formula), which is the
-cross-kernel consistency evidence this capability needs. `CL`/`V` individually differ between the
-two kernels' fits (3.53/16.87 vs. 4.20/20.24) because `generic_ode`'s residual error is fit on the
-amount scale (`SIGMA_ADD` in mg, not mg/L), a different, non-comparable parameterization of the same
-noise, not a disagreement about the dynamics; the ratio-scale, kernel-independent quantities
-(`SEX_MALE_FACTOR`, ω(ETA_CL)) that characterize the *mechanism* agree. The naive `generic_ode`
-control shows the same failure as Story 1's naive control: ω(ETA_CL) inflated (0.136, matching the
-closed-form naive fit's 0.136) to absorb the sex effect it has no term for.
+<!-- generic-ode-reading:start -->
+`SEX_MALE_FACTOR`'s estimate, 95% CI and RSE match the `one_compartment_linear` fit (the estimate to a relative 5e-05, the interval ends to 5e-05), and ω(ETA_CL) agrees to a relative 7e-05: the same statistical inference through an entirely different lowering and solver path (`categorical_covariate_equals` + numerical ODE integration vs. `categorical_select` substitution + a closed-form formula), which is the cross-kernel consistency evidence this capability needs. `CL`/`V` individually differ between the two kernels' fits (3.53/16.87 vs. 4.20/20.24) because `generic_ode`'s residual error is fit on the amount scale (`SIGMA_ADD` in mg, not mg/L), a different, non-comparable parameterization of the same noise, not a disagreement about the dynamics; the ratio-scale, kernel-independent quantities (`SEX_MALE_FACTOR`, ω(ETA_CL)) that characterize the *mechanism* agree. The naive `generic_ode` control shows the same failure as Story 1's naive control: ω(ETA_CL) inflated (0.136, against the closed-form naive fit's 0.136) to absorb the sex effect it has no term for.
+<!-- generic-ode-reading:end -->
 
 ## Defects found by this evidence
 
@@ -259,8 +243,8 @@ Two fixture-authoring errors were also caught and fixed (framework not at fault)
 
 ## Regenerating
 
-There is no `just` recipe; this is on-demand evidence, not part of `just validation`, following
-`validation/covariates/`'s precedent for a recently landed capability. Run:
+`just categorical-covariates` runs the commands below. It is on-demand evidence, not part of
+`just validation`, following `validation/covariates/`'s precedent for a recently landed capability:
 
 ```sh
 python3 validation/categorical_covariates/generate_fixture.py .

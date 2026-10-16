@@ -21,14 +21,15 @@ structural term and never having declared it are the same operation" logic, alre
    `SEX_MALE_FACTOR` and reaching effectively the same objective as the `one_compartment_linear`
    pair is the evidence that the new leaf is a correct, not merely compiling, extension.
 
-2. `marker_*`: a 60-subject population whose true volume of distribution doubles from the first
-   declared occurrence of a marker series "ADA" onward (`V_i = V_pop * (1 + has_covariate_occurred
-   ("ADA")) * exp(eta_V)`), roughly half the subjects seroconverting partway through ten once-daily
-   bolus doses, half never. Fit two ways: marker-aware vs. naive (drops the `has_covariate_occurred`
-   term and the "ADA doubles V" mechanism entirely) — the marker-aware model should recover
-   `V_pop`/`omega(ETA_V)` close to truth and fit far better, since the naive model has nowhere to
-   put each seroconverting subject's mid-record volume shift except into inflated residual/IIV
-   noise.
+2. `marker_*`: a 60-subject population whose true clearance rises by a *fitted* factor from the
+   first declared occurrence of a marker series "ADA" (anti-drug antibody seroconversion) onward
+   (`CL_i = CL_pop * (1 + ADA_CL_FACTOR * has_covariate_occurred("ADA")) * exp(eta_CL)`, truth
+   `ADA_CL_FACTOR = 0.4`, i.e. +40%), roughly half the subjects seroconverting partway through ten
+   once-daily bolus doses, half never. Fit two ways: marker-aware vs. naive (drops the
+   `has_covariate_occurred` term and the `ADA_CL_FACTOR` mechanism entirely) — the marker-aware
+   model should recover `ADA_CL_FACTOR` (a magnitude, not just an on/off switch) and converge
+   cleanly, since the naive model has nowhere to put each seroconverting subject's mid-record
+   clearance shift except into inflated residual noise.
 
 3. `form_*`: issue #220's own remaining recovery gap -- a **series-backed** (time-varying)
    categorical covariate, "FORM" ("A"/"B"), read by `categorical_condition` exactly like Story 1's
@@ -199,7 +200,7 @@ def sex_events_template(sexes):
 
 
 # ---------------------------------------------------------------------------------------------
-# Story 2: marker covariate (ADA seroconversion) doubling volume of distribution.
+# Story 2: marker covariate (ADA seroconversion) raising clearance by a fitted factor.
 # ---------------------------------------------------------------------------------------------
 
 MARKER_DOSE_DAYS = 10
