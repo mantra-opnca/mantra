@@ -12,6 +12,10 @@ study's `commit` or `study_commit` field where it has that, and otherwise the la
 changed the file's content, found by following pure renames. That last one is an upper bound on
 the revision: the study ran at or before it.
 
+A report with no stamp of its own gets one from `run_on_demand.py`, which runs an on-demand recipe on
+a clean tree and records the revision in `validation/provenance.json` (a sidecar: nothing edits the
+report).
+
 Which reports are on demand is not kept by hand. `just validation` calls `--begin-validation`
 first and `--record-validation` last, and the second writes `validation/every_commit_reports.txt`:
 every report file the recipe wrote. Anything else is on demand. That file changes only when the
@@ -36,6 +40,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
 
 EVERY_COMMIT = "validation/every_commit_reports.txt"
+# Revisions `run_on_demand.py` recorded for reports that carry no stamp of their own (issue #174).
+SIDECAR = "validation/provenance.json"
 BEGIN_MARKER = "target/validation-begin"
 SOURCE = ":(glob)crates/*/src/**"
 LEGACY_KEYS = ("head", "commit", "study_commit")
@@ -140,6 +146,14 @@ class Revisions:
         return self.cache[revision]
 
 
+def sidecar_revisions(root):
+    """`{report path: revision}` that `run_on_demand.py` recorded."""
+    path = root / SIDECAR
+    if not path.exists():
+        return {}
+    return {name: entry["head"] for name, entry in json.loads(path.read_text()).get("reports", {}).items() if entry.get("head")}
+
+
 def rows(root, prefix=None, include_every_commit=False):
     """One row per report: `(source commits since, layer, name, revision, how known, date, tier)`."""
     every_commit = every_commit_reports(root)
@@ -147,6 +161,7 @@ def rows(root, prefix=None, include_every_commit=False):
     if not include_every_commit and every_commit is not None:
         files = [path for path in files if path not in every_commit]
     committed = last_content_commits(root, files)
+    recorded = sidecar_revisions(root)
     revisions = Revisions(root)
     out = []
     for path in files:
@@ -154,6 +169,8 @@ def rows(root, prefix=None, include_every_commit=False):
         candidates = []
         if stamp:
             candidates.append((stamp[0], "stamped, uncommitted code" if stamp[1] else "stamped"))
+        elif path in recorded:
+            candidates.append((recorded[path], "recorded by run_on_demand.py"))
         else:
             legacy = legacy_revision(root / path)
             if legacy:

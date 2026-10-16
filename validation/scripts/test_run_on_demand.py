@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""`run_on_demand.py` in a throwaway repository (issue #174). Run by `just check`."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+JUSTFILE = """study:
+    mkdir -p validation/x/reports
+    echo '{"value": 1}' > validation/x/reports/a.json
+
+broken:
+    false
+"""
+
+
+def git(root, *arguments):
+    subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
+
+
+class RunOnDemand(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        scripts = self.root / "validation" / "scripts"
+        scripts.mkdir(parents=True)
+        for name in ("evidence_age.py", "evidence_provenance.py", "render_all.py", "run_on_demand.py"):
+            shutil.copy(SCRIPTS / name, scripts / name)
+        (self.root / "validation" / "renderers.json").write_text("[]\n")
+        (self.root / "justfile").write_text(JUSTFILE)
+        git(self.root, "init", "-q")
+        git(self.root, "config", "user.email", "t@test")
+        git(self.root, "config", "user.name", "t")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "start")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def run_on_demand(self, *arguments):
+        return subprocess.run(
+            [sys.executable, str(self.root / "validation/scripts/run_on_demand.py"), str(self.root), *arguments],
+            capture_output=True, text=True,
+        )
+
+    def head(self):
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True).stdout.strip()
+
+    def test_a_recipe_run_is_recorded_against_the_revision_it_ran_at(self):
+        done = self.run_on_demand("study")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        provenance = json.loads((self.root / "validation/provenance.json").read_text())
+        entry = provenance["reports"]["validation/x/reports/a.json"]
+        self.assertEqual((entry["head"], entry["recipe"], entry["working_tree_dirty"]), (self.head(), "study", False))
+        recipes = json.loads((self.root / "validation/recipes.json").read_text())["recipes"]
+        self.assertEqual(recipes["study"]["reports"], ["validation/x/reports/a.json"])
+
+    def test_a_tree_with_uncommitted_code_is_refused(self):
+        script = self.root / "validation" / "scripts" / "render_all.py"
+        script.write_text(script.read_text() + "\n# edited\n")
+        done = self.run_on_demand("study")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("uncommitted changes", done.stderr)
+        self.assertFalse((self.root / "validation/provenance.json").exists())
+
+    def test_a_failing_recipe_records_nothing(self):
+        done = self.run_on_demand("broken")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("FAIL broken", done.stdout)
+        self.assertFalse((self.root / "validation/provenance.json").exists())
+
+    def test_the_second_run_is_dated_by_the_sidecar(self):
+        self.assertEqual(self.run_on_demand("study").returncode, 0)
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "reports")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("age", self.root / "validation/scripts/evidence_age.py")
+        age = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(self.root / "validation/scripts"))
+        spec.loader.exec_module(age)
+        recorded = age.sidecar_revisions(self.root)
+        self.assertEqual(recorded["validation/x/reports/a.json"], subprocess.run(
+            ["git", "rev-parse", "HEAD~1"], cwd=self.root, capture_output=True, text=True).stdout.strip())
+
+
+if __name__ == "__main__":
+    unittest.main()

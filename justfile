@@ -22,6 +22,7 @@ check:
     python3 validation/scripts/check_test_rules.py .
     python3 validation/scripts/test_compare_validation_reports.py
     python3 validation/scripts/test_render_all.py
+    python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/run_validation.py . --check-plan
     just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
@@ -34,6 +35,13 @@ check:
 # in write mode, and its gate reports what moved.
 check-renders:
     python3 validation/scripts/render_all.py . --check
+
+# Issue #174: run on-demand recipes on a clean tree and record the revision each report was computed at
+# (`validation/provenance.json`) and which recipe wrote it (`validation/recipes.json`):
+# `just on-demand agq-evidence ferx-fixed-point`, or `just on-demand --stale 100` for the recipes whose reports
+# are 100 or more source commits behind. Commit the code first, then the reports it wrote.
+on-demand *args:
+    python3 validation/scripts/run_on_demand.py . {{args}}
 
 # Issue #174: rewrite every README block from its reports (`validation/renderers.json`). `just validation`
 # does this itself; run it after an on-demand study that wrote reports.
