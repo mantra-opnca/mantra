@@ -546,16 +546,16 @@ fits and 41-48% of the replay fits ended at the iteration cap without converging
 causes, each fixed in the code this run used:
 
 - **PPP&D: the trust region against a warm-started base.** The gradient and Hessian were exact
-  (checked against finite differences) and the exact Newton step delivered its predicted `1e-8`.
-  But the base had been evaluated from warm-started conditional modes, which put it `3e-7` below a
-  fresh evaluation of the same point, so every trial was refused. The shared trust-region loop now
+  (checked against finite differences) and the exact Newton step delivered its predicted decrease.
+  But the base had been evaluated from warm-started conditional modes, which put it below a
+  fresh evaluation of the same point, so every trial was refused (see History). The shared trust-region loop now
   evaluates a refused base afresh inside the plateau gradient bound and stops at the objective's
   resolution where nothing smaller can be told apart (`docs/architecture.md`, "Trust region at the
   objective's resolution").
 - **Replay: integrating across the series' kinks.** A linearly interpolated series changes slope at
   every point. A solve that stepped across those points left an error that moved with the
-  parameters, by about `5e-5` in the objective at `rtol = 1e-8`. At `rtol = 1e-10` the stalled fits
-  converged in four iterations. Every `generic_ode` solve now stops at a `Smooth` series' points, as
+  parameters, in the objective at the default `rtol`. At a tighter `rtol` the stalled fits
+  converged (see History). Every `generic_ode` solve now stops at a `Smooth` series' points, as
   it does at a dose.
 
 <!-- generated:sequential-first-run:begin -->
@@ -600,4 +600,5 @@ causes, each fixed in the code this run used:
 
 ## History
 
+- Issue #34 investigation (first sequential run, `623aeeb3`; hand measurements, no report): the exact Newton step of a PPP&D fit delivered its predicted `1e-8` while a warm-started base sat `3e-7` below a fresh evaluation of the same point; a replay solve stepping across the interpolated series' kinks moved the objective by about `5e-5` at `rtol = 1e-8`, and at `rtol = 1e-10` the stalled fits converged in four iterations; superseded by the trust-region resolution stop and the smooth-series stops, whose effect is the convergence table above.
 - Before e833e16e (2026-10-15, issue #139): on the integrator, a `weibull_ph_right_censored` subject's mode pushed clearance up about fifty-fold and the Laplace objective of its lowered form differed from the closed form's by `0.00127`; superseded by the matrix-exponential execution of every lowered package (the current gap is in the table of section 2); see git history at e833e16e.
