@@ -26,7 +26,7 @@ each weak direction (see `validation/weak_direction_probes/`).
 
 The fixture contains one censored record. Its sampling time is retained under the
 explicit uncensored continuous-outcome design approximation, its LLOQ is ignored,
-and the report status is therefore `warning`. This is not an LLOQ-aware expected
+and the report status is therefore `warning` (see the table below). This is not an LLOQ-aware expected
 information calculation.
 
 ## The other four declared operators
@@ -44,22 +44,35 @@ just says "the FIM"):
 - `population-observed-hessian`: the finite-difference Hessian of the
   population `LaplaceContinuous` objective. Unlike the two weighted-Jacobian
   kinds, it differentiates the *true* censored (BLQ/M3) likelihood, so the
-  censoring diagnostic correctly does not fire for it, and its status is `ok`.
+  censoring diagnostic correctly does not fire for it (see the table below).
 - `subject-score-outer-product`: the outer-product-of-gradients (OPG/sandwich)
-  estimator, Σ_subject score·scoreᵀ. The fixture population has only two
-  subjects against three fixed effects, so this operator is necessarily at
-  most rank 2 — the checked-in report shows exactly two positive eigenvalues
-  and a numerically-zero third, `factorization_status` correctly reports
-  `not_positive_definite`, and the `information_rank_deficient` diagnostic
+  estimator, Σ_subject score·scoreᵀ. The fixture population has fewer
+  subjects than fixed effects, so this operator is necessarily rank deficient —
+  the table below gives the subject count, coordinate count and numerical rank
+  of the checked-in report, whose `factorization_status` correctly reports
+  `not_positive_definite` and whose `information_rank_deficient` diagnostic
   fires. This is not a bug: it is the OPG estimator behaving exactly as it
   must whenever there are fewer subjects than fixed effects, and is shipped
   here as evidence rather than smoothed over.
 - `monte-carlo-expected-fim`: the Monte Carlo expected Fisher information
   estimator, E_{Y ~ p(Y|θ)} [ score scoreᵀ ], computed over pseudo-random
   population replicates with deterministic seeding and explicit standard errors.
-  Unlike OPG on a small N=2 sample, the expectation averages score outer products
+  Unlike OPG on a small sample, the expectation averages score outer products
   across multiple realizations of the population response, achieving full rank
-  and positive definiteness (`spd_cholesky`).
+  and positive definiteness (`spd_cholesky`; see the table below).
+
+The six checked-in oral reports, as they stand:
+
+<!-- operators:start -->
+| Operator | Status | Factorization | Subjects | Coordinates | Numerical rank | Negative eigenvalues | Diagnostics |
+|---|---|---|---:|---:|---:|---:|---|
+| expected information at eta = 0 (`oral.geometry-request.json`) | `warning` | `spd_cholesky` | 2 | 3 | 3 | 0 | `censoring_ignored_design_approximation` |
+| `conditional-gauss-newton` | `warning` | `spd_cholesky` | 2 | 3 | 3 | 0 | `censoring_ignored_design_approximation` |
+| `population-observed-hessian` | `ok` | `spd_cholesky` | 2 | 3 | 3 | 0 | none |
+| `population-laplace-nll-observed-hessian` | `failed` | `not_positive_definite` | 2 | 11 | 9 | 2 | `information_materially_indefinite`, `information_distance_probe_capped` |
+| `subject-score-outer-product` | `not_identifiable` | `not_positive_definite` | 2 | 3 | 2 | 1 | `information_rank_deficient`, `information_distance_probe_capped` |
+| `monte-carlo-expected-fim` | `ok` | `spd_cholesky` | 0 | 3 | 3 | 0 | none |
+<!-- operators:end -->
 
 ## The theta-block chart (issue #258)
 
@@ -68,7 +81,7 @@ and `population_mixture_laplace_nll_observed_hessian` are operators over the who
 theta vector, not the fixed effects alone: free fixed effects, then residual
 parameters, then Omega log-Cholesky coordinates (`theta_parameter_names`). They
 previously ran on the p-coordinate fixed-effect chart and failed the dimension
-guard (`11` operator parameters against `3` chart coordinates on the oral fixture).
+guard (more operator parameters than chart coordinates).
 `analyze_geometry` now probes them on a theta chart that moves each block in its own
 chart (`with_free_fixed_coordinates`, `with_free_residual_log_coordinates`, the Omega
 log-Cholesky retraction), so weak-direction probes perturb fixed, residual and
@@ -93,12 +106,13 @@ additive-log-ratio coordinates (`mixture_weights_are_chart_coordinates`; `Fixed`
 are held, `mixture_weights_held_not_coordinates`); and `mixture_class_contributions`
 splits the theta block into per-class shares that sum to it.
 
+<!-- laplace-hessian:start -->
 `oral.geometry-request.population-laplace-nll-observed-hessian.json` runs the exact
 Laplace observed Hessian on the oral fixture (11 coordinates).
 `oral_geometry_report.population_laplace_nll_observed_hessian.json` is shipped as
 evidence rather than smoothed over: the fixture's parameters are not a fitted optimum
-and the population has two subjects, so this observed Hessian has two negative
-eigenvalues (`-0.11`, `-0.60`), the report status is `failed`
-(`information_materially_indefinite`), and the minus branch of the weak-direction
-probe lowers the objective (`objective_change < 0`), as a non-minimum requires. Curvature and
+and the population has 2 subjects, so this observed Hessian has 2 negative
+eigenvalues (`-0.110`, `-0.605`), the report status is `failed`
+(`information_materially_indefinite`), and the weak-direction probe along the most negative direction (eigenvalue `-0.605`) shows the objective is not at a minimum: at `fixed_chart_radius` the branch with sign +1 lowers the objective (`objective_change` = -0.147); at `unit_information_distance` the branch with sign +1 lowers the objective (`objective_change` = -0.658). Curvature and
 geodesics are still rejected for every observed-Hessian kind.
+<!-- laplace-hessian:end -->
