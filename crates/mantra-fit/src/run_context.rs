@@ -495,12 +495,28 @@ impl<'a> FitRunContext<'a> {
 }
 
 /// A trace entry carrying the evaluations spent on this thread since the previous entry. The one
-/// place a fit loop reads the evaluation counters.
+/// place a fit loop reads the evaluation counters, and so the one place a finalized iteration is
+/// reported to a progress observer (issue #76), with the values the trace stores.
 pub(crate) fn stamped(entry: FitIteration) -> FitIteration {
-    FitIteration {
+    let entry = FitIteration {
         evaluations: mantra_engine::eval_counts::take_delta(),
         ..entry
-    }
+    };
+    mantra_exec::progress::iteration(
+        mantra_exec::progress::Loop::Fit,
+        &mantra_exec::progress::IterationSnapshot {
+            iteration: entry.iteration,
+            objective: entry.objective,
+            gradient_norm: entry.gradient_norm,
+            step: entry.step,
+            trust_region_radius: entry.trust_region_radius,
+            rejection: entry
+                .rejection_reason
+                .map(crate::IterationRejectionReason::name),
+            rejection_detail: entry.rejection_detail.as_deref(),
+        },
+    );
+    entry
 }
 
 fn record_failures(

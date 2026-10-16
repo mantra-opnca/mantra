@@ -1153,6 +1153,11 @@ pub fn simulate_population_stochastic_with_replicate_models(
             tasks.push((replicate, subj_idx, *subject));
         }
     }
+    // Issue #76: an aggregate count of the replicate x subject tasks done, never one per subject.
+    let subjects_done = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::SimulatedSubject,
+        Some(tasks.len()),
+    );
 
     let (all_records, failures, simulation_failure) = if policy.capture_subject_failures
         || config.capture_failures
@@ -1163,13 +1168,16 @@ pub fn simulate_population_stochastic_with_replicate_models(
                     REPLICATE_SUBJECT,
                     &tasks,
                     |(replicate, _subj_idx, subject)| {
-                        simulate_one(*replicate, subject).map_err(|err| SimulationFailure {
-                            replicate: *replicate,
-                            subject: subject.subject.clone(),
-                            error_kind: classify_simulation_error(&err),
-                            message: err.to_string(),
-                            eta: None,
-                        })
+                        let outcome =
+                            simulate_one(*replicate, subject).map_err(|err| SimulationFailure {
+                                replicate: *replicate,
+                                subject: subject.subject.clone(),
+                                error_kind: classify_simulation_error(&err),
+                                message: err.to_string(),
+                                eta: None,
+                            });
+                        subjects_done.tick();
+                        outcome
                     },
                 )
             };
@@ -1197,7 +1205,9 @@ pub fn simulate_population_stochastic_with_replicate_models(
                 REPLICATE_SUBJECT,
                 &tasks,
                 |(replicate, _subj_idx, subject)| {
-                    simulate_one(*replicate, subject)
+                    let outcome = simulate_one(*replicate, subject);
+                    subjects_done.tick();
+                    outcome
                         .map_err(|err| {
                             MantraError::Numerical(format!(
                                 "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
@@ -1392,6 +1402,11 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
             tasks.push((replicate, subj_idx, *subject));
         }
     }
+    // Issue #76: an aggregate count of the replicate x subject tasks done, never one per subject.
+    let subjects_done = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::SimulatedSubject,
+        Some(tasks.len()),
+    );
 
     let (all_records, failures, simulation_failure) = if policy.capture_subject_failures
         || config.capture_failures
@@ -1402,14 +1417,14 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                     REPLICATE_SUBJECT,
                     &tasks,
                     |(replicate, subj_idx, subject)| {
-                        simulate_one(*replicate, *subj_idx, subject).map_err(|err| {
-                            SimulationFailure {
-                                replicate: *replicate,
-                                subject: subject.subject.clone(),
-                                error_kind: classify_simulation_error(&err),
-                                message: err.to_string(),
-                                eta: None,
-                            }
+                        let outcome = simulate_one(*replicate, *subj_idx, subject);
+                        subjects_done.tick();
+                        outcome.map_err(|err| SimulationFailure {
+                            replicate: *replicate,
+                            subject: subject.subject.clone(),
+                            error_kind: classify_simulation_error(&err),
+                            message: err.to_string(),
+                            eta: None,
                         })
                     },
                 )
@@ -1438,7 +1453,9 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                 REPLICATE_SUBJECT,
                 &tasks,
                 |(replicate, subj_idx, subject)| {
-                    simulate_one(*replicate, *subj_idx, subject).map_err(|err| {
+                    let outcome = simulate_one(*replicate, *subj_idx, subject);
+                    subjects_done.tick();
+                    outcome.map_err(|err| {
                         MantraError::Numerical(format!(
                             "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
                             replicate, subject.subject.0, err

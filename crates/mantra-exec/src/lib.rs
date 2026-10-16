@@ -47,6 +47,7 @@
 //! every thread count; the map functions only decide which threads run the map.
 
 pub mod backend;
+pub mod progress;
 pub mod reduce;
 
 use mantra_types::{MantraError, ReductionOrder, Result};
@@ -349,6 +350,21 @@ pub fn find_context<T: Send + Sync + 'static, R>(
     None
 }
 
+/// What `find` makes of the first context of any type it accepts, innermost first: for a reader
+/// that decides by whichever of several types is installed nearest.
+fn find_any_context<R>(
+    mut find: impl FnMut(&(dyn std::any::Any + Send + Sync)) -> Option<R>,
+) -> Option<R> {
+    let mut node = CONTEXT.with(|context| context.borrow().clone());
+    while let Some(current) = node {
+        if let Some(found) = find(current.value.as_ref()) {
+            return Some(found);
+        }
+        node = current.outer.clone();
+    }
+    None
+}
+
 /// Marks the calling thread as running a leaf task until dropped.
 struct LeafTask;
 
@@ -472,6 +488,17 @@ pub fn map_outer<R: Send>(
         return Ok(Vec::new());
     }
     count_if_inside_leaf_task();
+    // Progress (issue #76): the axis's tasks are counted, and what each reports is dropped.
+    let progress = progress::counter(progress::Unit::Axis(axis), Some(count));
+    let observed = progress.is_observed();
+    let task = |index: usize| {
+        if !observed {
+            return task(index);
+        }
+        let value = progress::nested(|| task(index));
+        progress.tick();
+        value
+    };
     let budget = thread_budget(threads);
     let workers = budget.min(count);
     self::count(&OUTER_MAPS, 1);

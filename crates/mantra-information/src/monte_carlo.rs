@@ -206,6 +206,11 @@ pub fn monte_carlo_expected_fim_with_scores(
     let mut sum_outer = zero_matrix(p);
     let mut sum_sq_outer = zero_matrix(p);
     let mut replicate_scores: Vec<Vec<f64>> = Vec::with_capacity(config.samples);
+    // Issue #76: the replicates whose score is in the average.
+    let replicates_done = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::Axis(mantra_exec::Axis::Replicate),
+        Some(config.samples),
+    );
 
     for replicate in 0..config.samples {
         let replicate_records: Vec<SimulatedRecord> = sim_report
@@ -231,6 +236,7 @@ pub fn monte_carlo_expected_fim_with_scores(
                 sum_sq_outer[i][j] += entry * entry;
             }
         }
+        replicates_done.tick();
     }
 
     let s = config.samples as f64;

@@ -3,6 +3,7 @@ pub mod geometry_probes;
 pub use mantra_data as data;
 pub use mantra_design as design;
 pub use mantra_engine as engine;
+pub use mantra_exec as exec;
 pub use mantra_explore as explore;
 pub use mantra_fit as fit;
 pub use mantra_geometry as geometry;

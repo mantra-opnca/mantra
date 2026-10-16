@@ -1114,6 +1114,11 @@ pub fn estimate_sir_uncertainty(
     let mut stopped_early = false;
     let mut cumulative_variance_inflation = request.initial_variance_inflation;
 
+    // Issue #76: the schedule's stages are what a SIR run reports; its draws come from `map_outer`.
+    let stages_done = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::SirIteration,
+        Some(request.schedule.len()),
+    );
     for (index, stage) in request.schedule.iter().enumerate() {
         let mut attempt_number = 0usize;
         let evaluated: Vec<Evaluated> = loop {
@@ -1354,6 +1359,7 @@ pub fn estimate_sir_uncertainty(
             resample_source_attempts: sources.clone(),
             candidates: records,
         });
+        stages_done.tick();
 
         final_points = sources
             .iter()

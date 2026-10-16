@@ -575,7 +575,7 @@ pub fn minimize_on_manifold(
             .as_ref()
             .and_then(|(_, _, t)| t.value)
             .map_or(0.0, |v| pulled.value - v);
-        trace.push(RtrCoreIteration {
+        let entry = RtrCoreIteration {
             iteration,
             value: pulled.value,
             gradient_norm: grad_norm,
@@ -587,7 +587,21 @@ pub fn minimize_on_manifold(
             subproblem: subproblem.into(),
             note,
             trial_natural: Some(trial_record),
-        });
+        };
+        // Issue #76: the finalized iteration, as the trace stores it.
+        mantra_exec::progress::iteration(
+            mantra_exec::progress::Loop::DesignSearch,
+            &mantra_exec::progress::IterationSnapshot {
+                iteration: entry.iteration,
+                objective: entry.value,
+                gradient_norm: entry.gradient_norm,
+                step: if entry.accepted { entry.step_norm } else { 0.0 },
+                trust_region_radius: Some(entry.radius),
+                rejection: (!entry.accepted).then_some("not-accepted"),
+                rejection_detail: entry.note.as_deref(),
+            },
+        );
+        trace.push(entry);
         let plateau = rtr_plateau_converged(
             accepted,
             actual_reduction,

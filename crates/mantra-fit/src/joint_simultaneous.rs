@@ -2445,8 +2445,7 @@ pub fn fit_joint_simultaneous_experimental(
 
     for iteration in 0..fit.max_iterations {
         if converged {
-            trace.push(FitIteration {
-                evaluations: mantra_engine::eval_counts::take_delta(),
+            trace.push(crate::run_context::stamped(FitIteration {
                 iteration,
                 objective: current.merit,
                 gradient_norm: grad_norm,
@@ -2458,7 +2457,8 @@ pub fn fit_joint_simultaneous_experimental(
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
                 rejection_detail: None,
-            });
+                evaluations: Default::default(),
+            }));
             dampings.push(control_value(lambda, delta));
             eta_gradient_norms.push(eta_grad_max);
             break;
@@ -2713,8 +2713,7 @@ pub fn fit_joint_simultaneous_experimental(
                 collapsed = true;
             }
         }
-        trace.push(FitIteration {
-            evaluations: mantra_engine::eval_counts::take_delta(),
+        trace.push(crate::run_context::stamped(FitIteration {
             iteration,
             objective: current.merit,
             gradient_norm: grad_norm,
@@ -2726,7 +2725,8 @@ pub fn fit_joint_simultaneous_experimental(
             rejection_reason: if accepted { None } else { rejection_reason },
             used_curvature_fallback: None,
             rejection_detail: if accepted { None } else { rejection_detail },
-        });
+            evaluations: Default::default(),
+        }));
         dampings.push(control_value(lambda, delta));
         eta_gradient_norms.push(eta_grad_max);
         if grad_norm < fit.gradient_tolerance {

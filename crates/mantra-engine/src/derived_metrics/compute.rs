@@ -784,8 +784,17 @@ fn run(
         result.noise_draw = task.noise_draw;
         Ok(result)
     };
+    // Issue #76: an aggregate count of the draw x subject tasks done.
+    let subjects_done = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::MetricSubject,
+        Some(tasks.len()),
+    );
     let execute = || -> Vec<Result<RealisationResult>> {
-        mantra_exec::map(mantra_exec::Axis::Subject, &tasks, evaluate)
+        mantra_exec::map(mantra_exec::Axis::Subject, &tasks, |task| {
+            let outcome = evaluate(task);
+            subjects_done.tick();
+            outcome
+        })
     };
     let outcomes = crate::prepared::region(&population.subjects, policy.num_threads, execute)?;
 

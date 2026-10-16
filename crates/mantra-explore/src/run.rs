@@ -1160,12 +1160,18 @@ pub fn explore_surface_with(
         // are a performance policy and the values are order invariant (tested).
         let mut warm: Option<Vec<f64>> = None;
         let mut out = Vec::with_capacity(total);
+        // Issue #76: the grid's points done; space-filling points are counted by `map_outer`.
+        let points_done = mantra_exec::progress::counter(
+            mantra_exec::progress::Unit::Axis(mantra_exec::Axis::Point),
+            Some(planned.len()),
+        );
         for plan in &planned {
             if let Some(done) = checkpoint.get(&plan.point_id) {
                 out.push((*done).clone());
+                points_done.tick();
                 continue;
             }
-            let (record, x) = evaluate(plan, warm.as_ref());
+            let (record, x) = mantra_exec::progress::nested(|| evaluate(plan, warm.as_ref()));
             // Only a converged optimum may seed a neighbour: a non-converged iterate can sit in a
             // degenerate region where the objective no longer evaluates (#247).
             if matches!(
@@ -1176,6 +1182,7 @@ pub fn explore_surface_with(
                 warm = x;
             }
             out.push(record);
+            points_done.tick();
         }
         out
     } else {

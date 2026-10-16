@@ -278,6 +278,11 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
     let mut successful_points = Vec::new();
     let mut d_ofv_values = Vec::new();
     let mut below_fitted_objective = 0;
+    // Issue #76: the draws done, failed ones included.
+    let draws_done = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::Axis(mantra_exec::Axis::Draw),
+        Some(normals.len()),
+    );
     for (index, normal) in normals.into_iter().enumerate() {
         let construction = draw_request.unwrap().construction;
         let outcome = match (construction, &connection) {
@@ -342,6 +347,7 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
                 unconverged_blocks: Vec::new(),
             }),
         }
+        draws_done.tick();
     }
     Ok(DrawPhase {
         draws,

@@ -1,0 +1,272 @@
+//! Live progress of long work (issue #76): what a library reports at its semantic commit points,
+//! for a frontend that renders it.
+//!
+//! An [`Observer`] is a task context (see the crate documentation): a caller installs one with
+//! [`observe`], and the commit points below it read it with [`iteration`] and [`counter`]. Nothing
+//! a run computes reads it back, so a result, a seed, a trace and a failure count are the same
+//! with an observer, without one, and at every thread count. A library caller that installs none
+//! pays one thread-local lookup per commit point, made outside any loop over subjects or records.
+//!
+//! An observer sees *outer* progress only:
+//!
+//! * an optimizer's finalized iteration, with the values its trace stores;
+//! * the tasks of an outer axis ([`map_outer`](crate::map_outer) counts them itself), and of the
+//!   few serial or flattened loops that are the long part of a command (Monte Carlo replicates,
+//!   uncertainty draws, simulated subjects).
+//!
+//! A task of an outer axis runs nested: what it reports is dropped, so the replicate fits of a
+//! design search say how many replicates are done, not a stream of interleaved iterations.
+//!
+//! An observer's methods are called from worker threads. They must not block, lock a stream or
+//! format text there: an implementation records the latest value and lets its own thread render it.
+
+use crate::{find_any_context, with_context, Axis};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+/// What a progress count counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Unit {
+    /// A task of an outer axis, or of a serial loop over the same thing (a Monte Carlo replicate,
+    /// an uncertainty draw).
+    Axis(Axis),
+    /// One subject of one replicate of a stochastic simulation.
+    SimulatedSubject,
+    /// One subject of one parameter draw of a derived-metric computation.
+    MetricSubject,
+    /// A stage of an importance-sampling schedule.
+    SirIteration,
+}
+
+impl Unit {
+    /// Every unit, in a fixed order an observer can index a table by ([`Unit::index`]).
+    pub const ALL: [Unit; 13] = [
+        Unit::Axis(Axis::Subject),
+        Unit::Axis(Axis::Group),
+        Unit::Axis(Axis::Occasion),
+        Unit::Axis(Axis::Node),
+        Unit::Axis(Axis::Class),
+        Unit::Axis(Axis::Replicate),
+        Unit::Axis(Axis::Draw),
+        Unit::Axis(Axis::Candidate),
+        Unit::Axis(Axis::Point),
+        Unit::Axis(Axis::Record),
+        Unit::SimulatedSubject,
+        Unit::MetricSubject,
+        Unit::SirIteration,
+    ];
+
+    pub const fn index(self) -> usize {
+        match self {
+            Unit::Axis(axis) => axis.index(),
+            Unit::SimulatedSubject => 10,
+            Unit::MetricSubject => 11,
+            Unit::SirIteration => 12,
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Unit::Axis(axis) => axis.name(),
+            Unit::SimulatedSubject => "simulated_subject",
+            Unit::MetricSubject => "metric_subject",
+            Unit::SirIteration => "sir_iteration",
+        }
+    }
+}
+
+/// Which loop an [`IterationSnapshot`] is an iteration of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Loop {
+    /// An outer iteration of a population fit.
+    Fit,
+    /// An iteration of a design or decision search on a manifold.
+    DesignSearch,
+}
+
+impl Loop {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Loop::Fit => "outer_iteration",
+            Loop::DesignSearch => "design_iteration",
+        }
+    }
+}
+
+/// One finalized iteration, as its trace stores it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IterationSnapshot<'a> {
+    pub iteration: usize,
+    pub objective: f64,
+    pub gradient_norm: f64,
+    pub step: f64,
+    pub trust_region_radius: Option<f64>,
+    /// Why no step was accepted, by the trace's own name for the reason; `None` when one was.
+    pub rejection: Option<&'static str>,
+    /// The trace's (already truncated) detail of a rejected candidate.
+    pub rejection_detail: Option<&'a str>,
+}
+
+/// Receives the progress of the work it is installed for. See the module documentation for the
+/// rules an implementation keeps.
+pub trait Observer: Send + Sync {
+    /// An iteration of `kind` was finalized.
+    fn iteration(&self, kind: Loop, snapshot: &IterationSnapshot<'_>);
+    /// `completed` tasks of `unit` are done, of `total` when the total is known.
+    fn advance(&self, unit: Unit, completed: usize, total: Option<usize>);
+}
+
+struct Installed(Arc<dyn Observer>);
+
+/// Marks the work of one task of an outer axis, whose own progress is not reported.
+struct Nested;
+
+/// Runs `work` with `observer` receiving its progress.
+pub fn observe<R>(observer: Arc<dyn Observer>, work: impl FnOnce() -> R) -> R {
+    with_context(Arc::new(Installed(observer)), work)
+}
+
+/// The observer the calling task reports to: the innermost one installed, unless a task of an
+/// outer axis started inside it.
+fn observer() -> Option<Arc<dyn Observer>> {
+    find_any_context(|value| {
+        if value.is::<Nested>() {
+            Some(None)
+        } else {
+            value
+                .downcast_ref::<Installed>()
+                .map(|installed| Some(Arc::clone(&installed.0)))
+        }
+    })
+    .flatten()
+}
+
+/// Reports a finalized iteration of `kind` to the observer of the calling task, if any.
+pub fn iteration(kind: Loop, snapshot: &IterationSnapshot<'_>) {
+    if let Some(observer) = observer() {
+        observer.iteration(kind, snapshot);
+    }
+}
+
+/// A count of completed tasks of one unit, shared by the threads that run them. Look it up once,
+/// before the loop; [`Counter::tick`] is then one atomic add when an observer is installed and
+/// nothing when none is.
+pub struct Counter {
+    observer: Option<Arc<dyn Observer>>,
+    unit: Unit,
+    total: Option<usize>,
+    done: AtomicUsize,
+}
+
+impl Counter {
+    /// True when an observer receives this count.
+    pub fn is_observed(&self) -> bool {
+        self.observer.is_some()
+    }
+
+    /// One more task is done.
+    pub fn tick(&self) {
+        if let Some(observer) = &self.observer {
+            let completed = self.done.fetch_add(1, Ordering::Relaxed) + 1;
+            observer.advance(self.unit, completed, self.total);
+        }
+    }
+}
+
+/// A [`Counter`] of `unit` tasks, `total` of them when known, reporting to the observer of the
+/// calling task. Reports that none are done yet.
+pub fn counter(unit: Unit, total: Option<usize>) -> Counter {
+    let observer = observer();
+    if let Some(observer) = &observer {
+        observer.advance(unit, 0, total);
+    }
+    Counter {
+        observer,
+        unit,
+        total,
+        done: AtomicUsize::new(0),
+    }
+}
+
+/// Runs one task of an outer axis, or of a serial loop that counts its tasks itself: what `work`
+/// reports is dropped.
+pub fn nested<R>(work: impl FnOnce() -> R) -> R {
+    with_context(Arc::new(Nested), work)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Recorder {
+        iterations: Mutex<Vec<usize>>,
+        advances: Mutex<Vec<(Unit, usize, Option<usize>)>>,
+    }
+
+    impl Observer for Recorder {
+        fn iteration(&self, _: Loop, snapshot: &IterationSnapshot<'_>) {
+            self.iterations.lock().unwrap().push(snapshot.iteration);
+        }
+        fn advance(&self, unit: Unit, completed: usize, total: Option<usize>) {
+            self.advances.lock().unwrap().push((unit, completed, total));
+        }
+    }
+
+    fn snapshot(iteration: usize) -> IterationSnapshot<'static> {
+        IterationSnapshot {
+            iteration,
+            objective: 1.0,
+            gradient_norm: 0.5,
+            step: 0.1,
+            trust_region_radius: None,
+            rejection: None,
+            rejection_detail: None,
+        }
+    }
+
+    #[test]
+    fn nothing_is_reported_without_an_observer() {
+        iteration(Loop::Fit, &snapshot(0));
+        let count = counter(Unit::Axis(Axis::Replicate), Some(3));
+        assert!(!count.is_observed());
+        count.tick();
+    }
+
+    #[test]
+    fn an_outer_axis_counts_its_tasks_and_silences_what_they_report() {
+        let recorder = Arc::new(Recorder::default());
+        let values = observe(recorder.clone(), || {
+            iteration(Loop::Fit, &snapshot(7));
+            crate::map_outer(Axis::Replicate, Some(3), 5, |index| {
+                // A replicate fit's iteration: nested, so dropped.
+                iteration(Loop::Fit, &snapshot(100 + index));
+                index * 2
+            })
+            .unwrap()
+        });
+        assert_eq!(values, vec![0, 2, 4, 6, 8]);
+        assert_eq!(*recorder.iterations.lock().unwrap(), vec![7]);
+        let advances = recorder.advances.lock().unwrap();
+        // The opening zero, then one tick per task; the completed counts are 1..=5 in some order.
+        assert_eq!(advances[0], (Unit::Axis(Axis::Replicate), 0, Some(5)));
+        let mut completed: Vec<usize> = advances[1..].iter().map(|a| a.1).collect();
+        completed.sort_unstable();
+        assert_eq!(completed, vec![1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn an_observer_installed_inside_a_task_is_heard() {
+        let outer = Arc::new(Recorder::default());
+        let inner = Arc::new(Recorder::default());
+        observe(outer.clone(), || {
+            crate::map_outer(Axis::Replicate, Some(1), 1, |_| {
+                observe(inner.clone(), || iteration(Loop::Fit, &snapshot(3)))
+            })
+            .unwrap()
+        });
+        assert!(outer.iterations.lock().unwrap().is_empty());
+        assert_eq!(*inner.iterations.lock().unwrap(), vec![3]);
+    }
+}

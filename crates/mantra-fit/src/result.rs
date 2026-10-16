@@ -92,6 +92,22 @@ pub enum IterationRejectionReason {
     ConditionalHessianNearlySingular,
 }
 
+impl IterationRejectionReason {
+    /// The reason's serialized name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::PoorModelAgreement => "poor-model-agreement",
+            Self::SubjectEvaluationDropout => "subject-evaluation-dropout",
+            Self::SubjectStepDisagreement => "subject-step-disagreement",
+            Self::CandidateEvaluationError => "candidate-evaluation-error",
+            Self::CandidateDerivativeError => "candidate-derivative-error",
+            Self::AlreadyConverged => "already-converged",
+            Self::TrustRegionCollapsed => "trust-region-collapsed",
+            Self::ConditionalHessianNearlySingular => "conditional-hessian-nearly-singular",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FitResult {
     pub optimizer: String,
@@ -233,5 +249,26 @@ pub(crate) fn observed_uncertainty_provenance(
         approximation: approximation.into(),
         report_scale: report_scale.into(),
         transformation: transformation.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::IterationRejectionReason as Reason;
+
+    #[test]
+    fn a_rejection_reason_is_named_as_it_serializes() {
+        for reason in [
+            Reason::PoorModelAgreement,
+            Reason::SubjectEvaluationDropout,
+            Reason::SubjectStepDisagreement,
+            Reason::CandidateEvaluationError,
+            Reason::CandidateDerivativeError,
+            Reason::AlreadyConverged,
+            Reason::TrustRegionCollapsed,
+            Reason::ConditionalHessianNearlySingular,
+        ] {
+            assert_eq!(serde_json::to_value(reason).unwrap(), reason.name());
+        }
     }
 }

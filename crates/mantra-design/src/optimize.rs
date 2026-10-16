@@ -756,10 +756,21 @@ its curvature."
                 |index| self.evaluate_candidate(index, assignments[index].clone()),
             )?
         } else {
+            // Issue #76: the grid's candidates are counted here, as `map_outer` counts a sequence's.
+            let done = mantra_exec::progress::counter(
+                mantra_exec::progress::Unit::Axis(mantra_exec::Axis::Candidate),
+                Some(assignments.len()),
+            );
             assignments
                 .into_iter()
                 .enumerate()
-                .map(|(index, assignment)| self.evaluate_candidate(index, assignment))
+                .map(|(index, assignment)| {
+                    let candidate = mantra_exec::progress::nested(|| {
+                        self.evaluate_candidate(index, assignment)
+                    });
+                    done.tick();
+                    candidate
+                })
                 .collect()
         };
         let selection = select(self, &candidates);
