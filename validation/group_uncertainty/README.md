@@ -1,11 +1,10 @@
 # Group-hub (issue #81 axis 1) parameter uncertainty
 
-Closes the gap phase 4b-ii-G's own completion note flagged as not yet built: parameter
-uncertainty reporting for a model with a group-level random-effect block. Before this round,
-`mantra fit-group` could not estimate uncertainty at all, and no expected-information machinery
-existed for the group hub (RQ3's own module-design question).
+Parameter uncertainty reporting for a model with a group-level random-effect block (the gap phase
+4b-ii-G's completion note named): `mantra fit-group` estimates uncertainty from a dedicated
+expected-information module for the group hub (RQ3's module-design question).
 
-## What this round built
+## What was built
 
 - `mantra_information::group_information` (phase 4b-ii-D-ii) — a new expected-information module,
   the group-hub sibling of `occasion_information.rs`, answering RQ3's module-design question
@@ -41,39 +40,43 @@ metric).
 
 **Independent Monte Carlo cross-check (`just group-uncertainty-full`,
 `crates/mantra-fit/examples/group_uncertainty_monte_carlo.rs`):** a one-compartment IV-bolus
-group-hub fixture (`CL_i = CL * exp(eta_CL + kappa_SITE)`, truth `CL 5, V 20, omega^2 0.04,
-sigma_group^2 0.09, SIGMA_ADD 0.3`), 16 groups x 4 subjects, held fixed across replicates. 200
-independent replicate cohorts are simulated at the truth with fresh `N(0, omega^2)`/
+group-hub fixture (`CL_i = CL * exp(eta_CL + kappa_SITE)`) on a design held fixed across
+replicates. Independent replicate cohorts are simulated at the truth with fresh `N(0, omega^2)`/
 `N(0, sigma_group^2)` latent draws and fresh `N(0, SIGMA_ADD^2)` observation noise per replicate
-(`KeyedRng`, seeded and reproducible), each refit from the same perturbed start (`CL 3, V 20,
-omega^2 0.16, sigma_group^2 0.25, SIGMA_ADD 0.6`). Every replicate's outcome — converged,
+(`KeyedRng`, seeded and reproducible), each refit from the same perturbed start. Every replicate's outcome — converged,
 non-converged, or errored — is counted and reported; none are silently dropped. The empirical
 covariance of the converged replicates' fitted natural values is compared against the analytic
 covariance `GroupMetricField` computes once at the truth on the shared design, pushed to the
 natural scale by the same first-order Jacobian delta method the production report uses.
 
-**Result (200 replicates, seed 20260926): 199 converged, 1 non-converged, 0 errored.**
+<!-- monte-carlo:start -->
+Design: 16 groups x 4 subjects; truth `CL 5, SIGMA_ADD 0.3, V 20, omega_variance 0.04, sigma_group_variance 0.09`; start `CL 3, SIGMA_ADD 0.6, V 20, omega_variance 0.16, sigma_group_variance 0.25`.
+
+**Result (200 replicates, seed 20260926): 200 converged, 0 non-converged, 0 errored.**
 
 | parameter | analytic SD | empirical SD | empirical / analytic |
 |---|--:|--:|--:|
 | `V` | 0.176 | 0.183 | 1.04 |
 | `omega_variance` | 0.0125 | 0.0143 | 1.15 |
-| `sigma_group_variance` | 0.0372 | 0.0380 | 1.02 |
+| `sigma_group_variance` | 0.0372 | 0.0384 | 1.03 |
 | `SIGMA_ADD` | 0.0187 | 0.0190 | 1.01 |
 
-`V`, `omega_variance`, `sigma_group_variance`, and `SIGMA_ADD` all calibrate close to 1
-(empirical/analytic SD ratio 1.01–1.15) — a tighter result than axis 2's own 0.89–1.06 band for a
-comparable design, though on a single-seed run rather than a repeated-seed sweep.
+`V`, `omega_variance`, `sigma_group_variance`, `SIGMA_ADD` calibrate close to 1 (empirical/analytic SD ratio 1.01–1.15), on a single-seed run rather than a repeated-seed sweep; the occasion tier's comparators are in [`../iov_uncertainty`](../iov_uncertainty/README.md#evidence).
+<!-- monte-carlo:end -->
 
-**`CL`'s empirical/analytic SD ratio is 4.12** — the same documented phenomenon
-`validation/iov_uncertainty/README.md` reports for `CL` at ratio ~5 one tier up (a fixed effect
+<!-- cl-ratio:start -->
+**`CL`'s empirical/analytic SD ratio is 4.11** (analytic SD 0.0991, empirical SD 0.408).
+<!-- cl-ratio:end -->
+
+This is the same documented phenomenon [`../iov_uncertainty`](../iov_uncertainty/README.md#evidence)
+reports for `CL` one tier up (a fixed effect
 under a lognormal-multiplicative random effect, information evaluated at `latent = 0` per
 `group_fixed_information_at_zero`'s own declared approximation), now compounded by a *second*
 variance-component tier (`Sigma_group`, on top of `Omega`) contributing real finite-sample
 averaging noise to the fixed-effect estimate that a Gauss-Newton sensitivity evaluated at the
-population-typical individual does not capture. Left as a known, reported limitation of the shared
-`..._at_zero` fixed-block convention (not new to this round, not specific to the group-hub path),
-not attempted here — the same posture `validation/iov_uncertainty/README.md` already takes.
+population-typical individual does not capture. It is a known, reported limitation of the shared
+`..._at_zero` fixed-block convention (not specific to the group-hub path), the same posture
+[`../iov_uncertainty`](../iov_uncertainty/README.md) takes.
 
 ## Reproducing
 
@@ -83,4 +86,6 @@ just group-uncertainty-full
 
 Regenerates `reports/group_uncertainty_monte_carlo.json` (the full replicate-by-replicate record
 and per-parameter SD comparison), and the checked-in schema fixtures
-`fixtures/group.uncertainty-request.json`/`reports/group_uncertainty_round_trip.json`.
+`fixtures/group.uncertainty-request.json`/`reports/group_uncertainty_round_trip.json`;
+`python3 validation/scripts/render_group_uncertainty.py .` renders the design, the result and the
+SD table above from the report.
