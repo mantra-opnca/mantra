@@ -1,0 +1,259 @@
+{
+  "converged": false,
+  "description": "Issue #136 decision-gate profiling: pprof self-time share of BTreeMap construction and tree-walk expression evaluation inside a Tier 6 generic_ode fit, plus telemetry-derived RHS/Jacobian call-count lower bounds.",
+  "final_objective": 32.460690146012666,
+  "fit_wall_time_ns": 5123964125,
+  "fixture": "tier6_mm_oral_sparse",
+  "map_and_tree_walk_samples": 23,
+  "map_and_tree_walk_self_time_share": 0.018898931799506986,
+  "max_iterations": 10,
+  "ns_attributable_to_map_and_tree_walk": 96837448,
+  "ns_per_rhs_or_jacobian_call_upper_bound": 36.328765232110314,
+  "optimizer": "rtr",
+  "pprof_total_samples": 1217,
+  "rhs_and_jacobian_calls_lower_bound": 2665586,
+  "schema_version": "mantra.validation.generic-ode-tape-evaluator/v1alpha1",
+  "telemetry_by_order": {
+    "first": {
+      "construction_wall_time_ns": 3048082,
+      "error_test_failure_rate": 0.013028536901599929,
+      "error_test_failures": 1035,
+      "linear_solver_setups": 5754,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 1035,
+      "mean_augmented_state_width": 12.0,
+      "mean_construction_wall_time_ns": 13607.50892857143,
+      "mean_newton_iterations_per_step": 6.471532332171045,
+      "mean_steps_per_solve": 350.0267857142857,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 514105,
+      "order": "first",
+      "segment_targets": 672,
+      "solves": 224,
+      "steps": 78406
+    },
+    "higher": {
+      "construction_wall_time_ns": 20112620,
+      "error_test_failure_rate": 0.023806515201293944,
+      "error_test_failures": 942,
+      "linear_solver_setups": 2631,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 942,
+      "mean_augmented_state_width": 102.0,
+      "mean_construction_wall_time_ns": 279341.94444444444,
+      "mean_newton_iterations_per_step": 1.165255629406859,
+      "mean_steps_per_solve": 536.4861111111111,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 46108,
+      "order": "higher",
+      "segment_targets": 216,
+      "solves": 72,
+      "steps": 38627
+    },
+    "second": {
+      "construction_wall_time_ns": 15712453,
+      "error_test_failure_rate": 0.009656499429874572,
+      "error_test_failures": 3252,
+      "linear_solver_setups": 23139,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 3252,
+      "mean_augmented_state_width": 10.204379562043796,
+      "mean_construction_wall_time_ns": 16384.20542231491,
+      "mean_newton_iterations_per_step": 1.1621947453439756,
+      "mean_steps_per_solve": 347.7747653806048,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 391390,
+      "order": "second",
+      "segment_targets": 2877,
+      "solves": 959,
+      "steps": 333516
+    },
+    "value": {
+      "construction_wall_time_ns": 16211923,
+      "error_test_failure_rate": 0.006124522096223127,
+      "error_test_failures": 8495,
+      "linear_solver_setups": 111288,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 8495,
+      "mean_augmented_state_width": 2.0,
+      "mean_construction_wall_time_ns": 3267.874017335215,
+      "mean_newton_iterations_per_step": 1.1327453215356076,
+      "mean_steps_per_solve": 277.8778472082241,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 1571171,
+      "order": "value",
+      "segment_targets": 14883,
+      "solves": 4961,
+      "steps": 1378552
+    }
+  },
+  "threads": 1,
+  "top_self_time_frames": [
+    {
+      "function": "mantra_model::higher_order_dual::leibniz_sum",
+      "samples": 168
+    },
+    {
+      "function": "mantra_model::tensor::multiset_len",
+      "samples": 136
+    },
+    {
+      "function": "alloc::alloc::dealloc_nonnull",
+      "samples": 115
+    },
+    {
+      "function": "alloc::alloc::alloc",
+      "samples": 110
+    },
+    {
+      "function": "mantra_model::tensor::colex_rank::{closure#0}",
+      "samples": 85
+    },
+    {
+      "function": "mantra_model::tensor::colex_rank_offset::{closure#0}",
+      "samples": 81
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor3>::offset",
+      "samples": 49
+    },
+    {
+      "function": "<mantra_model::ExecutableModelPlan>::ode_tape_forward::<mantra_model::ForwardValue>",
+      "samples": 41
+    },
+    {
+      "function": "alloc::alloc::alloc_zeroed",
+      "samples": 34
+    },
+    {
+      "function": "<u8 as core::slice::cmp::SliceOrd>::compare",
+      "samples": 34
+    },
+    {
+      "function": "__pthread_atfork_parent_handlers",
+      "samples": 32
+    },
+    {
+      "function": "mantra_model::execute_tape_op::<mantra_model::ForwardValue>",
+      "samples": 24
+    },
+    {
+      "function": "<alloc::collections::btree::map::BTreeMap<mantra_types::SemanticId, mantra_model::ForwardValue>>::bulk_build_from_sorted_iter::<alloc::vec::Vec<(mantra_types::SemanticId, mantra_model::ForwardValue)>>",
+      "samples": 19
+    },
+    {
+      "function": "<f64>::powf",
+      "samples": 16
+    },
+    {
+      "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+      "samples": 15
+    },
+    {
+      "function": "<mantra_model::ForwardValue as mantra_model::DualNumber>::multiply_owned",
+      "samples": 13
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor4>::offset",
+      "samples": 13
+    },
+    {
+      "function": "<mantra_model::ForwardValue as core::clone::Clone>::clone",
+      "samples": 12
+    },
+    {
+      "function": "<diffsol::ode_solver::bdf::Bdf<diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure_with_sens::ClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#11}, mantra_engine::ode::solve_ode_run::{closure#14}, mantra_engine::ode::solve_ode_run::{closure#17}>, diffsol::op::constant_closure_with_sens::ConstantClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#18}, mantra_engine::ode::solve_ode_run::{closure#19}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>, diffsol_la::linear_solver::nalgebra::lu::LU<f64>, diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::ode_equations::sens_equations::SensEquations<diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure_with_sens::ClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#11}, mantra_engine::ode::solve_ode_run::{closure#14}, mantra_engine::ode::solve_ode_run::{closure#17}>, diffsol::op::constant_closure_with_sens::ConstantClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#18}, mantra_engine::ode::solve_ode_run::{closure#19}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>>>>::_update_diff",
+      "samples": 11
+    },
+    {
+      "function": "<diffsol_la::linear_solver::nalgebra::lu::LU<f64> as diffsol_la::linear_solver::LinearSolver<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>::solve_in_place",
+      "samples": 11
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<f64>",
+      "samples": 10
+    },
+    {
+      "function": "<mantra_model::ExecutableModelPlan>::ode_tape_forward::<mantra_model::SecondOrderDual>",
+      "samples": 10
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply_owned",
+      "samples": 9
+    },
+    {
+      "function": "mantra_model::execute_tape_op::<mantra_model::SecondOrderDual>",
+      "samples": 9
+    },
+    {
+      "function": "<diffsol::ode_solver::bdf::Bdf<diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure::Closure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run_value_only::{closure#8}, mantra_engine::ode::solve_ode_run_value_only::{closure#11}>, diffsol::op::constant_closure::ConstantClosure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run_value_only::{closure#12}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>, diffsol_la::linear_solver::nalgebra::lu::LU<f64>, diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>> as diffsol::ode_solver::method::OdeSolverMethod<diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure::Closure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run_value_only::{closure#8}, mantra_engine::ode::solve_ode_run_value_only::{closure#11}>, diffsol::op::constant_closure::ConstantClosure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run_value_only::{closure#12}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>>>::step",
+      "samples": 8
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+      "samples": 7
+    },
+    {
+      "function": "mantra_model::execute_tape_op::<mantra_model::higher_order_dual::HigherOrderDual>",
+      "samples": 7
+    },
+    {
+      "function": "__kernelrpc_mach_vm_allocate_trap",
+      "samples": 7
+    },
+    {
+      "function": "<diffsol_nl::convergence::Convergence<diffsol_la::vector::nalgebra_serial::NalgebraVec<f64>>>::check_new_iteration",
+      "samples": 6
+    },
+    {
+      "function": "<f64>::exp",
+      "samples": 5
+    },
+    {
+      "function": "mantra_engine::ode::solve_ode_run_value_only::{closure#8}",
+      "samples": 5
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+      "samples": 5
+    },
+    {
+      "function": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::ForwardValue> as core::ops::drop::Drop>::drop",
+      "samples": 4
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::divide_owned",
+      "samples": 3
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<u8>",
+      "samples": 3
+    },
+    {
+      "function": "<mantra_engine::ode::SymmetricIndex>::unpack",
+      "samples": 3
+    },
+    {
+      "function": "<mantra_engine::ode::SymmetricIndex>::pack",
+      "samples": 3
+    },
+    {
+      "function": "<diffsol::op::bdf::BdfCallable<&diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure_with_adjoint::ClosureWithAdjoint<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#10}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#13}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#17}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#22}>, diffsol::op::constant_closure_with_adjoint::ConstantClosureWithAdjoint<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#23}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#24}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::closure_with_adjoint::ClosureWithAdjoint<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#30}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#31}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#32}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#33}>, diffsol::op::closure_with_adjoint::ClosureWithAdjoint<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#25}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#26}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#27}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#28}>, diffsol::op::closure_with_adjoint::ClosureWithAdjoint<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#34}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#35}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#36}, mantra_engine::ode::simulate_subject_ode_forward_adjoint<mantra_engine::conditional_nll_adjoint_gradient::{closure#1}>::{closure#37}>>>>::set_psi::<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>",
+      "samples": 3
+    },
+    {
+      "function": "mantra_engine::ode::solve_ode_run_value_only::{closure#8}::{closure#0}",
+      "samples": 3
+    },
+    {
+      "function": "<diffsol::op::bdf::BdfCallable<&diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure::Closure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run_value_only::{closure#8}, mantra_engine::ode::solve_ode_run_value_only::{closure#11}>, diffsol::op::constant_closure::ConstantClosure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run_value_only::{closure#12}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>> as diffsol::op::nonlinear_op::NonLinearOp>::call_inplace",
+      "samples": 3
+    }
+  ],
+  "total_linear_solver_setups": 142812,
+  "total_newton_iterations": 2522774
+}

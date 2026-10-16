@@ -1,0 +1,17 @@
+{
+  "allocations_per_call_upper_bound": 74.44637954937859,
+  "bytes_per_call_upper_bound": 3224.0044157515094,
+  "converged": false,
+  "description": "Issue #136 decision-gate profiling: total heap allocations across a Tier 6 generic_ode fit, divided by the same telemetry-derived RHS/Jacobian call-count lower bound profile_generic_ode_tape.rs uses. Caveat: this counts EVERY allocation in the fit (optimizer bookkeeping, uncertainty machinery if any, population-loop allocations), not only ones inside ode_derivative_forward/evaluate_expression_forward -- so the per-call figures below are upper bounds on what a tape rewrite could save,\n            not an isolated measurement of the map/tree-walk path alone.",
+  "final_objective": 32.539208392794364,
+  "fixture": "tier6_mm_oral_sparse",
+  "max_iterations": 10,
+  "optimizer": "rtr",
+  "rhs_and_jacobian_calls_lower_bound": 1052369,
+  "schema_version": "mantra.validation.generic-ode-tape-evaluator-allocations/v1alpha1",
+  "threads": 1,
+  "total_allocated_bytes": 3392842303,
+  "total_allocations": 78345062,
+  "total_linear_solver_setups": 39893,
+  "total_newton_iterations": 1012476
+}
