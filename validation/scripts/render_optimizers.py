@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Render the optimizer ablation table into `validation/optimizers/README.md` from
 `reports/optimizer_ablation_benchmark.json` (`just optimizer-ablation`) and the oracle table from
-`reports/oracle_verification.json` (issue #174). Wall time is left out: it is a property of the
-machine, not of the optimizer's result. `--check` writes nothing and fails when the page is out of
-date.
+`reports/oracle_verification.json` (issue #174), with the observations read from the same report
+and the smoke slice's size from `reports/optimizer_ablation_benchmark_smoke.json` (`just
+validation`). Wall time is left out: it is a property of the machine, not of the optimizer's
+result. `--check` writes nothing and fails when the page is out of date.
 
     python3 validation/scripts/render_optimizers.py [ROOT] [--check]
 """
@@ -120,6 +121,78 @@ def oracle_block(report):
     )
 
 
+QUASI_NEWTON = ["rbfgs", "bfgs", "lbfgs"]
+CAPPED = ["natural-gradient", "fisher"]
+
+
+def tiers_block(report, smoke):
+    return (
+        f"Issue #168: the {report['config']['max_iterations']}-max-iteration study below is the "
+        "on-demand full study (`just\noptimizer-ablation`), not what runs every commit. `just "
+        "validation` runs a reduced\n"
+        f"`--max-iterations {smoke['config']['max_iterations']}` smoke slice inline instead (same "
+        f"{len(smoke['results'])} optimizers, less convergence evidence per\noptimizer), written "
+        "to `reports/optimizer_ablation_benchmark_smoke.json` and plotted to\n"
+        "`assets/optimizer-convergence-smoke.png`/`assets/optimizer-step-profile-smoke.png` — the\n"
+        "observations and images below describe the full study only."
+    )
+
+
+def observations_block(report):
+    results = {item["optimizer"]: item for item in report["results"]}
+    rtr = results["rtr"]
+    quasi = [results[name] for name in QUASI_NEWTON]
+    capped = [results[name] for name in CAPPED]
+    euclidean = results["euclidean"]
+    others = [item for name, item in results.items() if name != "rtr"]
+    if any(item["final_objective"] < rtr["final_objective"] for item in others):
+        raise SystemExit("rtr no longer reaches the lowest objective; restate the observations")
+    if any(item["iterations_count"] < rtr["iterations_count"] for item in others):
+        raise SystemExit("rtr no longer takes the fewest iterations; restate the observations")
+    if not all(item["converged"] for item in quasi):
+        raise SystemExit("a quasi-Newton optimizer no longer converges; restate the observations")
+    if any(item["status"] != "max_iterations" for item in capped + [euclidean]):
+        raise SystemExit("a capped optimizer no longer stops at the cap; restate the observations")
+    if min(item["final_objective"] for item in results.values()) != rtr["final_objective"] or max(
+            item["final_objective"] for item in results.values()) != euclidean["final_objective"]:
+        raise SystemExit("steepest descent is no longer furthest from the optimum")
+    ratios = [item["iterations_count"] / rtr["iterations_count"] for item in quasi]
+    spread = max(abs(item["final_objective"] - rtr["final_objective"]) for item in quasi)
+    norms = [item["final_gradient_norm"] for item in quasi]
+    capped_gap = [item["final_objective"] - rtr["final_objective"] for item in capped]
+    return (
+        "1. **Objective trajectories**:\n"
+        f"   - **RTR** reaches the lowest Laplace negative log-likelihood "
+        f"({rtr['final_objective']:.4f}) in the fewest iterations ({rtr['iterations_count']}).\n"
+        f"   - **R-BFGS, BFGS and L-BFGS** converge to the same optimum, within "
+        f"{scientific(spread)} of RTR's objective, in {min(ratios):.1f} to {max(ratios):.1f} times\n"
+        "     as many iterations.\n"
+        "   - **Natural gradient and Fisher scoring** make large early progress, slow in the "
+        "ill-conditioned\n"
+        f"     valley, and stop at the iteration cap {min(capped_gap):.3f} to {max(capped_gap):.3f} "
+        "above the optimum.\n"
+        "   - **Steepest descent** is still descending at the cap, furthest from the optimum "
+        f"({euclidean['final_objective'] - rtr['final_objective']:.3f} above it).\n"
+        "\n"
+        "2. **Gradient norm decay**:\n"
+        f"   - RTR drives the gradient norm to {scientific(rtr['final_gradient_norm'])}, meeting "
+        "first- and second-order optimality.\n"
+        f"   - The quasi-Newton methods stop with gradient norms of {scientific(min(norms))} to "
+        f"{scientific(max(norms))}, at their objective\n"
+        "     tolerance."
+    )
+
+
+def accuracy_block(report):
+    results = {item["optimizer"]: item for item in report["results"]}
+    errors = [results[name]["parameter_relative_error_pct"]["CL"] for name in ["rtr"] + QUASI_NEWTON]
+    return (
+        "2. **Parameter Accuracy**:\n"
+        f"   - RTR, R-BFGS, BFGS, and L-BFGS recover clearance within $"
+        f"{min(errors):.2f}\\% - {max(errors):.2f}\\%$ of ground truth."
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -127,10 +200,13 @@ def main():
     args = parser.parse_args()
     layer = Path(args.root) / "validation" / "optimizers"
     report = json.loads((layer / "reports" / "optimizer_ablation_benchmark.json").read_text())
+    smoke = json.loads((layer / "reports" / "optimizer_ablation_benchmark_smoke.json").read_text())
     oracle = json.loads((layer / "reports" / "oracle_verification.json").read_text())
     render(
         layer / "README.md",
-        {"benchmark": benchmark_block(report), "oracle": oracle_block(oracle)},
+        {"benchmark": benchmark_block(report), "oracle": oracle_block(oracle),
+         "tiers": tiers_block(report, smoke), "observations": observations_block(report),
+         "accuracy": accuracy_block(report)},
         args.check,
         "python3 validation/scripts/render_optimizers.py",
     )

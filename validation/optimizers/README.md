@@ -145,30 +145,34 @@ Machine-readable verification report: [`validation/optimizers/reports/oracle_ver
 
 ## 4. Diagnostic Visualizations
 
+<!-- tiers:start -->
 Issue #168: the 30-max-iteration study below is the on-demand full study (`just
 optimizer-ablation`), not what runs every commit. `just validation` runs a reduced
 `--max-iterations 8` smoke slice inline instead (same 7 optimizers, less convergence evidence per
 optimizer), written to `reports/optimizer_ablation_benchmark_smoke.json` and plotted to
 `assets/optimizer-convergence-smoke.png`/`assets/optimizer-step-profile-smoke.png` — the
 observations and images below describe the full study only.
+<!-- tiers:end -->
 
 ### Convergence Trajectories & Gradient Norm Profiles
 ![Optimizer Convergence](assets/optimizer-convergence.png)
 
 The numbers below are the table's (section 2), read from the same report.
 
+<!-- observations:start -->
 1. **Objective trajectories**:
-   - **RTR** reaches the lowest Laplace negative log-likelihood in the fewest iterations.
-   - **R-BFGS, BFGS and L-BFGS** converge to the same optimum, to four decimals, in two to four times
+   - **RTR** reaches the lowest Laplace negative log-likelihood (-32.9843) in the fewest iterations (7).
+   - **R-BFGS, BFGS and L-BFGS** converge to the same optimum, within $8.25 \times 10^{-5}$ of RTR's objective, in 2.7 to 4.0 times
      as many iterations.
    - **Natural gradient and Fisher scoring** make large early progress, slow in the ill-conditioned
-     valley, and stop at the iteration cap short of the optimum.
-   - **Steepest descent** is still descending at the cap, furthest from the optimum.
+     valley, and stop at the iteration cap 0.045 to 0.046 above the optimum.
+   - **Steepest descent** is still descending at the cap, furthest from the optimum (0.260 above it).
 
 2. **Gradient norm decay**:
-   - RTR drives the gradient norm to the order of `1e-8`, meeting first- and second-order optimality.
-   - The quasi-Newton methods stop with gradient norms of the order of `1e-3`, at their objective
+   - RTR drives the gradient norm to $3.77 \times 10^{-8}$, meeting first- and second-order optimality.
+   - The quasi-Newton methods stop with gradient norms of 0.00259 to 0.00982, at their objective
      tolerance.
+<!-- observations:end -->
 
 ---
 
@@ -178,8 +182,10 @@ The numbers below are the table's (section 2), read from the same report.
 1. **Step Size Acceptance**:
    - RTR expands its trust-region radius rapidly as quadratic model agreement $\rho \approx 1.0$, taking large global steps and achieving asymptotic quadratic convergence.
    - R-BFGS, BFGS, and L-BFGS accept unit step sizes ($\alpha = 1.0$) in the asymptotic basin.
+<!-- accuracy:start -->
 2. **Parameter Accuracy**:
    - RTR, R-BFGS, BFGS, and L-BFGS recover clearance within $0.67\% - 0.70\%$ of ground truth.
+<!-- accuracy:end -->
 
 ---
 
