@@ -12,13 +12,15 @@ adds no GPU code and makes no accelerator claim.
 | 2 | Plan/binding split, prepared population | measured, sections 7 and 9: the plan is shared across subject bindings, categorical levels and perturbed plans; a run keeps its subjects' execution streams and reads them as flat columns. The per-theta context and indexed leaves are not built |
 | 3 | Lane kernels for the closed-form families | measured, sections 8 and 10; opt-in by the decision at gate G3 (section 10). Every closed-form family's second-order pass (random-effect, joint, occasion, lumped, held-zero) runs through one carrier hook, over a fixed-width carrier where it is faster. The second-order and fourth-order passes of `one_compartment_linear`, `mammillary_linear` and the two bolus-only kernels (Michaelis-Menten and zero-order elimination) run in lanes through one loop, bit for bit, and the Laplace, adaptive Gauss-Hermite and mixture closures take their passes that way when the runtime policy asks for lanes (`mantra fit --lanes N`, off by default). Not built and recorded as gaps in section 10: a lane form for the kernels that sum a dose history, the other passes at a mode, value and first-order passes in lanes, and reductions over flat arrays |
 | 4 | `matrix_exponential` lanes | measured, section 11; opt-in as every kernel's lanes are. The kernel's step, with its matrix exponential, is one source for the scalar loop and for a lane pass: each lane is scaled, squared and pivoted for itself, bit for bit. Two defects of the stage 3 lane path were found by this stage's tests and fixed, and one outside this issue was found, filed as #269 and fixed (a fit of this kernel on data with a sample before the first dose did not finish) |
-| 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs 2.1x to 30x the default at the same accuracy on the fixtures that are not stiff, and lanes do not make that up. Decided at gate G5a on 2026-10-09, after a second measurement: no go. The subject-local path is the declared device boundary for `generic_ode` |
+| 5 | `generic_ode` lanes, behind a predeclared go/no-go | measured, section 12, and not built: the rule fixed in the plan says no go. The scalar Rosenbrock stepper, the only one with a lane form, costs several times the default at the same accuracy on the fixtures that are not stiff (section 12 has the range), and lanes do not make that up. Decided at gate G5a on 2026-10-09, after a second measurement: no go. The subject-local path is the declared device boundary for `generic_ode` |
 | 6 | Relaxed numerical mode | folded into stage 7 (decided 2026-10-08): delivered there as the declared tolerance contract with one measured sub-gate, tree reductions (decided 2026-10-09) |
-| 7 | Scaling evidence and the batch-operation contract | measured, section 13; the contract is [`docs/execution-contract.md`](../../docs/execution-contract.md). The stage-0 closure takes a third of its time on one thread and a fifth in lanes. The relaxed mode (`mantra fit --numerical-mode relaxed`, opt-in) sums the population objective and its exact derivatives over subjects as a fixed pairwise tree through one accumulator: within `6.2e-15` of strict at fixed parameters, closer to the exact sum, the same at every thread count, and at fit level no farther from the strict fit than a change in a start's last bits puts it. It reaches single-level populations; what it leaves is listed. The batch boundary a device backend would implement exists with a host backend only, and carries reductions and importance weights, not a kernel pass |
+| 7 | Scaling evidence and the batch-operation contract | measured, section 13; the contract is [`docs/execution-contract.md`](../../docs/execution-contract.md). The stage-0 closure takes a fraction of its time on one thread and less in lanes (section 13). The relaxed mode (`mantra fit --numerical-mode relaxed`, opt-in) sums the population objective and its exact derivatives over subjects as a fixed pairwise tree through one accumulator: within the tolerance of section 13 of strict at fixed parameters, closer to the exact sum, the same at every thread count, and at fit level no farther from the strict fit than a change in a start's last bits puts it. It reaches single-level populations; what it leaves is listed. The batch boundary a device backend would implement exists with a host backend only, and carries reductions and importance weights, not a kernel pass |
 
+<!-- r-machine:start -->
 Everything measured below was measured on one machine: 14 logical cores (10 performance, 4
 efficiency), Apple Silicon. Timings are medians with raw samples in the reports and are not portable
 guarantees.
+<!-- r-machine:end -->
 
 ## 1. The invariance gate
 
@@ -48,7 +50,7 @@ declares the cases it alters there, and the baseline is moved forward once those
 accumulated, since a gate that expects many of its cases to differ tests little. Moving it means
 committing first, running `just execution-invariance <that commit> --control`, and refreshing the
 control patch if it no longer applies to the baseline's source. Each move, with how many of the
-349 cases differed and why, is in the History section at the end of this page.
+gate's cases differed and why, is in the History section at the end of this page.
 
 <!-- generated:invariance:begin -->
 Baseline `9a46f19496` against `ecc348d42d`: **319 of 349 cases identical**; 30 differ as declared.
@@ -470,18 +472,20 @@ Thread counts are deliberately not part of `ExecutionPolicy` or `ExecutionProven
 change a result. A relaxed mode and a batching choice are later stages of this issue and will be
 added to these types when they exist, not named in advance.
 
-The 91 committed artifacts that carried the old fields were rewritten in place, and
-`just validation` was then run against them: it regenerated 13 of them with other content (fields
+The committed artifacts that carried the old fields were rewritten in place, and
+`just validation` was then run against them: it regenerated some of them with other content (fields
 added by earlier work whose artifacts had not been refreshed) and none with a different
-`execution` or policy shape. The gate treats this as a declared wire change (section 1).
+`execution` or policy shape (the counts are in History). The gate treats this as a declared wire change (section 1).
 
 ### Parallel efficiency: adaptive Gauss-Hermite before and after
 
-The adaptive Gauss-Hermite objective was the workload whose efficiency the issue's plan singled
-out: 24 subjects on 8 threads reached 50 to 78%, and the explanation on record was that the
-subject is the only unit of work. `just agq-parallel-scaling` re-measures the grid
+<!-- r-agq-intro:start -->
+The adaptive Gauss-Hermite objective was the workload whose efficiency the issue's plan singled out:
+24 subjects on 8 threads reached 50% to 78%, and the explanation on record was that the subject is
+the only unit of work. `just agq-parallel-scaling` re-measures the grid
 (`validation/agq/efficiency.md` has every thread count, the value and the observed Hessian, and
 complete fits); the report from before the layer is kept beside it.
+<!-- r-agq-intro:end -->
 
 <!-- generated:layer-agq:begin -->
 | Cell | n | 8 threads before (ms) | After (ms) | Efficiency at 8 before | After | Ceiling of one task per subject |
@@ -500,18 +504,20 @@ complete fits); the report from before the layer is kept beside it.
 
 ![Adaptive Gauss-Hermite efficiency at 8 threads](assets/execution_layer_agq.svg)
 
+<!-- r-agq-bullets:start -->
 - **Keeping the pool recovered most of what was lost.** Nothing about the kernels or the unit of
   work changed; each call used to build its own pool, and the caller's thread now keeps the one it
   entered. Results are bitwise equal to the one-thread result in every cell, before and after.
-- **One task per subject is not the remaining limit.** The ceiling column assigns whole subjects
-  to threads as evenly as each subject's own one-thread gradient time allows (longest first onto
-  the least-loaded thread). It is 95 to 100% on every cell, so splitting subjects into
-  quadrature-node tasks could recover at most the few points between that ceiling and 100%.
-- **The 10 to 20 points between measured and the ceiling are not explained here.** The machine
+- **One task per subject is not the remaining limit.** The ceiling column assigns whole subjects to
+  threads as evenly as each subject's own one-thread gradient time allows (longest first onto the
+  least-loaded thread). It is 95% to 100% on every cell, so splitting subjects into quadrature-node
+  tasks could recover at most the few points between that ceiling and 100%.
+- **The 11 to 20 points between measured and the ceiling are not explained here.** The machine
   delivers 8.0x on 8 threads for pure computation (section 3), and the Laplace closure shows the
   same shortfall at two threads already (finding 1 of section 4). Granularity is ruled out by the
-  ceiling; allocation and per-subject plan binding, which stage 2 removes, are candidates and
-  have not been isolated.
+  ceiling; allocation and per-subject plan binding, which stage 2 removes, are candidates and have
+  not been isolated.
+<!-- r-agq-bullets:end -->
 
 ### Wall time against the previous build
 
@@ -750,14 +756,16 @@ per entry.
   copy of a most-recently-used list that moved the entry it found to the front. A product asks
   for its order-4 plan and then its order-3 plan, so every product shifted the list twice. The
   three now share one memo (`PlanMemo`) that stamps the entry it finds and moves nothing, and
-  evicts the least recently used. Timed on one thread against the commit before, outputs
-  identical: 4% on the 48-subject fit, 5% on the 60-subject covariate fit, 2 to 4% on the
-  300-subject fit.
-- **What the sum plan gained**, against the commit before it and with identical outputs (table below): the
-  300-subject fit is 1.37x faster on one thread and 1.23x to 1.25x on eight threads and on every
-  core; fits of 48 to 60 subjects gain 1.14x to 1.20x on one thread; the occasion fits do not
-  move, because their time is not in these sums. In the table of section 3, taken after the
-  change, the index arithmetic is 5% of the 300-subject fit and 15% of the 48-subject fit.
+  evicts the least recently used. It was timed on one thread against the commit before, outputs
+  identical (the figures are in History).
+<!-- r-jet-sum:start -->
+- **What the sum plan gained**, against the commit before it and with identical outputs (table
+  below): the 300-subject fit is 1.37x faster on one thread and 1.23x to 1.25x on eight threads and
+  on every core; fits of 48 to 60 subjects gain 1.14x to 1.20x on one thread; the occasion fits do
+  not move (1.00x to 1.02x), because their time is not in these sums. In the table of section 3,
+  taken after the change, the index arithmetic is 6% of the 300-subject fit and 17% of the
+  48-subject fit.
+<!-- r-jet-sum:end -->
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -816,8 +824,8 @@ eight workers slept, and what it did was free per-record report entries.
   observed Hessian, the score outer product, the Omega and residual expected-information blocks)
   reports each record with an explicit zero matrix; an operator that does attribute by record
   (the `eta = 0` expected FIM, the Gauss-Newton operators, the occasion and group fixed-effect
-  blocks) reports each with its own matrix. That is one or more allocations per record, 56,394
-  records in this cohort, on every call.
+  blocks) reports each with its own matrix. That is one or more allocations per record, one record
+  per source row of the cohort, on every call.
 - **Who paid for them.** A fit calls these operators at every iteration for a matrix and a
   gradient. It built every entry, in two places copied them into its closure cache, and freed
   them on the calling thread, whatever number of threads had computed the numbers.
@@ -830,7 +838,7 @@ eight workers slept, and what it did was free per-record report entries.
   either way, so there is one arithmetic and a report copies the scratch out. A fit calls the
   numbers; its closure cache holds numbers.
 - **What did not change.** Every report: the gate of section 1 compares the information,
-  geometry and identifiability reports among its 349 cases, identical outside the
+  geometry and identifiability reports among its cases, identical outside the
   differences that section declares.
 - **What the scaling benchmark measures now.** `validation/parallel` timed the report call, so
   the change above did not move it. It now times the numbers a fit calls for with the report
@@ -979,8 +987,11 @@ How to read it:
   coordinate of theta, twice, for every subject.
 - **The gain is largest on one thread and shrinks with threads.** The removed work was
   per-subject and ran in parallel, while a fit's serial parts are unchanged.
-- **At 300 subjects the gain is the sum plan's.** The recompilations were a small share of that
-  fit (about 1.05x); the rest of its 1.3x to 1.4x is the table of the sum plan above.
+<!-- r-prepared:start -->
+- **At 300 subjects the gain is the sum plan's.** The recompilations were a small share of that fit;
+  its gain over the stage 1 build is 1.29x to 1.43x, and the table of the sum plan above is most of
+  it.
+<!-- r-prepared:end -->
 
 ## 8. Stage 3: carriers of fixed width
 
@@ -1009,7 +1020,7 @@ used it.
 - **Why the result cannot move.** The seeds are built over the heap carrier exactly as before and
   copied entry for entry into the chosen carrier; the loop is the same source; the stack carrier's
   arithmetic is the heap carrier's, operation for operation. The first table below is the test of
-  each of those three statements, and the gate of section 1 compares its 349 cases identical
+  each of those three statements, and the gate of section 1 compares its cases identical
   outside the differences that section declares.
 - **Where a lane or device carrier attaches.** At the one function that chooses. A further
   carrier is one more implementation of the trait a pass is generic over and one more arm of
@@ -1120,9 +1131,11 @@ How to read it:
 - **Every fit that changed is faster and every fit writes identical output.** The fits that bind
   nothing per subject and the covariate fits run their conditional-mode search and their joint
   blocks through the passes above.
+<!-- r-fixed-carrier:start -->
 - **The 300-subject fit gains most** (1.2x on one thread, its joint coordinate eight wide). What
-  remains of its time is mostly the closure's fourth-order pass (section 3), which this step
-  does not touch.
+  remains of its time is mostly the closure's fourth-order pass (section 3), which this step does
+  not touch.
+<!-- r-fixed-carrier:end -->
 - **The occasion fits do not move.** Their passes are the first item of the list below; the rows
   are the control that the change reaches only what it names.
 
@@ -1168,13 +1181,13 @@ Baseline `3c78606527` against a dirty working tree on `3c78606527`, 14 logical c
 
 How to read it:
 
+<!-- r-occasion-carrier:start -->
 - **The 50-subject occasion fit is 1.08x to 1.16x faster** and writes identical output. Its
-  conditional-mode search runs the one-compartment occasion pass at a width the stack carrier
-  has.
-- **The period-block fit does not move.** Which share of that fit its passes are was not
-  examined.
+  conditional-mode search runs the one-compartment occasion pass at a width the stack carrier has.
+- **The period-block fit does not move.** Which share of that fit its passes are was not examined.
 - **The other rows are fits this step does not change.** At one thread they sit within 3% of 1x
   either way; at several threads most sit a little under it. The next table measures that.
+<!-- r-occasion-carrier:end -->
 
 ### What the added code costs the fits it does not change
 
@@ -1197,17 +1210,20 @@ Baseline `3c78606527` against a dirty working tree on `3c78606527`. The release 
 
 How to read it:
 
-- **One fit is measurably slower at eight threads**, by about 1.3 ms in 47 ms, where the same
-  binary against its own copy differs by under a tenth of that. The same fit at one thread is not
-  slower, and the smallest fit is not slower at eight threads. The covariate fit's difference
-  is twice its control's, which this measurement does not resolve.
+<!-- r-added-code:start -->
+- **One fit is measurably slower at eight threads**, by about 1.3 ms in 47 ms, where the same binary
+  against its own copy differs by under a tenth of that (0.09 ms). The same fit at one thread is not
+  slower, and the smallest fit is not slower at eight threads. The covariate fit's difference (0.65
+  ms) is twice its control's (0.32 ms), which this measurement does not resolve.
 - **It is not that fit's own code.** With its second-order pass put back exactly as the commit
-  before had it, and the rest of this step kept, the fit took the same 48 ms. What remains is
-  the code added beside it: under the release profile (thin link-time optimization, one unit per
-  crate) more instantiations can change how the rest is laid out and inlined.
-- **The mechanism is not identified.** System time and page faults are the same on both builds,
-  so it is user time in the parallel part. It is a cost to keep measuring as later steps
-  instantiate more: the 300-subject fit of the table above does not show it.
+  before had it, and the rest of this step kept, the fit took the same time (one run, not
+  regenerated; producer change pending). What remains is the code added beside it: under the release
+  profile (thin link-time optimization, one unit per crate) more instantiations can change how the
+  rest is laid out and inlined.
+- **The mechanism is not identified.** System time and page faults are the same on both builds, so
+  it is user time in the parallel part. It is a cost to keep measuring as later steps instantiate
+  more: the 300-subject fit of the table above does not show it.
+<!-- r-added-code:end -->
 
 ### What does not run through this hook
 
@@ -1223,16 +1239,15 @@ How to read it:
 
 Section 3 is sampled on the current tree, so it shows what the two steps above left:
 
+<!-- r-after-carrier:start -->
 - **A fit is its closure.** 62% to 76% of a default-optimizer fit's samples are in the Laplace
   closure, whose fourth-order pass no step here touches.
 - **An evaluation is now half event preparation.** With the second-order passes on the stack, a
-  300-subject evaluation takes 207 ms where it took 402 ms before them, and 52% of its samples are event
-  lowering and scheduling (16% of the fit's). That work is the prepared event stream stage 2
-  left unbuilt when it measured a few percent. These are sample counts, not timings: section 3
-  says why a share is confirmed by removing the work before anything is built on it.
-
-Section 3 has since been sampled again, after the step below; the shares above are the ones the
-step was chosen from.
+  300-subject evaluation takes 207 ms, and 52% of its samples are event lowering and scheduling (16%
+  of the fit's). That work is the prepared event stream stage 2 left unbuilt when it measured a few
+  percent. These are sample counts, not timings: section 3 says why a share is confirmed by removing
+  the work before anything is built on it.
+<!-- r-after-carrier:end -->
 
 ### The one-compartment step: each rate once, and no term that is known
 
@@ -1323,18 +1338,18 @@ Baseline `c5f7c2a960` against a dirty working tree on `e0e08d05da`, 14 logical c
 
 How to read it:
 
-- **The 300-subject fit is 1.36x to 1.38x faster at one thread, at eight and on every core**,
-  and every fit writes identical output. The work removed is per subject, so it leaves the
-  scaling where it was. (Before the check for an entry that is not finite the same rows read
-  1.40x: the check reads every entry of one value per step.)
-- **The smaller fits gain 1.1x to 1.2x on one thread** and less on several, where their serial
+<!-- r-kernel-step:start -->
+- **The 300-subject fit is 1.36x to 1.38x faster at one thread, at eight and on every core**, and
+  every fit writes identical output. The work removed is per subject, so it leaves the scaling where
+  it was.
+- **The smaller fits gain 1.11x to 1.23x on one thread** and less on several, where their serial
   parts weigh more.
-- **The occasion fits barely move** (1.00x to 1.02x): their loops take the same step, and what
-  share of those fits the step is was not examined.
+- **The occasion fits barely move** (1.00x to 1.02x): their loops take the same step, and what share
+  of those fits the step is was not examined.
 - **Only this kernel.** The other closed-form kernels have steps of their own. The
-  `mammillary_linear` step forms a spectral decomposition of its parameters on every step and
-  at every observation, which is the same repeat at a larger price; the next subsection takes
-  it.
+  `mammillary_linear` step forms a spectral decomposition of its parameters on every step and at
+  every observation, which is the same repeat at a larger price; the next subsection takes it.
+<!-- r-kernel-step:end -->
 
 ### The mammillary step: one decomposition per parameter set
 
@@ -1426,11 +1441,13 @@ Baseline `7c5fe6da33` against a dirty working tree on `7c5fe6da33`, 14 logical c
 
 How to read it:
 
-- **The three-compartment fit is 2.6x to 2.7x faster and the two-compartment fit 1.45x to
-  1.65x**, at one thread, at eight and on every core, and both write identical output. The
-  gain grows with the number of compartments because the decomposition does.
+<!-- r-mammillary-step:start -->
+- **The three-compartment fit is 2.60x to 2.72x faster and the two-compartment fit 1.45x to 1.65x**,
+  at one thread, at eight and on every core, and both write identical output. The gain grows with
+  the number of compartments because the decomposition does.
 - **The other rows are fits of other kernels**, which this step does not change: they are its
   control.
+<!-- r-mammillary-step:end -->
 
 ### The event schedule: a sorted list, and a heap only for what is queued
 
@@ -1505,13 +1522,15 @@ Baseline `ed7f12da44` against a dirty working tree on `ed7f12da44`, 14 logical c
 
 How to read it:
 
+<!-- r-schedule:start -->
 - **The 300-subject fit is 1.08x to 1.13x faster** and every fit writes identical output. Its
-  subjects have 188 records each, against 10 to 14 in the smaller fits, so ordering them is a
-  larger share of a pass there.
-- **The other fits gain up to 1.08x on one thread** and about nothing on several. No row is
-  slower than 0.99x.
-- **The mammillary fits do not move**: sixteen subjects of twelve records, and a step that
-  costs far more than its scheduling.
+  subjects have 188 records each, against 10 to 14 in the smaller fits, so ordering them is a larger
+  share of a pass there.
+- **The other fits gain up to 1.08x on one thread** and about nothing on several. No row is slower
+  than 0.99x.
+- **The mammillary fits do not move**: sixteen subjects of twelve records, and a step that costs far
+  more than its scheduling.
+<!-- r-schedule:end -->
 
 ## 9. A population prepared once per run
 
@@ -1659,13 +1678,15 @@ Baseline `6af003dcd3` against a dirty working tree on `6af003dcd3`, 14 logical c
 
 How to read it:
 
-- **The 300-subject fit is 1.07x faster on one thread and 1.16x on eight and on every core**,
-  and every fit writes identical output. It gains more on several threads than on one because
-  part of what went was serial: the copy of the population after every accepted step.
-- **The other fits gain up to 1.07x on one thread** and little on several. No row is slower
-  than 0.98x.
-- **The gain is modest because the work removed was**: lowering was a few percent of a fit's
-  samples when this was chosen (section 8). The reason to build it is the columns.
+<!-- r-prepared-population:start -->
+- **The 300-subject fit is 1.07x faster on one thread and 1.16x on eight and on every core**, and
+  every fit writes identical output. It gains more on several threads than on one because part of
+  what went was serial: the copy of the population after every accepted step.
+- **The other fits gain up to 1.07x on one thread** and little on several. No row is slower than
+  0.98x.
+- **The gain is modest because the work removed was**: lowering was a few percent of a fit's samples
+  when this was chosen (section 8). The reason to build it is the columns.
+<!-- r-prepared-population:end -->
 
 ### What it holds in memory
 
@@ -1685,17 +1706,20 @@ Peak live Rust heap above what was live when the operation began, one thread, at
 
 How to read it:
 
-- **A run holds about 200 bytes per lowered record that it did not**, at every cohort size: 11 MiB
+<!-- r-memory-bullets:start -->
+- **A run holds about 199 bytes per lowered record that it did not**, at every cohort size: 11 MiB
   for 300 subjects and 373 MiB for 10,000, a little under half of what the population itself
   occupies. A stream is a copy of the subject's records in the form the scalar kernels read, and
-  that form is the event document's own record, with its subject identifier and the widest
-  variant of the record kind in every row.
-- **The closure's peak with its report did not move.** That peak is the report (one entry per
-  source record), and it not moving says it is reached where the streams are no longer held;
-  where exactly was not traced. Without the report the closure's peak rises as the evaluation's
-  does (0.73 to 11.28 MiB on the 300-subject study of `validation/large_scale`).
-- **It is the length of the outermost region, not of the process.** The streams go when the fit,
-  the closure or the evaluation that opened the region returns.
+  that form is the event document's own record, with its subject identifier and the widest variant
+  of the record kind in every row.
+- **The closure's peak with its report did not move.** That peak is the report (one entry per source
+  record), and it not moving says it is reached where the streams are no longer held; where exactly
+  was not traced. Without the report the closure's peak rises as the evaluation's does (the
+  300-subject study of `validation/large_scale`; see its [memory
+  characterization](../large_scale/README.md#memory-characterization)).
+- **It is the length of the outermost region, not of the process.** The streams go when the fit, the
+  closure or the evaluation that opened the region returns.
+<!-- r-memory-bullets:end -->
 
 ### A stream that is the subject's own records is not copied
 
@@ -1735,13 +1759,14 @@ How to read it:
   dose and no declared-value record (two fixtures of observation-only subjects, one scenario
   and four subjects of a meta-analysis), and those a caller of the library holds as boundary
   actions in order.
-- **It reaches the streams that keep a dose whole.** A model that resolves doses at execution
-  and a kernel that reads an absorption history step through the document's own records, and a
-  subject with no declared-value record is that stream as it stands. The row counts every
-  subject that would be, whichever model it is fitted with, and most are fitted with a model
-  that asks for the lowered stream. It is most fixtures and few of the subjects: 30,600 of the
-  subjects counted are the two virtual populations of `validation/pediatric_ads`, each subject
-  of which carries covariate values.
+<!-- r-pediatric:start -->
+- **It reaches the streams that keep a dose whole.** A model that resolves doses at execution and a
+  kernel that reads an absorption history step through the document's own records, and a subject
+  with no declared-value record is that stream as it stands. The row counts every subject that would
+  be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
+  stream. It is most fixtures and few of the subjects: 30,600 of the subjects counted are the two
+  virtual populations of `validation/pediatric_ads`, each subject of which carries covariate values.
+<!-- r-pediatric:end -->
 - **How this was described at the gate.** The option read "removes most of the cost for
   datasets with no unified dose records". That holds for such a dataset, and no dataset read
   from an event document with a dose in it is one, which the description did not say and the
@@ -1852,10 +1877,12 @@ Baseline `8e8062914c` against a dirty working tree on `8e8062914c`, 14 logical c
 
 ![Wall time of fits before and after the step moved to the shared source](assets/execution_shared_step_timing.svg)
 
-How to read it: nothing moved. Every fit writes identical output, and the ratios run from 0.96x
-to 1.02x with a median of 1.00x, on both sides of one; on one thread, where a row is least noisy,
-from 0.98x to 1.01x. The step a scalar loop runs is the step it ran, reached through one more
-generic function.
+<!-- r-shared-step:start -->
+How to read it: nothing moved. Every fit writes identical output, and the ratios run from 0.96x to
+1.02x with a median of 1.00x, on both sides of one; on one thread, where a row is least noisy, from
+0.98x to 1.01x. The step a scalar loop runs is the step it ran, reached through one more generic
+function.
+<!-- r-shared-step:end -->
 
 The fourth-order carrier is the hottest code of a fit (finding 6 of section 4), and it too now
 runs from the shared source. What that did to fits:
@@ -1904,10 +1931,12 @@ Baseline `1604c934ad` against a dirty working tree on `1604c934ad`, 14 logical c
 
 ![Wall time of fits before and after the fourth-order carrier moved to the shared source](assets/execution_lane_carrier_timing.svg)
 
+<!-- r-lane-carrier:start -->
 How to read it: nothing moved here either. Every fit writes identical output; the ratios run from
-0.96x to 1.05x with a median of 1.00x, and on one thread from 0.99x to 1.02x. The 300-subject fit
-on one thread, which spends most of its time in this carrier, took 6.26 s before and 6.24 s
-after. The carrier a scalar pass runs is the carrier it ran.
+0.96x to 1.05x with a median of 1.00x, and on one thread from 0.99x to 1.02x. The 300-subject fit on
+one thread, which spends most of its time in this carrier, took 6.26 s before and 6.24 s after. The
+carrier a scalar pass runs is the carrier it ran.
+<!-- r-lane-carrier:end -->
 
 ### The lane pass
 
@@ -3798,3 +3827,21 @@ just validation                                      # the shape census, checks,
 - 2026-10-16 (#174): the baseline chronology moved from section 1 into this list, and the notes on
   the withdrawn stage-0 attribution and the entry-point attribution rule restated as the rules they
   established; the earlier wording is in git history at `9d6f61b3`.
+- 2026-10-07 (`291a9ccb`): the artifacts that carried the old execution fields were rewritten in
+  place (91 committed artifacts), and `just validation` then regenerated 13 of them with other
+  content, none with a different `execution` or policy shape.
+- 2026-10-07 (`cfcfc4c3`): the shared plan memo, timed on one thread against the commit before with
+  identical outputs, was 4% faster on the 48-subject fit, 5% on the 60-subject covariate fit and 2 to
+  4% on the 300-subject fit; the report of that comparison was not kept.
+- 2026-10-07 (`ee949bae`): the recompilations were about a 1.05x share of the 300-subject fit's
+  gain over the stage 1 build (derived by hand, not kept).
+- 2026-10-07 (`7c5fe6da`): before the check for an entry that is not finite, the one-compartment
+  step's rows read 1.40x on the 300-subject fit; the check reads every entry of one value per step.
+  Superseded by the rows rendered above.
+- 2026-10-07 (`5d000082`): after the steps before it, a tenth of the 300-subject fit's samples were
+  in the event scheduler's heap; superseded by the sorted-list scheduler.
+- 2026-10-07 (`c5f7c2a9`): a 300-subject evaluation took 402 ms before the second-order passes ran
+  on the stack carrier (an earlier attribution report, not kept); it takes the time in section 3
+  now.
+- 2026-10-07 (`96dc3c08`): with the 48-subject fit's second-order pass put back exactly as the
+  commit before had it, the fit took the same 48 ms (one run, not regenerated).
