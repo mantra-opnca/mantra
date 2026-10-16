@@ -47,9 +47,10 @@ def git(root, *args):
 
 
 def is_report(path):
-    """A JSON document under `validation/` that is not an input."""
+    """A JSON document under a layer of `validation/` that is not an input: a file directly under
+    `validation/` (`index.json`) is a catalog, not a report."""
     parts = Path(path).parts
-    return path.endswith((".json", ".jsonl")) and "fixtures" not in parts
+    return path.endswith((".json", ".jsonl")) and "fixtures" not in parts and len(parts) > 2
 
 
 def report_files(root):

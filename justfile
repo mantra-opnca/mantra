@@ -716,8 +716,17 @@ pediatric-ads-combined-error:
     python3 validation/scripts/pediatric_ads_combined_error.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier smoke
 
+# Regenerates the every-commit evidence and holds it to the committed copy (issue #174): the first and
+# last lines are `compare_validation_reports.py --begin` and `--gate`. The gate puts back every file
+# that differs only in a timing or machine field, and fails, listing the leaves, on anything else.
+# So a clean run leaves the tree as it found it, and a failing one names what the engine now
+# computes differently from the committed evidence; commit that change or fix its cause. Do not edit
+# `validation/` while it runs (a file written during the run is read as the run's). Measured at
+# 95.6 min with a cold build of every example (41.6 min of it) and about 54 min of studies, on the
+# 14-core development machine; issue #174 tracks bringing that under the budget.
 validation:
     python3 validation/scripts/evidence_age.py . --begin-validation
+    python3 validation/scripts/compare_validation_reports.py . --begin
     cargo build --release --workspace --bins --examples
     # Reports read by recipes and scripts throughout this recipe (the derived-metric, decision,
     # SIR and simulation layers): written first, so a report-schema change cannot trip a reader
@@ -1001,6 +1010,7 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation
+    python3 validation/scripts/compare_validation_reports.py . --gate
 
 
 # Issue #93's population-level recovery check (K/KTR/N recovery for Savic transit into

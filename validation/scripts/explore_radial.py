@@ -352,7 +352,7 @@ the varying observed-Hessian metric (RK4, Christoffel symbols from central diffe
 Natural-scale rays leave the positive domain, which is a boundary found by the curve; first failing radii
 (plus, minus) per direction: {'; '.join(f'{l}: {a}, {b}' for l, a, b in nat_fail)} (denominators
 {den_row('observed_natural_large')}). The geodesic arm needs a metric evaluation per finite-difference stencil per
-RK4 stage ({timings['expected_geodesic']:.1f} s here for 6 rays x 6 radii) and holds the nuisance coordinates at the
+RK4 stage (for 6 rays x 6 radii; the slowest step of this script) and holds the nuisance coordinates at the
 anchor; it is a research arm, not the default.
 
 Stiffest direction (`eigen_2`), observed-Hessian metric:
@@ -404,8 +404,6 @@ is the stage 1 one (single start, finite-difference gradients).
   the chart offsets in `vector`.
 * Single anchor and one fixture: this is an audit of how this metric describes this surface, not a calibration of
   any estimator's coverage.
-* Wall time of the script's own explore steps: {', '.join(f'{k} {v:.1f} s' for k, v in timings.items())}
-  (total {time.time() - started:.1f} s including the fit).
 """)
 shutil.rmtree(TMP)
 print("radial evidence OK; worst rederive", worst_rederive, "q(r=0.05)", q_small)

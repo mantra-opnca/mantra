@@ -47,14 +47,19 @@ from pathlib import Path
 NOISE = re.compile(
     r"(seconds|_ms$|_us$|_ns$|millis|elapsed|wall|duration|runtime|time_s$|timing|timestamp|"
     r"generated_at|date$|hostname|hardware|cpu|cores|threads_available|rustc|git_|commit|"
-    r"speedup|throughput|per_second|evaluations_per|^head$|working_tree_dirty)",
+    r"speedup|throughput|per_second|per_sec$|per_eval$|ns_per|evaluations_per|^head$|_head$|"
+    r"working_tree_dirty|bundle_id|created_at|"
+    # a sentence built from wall times (matrix_exponential_benchmark.rs)
+    r"^key_takeaway$)",
     re.IGNORECASE,
 )
 
 WATCHED = ("validation", "fixtures")
 GATE_DIRECTORY = Path("target") / "validation-gate"
 SVG_DATE = re.compile(r"<dc:date>[^<]*</dc:date>")
-SVG_ID = re.compile(r'(?<=id=")[A-Za-z]?[0-9a-f]{8,}(?=")')
+# matplotlib names clip paths `p<10 hex>` and markers `<name>_<10 hex>`, hashed from the salt and the
+# content: a run that draws the same figure under another salt renames them all.
+SVG_ID = re.compile(r'(?<=id=")[A-Za-z0-9_]*?[0-9a-f]{10}(?=")')
 
 
 def leaves(value, path=""):
@@ -70,6 +75,11 @@ def leaves(value, path=""):
         yield path, value
 
 
+# Two numbers closer than this are the same number: the rounding floor of a double computation
+# (a residual of 2e-16 against one of 2.5e-16 is the same finding, "at rounding level").
+ATOL = 1e-12
+
+
 def differs(old, new, rtol):
     numeric = (int, float)
     if isinstance(old, bool) or isinstance(new, bool):
@@ -77,7 +87,7 @@ def differs(old, new, rtol):
     if isinstance(old, numeric) and isinstance(new, numeric):
         if math.isnan(old) and math.isnan(new):
             return False
-        return abs(old - new) > rtol * max(abs(old), abs(new), 1e-300)
+        return abs(old - new) > max(rtol * max(abs(old), abs(new)), ATOL)
     return old != new
 
 
@@ -113,7 +123,9 @@ def head(root):
 
 
 def differing_paths(root):
-    """Files under the watched directories that differ from HEAD, untracked ones included."""
+    """Files under the watched directories that differ from HEAD, untracked ones included. The
+    scripts that produce the evidence are code, not evidence: a change to one is a change of the
+    working tree, which `--begin` records and the commit gate of `just check` holds."""
     output = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *WATCHED)
     entries = output.split("\0")
     paths, index = [], 0
@@ -125,7 +137,8 @@ def differing_paths(root):
         status, path = entry[:2], entry[3:]
         if "R" in status or "C" in status:
             index += 1  # the source path of a rename follows
-        paths.append(path)
+        if not path.startswith("validation/scripts/"):
+            paths.append(path)
     return sorted(set(paths))
 
 

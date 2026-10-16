@@ -100,6 +100,33 @@ class Gate(unittest.TestCase):
         self.write("validation/other/figure.svg", '<svg><path id="m1a2b3c4d5e" d="M 1 2"/></svg>')
         self.assertEqual(run(self.root, "--gate").returncode, 1)
 
+    def test_prefixed_svg_ids_and_rounding_floor_numbers_are_noise(self):
+        self.write(
+            "validation/other/figure.svg",
+            '<svg><path id="C0_0_3d9b6601fa"/><use href="#C0_0_3d9b6601fa"/></svg>',
+        )
+        self.write("validation/other/reports/table.json", {"rows": [1, 2], "error": 2.0e-16, "us_per_eval": 7.0})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "more")
+        self.begin()
+        self.write(
+            "validation/other/figure.svg",
+            '<svg><path id="C0_0_91275eba1d"/><use href="#C0_0_91275eba1d"/></svg>',
+        )
+        self.write("validation/other/reports/table.json", {"rows": [1, 2], "error": 2.5e-16, "us_per_eval": 9.0})
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        # A number above the floor is not noise.
+        self.write("validation/other/reports/table.json", {"rows": [1, 2], "error": 2.0e-9, "us_per_eval": 7.0})
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_a_change_to_a_script_is_not_evidence(self):
+        self.begin()
+        self.write("validation/scripts/render.py", "print(1)\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.assertIn("0 moved in substance", gate.stdout)
+
     def test_the_users_own_changes_are_neither_judged_nor_discarded(self):
         # Uncommitted before the run: an edited report, and a new file.
         self.write("validation/study/reports/fit.json", {"estimate": 2.0, "wall_seconds": 3.0})
