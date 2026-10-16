@@ -166,6 +166,35 @@ class RenderTests(unittest.TestCase):
             readme.write_text(edited)
             self.assertNotEqual(render.render(Path(root))[1], edited)
 
+    def test_a_replicate_with_no_estimate_is_a_miss_on_every_parameter(self):
+        # Issue #179: a fit_error has no per-parameter block and still counts in the denominator.
+        covered = {"status": "success", "per_parameter": [{"parameter": "CL", "covered_95_empirical": True}, {"parameter": "V", "covered_95_empirical": False}]}
+        failed = {"status": "fit_error", "error": "numerical failure"}
+        raw = {"tiers": [{"tier": 2, "replicates": [covered] * 18 + [failed] * 2}]}
+        passing, parameters, per_parameter = render.honest_coverage(raw, 2)
+        self.assertEqual((parameters, per_parameter["CL"], per_parameter["V"]), (2, (18, 20), (0, 20)))
+        self.assertEqual(passing, 1)  # 18/20 contains the nominal 0.95; 0/20 does not
+        self.assertEqual(render.fit_errors(raw, 2), (2, 20, ["numerical failure"]))
+
+    def test_the_wilson_interval_is_the_ladders(self):
+        low, high = render.wilson(17, 20)
+        self.assertAlmostEqual(low, 0.6396, places=3)
+        self.assertAlmostEqual(high, 0.9476, places=3)
+
+    def test_pair_facts_read_only_replicates_both_arms_converged_on(self):
+        arms = {"mean_absolute_relative_bias_percent": {"CL": 4.0}, "coverage_95": {"CL": {"successes": 10, "n": 12}}}
+        tier = {
+            "rtr": arms,
+            "joint_simultaneous": {"mean_absolute_relative_bias_percent": {"CL": 4.5}, "coverage_95": {"CL": {"successes": 10, "n": 12}}},
+            "paired_replicates": [
+                {"rtr_converged": True, "joint_converged": True, "objective_gap_joint_minus_rtr": -1e-6, "estimate_diffs": {"CL": 1e-3}},
+                {"rtr_converged": True, "joint_converged": False, "objective_gap_joint_minus_rtr": 20.0, "estimate_diffs": {"CL": 5.0}},
+            ],
+        }
+        facts = render.pair_facts(tier)
+        self.assertEqual((facts["n"], facts["gap_high"], facts["difference"], facts["same_coverage"]), (1, 1e-6, 1e-3, True))
+        self.assertAlmostEqual(facts["bias"], 0.5)
+
     def test_a_page_missing_a_block_is_refused(self):
         with tempfile.TemporaryDirectory() as root:
             layer(root, report(issue_282=True), readme="# Study\n\nNo markers.\n")

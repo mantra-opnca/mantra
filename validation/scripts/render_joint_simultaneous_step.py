@@ -11,6 +11,11 @@ earlier runs than the one committed. Every table of §§1-5 is now a generated b
     reports/stationarity_reaudit_68ed316c.{json,md}       the same at issue #275's resolution (history)
     reports/drift_bisect.json                             which commits moved the study (history)
 
+Sections 6, 8, 10 and 12 (issue #174) rest on the calibration ladder's reports of the joint arm
+(`validation/calibration_ladder/reports/joint_simultaneous_comparison_*.json` and the raw and
+verification reports beside them) and are generated blocks too: the ladder tables and their
+measured lines, the knob sweep, the replicate overlap and the safeguard sweep.
+
 The prose between the blocks is written by hand; what it states beyond the tables is asserted by
 `verify_joint_simultaneous_step.py`. `--check` writes nothing and fails if the README is not what
 the reports render to; `just validation` runs it, so the page cannot drift from its reports.
@@ -20,6 +25,7 @@ Usage: render_joint_simultaneous_step.py [ROOT] [--check]
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -499,6 +505,313 @@ def drift_trace(bisect):
     return table(header, ["---", "---:", "---"] + ["---:"] * 9, rows)
 
 
+LADDER = Path("validation/calibration_ladder/reports")
+LADDER_SMOKE = "joint_simultaneous_comparison_smoke.json"
+LADDER_FULL = "joint_simultaneous_comparison_full.json"
+SWEEP = tuple((control, curvature, init) for control in ("tr", "lm") for curvature in ("secant", "exact") for init in ("cm", "zero"))
+SWEEP_LABELS = {"tr": "trust-region", "lm": "levenberg-marquardt", "secant": "secant", "exact": "exact", "cm": "conditional-modes", "zero": "zero"}
+SAFEGUARD = tuple((control, state) for control in ("tr", "lm") for state in ("disabled", "enabled"))
+NOMINAL = 0.95
+
+
+def wilson(successes, n, z=1.959964):
+    """The Wilson interval the ladder's own scripts use (`wilson_interval` in
+    `compare_calibration_ladder_arms.py`)."""
+    if n == 0:
+        return 0.0, 1.0
+    p = successes / n
+    denominator = 1 + z * z / n
+    center = p + z * z / (2 * n)
+    spread = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return (center - spread) / denominator, (center + spread) / denominator
+
+
+def ladder_tier(report, tier):
+    return next(entry for entry in report["tiers"] if entry["tier"] == tier)
+
+
+def ladder_table(comparison):
+    rows = []
+    for tier in comparison["tiers"]:
+        for index, arm in enumerate(("rtr", "joint_simultaneous")):
+            stats = tier[arm]
+            rows.append([f"{tier['tier']} (`{tier['name']}`)" if index == 0 else "", f"`{arm}`", f"{stats['converged']}/{stats['replicates_requested']}", f"{stats['mean_wall_ms']:.0f} ms", f"{stats['mean_iterations']:.1f}"])
+    return table(["tier", "arm", "converged", "mean wall", "mean outer it."], ["---", "---", "---:", "---:", "---:"], rows)
+
+
+def paired_both(tier):
+    return [row for row in tier["paired_replicates"] if row["rtr_converged"] and row["joint_converged"]]
+
+
+def pair_facts(tier):
+    """What the paired replicates that both arms converged on say about the two fixed points."""
+    both = paired_both(tier)
+    gaps = [abs(row["objective_gap_joint_minus_rtr"]) for row in both]
+    differences = [abs(value) for row in both for value in row["estimate_diffs"].values()]
+    bias = max(abs(tier["rtr"]["mean_absolute_relative_bias_percent"][name] - tier["joint_simultaneous"]["mean_absolute_relative_bias_percent"][name]) for name in tier["rtr"]["mean_absolute_relative_bias_percent"])
+    same = all(tier["rtr"]["coverage_95"][name]["successes"] == tier["joint_simultaneous"]["coverage_95"][name]["successes"] for name in tier["rtr"]["coverage_95"])
+    return {"n": len(both), "gap_low": min(gaps), "gap_high": max(gaps), "difference": max(differences), "bias": bias, "same_coverage": same}
+
+
+def listed(names):
+    return " (" + ", ".join(f"`{name}`" for name in names) + ")" if names else ""
+
+
+def verification_failures(root, name, tier):
+    checks = json.loads((root / LADDER / name).read_text())["checks"]
+    wanted = [check for check in checks if check["test"].startswith(f"tier{tier}_coverage_wilson_ci_contains_nominal_")]
+    return [check["test"].split("nominal_", 1)[1] for check in wanted if not check["passed"]], len(wanted)
+
+
+def ladder_facts(root, comparison, verification, mode):
+    """The numbers of section 6's bullets, for either scale: every tier from the paired report."""
+    lines = []
+    for number in (0, 1, 6):
+        tier = ladder_tier(comparison, number)
+        facts = pair_facts(tier)
+        lines.append(
+            f"- Tier {number}: {facts['n']} of {tier['joint_simultaneous']['replicates_requested']} replicates converged under both arms; their largest estimate difference is {sci(facts['difference'])} in absolute value and their objective gaps are between {sci(facts['gap_low'])} and {sci(facts['gap_high'])} nats in absolute value. "
+            f"The 95% coverage counts are {'identical' if facts['same_coverage'] else '**not** identical'} on every parameter and the mean absolute relative bias differs by at most {facts['bias']:.4f} percentage points."
+        )
+    two = ladder_tier(comparison, 2)
+    rtr, joint = two["rtr"], two["joint_simultaneous"]
+    stuck = [row for row in two["paired_replicates"] if not row["joint_converged"]]
+    both = pair_facts(two)
+    lines.append(
+        f"- Tier 2: the joint arm does not confirm convergence on {len(stuck)} of {joint['replicates_requested']} replicates (RTR on {rtr['replicates_requested'] - rtr['converged']}); "
+        f"it takes {joint['mean_iterations']:.1f} mean outer iterations against RTR's {rtr['mean_iterations']:.1f}."
+    )
+    if mode == "smoke":
+        lines.append(
+            "- Tier 2, the replicates the joint arm does not confirm ("
+            + ", ".join(str(row["replicate"]) for row in stuck)
+            + "): objective gaps "
+            + ", ".join(f"{row['objective_gap_joint_minus_rtr']:.2f}" for row in stuck)
+            + f" nats, `V` off by up to {max(abs(row['estimate_diffs']['V']) for row in stuck):.1f}, joint evaluations "
+            + ", ".join(str(row["trial_evaluations"]) for row in stuck)
+            + "."
+        )
+    converged = [row for row in two["paired_replicates"] if row["joint_converged"]]
+    low, high = min(row["trial_evaluations"] for row in converged), max(row["trial_evaluations"] for row in converged)
+    lines.append(
+        f"- Tier 2, the {both['n']} replicates both arms converged on: objective gaps between {sci(both['gap_low'])} and {sci(both['gap_high'])} nats, "
+        f"largest estimate difference {both['difference']:.3f}; joint evaluations of the joint arm's converged replicates {low} to {high}; "
+        f"`final_eta_distance_to_modes` {min(row['final_eta_distance_to_modes'] for row in converged):.3f} to {max(row['final_eta_distance_to_modes'] for row in converged):.3f}."
+    )
+    name = "omega_covariance[ETA_V,ETA_CL]"
+    lines.append(f"- Tier 2, mean absolute relative bias of `{name}`: {rtr['mean_absolute_relative_bias_percent'][name]:.2f}% for RTR and {joint['mean_absolute_relative_bias_percent'][name]:.2f}% for the joint arm.")
+    cl, cl_joint = rtr["coverage_95"]["CL"], joint["coverage_95"]["CL"]
+    lines.append(f"- Tier 2, `CL` empirical 95% coverage: {cl['successes']}/{cl['n']} for RTR and {cl_joint['successes']}/{cl_joint['n']} for the joint arm, whose Wilson interval is [{cl_joint['wilson_95_interval'][0]:.3f}, {cl_joint['wilson_95_interval'][1]:.3f}].")
+    failed, total = verification_failures(root, verification["joint"], 2)
+    lines.append(f"- `verify_calibration_ladder.py` on the joint arm's report fails {len(failed)} of Tier 2's {total} coverage gates{listed(failed)}.")
+    if "rtr" in verification:
+        failed, total = verification_failures(root, verification["rtr"], 2)
+        lines.append(f"- The same check on RTR's own report fails {len(failed)} of {total}{listed(failed)}.")
+    six = ladder_tier(comparison, 6)
+    lines.append(f"- Tier 6 mean wall time: {six['rtr']['mean_wall_ms']:.0f} ms for RTR and {six['joint_simultaneous']['mean_wall_ms']:.0f} ms for the joint arm, {six['rtr']['mean_wall_ms'] / six['joint_simultaneous']['mean_wall_ms']:.1f} times faster.")
+    return "\n".join(lines)
+
+
+def tier2_parameters(comparison):
+    two = ladder_tier(comparison, 2)
+    rows = []
+    for name, rtr_cover in two["rtr"]["coverage_95"].items():
+        joint_cover = two["joint_simultaneous"]["coverage_95"][name]
+        rows.append([
+            f"`{name}`",
+            f"{rtr_cover['successes']}/{rtr_cover['n']}",
+            f"{joint_cover['successes']}/{joint_cover['n']}",
+            f"{two['rtr']['mean_absolute_relative_bias_percent'][name]:.2f}%",
+            f"{two['joint_simultaneous']['mean_absolute_relative_bias_percent'][name]:.2f}%",
+        ])
+    return table(["Tier 2 parameter", "coverage, RTR", "coverage, joint", "mean absolute bias, RTR", "mean absolute bias, joint"], ["---", "---:", "---:", "---:", "---:"], rows)
+
+
+def eta_displacement_closed_form(report):
+    """The carried eta's distance to the modes of every converged simultaneous Laplace arm on the
+    three closed-form fixtures of this study's current run."""
+    values = [
+        arm["final_eta_distance_to_modes"]
+        for fixture in report["fixtures"]
+        if fixture["fixture"] in CLOSED_FORM
+        for arm in fixture["arms"]
+        if arm["arm"].startswith("simultaneous/laplace") and arm.get("converged")
+    ]
+    return min(values), max(values)
+
+
+def raw_smoke(root, tag):
+    return json.loads((root / LADDER / f"calibration_ladder_joint_simultaneous_smoke{tag}.json").read_text())
+
+
+def comparison_smoke(root, tag):
+    return json.loads((root / LADDER / f"joint_simultaneous_comparison_smoke{tag}.json").read_text())
+
+
+def honest_coverage(raw, tier):
+    """Tier coverage with every non-success replicate counted as a miss on every parameter, which
+    the arm comparison script does since issue #179; recomputed from the raw replicates for the
+    comparison reports computed before it."""
+    replicates = next(entry for entry in raw["tiers"] if entry["tier"] == tier)["replicates"]
+    parameters = []
+    for replicate in replicates:
+        for entry in replicate.get("per_parameter", []):
+            if entry["parameter"] not in parameters:
+                parameters.append(entry["parameter"])
+    passing, per_parameter = 0, {}
+    for parameter in parameters:
+        successes = n = 0
+        for replicate in replicates:
+            if replicate.get("status") != "success":
+                n += 1
+                continue
+            for entry in replicate["per_parameter"]:
+                if entry["parameter"] == parameter:
+                    covered = entry.get("covered_95_empirical", entry.get("covered_95"))
+                    if covered is not None:
+                        n += 1
+                        successes += bool(covered)
+        low, high = wilson(successes, n)
+        passing += low <= NOMINAL <= high
+        per_parameter[parameter] = (successes, n)
+    return passing, len(parameters), per_parameter
+
+
+def fit_errors(raw, tier):
+    replicates = next(entry for entry in raw["tiers"] if entry["tier"] == tier)["replicates"]
+    failed = [replicate for replicate in replicates if replicate.get("status") != "success"]
+    return len(failed), len(replicates), sorted({replicate["error"] for replicate in failed})
+
+
+def sweep_table(root):
+    rows = []
+    for control, curvature, init in SWEEP:
+        tag = f"_{control}_{curvature}_{init}"
+        raw, comparison = raw_smoke(root, tag), comparison_smoke(root, tag)
+        joint = ladder_tier(comparison, 2)["joint_simultaneous"]
+        errors, n, _ = fit_errors(raw, 2)
+        passing, total, _ = honest_coverage(raw, 2)
+        rows.append([SWEEP_LABELS[control], SWEEP_LABELS[curvature], SWEEP_LABELS[init], f"{errors}/{n}", f"{joint['converged']}/{joint['replicates_requested']}", f"{joint['mean_iterations']:.1f}", f"{passing}/{total}"])
+    return table(["step control", "logdet curvature", "eta init", "fit errors", "converged/20", "mean outer it.", "coverage gates passing/8"], ["---", "---", "---", "---:", "---:", "---:", "---:"], rows)
+
+
+def sweep_facts(root):
+    cells = {}
+    for control, curvature, init in SWEEP:
+        tag = f"_{control}_{curvature}_{init}"
+        raw, comparison = raw_smoke(root, tag), comparison_smoke(root, tag)
+        two = ladder_tier(comparison, 2)["joint_simultaneous"]
+        cells[(control, curvature, init)] = {"converged": two["converged"], "wall": two["mean_wall_ms"], "iterations": two["mean_iterations"], "gates": honest_coverage(raw, 2)[0], "errors": fit_errors(raw, 2)[0], "bias": max(two["mean_absolute_relative_bias_percent"].values())}
+    default_key = ("tr", "secant", "cm")
+    best = max(cell["converged"] for cell in cells.values())
+    best_keys = [key for key, cell in cells.items() if cell["converged"] == best]
+    top_gates = max(cell["gates"] for cell in cells.values())
+    gate_keys = [key for key, cell in cells.items() if cell["gates"] == top_gates]
+    name = lambda key: " + ".join(SWEEP_LABELS[part] for part in key)  # noqa: E731
+    default = cells[default_key]
+    lines = [
+        f"- The best convergence is {best}/20, reached by {len(best_keys)} of the {len(cells)} combinations (the default among them: {'yes' if default_key in best_keys else 'no'}). The best coverage-gate count is {top_gates}/8, reached by {len(gate_keys)}: {'; '.join(name(key) for key in gate_keys)}.",
+        "- Fit errors of Levenberg-Marquardt: " + "; ".join(f"{name(key)} {cell['errors']}/20" for key, cell in cells.items() if key[0] == "lm") + f". Trust-region: {', '.join(str(v) for v in sorted({cell['errors'] for key, cell in cells.items() if key[0] == 'tr'}))} of 20 on every combination.",
+        f"- Mean outer iterations among completed replicates: default {default['iterations']:.1f}; " + "; ".join(f"{name(key)} {cells[key]['iterations']:.1f}" for key in SWEEP if key != default_key) + ".",
+        f"- Mean wall per Tier 2 replicate, trust region: default {default['wall']:.0f} ms; " + "; ".join(f"{name(key)} {cells[key]['wall']:.0f} ms" for key in SWEEP if key[0] == "tr" and key != default_key) + ".",
+        f"- The worst parameter's mean absolute relative bias across the eight combinations is between {min(cell['bias'] for cell in cells.values()):.1f}% and {max(cell['bias'] for cell in cells.values()):.1f}%.",
+    ]
+    return "\n".join(lines)
+
+
+def safeguard_table(root):
+    rows = []
+    for control, state in SAFEGUARD:
+        tag = f"_{control}_{state}"
+        comparison, raw = comparison_smoke(root, tag), raw_smoke(root, tag)
+        verification = json.loads((root / LADDER / f"calibration_ladder_joint_simultaneous_smoke{tag}_verification_smoke.json").read_text())["checks"]
+        coverage = [check for check in verification if check["test"].startswith("tier2_coverage_wilson_ci_contains_nominal_")]
+        cl = honest_coverage(raw, 2)[2]["CL"]
+
+        def converged(number):
+            stats = ladder_tier(comparison, number)["joint_simultaneous"]
+            return f"{stats['converged']}/{stats['replicates_requested']}"
+
+        rows.append([SWEEP_LABELS[control], state, converged(0), converged(1), converged(2), f"{sum(check['passed'] for check in coverage)}/{len(coverage)} (CL: {cl[0] / cl[1]:.2f})", converged(6)])
+    return table(["step control", "per-subject safeguard", "Tier 0", "Tier 1", "Tier 2 converged/20", "Tier 2 coverage gates/8", "Tier 6"], ["---", "---", "---", "---", "---:", "---:", "---"], rows)
+
+
+def safeguard_facts(root):
+    lines = []
+    for control, state in SAFEGUARD:
+        tag = f"_{control}_{state}"
+        comparison, raw = comparison_smoke(root, tag), raw_smoke(root, tag)
+        two, six = ladder_tier(comparison, 2)["joint_simultaneous"], ladder_tier(comparison, 6)["joint_simultaneous"]
+        errors, n, _ = fit_errors(raw, 2)
+        lines.append(f"- {SWEEP_LABELS[control]}, safeguard {state}: Tier 2 completes {n - errors}/{n} replicates at {two['mean_iterations']:.1f} mean outer iterations; Tier 6 converges {six['converged']}/{six['replicates_requested']} at {six['mean_iterations']:.1f} mean outer iterations.")
+    verification = json.loads((root / LADDER / "calibration_ladder_joint_simultaneous_smoke_lm_enabled_verification_smoke.json").read_text())["checks"]
+    check = next(entry for entry in verification if entry["test"] == "tier6_conditional_relative_bias_SIGMA_ADD")
+    lines.append(f"- Levenberg-Marquardt with the safeguard enabled, Tier 6 `SIGMA_ADD`: mean absolute relative bias {check['mean_absolute_relative_bias_percent']:.1f}% against a bound of {check['bound_percent']:.0f}%, over {check['n']} replicates.")
+    return "\n".join(lines)
+
+
+def step_control_facts(root):
+    errors, n, messages = fit_errors(raw_smoke(root, "_lm_secant_cm"), 2)
+    tr_errors, tr_n, _ = fit_errors(raw_smoke(root, "_tr_secant_cm"), 2)
+    return (
+        f"Measured at smoke scale on Tier 2: Levenberg-Marquardt fails {errors} of {n} replicates outright"
+        + (" (" + "; ".join(f"`{message}`" for message in messages) + ")" if messages else "")
+        + f"; the trust region completes {tr_n - tr_errors} of {tr_n}."
+    )
+
+
+def overlap_facts(comparison):
+    two = ladder_tier(comparison, 2)["paired_replicates"]
+    rtr_failed = {row["replicate"] for row in two if not row["rtr_converged"]}
+    joint_failed = {row["replicate"] for row in two if not row["joint_converged"]}
+    both = sorted(rtr_failed & joint_failed)
+    return (
+        f"Measured at full scale on Tier 2: RTR fails on {len(rtr_failed)} of {len(two)} replicates, the joint arm on {len(joint_failed)}, and {len(both)} replicates ({', '.join(str(r) for r in both)}) fail under both. "
+        f"{len(joint_failed - rtr_failed)} of the joint arm's {len(joint_failed)} failures converge under RTR, and {len(rtr_failed - joint_failed)} of RTR's {len(rtr_failed)} converge under the joint arm."
+    )
+
+
+def header_ladder(comparison):
+    two, others = ladder_tier(comparison, 2), [ladder_tier(comparison, n) for n in (0, 1, 6)]
+    rtr, joint = two["rtr"], two["joint_simultaneous"]
+    n_others = "/".join(str(tier["joint_simultaneous"]["replicates_requested"]) for tier in others)
+    same = all(pair_facts(tier)["same_coverage"] for tier in others)
+    bias = max(pair_facts(tier)["bias"] for tier in others)
+    cl, cl_joint = rtr["coverage_95"]["CL"], joint["coverage_95"]["CL"]
+    return (
+        "- **On the calibration ladder (September 2026, not re-run here; §6) the method matches RTR's coverage on "
+        "three of four tiers and has a real, non-noise gap on the fourth.** "
+        f"On Tiers 0, 1 and 6 (n = {n_others}) the 95% coverage counts are {'identical to' if same else '**not** identical to'} RTR's on every parameter and the mean absolute relative bias differs by at most {bias:.4f} percentage points. "
+        f"**Tier 2 does not confirm convergence on {joint['replicates_requested'] - joint['converged']}/{joint['replicates_requested']} replicates "
+        f"({100 * joint['converged'] / joint['replicates_requested']:.1f}% converged against RTR's {100 * rtr['converged'] / rtr['replicates_requested']:.1f}%), at {joint['mean_iterations']:.1f} mean outer iterations against RTR's {rtr['mean_iterations']:.1f}, "
+        f"and coverage is lower across every parameter** (`CL` {cl_joint['successes']}/{cl_joint['n']} against RTR's {cl['successes']}/{cl['n']}). "
+        "The ladder's wall-time ratios are against September's RTR, which has since become several times faster on the `generic_ode` tier (§3b)."
+    )
+
+
+def ladder_blocks(root):
+    reports = root / LADDER
+    load = lambda name: json.loads((reports / name).read_text())  # noqa: E731
+    smoke, full = load(LADDER_SMOKE), load(LADDER_FULL)
+    spike = json.loads((root / LAYER / "reports" / "joint_simultaneous_step_spike.json").read_text())
+    low, high = eta_displacement_closed_form(spike)
+    return {
+        "ladder-header": header_ladder(full),
+        "ladder-smoke": ladder_table(smoke),
+        "ladder-smoke-facts": ladder_facts(root, smoke, {"joint": "calibration_ladder_joint_simultaneous_smoke_verification_smoke.json", "rtr": "calibration_ladder_verification_smoke.json"}, "smoke")
+        + f"\n- The converged simultaneous Laplace arms on this study's closed-form fixtures carry eta {sci(low)} to {sci(high)} from the modes (current run of §§1-5).",
+        "ladder-full": ladder_table(full),
+        "ladder-full-facts": ladder_facts(root, full, {"joint": "calibration_ladder_joint_simultaneous_full_verification_full.json", "rtr": "calibration_ladder_verification_full.json"}, "full"),
+        "ladder-full-tier2": tier2_parameters(full),
+        "ladder-step-control": step_control_facts(root),
+        "ladder-overlap": overlap_facts(full),
+        "sweep": sweep_table(root),
+        "sweep-facts": sweep_facts(root),
+        "safeguard": safeguard_table(root),
+        "safeguard-facts": safeguard_facts(root),
+    }
+
+
 def blocks(root):
     layer = root / LAYER
     load = lambda name: json.loads((layer / "reports" / name).read_text())  # noqa: E731
@@ -532,6 +845,8 @@ def blocks(root):
     if (layer / "reports" / "drift_bisect.json").exists():
         out["drift-bisect"] = drift_bisect(load("drift_bisect.json"))
         out["drift-trace"] = drift_trace(load("drift_bisect.json"))
+    if (root / LADDER / LADDER_FULL).exists():
+        out.update(ladder_blocks(root))
     return out
 
 

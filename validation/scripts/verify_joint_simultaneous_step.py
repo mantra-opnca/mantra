@@ -19,6 +19,7 @@ Usage: verify_joint_simultaneous_step.py [ROOT] [--report PATH]
 
 import argparse
 import json
+import math
 import pathlib
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -46,6 +47,10 @@ FROM_MODES = ("simultaneous/laplace_at_eta/modes", *CURVATURE_ARMS)
 NON_CENTERED = tuple(f"{arm}/non_centered" for arm in FROM_MODES)
 GRADIENT_TEST = tuple(f"{arm}{state}/gradient_test_only" for state in ("", "/non_centered") for arm in CURVATURE_ARMS)
 BEFORE_282 = CURRENT.with_name("joint_simultaneous_step_spike_360e4956.json")
+SEPTEMBER = CURRENT.with_name("joint_simultaneous_step_spike_b264b1da.json")
+REAUDIT = CURRENT.with_name("stationarity_reaudit.json")
+REAUDIT_275 = CURRENT.with_name("stationarity_reaudit_68ed316c.json")
+BISECT = CURRENT.with_name("drift_bisect.json")
 LAPLACE_GAP_NATS = 0.05
 
 
@@ -308,6 +313,78 @@ def claims():
     check(all(arms["rtr_cross_blocks_masked"]["converged"] and abs(arms["rtr_cross_blocks_masked"]["marginal_objective_gap_to_rtr"]) < 5e-6 for arms in by_fixture.values()), "README: masked RTR is said to end at RTR's point within 5e-6 nats on every fixture")
     coupling = next(fixture["coupling"] for fixture in report["fixtures"] if fixture.get("coupling"))
     check(f"{coupling['at_start']['off_diagonal_to_block_diagonal_frobenius_ratio']:.2f}" == "0.86" and f"{coupling['at_rtr_optimum']['off_diagonal_to_block_diagonal_frobenius_ratio']:.3f}" == "0.003", "README: the cross-block coupling is said to be 0.86 at the start and 0.003 at the optimum")
+
+    september_claims()
+    reaudit_and_bisect_claims()
+
+
+def september_claims():
+    """What the README says of September's run (`b264b1da`), the report it keeps beside this one."""
+    september = {fixture["fixture"]: {arm["arm"]: arm for arm in fixture["arms"]} for fixture in json.loads(SEPTEMBER.read_text())["fixtures"]}
+    modes, exact, secant = LAPLACE_ARMS[0], LAPLACE_ARMS[1], LAPLACE_ARMS[2]
+    zero_tr = TRUST_REGION_ARMS[1]
+
+    def iterations(name, arm, count, converged=True):
+        found = september[name][arm]
+        check(found.get("outer_iterations") == count and found.get("converged") is converged, f"README: September's {name}/{arm} is said to take {count} iterations; it is {found.get('outer_iterations')}")
+
+    # "11 against 65, a twenty-eighth of the wall time"; "the masked model 36 against 65".
+    iterations("tier6_generic_ode_nonlinear", "rtr", 65)
+    iterations("tier6_generic_ode_nonlinear", "rtr_cross_blocks_masked", 36)
+    iterations("tier6_generic_ode_nonlinear", modes, 11)
+    ratio = september["tier6_generic_ode_nonlinear"]["rtr"]["wall_ms"] / september["tier6_generic_ode_nonlinear"][modes]["wall_ms"]
+    check(27.5 < ratio < 28.5, f"README: September's Tier 6 RTR is said to take 28 times the simultaneous arm's wall time; it is {ratio:.1f}")
+    iterations("tier6_generic_ode_nonlinear", TRUST_REGION_ARMS[1], 60, converged=False)
+    # "136 -> 26, 189 -> 72" (exact curvature), "the secant 66", "128" (trust region from zero).
+    iterations("near_singular_omega", modes, 136)
+    iterations("near_singular_omega", exact, 26)
+    iterations("tier4_moderate", modes, 189)
+    iterations("tier4_moderate", exact, 72)
+    iterations("tier4_moderate", secant, 66)
+    iterations("tier4_moderate", zero_tr, 128)
+    # "RTR stalled at -9.79 and the simultaneous arms at -10.88"; "36 iterations" is the masked Tier 6 arm above.
+    tier4 = september["tier4_moderate"]
+    check(f"{tier4['rtr']['marginal_objective']:.2f}" == "-9.79" and not tier4["rtr"]["converged"], "README: September's Tier 4 RTR is said to stall at -9.79")
+    check(f"{tier4[secant]['marginal_objective']:.2f}" == "-10.88", "README: September's Tier 4 simultaneous arms are said to reach -10.88")
+    # §5 item 2: "within one iteration of the exact model on five fixtures (66 against 72 on Tier 4)".
+    within = [name for name, arms in september.items() if name != "tier4_moderate" and abs(arms[secant]["outer_iterations"] - arms[exact]["outer_iterations"]) <= 1]
+    check(len(within) == 5, f"README: September's secant is said to be within one iteration of the exact model on five fixtures; it is on {len(within)}")
+
+
+def reaudit_and_bisect_claims():
+    """Section 3b's prose about the re-audit and the bisect, held to `stationarity_reaudit*.json` and `drift_bisect.json`."""
+    now = {arm["arm"]: arm for arm in json.loads(REAUDIT.read_text())["arms"]}
+    then = {arm["arm"]: arm for arm in json.loads(REAUDIT_275.read_text())["arms"]}
+    stalls = ("rtr", "rtr_cross_blocks_masked")
+    # "gradient norms of 17 and 13 where there were 48 and 1180"; "correlation eigenvalues 1.5e-9 and 3.9e-10".
+    check([round(now[arm]["rebuilt_point"]["marginal_gradient_norm"]) for arm in stalls] == [17, 13], "README: the two RTR stall points are said to have gradient norms of 17 and 13 now")
+    check([round(then[arm]["committed"]["marginal_gradient_norm"]) for arm in stalls] == [48, 1180], "README: the two RTR stall points are said to have had gradient norms of 48 and 1180 at 68ed316c")
+    check([f"{now[arm]['omega_correlation_min_eigenvalue']:.1e}" for arm in stalls] == ["1.5e-09", "3.9e-10"], "README: the two RTR stall points are said to have Omega correlation eigenvalues of 1.5e-9 and 3.9e-10")
+    check(all(now[arm]["rebuilt_point"]["converged_solver"]["hessian_min_eigenvalue"] > 0 for arm in stalls), "README: the Hessian at both RTR stall points is said to be positive semidefinite now")
+
+    bisect = json.loads(BISECT.read_text())
+    moves = {move["id"]: [(boundary["old_value"], boundary["new_value"], boundary["first_new"]["commit"][:8]) for boundary in move["boundaries"]] for move in bisect["moves"]}
+    # "RTR converges in 13 iterations at 31c7687d"; "Tier 6 65 -> 38 (#190) -> 25 (#253)".
+    last = moves["tier4_rtr"][-1]
+    check(last[2] == "31c7687d" and last[1][0] == "converged" and last[1][1] == 13, "README: Tier 4 RTR is said to converge in 13 iterations at 31c7687d")
+    check([(old[1], new[1], commit) for old, new, commit in moves["tier6_rtr"]] == [(65, 38, "9b2ea40d"), (38, 25, "409f5ac6")], "README: Tier 6 RTR is said to go 65 -> 38 at 9b2ea40d and 38 -> 25 at 409f5ac6")
+    # "the trust region from the conditional modes converged for the first time, in 48 iterations, at 6bb5ae14".
+    histories = {entry["arm"]: entry["history"] for entry in bisect["arm_histories"]}
+    history = histories["tier4_moderate/simultaneous/laplace_at_eta/modes/secant_curvature/trust_region"]
+    check(history[1]["value"][1] == 48 and history[1]["first_seen"][:8] == "6bb5ae14", "README: the Tier 4 trust region from the modes is said to converge in 48 iterations at 6bb5ae14")
+    # The trace on either side of f0ca19fc: "the same path for 64 iterations ... step of length 2.6e-9 ... 19 to 5e-7 ... 1.4e-8 ... 0.13 ... 9e-9 ... five orders ... 119 ... ceiling".
+    divergence = bisect["trace_divergences"][-1]
+    old, new = divergence["old"], divergence["new"]
+    check(divergence["identical_iterations"] == 64 and divergence["first_new"][:8] == "f0ca19fc", "README: the builds on either side of f0ca19fc are said to follow the same path for 64 iterations")
+    check(f"{old['first_differing_iteration']['step']:.1e}" == "2.6e-09" and round(old["gradient_norm_before_first_differing_iteration"]) == 19 and f"{old['first_differing_iteration']['gradient_norm']:.0e}" == "5e-07", "README: the earlier build is said to take a step of 2.6e-9 that brings the gradient norm from 19 to 5e-7")
+    check(f"{old['omega_correlation_min_eigenvalue']:.1e}" == "1.4e-08" and f"{new['first_differing_iteration']['step']:.2f}" == "0.13", "README: the earlier build is said to stop with Omega at 1.4e-8, the later one to take a step of 0.13")
+    check(8e-9 < old["merit_value"] - new["merit_value"] < 1e-8 and new["rejected_trials"] == 119 and new["final_damping"] >= 1e12 and not new["converged"], "README: the later build is said to lower the merit by another 9e-9, reject 119 trials and end with its damping at the ceiling")
+    check(4.4 < math.log10(old["omega_correlation_min_eigenvalue"] / new["omega_correlation_min_eigenvalue"]) < 4.6, "README: Omega is said to collapse four and a half more orders of magnitude")
+    # "The Tier 6 RTR fit takes a fiftieth of what September's code takes, and the simultaneous arm on Tier 6 and on Tier 4 about an eighth."
+    walls = bisect["controls"]["end_wall_ms"]
+    ratios = {key: walls["good"][key] / walls["bad"][key] for key in walls["good"]}
+    check(45 < ratios["tier6_generic_ode_nonlinear/rtr"] < 55, "README: the Tier 6 RTR fit is said to take about a fiftieth of September's wall time")
+    check(all(7 < ratios[f"{name}/simultaneous/laplace_at_eta/modes"] < 9 for name in ("tier6_generic_ode_nonlinear", "tier4_moderate")), "README: the simultaneous arm on Tiers 6 and 4 is said to take about an eighth of September's wall time")
 
 
 if REPORT == CURRENT:
