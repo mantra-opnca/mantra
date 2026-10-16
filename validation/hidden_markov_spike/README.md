@@ -51,19 +51,21 @@ is closed.
 
 ### RQ3: cost
 
-Milliseconds for one forward pass, release build (`cost.json`); cost is linear in `T` and about `K^2 T`:
+<!-- cost:start -->
+Milliseconds for one forward pass, release build (`cost.json`). The cost grows with `T` (from `T = 10` to `T = 200` by 4.4x to 31.4x across the cells, against a ratio of 20 for linear growth) and only weakly with `K` (from `K = 2` to `K = 5` at `T = 200` by 1.0x to 1.8x, against 6.25 for `K^2`). The largest cell is `K = 5`, `T = 200`, order 4, dimension 6 at 7.79 ms.
 
 | K | T | order 2, dim 3 | order 2, dim 12 | order 3, dim 6 | order 4, dim 6 |
 |---|---|---|---|---|---|
-| 2 | 10 | 0.26 | 0.21 | 0.43 | 1.51 |
-| 2 | 50 | 0.42 | 0.84 | 1.73 | 7.05 |
-| 2 | 200 | 0.72 | 2.08 | 4.00 | 21.21 |
-| 3 | 10 | 0.05 | 0.14 | 0.38 | 1.96 |
-| 3 | 50 | 0.23 | 0.74 | 2.05 | 10.31 |
-| 3 | 200 | 0.88 | 3.00 | 7.89 | 39.99 |
-| 5 | 10 | 0.09 | 0.34 | 0.92 | 4.72 |
-| 5 | 50 | 0.47 | 1.80 | 4.94 | 25.41 |
-| 5 | 200 | 1.89 | 7.32 | 19.64 | 102.22 |
+| 2 | 10 | 0.07 | 0.13 | 0.28 | 0.50 |
+| 2 | 50 | 0.18 | 0.33 | 0.71 | 1.84 |
+| 2 | 200 | 0.85 | 1.39 | 2.01 | 4.40 |
+| 3 | 10 | 0.08 | 0.09 | 0.15 | 0.38 |
+| 3 | 50 | 0.26 | 0.48 | 0.72 | 1.38 |
+| 3 | 200 | 0.34 | 0.65 | 2.37 | 3.78 |
+| 5 | 10 | 0.04 | 0.08 | 0.13 | 0.27 |
+| 5 | 50 | 0.22 | 0.39 | 1.29 | 1.84 |
+| 5 | 200 | 0.82 | 2.45 | 3.66 | 7.79 |
+<!-- cost:end -->
 
 The order-4 cost is a dense `HigherOrderDual` of dimension 6; a production run would use the gradings
 the per-record path already uses (`HigherOrderDual` constants combine with graded operands).
@@ -72,14 +74,19 @@ the per-record path already uses (`HigherOrderDual` constants combine with grade
 
 There is no per-record Fisher weight for an HMM, and `subject_data_fisher_information` runs in the default
 identifiability screen at the top of `evaluate_subject_detailed_inner`, so an `Unsupported` HMM would fail
-`evaluate_subject` under the default policy (only `unidentifiable_eta_policy = Ignore` skips it). Options
-measured on 20 000 simulated 6-record datasets at the true parameters (`information.json`, 4 coordinates):
+`evaluate_subject` under the default policy (only `unidentifiable_eta_policy = Ignore` skips it). Options:
 
+<!-- information-setup:start -->
+Measured on 20,000 simulated 6-record datasets at the true parameters (`information.json`, 4 coordinates):
+<!-- information-setup:end -->
+
+<!-- information:start -->
 - **Observed information** (the Hessian of the forward objective) is not usable as a metric: it is not
   positive definite in **88.6 %** of datasets.
 - **Monte Carlo score outer product** `mean(s s^T)` is positive semi-definite by construction and unbiased
-  for the expected information: it matches the mean Hessian on the diagonal (2.338 vs 2.363, 5.935 vs 5.980,
-  0.161 vs 0.162, 0.156 vs 0.156), and the `H - s s^T` identity holds (z = -0.57 on the checked entry).
+  for the expected information: its diagonal against the mean Hessian's is 2.338 vs 2.363, 5.935 vs 5.980, 0.161 vs 0.162, 0.156 vs 0.156 (coordinate order `ln_lambda_0`, `ln_lambda_1`, `logit_p01`, `logit_p10`), and the `H - s s^T` identity holds (z = -0.57 on the checked entry).
+<!-- information:end -->
+
 - Exact forward-backward marginals give the score directly (RQ5), so the MC route costs one forward pass
   with gradient per simulated dataset and is deterministic for a fixed seed.
 
@@ -99,10 +106,11 @@ in place of the per-record `dgdu` closure (`ode.rs:4437-4452`). Not built: the r
 
 ### RQ6: simulation
 
+<!-- simulation:start -->
 Simulating the latent path then the emissions and scoring the result with the forward objective gives
-scores with mean zero (all four coordinates within |z| <= 3.3 at 20 000 draws; a scan of three further
-seeds stays within |z| <= 2.7). A sampler that walks the transition matrix along the wrong axis gives
+scores with mean zero (all 4 coordinates within |z| <= 3.3 at 20,000 draws). A sampler that walks the transition matrix along the wrong axis gives
 transition-logit scores at z = -16.5 and +23.3, so the check has power.
+<!-- simulation:end -->
 
 ## Decision gate
 
@@ -112,7 +120,7 @@ Taken by the user on 2026-09-21:
    transition; the chain advances one step per scored record.
 2. **Expected information: Monte Carlo score outer product** with a fixed per-subject seed stream, declared
    as a new `ExpectedInformationSupport` variant so default `Rtr` works. Observed information is rejected as
-   a metric (88.6 % indefinite).
+   a metric (it is indefinite in most datasets; see RQ4).
 3. **Adjoint: two-phase** (forward pass, subject-level `dL/dpred`, backward chunks seeded with it).
 4. **Emissions: library `distribution` and `mixed_likelihood`** (a state's emission may be a
    `mixed_likelihood`, so zero-inflated states work from the start).
@@ -133,3 +141,8 @@ production.
 cargo test -p mantra-engine --test hidden_markov_spike
 just hidden-markov-spike-reports   # rewrites reports/ (on demand)
 ```
+
+## History
+
+- 2026-09-21 (5a85cb12): the first cost run timed 102 ms for `K = 5`, `T = 200`, order 4, dimension 6, and the page read the table as "linear in `T` and about `K^2 T`"; superseded by the table above (8 ms at the regeneration of ad40f772, 2026-10-10) and by the scaling it reports; see git history at 5a85cb12.
+- 2026-09-21 (5a85cb12): a scan of three further seeds of the correct sampler stayed within |z| <= 2.7; the scan wrote no report and was dropped from the page.
