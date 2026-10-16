@@ -16,24 +16,27 @@ This directory is the benchmark matrix (phase 5) and the decision-gate write-up 
 
 ## Decision and status
 
+<!-- decision:start -->
 - **`bdf` stays the conservative fallback.** It is never the worst method in any fixture/order
   combination here, and every alternative has at least one regime where it is dramatically worse.
 - **Static per-order selection is the right shape**; automatic stiffness detection is not motivated
   by this evidence. `GenericOdeSolverPolicy` carries one method per derivative order.
 - **Defaults today:** `bdf` at every order except `second_order`, which defaults to `auto`
-  (`tsit45` with a `bdf` fallback) since issue #251. With an independent oracle, `bdf`'s error per
-  `rtol` is about 100x `tsit45`'s on non-stiff models, and the conditional mode's error comes
-  entirely from the second-order solve (`validation/generic_ode_stepper_default/README.md`). This
-  study's measurements compare methods against `bdf` only and are unaffected; its harness's
-  `second_order` baselines now run `auto` unless an arm sets `bdf` explicitly.
-- **Rodas4 first-order dispatch: warranted narrowly, not filed.** Rodas4 is faster than `bdf` at
-  first order on every fixture, but a production capability issue for opt-in first-order dispatch on
-  nonlinear `generic_ode` models was left to the owner to file or decline. Any such issue should
-  scope the win to first order and not bundle second/higher-order dispatch without first resolving
-  the Jacobian-cost tradeoff of finding 5 (an analytic, sparsity-respecting Faà-di-Bruno Jacobian for
-  the augmented paths, instead of the forward-differenced one used here to get a *correct* answer, is
-  the natural next step). Jet-valued Rodas4 propagation was studied separately under #145
-  (`validation/rodas4_jet_comparison/README.md`).
+  (`tsit45` with a `bdf` fallback) since issue #251, on an independent-oracle comparison of the
+  two steppers' error per `rtol` and of where the conditional mode's error comes from
+  ([generic_ode_stepper_default](../generic_ode_stepper_default/README.md)). This study's
+  measurements compare methods against `bdf` only; its harness's `second_order` baselines run
+  `auto` unless an arm sets `bdf` explicitly.
+- **No first-order Rodas4 dispatch is warranted by this report.** `rodas4` is faster than `bdf`
+  at first order only on `wide_carrier` (0.68x); it is
+  1.25x `bdf`'s time on `linear_twin` and
+  1.15x on the nonlinear `mm_stiff`, the case an opt-in for
+  nonlinear models would be for. Second/higher-order dispatch would first need the Jacobian-cost
+  tradeoff of gate 5 resolved (an analytic, sparsity-respecting Faà-di-Bruno Jacobian for the
+  augmented paths, instead of the forward-differenced one used here to get a *correct* answer).
+  Jet-valued Rodas4 propagation was studied separately under #145
+  ([rodas4_jet_comparison](../rodas4_jet_comparison/README.md)).
+<!-- decision:end -->
 
 ## Method
 
@@ -67,84 +70,95 @@ Median wall time per solve (ms), release build, relative to `bdf` at the same fi
 
 ### `linear_twin` (control)
 
+<!-- cost-linear_twin:start -->
 | order | bdf (ms) | tsit45 | esdirk34 | rodas4 |
 |---|---:|---:|---:|---:|
-| value_only | 0.152 | **0.60x** | 1.5x | 1.8x |
-| first_order | 0.477 | 1.4x | 4.9x | **0.83x** |
-| second_order | 0.324 | 1.2x | 11x | 3.9x |
-| higher_order | 1.883 | 1.9x | 17.5x | 6.5x |
+| value_only | 0.090 | 1.16x | 2.55x | 1.22x |
+| first_order | 0.200 | 1.27x | 4.52x | 1.25x |
+| second_order | 0.325 | 1.25x | 5.92x | 3.12x |
+| higher_order | 1.110 | 1.58x | 11.4x | 5.16x |
+<!-- cost-linear_twin:end -->
 
 ### `mm_stiff` (nonlinear, genuinely stiff transition)
 
+<!-- cost-mm_stiff:start -->
 | order | bdf (ms) | tsit45 | esdirk34 | rodas4 |
 |---|---:|---:|---:|---:|
-| value_only | 0.326 | 4.5x | 5.3x | 4.8x |
-| first_order | 3.631 | 4.8x | 5.8x | **0.81x** |
-| second_order | 2.431 | 3.0x | 8.3x | 6.3x |
-| higher_order | 39.636 | 2.8x | 11.4x | 9.8x |
+| value_only | 0.116 | 3.72x | 4.76x | 4.65x |
+| first_order | 1.450 | 4.49x | 5.09x | 1.15x |
+| second_order | 2.531 | 2.15x | 7.62x | 4.58x |
+| higher_order | 18.315 | 2.82x | 9.44x | 9.87x |
+<!-- cost-mm_stiff:end -->
 
 ### `wide_carrier` (linear dynamics, joint dimension 7)
 
+<!-- cost-wide_carrier:start -->
 | order | bdf (ms) | tsit45 | esdirk34 | rodas4 |
 |---|---:|---:|---:|---:|
-| value_only | 0.081 | 1.3x | 3.6x | 4.7x |
-| first_order | 2.228 | 1.6x | 5.4x | **0.43x** |
-| second_order | 1.853 | **0.96x** | 10.5x | 12.9x |
-| higher_order | 79.143 | 1.9x | 17.9x | **97x** |
+| value_only | 0.040 | **0.98x** | 3.03x | 4.02x |
+| first_order | 1.042 | 1.62x | 4.84x | **0.68x** |
+| second_order | 2.516 | **0.58x** | 6.58x | 7.78x |
+| higher_order | 36.554 | 1.71x | 13.3x | 90.8x |
+<!-- cost-wide_carrier:end -->
 
 ### Accuracy
 
-Max absolute difference vs. `bdf` at the same fixture/order. `tsit45`/`esdirk34` have no
-forward-differenced Jacobian in their path and land at 1e-6-1e-8 throughout; `rodas4`'s
-forward-differenced-Jacobian gradient/Hessian accuracy is a distinct, looser, consistent
-characteristic (full numbers in the raw report):
+Max absolute difference vs. `bdf` at the same fixture/order, ranges over every order (full numbers
+in the raw report). `tsit45`/`esdirk34` have no forward-differenced Jacobian in their path;
+`rodas4`'s forward-differenced-Jacobian gradient/Hessian accuracy is a distinct, looser, consistent
+characteristic:
 
-- `rodas4` prediction (physical-state) accuracy: 1e-6-1e-7 vs. `bdf` on every fixture/order,
-  matching phase 4's smoke-test validation.
-- `rodas4` gradient accuracy: ~3e-3 on the linear fixtures (`linear_twin`/`wide_carrier`, every
-  order), ~1e-4 on `mm_stiff`. Hessian accuracy is looser still (~7e-3 on the linear fixtures).
-  This is not step-size-limited: a 10,000x tolerance-tightening experiment (phase 4) barely moves
-  the floor. It is a real, bounded property of forward-differencing the augmented right-hand side
-  rather than deriving its exact analytic coupling terms.
+<!-- accuracy:start -->
+- `tsit45`/`esdirk34`: prediction 2.1e-9 to 1.3e-5, gradient 2.8e-8 to 8.9e-6, Hessian 1.8e-6 to 2.5e-5.
+- `rodas4` prediction (physical-state) accuracy: 1.6e-7 to 9.4e-6 on every fixture/order.
+- `rodas4` gradient accuracy: 3.0e-3 on the linear fixtures (`linear_twin`/`wide_carrier`, every order), 1.1e-4 on `mm_stiff`. Hessian accuracy is looser still (6.7e-3 on the linear fixtures, 3.2e-4 on `mm_stiff`).
+<!-- accuracy:end -->
+
+The `rodas4` gradient floor is not step-size-limited: a 10,000x tolerance-tightening experiment in
+phase 4 barely moved it (measured once at `4c6f17e3`, not regenerated; producer change pending). It
+is a real, bounded property of forward-differencing the augmented right-hand side rather than
+deriving its exact analytic coupling terms.
 
 ## Decision gate
 
+<!-- gates:start -->
 1. **Does TSIT45 materially outperform BDF on Tier-6-style nonlinear fixtures at any/all
-   derivative orders?** No. TSIT45 wins only on `linear_twin`'s value-only solve (1.7x faster) and
-   roughly ties `bdf` on `wide_carrier`'s second-order solve; everywhere else, including every
-   order of the nonlinear `mm_stiff` fixture, it is 1.2x-4.8x *slower*. Explicit RK step-size
-   control pays for itself only in the narrowest, least augmented, least nonlinear case tested.
+   derivative orders?** No. On the nonlinear `mm_stiff` fixture it is 2.15x to 4.49x
+   *slower* than `bdf` at every order. It is at or below `bdf`'s time only on `wide_carrier`'s value_only solve (0.98x) and `wide_carrier`'s second_order solve (0.58x);
+   everywhere else it is 1.16x to 4.49x slower.
 
 2. **Are augmented derivative systems stiff even when the physical model is not?** Yes. On
-   `linear_twin` (linear physical dynamics, non-stiff by construction), both `tsit45` and
-   `esdirk34`'s cost *relative to `bdf`* degrades as derivative order rises (`tsit45`: 0.6x ->
-   1.4x -> 1.2x -> 1.9x; `esdirk34`: 1.5x -> 4.9x -> 11x -> 17.5x). The physical model never
-   changes; only the augmented state does. Augmentation itself behaves like added stiffness for
-   methods without BDF's history-based implicit step.
+   `linear_twin` (linear physical dynamics, non-stiff by construction), the cost of `tsit45` and
+   `esdirk34` *relative to `bdf`* is higher at higher order than at value-only (`tsit45`:
+   1.16x -> 1.27x -> 1.25x -> 1.58x; `esdirk34`: 2.55x -> 4.52x -> 5.92x -> 11.4x). The physical model never changes; only the
+   augmented state does. Augmentation itself behaves like added stiffness for methods without BDF's
+   history-based implicit step, much more so for `esdirk34` than for `tsit45`.
 
-3. **Does ESDIRK offer a useful middle regime?** No, as measured here. `esdirk34` is the slowest of
-   the four methods in every fixture/order combination (1.5x to 17.9x slower than `bdf`, worse even
-   than `tsit45` on the stiff fixture it should in principle suit best). A DIRK tableau's per-stage
-   implicit solve does not amortize the way BDF's multistep history does for these short,
-   frequently restarted `generic_ode` segments.
+3. **Does ESDIRK offer a useful middle regime?** No, as measured here. `esdirk34` is never faster
+   than `bdf` (2.55x to 13.3x its time), it is slower than `tsit45` at every order of the stiff
+   fixture it should in principle suit best, and it is the slowest of the four methods in
+   8 of the 12 fixture/order combinations (only `rodas4` is slower,
+   in `mm_stiff` higher_order, `wide_carrier` value_only, `wide_carrier` second_order, `wide_carrier` higher_order). A DIRK tableau's per-stage implicit solve does not amortize the way
+   BDF's multistep history does for these short, frequently restarted `generic_ode` segments.
 
 4. **Does Rodas4 demonstrate a reproducible regime where avoiding Newton iteration/BDF history
-   regrowth improves complete cost?** Yes, narrowly: at first order, on the nonlinear `mm_stiff`
-   fixture, `rodas4` is the *fastest* method (1.2x faster than `bdf`), and it is faster than `bdf`
-   at first order on both other fixtures (0.83x on `linear_twin`, 0.43x on `wide_carrier`) with
-   prediction accuracy indistinguishable from `bdf`. Avoiding the Newton corrector pays off for the
-   value/first-order paths specifically.
+   regrowth improves complete cost?** Not on the nonlinear fixture. Its one win over `bdf` is the
+   first-order solve of `wide_carrier` (0.68x), the linear fixture of joint
+   dimension 7; at first order it is 1.25x `bdf`'s time on `linear_twin` and
+   1.15x on `mm_stiff`, and it is slower than `bdf` at every other order of every
+   fixture. Its first-order prediction accuracy is indistinguishable from `bdf`'s (see Accuracy).
 
 5. **Does Rodas4 retain its advantage with sparse wide augmented carriers and frequent event
    boundaries?** No, the most decisive negative result. `rodas4`'s second/higher-order paths need
-   the true (non-block-diagonal) Jacobian to get usable derivative accuracy (phase 4 measured 4-11%
-   gradient/Hessian error under the cheaper block-diagonal Jacobian `bdf`/`esdirk34` use as a Newton
-   preconditioner), and the only implementation available here, forward-differencing the augmented
-   right-hand side, pays with `n` extra RHS evaluations per step and no sparsity exploitation. On
-   `wide_carrier` (joint dimension 7) that reaches **97x `bdf`'s wall time** at higher order,
-   precisely because the joint dimension is wide, the regime this question asks about.
-   Event-boundary frequency is not independently varied (see [Scope limits](#scope-limits)); the
-   dimension-driven cost answers the question in the negative regardless.
+   the true (non-block-diagonal) Jacobian to get usable derivative accuracy (the cheaper
+   block-diagonal Jacobian `bdf`/`esdirk34` use as a Newton preconditioner left several percent of
+   gradient/Hessian error; measured once at `4c6f17e3`, not regenerated; producer change pending),
+   and the only implementation available here, forward-differencing the augmented right-hand side,
+   pays with `n` extra RHS evaluations per step and no sparsity exploitation. On `wide_carrier`
+   (joint dimension 7) that reaches **90.8x `bdf`'s wall time** at higher order, precisely
+   because the joint dimension is wide, the regime this question asks about. Event-boundary
+   frequency is not independently varied (see [Scope limits](#scope-limits)); the dimension-driven
+   cost answers the question in the negative regardless.
 
 6. **Is a static per-model/per-order selection adequate, or is robust automatic stiffness
    detection required?** Static, informed selection. Every result in this benchmark is a property
@@ -157,8 +171,9 @@ characteristic (full numbers in the raw report):
 7. **Which solver should remain the conservative fallback?** `bdf`. It is never the worst method in
    any fixture/order combination tested, and every alternative has at least one regime where it is
    dramatically worse (`tsit45` on the stiff fixture, `esdirk34` almost everywhere, `rodas4`
-   catastrophically on the wide augmented carrier). `rodas4`'s first-order win is narrow enough to
-   belong behind an explicit opt-in, not a new default.
+   catastrophically on the wide augmented carrier). `rodas4`'s single first-order win does not
+   motivate a new default.
+<!-- gates:end -->
 
 ## Scope limits
 
@@ -178,10 +193,10 @@ characteristic (full numbers in the raw report):
   Finding 5 is dimension-driven and does not need it.
 - **No plots.** For a three-fixture matrix the tables suffice; a larger sweep (more fixtures, a
   dimension sweep for the wide-carrier cost blowup) would want one.
-- **Rodas4's gradient/Hessian accuracy is a real, bounded limitation.** The ~3e-3 gradient floor on
-  linear fixtures does not shrink proportionally with tolerance (the 10,000x tightening
-  experiment): it is intrinsic to forward-differencing the augmented right-hand side, not an
-  under-tuned step-size controller.
+- **Rodas4's gradient/Hessian accuracy is a real, bounded limitation.** Its gradient floor on the
+  linear fixtures (see [Accuracy](#accuracy)) does not shrink proportionally with tolerance (the
+  phase-4 tightening experiment): it is intrinsic to forward-differencing the augmented right-hand
+  side, not an under-tuned step-size controller.
 
 ## Regenerating
 
@@ -194,6 +209,7 @@ runs
 ```sh
 cargo run --release -p mantra-fit --example generic_ode_solver_comparison
 python3 validation/scripts/verify_generic_ode_solver_comparison.py
+python3 validation/scripts/render_generic_ode_solver_comparison.py .
 ```
 
 On demand: an exploratory investigation, not a correctness/scientific-invariant gate, and not part
@@ -202,8 +218,12 @@ of `just validation`.
 ## History
 
 - 2026-09-11 (`0e7f5c39`, #137 phases 5/6): benchmark matrix and decision gate; `bdf` default kept
-  at every order, `GenericOdeSolverPolicy` opt-in.
+  at every order, `GenericOdeSolverPolicy` opt-in. That first run had `rodas4` faster than `bdf` at
+  first order on all three fixtures, `tsit45` faster on `linear_twin`'s value-only solve and a 97x
+  higher-order `rodas4` cost on `wide_carrier`; superseded by the 230f2d47 regeneration below; see
+  git history at `0e7f5c39`.
 - 2026-09-14 (`230f2d47`, #131): diffsol's BDF/ESDIRK34 `min_timestep_growth` set to 1.1;
-  `reports/generic_ode_solver_comparison.json` regenerated with it.
+  `reports/generic_ode_solver_comparison.json` regenerated with it. `bdf`'s own solves got faster, and of the first-order `rodas4`
+  wins only `wide_carrier`'s remains; the page states that run.
 - 2026-10-02 (`0170f28e`, #251): `second_order` defaults to `auto` (`tsit45` with a `bdf`
   fallback); evidence in `validation/generic_ode_stepper_default/README.md`.

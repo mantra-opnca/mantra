@@ -3,8 +3,9 @@
 ## Context
 
 Issue #137 (closed) added an internal, opt-in Rodas4 (linearly-implicit Rosenbrock) solver for
-`generic_ode`: a real ~1.2-2.3x win at first order, but a Jacobian cost reaching **~97x** `bdf`'s
-at higher order on a wide-augmented-carrier fixture, because the existing implementation must
+`generic_ode`, with a Jacobian cost of tens of times `bdf`'s at higher order on a
+wide-augmented-carrier fixture
+([generic_ode_solver_comparison](../generic_ode_solver_comparison/README.md#decision-gate)), because the existing implementation must
 forward-difference the *entire widened* `augmented_len x augmented_len` sensitivity system (the
 hand-supplied analytic JVP is only block-diagonal-approximate, and Rodas4 has no Newton corrector
 to compensate for that approximation the way `bdf`/`esdirk34` do).
@@ -64,7 +65,7 @@ Wall time is the median of 5 repeated calls; step/Jacobian/factorization counts 
 |---|---|---:|---:|---|
 | `linear_twin` | Linear one-compartment elimination | 1 | 2 | Control: nothing stiff, nothing wide. |
 | `mm_stiff` | Nonlinear Michaelis-Menten, `VMAX/KM = 100`/h effective rate once `C < KM` | 1 | 3 | Genuine local timescale separation. |
-| `wide_carrier` | Same linear elimination as `linear_twin` (5 inert extra fixed effects) | 1 | 7 | The fixture #137 measured `rodas4`'s ~97x blowup on. |
+| `wide_carrier` | Same linear elimination as `linear_twin` (5 inert extra fixed effects) | 1 | 7 | The fixture #137 measured `rodas4`'s higher-order blowup on. |
 | `wide_carrier_15` | Same, 15 inert extra fixed effects | 1 | 17 | Extends the dimension-vs-cost curve past 7. |
 | `dense_observations` | `mm_stiff`'s model, 50 observation times instead of 12 | 1 | 3 | Stresses run-batched dense-output interpolation. |
 | `infusion_boundary` | `linear_twin`'s model, an `InfusionStart`/`InfusionStop` segment instead of `BolusDose` | 1 | 2 | Exercises the `dose_index`/`infusion_rate` seam through an actual infusion. |
@@ -86,52 +87,48 @@ Median wall time per solve (ms), release build. `rodas4`/`rodas4_jet` columns ar
 same fixture/order (`>1x` = slower than `bdf`); the final column is `rodas4 / rodas4_jet` (how
 much faster the jet-valued prototype is than the existing widened-system Rodas4).
 
+<!-- results:start -->
 | fixture | order | bdf (ms) | rodas4 (x bdf) | rodas4_jet (x bdf) | speedup vs rodas4 |
 |---|---|---:|---:|---:|---:|
-| linear_twin | second_order | 0.378 | 2.9x | 2.8x | 1.0x |
-| linear_twin | higher_order | 1.182 | 5.5x | 2.9x | 1.9x |
-| mm_stiff | second_order | 2.687 | 4.7x | 3.0x | 1.6x |
-| mm_stiff | higher_order | 20.226 | 9.8x | 2.4x | 4.1x |
-| dense_observations | second_order | 2.635 | 4.7x | 3.0x | 1.6x |
-| dense_observations | higher_order | 20.107 | 10.0x | 2.5x | 4.1x |
-| infusion_boundary | second_order | 0.497 | 2.9x | 2.8x | 1.0x |
-| infusion_boundary | higher_order | 1.568 | 5.6x | 3.0x | 1.9x |
-| stiff_linear (`n_phys=2`) | second_order | 2.008 | 13.7x | 7.0x | 2.0x |
-| stiff_linear (`n_phys=2`) | higher_order | 14.062 | 38.9x | 7.1x | 5.5x |
-| wide_carrier | second_order | 2.747 | 7.6x | 1.35x | 5.7x |
-| **wide_carrier** | **higher_order** | **40.989** | **90.9x** | **2.9x** | **31.6x** |
-| **wide_carrier_15** | **second_order** | **35.724** | **18.0x** | **0.45x (faster than bdf)** | **40.4x** |
-| **wide_carrier_15** | **higher_order** | **1228.4** | **skipped (>5 min)** | **2.5x** | **> hundreds of x** |
+| linear_twin | second_order | 0.959 | 1.16x | 1.08x | 1.07x |
+| linear_twin | higher_order | 1.139 | 5.91x | 2.99x | 1.98x |
+| mm_stiff | second_order | 2.724 | 4.44x | 2.90x | 1.53x |
+| mm_stiff | higher_order | 19.876 | 9.75x | 2.42x | 4.03x |
+| dense_observations | second_order | 2.556 | 4.69x | 2.97x | 1.58x |
+| dense_observations | higher_order | 18.986 | 10.0x | 2.44x | 4.10x |
+| infusion_boundary | second_order | 0.498 | 2.94x | 2.84x | 1.03x |
+| infusion_boundary | higher_order | 1.540 | 5.48x | 2.96x | 1.85x |
+| stiff_linear (`n_phys=2`) | second_order | 1.972 | 13.6x | 7.23x | 1.88x |
+| stiff_linear (`n_phys=2`) | higher_order | 13.330 | 38.9x | 7.19x | 5.41x |
+| wide_carrier | second_order | 2.694 | 7.83x | 1.36x | 5.75x |
+| wide_carrier | higher_order | 39.240 | 88.7x | 2.76x | 32.1x |
+| wide_carrier_15 | second_order | 33.188 | 18.6x | 0.46x (faster than bdf) | 40.6x |
+| wide_carrier_15 | higher_order | 1146.484 | skipped (did not complete within 5 minutes) | 2.55x | not measured |
+<!-- results:end -->
 
-`wide_carrier_15`/`second_order` is the standout result: `rodas4_jet` is not just cheaper than the
-existing `rodas4` there, it is **faster than `bdf` itself** (0.45x) — at high enough joint
-dimension, `bdf`'s own per-iteration cost grows faster than `rodas4_jet`'s jet-arithmetic
-overhead, which stays comparatively flat (see decision-gate Q2). At `higher_order`, `rodas4_jet`
-stays a roughly constant ~2.4-3.0x `bdf` regardless of joint dimension (2 through 17) — unlike
-`rodas4`, whose cost vs `bdf` grows from 5.5x (dimension 2) to 90.9x (dimension 7) to
-uncompleted-in-5-minutes (dimension 17).
+<!-- results-prose:start -->
+`wide_carrier_15`/`second_order` is the standout result: `rodas4_jet` is not just cheaper than the existing `rodas4` there, it is **faster than `bdf` itself** (0.46x), the only cell where it is: at high enough joint dimension, `bdf`'s own per-iteration cost grows faster than `rodas4_jet`'s jet-arithmetic overhead. At lower dimension `rodas4_jet` costs 1.08x `bdf`'s time at dimension 2 and 1.36x at dimension 7 at `second_order`. At `higher_order`, `rodas4_jet` stays within 2.42x to 2.99x `bdf` on every `n_phys = 1` fixture regardless of joint dimension (2 through 17; 7.19x on the `n_phys = 2` `stiff_linear`), unlike `rodas4`, whose cost vs `bdf` grows from 5.91x (dimension 2) to 88.7x (dimension 7) to uncompleted-in-5-minutes (dimension 17). `rodas4_jet` is never slower than `rodas4`.
+<!-- results-prose:end -->
 
 Maximum absolute prediction/gradient disagreement vs. `bdf` at the same fixture/order (Hessian
 only reported at `second_order`; `rodas4`'s own forward-differenced Jacobian at second/higher
 order is a documented, much looser characteristic than `rodas4_jet`'s exact jet-valued one):
 
+<!-- accuracy:start -->
 | fixture | order | rodas4 pred diff | rodas4 grad diff | rodas4_jet pred diff | rodas4_jet grad diff |
 |---|---|---:|---:|---:|---:|
 | linear_twin | second/higher | 1.7e-7 | 3.0e-3 | 1.7e-7 | 6.6e-7 |
-| mm_stiff | second/higher | 1.6e-7 | 1.1e-4 | 1.6e-7 | 1.5-2.8e-6 |
-| dense_observations | second/higher | 3.0e-7 | 5.7e-5 | 3.0e-7 | 1.9-2.8e-6 |
-| infusion_boundary | second/higher | 1.1-1.7e-7 | 4.1-6.5e-7 | 1.1-1.7e-7 | 4.1-6.5e-7 |
-| stiff_linear | second/higher | 3.7e-7 / 1.2e-7 | 1.2e-6 | 3.7e-7 / 1.2e-7 | 1.2e-6 / 3.1e-7 |
-| wide_carrier | second/higher | 1.7-1.9e-7 | 3.0e-3 | 1.7-1.9e-7 | 6.6-6.8e-7 |
-| wide_carrier_15 | second/higher | 1.9e-7 | 3.0e-3 | 1.9e-7 | 6.8e-7 |
+| mm_stiff | second/higher | 1.6e-7 | 1.1e-4 | 1.6e-7 | 1.5e-6 to 2.8e-6 |
+| dense_observations | second/higher | 3.0e-7 | 5.7e-5 | 2.9e-7 to 3.0e-7 | 1.9e-6 to 2.8e-6 |
+| infusion_boundary | second/higher | 1.1e-7 to 1.7e-7 | 4.1e-7 to 6.5e-7 | 1.1e-7 to 1.7e-7 | 4.1e-7 to 6.5e-7 |
+| stiff_linear | second/higher | 1.2e-7 to 3.7e-7 | 3.2e-7 to 1.2e-6 | 1.2e-7 to 3.7e-7 | 3.1e-7 to 1.2e-6 |
+| wide_carrier | second/higher | 1.7e-7 to 1.9e-7 | 3.0e-3 | 1.7e-7 to 1.9e-7 | 6.6e-7 to 6.8e-7 |
+| wide_carrier_15 | second/higher | 1.9e-7 | 3.0e-3 | 1.7e-7 to 1.9e-7 | 6.6e-7 to 6.8e-7 |
+<!-- accuracy:end -->
 
-Predicted-value accuracy is comparable between `rodas4` and `rodas4_jet` (both track `bdf` to
-~1e-7). Gradient accuracy is where they diverge sharply: `rodas4_jet`'s exact jet-valued Jacobian
-tracks `bdf` **3-4 orders of magnitude** tighter than `rodas4`'s forward-differenced,
-block-diagonal-approximate one, on every fixture measured, including the two new fixtures
-(`infusion_boundary`, `stiff_linear`) where the two methods happen to already agree closely
-(both under 1.5e-6) because those fixtures' physical dynamics are gentle enough that the
-approximate-Jacobian penalty barely registers.
+<!-- accuracy-prose:start -->
+Predicted-value accuracy is comparable between `rodas4` and `rodas4_jet` (both track `bdf` to 1.1e-7 to 3.7e-7). Gradient accuracy is where they diverge: `rodas4_jet`'s exact jet-valued Jacobian tracks `bdf` 3.6 to 3.7 orders of magnitude tighter than `rodas4`'s forward-differenced, block-diagonal-approximate one on the linear fixtures (`linear_twin`, `wide_carrier`, `wide_carrier_15`) and 1.3 to 1.6 orders tighter on the Michaelis-Menten ones (`mm_stiff`, `dense_observations`). On `infusion_boundary` and `stiff_linear` the two methods already agree closely (both 3.1e-7 to 1.2e-6), because those fixtures' physical dynamics are gentle enough that the approximate-Jacobian penalty barely registers.
+<!-- accuracy-prose:end -->
 
 ## Independent oracle: stiff linear system
 
@@ -140,16 +137,18 @@ approximate-Jacobian penalty barely registers.
 `matrix_exponential::TransferMatrix`/`matrix_exp` (an algorithmically independent production
 module per AGENTS.md), not another numerically-integrated comparison — on the same
 two-compartment stiff system (rates separated 100x) the benchmark's `stiff_linear` fixture uses.
-`x(t) = exp(K*t) * x(0)` computed directly from the transfer matrix agrees with `rodas4_jet`'s own
-predicted compartment amounts to better than 1e-6 relative error at every one of 6 observation
-times spanning both the fast (`t=0.01`) and slow (`t=2.0`) timescales.
+The test asserts that `x(t) = exp(K*t) * x(0)` computed directly from the transfer matrix agrees
+with `rodas4_jet`'s own predicted compartment amounts within 1e-6 relative error at each of 6
+observation times spanning both the fast (`t=0.01`) and slow (`t=2.0`) timescales.
 
 ## Tolerance convergence
 
 `generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens`
 (`crates/mantra-engine/src/ode.rs`) calls `drive_rodas4_jet_run` directly across four tightening
 `(rtol, atol)` points, comparing every retained derivative order (value through Hessian, directed
-at `CL`/`eta`) against the independent closed-form analytical one-compartment kernel:
+at `CL`/`eta`) against the independent closed-form analytical one-compartment kernel. The test
+writes no report; the table is its printed output, measured once at `35f353cc`, not regenerated
+(producer change pending):
 
 | rtol / atol | max abs relative error vs analytical kernel |
 |---|---:|
@@ -178,7 +177,9 @@ order 3/4 specifically.
 
 Validated against `JetLu` (formulation 1) on the identical closed-form system to near-machine
 precision (`primal_jet_lu2_matches_generic_jet_lu_on_the_same_system`). Wall time of both
-formulations solving the same block-diagonal system, swept over physical dimension:
+formulations solving the same block-diagonal system, swept over physical dimension, printed by
+`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension` (no report; measured
+once at `35f353cc`, not regenerated; producer change pending):
 
 | `n_phys` | `JetLu` (formulation 1), us | `PrimalJetLu2` (formulation 2), us | speedup |
 |---:|---:|---:|---:|
@@ -199,19 +200,17 @@ reuse becomes more valuable as *physical* dimension grows, which is exactly the 
 `wide_carrier`'s model (joint dimension 7) with an 8-subject synthetic population,
 `fit_natural_gradient`, `max_iterations = 20`:
 
+<!-- fit-cost:start -->
 | method | wall time | iterations | converged | final NLL | max fitted-parameter diff vs `bdf` |
 |---|---:|---:|---|---:|---:|
-| bdf | 571.0 ms | 20 | false | 25.0505 | — |
-| rodas4 | 4987.7 ms (8.7x) | 20 | false | 25.0510 | 1.3e-8 |
-| rodas4_jet | 945.6 ms (1.7x) | 20 | false | 25.0505 | 2.1e-8 |
+| bdf | 554.2 ms | 20 | false | 25.0505 | — |
+| rodas4 | 5046.6 ms (9.1x) | 20 | false | 25.0510 | 1.3e-8 |
+| rodas4_jet | 951.3 ms (1.7x) | 20 | false | 25.0505 | 2.1e-8 |
+<!-- fit-cost:end -->
 
-A reproducible **end-to-end** win: `rodas4_jet` is 5.3x faster than the existing `rodas4` at full
-population-fit scale, with a fitted objective/parameter set matching `bdf` far more closely than
-`rodas4`'s own (2.1e-8 vs 1.3e-8 — both tiny, but `rodas4_jet`'s final NLL matches `bdf`'s to the
-printed precision while `rodas4`'s does not). Neither representation converges within 20
-iterations on this fixture (a `FitConfig` choice for a bounded-cost comparison, not a claim about
-either solver's fitting quality) — comparing iteration-matched cost, not convergence outcome, is
-exactly the point of a bounded-iteration-count cost harness.
+<!-- fit-cost-prose:start -->
+A reproducible **end-to-end** win: `rodas4_jet` is 5.3x faster than the existing `rodas4` at full population-fit scale. Both fitted parameter sets are within 2.1e-8 of `bdf`'s, and `rodas4_jet`'s final NLL matches `bdf`'s to the printed precision while `rodas4`'s does not. No method converges within 20 iterations on this fixture (a `FitConfig` choice for a bounded-cost comparison, not a claim about either solver's fitting quality): comparing iteration-matched cost, not convergence outcome, is exactly the point of a bounded-iteration-count cost harness.
+<!-- fit-cost-prose:end -->
 
 ## Decision gate
 
@@ -226,22 +225,22 @@ exactly the point of a bounded-iteration-count cost harness.
 2. **At what physical-state dimension, differentiated-coordinate dimension, and derivative order
    does either representation win?** `rodas4_jet` beats the existing `rodas4` uniformly across
    every fixture/order measured (`n_phys` 1-2, joint dimension 2-17). Against `bdf` specifically,
-   the answer is richer: at `higher_order`, `rodas4_jet` stays a roughly *constant* ~2.4-3.0x
-   `bdf` regardless of joint dimension (2 through 17) — its Jacobian cost is dimension-independent,
-   so its overhead vs `bdf` neither grows nor shrinks much with dimension. At `second_order`,
-   `rodas4_jet`'s relative cost vs `bdf` *improves* as dimension grows (2.8x at dimension 2, down
-   to 0.45x — i.e. faster than `bdf` — at dimension 17), because `bdf`'s own per-iteration cost
-   grows with dimension while `rodas4_jet`'s does not. A `n_phys > 1` fixture (`stiff_linear`)
+   the answer is richer: at `higher_order`, `rodas4_jet` stays within a narrow band of `bdf`'s
+   cost regardless of joint dimension (2 through 17, see "Results") — its Jacobian cost is
+   dimension-independent, so its overhead vs `bdf` neither grows nor shrinks much with dimension.
+   At `second_order`, `rodas4_jet` is faster than `bdf` at dimension 17, the widest carrier
+   measured, and slower at dimensions 2 and 7, because `bdf`'s own per-iteration cost grows with
+   dimension while `rodas4_jet`'s does not. A `n_phys > 1` fixture (`stiff_linear`)
    shows the same qualitative pattern as `n_phys = 1` fixtures at comparable joint dimension. A
    systematic `n_phys` sweep at the full-stepper level (not just the LU-solve microbenchmark in
    "Linear-algebra formulation 2") remains open.
 3. **Do derivatives of the discrete adaptive trajectory converge to the independent continuous-
    flow derivative oracles at acceptable rates through fourth order?** Yes — see "Tolerance
-   convergence" above: clean, monotone convergence (3.4e-6 down to 1.05e-11) against the
-   independent analytical one-compartment kernel across four tolerance decades.
+   convergence" above: clean, monotone convergence against the independent analytical
+   one-compartment kernel across four tolerance decades.
 4. **Are objective, gradient, curvature, conditional modes, and fitted results stable when the
    primal adaptive step sequence changes?** Indirectly supported: "Population-fit cost" shows
-   `rodas4_jet`'s fitted objective/parameters agree with `bdf`'s own (2.1e-8) even though the two
+   `rodas4_jet`'s fitted objective/parameters agree with `bdf`'s own even though the two
    methods' adaptive step sequences differ throughout a 20-iteration fit touching many parameter
    coordinates. A direct nearby-parameter-coordinate step-sequence-sensitivity sweep (perturbing
    one coordinate by a small amount and checking the accepted step sequence's derivative output
@@ -260,8 +259,7 @@ exactly the point of a bounded-iteration-count cost harness.
    useful crossover?** Both: formulation 1 (generic jet LU) alone already produces every wall-time
    win reported above — no evidence it's *insufficient* for the crossovers this spike measured.
    But formulation 2 (primal-factorization reuse) is a real, growing improvement *on top of* that
-   as physical dimension grows (see "Linear-algebra formulation 2": 1.35x at `n_phys=1`, 5.94x at
-   `n_phys=16`) — implemented and validated for `SecondOrderDual` (order <= 2); order 3/4
+   as physical dimension grows (see "Linear-algebra formulation 2") — implemented and validated for `SecondOrderDual` (order <= 2); order 3/4
    (`HigherOrderDual`) is the one deliberately unimplemented piece of this entire spike, per the
    issue's own escape hatch, since `SecondOrderDual` already answers the question at MANTRA's
    standard order and the packed-tensor bookkeeping for order 3/4 would roughly triple the
@@ -342,10 +340,21 @@ default everywhere — no automatic selection):
 cargo run --release -p mantra-fit --example rodas4_jet_comparison
 python3 validation/scripts/verify_rodas4_jet_comparison.py
 cargo run --release -p mantra-fit --example rodas4_jet_fit_cost_comparison
+python3 validation/scripts/render_rodas4_jet_comparison.py .
 ```
 
-`just rodas4-jet-comparison-spike` runs all three. This is an on-demand, exploratory
+`just rodas4-jet-comparison-spike` runs the first three; the last renders this page's tables from
+the reports. This is an on-demand, exploratory
 investigation, not a correctness/scientific-invariant gate — deliberately not part of
 `just validation`. Formulation 2's crossover benchmark
 (`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension`) runs under
 `just check` itself (`cargo test -p mantra-engine --release -- --nocapture` to see its table).
+
+## History
+
+- 2026-09-14 (`924f79b2`, #145 phase 1): the prototype and an initial three-fixture benchmark;
+  superseded by the phase 2 matrix; see git history at `924f79b2`.
+- 2026-09-14 (`35f353cc`, #145 phase 2): the seven-fixture cost table and population-fit table
+  (`rodas4_jet` at 2.8x `bdf` on `linear_twin`'s second-order solve, falling to 0.45x at dimension
+  17); superseded by the reports regenerated at `cbaad25b` (phase 3), which this page states; see
+  git history at `35f353cc`.
