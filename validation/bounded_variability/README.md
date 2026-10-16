@@ -8,7 +8,7 @@ This directory documents the mathematical foundations, independent oracle compar
 
 In population pharmacokinetics/pharmacodynamics (PopPK/PD), parameters such as bioavailability ($F \in (0, 1)$), maximum inhibition ($I_{\max} \in (0, 1)$), transit compartment rates, or bounded clearances are constrained to open intervals $(L, U)$. Existing non-linear mixed effects tools handle bounded variability inconsistently:
 
-- **NONMEM**: Does not provide native support for bounded random effects. Practitioners implement custom logit transformations in `$PRED` or `$PK` blocks (e.g. `P = L + (U - L) / (1 + EXP(-THETA(1) - ETA(1)))`). In post-processing, `$OMEGA` reports simply report $\sqrt{\Omega_{kk}} \times 100\%$ or rely on naive first-order delta approximations. As shown below, this delta-method breaks down completely near boundaries ($>50\text{--}200\%$ error).
+- **NONMEM**: Does not provide native support for bounded random effects. Practitioners implement custom logit transformations in `$PRED` or `$PK` blocks (e.g. `P = L + (U - L) / (1 + EXP(-THETA(1) - ETA(1)))`). In post-processing, `$OMEGA` reports simply report $\sqrt{\Omega_{kk}} \times 100\%$ or rely on naive first-order delta approximations. As shown in section 2, this delta-method breaks down near boundaries.
 - **Monolix**: Provides a native `logitnormal` parameter distribution on $(L, U)$. Variability is estimated as the standard deviation $\omega$ on the latent logit scale. However, reporting natural-scale dispersion in standard tables often relies on ad-hoc approximations that either distort near boundaries or omit the exact population moments.
 - **PharmPy**: Allows specifying parameter transformations and distribution families, but natural-scale variability reporting remains unstandardized between latent Gaussian variances and observation-scale percentages.
 
@@ -48,30 +48,42 @@ For a bounded parameter $P \in (L, U)$ with scaled logit chart $\theta = \operat
    $$\mathrm{CV}_{\mathrm{delta}}\% = 100 \times \frac{|dP/d\eta|}{\mathbb{E}[P]} \approx 100\,(1 - s)\,\omega \quad (\text{for } L=0, U=1)$$
 
 ### Why the Delta-Method Fails
-As shown in Panel B of the dashboard, as $P_{\mathrm{pop}}$ approaches the physical boundaries ($F \to 0$ or $F \to 1$), the delta-method error explodes past $50\text{--}200\%$. The delta-method assumes symmetric local linearity, ignoring the substantial second-order curvature $P''(0)$ over the spread of $\omega$. MANTRA mandates integration-based CV% for all bounded parameters.
+<!-- delta-error:start -->
+As shown in Panel B of the dashboard, as $P_{\mathrm{pop}}$ approaches the physical boundaries ($F \to 0$ or $F \to 1$) the delta-method's error grows: its relative error against the integrated CV% reaches $70.4\%$ on the validation grid of section 3 (at $F_{\mathrm{pop}} = 0.99$, $\omega = 1.5$). The delta-method assumes symmetric local linearity, ignoring the substantial second-order curvature $P''(0)$ over the spread of $\omega$. MANTRA mandates integration-based CV% for all bounded parameters.
+<!-- delta-error:end -->
 
 ---
 
 ## 3. Quadrature Verification Against Independent Oracles
 
+<!-- quadrature-intro:start -->
 Across 77 points on the unit interval $F \in (0, 1)$ ($F_{\mathrm{pop}} \in [0.01, 0.99]$, $\omega \in [0.1, 1.5]$), MANTRA's 32-node Gauss-Hermite quadrature was benchmarked against:
+<!-- quadrature-intro:end -->
+
 1. **Simpson Oracle**: Independent clean-room composite Simpson rule with 4,000 intervals over $[-8, 8]$ in `mantra-reference`.
 2. **SciPy Oracle**: Independent Python `scipy.integrate.quad` (Gauss-Kronrod / Clenshaw-Curtis adaptive quadrature).
 3. **Monte Carlo Oracle**: 100,000 pseudo-random draws with standard error tracking.
 
-| $F_{\mathrm{pop}}$ | $\omega$ | Intrinsic $\sigma_g$ | Exact Integ CV% | Delta CV% | Delta Rel Err | Simpson Abs Err | SciPy Abs Err | MC $z$-score |
-|:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| $0.01$ | $0.20$ | $0.200$ | $19.69\%$ | $19.80\%$ | $0.57\%$ | $4.44 \times 10^{-14}\%$ | $4.44 \times 10^{-14}\%$ | $0.26$ |
-| $0.01$ | $0.80$ | $0.800$ | $75.54\%$ | $79.20\%$ | $4.85\%$ | $2.31 \times 10^{-11}\%$ | $2.31 \times 10^{-11}\%$ | $0.78$ |
-| $0.10$ | $0.50$ | $0.500$ | $44.17\%$ | $45.00\%$ | $1.87\%$ | $7.55 \times 10^{-14}\%$ | $7.55 \times 10^{-14}\%$ | $0.31$ |
-| $0.30$ | $0.80$ | $0.800$ | $48.97\%$ | $56.00\%$ | $14.36\%$ | $4.62 \times 10^{-12}\%$ | $4.62 \times 10^{-12}\%$ | $0.44$ |
-| $0.50$ | $0.50$ | $0.500$ | $23.23\%$ | $25.00\%$ | $7.61\%$ | $4.33 \times 10^{-13}\%$ | $4.33 \times 10^{-13}\%$ | $0.52$ |
-| $0.50$ | $1.50$ | $1.500$ | $56.40\%$ | $75.00\%$ | $32.97\%$ | $5.35 \times 10^{-6}\%$ | $5.35 \times 10^{-6}\%$ | $1.12$ |
-| $0.90$ | $0.50$ | $0.500$ | $4.67\%$ | $5.00\%$ | $7.13\%$ | $1.22 \times 10^{-13}\%$ | $1.22 \times 10^{-13}\%$ | $0.65$ |
-| $0.99$ | $0.80$ | $0.800$ | $0.53\%$ | $0.80\%$ | $50.31\%$ | $3.56 \times 10^{-12}\%$ | $3.56 \times 10^{-12}\%$ | $0.89$ |
-| $0.99$ | $1.50$ | $1.500$ | $0.64\%$ | $1.50\%$ | $134.33\%$ | $7.81 \times 10^{-7}\%$ | $7.81 \times 10^{-7}\%$ | $1.41$ |
+<!-- quadrature:start -->
+The 10 rows shown are a selection of the 77-point grid in `reports/bounded_variability_report.json`.
 
-**Conclusion**: Across all 77 test configurations, the maximum discrepancy between MANTRA's production Gauss-Hermite quadrature and the independent oracles is $5.35 \times 10^{-6}\%$. All Monte Carlo estimates agree within $1.5$ standard errors ($z < 1.5$).
+| $F_{\mathrm{pop}}$ | $\omega$ | Intrinsic $\sigma_g$ | Exact Integ CV% | Delta CV% | Delta Rel Err | Simpson Abs Err | MC $z$-score |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| $0.01$ | $0.50$ | $0.500$ | $52.32\%$ | $49.50\%$ | $5.39\%$ | $6.00 \times 10^{-11}\%$ | $0.72$ |
+| $0.01$ | $1.50$ | $1.500$ | $186.95\%$ | $148.50\%$ | $20.57\%$ | $4.81 \times 10^{-6}\%$ | $1.12$ |
+| $0.10$ | $0.50$ | $0.500$ | $44.96\%$ | $45.00\%$ | $0.08\%$ | $3.06 \times 10^{-12}\%$ | $0.61$ |
+| $0.10$ | $1.50$ | $1.500$ | $106.96\%$ | $135.00\%$ | $26.21\%$ | $8.86 \times 10^{-7}\%$ | $0.23$ |
+| $0.50$ | $0.50$ | $0.500$ | $23.63\%$ | $25.00\%$ | $5.81\%$ | $3.20 \times 10^{-14}\%$ | $0.56$ |
+| $0.50$ | $1.50$ | $1.500$ | $54.14\%$ | $75.00\%$ | $38.54\%$ | $2.61 \times 10^{-6}\%$ | $0.34$ |
+| $0.90$ | $0.50$ | $0.500$ | $5.50\%$ | $5.00\%$ | $9.03\%$ | $2.17 \times 10^{-12}\%$ | $0.77$ |
+| $0.90$ | $1.50$ | $1.500$ | $21.59\%$ | $15.00\%$ | $30.52\%$ | $2.48 \times 10^{-7}\%$ | $0.85$ |
+| $0.99$ | $0.50$ | $0.500$ | $0.60\%$ | $0.50\%$ | $16.24\%$ | $3.33 \times 10^{-11}\%$ | $0.84$ |
+| $0.99$ | $1.50$ | $1.500$ | $5.06\%$ | $1.50\%$ | $70.37\%$ | $1.32 \times 10^{-7}\%$ | $1.13$ |
+<!-- quadrature:end -->
+
+<!-- quadrature-conclusion:start -->
+**Conclusion**: across all 77 configurations the maximum discrepancy of MANTRA's production Gauss-Hermite quadrature from the Simpson oracle is $5.35 \times 10^{-6}\%$ and from the SciPy oracle $5.35 \times 10^{-6}\%$; the SciPy comparison also holds the mean to $7.29 \times 10^{-10}$ and the delta-method formula to $2.84 \times 10^{-14}$. The largest Monte Carlo $|z|$ is $1.15$.
+<!-- quadrature-conclusion:end -->
 
 ---
 
@@ -81,15 +93,19 @@ When modeling multiple dosing occasions, individual parameters vary both between
 $$\theta_{i, j} = \theta_{\mathrm{pop}} + \eta_i + \kappa_{i, j}, \quad \eta_i \sim \mathcal{N}(0, \omega^2), \quad \kappa_{i, j} \sim \mathcal{N}(0, \pi^2)$$
 $$P_{i, j} = L + (U - L)\,\sigma(\theta_{i, j})$$
 
-By construction, $P_{i, j} \in (L, U)$ with probability 1. In numerical validation across 9 configurations and 900,000 draws, the boundary breach rate was strictly **0.00%**.
+<!-- iov-intro:start -->
+By construction, $P_{i, j} \in (L, U)$ with probability 1. In numerical validation across 9 configurations and 900,000 draws, 0 boundary breaches occurred (0.00%).
+<!-- iov-intro:end -->
 
 ### Variance Decomposition
 By the Law of Total Variance:
 $$\operatorname{Var}(P) = \operatorname{Var}_{\eta}\left(\mathbb{E}_\kappa[P \mid \eta]\right) + \mathbb{E}_\eta\left[\operatorname{Var}_\kappa(P \mid \eta)\right] \equiv \operatorname{Var}_{\mathrm{IIV}} + \operatorname{Var}_{\mathrm{IOV}}$$
 
-MANTRA computes both components using 2D Gauss-Hermite product quadrature. Verification confirms exact additivity:
-$$|\operatorname{Var}(P) - (\operatorname{Var}_{\mathrm{IIV}} + \operatorname{Var}_{\mathrm{IOV}})| < 10^{-14}$$
+<!-- iov-additivity:start -->
+MANTRA computes both components using 2D Gauss-Hermite product quadrature. Verification confirms additivity: the largest discrepancy $|\operatorname{Var}(P) - (\operatorname{Var}_{\mathrm{IIV}} + \operatorname{Var}_{\mathrm{IOV}})|$ over the 9 configurations is 0.0e+00 in the SciPy comparison.
+<!-- iov-additivity:end -->
 
+<!-- iov:start -->
 | $\omega_{\mathrm{IIV}}$ | $\pi_{\mathrm{IOV}}$ | Total $\sigma_g$ | Total Var | IIV Var Fraction | IOV Var Fraction | Breaches |
 |:---|:---|:---|:---|:---|:---|:---|
 | $0.20$ | $0.10$ | $0.2236$ | $0.003050$ | $80.00\%$ | $20.00\%$ | $0 / 100,000$ ($0.0\%$) |
@@ -97,10 +113,11 @@ $$|\operatorname{Var}(P) - (\operatorname{Var}_{\mathrm{IIV}} + \operatorname{Va
 | $0.20$ | $0.50$ | $0.5385$ | $0.015928$ | $13.76\%$ | $86.24\%$ | $0 / 100,000$ ($0.0\%$) |
 | $0.40$ | $0.10$ | $0.4123$ | $0.009816$ | $94.11\%$ | $5.89\%$ | $0 / 100,000$ ($0.0\%$) |
 | $0.40$ | $0.30$ | $0.5000$ | $0.013956$ | $63.93\%$ | $36.07\%$ | $0 / 100,000$ ($0.0\%$) |
-| $0.40$ | $0.50$ | $0.6403$ | $0.021074$ | $40.54\%$ | $59.46\%$ | $0 / 100,000$ ($0.0\%$) |
-| $0.60$ | $0.10$ | $0.6083$ | $0.018868$ | $97.74\%$ | $2.26\%$ | $0 / 100,000$ ($0.0\%$) |
-| $0.60$ | $0.30$ | $0.6708$ | $0.022201$ | $79.80\%$ | $20.20\%$ | $0 / 100,000$ ($0.0\%$) |
-| $0.60$ | $0.50$ | $0.7810$ | $0.028080$ | $58.11\%$ | $41.89\%$ | $0 / 100,000$ ($0.0\%$) |
+| $0.40$ | $0.50$ | $0.6403$ | $0.021499$ | $38.88\%$ | $61.12\%$ | $0 / 100,000$ ($0.0\%$) |
+| $0.60$ | $0.10$ | $0.6083$ | $0.019696$ | $97.28\%$ | $2.72\%$ | $0 / 100,000$ ($0.0\%$) |
+| $0.60$ | $0.30$ | $0.6708$ | $0.023252$ | $79.85\%$ | $20.15\%$ | $0 / 100,000$ ($0.0\%$) |
+| $0.60$ | $0.50$ | $0.7810$ | $0.029811$ | $58.71\%$ | $41.29\%$ | $0 / 100,000$ ($0.0\%$) |
+<!-- iov:end -->
 
 ---
 
@@ -140,13 +157,17 @@ Three synthetic cohorts of $N = 250$ EBEs were evaluated:
 - **Cohort B (Skewed)**: $\epsilon^* = 0.5, \delta^* = 1.0$.
 - **Cohort C (Heavy-Tailed)**: $\epsilon^* = 0.0, \delta^* = 0.65$.
 
+<!-- shash-cohorts:start -->
 | Cohort | Rao statistic | Iterations | Fitted $(\hat\epsilon,\hat\delta)$ | LRT deviance | Decision |
-|:---|---:|---:|:---|---:|:---|
-| **A: Gaussian** | $1.53$ | $0$ | $(0,1)$ | not evaluated | Gaussian consistent by score |
+|---|---:|---:|---|---:|---|
+| **A: Gaussian** | $1.53$ | $0$ | $(0,1)$ | not evaluated | Gaussian consistent |
 | **B: Skewed** | $21.79$ | $6$ | $(0.72,1.23)$ | $31.46$ | Significant positive skewness |
-| **C: Heavy-tailed** | $18.71$ | $5$ | $(0.03,0.65)$ | $16.58$ | Significant heavy tails |
+| **C: Heavy-tailed** | $18.71$ | $5$ | $(0.03,0.65)$ | $16.58$ | Significant heavy tails / outlier concentration |
+<!-- shash-cohorts:end -->
 
-**Independent evidence**: Composite-Simpson score oracles agree with production to at most $1.3\times10^{-11}$. Independent golden-section fits make the same Gaussian/non-Gaussian decisions as the score gate. Both fitted alternatives exhibit local convergence orders above $2.3$. In a deterministic 200-replicate, 250-subject simulation, unconditional 95% interval coverage was $95.5\%$ for $\epsilon$ and $95.0\%$ for $\delta$; the single score-screened replicate remained in the denominator and no fit failures occurred. Exact chart gradients and Hessians are also checked against central finite differences.
+<!-- shash-evidence:start -->
+**Independent evidence**: Composite-Simpson score oracles agree with production to at most $1.21 \times 10^{-11}$. Independent golden-section fits make the same Gaussian/non-Gaussian decisions as the score gate. Both fitted alternatives exhibit local convergence orders of 2.31 and 2.48. In a deterministic 200-replicate, 250-subject simulation, unconditional 95% interval coverage was $95.5\%$ for $\epsilon$ and $95.0\%$ for $\delta$; 1 score-screened replicate(s) remained in the denominator and 0 fits failed. Exact chart gradients and Hessians are also checked against central finite differences.
+<!-- shash-evidence:end -->
 
 The CLI report keeps the score statistic/p-value distinct from the likelihood-ratio deviance/p-value and names the test used for classification. Score-screened results have the exact null fit (`shash_epsilon = 0`, `shash_delta = 1`, deviance $0$, LRT p-value $1$); their classification is based on the separately reported Rao result. Optimization failures are retained explicitly as `shash_failure` rather than being silently dropped.
 
@@ -211,6 +232,11 @@ Regenerate with `just validation` (about 5 s). Every-commit tests:
 `crates/mantra-fit/tests/bounded_variability_recovery.rs` (recovery and bound preservation),
 `crates/mantra-model` unit tests `bounded_variability_*` (closed forms, form/domain rejections,
 kappa), and `crates/mantra-engine/tests/bounded_variability.rs` (the report reads the declaration).
-One of the four declared fits stops with its trust region collapsed at a gradient norm of `1.0e-5`,
-just over the convergence threshold the other seven meet, at a stationary objective; the test checks
-stationarity directly rather than the flag.
+<!-- declared-convergence:start -->
+8 of the 8 fits (four seeds, declared and control) report convergence; the largest final gradient norm is 6.2e-06.
+<!-- declared-convergence:end -->
+
+## History
+
+- 2026-09-06 (4d74866a): the page showed nine quadrature rows from an earlier grid ($F_{\mathrm{pop}}$ and $\omega$ values the current 77-point grid no longer holds) and six IOV rows that disagreed with the report; superseded by the rendered tables above; see git history at 4d74866a.
+- 2026-10-12 (7d026ae1): one of the four declared-`inverse_logit` fits stopped with its trust region collapsed at a gradient norm of $1.0 \times 10^{-5}$, just over the convergence threshold; superseded when the 2026-10-14 regeneration (c60eed42) converged all eight fits; see git history at 7d026ae1.
