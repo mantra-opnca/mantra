@@ -211,11 +211,10 @@ a free `omega` read (issue #97). The lowered package still compiles:
 
 **A finding for the solver's tolerances.** On the integrator, at a fixed `eta` every compared
 fixture agreed through the Hessian, but at the conditional modes one fixture's Laplace objective
-did not. A `weibull_ph_right_censored` subject's mode pushes clearance up about fifty-fold, so its
+did not. A `weibull_ph_right_censored` subject's mode pushes clearance up so far that its
 predicted amounts fall below the ODE's absolute tolerance, and the closed form keeps digits there
 that the integrator does not. The time-to-event likelihood reads those vanishing predictions in
-relative terms, so the two mode searches stopped at different points (a Laplace objective gap of
-`0.00127`). This is the hazard per-state tolerances address (stage S6), not a property of the
+relative terms, so the two mode searches stopped at different points and the Laplace objectives differed (see History). This is the hazard per-state tolerances address (stage S6), not a property of the
 rewrite. That lowered model is affine in its state, so it now executes on the matrix exponential,
 which keeps those digits, and the gap is gone (issue #139). The verify script still holds the
 objective to `1e-8` only where the smallest prediction at the modes is above a thousand times
@@ -399,14 +398,13 @@ absolute tolerance while the PD state does not. Each solve is compared with a re
 | 1000 | 2.00e+05 | 1.00e-14 | 1096 | 2.49e-08 | 2.97e-07 |
 <!-- generated:step-tolerance:end -->
 
+<!-- step-norm-reading:start -->
 Because the tolerance is per component, a state's relative accuracy is governed by `rtol` until
 that state approaches `atol`. Then it stops limiting the step, and fewer steps are taken. It does
-not corrupt the other states. With the default `atol` of `1e-10`, amounts down to a billionth of a
-milligram keep the concentration within `2.3e-6` and the response at the solver's own `rtol`
-level. The one failure in this page's evidence, section 2's time-to-event subject, read predictions
-of `1e-15`, five orders below `atol`. That is a state whose natural size is below the tolerance, and
+not corrupt the other states. With the default `atol` of `1e-10`, amounts scaled down by a factor of `1e-09` (a peak amount of `2.00e-7`) keep the concentration within `2.33e-6` and the response within `3.29e-7`, against an `rtol` of `1e-08`. The one failure in this page's evidence, section 2's time-to-event subject (`validation/tte/fixtures/weibull_ph_right_censored.model.json`), read predictions of `2.23e-15`, 4.7 orders of magnitude below that `atol`. That is a state whose natural size is below the tolerance, and
 the remedy that exists is to choose the state's units (amounts in ng rather than mg) or to tighten
 `--generic-ode-atol`. A per-state tolerance knob was therefore not added.
+<!-- step-norm-reading:end -->
 
 ## 5. Sequential methods against the simultaneous fit
 
@@ -599,3 +597,7 @@ causes, each fixed in the code this run used:
   sensitivity system is the smallest. Replay is the most expensive. The stops at every quarter-hour
   point of its series made it more so: on the effect-compartment system its median rose from 2.4 s
   in the first run to 3.7 s here.
+
+## History
+
+- Before e833e16e (2026-10-15, issue #139): on the integrator, a `weibull_ph_right_censored` subject's mode pushed clearance up about fifty-fold and the Laplace objective of its lowered form differed from the closed form's by `0.00127`; superseded by the matrix-exponential execution of every lowered package (the current gap is in the table of section 2); see git history at e833e16e.
