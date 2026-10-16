@@ -1955,13 +1955,382 @@ BLOCKS_5 = {
 
 
 # --------------------------------------------------------------------------------------------
+# §7 Decision Gate 1
+# --------------------------------------------------------------------------------------------
+
+
+def g1_smoke_note():
+    smoke = vc("smoke")["sections"]
+    return (
+        "The smoke slices run inline in `just validation` "
+        f"(`guards` {smoke['guards']['wall_time_s']:.2f} s, `continuity` {smoke['continuity']['wall_time_s']:.2f} s); the tables "
+        "below are the on-demand `--mode full` runs."
+    )
+
+
+def g1_screening_intro():
+    result = vc_section("full", "continuity")
+    return (
+        f"Sixteen doses, rich, {result['subjects']} subjects, ω at truth; the occasion-aware objective against the eta-only "
+        f"objective of the same model without its occasion block ({result['eta_only_nll']:.4f}). The two screening columns "
+        "differ in nothing but which coordinates screening pinned."
+    )
+
+
+def g1_screening_table():
+    result = vc_section("full", "continuity")
+    rows = []
+    for r in result["rows"]:
+        rows.append([f"{r['pi']:g}", minus(r["joint_minus_eta_only"]), signed(r["composed_minus_eta_only"]),
+                     signed(r["composed_nats_screening_minus_eta_only"]), signed(r["composed_minus_joint"]),
+                     signed(r["composed_nats_screening_minus_joint"])])
+    return table(["π", "`joint_laplace` − eta-only", "relative − eta-only", "**nats** − eta-only", "relative − joint", "**nats** − joint"],
+                 ["---"] + ["---:"] * 5, rows)
+
+
+def g1_screening_reading():
+    result = vc_section("full", "continuity")
+    settings = vc("full")["settings"]
+    rows = {r["pi"]: r for r in result["rows"]}
+    mid = rows[0.01]
+    low = rows[min(rows)]
+    for pi, r in rows.items():
+        if pi >= 0.03:
+            need(abs(r["composed_minus_eta_only"] - r["composed_nats_screening_minus_eta_only"]) < 1e-6,
+                 "the two screening rules no longer agree at pi >= 0.03")
+    signal = abs(mid["joint_minus_eta_only"])
+    need(mid["composed_minus_joint"] > signal and mid["composed_minus_eta_only"] > 0, "the relative rule no longer overshoots at pi = 0.01")
+    orders = math.log10(mid["composed_minus_joint"] / mid["composed_nats_screening_minus_joint"])
+    match = re.search(r"_k(\d+)_", result["design"])
+    coordinates = result["subjects"] * int(match.group(1))
+    bound = settings["screening_nats_threshold"] * coordinates
+    need(low["composed_nats_screening_minus_joint"] < bound, "the nats rule exceeds its bound")
+    return "\n".join(
+        [
+            f"- **The relative rule's error does not shrink with π.** At π = 0.01 it is {mid['composed_minus_joint']:.2f} nats — larger "
+            f"than the whole IOV signal, which is {signal:.2f} — and it puts the composed objective *above* the eta-only objective the "
+            "exact value sits below. That is the defect §6 recorded, and it is what moved the cohort π̂ from 0.03 to 0.1.",
+            "- **The nats rule is free where the relative rule is right.** At π ≥ 0.03 the two pin the same coordinates and their "
+            "columns agree exactly. It diverges only where the relative rule breaks, and there it is "
+            f"{orders:.1f} orders of magnitude closer: {signed(mid['composed_nats_screening_minus_joint'], 3)} nats against "
+            f"{signed(mid['composed_minus_joint'], 2)}.",
+            f"- **Its error is bounded by construction**, at `nats_threshold` per pinned coordinate. Deep in the boundary it too pins "
+            f"everything — at π = {min(rows):g} each coordinate's own gain really is below {settings['screening_nats_threshold']:g} — but by then the "
+            "total it can lose has fallen with π, and the "
+            f"{low['composed_nats_screening_minus_joint']:.3f} observed sits far under the {bound:.2f} that bound allows over "
+            f"{coordinates} coordinates.",
+        ]
+    )
+
+
+def guard_variants():
+    guards = vc_section("full", "guards")
+    rows = guards["rows"]
+    names = [v["variant"] for v in rows[0]["variants"]]
+    budget = guards["population_budget_nats"]
+    labels = {}
+    for name in names:
+        if name == "relative_screening_tol_0_01":
+            labels[name] = "relative screening (§5’s policy)"
+        elif name == "nats_screening_tol_0_01":
+            labels[name] = "nats screening"
+        elif name.startswith("nats_screening_mode_guard_") and "budget" not in name:
+            limit = name.rsplit("_", 1)[1]
+            labels[name] = f"+ mode guard {limit}" if float(limit) != min(guards["mode_guard_sweep"]) else f"+ **mode guard {limit}**"
+        elif name == "nats_screening_population_budget":
+            labels[name] = f"+ population budget {budget:g}"
+        elif name == "nats_screening_mode_guard_and_budget":
+            labels[name] = f"+ **mode guard {min(guards['mode_guard_sweep']):g} and budget**"
+        else:
+            raise SystemExit(f"unlabelled guard variant {name}")
+    return guards, labels
+
+
+def g1_guard_intro():
+    guards = vc_section("full", "guards")
+    smooth = vc_section("full", "profile_smoothness")
+    offsets = smooth["profiles"]["composed_tol_0_01"]["offset_vs_joint"]
+    peak = max(offsets, key=abs)
+    return (
+        f"{guards['subjects']} subjects, κ on Ka, K = 16 sparse — the design whose profile §6 recorded a {signed(peak, 1)} nat far root "
+        "on. Every variant uses the lookahead-1 check at an absolute 0.01 nats, so only the guard changes. Offsets are from that "
+        "variant's own `joint_laplace`."
+    )
+
+
+def g1_guard_table():
+    guards, labels = guard_variants()
+    rows = []
+    for name, label in labels.items():
+        cells = [label]
+        for row in guards["rows"]:
+            variant = next(v for v in row["variants"] if v["variant"] == name)
+            cells.append(signed(variant["offset_vs_joint"]))
+        rows.append(cells)
+    return table(["variant"] + [f"π = {r['pi']:g}" for r in guards["rows"]], ["---"] + ["---:"] * len(guards["rows"]), rows)
+
+
+def g1_guard_reading():
+    guards, _ = guard_variants()
+    rows = {r["pi"]: {v["variant"]: v for v in r["variants"]} for r in guards["rows"]}
+    far = max(rows)
+    near = sorted(rows)[:-1]
+    sweep = guards["mode_guard_sweep"]
+    loose, mid, tight = max(sweep), sorted(sweep)[1], min(sweep)
+    v = rows[far]
+    relative = v["relative_screening_tol_0_01"]
+    need(abs(v[f"nats_screening_mode_guard_{loose:g}"]["offset_vs_joint"] - relative["offset_vs_joint"]) < 1e-9,
+         "the loosest mode guard now sees the far root")
+    need(v[f"nats_screening_mode_guard_{tight:g}"]["offset_vs_joint"] < 1, "the tightest mode guard no longer bounds the offset")
+    budget = v["nats_screening_population_budget"]
+    need(budget["offset_vs_joint"] > 0.5 * relative["offset_vs_joint"], "the budget now removes the far root")
+    for pi in rows:
+        need(abs(rows[pi]["nats_screening_tol_0_01"]["offset_vs_joint"] - rows[pi]["relative_screening_tol_0_01"]["offset_vs_joint"]) < 1e-9,
+             "the two screening rules no longer agree on the guard design")
+    pi_mid = near[-1]
+    plain = rows[pi_mid]["nats_screening_tol_0_01"]
+    guarded = rows[pi_mid][f"nats_screening_mode_guard_{tight:g}"]
+    with_budget = rows[pi_mid]["nats_screening_population_budget"]
+    need(abs(guarded["offset_vs_joint"] - plain["offset_vs_joint"]) < 1e-9, "the mode guard now fires below the far-root pi")
+    both = {pi: rows[pi]["nats_screening_mode_guard_and_budget"] for pi in rows}
+    guard_only = {pi: rows[pi][f"nats_screening_mode_guard_{tight:g}"] for pi in rows}
+    budget_only = {pi: rows[pi]["nats_screening_population_budget"] for pi in rows}
+    for pi in rows:
+        need(both[pi]["offset_vs_joint"] <= min(guard_only[pi]["offset_vs_joint"], budget_only[pi]["offset_vs_joint"]) + 1e-9,
+             "the two guards together are worse than one alone")
+    mid_variant = v[f"nats_screening_mode_guard_{mid:g}"]
+    return "\n".join(
+        [
+            f"- **The far root sits {relative['max_block_mode_prior_distance']:.2f} prior standard deviations out.** A guard at {loose:g} never "
+            f"sees it; at {mid:g} it catches that root and exposes another at {mid_variant['max_block_mode_prior_distance']:.2f}; at {tight:g} the "
+            f"population offset falls to {signed(v[f'nats_screening_mode_guard_{tight:g}']['offset_vs_joint'], 2)} nats. That is why the limit is "
+            f"{tight:g} and not a rounder number.",
+            "- **The budget cannot catch a far root, and was never going to.** Both nats checks estimate the error local to whichever "
+            "root was reached, so a far root's contribution to the population estimate is small — the whole cohort estimate at "
+            f"π = {far:g} is {relative['estimated_carry_over_error_nats']:.3f} nats against an actual {signed(relative['offset_vs_joint'], 2)}. "
+            f"The budget moved it to {signed(budget['offset_vs_joint'], 2)}.",
+            f"- **The mode guard cannot bound accumulated error either.** At π ≤ {pi_mid:g} it fires on nothing, while the budget takes "
+            f"{signed(plain['offset_vs_joint'], 3)} nats to {signed(with_budget['offset_vs_joint'], 3)} for {with_budget['budget_reruns']} re-runs "
+            f"({with_budget['wall_time_s']:.2f} s).",
+            "- **The two guards are complementary, and neither substitutes for the other.** Together they are never worse than either "
+            f"alone ({', '.join(signed(both[pi]['offset_vs_joint'], 3) for pi in sorted(rows))} across π = "
+            f"{', '.join(f'{pi:g}' for pi in sorted(rows))}), where the mode guard alone leaves "
+            f"{signed(guard_only[far]['offset_vs_joint'], 2)} at π = {far:g} and the budget alone leaves {signed(budget_only[far]['offset_vs_joint'], 2)}. "
+            f"The furthest kept block mode falls from {relative['max_block_mode_prior_distance']:.2f} prior standard deviations to "
+            f"{guard_only[far]['max_block_mode_prior_distance']:.2f} under the guard and {both[far]['max_block_mode_prior_distance']:.2f} under both, and the "
+            f"fallback count at π = {far:g} goes {relative['fallback_subjects']} → {both[far]['fallback_subjects']}.",
+            "- **The two screening rules agree here**, as the π → 0 table predicts: this design's π values are all well above where the "
+            "relative rule breaks.",
+        ]
+    )
+
+
+def g1_cohort_intro():
+    result = cohort_result()
+    prof = result["variants"]["as_is"]["profiles"]
+    joint = {r["pi"]: r["objective"] for r in prof["joint_laplace"]["rows"]}
+    rel = {r["pi"]: r["objective"] for r in prof["composed_tol_0_01"]["rows"]}
+    best_joint = min(joint, key=joint.get)
+    best_rel = min(rel, key=rel.get)
+    peak = max(joint, key=lambda pi: rel[pi] - joint[pi])
+    return (
+        "§6 recorded the sharpest consequence of the relative screening rule: on the #16 cohort with no IOV in the data, "
+        f"`joint_laplace`'s profile bottoms at π = {best_joint:g}, but the composed one bottoms at **{best_rel:g}**, because the screening "
+        f"bias peaks ({signed(rel[peak] - joint[peak], 2)} nats) exactly where the true minimum sits. That is the test the chosen policy has "
+        "to pass. Composed columns are offsets from that variant's own `joint_laplace`."
+    )
+
+
+def g1_cohort_table():
+    result = cohort_result()
+    grid = result["pi_grid"]
+    out = []
+    for pi in grid:
+        row = [f"{pi:g}"]
+        for key, _ in VARIANTS:
+            prof = result["variants"][key]["profiles"]
+            joint = {r["pi"]: r["objective"] for r in prof["joint_laplace"]["rows"]}
+            rel = {r["pi"]: r["objective"] for r in prof["composed_tol_0_01"]["rows"]}
+            gate = {r["pi"]: r["objective"] for r in prof["composed_gate1_default"]["rows"]}
+            row += [f"{joint[pi]:.3f}", signed(rel[pi] - joint[pi]), f"**{signed(gate[pi] - joint[pi])}**"]
+        out.append(row)
+    return table(["π", "as is: `joint_laplace`", "relative", "**Gate 1**", "resimulated: `joint_laplace`", "relative", "**Gate 1**"],
+                 ["---"] + ["---:"] * 6, out)
+
+
+def cohort_minima():
+    result = cohort_result()
+    out = {}
+    for key, _ in VARIANTS:
+        prof = result["variants"][key]["profiles"]
+        out[key] = {}
+        for name in ("joint_laplace", "composed_tol_0_01", "composed_gate1_default"):
+            rows = {r["pi"]: r for r in prof[name]["rows"]}
+            out[key][name] = (min(rows, key=lambda pi: rows[pi]["objective"]), sum(r["wall_time_s"] for r in rows.values()))
+    return out
+
+
+def g1_cohort_summary():
+    minima = cohort_minima()
+    true_pi = cohort_result()["variants"]["resimulated"]["pi_true"]
+    names = ("joint_laplace", "composed_tol_0_01", "composed_gate1_default")
+
+    def cell(key, name):
+        text = f"π = {minima[key][name][0]:g}"
+        differs = minima[key][name][0] != minima[key]["joint_laplace"][0]
+        if name == "composed_tol_0_01" and differs:
+            return f"**{text}**"
+        if name == "composed_gate1_default" and minima[key]["composed_tol_0_01"][0] != minima[key]["joint_laplace"][0]:
+            return f"**{text}**"
+        return text
+
+    rows = [
+        ["as is (true π = 0), minimum at"] + [cell("as_is", n) for n in names],
+        [f"resimulated (true π = {true_pi:g}), minimum at"] + [cell("resimulated", n) for n in names],
+        ["profile cost, as is / resimulated"] + [f"{minima['as_is'][n][1]:.0f} s / {minima['resimulated'][n][1]:.0f} s" for n in names],
+    ]
+    return table(["", "`joint_laplace`", "relative", "**Gate 1 default**"], ["---", "---", "---", "---"], rows)
+
+
+def g1_cohort_reading():
+    result = cohort_result()
+    minima = cohort_minima()
+    grid = result["pi_grid"]
+    prof = {key: result["variants"][key]["profiles"] for key, _ in VARIANTS}
+    obj = lambda key, name: {r["pi"]: r for r in prof[key][name]["rows"]}
+    off = lambda key, name, pi: obj(key, name)[pi]["objective"] - obj(key, "joint_laplace")[pi]["objective"]
+    need(minima["as_is"]["composed_gate1_default"][0] == minima["as_is"]["joint_laplace"][0], "Gate 1 no longer recovers the as-is minimum")
+    peak = max(grid, key=lambda pi: off("as_is", "composed_tol_0_01", pi))
+    reference_failed = {(key, pi) for key, _ in VARIANTS for pi in grid if obj(key, "joint_laplace")[pi]["non_converged_subjects"]}
+    cleaned = [(key, pi) for key, _ in VARIANTS for pi in grid if (key, pi) not in reference_failed]
+    gate_worst = max(abs(off(k, "composed_gate1_default", pi)) for k, pi in cleaned)
+    rel_worst = max(abs(off(k, "composed_tol_0_01", pi)) for k, pi in cleaned)
+    exceptions = [(k, pi) for k, pi in cleaned
+                  if abs(off(k, "composed_gate1_default", pi)) > abs(off(k, "composed_tol_0_01", pi))]
+    big = max(grid)
+    cost = [minima[k]["composed_gate1_default"][1] / minima[k]["composed_tol_0_01"][1] for k, _ in VARIANTS]
+    speed = [minima[k]["joint_laplace"][1] / minima[k]["composed_gate1_default"][1] for k, _ in VARIANTS]
+    label = dict(VARIANTS)
+    closer = ("It is closer at every π on both variants where the reference converged on every subject" if not exceptions else
+              "It is closer at every π on both variants where the reference converged on every subject, except " + "; ".join(
+                  f"π = {pi:g} {label[k]} ({signed(off(k, 'composed_gate1_default', pi), 3)} against {signed(off(k, 'composed_tol_0_01', pi), 3)})"
+                  for k, pi in exceptions))
+    return "\n".join(
+        [
+            f"- **The chosen policy recovers the exact minimum.** At π = {peak:g} its bias is {signed(off('as_is', 'composed_gate1_default', peak), 3)} nats "
+            f"against the relative rule's {signed(off('as_is', 'composed_tol_0_01', peak), 3)} — a "
+            f"{off('as_is', 'composed_tol_0_01', peak) / off('as_is', 'composed_gate1_default', peak):.0f}-fold reduction precisely where the old rule's "
+            f"bias peaked — and the as-is profile bottoms at π = {minima['as_is']['composed_gate1_default'][0]:g} again, not "
+            f"{minima['as_is']['composed_tol_0_01'][0]:g}.",
+            f"- **{closer}**: at most {gate_worst:.2f} nats against the relative rule's {rel_worst:.2f}, and at π = {big:g} resimulated it sits "
+            f"{signed(off('resimulated', 'composed_gate1_default', big), 1)} from the reference where the relative rule sits "
+            f"{signed(off('resimulated', 'composed_tol_0_01', big), 0)} (that point is the subject whose *reference* hits its iteration cap, "
+            "recorded in §6).",
+            f"- **It costs {min(cost):.0f}–{max(cost):.0f} times the biased rule and stays {min(speed):.0f}–{max(speed):.0f}× faster than "
+            "`joint_laplace`**, because nats screening pins fewer coordinates and the mode guard sends a few more subjects to the exact "
+            "carrier. That is the trade Gate 1 accepted: the cheaper rule was cheap because it was skipping work that mattered.",
+        ]
+    )
+
+
+def g1_tolerance_intro():
+    full = large("full")
+    subjects = len(full["subjects"])
+    return (
+        f"The #16 cohort: {subjects} subjects, 181 once-daily doses each, every-dose `KAPPA_KA`, evaluated at the truth fixed effects. "
+        f"The whole population, summed, on {full['settings']['threads']} threads."
+    )
+
+
+TOLERANCE_ROWS = [
+    ("joint_laplace", "`joint_laplace`"),
+    ("composed_lookahead_check_jacobian", "composed, **absolute** 0.01 nats"),
+    ("composed_per_switch_tolerance", "composed, **per-switch** {per_switch:g}"),
+    ("composed_gate1_default", "**Gate 1 default** (per-switch + nats screening + mode guard 3)"),
+]
+
+
+def g1_tolerance_table():
+    full = large("full")
+    per_switch = full["settings"]["per_switch_nats"]
+    rows = []
+    for name, label in TOLERANCE_ROWS:
+        cells = [label.format(per_switch=per_switch)]
+        for key, _ in VARIANTS:
+            strategies = full["variants"][key]["summary"]["ALL"]["strategies"]
+            row, joint = strategies[name], strategies["joint_laplace"]
+            subjects = row["subjects"]
+            if name == "joint_laplace":
+                cells += [f"{row['total_ms'] / 1000:.0f} s", "1×", "—", "—"]
+            else:
+                cells += [f"{row['total_ms'] / 1000:.0f} s", f"{joint['total_ms'] / row['total_ms']:.0f}×",
+                          f"{row['block_kept']}/{subjects}", f"{row['worst_converged_abs_delta_vs_joint']:.4f}"]
+        rows.append(cells)
+    return table(["treatment", "as is: total", "vs joint", "block kept", "worst error", "resimulated: total", "vs joint", "block kept", "worst error"],
+                 ["---"] + ["---:"] * 8, rows)
+
+
+def g1_tolerance_reading():
+    full = large("full")
+    st = {key: full["variants"][key]["summary"]["ALL"]["strategies"] for key, _ in VARIANTS}
+    absolute = {k: st[k]["composed_lookahead_check_jacobian"] for k in st}
+    per = {k: st[k]["composed_per_switch_tolerance"] for k in st}
+    gate = {k: st[k]["composed_gate1_default"] for k in st}
+    joint = {k: st[k]["joint_laplace"] for k in st}
+    worst = [per[k]["worst_converged_abs_delta_vs_joint"] for k in st]
+    groups = max(c["groups"] for c in full["variants"]["as_is"]["cases"])
+    more = absolute["as_is"]["block_kept"] - 0
+    kept_diff = per["as_is"]["block_kept"] - gate["as_is"]["block_kept"]
+    medians = [st[k][n]["median_ms"] for k in st
+               for n in ("composed_lookahead_check_jacobian", "composed_per_switch_tolerance", "composed_gate1_default")]
+    return "\n".join(
+        [
+            "- **The per-switch tolerance is what makes the block carrier pay off at this `K`.** An absolute 0.01 nats rejects the subjects "
+            "whose error accumulated over the most switches — exactly the richly sampled ones the full-width fallback costs most on, which "
+            "then pay for the block attempt *and* the full pass. Moving to a per-switch allowance takes the population from "
+            f"{absolute['as_is']['total_ms'] / 1000:.0f} s to {per['as_is']['total_ms'] / 1000:.0f} s (as is) and "
+            f"{absolute['resimulated']['total_ms'] / 1000:.0f} s to {per['resimulated']['total_ms'] / 1000:.0f} s (resimulated), against "
+            f"`joint_laplace`'s {joint['as_is']['total_ms'] / 1000:.0f} s and {joint['resimulated']['total_ms'] / 1000:.0f} s.",
+            f"- **It buys that with {min(worst):.2f}–{max(worst):.2f} nats on the worst subject**, i.e. under {max(worst) / groups:.1e} nats per switch, "
+            "against a population objective of order a thousand.",
+            "- **The mode guard's cost is visible and small.** The Gate 1 default is "
+            f"{'slower' if gate['as_is']['total_ms'] > per['as_is']['total_ms'] else 'not slower'} than the per-switch tolerance alone on the as-is "
+            f"data ({gate['as_is']['total_ms'] / 1000:.0f} s against {per['as_is']['total_ms'] / 1000:.0f} s) because it sends {kept_diff} more "
+            "subjects to the exact carrier. That is the guard doing its job at a price worth paying.",
+            f"- Median per-subject time is {joint['as_is']['median_ms'] / 1000:.1f} s under `joint_laplace` and "
+            f"{min(medians):.0f}–{max(medians):.0f} ms under each composed variant in the table — a "
+            f"{absolute['as_is']['median_speedup_vs_joint']:.0f}× median speed-up. The population totals differ from that ratio because they "
+            "are dominated by whichever subjects fell back.",
+        ]
+    )
+
+
+BLOCKS_6 = {
+    "g1-smoke-note": g1_smoke_note,
+    "g1-screening-intro": g1_screening_intro,
+    "g1-screening-table": g1_screening_table,
+    "g1-screening-reading": g1_screening_reading,
+    "g1-guard-intro": g1_guard_intro,
+    "g1-guard-table": g1_guard_table,
+    "g1-guard-reading": g1_guard_reading,
+    "g1-cohort-intro": g1_cohort_intro,
+    "g1-cohort-table": g1_cohort_table,
+    "g1-cohort-summary": g1_cohort_summary,
+    "g1-cohort-reading": g1_cohort_reading,
+    "g1-tolerance-intro": g1_tolerance_intro,
+    "g1-tolerance-table": g1_tolerance_table,
+    "g1-tolerance-reading": g1_tolerance_reading,
+}
+
+
+# --------------------------------------------------------------------------------------------
 
 
 def all_blocks():
     blocks = {}
     for group in ("BLOCKS_1",):
         blocks.update(globals()[group])
-    for group in ("BLOCKS_2", "BLOCKS_3", "BLOCKS_4", "BLOCKS_5"):
+    for group in ("BLOCKS_2", "BLOCKS_3", "BLOCKS_4", "BLOCKS_5", "BLOCKS_6", "BLOCKS_7", "BLOCKS_8"):
         blocks.update(globals().get(group, {}))
     return {name: build() for name, build in blocks.items()}
 
