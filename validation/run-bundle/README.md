@@ -57,18 +57,20 @@ captured. Absence of a conditional artifact is not itself a verification failure
 
 A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundle/):
 
+<!-- golden-bundle:start -->
 | File Path | Artifact Kind | Content Description |
 |---|---|---|
 | [`golden_bundle/manifest.json`](golden_bundle/manifest.json) | `mantra.run-bundle/v1alpha1` | Root manifest documenting bundle ID, timestamp, toolchain, environment, and SHA-256 inventory. |
 | [`golden_bundle/model/package.json`](golden_bundle/model/package.json) | `model_package` | `simple-population-initial` model package (`mantra.model-package/v1alpha5`). |
 | [`golden_bundle/events.json`](golden_bundle/events.json) | `canonical_events` | 72 records across 8 subjects (`mantra.events/v1alpha5`). |
-| [`golden_bundle/runtime-policy.json`](golden_bundle/runtime-policy.json) | `runtime_policy` | Default execution policy (`laplace_gradient_backend: auto`, `generic_ode_solver` with `second_order: auto` and its tolerances). |
-| [`golden_bundle/configuration.json`](golden_bundle/configuration.json) | `fit_configuration` | FitConfig parameters (30 iterations, gradient tolerance 1e-5, ridge 1e-6). |
-| [`golden_bundle/estimates.json`](golden_bundle/estimates.json) | `fit_estimates` | Converged natural-gradient parameter estimates and observed-information covariance. |
+| [`golden_bundle/runtime-policy.json`](golden_bundle/runtime-policy.json) | `runtime_policy` | Default execution policy (`laplace_gradient_backend: auto`, `generic_ode_solver` with `second_order: auto` and tolerances rtol 1e-08, atol 1e-10). |
+| [`golden_bundle/configuration.json`](golden_bundle/configuration.json) | `fit_configuration` | FitConfig parameters (30 iterations, gradient tolerance 1e-05, ridge 1e-06). |
+| [`golden_bundle/estimates.json`](golden_bundle/estimates.json) | `fit_estimates` | Parameter estimates from the `riemannian_trust_region_product_manifold` optimizer (Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian); converged in 7 iterations. |
 | [`golden_bundle/subject-results.json`](golden_bundle/subject-results.json) | `population_evaluation` | Per-subject evaluations and individual prediction contributions. |
 | [`golden_bundle/diagnostics.json`](golden_bundle/diagnostics.json) | `population_diagnostics` | EBEs, eta shrinkage, epsilon shrinkage, and residual diagnostic records. |
-| [`golden_bundle/uncertainty-request.json`](golden_bundle/uncertainty-request.json) | `parameter_uncertainty_request` | The declared uncertainty request the fit ran under. |
+| [`golden_bundle/uncertainty-request.json`](golden_bundle/uncertainty-request.json) | `parameter_uncertainty_request` | The declared uncertainty request the fit ran under (provider `geometry`, metric operator `full_observed_laplace_hessian`). |
 | [`golden_bundle/parameter-uncertainty.json`](golden_bundle/parameter-uncertainty.json) | `parameter_uncertainty_report` | Parameter uncertainty report for that request. |
+<!-- golden-bundle:end -->
 
 `golden_bundle/` is an unheld run with uncertainty requested, so it carries the two uncertainty artifacts but none of the other conditional ones. For a
 worked example of the `held-request.json` artifact — its manifest entry, its agreement with
@@ -100,11 +102,14 @@ cargo run -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
 
 Expected output:
 
+<!-- verify-output:start -->
 ```json
 {
   "valid": true,
-  "bundle_id": "run-20261006185523",
+  "bundle_id": "run-20261016045547",
   "verified_files": 9,
   "errors": []
 }
 ```
+<!-- verify-output:end -->
+
