@@ -72,7 +72,11 @@ def main():
         if value
     ]
     blocks["first-order-range"] = (
-        f"Errors land at machine precision (between {min(errors):.1e} and {max(errors):.1e}, zero aside)"
+        f"Errors land at machine precision (between {min(errors):.1e} and {max(errors):.1e}, zero aside) across all three "
+        "fixtures, every observation, both\n"
+        "in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities, tighter\n"
+        "than [`validation/ode/`](../ode/README.md)'s diffsol-backed comparison, since this\n"
+        "kernel is a closed-form evaluation with no adaptive-solver tolerance in the loop at all."
     )
 
     second = load("mammillary_three_compartment_second_order.json")
@@ -113,12 +117,11 @@ def main():
     ]
     worst = max(every, key=lambda item: item[1])
     blocks["all-orders-range"] = (
-        f"Errors stay at or below {worst[1]:.1e} ({worst[0]}, the largest) across every validated order and fixture"
+        f"Errors stay at or below {worst[1]:.1e} ({worst[0]}, the largest) across every validated order and fixture; see\n"
+        "`assets/mammillary-error-by-order.svg` below for all five orders side by side on one log-scale\n"
+        "axis, and `assets/mammillary-state-error.svg` for state error across each fixture's full multi-dose\n"
+        "trajectory."
     )
-
-    resonance = json.loads((reports / "matrix_exponential_backend" / "mammillary_backend_near_resonance.json").read_text())
-    on = next(r for r in resonance["rows"] if r["placement"] == "on")
-    blocks["resonance-ka"] = f"(`-{on['ka']:.4f}` for three peripherals)"
 
     render(layer / "README.md", blocks, args.check, "python3 validation/scripts/render_mammillary.py .")
 

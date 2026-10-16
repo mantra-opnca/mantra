@@ -137,11 +137,11 @@ solver + Ka-factored gut root)** — state across both doses; sensitivity on the
 <!-- state-four-compartment:end -->
 
 <!-- first-order-range:start -->
-Errors land at machine precision (between 2.8e-17 and 4.4e-14, zero aside)
-<!-- first-order-range:end --> across all three fixtures, every observation, both
-in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities — tighter
+Errors land at machine precision (between 2.8e-17 and 4.4e-14, zero aside) across all three fixtures, every observation, both
+in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities, tighter
 than [`validation/ode/`](../ode/README.md)'s diffsol-backed comparison, since this
 kernel is a closed-form evaluation with no adaptive-solver tolerance in the loop at all.
+<!-- first-order-range:end -->
 
 ## Joint second-order (eta-Hessian) comparison
 
@@ -184,11 +184,11 @@ parameters to 9. Full-study first dosing segment (t < 8):
 <!-- higher-order:end -->
 
 <!-- all-orders-range:start -->
-Errors stay at or below 1.3e-12 (the fourth order, the largest) across every validated order and fixture
-<!-- all-orders-range:end --> — see
+Errors stay at or below 1.3e-12 (the fourth order, the largest) across every validated order and fixture; see
 `assets/mammillary-error-by-order.svg` below for all five orders side by side on one log-scale
 axis, and `assets/mammillary-state-error.svg` for state error across each fixture's full multi-dose
 trajectory.
+<!-- all-orders-range:end -->
 
 ![State error vs. time, all three fixtures](assets/mammillary-state-error.svg)
 
@@ -364,9 +364,7 @@ two depots splitting each dose in `(log CL, log KA_1, log FR_1)`.
 ### A rate near a disposition eigenvalue
 
 A first-order input whose rate is near, or on, the negative of a disposition eigenvalue
-<!-- resonance-ka:start -->
-(`-0.7845` for three peripherals)
-<!-- resonance-ka:end --> is a near-repeated eigenvalue of the system with the input as a
+(the `on` row of the table below) is a near-repeated eigenvalue of the system with the input as a
 state. The matrix-exponential backend has no such case. The analytical convolution
 `(exp(λt) - exp(-ka t)) / (λ + ka)` cancels there, and each order of derivative loses a further
 factor of `λ + ka`: issue #285 (found under #92) widened its series band from `|x| <= 1e-4` to `|x| <= 0.5`
