@@ -1,0 +1,263 @@
+{
+  "$defs": {
+    "EventKind": {
+      "description": "What happened.",
+      "oneOf": [
+        {
+          "enum": [
+            "run_started",
+            "phase_started",
+            "phase_completed",
+            "artifact_written",
+            "run_completed",
+            "run_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "progress",
+          "description": "A coalesced count of completed tasks.",
+          "type": "string"
+        },
+        {
+          "const": "fit_iteration",
+          "description": "A coalesced snapshot of a finalized optimizer iteration.",
+          "type": "string"
+        },
+        {
+          "const": "warning_summary",
+          "description": "Counts of the warnings the run gave, with bounded representatives.",
+          "type": "string"
+        },
+        {
+          "const": "run_partial",
+          "description": "The run finished and wrote its result, but the result records captured failures.",
+          "type": "string"
+        }
+      ]
+    },
+    "Level": {
+      "description": "The least verbosity at which an event is emitted.",
+      "enum": [
+        "quiet",
+        "normal",
+        "verbose"
+      ],
+      "type": "string"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "description": "The numbers of a [`EventKind::FitIteration`]: each the value the iteration trace stores. A\nvalue that is not finite is omitted.",
+      "properties": {
+        "gradient_norm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "trust_region_radius": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Status": {
+      "description": "The run's state as of the event.",
+      "enum": [
+        "running",
+        "completed",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.progress-event/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One line of the progress stream.",
+  "properties": {
+    "coalesced": {
+      "description": "Updates replaced by this snapshot since the previous one was emitted.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "command": {
+      "description": "The subcommand.",
+      "type": "string"
+    },
+    "completed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "counts": {
+      "additionalProperties": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Aggregate counts: warnings by class, captured failures by kind.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "elapsed_ms": {
+      "description": "Milliseconds since the run started, on a monotonic clock.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "event": {
+      "$ref": "#/$defs/EventKind"
+    },
+    "information_kind": {
+      "description": "The declared information operator a phase computes (`monte_carlo_expected_fim`, ...).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "level": {
+      "$ref": "#/$defs/Level"
+    },
+    "message": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metrics": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Metrics"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "path": {
+      "description": "The artifact an `artifact_written` names.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "phase": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rejection": {
+      "description": "The trace's name for why an iteration accepted no step.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "representatives": {
+      "description": "Bounded representative messages of a warning summary.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.progress-event/v1alpha1"
+    },
+    "sequence": {
+      "description": "Increases by one per emitted event; an update that was coalesced takes no number.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "settings": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Execution choices, at `verbose`.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "started_unix_ms": {
+      "description": "Wall-clock start of the run, in milliseconds since the Unix epoch: on `run_started` only.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    },
+    "total": {
+      "description": "Omitted when the total is not known.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "truncated": {
+      "description": "True when free text was cut to keep the line within its bound.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "unit": {
+      "description": "What `completed` and `total` count (`outer_iteration`, `replicate`, `simulated_subject`, ...).",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "sequence",
+    "elapsed_ms",
+    "level",
+    "event",
+    "command",
+    "status"
+  ],
+  "title": "MANTRA progress event",
+  "type": "object"
+}

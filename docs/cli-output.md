@@ -1,0 +1,195 @@
+# Results, diagnostics and live status on the command line
+
+Issue #76. How the `mantra` CLI uses stdout and stderr, and how it shows the progress of a long
+command without changing the result or leaving a captured process to block on a full pipe.
+
+## A result is produced, then serialized
+
+The scientific crates (`mantra-engine`, `mantra-fit`, `mantra-information`, ...) return typed
+results in memory. The CLI only chooses where to serialize one:
+
+- the file `--output PATH` names;
+- a run bundle, written atomically by `--bundle DIR`;
+- stdout, when the command has neither. A bundle's manifest is printed there when no `--output`
+  is given.
+
+stdout has no scientific role beyond that. **Errors are diagnostics and go to stderr**: argument
+and validation failures, the final error chain and its non-zero exit status. So do the `warning:`
+lines a command gives:
+- compilation notices;
+- the conditional-Hessian audit of issue #271;
+- the smooth-covariate approximation note.
+
+## Live status
+
+A long command (`fit*`, `sir`, `simulate`, `information`, `design`, `design-sampling`, `explore`,
+`metrics`, ...) can say what it is doing while it runs:
+- the phase it is in (load, compile, fit, uncertainty, bundle, ...);
+- a coalesced count of completed tasks (replicates, draws, candidates, points, simulated subjects);
+- the latest outer iteration of an optimizer, with the objective, gradient norm and step its trace
+  stores;
+- a warning count;
+- a final summary.
+
+Status is **presentation of one process**. It is not part of:
+- the model package;
+- the data binding;
+- an analysis request;
+- `RuntimePolicy` or a fit configuration;
+- a run bundle's scientific content.
+
+With status on or off, at any verbosity and any thread count, every result, report, bundle
+artifact, seed, iteration trace and failure denominator is the same, byte for byte. The integration
+tests (`crates/mantra-cli/tests/progress_cli.rs`) compare them.
+
+### Where status goes
+
+The destination is decided once per invocation, before any input is read. The decision uses
+whether this invocation writes a structured payload (a JSON result or a bundle manifest) to stdout,
+and which streams are terminals.
+
+| This invocation | Status under `--progress auto` (the default) |
+|---|---|
+| Writes its result or manifest to stdout | stderr, if stderr is a terminal; otherwise off |
+| Writes its result to a file (`--output`) | stdout if it is a terminal, else stderr if it is, else off |
+| Is given `--progress-file PATH` | that file |
+| Has no terminal to use | off |
+
+So a captured or redirected invocation is silent by default, and its stdout is exactly what it
+was. Status never shares a stream with a structured result: `--progress-destination stdout` is
+refused, before any work, when the command writes its result or manifest there. The message
+suggests `--output`, `--progress-destination stderr` or `--progress-file`.
+
+### Flags
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--progress auto\|off\|on` | `auto` | `auto` shows status only where a safe terminal is found; `off` never; `on` also writes to a destination that is not a terminal. `on` does not waive the stdout check. |
+| `--verbosity quiet\|normal\|verbose` | `normal` | Also `-q` and `-v`. These conflict with each other and with `--verbosity`; repeating `-v` is an error, not a trace level. |
+| `--progress-interval DURATION` | `2s` | Least time between two periodic snapshots, written as `ms`, `s` or `m`, from `250ms` to `60s`. Phase changes and the final summary are not delayed. |
+| `--progress-format human\|jsonl` | `human` | Formats status only, never a result. `jsonl` alone does not turn redirected status on: add `--progress on` or `--progress-file`. |
+| `--progress-destination auto\|stdout\|stderr` | `auto` | The stream for status. Cannot be combined with `--progress-file`. |
+| `--progress-file PATH` | none | Created or truncated before any work, so a path that cannot be created is an error before anything runs. Counts as asking for status under `auto`. |
+| `--color auto\|always\|never` | `auto` | Applies to human status only. `auto` colors only a terminal whose `TERM` is set and is not `dumb`, with no `NO_COLOR`. `always` overrides that detection. `jsonl` is never colored. |
+
+### Verbosity
+
+- **`quiet`**: no status. Fatal errors and the `warning:` diagnostics above still print. A
+  `jsonl` stream that was asked for receives one `run_failed` event if the run fails.
+- **`normal`** emits:
+  - the start;
+  - each phase, except one that ends inside its first interval with nothing to say;
+  - at most one snapshot per interval;
+  - a warning count with one representative;
+  - one final summary: completed, partial or failed.
+- **`verbose`** adds:
+  - the execution choices of a phase (optimizer, threads, maximum iterations, Monte Carlo samples
+    and seed);
+  - every phase at once;
+  - an optimizer's rejection reasons with the trace's bounded detail;
+  - the artifacts written;
+  - up to five representative warnings.
+
+  Snapshots are still at most one per interval.
+
+No level prints one line per subject, record, ODE solve, likelihood evaluation, candidate or draw.
+`--solver-telemetry PATH` remains the per-solve cost diagnostic.
+
+A run whose result records captured failures ends as **partial**, never "completed", with its
+counts named. The kinds are failed subjects, simulation tasks, draws, candidates and points. The
+result keeps every typed failure record; status only aggregates them.
+
+An information phase names its declared operator (for example `monte_carlo_expected_fim`), never
+"the FIM".
+
+### Human status
+
+On a terminal, a snapshot is redrawn in place on one line. It is erased before a warning or a
+printed result. At a phase change and at the end of the run, the line it was on is replaced by
+one that ends in a newline. Status that is forced onto a stream that is
+not a terminal is appended, one line per event, with no cursor movement. Control characters in
+paths and messages are replaced, every state has a word as well as a color, and a line is at most
+16 KiB.
+
+### JSON lines
+
+Each line is one complete `mantra.progress-event/v1alpha1` object; its schema is
+[`schemas/progress-event.schema.json`](../schemas/progress-event.schema.json). The fields:
+- `schema_version`, `sequence`, `elapsed_ms`, `level`, `event`, `command` and `status` are always
+  present;
+- `sequence` increases by one per emitted event, and an update that was coalesced takes no number;
+- `elapsed_ms` is monotonic time since the start, and the wall-clock start appears only on
+  `run_started`;
+- counts are integers, and a total that is not known is omitted;
+- a metric that is not finite is omitted;
+- free text cut to keep a line within 16 KiB is marked `truncated: true`.
+
+The event kinds:
+- `run_started`, `phase_started`, `phase_completed`;
+- `progress` and `fit_iteration`, both coalesced: `coalesced` counts the updates a snapshot
+  replaced;
+- `warning_summary`, `artifact_written`;
+- `run_completed`, `run_partial`, `run_failed`.
+
+The stream is a live operational view, not a result and not an audit trail: it is rate-limited and
+coalesced, and every iteration and failure is kept in the result instead.
+
+### Buffers and pipes
+
+Status cannot fill a pipe the caller is not draining, and cannot stall the run:
+- Off a terminal the default is silent.
+- Library threads only update a few atomic counters, replace the latest iteration under a
+  `try_lock`, and `try_send` a bounded number of lifecycle messages. One reporter thread does the
+  writing.
+- A stalled destination therefore never blocks the computation or grows its memory.
+- The end of the run waits at most two seconds for the last lines.
+- The first failed write turns status off for the rest of the run, without touching its result.
+  This includes a closed pipe.
+
+A caller that forces status onto stdout or stderr is responsible for draining that pipe. To
+monitor a run from another program, use `--progress-file`.
+
+## Examples
+
+```sh
+# Interactive: the result goes to a file, status to the terminal on stdout.
+mantra fit model.json events.json --output fit.json
+
+# The result piped on stdout; status on the terminal's stderr, never in the pipe.
+mantra fit model.json events.json | jq .objective
+
+# Nothing but the result and diagnostics.
+mantra fit model.json events.json --output fit.json --quiet
+
+# Every outer iteration, rate limited to two per second.
+mantra fit model.json events.json --output fit.json -v --progress-interval 500ms
+
+# Machine monitoring: JSON lines in a file, read by another process.
+mantra sir model.json events.json --fit-result fit.json --output sir.json \
+    --progress-format jsonl --progress-file sir.progress.jsonl
+
+# Captured by a script, with status kept in a separate stream it drains itself.
+mantra simulate model.json events.json --replicates 1000 --progress on \
+    --progress-destination stderr 2> status.log > simulation.json
+```
+
+## R
+
+The R package (`bindings/r`) runs the same commands in process (issue #43). Its status arrives as
+the same JSON events, on R's own thread while the command runs, and is drawn with the `cli`
+package:
+- an alert for each phase;
+- a progress bar for a count;
+- a status line for an optimizer's iterations;
+- a success, partial or failure alert at the end.
+
+It is on by default in an interactive session and off otherwise (`Rscript`). Each `mantra_*`
+function takes `progress = mantra_progress(...)`, and `options(mantra.progress = )` sets the
+default:
+- `show`;
+- `verbosity`;
+- `interval`;
+- `file`, which writes the JSON lines to a path;
+- `on_event`, a function given each event in place of the drawing.
+
+R raises the command's warnings when it returns, as it did before.

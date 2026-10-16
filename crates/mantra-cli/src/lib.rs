@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod progress;
+
 #[derive(Debug, Parser)]
 #[command(
     name = "mantra",
@@ -78,6 +80,54 @@ pub struct Cli {
         value_name = "STATE=ATOL"
     )]
     generic_ode_state_atol: Vec<String>,
+    #[command(flatten)]
+    progress: progress::ProgressArgs,
+}
+
+impl Command {
+    /// The subcommand's name, and whether this invocation writes a structured payload (a JSON
+    /// result or a bundle manifest) to stdout: every command that has an `--output` prints there
+    /// without one, a bundle's manifest included. Status is never resolved to that stream
+    /// (issue #76). Exhaustive, so a new command must decide.
+    fn invocation(&self) -> (&'static str, bool) {
+        match self {
+            Command::BindData { output, .. } => ("bind-data", output.is_none()),
+            Command::ValidateData { output, .. } => ("validate-data", output.is_none()),
+            Command::InspectModel { output, .. } => ("inspect-model", output.is_none()),
+            Command::Compose { .. } => ("compose", false),
+            Command::ComposeStage { .. } => ("compose-stage", false),
+            Command::ComposeRebindEvents { output, .. } => {
+                ("compose-rebind-events", output.is_none())
+            }
+            Command::LowerModel { output, .. } => ("lower-model", output.is_none()),
+            Command::Units { .. } => ("units", true),
+            Command::InspectOccasions { output, .. } => ("inspect-occasions", output.is_none()),
+            Command::Simulate { output, .. } => ("simulate", output.is_none()),
+            Command::Metrics { output, .. } => ("metrics", output.is_none()),
+            Command::Outputs { output, .. } => ("outputs", output.is_none()),
+            Command::Design { output, .. } => ("design", output.is_none()),
+            Command::DesignSampling { output, .. } => ("design-sampling", output.is_none()),
+            Command::Explore { output, .. } => ("explore", output.is_none()),
+            Command::ExploreSensitivity { output, .. } => ("explore-sensitivity", output.is_none()),
+            Command::EvaluatePopulation { output, .. } => ("evaluate-population", output.is_none()),
+            Command::Diagnostics { output, .. } => ("diagnostics", output.is_none()),
+            Command::Information { output, .. } => ("information", output.is_none()),
+            Command::Decode { output, .. } => ("decode", output.is_none()),
+            Command::Classify { output, .. } => ("classify", output.is_none()),
+            Command::Geometry { output, .. } => ("geometry", output.is_none()),
+            Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
+            Command::Identifiability { output, .. } => ("identifiability", output.is_none()),
+            Command::Uncertainty { output, .. } => ("uncertainty", output.is_none()),
+            Command::Sir { output, .. } => ("sir", output.is_none()),
+            Command::Fit { output, .. } => ("fit", output.is_none()),
+            Command::FitOccasion { output, .. } => ("fit-occasion", output.is_none()),
+            Command::FitGroup { output, .. } => ("fit-group", output.is_none()),
+            Command::FitGroupOccasion { output, .. } => ("fit-group-occasion", output.is_none()),
+            Command::VerifyBundle { output, .. } => ("verify-bundle", output.is_none()),
+            Command::Optimizers => ("optimizers", true),
+            Command::Schema { .. } => ("schema", false),
+        }
+    }
 }
 
 // The declared stopping and step-acceptance rules of a fit (issue #263), shared by every `fit*`
@@ -1099,6 +1149,16 @@ enum Command {
     },
 }
 
+/// The execution choices a phase shows at `--verbosity verbose` (issue #76).
+fn progress_settings<const N: usize>(
+    settings: [(&str, String); N],
+) -> std::collections::BTreeMap<String, String> {
+    settings
+        .into_iter()
+        .map(|(key, value)| (key.to_string(), value))
+        .collect()
+}
+
 fn parse_information_kind(value: &str) -> Result<information::InformationKind> {
     serde_json::from_value(json!(value))
         .with_context(|| format!("unknown information kind '{value}'"))
@@ -1300,6 +1360,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<model::ModelPackage>(
                 model::MODEL_PACKAGE_SCHEMA,
                 "MANTRA model package",
+            )?,
+        ),
+        (
+            "progress-event.schema.json",
+            contract_schema::<progress::event::ProgressEvent>(
+                progress::event::SCHEMA_VERSION,
+                "MANTRA progress event",
             )?,
         ),
         (
@@ -1900,6 +1967,17 @@ pub trait Frontend {
     fn warning(&self, message: &str);
     /// The environment a run bundle records.
     fn environment(&self) -> bundle::BundleEnvironment;
+    /// Which of the process's streams are terminals, for where live status may go (issue #76).
+    /// The default is no terminal: automatic status stays off.
+    fn streams(&self) -> progress::Streams {
+        progress::Streams::default()
+    }
+    /// A channel the frontend renders status from itself, one `mantra.progress-event/v1alpha1`
+    /// JSON line per message (the R package). Used under `--progress on` with no other
+    /// destination; a full channel drops lines rather than wait.
+    fn progress_host(&self) -> Option<std::sync::mpsc::SyncSender<String>> {
+        None
+    }
 }
 
 /// The `mantra` binary's frontend: stdout, stderr and the process arguments.
@@ -1916,6 +1994,10 @@ impl Frontend for Terminal {
 
     fn environment(&self) -> bundle::BundleEnvironment {
         bundle::BundleEnvironment::capture(std::env::args().collect())
+    }
+
+    fn streams(&self) -> progress::Streams {
+        progress::Streams::of_process()
     }
 }
 
@@ -1954,12 +2036,18 @@ impl LoadedEvaluation {
 struct Ctx<'a> {
     frontend: &'a dyn Frontend,
     backend: model::GenericOdeBackendChoice,
+    /// Live status (issue #76): phases, artifacts and captured-failure counts of the run.
+    progress: &'a progress::Reporter,
 }
 
 impl Ctx<'_> {
     fn write_json<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
         match output {
-            Some(path) => write_json_file(value, path),
+            Some(path) => {
+                write_json_file(value, path)?;
+                self.progress.artifact(path);
+                Ok(())
+            }
             None => {
                 self.frontend
                     .stdout(&String::from_utf8(serde_json::to_vec_pretty(value)?)?);
@@ -1968,11 +2056,27 @@ impl Ctx<'_> {
         }
     }
 
+    /// Writes a run bundle, as its own phase of the run's status (issue #76).
+    fn write_bundle(
+        &self,
+        builder: bundle::RunBundleBuilder,
+        directory: &Path,
+        overwrite: bool,
+    ) -> Result<bundle::RunBundleManifest> {
+        let _phase = self.progress.phase("bundle");
+        let manifest = builder
+            .write_atomically(directory, overwrite)
+            .map_err(anyhow::Error::msg)?;
+        self.progress.artifact(directory);
+        Ok(manifest)
+    }
+
     fn load(
         &self,
         model_path: &Path,
         events_path: &Path,
     ) -> Result<(model::ModelPackage, data::SegmentedPopulation)> {
+        let _phase = self.progress.phase("load");
         let bytes =
             fs::read(model_path).with_context(|| format!("read {}", model_path.display()))?;
         let package = model::load_model_package(&bytes)
@@ -2024,6 +2128,7 @@ impl Ctx<'_> {
         package: &model::ModelPackage,
         population: &data::SegmentedPopulation,
     ) -> Result<model::ExecutableModelPlan> {
+        let _phase = self.progress.phase("compile");
         let plan = package.compile().map_err(anyhow::Error::msg)?;
         if let Some(occasion_block) = plan.occasion_block.as_ref() {
             engine::occasions::validate_rule_against_declarations(
@@ -2148,25 +2253,58 @@ where
 /// Runs a parsed invocation, writing `--solver-telemetry` (when given) even when the command
 /// fails: a solve that ran out of step budget is exactly the case whose step counts are worth
 /// seeing.
+///
+/// Live status (issue #76) is resolved here, before any input is read: a refused destination or
+/// a progress file that cannot be created fails before any work, and the run's last status line
+/// is written before this returns, on success and on error alike.
 pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
+    let (command, stdout_payload) = cli.command.invocation();
+    let host = frontend.progress_host();
+    let resolved = progress::resolve(
+        &cli.progress,
+        stdout_payload,
+        &frontend.streams(),
+        host.is_some(),
+    )
+    .map_err(anyhow::Error::msg)?;
+    let reporter = progress::Reporter::start(resolved, command, host)?;
+    let guarded = progress::Guarded {
+        inner: frontend,
+        reporter: &reporter,
+    };
+    let frontend: &dyn Frontend = if reporter.is_on() { &guarded } else { frontend };
     let solver_telemetry = cli.solver_telemetry.clone();
     if solver_telemetry.is_some() {
         engine::telemetry::reset();
         engine::telemetry::enable();
     }
-    let outcome = run(cli, frontend);
-    if let Some(path) = solver_telemetry {
-        engine::telemetry::disable();
-        write_json_file(&engine::telemetry::snapshot(), path.as_path())?;
-    }
+    let outcome = match reporter.observer() {
+        Some(observer) => {
+            mantra_api::exec::progress::observe(observer, || run(cli, frontend, &reporter))
+        }
+        None => run(cli, frontend, &reporter),
+    };
+    let outcome = match solver_telemetry {
+        Some(path) => {
+            engine::telemetry::disable();
+            write_json_file(&engine::telemetry::snapshot(), path.as_path()).and(outcome)
+        }
+        None => outcome,
+    };
+    reporter.finish(match &outcome {
+        Ok(Exit::Success) => reporter.completed_outcome(),
+        Ok(Exit::Failure) => progress::Outcome::Failed("the command reported a failure".into()),
+        Err(error) => progress::Outcome::Failed(error.to_string()),
+    });
     outcome
 }
 
-fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
+fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Result<Exit> {
     let generic_ode_solver = generic_ode_solver_policy_from_cli(&cli)?;
     let ctx = &Ctx {
         frontend,
         backend: generic_ode_solver.backend,
+        progress: reporter,
     };
     match cli.command {
         Command::BindData {
@@ -2450,6 +2588,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             );
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("simulation");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
@@ -2515,6 +2654,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     ];
                     let qualified = report.source.qualified;
                     let failures = report.simulation.failures.len();
+                    ctx.progress.failures("failed_simulation_tasks", failures);
                     if output.is_some() || bundle.is_none() {
                         ctx.write_json(&report, output.as_deref())?;
                     }
@@ -2569,6 +2709,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     ];
                     let qualified = report.source.qualified;
                     let failures = report.simulation.failures.len();
+                    ctx.progress.failures("failed_simulation_tasks", failures);
                     if output.is_some() || bundle.is_none() {
                         ctx.write_json(&report, output.as_deref())?;
                     }
@@ -2608,9 +2749,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     }
                     let builder =
                         builder.with_counts(usize::from(!outcome.qualified), outcome.failures);
-                    let manifest = builder
-                        .write_atomically(bundle_dir, overwrite)
-                        .map_err(anyhow::Error::msg)?;
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                     if output.is_none() {
                         ctx.frontend
                             .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -2655,6 +2794,8 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     )
                     .map_err(anyhow::Error::msg)?
                 };
+                ctx.progress
+                    .failures("failed_simulation_tasks", report.failures.len());
                 ctx.write_json(&report, output.as_deref())?;
             } else {
                 anyhow::ensure!(
@@ -2776,6 +2917,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             );
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("derived_metrics");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
@@ -2827,6 +2969,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             let (package, population) = ctx.load(&source, &events)?;
             let document = load_events(&events)?.document;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("output_traces");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
@@ -2877,6 +3020,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("design_search");
             let template = load_events(&events)?.document;
             let mut inputs = design::UncertaintyInputs::default();
             if let Some(path) = &parameter_uncertainty_report {
@@ -2949,6 +3093,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             overwrite,
         } => {
             let (package, _) = ctx.load(&source, &events)?;
+            let _phase = ctx.progress.phase("design_sampling");
             let template = load_events(&events)?.document;
             let design_request: design::sampling::ExperimentalDesignRequest = read_json(&request)?;
             let policy = model::RuntimePolicy {
@@ -2963,6 +3108,10 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 &policy,
             )
             .map_err(anyhow::Error::msg)?;
+            ctx.progress.failures(
+                "not_evaluable_evaluations",
+                report.optimization.not_evaluable_evaluations,
+            );
             if let Some(bundle_dir) = &bundle {
                 let selected_converged = report.selected.converged;
                 let status = if selected_converged {
@@ -3008,9 +3157,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     serde_json::to_vec_pretty(&report.selected_events)?,
                 )
                 .with_counts(not_converged, report.optimization.not_evaluable_evaluations);
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -3056,6 +3203,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 (explore::AnchorSpec::Model, None) => {}
             }
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("exploration");
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 generic_ode_solver,
@@ -3092,6 +3240,8 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 },
             )
             .map_err(anyhow::Error::msg)?;
+            ctx.progress
+                .failures("failed_points", exploration.report.denominators.failed);
             if let Some(bundle_dir) = &bundle {
                 let denominators = &exploration.report.denominators;
                 let status = if denominators.failed == 0
@@ -3106,7 +3256,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 };
                 let points = explore::point_table_ndjson(&exploration.header, &exploration.points)
                     .map_err(anyhow::Error::msg)?;
-                let manifest = bundle::RunBundleBuilder::new(
+                let builder = bundle::RunBundleBuilder::new(
                     format!(
                         "run-{}",
                         bundle::format_utc_rfc3339(std::time::SystemTime::now())
@@ -3140,9 +3290,8 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 .with_counts(
                     denominators.profile_not_converged + denominators.profile_at_bound,
                     denominators.failed,
-                )
-                .write_atomically(bundle_dir, overwrite)
-                .map_err(anyhow::Error::msg)?;
+                );
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -3190,6 +3339,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 (explore::AnchorSpec::Model, None) => "model",
             };
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("sensitivity");
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 generic_ode_solver,
@@ -3228,6 +3378,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("evaluation");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = model::RuntimePolicy {
@@ -3333,6 +3484,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("diagnostics");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = model::RuntimePolicy {
@@ -3561,9 +3713,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                                 .context("serialize occasion population evaluation")?,
                         );
                 }
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -3586,6 +3736,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 package.scientific_model = fitted.model;
             }
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("evaluation");
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
@@ -3611,6 +3762,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("evaluation");
             anyhow::ensure!(
                 plan.population_mixture.is_some(),
                 "classify requires a model declaring population_mixture (or gauss_hermite_cohort, \
@@ -3654,9 +3806,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     serde_json::to_vec_pretty(&report).context("serialize classification")?,
                 )
                 .with_counts(evaluation.failed_subjects, evaluation.failed_subjects);
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -3682,6 +3832,23 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
+            // The declared operator, never "the FIM" (issue #76).
+            let kind_name = match serde_json::to_value(kind)? {
+                Value::String(name) => name,
+                declared => declared.to_string(),
+            };
+            let _phase = ctx.progress.phase_with(
+                "information",
+                Some(&kind_name),
+                if kind == information::InformationKind::MonteCarloExpectedFim {
+                    progress_settings([
+                        ("samples", samples.to_string()),
+                        ("seed", seed.to_string()),
+                    ])
+                } else {
+                    progress_settings([])
+                },
+            );
 
             if matrix_free_check {
                 let assert_matrices_close = |reconstructed: &[Vec<f64>],
@@ -3773,6 +3940,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let _phase = ctx.progress.phase("geometry");
             let request = match request {
                 Some(path) => read_json(&path)?,
                 None => geometry::GeometryRequest::default(),
@@ -3802,6 +3970,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("laplace_adequacy");
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 capture_subject_failures: capture_failures,
@@ -3849,6 +4018,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             };
             let source_model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let start_plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("identifiability");
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
@@ -3905,6 +4075,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let _phase = ctx.progress.phase("uncertainty");
             let mut fitted: fit::FitResult = read_json(&fit_result)?;
             let request_document = parameter_uncertainty_request(request.as_deref(), draws, d_ofv)?;
             let policy = model::RuntimePolicy {
@@ -3921,6 +4092,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 &request_document,
             )
             .map_err(anyhow::Error::msg)?;
+            ctx.progress.failures("failed_draws", report.counts.failed);
             fitted.uncertainty = Some(report.clone());
             if let Some(ref bundle_dir) = bundle {
                 let status = if report.qualification.qualified {
@@ -3960,9 +4132,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     serde_json::to_vec_pretty(&report)?,
                 )
                 .with_counts(report.diagnostics.len(), report.counts.failed);
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -3985,6 +4155,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let _phase = ctx.progress.phase("sir");
             let fitted: fit::FitResult = read_json(&fit_result)?;
             let request_document: fit::SirRequest = request
                 .as_deref()
@@ -4006,6 +4177,10 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 &request_document,
             )
             .map_err(anyhow::Error::msg)?;
+            ctx.progress.failures(
+                "failed_candidates",
+                report.candidate_counts.evaluation_failed,
+            );
             if let Some(path) = uncertainty_output.as_deref() {
                 ctx.write_json(&report.uncertainty, Some(path))?;
             }
@@ -4057,9 +4232,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     report.candidate_counts.evaluation_failed
                         + report.candidate_counts.outside_declared_domain,
                 );
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -4150,9 +4323,25 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 max_quadrature_points_per_subject: marginal.max_points(),
                 ..model::RuntimePolicy::default()
             };
+            let _phase = ctx.progress.phase_with(
+                "fit",
+                None,
+                progress_settings([
+                    ("optimizer", opt_kind.name().to_string()),
+                    (
+                        "threads",
+                        threads.map_or_else(|| "default".to_string(), |n| n.to_string()),
+                    ),
+                    ("max_iterations", config.max_iterations.to_string()),
+                ]),
+            );
             let mut result =
                 fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
                     .map_err(anyhow::Error::msg)?;
+            ctx.progress.failures(
+                "failed_subjects",
+                result.population_evaluation.failures.len(),
+            );
             ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
             anyhow::ensure!(
                 !no_uncertainty
@@ -4171,6 +4360,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 })
                 .transpose()?;
             if let Some(ref request_document) = uncertainty_request_document {
+                let _phase = ctx.progress.phase("uncertainty");
                 let uncertainty = fit::estimate_parameter_uncertainty(
                     &package,
                     &result,
@@ -4182,6 +4372,9 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 result.uncertainty = Some(uncertainty);
             }
 
+            let _phase = trace_request
+                .is_some()
+                .then(|| ctx.progress.phase("output_traces"));
             let trace_report = trace_request
                 .as_ref()
                 .map(|request| {
@@ -4336,9 +4529,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                     );
                 }
 
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
 
                 if output.is_none() {
                     ctx.frontend
@@ -4370,6 +4561,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("fit");
             anyhow::ensure!(
                 plan.occasion_block.is_some(),
                 "mantra fit-occasion requires an occasion-level random-effect block; use `mantra \
@@ -4410,6 +4602,10 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
             )
             .map_err(anyhow::Error::msg)?;
             ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
+            ctx.progress.failures(
+                "failed_subjects",
+                result.occasion_population_evaluation.failed_subjects,
+            );
 
             anyhow::ensure!(
                 !no_uncertainty
@@ -4428,6 +4624,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 })
                 .transpose()?;
             if let Some(ref request_document) = uncertainty_request_document {
+                let _phase = ctx.progress.phase("uncertainty");
                 let uncertainty = fit::estimate_occasion_parameter_uncertainty(
                     &package,
                     &result,
@@ -4518,9 +4715,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                             serde_json::to_vec_pretty(uncertainty)?,
                         );
                 }
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -4548,6 +4743,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("fit");
             anyhow::ensure!(
                 !plan.group_chain.is_empty(),
                 "mantra fit-group requires a compiled plan with a group-level random-effect \
@@ -4683,9 +4879,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                                 serde_json::to_vec_pretty(uncertainty)?,
                             );
                     }
-                    let manifest = builder
-                        .write_atomically(bundle_dir, overwrite)
-                        .map_err(anyhow::Error::msg)?;
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                     if output.is_none() {
                         ctx.frontend
                             .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -4737,6 +4931,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 })
                 .transpose()?;
             if let Some(ref request_document) = uncertainty_request_document {
+                let _phase = ctx.progress.phase("uncertainty");
                 let uncertainty = fit::estimate_group_parameter_uncertainty(
                     &package,
                     &result,
@@ -4821,9 +5016,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                             serde_json::to_vec_pretty(uncertainty)?,
                         );
                 }
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);
@@ -4851,6 +5044,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let _phase = ctx.progress.phase("fit");
             anyhow::ensure!(
                 plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none(),
                 "mantra fit-group-occasion requires a compiled plan with exactly one, \
@@ -4903,6 +5097,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                 })
                 .transpose()?;
             if let Some(ref request_document) = uncertainty_request_document {
+                let _phase = ctx.progress.phase("uncertainty");
                 let uncertainty = fit::estimate_group_occasion_parameter_uncertainty(
                     &package,
                     &result,
@@ -4987,9 +5182,7 @@ fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
                             serde_json::to_vec_pretty(uncertainty)?,
                         );
                 }
-                let manifest = builder
-                    .write_atomically(bundle_dir, overwrite)
-                    .map_err(anyhow::Error::msg)?;
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
                         .stdout(&serde_json::to_string_pretty(&manifest)?);

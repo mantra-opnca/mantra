@@ -345,7 +345,10 @@ crates/
                        through, in the order the policy's numerical mode declares (`strict`: left fold;
                        opt-in `relaxed`: fixed pairwise tree, last bits differ, named in the result), and
                        `backend` is the typed batch boundary a device backend would implement
-                       (`docs/execution-contract.md`)
+                       (`docs/execution-contract.md`). `progress` is the live-status observer (#76), a
+                       task context: a finalized `FitIteration` reports through `run_context::stamped`,
+                       `map_outer` counts its tasks and silences what they report, and a few long serial
+                       or flattened loops tick a `Counter`; nothing reads it back, so no result moves
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
@@ -368,7 +371,11 @@ crates/
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so
-                       a binding runs the binary's own commands (`run_args`, `command_spec`)
+                       a binding runs the binary's own commands (`run_args`, `command_spec`). Live status
+                       (#76, `src/progress/`, `docs/cli-output.md`) is resolved once per invocation from
+                       whether stdout carries the result and which streams are terminals (`Frontend::
+                       streams`; R renders the `mantra.progress-event/v1alpha1` lines it gets through
+                       `Frontend::progress_host` with cli); off a terminal the default is silent
 adapters/pharmpy/    bounded, certificate-producing PharmPy transport adapter (Python)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per
                        CLI subcommand, generated from `command_spec()` (`tools/generate-commands.R`),
