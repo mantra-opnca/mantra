@@ -1,32 +1,37 @@
 # `generic_ode` stepper default and the accuracy gap (issue #251)
 
-Issue #251 found that on the FeRx Michaelis-Menten model the default `bdf` stepper was 100-200x less accurate than
-`tsit45` (Q off by 3.3e-5 at the reported conditional mode, true score at that mode 7e-3). Its first half, a tolerance
+Issue #251 found that on the FeRx Michaelis-Menten model the default `bdf` stepper was far less accurate than
+`tsit45`: at the reported conditional mode `bdf`'s worst Q error is 3.3e-05 against `tsit45`'s 6.2e-07 (53x) and the true score
+there is 7.1e-03 against 9.9e-05 (72x; the mode table below). Its first half, a tolerance
 knob, landed with issue #253. This directory answers the second half: **why is `bdf` that much worse, and what should
 the default be?** Everything below is scored against an independent oracle (SciPy DOP853 at rtol 1e-12, atol 1e-14, which
 shares no code with MANTRA), and accuracy is judged first; wall time only breaks ties and bounds the damage on stiff models.
 
 ## Result
 
-1. **The confounder is `bdf`'s error per `rtol`, not an absolute-tolerance floor.** At the same `rtol`, `bdf`'s global
-   error is about 100x `tsit45`'s on non-stiff models (the first table), so `bdf` at `rtol` 1e-10 reproduces `tsit45` at 1e-8
-   (the mode table). Dense-output interpolation is not responsible (on `mm_oral_ode`, a final observation reached by a direct step to the stop time has the same error as one reached by interpolation), and
-   shrinking `atol` from 1e-10 to 1e-14 changes the conditional-mode error by under 2x (it only matters for predictions below `atol`, which carry no
-   weight in the mode).
+1. **The confounder is `bdf`'s error per `rtol`, not an absolute-tolerance floor.** At `rtol` 1e-8, `bdf`'s global
+   error is 21x to 29x `tsit45`'s on `mm_oral_ode` (over the four scored quantities) and 1.0x to 116x on
+   `warfarin_ode_laplace` (the first table), so `bdf` at `rtol` 1e-10 lands where `tsit45` does at 1e-8: Q error at the mode 7.2e-07 against 6.2e-07
+   (the mode table). Shrinking `atol` from 1e-10 to 1e-14 changes no column of the conditional-mode error by more than 1.5x (it only matters for predictions below `atol`, which carry no
+   weight in the mode). That dense-output interpolation is not responsible (on `mm_oral_ode`, a final observation reached by a direct step to the stop time has the same error as one reached by
+   interpolation) was measured once with a temporary patch and is not regenerated; producer change pending.
 2. **All of the conditional mode's solver error enters through the second-order solve.** Swapping *only* `second_order` to `tsit45`
-   reproduces every `tsit45`-everywhere number; swapping value-only, first order or higher order alone changes nothing (the mode table).
-   The objective follows (the second-order swap alone brings the objective difference to 0.0), and fitted parameters move from a 3.5e-4
-   relative error to 1.5e-6 at unchanged wall time (the fit table).
+   reproduces every `tsit45`-default number in the mode table to the last digit; swapping value-only, first order or higher order alone reproduces
+   every `bdf`-default number (the script asserts both). In the fits, the shipped default (`auto` at second order) moves the fitted parameters from a
+   3.5e-04 relative deviation from the reference to 1.5e-06 on `mm_oral_ode`
+   (3.2e-07 to 6.5e-08 on `warfarin_ode_laplace`) at wall times of
+   80 s and 79 s (the fit table).
 3. **The shipped default is now `second_order = auto`**: `GenericOdeSolverMethod::Auto` runs `tsit45` and falls back to `bdf`
    when `tsit45` fails with a typed stiffness symptom (`StepBudgetExceeded` or `MinimumStepSizeReached`). Everything else stays `bdf`.
    `tsit45` is not safe as an unconditional default: on a TMDD binding-rate ladder it exceeds its step budget from kon = 1000 at value-only and
-   second order, and at first order it succeeds but crawls (2.4 s against 49 ms). `auto` recovers (the stiffness table) at about 3x `bdf`'s cost on the
-   stiffest rungs and about 2x on moderately stiff ones.
-4. **The population gradient still differs from FeRx by 4.8e-3 relative with the shipped default**, and this is by decision. Its error needs the
-   higher-order solve as well: swapping second and higher order to `tsit45` reproduces the `tsit45`-everywhere gradient exactly, either alone leaves the error,
-   and value-only and first order are irrelevant. Making `higher_order` `auto` too costs about 60% more fit wall time and does not move the fitted optimum, so it
-   was not made the default; `--generic-ode-solver-higher-order auto` closes the gap, and it is recorded as the known finding
-   `mantra-default-higher-order-bdf-population-gradient` in `validation/ferx/known_findings.json`.
+   second order, and at first order it succeeds but crawls (2.4 s against 48 ms). `auto` recovers (the stiffness table); its
+   second-order wall time over `bdf`'s is 0.4x at kon = 0.03, 0.5x at kon = 1, 0.8x at kon = 10, 2.0x at kon = 100, 3.6x at kon = 1000, 3.0x at kon = 10000.
+4. **The population gradient still differs from FeRx with the shipped default**, and this is by decision; the size of the difference and which orders it needs are
+   the FeRx study's, in [`validation/ferx/README.md`](../ferx/README.md) and the known finding `mantra-default-higher-order-bdf-population-gradient`
+   in `validation/ferx/known_findings.json`. Making `higher_order` `auto` too (`auto_second_and_higher`, the fit table) costs 1.60x the default's fit wall time on
+   `mm_oral_ode` and 1.67x on `warfarin_ode_laplace` and leaves the maximum relative parameter deviation at 1.5e-06
+   (1.5e-06 for the default) and 1.0e-07 (6.5e-08), so it
+   was not made the default; `--generic-ode-solver-higher-order auto` selects it.
 
 ## Raw-solve accuracy against the oracle (non-stiff cases)
 
@@ -92,7 +97,7 @@ completes). A failure is a result, not a harness error.
 | 1000 | 1.0 ms | FAIL: StepBudgetExceeded | 14.5 ms | 59.1 ms | FAIL: StepBudgetExceeded | 212.1 ms |
 | 10000 | 1.2 ms | FAIL: StepBudgetExceeded | 14.3 ms | 71.6 ms | FAIL: StepBudgetExceeded | 213.7 ms |
 
-`esdirk34` is 5-8x slower than `bdf` and stops at higher order from kon = 10; `rodas4` times out (240 s cap) on every case, including the non-stiff ones
+`esdirk34` is 4.5x to 14x slower than `bdf` at value-only, first and second order wherever both complete, and stops at higher order from kon = 10; `rodas4` times out (240 s cap) on every case, including the non-stiff ones
 (`reports/stepper_grid.json`). Neither is a candidate default. The grid reports `esdirk34`'s stop as `NonlinearSolverDiverged`; it was diffsol's limit of 50 Newton
 retries over a whole solve, lifted since (issue #270), and the grid has not been re-run with it lifted.
 
@@ -118,15 +123,10 @@ yardstick). `default` is the shipped policy (`auto` at second order); `bdf_every
 | `warfarin_ode_laplace` | `tsit45_all_orders` | yes | 107 | 28 | 6.5e-08 | 2.6e-08 |
 | `warfarin_ode_laplace` | `tsit45_all_orders_rtol_1e-10` | yes | 248 | 28 | 0.0e+00 | 0.0e+00 |
 
-Tightening `bdf`'s rtol (`bdf_rtol_1e-10`) costs about twice the wall time of the shipped default and is mixed on accuracy (7x further from the reference on `mm_oral_ode`, 3x closer on warfarin); `tsit45` at every order costs
-more than the shipped default for no further gain at the optimum. Reproduce: `just generic-ode-stepper-fit-cost` (about 25 minutes).
-
-## Other kernels are untouched
-
-`validation/scripts/noise_floor_analytical_invariance.py` (built from #253) run against a binary from the commit before this change: every analytical,
-matrix-exponential and mammillary fixture (`evaluate-population`, with and without the identifiability subspace, and a short `lbfgs` fit) is byte-identical,
-and the `generic_ode` controls differ, as they must for the comparison to be able to detect anything. The bitwise occasion/IOV golden
-(`crates/mantra-engine/tests/golden/occasion_dose_paths.json`) changed only in the five second-order `generic_ode_bolus` entries.
+Tightening `bdf`'s rtol (`bdf_rtol_1e-10`) costs 1.9x (`mm_oral_ode`) and 1.8x (`warfarin_ode_laplace`) the wall time of the shipped default and is mixed on accuracy
+(7.1x the default's parameter deviation on `mm_oral_ode`, 0.32x on warfarin); `tsit45` at every order (`tsit45_all_orders`) costs
+1.7x and 1.8x the shipped default's wall time for the same deviation at the optimum.
+Reproduce: `just generic-ode-stepper-fit-cost` (the arms' fit wall times sum to 26 minutes).
 
 ## What is not covered
 
@@ -134,7 +134,6 @@ and the `generic_ode` controls differ, as they must for the comparison to be abl
 - First-order `auto`: it is accepted (and tested to fall back) but crawls on stiff models rather than failing, so it is not a default. The checkpointed adjoint
   still requires `bdf` at first order and is unaffected by the new default.
 - `auto` inside window-integral and output-integral solves is rejected explicitly (those paths accumulate into a caller-owned integral and cannot retry).
-- The full `just validation` and `just ferx-optimizer-benchmark` have not been rerun for this change (they are scheduled after #254).
 
 ## Evidence in the test suite
 
@@ -143,3 +142,11 @@ and the `generic_ode` controls differ, as they must for the comparison to be abl
 Lambert-W solution; fails if `auto` is not actually `tsit45`), `auto_second_order_falls_back_to_bdf_bitwise_on_a_stiff_system` (explicit `tsit45` hits
 `StepBudgetExceeded` and `auto` equals `bdf` bit for bit). `mantra-model`: `generic_ode_solver_policy_defaults_to_auto_at_second_order_only`. `mantra-cli`:
 `omitted_generic_ode_solver_flags_keep_the_per_order_default`. The FeRx cross-validation gates the shipped default through `mm_oral_ode_default_solver`.
+
+## History
+
+- 2026-10-03 (`e31d099e`, #251): the change of `second_order` to `auto`. Every analytical, matrix-exponential and mammillary fixture was
+  checked byte-identical against a binary from the commit before it with `validation/scripts/noise_floor_analytical_invariance.py` (the `generic_ode`
+  controls differing, as they must for the comparison to detect anything), and the bitwise occasion/IOV golden
+  (`crates/mantra-engine/tests/golden/occasion_dose_paths.json`) changed only in its second-order `generic_ode_bolus` entries; those runs wrote no report
+  and are not repeated here. The full `just validation` and `just ferx-optimizer-benchmark` were scheduled after #254.
