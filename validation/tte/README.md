@@ -74,13 +74,13 @@ same model). The traces show:
    does not depend on the shape parameter (`k`, `gamma`), so that coordinate's entry was exactly zero and only
    the metric ridge (`1e-6`) remained. The other four families' weights depend on their residual parameter,
    so their entry is nonzero.
-2. A `1e-6` metric entry makes the Riemannian gradient `1e5` to `1e6` and a unit radius a step of about `1e3`
-   in the log shape coordinate, so the first four candidates overflowed (`exp(1000)` fails validation or
-   gives non-finite individual parameters) and were rejected.
+2. A `1e-6` metric entry makes the Riemannian gradient enormous and a unit radius a huge step in the log
+   shape coordinate, so the first candidates overflowed (`exp` of that step fails validation or gives
+   non-finite individual parameters) and were rejected (see History for the sizes seen).
 3. Once the radius had shrunk, every step was spent along the shape coordinate, whose metric norm is tiny:
    the structural coordinate `V` (metric entry `N`) never moved, and the fit ended at a worse objective than
    `Lbfgs` with a gradient norm that could never reach the certificate. Overriding the entry with any `O(N)`
-   value (10 or 400) made `Rtr` converge in 8 to 14 iterations on all 18 fits and reach the `Lbfgs` objective.
+   value made `Rtr` converge on every fit and reach the `Lbfgs` objective (see History).
 
 The fix: when the residual expected-information block is numerically degenerate
 (`residual_metric_is_degenerate`, an entry `<= 1e-10` of the block's largest or of 1, or non-finite), the whole
@@ -176,3 +176,7 @@ Families where `Rtr` did not converge: none. Before issue #200 was resolved this
 
 ![Parameter recovery](assets/tte-recovery.png)
 <!-- evidence:end -->
+
+## History
+
+- 2026-09-21 (4ccd6d5f, issue #200): the stall of `Rtr` on `weibull_ph` and `gompertz` was diagnosed from traces that were never written to a report: a `1e-6` metric entry made the Riemannian gradient `1e5` to `1e6` and a unit radius a step of about `1e3` in the log shape coordinate, so the first four candidates overflowed; overriding the entry with `10` or `400` made `Rtr` converge in 8 to 14 iterations on all 18 fits; superseded by the empirical residual metric described above and the recovery table in the evidence block; see git history at 4ccd6d5f.
