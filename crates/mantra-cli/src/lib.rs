@@ -1,0 +1,5422 @@
+use anyhow::{Context, Result};
+use clap::{Parser, Subcommand};
+use mantra_api::information::MatrixFreeOperator;
+use mantra_api::{
+    bundle, data, design, engine, explore, fit, geometry, identifiability, information, model,
+    types,
+};
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "mantra",
+    version,
+    about = "Manifold Analysis and NLME Transport Runtime Architecture"
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    command: Command,
+    /// Write `generic_ode` solver and conditional-mode loop telemetry to this path (issue #112
+    /// follow-up). A cost diagnostic, not runtime policy: it changes no numerical result and is
+    /// deliberately a process-level flag rather than a `RuntimePolicy` field, so it never travels
+    /// in a run bundle. Applies to whichever subcommand is run.
+    #[arg(long, global = true, value_name = "PATH")]
+    solver_telemetry: Option<PathBuf>,
+    /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
+    /// (default), `auto` (`tsit45`, falling back to `bdf` on a stiffness failure; issue #251),
+    /// `tsit45`, `esdirk34`, `rodas4`, or `rodas4_jet` (not at value-only). Omitting a
+    /// `--generic-ode-solver-*` flag keeps that order's default: `bdf`, except `auto` at second order.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_value_only: Option<String>,
+    /// Override the `generic_ode` solver method for first-order (native sensitivity) solves.
+    /// See `--generic-ode-solver-value-only`.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_first_order: Option<String>,
+    /// Override the `generic_ode` solver method for eta-only/joint second-order augmented
+    /// solves. See `--generic-ode-solver-value-only`.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_second_order: Option<String>,
+    /// Override the `generic_ode` solver method for joint third-/fourth-order augmented
+    /// solves. See `--generic-ode-solver-value-only`.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_higher_order: Option<String>,
+    /// Relative error tolerance of every `generic_ode` solve (issues #251, #253). Default `1e-8`,
+    /// bit for bit what results were computed at before this flag existed. Loosening it is an
+    /// explicit accuracy trade: faster, with a measured shift in the optimum
+    /// (`validation/generic_ode_speed/README.md`). Must be in (0, 1e-2].
+    #[arg(long, global = true, value_name = "RTOL")]
+    generic_ode_rtol: Option<f64>,
+    /// Which backend executes a `generic_ode` component (issue #139): `auto` (the default) takes
+    /// the one compilation resolved — the matrix exponential for a component proved affine in its
+    /// state (`inspect-model` reports `affine_in_state`), the integrator otherwise — and
+    /// `integrator` integrates every `generic_ode`, also a proved-affine one. The `--generic-ode-*`
+    /// solver and tolerance flags apply only where the integrator runs.
+    #[arg(long, global = true, value_name = "BACKEND")]
+    generic_ode_backend: Option<String>,
+    /// Absolute error tolerance of every `generic_ode` solve. Default `1e-10`. Must be positive.
+    #[arg(long, global = true, value_name = "ATOL")]
+    generic_ode_atol: Option<f64>,
+    /// Factor applied to `--generic-ode-atol` for the derivative slots of the second- and
+    /// higher-order `generic_ode` solves (issue #256, gate C); value slots keep the plain `atol`.
+    /// Default `1e2` (derivative atol `1e-8` at the default `atol`). `1` reproduces the earlier
+    /// behaviour bit for bit. Must be at least 1.
+    #[arg(long, global = true, value_name = "FACTOR")]
+    generic_ode_deriv_atol_factor: Option<f64>,
+    /// Absolute tolerance of one named state of every `generic_ode` solve, in place of
+    /// `--generic-ode-atol` for that state (issue #34), as `STATE=ATOL`; repeat for several. Its
+    /// derivative slots take that times `--generic-ode-deriv-atol-factor`. A name that is not a
+    /// state of the solved model is an error. For a state whose natural size is far from the
+    /// others', such as a composite's PK amounts beside a PD response
+    /// (`docs/model-composition.md`).
+    #[arg(
+        long = "generic-ode-state-atol",
+        global = true,
+        value_name = "STATE=ATOL"
+    )]
+    generic_ode_state_atol: Vec<String>,
+}
+
+// The declared stopping and step-acceptance rules of a fit (issue #263), shared by every `fit*`
+// command. Every flag defaults to the fitter's own rule, bit for bit; a flag the chosen
+// optimizer does not read is an error, not silently ignored. See `docs/extending-optimizers.md`.
+// A plain comment, not a doc comment: clap would use a doc comment as the `about` of a flattening
+// subcommand that has none of its own (here `fit`), changing the root help.
+#[derive(clap::Args, Debug, Clone)]
+struct StoppingArgs {
+    /// Plateau stop's objective-change test: `historical` (the fitter's own: absolute for the
+    /// trust-region fitters, relative for the others), `absolute` (change < `objective_tolerance`)
+    /// or `relative` (change < `objective_tolerance * (1 + |objective|)`).
+    #[arg(long, default_value = "historical", value_parser = ["historical", "absolute", "relative"])]
+    plateau_objective: String,
+    /// Trust-region plateau's step-length condition: `historical` (step < 1e-5), `none`, or a
+    /// bound. Trust-region fitters (`rtr`, `fit-occasion`, `fit-group`, `fit-group-occasion`) only.
+    #[arg(
+        long,
+        default_value = "historical",
+        value_name = "historical|none|BOUND"
+    )]
+    plateau_step_gate: String,
+    /// Trust-region step acceptance: a step is taken when the actual-to-predicted reduction
+    /// exceeds this (default 1e-4). Must be in [0, 0.25).
+    #[arg(long, value_name = "RATIO")]
+    acceptance_ratio: Option<f64>,
+    /// Smallest trust-region radius (default 1e-12).
+    #[arg(long, value_name = "RADIUS")]
+    radius_min: Option<f64>,
+    /// Largest trust-region radius (default 100).
+    #[arg(long, value_name = "RADIUS")]
+    radius_max: Option<f64>,
+    /// Armijo sufficient-decrease constant of the line-search optimizers: a step is taken when it
+    /// delivers at least this fraction of the decrease its gradient predicts (default 1e-2; the
+    /// value before issue #278 was 1e-4, which accepts a step however long it is).
+    #[arg(long, value_name = "C1")]
+    armijo_c1: Option<f64>,
+    /// Factor a rejected line-search step is multiplied by (default 0.5).
+    #[arg(long, value_name = "FACTOR")]
+    armijo_backtrack: Option<f64>,
+    /// Trials before a line search gives up (default 20 for natural-gradient, fisher and
+    /// euclidean; 25 for bfgs, lbfgs and rbfgs).
+    #[arg(long, value_name = "N")]
+    armijo_max_trials: Option<usize>,
+    /// End the fit, not converged, at the first point where a subject's (or group's) conditional
+    /// Hessian has a prior-whitened eigenvalue under this (issue #271). Off by default: the fit's
+    /// `conditional_hessian_audit` reports such a block either way, and stopping on it saves
+    /// iterations without changing the estimates. Costs one exact Hessian per block per iteration.
+    #[arg(long, value_name = "EIGENVALUE")]
+    conditional_hessian_stop_below: Option<f64>,
+}
+
+/// `mantra explore` and `mantra identifiability` score the objective their request declares. A fit result that optimized the
+/// adaptive Gauss-Hermite objective may anchor only a request that declares the same objective
+/// (a different one would report one objective's surface at another's estimate without saying so);
+/// a Laplace fit may anchor either, because the request names the objective it scores (issue #252).
+fn require_matching_fit_objective(
+    fitted: &fit::FitResult,
+    requested: model::MarginalApproximation,
+    command: &str,
+) -> Result<()> {
+    let Some(declaration) = &fitted.marginal_approximation else {
+        return Ok(());
+    };
+    let requested = requested.resolve();
+    let fitted_spec = model::AgqSpec::new(declaration.nodes_per_dimension, declaration.grid_factor);
+    if requested.agq_spec() == Some(fitted_spec) {
+        return Ok(());
+    }
+    let factor = if fitted_spec.grid_factor.is_default() {
+        String::new()
+    } else {
+        format!(", grid_factor: {}", fitted_spec.grid_factor.name())
+    };
+    anyhow::bail!(
+        "{command}: this fit result optimized {} ({}), but the request's \
+         marginal_approximation is {}; declare `marginal_approximation = \
+         {{kind: adaptive_gauss_hermite_continuous, nodes_per_dimension: {}{factor}}}` so the \
+         surface explored is the objective that was fitted (issue #252)",
+        declaration.objective_name,
+        fitted_spec.label(),
+        match requested.agq_spec() {
+            Some(spec) => format!("AdaptiveGaussHermiteContinuous ({})", spec.label()),
+            None => "LaplaceContinuous (not declared)".to_string(),
+        },
+        declaration.nodes_per_dimension
+    );
+}
+
+/// `--agq-grid-factor`: which factor `A` with `A A^T = H^-1` scales the adaptive grid.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+enum GridFactorArg {
+    /// The lower Cholesky factor of `H^-1` (the default).
+    LowerCholeskyOfInverse,
+    /// `L_H^-T` with `H = L_H L_H^T` (the FeRx convention).
+    InverseTransposeCholesky,
+}
+
+impl From<GridFactorArg> for model::GridFactor {
+    fn from(arg: GridFactorArg) -> Self {
+        match arg {
+            GridFactorArg::LowerCholeskyOfInverse => Self::LowerCholeskyOfInverse,
+            GridFactorArg::InverseTransposeCholesky => Self::InverseTransposeCholesky,
+        }
+    }
+}
+
+/// The adaptive grid a `--agq-nodes` / `--agq-grid-factor` pair asks for. A factor without a
+/// multi-node grid has nothing to scale, so it is an error rather than silently ignored.
+fn agq_request(
+    nodes: Option<usize>,
+    factor: Option<GridFactorArg>,
+) -> Result<model::MarginalApproximation> {
+    let approximation = match nodes {
+        None => model::MarginalApproximation::LaplaceContinuous,
+        Some(nodes) => model::MarginalApproximation::from_spec(model::AgqSpec::new(
+            nodes,
+            factor.map(Into::into).unwrap_or_default(),
+        ))
+        .map_err(anyhow::Error::msg)?,
+    };
+    if factor.is_some() && approximation.agq_spec().is_none() {
+        anyhow::bail!(
+            "--agq-grid-factor needs --agq-nodes of at least 2: the one-node grid is the Laplace \
+             objective, whose only node is the mode, so there is no grid to orient"
+        );
+    }
+    Ok(approximation)
+}
+
+// The threshold of the conditional-Hessian audit every fit command reports (issue #271), and the
+// floor below which a fit does not follow a covariance pivot (issue #278): analysis requests, so
+// `FitConfig` choices. A plain comment for the same reason as below.
+#[derive(clap::Args, Debug, Clone, Default)]
+struct ConditionalHessianAuditArgs {
+    /// Report a Laplace block (a subject, or a group for the group fitters) as nearly singular
+    /// when the smallest eigenvalue of its prior-whitened conditional Hessian is below this
+    /// (1: the data say nothing about a direction; below 1: the data term is not concave at the
+    /// mode; 0: the Hessian is singular). The fit's `conditional_hessian_audit` names the blocks.
+    /// It changes what is reported, never the fit. A large value lists every block.
+    #[arg(long, value_name = "EIGENVALUE")]
+    conditional_hessian_flag_below: Option<f64>,
+    /// How far the fit follows a random-effect covariance toward singular: a trial point is
+    /// refused when a Cholesky pivot of Omega, Pi, Rho or a group covariance is at or below this
+    /// fraction of its variance (default 1e-14, where the covariance stops being positive
+    /// definite as a matrix; 0 follows a pivot until it is no longer a positive number). A fit
+    /// that meets it says so in its trace and boundary diagnostics.
+    #[arg(long, value_name = "FRACTION")]
+    covariance_pivot_floor: Option<f64>,
+}
+
+// The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
+// `FitConfig` choice (`--agq-nodes`), while its resource guard is runtime policy
+// (`--max-quadrature-points`). Omitting both is today's `LaplaceContinuous` fit, bit for bit;
+// `--agq-nodes 1` resolves to it. Only `fit` accepts them: the occasion, group and group-chain
+// fitters integrate hierarchical latent spaces the adaptive grid does not cover. A plain comment
+// (not a doc comment) so clap does not use it as the `about` of the flattening `fit` subcommand.
+#[derive(clap::Args, Debug, Clone, Default)]
+struct MarginalApproximationArgs {
+    /// Adaptive Gauss-Hermite nodes per random-effect dimension: fit `AdaptiveGaussHermiteContinuous`
+    /// (`n^q` nodes per subject, centred at each subject's conditional mode and scaled by its exact
+    /// conditional Hessian) instead of `LaplaceContinuous`. `1` is the Laplace objective itself.
+    /// Plain single-level subject random effects only.
+    #[arg(long, value_name = "N")]
+    agq_nodes: Option<usize>,
+    /// The factor `A` with `A A^T = H^-1` that scales the adaptive grid (default
+    /// `lower-cholesky-of-inverse`; `inverse-transpose-cholesky` is `L_H^-T`, the convention of
+    /// FeRx). A tensor grid is not rotation-invariant, so the two give different finite-`n` objectives;
+    /// compare objective values and likelihood-ratio statistics only at the same node count, factor
+    /// and random-effect order. Requires `--agq-nodes` of at least 2.
+    #[arg(long, value_enum, value_name = "FACTOR")]
+    agq_grid_factor: Option<GridFactorArg>,
+    /// Refuse an adaptive grid larger than this many nodes per subject (default 100000). A refusal
+    /// guard only: it never reduces the requested node count.
+    #[arg(long, value_name = "N")]
+    max_quadrature_points: Option<usize>,
+}
+
+impl MarginalApproximationArgs {
+    fn approximation(&self) -> Result<model::MarginalApproximation> {
+        agq_request(self.agq_nodes, self.agq_grid_factor)
+    }
+
+    fn max_points(&self) -> usize {
+        self.max_quadrature_points
+            .unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT)
+    }
+}
+
+impl StoppingArgs {
+    fn policy(&self) -> Result<fit::StoppingPolicy> {
+        Ok(fit::StoppingPolicy {
+            plateau_objective: self.plateau_objective.parse().map_err(anyhow::Error::msg)?,
+            plateau_step_gate: self.plateau_step_gate.parse().map_err(anyhow::Error::msg)?,
+            acceptance_ratio: self.acceptance_ratio,
+            radius_min: self.radius_min,
+            radius_max: self.radius_max,
+            armijo_c1: self.armijo_c1,
+            armijo_backtrack: self.armijo_backtrack,
+            armijo_max_trials: self.armijo_max_trials,
+            conditional_hessian_stop_below: self.conditional_hessian_stop_below,
+        })
+    }
+}
+
+/// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
+/// `--optimizer` accepts every spelling the library parses (`OptimizerKind::from_str`); the
+/// spellings the catalog does not advertise are accepted but left out of the help text.
+fn optimizer_value_parser() -> clap::builder::PossibleValuesParser {
+    let values = fit::OptimizerKind::ALL.iter().flat_map(|kind| {
+        let spec = kind.spec();
+        std::iter::once(clap::builder::PossibleValue::new(spec.name)).chain(
+            spec.aliases
+                .iter()
+                .map(|alias| clap::builder::PossibleValue::new(alias.text).hide(!alias.advertised)),
+        )
+    });
+    clap::builder::PossibleValuesParser::new(values.collect::<Vec<_>>())
+}
+
+fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolverMethod> {
+    match value.to_ascii_lowercase().as_str() {
+        "bdf" => Ok(model::GenericOdeSolverMethod::Bdf),
+        "auto" => Ok(model::GenericOdeSolverMethod::Auto),
+        "tsit45" => Ok(model::GenericOdeSolverMethod::Tsit45),
+        "esdirk34" => Ok(model::GenericOdeSolverMethod::Esdirk34),
+        "rodas4" => Ok(model::GenericOdeSolverMethod::Rodas4),
+        "rodas4_jet" => Ok(model::GenericOdeSolverMethod::Rodas4Jet),
+        other => anyhow::bail!(
+            "unrecognized generic_ode solver method '{other}' (expected bdf, auto, tsit45, \
+             esdirk34, rodas4, or rodas4_jet)"
+        ),
+    }
+}
+
+/// Parses `--generic-ode-state-atol STATE=ATOL` values; a state named twice is an error.
+fn parse_state_atol(values: &[String]) -> Result<std::collections::BTreeMap<String, f64>> {
+    let mut tolerances = std::collections::BTreeMap::new();
+    for value in values {
+        let (state, atol) = value.split_once('=').ok_or_else(|| {
+            anyhow::anyhow!("--generic-ode-state-atol takes STATE=ATOL, got '{value}'")
+        })?;
+        let atol: f64 = atol.trim().parse().map_err(|_| {
+            anyhow::anyhow!("--generic-ode-state-atol '{value}': '{atol}' is not a number")
+        })?;
+        if tolerances.insert(state.trim().to_string(), atol).is_some() {
+            anyhow::bail!("--generic-ode-state-atol names state '{state}' twice");
+        }
+    }
+    Ok(tolerances)
+}
+
+/// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
+/// `--generic-ode-solver-*` overrides; an order with no flag keeps the policy default for that order
+/// (`bdf`, except `auto` at second order, issue #251).
+fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolverPolicy> {
+    let defaults = model::GenericOdeSolverPolicy::default();
+    let resolve = |value: &Option<String>,
+                   default: model::GenericOdeSolverMethod|
+     -> Result<model::GenericOdeSolverMethod> {
+        value
+            .as_deref()
+            .map(parse_generic_ode_solver_method)
+            .transpose()
+            .map(|method| method.unwrap_or(default))
+    };
+    Ok(model::GenericOdeSolverPolicy {
+        value_only: resolve(&cli.generic_ode_solver_value_only, defaults.value_only)?,
+        first_order: resolve(&cli.generic_ode_solver_first_order, defaults.first_order)?,
+        second_order: resolve(&cli.generic_ode_solver_second_order, defaults.second_order)?,
+        higher_order: resolve(&cli.generic_ode_solver_higher_order, defaults.higher_order)?,
+        tolerances: {
+            let defaults = model::GenericOdeTolerances::default();
+            let tolerances = model::GenericOdeTolerances {
+                rtol: cli.generic_ode_rtol.unwrap_or(defaults.rtol),
+                atol: cli.generic_ode_atol.unwrap_or(defaults.atol),
+                deriv_atol_factor: cli
+                    .generic_ode_deriv_atol_factor
+                    .unwrap_or(defaults.deriv_atol_factor),
+                state_atol: model::StateAtol::new(&parse_state_atol(&cli.generic_ode_state_atol)?),
+            };
+            tolerances.validate().map_err(anyhow::Error::msg)?;
+            tolerances
+        },
+        backend: match cli.generic_ode_backend.as_deref() {
+            None | Some("auto") => model::GenericOdeBackendChoice::Auto,
+            Some("integrator") => model::GenericOdeBackendChoice::Integrator,
+            Some(other) => {
+                anyhow::bail!("--generic-ode-backend must be `auto` or `integrator`, got `{other}`")
+            }
+        },
+    })
+}
+
+// `Fit` carries every optimizer, stopping and marginal-approximation flag inline (clap's derive
+// cannot box a flattened argument group), so it is the large variant by construction.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Subcommand)]
+enum Command {
+    BindData {
+        source: PathBuf,
+        #[arg(long)]
+        binding: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        report_output: Option<PathBuf>,
+    },
+    ValidateData {
+        events: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    InspectModel {
+        model: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Flatten a composition (`mantra.model-composition/v1alpha1`, issue #34) over its child
+    /// packages into one ordinary model package, and write the composition record beside it.
+    /// `--child NAMESPACE=PATH` once per child. `--check` re-flattens and fails unless the
+    /// result equals the committed `--output` byte for byte.
+    Compose {
+        composition: PathBuf,
+        #[arg(long = "child", required = true, value_name = "NAMESPACE=PATH")]
+        children: Vec<String>,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        record: Option<PathBuf>,
+        #[arg(long)]
+        check: bool,
+    },
+    /// Build a sequential stage of a composition (`mantra.composition-stage/v1alpha1`, issue
+    /// #34): `simultaneous`, `ppp_and_d`, `ppp`, `ipp`, `ippse` or `replay`, from the upstream
+    /// child's own fit (`--upstream-fit`, a `mantra fit` result). Writes `model.json`,
+    /// `events.json`, `held.json` (where the stage holds parameters) and `stage.json` into
+    /// `--out-dir`; fit the stage with `mantra fit model.json events.json --held-request held.json`.
+    ComposeStage {
+        request: PathBuf,
+        #[arg(long)]
+        composition: PathBuf,
+        #[arg(long = "child", required = true, value_name = "NAMESPACE=PATH")]
+        children: Vec<String>,
+        #[arg(long)]
+        events: PathBuf,
+        #[arg(long)]
+        upstream_fit: Option<PathBuf>,
+        #[arg(long)]
+        out_dir: PathBuf,
+    },
+    /// Rewrite an event document's observation endpoints and reset compartments to a flattened
+    /// composition's names (issue #34): a child's own name maps to its namespaced one where
+    /// exactly one child declares it, and anything else is an error naming it.
+    ComposeRebindEvents {
+        events: PathBuf,
+        /// The flattened package `mantra compose` wrote.
+        #[arg(long)]
+        model: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Write a package's analytical structural component as the `generic_ode` it solves (issue
+    /// #34): the kernel's own state names, the same route table shape for shape, and a
+    /// `central_concentration` endpoint observing an output port. A component the rewrite cannot
+    /// reproduce exactly is refused by name. `--record` writes what the rewrite did.
+    LowerModel {
+        model: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        record: Option<PathBuf>,
+    },
+    /// Parse a UCUM unit (and optionally compare it with a second one) under the same engine the
+    /// compiler uses (issue #71): its dimension and scale in SI base units, and whether the two
+    /// are commensurable and by what factor (`x [from] = factor * x [to]`). An unparseable unit is
+    /// reported as `valid: false` with the reason, not as a process failure; adapters use this to
+    /// certify a unit translation instead of comparing spellings.
+    Units {
+        from: String,
+        #[arg(long)]
+        to: Option<String>,
+    },
+    /// Resolve a model's occasion-level rule against an event document: per-subject occasions,
+    /// groups, structural informativeness, and design warnings (issue #52).
+    InspectOccasions {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    Simulate {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 1)]
+        replicates: usize,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long)]
+        with_variability: bool,
+        #[arg(long)]
+        no_random_effects: bool,
+        #[arg(long)]
+        no_residual_noise: bool,
+        #[arg(long)]
+        parameter_uncertainty_report: Option<PathBuf>,
+        #[arg(long)]
+        allow_unqualified_parameter_uncertainty: bool,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        /// Issue #199: see `Command::Fit`'s own doc comment. `simulate`/`evaluate-population`/
+        /// `diagnostics` are the entry points a held-*zero* (deterministic) Omega group actually
+        /// reaches — unlike `fit`, which rejects it — so this is where that boundary case is
+        /// exercised from the CLI.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Apply a derived-metric request (AUC, extrema and their times, threshold crossings and
+    /// durations, ...) to the residual-free endpoint trajectory of every subject's scenario
+    /// (issue #64). The request is a separate artifact from the model: it never changes the model
+    /// hash. Observation records in EVENTS are ignored — only doses, resets and covariates define
+    /// the scenario.
+    Metrics {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        /// The outer parameter-draw axis of a `parameter_uncertainty` request: a supported
+        /// parameter-uncertainty report (`mantra uncertainty`), whose draws become the replicate
+        /// plans (issue #24). Required by, and only valid with, that population layer.
+        #[arg(long)]
+        parameter_uncertainty_report: Option<PathBuf>,
+        #[arg(long)]
+        allow_unqualified_parameter_uncertainty: bool,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        /// Issue #199: see `Command::Simulate`'s own doc comment.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Read declared model outputs (state amounts, endpoint predictions, parameters, latent
+    /// values, post-processing expressions) at selected source records and arbitrary times
+    /// (issue #100). The request is a separate artifact from the model and events: it never
+    /// changes the model hash or the event fingerprint. `conditional_modes` needs the JSON
+    /// written by `evaluate-population` for the same model and events via --evaluation.
+    Outputs {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        evaluation: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Choose an intervention (dose amount/interval/lag, a banded dosing policy) against declared
+    /// exposure/response criteria (issue #66). The decision request is a separate artifact from
+    /// the model — it never changes the model hash — and EVENTS is the scenario template the
+    /// decisions bind into. Decisions are chosen, not fitted: no model parameter or random effect
+    /// is involved.
+    Design {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        /// Instead of a search, report the gradient of every criterion with respect to the
+        /// decision coordinates at a point, with a differentiability certificate (issue #66
+        /// stage 3). The point is `--point`, or the `initial` of a single continuous decision.
+        #[arg(long)]
+        sensitivities: bool,
+        /// A JSON object mapping each decision id to its coordinate values (with
+        /// `--sensitivities`).
+        #[arg(long, requires = "sensitivities")]
+        point: Option<PathBuf>,
+        /// The outer parameter-draw axis of an `expected_over_parameter_draws` /
+        /// `worst_case_over_draws` treatment: a supported parameter-uncertainty report
+        /// (`mantra uncertainty`) whose draws become the replicate plans (issue #24).
+        #[arg(long)]
+        parameter_uncertainty_report: Option<PathBuf>,
+        #[arg(long)]
+        allow_unqualified_parameter_uncertainty: bool,
+        /// A structural scenario for a `scenario_set` treatment: `ID=MODEL.json` (repeatable); the
+        /// weights are declared in the request's `robustness.scenarios`.
+        #[arg(long = "scenario", value_name = "ID=MODEL")]
+        scenarios: Vec<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// D-optimal observation times for one group under one model (issue #45): a versioned
+    /// experimental-design request (`mantra.experimental-design-request/v1alpha1`) against the
+    /// template EVENTS. It is a design artifact distinct from a `design` decision request. With
+    /// `--bundle` the request, report and selected event document are written as a hash-verified
+    /// run bundle.
+    DesignSampling {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Parameter-space surface exploration (issue #65, stages 1-2): 1D/2D endpoint-inclusive slices,
+    /// scrambled-Sobol' designs over up to 10 axes, and nuisance profiles of the observed-data `LaplaceContinuous` objective, from a versioned
+    /// `mantra.surface-exploration-request/v1alpha1`. A request with `anchor.kind = fit_report`
+    /// needs `--fit-report`. With `--bundle` the request, report and NDJSON point table are
+    /// written as a hash-verified run bundle.
+    Explore {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        fit_report: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        /// A `points.ndjson` from an earlier run of the same request: its header must record this
+        /// request, objective and anchor, and its points are verified against the design and
+        /// reused; only the missing ones are evaluated.
+        #[arg(long)]
+        resume: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Local parametric sensitivity of a model endpoint (issue #65): exact per-parameter curves over
+    /// time at event or non-event times, or finite-difference bars for #64 derived metrics, from a
+    /// versioned `mantra.local-sensitivity-request/v1alpha1`. The request must state the
+    /// definition (absolute/relative/scaled), the chart and the realisation; none is defaulted.
+    /// A request with `anchor.kind = fit_report` needs `--fit-report`.
+    ExploreSensitivity {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        fit_report: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    EvaluatePopulation {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
+        unidentifiable_eta_policy: String,
+        #[arg(long, default_value_t = 0.01)]
+        identifiability_threshold: f64,
+        /// Issue #199: see `Command::Simulate`'s own doc comment.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    Diagnostics {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        npde_replicates: usize,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long)]
+        enable_shash: bool,
+        #[arg(long)]
+        disable_shash: bool,
+        /// Occasion-level kappa shrinkage diagnostics request (issue #52 Stage 4). Only consulted
+        /// when the model declares an occasion-level random-effect block; ignored otherwise.
+        /// Defaults to `KappaShrinkageCandidate::default_candidates()` (every candidate except the
+        /// expensive `geometry_first`) with no per-subject detail when omitted.
+        #[arg(long)]
+        occasion_diagnostics_request: Option<PathBuf>,
+        /// Group-level kappa shrinkage diagnostics request (issue #81 axis 1 item C, phase
+        /// C-xv). Only consulted when the model declares a group-level block and no occasion-
+        /// level block; ignored otherwise. Defaults to
+        /// `GroupKappaShrinkageCandidate::default_candidates()` with no per-group detail.
+        #[arg(long)]
+        group_diagnostics_request: Option<PathBuf>,
+        /// Group+occasion(+period) kappa shrinkage diagnostics request (issue #81 axis 1 item C,
+        /// phase C-xv). Only consulted when the model declares both a group-level and an
+        /// occasion-level block; ignored otherwise.
+        #[arg(long)]
+        group_occasion_diagnostics_request: Option<PathBuf>,
+        /// Issue #199: see `Command::Simulate`'s own doc comment.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+        #[arg(long)]
+        capture_failures: bool,
+    },
+    Information {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value = "individual_expected_fim_at_eta_zero")]
+        kind: String,
+        #[arg(long, default_value_t = 50)]
+        samples: usize,
+        #[arg(long, default_value_t = 20260904)]
+        seed: u64,
+        #[arg(long)]
+        matrix_free_check: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// State decoding of a `hidden_markov_likelihood` model (issue #82, stage 7g): predicted, filtered and
+    /// smoothed state probabilities, the Viterbi path and forward pseudo-residuals of every scored record,
+    /// at each subject's conditional mode. With `--fit-result` the fitted parameters are used.
+    Decode {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: Option<PathBuf>,
+        /// Seed of the deterministic draw that randomises pseudo-residuals within a discrete jump.
+        #[arg(long, default_value_t = 20260921)]
+        seed: u64,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Per-subject classification of a `population_mixture` model (issue #175): posterior class
+    /// probabilities `P(k | y_i)` and the MAP class per subject, plus a per-class subject-count
+    /// histogram — the mixture analogue of `decode`'s state posteriors.
+    Classify {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    Geometry {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Per-subject adequacy of the one-node Laplace approximation from the geometry of the
+    /// conditional posterior (issue #252): the first-order Shun-McCullagh correction built from the
+    /// third and fourth derivatives of the conditional objective at each subject's mode, in the
+    /// Hessian-whitened chart, with the value-only `LaplaceSecondOrderCorrectedContinuous`
+    /// objective. `--agq-nodes N` adds the measured adaptive-grid gain beside the prediction. A
+    /// diagnostic, not a bound and not a node-count selector.
+    LaplaceAdequacy {
+        model: PathBuf,
+        events: PathBuf,
+        /// Also evaluate an `N`-node adaptive Gauss-Hermite grid and report the measured
+        /// `ln(L_N / L_1)` beside each prediction (`N >= 2`).
+        #[arg(long, value_name = "N")]
+        agq_nodes: Option<usize>,
+        /// The grid factor of the measured grid (see `fit --agq-grid-factor`); the prediction
+        /// itself does not depend on it.
+        #[arg(long, value_enum, value_name = "FACTOR")]
+        agq_grid_factor: Option<GridFactorArg>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Local identifiability assessment of a model and event design (issue #61): classifies the
+    /// directions of a *named* information operator as null, weak or informed from a versioned
+    /// `mantra.identifiability-request/v1alpha1`, and never states an unqualified "identifiable".
+    /// `mode = post_fit` anchors at the fitted point of `--fit-report`.
+    Identifiability {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        fit_report: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    Uncertainty {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        request: Option<PathBuf>,
+        /// Draw this many parameter samples; the flag alone draws 1000.
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        draws: Option<usize>,
+        #[arg(long)]
+        d_ofv: bool,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Iterative sampling-importance-resampling over the fitted `LaplaceContinuous` objective
+    /// (issue #108). `--output` receives the full SIR report; `--uncertainty-output` the
+    /// provider-neutral resample report that `simulate`, derived metrics and `decision` accept
+    /// through `--parameter-uncertainty-report`.
+    Sir {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        request: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        uncertainty_output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    Fit {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
+        #[command(flatten)]
+        marginal: MarginalApproximationArgs,
+        /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
+        /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
+        /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
+        /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12.
+        #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
+        optimizer: String,
+        #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
+        eta_optimizer: String,
+        /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model under `bfgs`,
+        /// `lbfgs` or `rbfgs` (2.5-6x faster there) and `full-implicit-closure` for every other
+        /// model and optimizer, `rtr` included; the choice made is written to the fit result's
+        /// `laplace_gradient_backend`. An explicit value is never overridden.
+        #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(model::LaplaceGradientBackend::NAMES))]
+        laplace_gradient_backend: String,
+        /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
+        /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
+        /// non-default value is rejected, not silently ignored, for the others. The default
+        /// `auto` is the historical `eta-zero` block, bit for bit, unless that block is
+        /// numerically rank-deficient (e.g. a `random_effect_transforms` shape parameter, which
+        /// the eta=0 linearization carries no information on), where it switches to
+        /// `conditional-gauss-newton` and reports the switch. See
+        /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
+        #[arg(long, default_value = "auto", value_parser = ["auto", "eta-zero", "conditional-gauss-newton"])]
+        fixed_effect_metric: String,
+        /// Issue #282: the coordinates `optimizer = joint-simultaneous` carries each subject's
+        /// random effects in. `centered` (the default) carries `eta` itself, the better state
+        /// where the data inform each subject's effects. `non-centered` carries `w` with
+        /// `eta = B(theta) w`, `B B^T = Omega`, so the effects move with Omega: the state for an
+        /// optimum at or near a singular Omega, where the centered step can stall, and slower
+        /// where Omega is well inside the cone. Either stops on the gradient over `(theta, w)`,
+        /// and a non-default value is named in the result's `optimizer`. No other optimizer
+        /// carries the random effects as a state; a non-default value is rejected for them, not
+        /// silently ignored. See `validation/joint_simultaneous_step/README.md` section 3c.
+        #[arg(long, default_value = "centered", value_parser = ["centered", "non-centered"])]
+        latent_coordinates: String,
+        /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
+        /// Requires `laplace_gradient_backend = full-implicit-closure`. Wired for every
+        /// `optimizer` except `joint-simultaneous`, which rejects it outright (not silently
+        /// ignored): it has no per-subject warm-start for a predictor to accelerate (issue #21).
+        #[arg(long, default_value = "off", value_parser = clap::builder::PossibleValuesParser::new(model::EtaPredictorMode::NAMES))]
+        eta_predictor: String,
+        /// Issue #256: the curvature `rtr` builds its trust-region model from. `exact` (the default) is
+        /// the historical exact Hessian. `adaptive` starts without the Hessian of `0.5 log det H_i` (the
+        /// costliest term: a fourth-order jet per subject) and switches to the exact one once three
+        /// consecutive accepted steps mispredict the gradient change by more than 10%; measured at about
+        /// -39% wall time on the `generic_ode` benchmark cases, and one start of one analytic case that
+        /// converges under `exact` errors under it (`validation/generic_ode_speed/README.md`, 5.13).
+        /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint` and with
+        /// `population_mixture`; it composes with `eta_predictor`. Reported uncertainty always uses the
+        /// exact Hessian.
+        #[arg(long, default_value = "exact", value_parser = clap::builder::PossibleValuesParser::new(model::RtrCurvature::NAMES))]
+        rtr_curvature: String,
+        #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
+        unidentifiable_eta_policy: String,
+        #[arg(long, default_value_t = 0.01)]
+        identifiability_threshold: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        /// Carry this many subjects through one kernel pass, one per lane: 2, 4 or 8 (issue #17).
+        /// Like `--threads` it changes how a result is computed and never the result. A pass
+        /// with no lane form is taken per subject, and the result's `lanes` entry says how many
+        /// passes were offered and how many were taken in lanes.
+        #[arg(long)]
+        lanes: Option<usize>,
+        /// `relaxed` sums the population objective and its derivatives over subjects as a fixed
+        /// pairwise tree instead of a left fold (issue #17). Unlike `--threads` and `--lanes` it
+        /// changes the last bits of a result: a relaxed fit agrees with the strict one to a
+        /// tolerance (`docs/execution-contract.md`), is still the same at every thread count, and
+        /// says so in its result's `execution` entry.
+        #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
+        numerical_mode: String,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        retry_captured_subjects: bool,
+        #[arg(long)]
+        no_retry_captured_subjects: bool,
+        #[arg(long)]
+        uncertainty_request: Option<PathBuf>,
+        /// Draw this many parameter samples; the flag alone draws 1000.
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
+        /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
+        /// Omega/Pi covariance groups at their model-declared values while the rest of the
+        /// population fit proceeds — a `mantra.held-parameter-request/v1alpha1` document (see
+        /// `docs/model-ir.md`). Supported for every `optimizer` above, `joint-simultaneous`
+        /// included (issue #210). A held-*zero* (exactly
+        /// deterministic) Omega group is supported for evaluation/diagnostics/simulation but not
+        /// yet for population-level fitting itself; `mantra fit` rejects it explicitly rather
+        /// than silently misfitting.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        /// Issue #100: a `mantra.output-trace-request/v1alpha1` document evaluated at the fitted
+        /// model (fitted estimates, conditional modes from this fit's own evaluation). The report
+        /// is written into the run bundle beside the request, which it echoes by hash; it needs
+        /// `--bundle`, and is computed only when asked for.
+        #[arg(long, requires = "bundle")]
+        output_trace_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Fit a model with an occasion-level random-effect block (issue #52 Stage 4), via the
+    /// experimental occasion-aware trust-region fitter. Not `mantra fit`'s `--optimizer` surface:
+    /// `fit_trust_region_occasion_experimental`'s result is not `FitResult`-shaped, and its
+    /// closure is fixed to the exact `joint_laplace` latent treatment (the only one its gradient
+    /// is mathematically valid under). Parameter uncertainty is estimated via
+    /// `estimate_occasion_parameter_uncertainty`/`OccasionMetricField` — an expected-information
+    /// metric (not an observed-Hessian one; see `OccasionExperimentalMetricKind`'s doc comment for
+    /// why), dense (cross-information included) among Omega, Pi, and residual. See
+    /// `validation/iov_uncertainty/README.md`.
+    FitOccasion {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
+        #[arg(long, default_value = "warm-start-with-predictor", value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
+        inner_treatment: String,
+        #[arg(long, default_value_t = 1)]
+        inexact_inner_max_iterations: usize,
+        #[arg(long, default_value_t = 1e-4)]
+        logdet_finite_difference_step: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        uncertainty_request: Option<PathBuf>,
+        /// Draw this many parameter samples; the flag alone draws 1000.
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Fits a model with a group-level random-effect block (issue #81 axis 1) — a random effect
+    /// shared *above* subject (e.g. one draw per study/site in a meta-analysis), not the
+    /// within-subject occasion/period nesting `fit-occasion` handles. Experimental, mirroring
+    /// `fit-occasion`'s own status: its result is not `FitResult`-shaped and its closure is fixed
+    /// to the exact group-hub joint-Laplace latent treatment.
+    ///
+    /// A single, unparented tier (phase 4b-ii-E) estimates parameter uncertainty via
+    /// `estimate_group_parameter_uncertainty`/`GroupMetricField` (phase 4b-ii-D) — an
+    /// expected-information metric, dense (cross-information included) among Omega, Sigma_group,
+    /// and residual — and supports `--bundle`. A genuine chain deeper than one tier (item D1
+    /// production support) fits and estimates uncertainty via the same command and flags, backed
+    /// by `estimate_group_chain_parameter_uncertainty`/`GroupChainMetricField`, which now supports
+    /// the same conditional-mode fixed-effect fallback, Monte Carlo score path, and
+    /// `ConnectionAware` draws the single-tier module has (items A/B and the Riemannian
+    /// connection, ported to the chain) — and carries item D1/RQ6's own decision-gate caveat: the
+    /// middle tier's own variance estimate does not reliably shrink in bias with more studies the
+    /// way the single-tier case's does (`validation/nested_random_effects/README.md`). A forest of
+    /// unrelated root tiers is rejected by name — only a single tree is supported at any depth.
+    FitGroup {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
+        #[arg(long, default_value_t = 1e-4)]
+        logdet_finite_difference_step: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        uncertainty_request: Option<PathBuf>,
+        /// Draw this many parameter samples; the flag alone draws 1000.
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Fits a model combining a single, unparented group-level random-effect block with an
+    /// occasion (and optionally period) block (issue #81 axis 1 item C) — the combination
+    /// `fit-group`/`fit-occasion` each reject outright. Experimental, mirroring both siblings'
+    /// own status. Identity metric for the fit itself (no expected-information preconditioner
+    /// built for the trust-region step, see `group_occasion_fit.rs`'s own module doc — this does
+    /// not affect the fitted point, only convergence path). Parameter uncertainty is estimated
+    /// via `estimate_group_occasion_parameter_uncertainty`/`GroupOccasionMetricField` (phase
+    /// C-x/C-xi) — an expected-information metric, dense (cross-information included) among
+    /// Omega, Pi, Rho, Sigma_group, and residual.
+    FitGroupOccasion {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
+        #[command(flatten)]
+        audit: ConditionalHessianAuditArgs,
+        #[arg(long, default_value_t = 1e-4)]
+        logdet_finite_difference_step: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        uncertainty_request: Option<PathBuf>,
+        /// Draw this many parameter samples; the flag alone draws 1000.
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    VerifyBundle {
+        bundle_dir: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Prints the population optimizer catalog as JSON (issue #231): each optimizer's public
+    /// name, the other spellings `--optimizer` accepts, its family and status, and what it
+    /// supports. Scripts and bindings read this instead of keeping their own list.
+    Optimizers,
+    Schema {
+        #[arg(long, default_value = "schemas")]
+        output_dir: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
+}
+
+fn parse_information_kind(value: &str) -> Result<information::InformationKind> {
+    serde_json::from_value(json!(value))
+        .with_context(|| format!("unknown information kind '{value}'"))
+}
+
+fn parameter_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::ParameterUncertaintyRequest> {
+    let mut request: fit::ParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn load_held_parameter_request(path: &Path) -> Result<model::held::HeldParameterRequest> {
+    let request: model::held::HeldParameterRequest = read_json(path)?;
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_occasion_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::OccasionParameterUncertaintyRequest> {
+    let mut request: fit::OccasionParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_group_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::GroupParameterUncertaintyRequest> {
+    let mut request: fit::GroupParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_group_chain_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::group_chain_uncertainty::GroupChainParameterUncertaintyRequest> {
+    let mut request: fit::group_chain_uncertainty::GroupChainParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_group_occasion_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::GroupOccasionParameterUncertaintyRequest> {
+    let mut request: fit::GroupOccasionParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parse_unidentifiable_eta_policy(value: &str) -> Result<model::UnidentifiableEtaPolicy> {
+    match value {
+        "ignore" => Ok(model::UnidentifiableEtaPolicy::Ignore),
+        "shrink-to-prior-mean" => Ok(model::UnidentifiableEtaPolicy::ShrinkToPriorMean),
+        "strict-error" => Ok(model::UnidentifiableEtaPolicy::StrictError),
+        _ => Err(anyhow::anyhow!(
+            "unknown unidentifiable-eta-policy '{value}'"
+        )),
+    }
+}
+
+/// One bundle artifact `simulate`'s `--parameter-uncertainty-report` branch attaches, deferred
+/// until after the eta-only/occasion-aware split so both sides share one bundle-writing block
+/// (issue #184).
+struct SimulateBundleArtifact {
+    name: &'static str,
+    path: &'static str,
+    kind: &'static str,
+    bytes: Vec<u8>,
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))
+}
+
+fn write_json_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
+    let bytes = serde_json::to_vec_pretty(value)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let temporary = path.with_extension("tmp");
+    fs::write(&temporary, &bytes)?;
+    fs::rename(temporary, path)?;
+    Ok(())
+}
+
+fn load_events(path: &Path) -> Result<data::EventLoadResult> {
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    data::load_event_document(&bytes).map_err(anyhow::Error::msg)
+}
+
+fn contract_schema<T: JsonSchema>(id: &str, title: &str) -> Result<Value> {
+    let mut schema = serde_json::to_value(schemars::schema_for!(T))?;
+    let object = schema
+        .as_object_mut()
+        .context("generated schema root was not an object")?;
+    object.insert(
+        "$schema".into(),
+        Value::String("https://json-schema.org/draft/2020-12/schema".into()),
+    );
+    object.insert("$id".into(), Value::String(id.into()));
+    object.insert("title".into(), Value::String(title.into()));
+    if let Some(version) = object
+        .get_mut("properties")
+        .and_then(Value::as_object_mut)
+        .and_then(|properties| properties.get_mut("schema_version"))
+    {
+        *version = json!({"const": id});
+    }
+    if id == data::EVENTS_SCHEMA {
+        if let Some(event_record) = object
+            .get_mut("$defs")
+            .and_then(Value::as_object_mut)
+            .and_then(|definitions| definitions.get_mut("EventRecord"))
+            .and_then(Value::as_object_mut)
+        {
+            event_record.insert("unevaluatedProperties".into(), Value::Bool(false));
+        }
+    }
+    if id == geometry::GEOMETRY_REPORT_SCHEMA {
+        if let Some(request) = object
+            .get_mut("$defs")
+            .and_then(Value::as_object_mut)
+            .and_then(|definitions| definitions.get_mut("GeometryRequest"))
+            .and_then(Value::as_object_mut)
+            .and_then(|request| request.get_mut("properties"))
+            .and_then(Value::as_object_mut)
+        {
+            request.insert(
+                "schema_version".into(),
+                json!({"const": geometry::GEOMETRY_REQUEST_SCHEMA}),
+            );
+        }
+    }
+    Ok(schema)
+}
+
+fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
+    Ok(vec![
+        (
+            "model-package.schema.json",
+            contract_schema::<model::ModelPackage>(
+                model::MODEL_PACKAGE_SCHEMA,
+                "MANTRA model package",
+            )?,
+        ),
+        (
+            "model-composition.schema.json",
+            contract_schema::<model::composition::document::ModelComposition>(
+                model::composition::document::MODEL_COMPOSITION_SCHEMA,
+                "MANTRA model composition",
+            )?,
+        ),
+        (
+            "composition-stage.schema.json",
+            contract_schema::<fit::composition_stage::CompositionStageRequest>(
+                fit::composition_stage::COMPOSITION_STAGE_SCHEMA,
+                "MANTRA composition stage request",
+            )?,
+        ),
+        (
+            "composition-stage-record.schema.json",
+            contract_schema::<fit::composition_stage::StageRecord>(
+                fit::composition_stage::COMPOSITION_STAGE_SCHEMA,
+                "MANTRA composition stage record",
+            )?,
+        ),
+        (
+            "composition-record.schema.json",
+            contract_schema::<model::composition::flatten::CompositionRecord>(
+                model::composition::flatten::COMPOSITION_RECORD_SCHEMA,
+                "MANTRA composition record",
+            )?,
+        ),
+        (
+            "events.schema.json",
+            contract_schema::<data::CanonicalEventDocument>(
+                data::EVENTS_SCHEMA,
+                "MANTRA canonical event document",
+            )?,
+        ),
+        (
+            "data-binding.schema.json",
+            contract_schema::<data::DataBindingProfile>(
+                data::DATA_BINDING_SCHEMA,
+                "MANTRA executable CSV data-binding profile",
+            )?,
+        ),
+        (
+            "data-binding-report.schema.json",
+            contract_schema::<data::DataBindingReport>(
+                data::DATA_BINDING_REPORT_SCHEMA,
+                "MANTRA CSV data-binding report",
+            )?,
+        ),
+        (
+            "identifiability-request.schema.json",
+            contract_schema::<identifiability::IdentifiabilityRequest>(
+                identifiability::IDENTIFIABILITY_REQUEST_SCHEMA,
+                "MANTRA identifiability request",
+            )?,
+        ),
+        (
+            "identifiability-report.schema.json",
+            contract_schema::<identifiability::IdentifiabilityReport>(
+                identifiability::IDENTIFIABILITY_REPORT_SCHEMA,
+                "MANTRA identifiability report",
+            )?,
+        ),
+        (
+            "geometry-request.schema.json",
+            contract_schema::<geometry::GeometryRequest>(
+                geometry::GEOMETRY_REQUEST_SCHEMA,
+                "MANTRA geometry analysis request",
+            )?,
+        ),
+        (
+            "geometry-report.schema.json",
+            contract_schema::<geometry::GeometryReport>(
+                geometry::GEOMETRY_REPORT_SCHEMA,
+                "MANTRA declared information geometry report",
+            )?,
+        ),
+        (
+            "laplace-adequacy-report.schema.json",
+            contract_schema::<geometry::laplace_adequacy::LaplaceAdequacyReport>(
+                geometry::laplace_adequacy::LAPLACE_ADEQUACY_REPORT_SCHEMA,
+                "MANTRA per-subject Laplace-adequacy report (issue #252)",
+            )?,
+        ),
+        (
+            "derived-metric-request.schema.json",
+            contract_schema::<engine::derived_metrics::DerivedMetricRequest>(
+                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+                "MANTRA derived-metric analysis request (issue #64)",
+            )?,
+        ),
+        (
+            "derived-metric-report.schema.json",
+            contract_schema::<engine::derived_metrics::DerivedMetricReport>(
+                engine::derived_metrics::DERIVED_METRIC_REPORT_SCHEMA,
+                "MANTRA derived-metric analysis report with typed statuses and certificates",
+            )?,
+        ),
+        (
+            "output-trace-request.schema.json",
+            contract_schema::<engine::output_trace::OutputTraceRequest>(
+                engine::output_trace::OUTPUT_TRACE_REQUEST_SCHEMA,
+                "MANTRA model-output trace request (issue #100)",
+            )?,
+        ),
+        (
+            "output-trace-report.schema.json",
+            contract_schema::<engine::output_trace::OutputTraceReport>(
+                engine::output_trace::OUTPUT_TRACE_REPORT_SCHEMA,
+                "MANTRA model-output trace report with typed row statuses and provenance",
+            )?,
+        ),
+        (
+            "decision-request.schema.json",
+            contract_schema::<design::DecisionRequest>(
+                design::DECISION_REQUEST_SCHEMA,
+                "MANTRA decision-analysis request (issue #66)",
+            )?,
+        ),
+        (
+            "decision-report.schema.json",
+            contract_schema::<design::DecisionReport>(
+                design::DECISION_REPORT_SCHEMA,
+                "MANTRA decision-analysis report with candidates, criteria and selection",
+            )?,
+        ),
+        (
+            "decision-sensitivity-report.schema.json",
+            contract_schema::<design::DecisionSensitivityReport>(
+                design::DECISION_SENSITIVITY_REPORT_SCHEMA,
+                "MANTRA decision sensitivities: criterion gradients with differentiability \
+certificates",
+            )?,
+        ),
+        (
+            "surface-exploration-request.schema.json",
+            contract_schema::<explore::ExplorationRequest>(
+                explore::SURFACE_EXPLORATION_REQUEST_SCHEMA,
+                "MANTRA surface-exploration request: slices and profiles (issue #65)",
+            )?,
+        ),
+        (
+            "surface-exploration-report.schema.json",
+            contract_schema::<explore::ExplorationReport>(
+                explore::SURFACE_EXPLORATION_REPORT_SCHEMA,
+                "MANTRA surface-exploration report with denominators and summaries (issue #65)",
+            )?,
+        ),
+        (
+            "surface-exploration-point.schema.json",
+            contract_schema::<explore::PointRecord>(
+                explore::POINT_TABLE_SCHEMA,
+                "MANTRA surface-exploration point-table row (NDJSON, issue #65)",
+            )?,
+        ),
+        (
+            "surface-exploration-stream.schema.json",
+            contract_schema::<explore::StreamHeaderLine>(
+                explore::POINT_STREAM_HEADER_SCHEMA,
+                "MANTRA surface-exploration point-stream header line (first NDJSON line, issue #266)",
+            )?,
+        ),
+        (
+            "local-sensitivity-request.schema.json",
+            contract_schema::<explore::SensitivityRequest>(
+                explore::SENSITIVITY_REQUEST_SCHEMA,
+                "MANTRA local-sensitivity request: per-parameter sensitivity curves and metric bars (issue #65)",
+            )?,
+        ),
+        (
+            "local-sensitivity-report.schema.json",
+            contract_schema::<explore::SensitivityReport>(
+                explore::SENSITIVITY_REPORT_SCHEMA,
+                "MANTRA local-sensitivity report with the stated definition, chart and denominators (issue #65)",
+            )?,
+        ),
+        (
+            "output-trace-sensitivity-report.schema.json",
+            contract_schema::<engine::output_trace::TraceSensitivityReport>(
+                engine::output_trace::TRACE_SENSITIVITY_REPORT_SCHEMA,
+                "MANTRA output-trace sensitivity report: exact endpoint derivatives at schedule rows (issue #65)",
+            )?,
+        ),
+        (
+            "experimental-design-request.schema.json",
+            contract_schema::<design::sampling::ExperimentalDesignRequest>(
+                design::sampling::EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
+                "MANTRA experimental-design request: D-optimal observation times (issue #45)",
+            )?,
+        ),
+        (
+            "experimental-design-report.schema.json",
+            contract_schema::<design::sampling::ExperimentalDesignReport>(
+                design::sampling::EXPERIMENTAL_DESIGN_REPORT_SCHEMA,
+                "MANTRA experimental-design report with starts, comparator, reference and \
+simulation-estimation replicates",
+            )?,
+        ),
+        (
+            "simulation-report.schema.json",
+            contract_schema::<engine::SimulationReport>(
+                engine::SIMULATION_REPORT_SCHEMA,
+                "MANTRA simulation report with keyed RNG provenance",
+            )?,
+        ),
+        (
+            "parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::ParameterUncertaintyRequest>(
+                fit::PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA explicit population-parameter uncertainty request",
+            )?,
+        ),
+        (
+            "parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::ParameterUncertaintyReport>(
+                fit::PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA geometry-first population-parameter uncertainty report",
+            )?,
+        ),
+        (
+            "sir-request.schema.json",
+            contract_schema::<fit::SirRequest>(
+                fit::SIR_REQUEST_SCHEMA,
+                "MANTRA iterative SIR uncertainty request (issue #108)",
+            )?,
+        ),
+        (
+            "sir-report.schema.json",
+            contract_schema::<fit::SirReport>(
+                fit::SIR_REPORT_SCHEMA,
+                "MANTRA iterative SIR uncertainty report with candidate-level failure accounting",
+            )?,
+        ),
+        (
+            "held-parameter-request.schema.json",
+            contract_schema::<model::held::HeldParameterRequest>(
+                model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+                "MANTRA held-parameter request for population estimation (issue #199)",
+            )?,
+        ),
+        (
+            "occasion-diagnostics-request.schema.json",
+            contract_schema::<engine::OccasionDiagnosticsRequest>(
+                engine::OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
+                "MANTRA occasion-level kappa shrinkage diagnostics request",
+            )?,
+        ),
+        (
+            "group-diagnostics-request.schema.json",
+            contract_schema::<engine::GroupDiagnosticsRequest>(
+                engine::GROUP_DIAGNOSTICS_REQUEST_SCHEMA,
+                "MANTRA group-level kappa shrinkage diagnostics request (issue #81 axis 1 item C, \
+                 phase C-xv)",
+            )?,
+        ),
+        (
+            "group-occasion-diagnostics-request.schema.json",
+            contract_schema::<engine::GroupOccasionDiagnosticsRequest>(
+                engine::GROUP_OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
+                "MANTRA group+occasion(+period) kappa shrinkage diagnostics request (issue #81 \
+                 axis 1 item C, phase C-xv)",
+            )?,
+        ),
+        (
+            "occasion-parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::OccasionParameterUncertaintyRequest>(
+                fit::OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA occasion-aware (IOV) population-parameter uncertainty request",
+            )?,
+        ),
+        (
+            "occasion-parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::OccasionParameterUncertaintyReport>(
+                fit::OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA occasion-aware (IOV) geometry-first population-parameter uncertainty report",
+            )?,
+        ),
+        (
+            "simulation-report-with-parameter-uncertainty.schema.json",
+            contract_schema::<fit::UncertaintySimulationReport>(
+                fit::PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+                "MANTRA simulation report consuming explicit parameter uncertainty draws",
+            )?,
+        ),
+        (
+            "group-parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::GroupParameterUncertaintyRequest>(
+                fit::GROUP_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA group-hub (issue #81 axis 1) population-parameter uncertainty request",
+            )?,
+        ),
+        (
+            "group-parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::GroupParameterUncertaintyReport>(
+                fit::GROUP_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA group-hub (issue #81 axis 1) geometry-first population-parameter \
+                 uncertainty report",
+            )?,
+        ),
+        (
+            "group-occasion-parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::GroupOccasionParameterUncertaintyRequest>(
+                fit::GROUP_OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA group + occasion/period (issue #81 axis 1 item C) population-parameter \
+                 uncertainty request",
+            )?,
+        ),
+        (
+            "group-occasion-parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::GroupOccasionParameterUncertaintyReport>(
+                fit::GROUP_OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA group + occasion/period (issue #81 axis 1 item C) geometry-first \
+                 population-parameter uncertainty report",
+            )?,
+        ),
+        (
+            "occasion-schedule-report.schema.json",
+            contract_schema::<engine::occasions::OccasionScheduleReport>(
+                engine::occasions::OCCASION_SCHEDULE_SCHEMA,
+                "MANTRA occasion schedule for an occasion-level random-effect rule",
+            )?,
+        ),
+        (
+            "diagnostics-report.schema.json",
+            contract_schema::<engine::PopulationDiagnostics>(
+                engine::DIAGNOSTICS_REPORT_SCHEMA,
+                "MANTRA empirical Bayes estimates, shrinkage, and residual diagnostics report",
+            )?,
+        ),
+        (
+            "state-decoding-report.schema.json",
+            contract_schema::<engine::hidden_markov_decoding::StateDecodingReport>(
+                engine::hidden_markov_decoding::STATE_DECODING_SCHEMA,
+                "MANTRA hidden-Markov state decoding and forward pseudo-residual report",
+            )?,
+        ),
+        (
+            "mixture-classification-report.schema.json",
+            contract_schema::<engine::mixture_classification::MixtureClassificationReport>(
+                engine::mixture_classification::MIXTURE_CLASSIFICATION_REPORT_SCHEMA,
+                "MANTRA population-mixture per-subject classification report",
+            )?,
+        ),
+        (
+            "run-bundle-manifest.schema.json",
+            contract_schema::<bundle::RunBundleManifest>(
+                bundle::RUN_BUNDLE_SCHEMA,
+                "MANTRA run bundle manifest and artifact inventory",
+            )?,
+        ),
+    ])
+}
+
+fn schema_bytes(value: &Value) -> Result<Vec<u8>> {
+    let mut bytes = serde_json::to_vec_pretty(value)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+fn validate_generated_schema(schema: &Value, name: &str) -> Result<()> {
+    jsonschema::meta::validate(schema)
+        .map_err(|error| anyhow::anyhow!("{name} is not a valid Draft 2020-12 schema: {error}"))?;
+    jsonschema::draft202012::new(schema)
+        .map_err(|error| anyhow::anyhow!("cannot compile {name}: {error}"))?;
+    Ok(())
+}
+
+fn validate_artifact(schema: &Value, path: &Path) -> Result<()> {
+    let instance: Value = read_json(path)?;
+    let validator = jsonschema::draft202012::new(schema)?;
+    validator
+        .validate(&instance)
+        .map_err(|error| anyhow::anyhow!("{} does not satisfy its schema: {error}", path.display()))
+}
+
+fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
+    let schemas = generated_schemas()?;
+    for (name, schema) in &schemas {
+        validate_generated_schema(schema, name)?;
+        let path = output_dir.join(name);
+        let expected = schema_bytes(schema)?;
+        if check {
+            let actual = fs::read(&path).with_context(|| format!("read {}", path.display()))?;
+            anyhow::ensure!(
+                actual == expected,
+                "schema drift detected in {}",
+                path.display()
+            );
+        } else {
+            fs::create_dir_all(output_dir)?;
+            fs::write(path, expected)?;
+        }
+    }
+    if check && output_dir == Path::new("schemas") {
+        let root = Path::new(".");
+        let cases: [(&str, &[&str]); 24] = [
+            (
+                "model-package.schema.json",
+                &[
+                    "fixtures/one_compartment_oral.model.json",
+                    "fixtures/one_compartment_oral_iov_formulation.model.json",
+                    "fixtures/one_compartment_oral_shash.model.json",
+                    "fixtures/one_compartment_oral_tukey_gh.model.json",
+                    "fixtures/one_compartment_oral_heavy_tail_t_dist.model.json",
+                    "validation/basic/fixtures/simple_initial.model.json",
+                    "validation/basic/fixtures/simple_truth.model.json",
+                ],
+            ),
+            (
+                "events.schema.json",
+                &[
+                    "fixtures/one_compartment_oral.events.json",
+                    "fixtures/one_compartment_oral_iov.events.json",
+                    "validation/basic/fixtures/simple_population.events.json",
+                ],
+            ),
+            (
+                "data-binding.schema.json",
+                &[
+                    "fixtures/one_compartment_oral.binding.json",
+                    "fixtures/one_compartment_oral_iov.binding.json",
+                ],
+            ),
+            (
+                "data-binding-report.schema.json",
+                &["validation/events/oral.binding-report.json"],
+            ),
+            (
+                "geometry-request.schema.json",
+                &[
+                    "validation/geometry/fixtures/oral.geometry-request.json",
+                    "validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json",
+                    "validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json",
+                    "validation/geometry/fixtures/oral.geometry-request.population-laplace-nll-observed-hessian.json",
+                    "validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json",
+                    "validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json",
+                    "validation/curvature_geometry/fixtures/oral.curvature-request.json",
+                    "validation/curvature_geometry/fixtures/oral.curvature-request.monte-carlo.json",
+                    "validation/curvature_geometry/fixtures/mm.curvature-request.json",
+                    "validation/weak_direction_probes/fixtures/pkpd.profile-probes-request.json",
+                ],
+            ),
+            (
+                "geometry-report.schema.json",
+                &[
+                    "validation/geometry/reports/oral_geometry_report.json",
+                    "validation/curvature_geometry/reports/oral_curvature_report.json",
+                    "validation/curvature_geometry/reports/mm_curvature_report.json",
+                    "validation/curvature_geometry/reports/oral_curvature_report.monte_carlo.json",
+                    "validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json",
+                    "validation/geometry/reports/oral_geometry_report.population_observed_hessian.json",
+                    "validation/geometry/reports/oral_geometry_report.population_laplace_nll_observed_hessian.json",
+                    "validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json",
+                    "validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json",
+                ],
+            ),
+            (
+                "laplace-adequacy-report.schema.json",
+                &["validation/agq/reports/laplace_adequacy_report.json"],
+            ),
+            (
+                "simulation-report.schema.json",
+                &["validation/simulation/reports/oral_simulation_replicates.json"],
+            ),
+            (
+                "derived-metric-request.schema.json",
+                &[
+                    "validation/derived_metrics/fixtures/oral_continuous.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_sampled.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_individual.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_population.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/steady_state_oral_bid.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/pd_response.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_observed.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_observed_drop_flagged.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_sampled_log_down.derived-metric-request.json",
+                ],
+            ),
+            (
+                "decision-request.schema.json",
+                &[
+                    "validation/decision/fixtures/shared_auc_target.decision-request.json",
+                    "validation/decision/fixtures/multi_target.decision-request.json",
+                    "validation/decision/fixtures/group_dose.decision-request.json",
+                    "validation/decision/fixtures/attainment_joint.decision-request.json",
+                    "validation/decision/fixtures/interval.decision-request.json",
+                    "validation/decision/fixtures/banded_separable.decision-request.json",
+                    "validation/decision/fixtures/band_dp.decision-request.json",
+                    "validation/pediatric_ads/fixtures/reference.request.json",
+                    "validation/pediatric_ads/fixtures/fitted_bands.request.json",
+                ],
+            ),
+            (
+                "decision-report.schema.json",
+                &[
+                    "validation/decision/reports/shared_auc_target.json",
+                    "validation/decision/reports/multi_target.json",
+                    "validation/decision/reports/infeasible.json",
+                    "validation/decision/reports/attainment_joint.json",
+                    "validation/decision/reports/banded_separable.json",
+                    "validation/decision/reports/band_dp.json",
+                    "validation/decision/reports/collision.json",
+                    "validation/pediatric_ads/reports/reference.json",
+                    "validation/pediatric_ads/reports/fitted_bands.json",
+                ],
+            ),
+            (
+                "derived-metric-report.schema.json",
+                &[
+                    "validation/derived_metrics/reports/oral_continuous.json",
+                    "validation/derived_metrics/reports/oral_sampled.json",
+                    "validation/derived_metrics/reports/zero_order_revival.json",
+                    "validation/derived_metrics/reports/oral_population.json",
+                    "validation/derived_metrics/reports/oral_parameter_uncertainty.json",
+                    "validation/derived_metrics/reports/steady_state_oral_bid.json",
+                    "validation/derived_metrics/reports/not_converged_iv.json",
+                    "validation/derived_metrics/reports/pd_response.json",
+                    "validation/derived_metrics/reports/oral_observed_fail_realisation.json",
+                    "validation/derived_metrics/reports/oral_observed_population.json",
+                ],
+            ),
+            (
+                "output-trace-request.schema.json",
+                &["validation/output_traces/fixtures/oral_typical.output-trace-request.json"],
+            ),
+            (
+                "local-sensitivity-request.schema.json",
+                &[
+                    "validation/explore/fixtures/sensitivity_trajectory.request.json",
+                    "validation/explore/fixtures/sensitivity_metrics.request.json",
+                ],
+            ),
+            (
+                "output-trace-report.schema.json",
+                &["validation/output_traces/reports/oral_typical.json"],
+            ),
+            (
+                "occasion-schedule-report.schema.json",
+                &["validation/iov/reports/formulation_occasion_schedule.json"],
+            ),
+            (
+                "parameter-uncertainty-request.schema.json",
+                &["validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json"],
+            ),
+            (
+                "parameter-uncertainty-report.schema.json",
+                &["validation/geometric_uncertainty/reports/positive_observed_affine.json"],
+            ),
+            (
+                "simulation-report-with-parameter-uncertainty.schema.json",
+                &["validation/simulation/reports/oral_simulation_parameter_uncertainty.json"],
+            ),
+            (
+                "occasion-parameter-uncertainty-request.schema.json",
+                &["validation/iov_uncertainty/fixtures/occasion.uncertainty-request.json"],
+            ),
+            (
+                "occasion-parameter-uncertainty-report.schema.json",
+                &["validation/iov_uncertainty/reports/occasion_uncertainty_round_trip.json"],
+            ),
+            (
+                "group-parameter-uncertainty-request.schema.json",
+                &["validation/group_uncertainty/fixtures/group.uncertainty-request.json"],
+            ),
+            (
+                "group-parameter-uncertainty-report.schema.json",
+                &["validation/group_uncertainty/reports/group_uncertainty_round_trip.json"],
+            ),
+            (
+                "held-parameter-request.schema.json",
+                &["fixtures/one_compartment_oral.held-request.json"],
+            ),
+        ];
+        for (schema_name, paths) in cases {
+            let schema = schemas
+                .iter()
+                .find(|(name, _)| *name == schema_name)
+                .map(|(_, schema)| schema)
+                .context("missing generated schema")?;
+            for path in paths {
+                validate_artifact(schema, &root.join(path))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Where a command's output goes (issue #43): the terminal for the `mantra` binary, the calling
+/// session for a language binding. A command writes everything it would print through this, so
+/// the binding runs the same parser, the same arms and the same bundle writer as the CLI.
+pub trait Frontend {
+    /// What the CLI prints on stdout: a report written without `--output`, a bundle manifest.
+    fn stdout(&self, text: &str);
+    /// A notice the CLI prints on stderr as `warning: {message}`.
+    fn warning(&self, message: &str);
+    /// The environment a run bundle records.
+    fn environment(&self) -> bundle::BundleEnvironment;
+}
+
+/// The `mantra` binary's frontend: stdout, stderr and the process arguments.
+pub struct Terminal;
+
+impl Frontend for Terminal {
+    fn stdout(&self, text: &str) {
+        println!("{text}");
+    }
+
+    fn warning(&self, message: &str) {
+        eprintln!("warning: {message}");
+    }
+
+    fn environment(&self) -> bundle::BundleEnvironment {
+        bundle::BundleEnvironment::capture(std::env::args().collect())
+    }
+}
+
+/// How a command that ran to completion ended: `verify-bundle` reports an invalid bundle and
+/// then fails, which the binary turns into exit status 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    Success,
+    Failure,
+}
+
+/// The evaluation JSON `mantra outputs --evaluation` accepts.
+enum LoadedEvaluation {
+    Population(engine::PopulationEvaluation),
+    Occasion(engine::occasion_population::OccasionPopulationEvaluation),
+    Group(engine::group_occasion_population::GroupModesEvaluation),
+}
+
+impl LoadedEvaluation {
+    fn artifact(&self) -> engine::output_trace::EvaluationArtifact<'_> {
+        let (data, source) = match self {
+            Self::Population(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
+            Self::Occasion(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
+            Self::Group(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
+        };
+        engine::output_trace::EvaluationArtifact {
+            evaluation: data,
+            model_hash: source.map(|s| s.model_hash.clone()),
+            event_fingerprint: source.map(|s| s.event_fingerprint.clone()),
+        }
+    }
+}
+
+/// One invocation's frontend and the `--generic-ode-backend` choice it runs under (issue #139):
+/// [`Ctx::warn_compilation_notices`] does not announce a backend the run overrides.
+struct Ctx<'a> {
+    frontend: &'a dyn Frontend,
+    backend: model::GenericOdeBackendChoice,
+}
+
+impl Ctx<'_> {
+    fn write_json<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
+        match output {
+            Some(path) => write_json_file(value, path),
+            None => {
+                self.frontend
+                    .stdout(&String::from_utf8(serde_json::to_vec_pretty(value)?)?);
+                Ok(())
+            }
+        }
+    }
+
+    fn load(
+        &self,
+        model_path: &Path,
+        events_path: &Path,
+    ) -> Result<(model::ModelPackage, data::SegmentedPopulation)> {
+        let bytes =
+            fs::read(model_path).with_context(|| format!("read {}", model_path.display()))?;
+        let package = model::load_model_package(&bytes)
+            .map_err(anyhow::Error::msg)?
+            .package;
+        let events = load_events(events_path)?;
+        let population =
+            data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
+        self.check_event_units(&package, &events.document)?;
+        Ok((package, population))
+    }
+
+    /// The model/data unit boundary (issue #71): the event document's canonical units are compared
+    /// with the unit contract the compiled model implies, so `L/h` clearance against events recorded
+    /// in minutes is an error rather than a silently wrong scale. `load` is the one place every
+    /// command that combines a model with events funnels through, so the check runs once here.
+    /// A document that declares no canonical units has nothing to compare them with; the units its
+    /// covariates declare are still compared with the model's input ports (issue #34).
+    fn check_event_units(
+        &self,
+        package: &model::ModelPackage,
+        document: &data::CanonicalEventDocument,
+    ) -> Result<()> {
+        let plan = package.compile().map_err(anyhow::Error::msg)?;
+        // The one compilation every model-and-events command makes, so a notice is said once.
+        self.warn_compilation_notices(&plan);
+        engine::unit_boundary::validate_input_ports_against_declarations(&plan, document)
+            .map_err(anyhow::Error::msg)?;
+        let Some(units) = document.units.as_ref() else {
+            return Ok(());
+        };
+        engine::unit_boundary::validate_plan_against_units(&plan, units)
+            .map(drop)
+            .map_err(anyhow::Error::msg)
+    }
+
+    /// Compiles `package` and validates every covariate id the resulting plan reads, and (issue
+    /// #211) every occasion rule's series/tag references, against `population`'s declarations:
+    /// `compile()` alone cannot make either check — model and data are separate artifacts, exactly
+    /// like an `Endpoint` id — so every command that combines a compiled plan with a loaded
+    /// population goes through this instead of a bare `package.compile()`, the same way
+    /// `apply_held_request` is the shared `--held-request` entry point every command with that flag
+    /// funnels through. Also sets `series_backed_covariates` (the population-level, subject-
+    /// independent id -> series mapping) on the returned plan, once, so every per-subject evaluator
+    /// downstream (`simulate_subject`, diagnostics, every `information` kind) sees it without
+    /// recomputing the classification itself.
+    fn compile_checked(
+        &self,
+        package: &model::ModelPackage,
+        population: &data::SegmentedPopulation,
+    ) -> Result<model::ExecutableModelPlan> {
+        let plan = package.compile().map_err(anyhow::Error::msg)?;
+        if let Some(occasion_block) = plan.occasion_block.as_ref() {
+            engine::occasions::validate_rule_against_declarations(
+                &occasion_block.rule,
+                &population.declarations,
+            )
+            .map_err(anyhow::Error::msg)?;
+        }
+        let plan =
+            engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+                .map_err(anyhow::Error::msg)?;
+        self.warn_smooth_covariate_approximation(&plan);
+        Ok(plan)
+    }
+
+    /// Issue #92: a model whose execution backend compilation inferred runs, but by a different
+    /// algorithm from the one its kind usually uses, so each such choice is said on stderr once per
+    /// command, by [`check_event_units`]; `inspect-model` and a run bundle carry the structured
+    /// notice.
+    fn warn_compilation_notices(&self, plan: &model::ExecutableModelPlan) {
+        for notice in plan.compilation_notices() {
+            // `--generic-ode-backend integrator` overrides the backend this notice announces.
+            if notice.code == model::CompilationNoticeCode::ProvedAffineMatrixExponentialBackend
+                && self.backend == model::GenericOdeBackendChoice::Integrator
+            {
+                continue;
+            }
+            self.frontend.warning(&notice.message());
+        }
+    }
+
+    /// What `inspect-model` reports about how a package executes (issue #92): each compiled
+    /// component's authored kind and resolved backend, and the notices compilation made. A
+    /// `generic_ode` component also says whether its dynamics were proved affine in its state, or why
+    /// not (issue #139).
+    fn execution_summary(&self, plan: &model::ExecutableModelPlan) -> serde_json::Value {
+        let kernel = &plan.kernel;
+        let mut component = json!({
+            "id": kernel.id().0,
+            "authored_kind": kernel.kind_name(),
+            "resolved_backend": kernel
+                .resolved_backend()
+                .map(model::ExecutionBackend::name),
+        });
+        if let Some(analysis) = plan.generic_ode_affine_state() {
+            component["affine_in_state"] = json!(analysis.summary());
+            // What this invocation runs, after `--generic-ode-backend` (issue #139).
+            component["executes_on"] = json!(plan
+                .generic_ode_backend(self.backend)
+                .map(|backend| model::ExecutionBackend::from(backend).name()));
+        }
+        json!({
+            "components": [component],
+            "notices": plan.compilation_notices(),
+        })
+    }
+
+    /// Issue #271: a fit writes a JSON result, so a finding of its conditional-Hessian audit would
+    /// reach nobody who did not open it. Every `fit*` command also says it on stderr.
+    fn warn_conditional_hessian_audit(&self, audit: Option<&fit::ConditionalHessianAudit>) {
+        if let Some(audit) = audit {
+            self.frontend.warning(&audit.message);
+        }
+    }
+
+    /// Issue #60, Stage 3: `one_compartment_linear`/`mammillary_linear` have no continuously-varying-
+    /// coefficient solution form, so a `smooth`-imputed series-backed covariate is resampled at every
+    /// event time instead of evaluated truly continuously (`merged_series_breakpoints_with_smooth_resampling`)
+    /// — a genuine, named approximation, not a silent one. `generic_ode` needs no warning: it evaluates
+    /// the interpolation continuously inside the ODE right-hand side. A no-op for every model that
+    /// reads no smooth-imputed covariate, or that reads one only through `generic_ode`.
+    fn warn_smooth_covariate_approximation(&self, plan: &model::ExecutableModelPlan) {
+        if engine::covariates::has_smooth_series_covariate(plan)
+            && !matches!(plan.kernel, model::CompiledComponent::GenericOde(_))
+        {
+            self.frontend.warning(
+                "this model's structural kernel has no continuously-varying-coefficient \
+solution form, so its `smooth`-imputed series-backed covariate is only resampled at each \
+subject's own event times, not evaluated truly continuously (issue #60, Stage 3) — use \
+generic_ode for an exact continuous evaluation.",
+            );
+        }
+    }
+}
+
+/// Loads and applies a `--held-request` flag (issue #199), shared by every CLI entry point that
+/// accepts one (`fit`, `simulate`, `evaluate-population`, `diagnostics`): resolves the request
+/// against `package`'s own declared model, then applies it to `plan`. A `None` path is a no-op
+/// (`plan` returned unchanged), so every existing caller without the flag is unaffected.
+fn apply_held_request(
+    plan: model::ExecutableModelPlan,
+    package: &model::ModelPackage,
+    held_request: Option<&Path>,
+) -> Result<(
+    model::ExecutableModelPlan,
+    Option<model::held::HeldParameterRequest>,
+)> {
+    let Some(path) = held_request else {
+        return Ok((plan, None));
+    };
+    let request = load_held_parameter_request(path)?;
+    let held = model::held::resolve_held_parameters(&package.scientific_model, &request)
+        .map_err(anyhow::Error::msg)?;
+    let plan = plan
+        .with_held_parameters(&held)
+        .map_err(anyhow::Error::msg)?;
+    Ok((plan, Some(request)))
+}
+
+/// Parses `args` (the program name first, as `std::env::args` gives them) exactly as the
+/// `mantra` binary does and runs the command (issue #43). A parse failure, `--help` and
+/// `--version` included, is an error whose message is clap's rendered text.
+pub fn run_args<I, T>(args: I, frontend: &dyn Frontend) -> Result<Exit>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let cli = Cli::try_parse_from(args).map_err(|error| anyhow::anyhow!("{}", error.render()))?;
+    execute(cli, frontend)
+}
+
+/// Runs a parsed invocation, writing `--solver-telemetry` (when given) even when the command
+/// fails: a solve that ran out of step budget is exactly the case whose step counts are worth
+/// seeing.
+pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
+    let solver_telemetry = cli.solver_telemetry.clone();
+    if solver_telemetry.is_some() {
+        engine::telemetry::reset();
+        engine::telemetry::enable();
+    }
+    let outcome = run(cli, frontend);
+    if let Some(path) = solver_telemetry {
+        engine::telemetry::disable();
+        write_json_file(&engine::telemetry::snapshot(), path.as_path())?;
+    }
+    outcome
+}
+
+fn run(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
+    let generic_ode_solver = generic_ode_solver_policy_from_cli(&cli)?;
+    let ctx = &Ctx {
+        frontend,
+        backend: generic_ode_solver.backend,
+    };
+    match cli.command {
+        Command::BindData {
+            source,
+            binding,
+            output,
+            report_output,
+        } => {
+            let source_bytes =
+                fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let binding_bytes =
+                fs::read(&binding).with_context(|| format!("read {}", binding.display()))?;
+            let outcome = data::bind_csv_profile_bytes(&binding_bytes, &source_bytes);
+            if let Some(report_output) = report_output.as_deref() {
+                ctx.write_json(&outcome.report, Some(report_output))?;
+            }
+            match outcome.document {
+                Some(document) => ctx.write_json(&document, output.as_deref())?,
+                None => anyhow::bail!(
+                    "data binding failed: {}",
+                    outcome
+                        .report
+                        .diagnostics
+                        .first()
+                        .map(|diagnostic| diagnostic.message.as_str())
+                        .unwrap_or("unknown binding failure")
+                ),
+            }
+        }
+        Command::ValidateData { events, output } => {
+            let events = load_events(&events)?;
+            let population =
+                data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
+            ctx.write_json(&population, output.as_deref())?;
+        }
+        Command::InspectModel {
+            model: source,
+            output,
+        } => {
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let loaded = model::load_model_package(&bytes).map_err(anyhow::Error::msg)?;
+            let migration = loaded.migration;
+            let package = loaded.package;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"execution":ctx.execution_summary(&plan)});
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Compose {
+            composition,
+            children,
+            output,
+            record,
+            check,
+        } => {
+            let bytes = fs::read(&composition)
+                .with_context(|| format!("read {}", composition.display()))?;
+            let document: model::composition::document::ModelComposition =
+                serde_json::from_slice(&bytes)
+                    .with_context(|| format!("parse {}", composition.display()))?;
+            let mut packages = std::collections::BTreeMap::new();
+            for child in &children {
+                let (namespace, path) = child
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--child takes NAMESPACE=PATH, got {child}"))?;
+                let bytes = fs::read(path).with_context(|| format!("read {path}"))?;
+                let package = model::load_model_package(&bytes)
+                    .map_err(anyhow::Error::msg)?
+                    .package;
+                if packages.insert(namespace.to_string(), package).is_some() {
+                    anyhow::bail!("--child names namespace {namespace} more than once");
+                }
+            }
+            let flattened = model::composition::flatten::flatten(&document, &packages)
+                .map_err(anyhow::Error::msg)?;
+            let rendered = serde_json::to_string_pretty(&flattened.package)? + "\n";
+            if check {
+                let committed = fs::read_to_string(&output)
+                    .with_context(|| format!("read {}", output.display()))?;
+                if committed != rendered {
+                    anyhow::bail!(
+                        "{} is not what the composition flattens to; rerun mantra compose",
+                        output.display()
+                    );
+                }
+            } else {
+                fs::write(&output, rendered)
+                    .with_context(|| format!("write {}", output.display()))?;
+                if let Some(path) = record {
+                    ctx.write_json(&flattened.record, Some(&path))?;
+                }
+            }
+        }
+        Command::ComposeStage {
+            request,
+            composition,
+            children,
+            events,
+            upstream_fit,
+            out_dir,
+        } => {
+            let request: fit::composition_stage::CompositionStageRequest =
+                serde_json::from_slice(&fs::read(&request)?)
+                    .with_context(|| format!("parse {}", request.display()))?;
+            let document: model::composition::document::ModelComposition =
+                serde_json::from_slice(&fs::read(&composition)?)
+                    .with_context(|| format!("parse {}", composition.display()))?;
+            let mut packages = std::collections::BTreeMap::new();
+            for child in &children {
+                let (namespace, path) = child
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--child takes NAMESPACE=PATH, got {child}"))?;
+                let package = model::load_model_package(&fs::read(path)?)
+                    .map_err(anyhow::Error::msg)?
+                    .package;
+                packages.insert(namespace.to_string(), package);
+            }
+            let events: Value = serde_json::from_slice(&fs::read(&events)?)?;
+            let upstream: Option<fit::FitResult> = match upstream_fit {
+                Some(path) => Some(
+                    serde_json::from_slice(&fs::read(&path)?)
+                        .with_context(|| format!("parse {}", path.display()))?,
+                ),
+                None => None,
+            };
+            let stage = fit::composition_stage::build_stage(
+                &request,
+                &document,
+                &packages,
+                &events,
+                upstream.as_ref(),
+            )
+            .map_err(anyhow::Error::msg)?;
+            fs::create_dir_all(&out_dir)?;
+            ctx.write_json(&stage.package, Some(&out_dir.join("model.json")))?;
+            ctx.write_json(&stage.events, Some(&out_dir.join("events.json")))?;
+            if let Some(held) = &stage.held {
+                ctx.write_json(held, Some(&out_dir.join("held.json")))?;
+            }
+            ctx.write_json(&stage.record, Some(&out_dir.join("stage.json")))?;
+        }
+        Command::ComposeRebindEvents {
+            events,
+            model: flattened,
+            output,
+        } => {
+            let package = model::load_model_package(
+                &fs::read(&flattened).with_context(|| format!("read {}", flattened.display()))?,
+            )
+            .map_err(anyhow::Error::msg)?
+            .package;
+            let mut document: serde_json::Value = serde_json::from_slice(
+                &fs::read(&events).with_context(|| format!("read {}", events.display()))?,
+            )?;
+            let model = &package.scientific_model;
+            let qualify = |names: Vec<String>, bare: &str, what: &str| -> anyhow::Result<String> {
+                if names.iter().any(|n| n == bare) {
+                    return Ok(bare.to_string());
+                }
+                let matches: Vec<&String> = names
+                    .iter()
+                    .filter(|n| n.split_once('.').map(|(_, id)| id) == Some(bare))
+                    .collect();
+                match matches.as_slice() {
+                    [one] => Ok((*one).clone()),
+                    [] => anyhow::bail!("{what} {bare} is declared by no child of the composition"),
+                    _ => anyhow::bail!(
+                        "{what} {bare} is declared by more than one child; write its qualified name"
+                    ),
+                }
+            };
+            let endpoints: Vec<String> = model.endpoints.iter().map(|e| e.id.0.clone()).collect();
+            let compartments: Vec<String> = match &model.components[0] {
+                model::StructuralComponent::GenericOde { compartments, .. } => {
+                    compartments.iter().map(|c| c.0.clone()).collect()
+                }
+                _ => Vec::new(),
+            };
+            for record in document["records"].as_array_mut().into_iter().flatten() {
+                if let Some(endpoint) = record.get("endpoint").and_then(|e| e.as_str()) {
+                    let rebound = qualify(endpoints.clone(), endpoint, "endpoint")?;
+                    record["endpoint"] = json!(rebound);
+                } else if record["kind"]
+                    .as_str()
+                    .is_some_and(|k| k.contains("observation"))
+                    && endpoints.len() > 1
+                {
+                    anyhow::bail!(
+                        "an observation at source row {} names no endpoint, and the composition \
+                         has {}",
+                        record["source_row"],
+                        endpoints.len()
+                    );
+                }
+                if let Some(list) = record
+                    .get_mut("compartments")
+                    .and_then(|c| c.as_array_mut())
+                {
+                    for compartment in list {
+                        let bare = compartment.as_str().unwrap_or_default().to_string();
+                        *compartment = json!(qualify(compartments.clone(), &bare, "compartment")?);
+                    }
+                }
+            }
+            ctx.write_json(&document, output.as_deref())?;
+        }
+        Command::LowerModel {
+            model: source,
+            output,
+            record,
+        } => {
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            let lowered =
+                model::composition::lower::lower_package(&package).map_err(anyhow::Error::msg)?;
+            if let Some(path) = record {
+                ctx.write_json(&lowered.record, Some(&path))?;
+            }
+            ctx.write_json(&lowered.package, output.as_deref())?;
+        }
+        Command::Units { from, to } => {
+            let describe = |symbol: &str| match types::Unit::new(symbol).and_then(|u| u.signature())
+            {
+                Ok(signature) => json!({
+                    "symbol": symbol,
+                    "valid": true,
+                    "dimension": signature.dimension().to_string(),
+                    "scale": signature.scale(),
+                    "dimensionless": signature.is_dimensionless(),
+                }),
+                Err(error) => json!({"symbol": symbol, "valid": false, "error": error.to_string()}),
+            };
+            let mut report = json!({"from": describe(&from)});
+            if let Some(to) = &to {
+                report["to"] = describe(to);
+                let both = types::Unit::new(from.as_str())
+                    .and_then(|a| a.signature())
+                    .and_then(|a| Ok((a, types::Unit::new(to.as_str())?.signature()?)));
+                if let Ok((a, b)) = both {
+                    let commensurable = a.is_commensurable(&b);
+                    report["commensurable"] = json!(commensurable);
+                    report["factor"] = json!(commensurable.then(|| a.scale() / b.scale()));
+                }
+            }
+            ctx.write_json(&report, None)?;
+        }
+        Command::InspectOccasions {
+            model: source,
+            events,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let report = engine::occasions::build_occasion_schedule_report(
+                &package.scientific_model,
+                &population,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Simulate {
+            model: source,
+            events,
+            replicates,
+            seed,
+            with_variability,
+            no_random_effects,
+            no_residual_noise,
+            parameter_uncertainty_report,
+            allow_unqualified_parameter_uncertainty,
+            threads,
+            capture_failures,
+            held_request,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            anyhow::ensure!(
+                held_request.is_none() || parameter_uncertainty_report.is_none(),
+                "--held-request is not yet supported together with --parameter-uncertainty-report"
+            );
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            // Issue #184: an occasion-block model runs through the occasion-aware sibling of
+            // every branch below instead of being rejected outright; every other CLI arg is
+            // unchanged either way.
+            let occasion_aware = plan.occasion_block.is_some();
+            if let Some(uncertainty_path) = parameter_uncertainty_report {
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    capture_subject_failures: capture_failures,
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                struct SimulateUncertaintyOutcome {
+                    report_kind: &'static str,
+                    qualified: bool,
+                    failures: usize,
+                    artifacts: Vec<SimulateBundleArtifact>,
+                }
+                let outcome = if occasion_aware {
+                    let uncertainty: fit::OccasionParameterUncertaintyReport =
+                        read_json(&uncertainty_path)?;
+                    let config = fit::OccasionUncertaintySimulationConfig {
+                        simulation: engine::SimulationConfig {
+                            seed: seed.unwrap_or(20260901),
+                            replicates,
+                            with_random_effects: !no_random_effects,
+                            with_residual_noise: !no_residual_noise,
+                            run_id: None,
+                            capture_failures,
+                            generic_ode_solver,
+                        },
+                        allow_unqualified_parameter_uncertainty,
+                    };
+                    let report = fit::simulate_occasion_population_with_uncertainty_report(
+                        &package,
+                        &population,
+                        &policy,
+                        &config,
+                        &uncertainty,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let artifacts = vec![
+                        SimulateBundleArtifact {
+                            name: "configuration",
+                            path: "configuration.json",
+                            kind: "occasion_uncertainty_simulation_configuration",
+                            bytes: serde_json::to_vec_pretty(&config)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "parameter-uncertainty",
+                            path: "parameter-uncertainty.json",
+                            kind: "occasion_parameter_uncertainty_report",
+                            bytes: serde_json::to_vec_pretty(&uncertainty)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "simulation",
+                            path: "simulation.json",
+                            kind: "occasion_parameter_uncertainty_simulation_report",
+                            bytes: serde_json::to_vec_pretty(&report)?,
+                        },
+                    ];
+                    let qualified = report.source.qualified;
+                    let failures = report.simulation.failures.len();
+                    if output.is_some() || bundle.is_none() {
+                        ctx.write_json(&report, output.as_deref())?;
+                    }
+                    SimulateUncertaintyOutcome {
+                        report_kind: "simulate-occasion-with-parameter-uncertainty",
+                        qualified,
+                        failures,
+                        artifacts,
+                    }
+                } else {
+                    let uncertainty: fit::ParameterUncertaintyReport =
+                        read_json(&uncertainty_path)?;
+                    let config = fit::UncertaintySimulationConfig {
+                        simulation: engine::SimulationConfig {
+                            seed: seed.unwrap_or(20260901),
+                            replicates,
+                            with_random_effects: !no_random_effects,
+                            with_residual_noise: !no_residual_noise,
+                            run_id: None,
+                            capture_failures,
+                            generic_ode_solver,
+                        },
+                        allow_unqualified_parameter_uncertainty,
+                    };
+                    let report = fit::simulate_population_with_uncertainty_report(
+                        &package,
+                        &population,
+                        &policy,
+                        &config,
+                        &uncertainty,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let artifacts = vec![
+                        SimulateBundleArtifact {
+                            name: "configuration",
+                            path: "configuration.json",
+                            kind: "uncertainty_simulation_configuration",
+                            bytes: serde_json::to_vec_pretty(&config)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "parameter-uncertainty",
+                            path: "parameter-uncertainty.json",
+                            kind: "parameter_uncertainty_report",
+                            bytes: serde_json::to_vec_pretty(&uncertainty)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "simulation",
+                            path: "simulation.json",
+                            kind: "parameter_uncertainty_simulation_report",
+                            bytes: serde_json::to_vec_pretty(&report)?,
+                        },
+                    ];
+                    let qualified = report.source.qualified;
+                    let failures = report.simulation.failures.len();
+                    if output.is_some() || bundle.is_none() {
+                        ctx.write_json(&report, output.as_deref())?;
+                    }
+                    SimulateUncertaintyOutcome {
+                        report_kind: "simulate-with-parameter-uncertainty",
+                        qualified,
+                        failures,
+                        artifacts,
+                    }
+                };
+                if let Some(ref bundle_dir) = bundle {
+                    let status = if outcome.qualified {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let mut builder = bundle::RunBundleBuilder::new(
+                        format!(
+                            "run-{}",
+                            bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                                .replace(['-', ':', 'T', 'Z'], "")
+                        ),
+                        outcome.report_kind,
+                        status,
+                        ctx.frontend.environment(),
+                        fs::read(&source)?,
+                        fs::read(&events)?,
+                        serde_json::to_vec_pretty(&policy)?,
+                    );
+                    for artifact in outcome.artifacts {
+                        builder = builder.with_artifact(
+                            artifact.name,
+                            artifact.path,
+                            artifact.kind,
+                            artifact.bytes,
+                        );
+                    }
+                    let builder =
+                        builder.with_counts(usize::from(!outcome.qualified), outcome.failures);
+                    let manifest = builder
+                        .write_atomically(bundle_dir, overwrite)
+                        .map_err(anyhow::Error::msg)?;
+                    if output.is_none() {
+                        ctx.frontend
+                            .stdout(&serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+            } else if with_variability || seed.is_some() || replicates > 1 {
+                anyhow::ensure!(
+                    bundle.is_none(),
+                    "--bundle for simulate currently requires --parameter-uncertainty-report"
+                );
+                let config = engine::SimulationConfig {
+                    seed: seed.unwrap_or(20260901),
+                    replicates,
+                    with_random_effects: !no_random_effects,
+                    with_residual_noise: !no_residual_noise,
+                    run_id: None,
+                    capture_failures,
+                    generic_ode_solver,
+                };
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    capture_subject_failures: capture_failures,
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                let report = if occasion_aware {
+                    engine::simulate_population_occasion_aware_stochastic(
+                        &plan,
+                        &population,
+                        &config,
+                        &policy,
+                        &model_hash,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                } else {
+                    engine::simulate_population_stochastic(
+                        &plan,
+                        &population,
+                        &config,
+                        &policy,
+                        &model_hash,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                };
+                ctx.write_json(&report, output.as_deref())?;
+            } else {
+                anyhow::ensure!(
+                    bundle.is_none(),
+                    "--bundle for simulate currently requires --parameter-uncertainty-report"
+                );
+                // Issue #175: this branch predicts once at eta = 0 per subject — a deterministic
+                // "typical individual" template with no meaning for a population_mixture, where
+                // there is no single typical individual without first choosing a class. Use
+                // stochastic simulation instead (`--replicates 2` or above, `--seed`, or
+                // `--with-variability`, any of which routes to `simulate_population_stochastic`),
+                // which already draws and reports a class per subject/replicate.
+                anyhow::ensure!(
+                    plan.population_mixture.is_none(),
+                    "simulate's zero-eta template prediction does not support a \
+                     population_mixture model; use stochastic simulation (--replicates 2 or \
+                     above, --seed, or --with-variability) instead, which draws and reports a \
+                     class per subject"
+                );
+                let mut rows: Vec<engine::Prediction> = Vec::new();
+                // Issue #81 axis 1 item C: the zero-eta/kappa "typical individual" template
+                // widens with one more zero per group-chain coordinate too, exactly like a
+                // period-level block already widens it with one more zero per global period
+                // group — group is population-typical (0), not a resolved per-subject draw,
+                // matching the occasion branch's own "everything at zero" convention.
+                let group_dim = plan.group_dimension();
+                let zero_group = vec![0.0; group_dim];
+                if occasion_aware {
+                    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+                    for subject in &population.subjects {
+                        let schedule = engine::occasions::build_subject_schedule(rule, subject)
+                            .map_err(anyhow::Error::msg)?;
+                        // Issue #81 Stage 2a phase 3b: a period-level block widens the zero-eta
+                        // template's latent vector with one more zero per global period group.
+                        let period_schedule = match &plan.period_block {
+                            Some(period_block) => Some(
+                                engine::occasions::build_subject_period_schedule(
+                                    &schedule,
+                                    &period_block.rule,
+                                    subject,
+                                )
+                                .map_err(anyhow::Error::msg)?,
+                            ),
+                            None => None,
+                        };
+                        let period_groups =
+                            period_schedule.as_ref().map_or(0, |ps| ps.group_count());
+                        let latent = vec![
+                            0.0;
+                            plan.eta_dimension()
+                                + plan.kappa_dimension() * schedule.group_count()
+                                + plan.period_dimension() * period_groups
+                        ];
+                        rows.extend(
+                            engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group(
+                                &plan,
+                                subject,
+                                &schedule,
+                                period_schedule.as_ref(),
+                                &latent,
+                                &zero_group,
+                                generic_ode_solver,
+                            )
+                            .map_err(anyhow::Error::msg)?,
+                        );
+                    }
+                } else if group_dim > 0 {
+                    for subject in &population.subjects {
+                        rows.extend(
+                            engine::simulate_subject_with_group(
+                                &plan,
+                                subject,
+                                &vec![0.0; plan.eta_dimension()],
+                                &zero_group,
+                                generic_ode_solver,
+                            )
+                            .map_err(anyhow::Error::msg)?,
+                        );
+                    }
+                } else {
+                    for subject in &population.subjects {
+                        rows.extend(
+                            engine::simulate_subject(
+                                &plan,
+                                subject,
+                                &vec![0.0; plan.eta_dimension()],
+                                generic_ode_solver,
+                            )
+                            .map_err(anyhow::Error::msg)?,
+                        );
+                    }
+                }
+                // A multi-endpoint plan labels each row with its endpoint id (issue #46); the
+                // numeric index is internal, and a single-endpoint plan's rows are unchanged.
+                let mut labeled = serde_json::to_value(&rows)?;
+                if plan.endpoint_count() > 1 {
+                    for (row, prediction) in labeled.as_array_mut().unwrap().iter_mut().zip(&rows) {
+                        row["endpoint"] = plan.endpoints[prediction.endpoint].id.0.clone().into();
+                    }
+                }
+                let rows = labeled;
+                ctx.write_json(&rows, output.as_deref())?;
+            }
+        }
+        Command::Metrics {
+            model: source,
+            events,
+            request,
+            parameter_uncertainty_report,
+            allow_unqualified_parameter_uncertainty,
+            threads,
+            capture_failures,
+            held_request,
+            output,
+        } => {
+            anyhow::ensure!(
+                held_request.is_none() || parameter_uncertainty_report.is_none(),
+                "--held-request is not yet supported together with --parameter-uncertainty-report"
+            );
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let metric_request: engine::derived_metrics::DerivedMetricRequest =
+                read_json(&request)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = if let Some(uncertainty_path) = parameter_uncertainty_report {
+                let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
+                let draws = fit::parameter_draws_from_uncertainty_report(
+                    &package,
+                    &population,
+                    &uncertainty,
+                    allow_unqualified_parameter_uncertainty,
+                )
+                .map_err(anyhow::Error::msg)?;
+                engine::derived_metrics::compute_derived_metrics_with_parameter_draws(
+                    &draws,
+                    &population,
+                    &metric_request,
+                    &policy,
+                    &model_hash,
+                )
+            } else {
+                engine::derived_metrics::compute_derived_metrics(
+                    &plan,
+                    &population,
+                    &metric_request,
+                    &policy,
+                    &model_hash,
+                )
+            }
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Outputs {
+            model: source,
+            events,
+            request,
+            evaluation,
+            threads,
+            held_request,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let document = load_events(&events)?.document;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
+            // A plain population evaluation, or (for an occasion-level model) the occasion-aware
+            // one `evaluate-population` writes for such a model.
+            let evaluation: Option<LoadedEvaluation> = evaluation
+                .as_deref()
+                .map(|path| -> Result<LoadedEvaluation> {
+                    let value: serde_json::Value = read_json(path)?;
+                    if value.get("objective_name").is_some() {
+                        Ok(LoadedEvaluation::Population(serde_json::from_value(value)?))
+                    } else if value.get("groups").is_some() {
+                        Ok(LoadedEvaluation::Group(serde_json::from_value(value)?))
+                    } else {
+                        Ok(LoadedEvaluation::Occasion(serde_json::from_value(value)?))
+                    }
+                })
+                .transpose()?;
+            let inputs = engine::output_trace::OutputTraceInputs {
+                model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+                event_fingerprint: data::semantic_fingerprint(&document)
+                    .map_err(anyhow::Error::msg)?,
+                solver: generic_ode_solver,
+                threads: threads.unwrap_or(1),
+                evaluation: evaluation.as_ref().map(LoadedEvaluation::artifact),
+            };
+            let report = engine::output_trace::compute_output_traces(
+                &plan,
+                &population,
+                &trace_request,
+                &inputs,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Design {
+            model: source,
+            events,
+            request,
+            threads,
+            capture_failures,
+            sensitivities,
+            point,
+            parameter_uncertainty_report,
+            allow_unqualified_parameter_uncertainty,
+            scenarios,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let template = load_events(&events)?.document;
+            let mut inputs = design::UncertaintyInputs::default();
+            if let Some(path) = &parameter_uncertainty_report {
+                let uncertainty: fit::ParameterUncertaintyReport = read_json(path)?;
+                inputs.draws = Some(
+                    fit::parameter_draws_from_uncertainty_report(
+                        &package,
+                        &population,
+                        &uncertainty,
+                        allow_unqualified_parameter_uncertainty,
+                    )
+                    .map_err(anyhow::Error::msg)?,
+                );
+            }
+            for scenario in &scenarios {
+                let (id, path) = scenario
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--scenario expects ID=MODEL.json"))?;
+                let (scenario_package, scenario_population) =
+                    ctx.load(&PathBuf::from(path), &events)?;
+                inputs.scenarios.push((
+                    id.to_string(),
+                    ctx.compile_checked(&scenario_package, &scenario_population)?,
+                ));
+            }
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let decision_request: design::DecisionRequest = read_json(&request)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            if sensitivities {
+                let point: Option<design::Assignment> = match &point {
+                    Some(path) => Some(read_json(path)?),
+                    None => None,
+                };
+                let report = design::decision_sensitivities_with(
+                    &plan,
+                    &template,
+                    &decision_request,
+                    point.as_ref(),
+                    &policy,
+                    &model_hash,
+                    &inputs,
+                )
+                .map_err(anyhow::Error::msg)?;
+                ctx.write_json(&report, output.as_deref())?;
+            } else {
+                let report = design::run_decision_with(
+                    &plan,
+                    &template,
+                    &decision_request,
+                    &policy,
+                    &model_hash,
+                    &inputs,
+                )
+                .map_err(anyhow::Error::msg)?;
+                ctx.write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::DesignSampling {
+            model: source,
+            events,
+            request,
+            threads,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, _) = ctx.load(&source, &events)?;
+            let template = load_events(&events)?.document;
+            let design_request: design::sampling::ExperimentalDesignRequest = read_json(&request)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = design::sampling::run_experimental_design(
+                &package,
+                &template,
+                &design_request,
+                &policy,
+            )
+            .map_err(anyhow::Error::msg)?;
+            if let Some(bundle_dir) = &bundle {
+                let selected_converged = report.selected.converged;
+                let status = if selected_converged {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let not_converged = report
+                    .optimization
+                    .starts
+                    .iter()
+                    .filter(|start| !start.converged)
+                    .count();
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "experimental-design-sampling",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "request",
+                    "request.json",
+                    "experimental_design_request",
+                    serde_json::to_vec_pretty(&design_request)?,
+                )
+                .with_artifact(
+                    "report",
+                    "report.json",
+                    "experimental_design_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_artifact(
+                    "selected_events",
+                    "selected.events.json",
+                    "selected_event_document",
+                    serde_json::to_vec_pretty(&report.selected_events)?,
+                )
+                .with_counts(not_converged, report.optimization.not_evaluable_evaluations);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::Explore {
+            model: source,
+            events,
+            request,
+            fit_report,
+            threads,
+            resume,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (mut package, population) = ctx.load(&source, &events)?;
+            let request_bytes = fs::read(&request)?;
+            let exploration_request: explore::ExplorationRequest =
+                serde_json::from_slice(&request_bytes)
+                    .with_context(|| format!("parse {}", request.display()))?;
+            match (&exploration_request.anchor, &fit_report) {
+                (explore::AnchorSpec::FitReport, Some(path)) => {
+                    let fitted: fit::FitResult = read_json(path)?;
+                    require_matching_fit_objective(
+                        &fitted,
+                        exploration_request.marginal_approximation,
+                        "mantra explore",
+                    )?;
+                    package.scientific_model = fitted.model;
+                }
+                (explore::AnchorSpec::FitReport, None) => {
+                    anyhow::bail!("request anchor.kind = fit_report requires --fit-report")
+                }
+                (explore::AnchorSpec::Model, Some(_)) => anyhow::bail!(
+                    "--fit-report was given but the request anchors at the model's own values; \
+                     set anchor.kind = fit_report so the report records the right provenance"
+                ),
+                (explore::AnchorSpec::Model, None) => {}
+            }
+            let plan = ctx.compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let policy_bytes = serde_json::to_vec_pretty(&policy)?;
+            let model_bytes = fs::read(&source)?;
+            let events_bytes = fs::read(&events)?;
+            let lineage = explore::Lineage {
+                model_sha256: bundle::compute_sha256(&serde_json::to_vec(
+                    &package.scientific_model,
+                )?),
+                events_sha256: bundle::compute_sha256(&events_bytes),
+                request_sha256: bundle::compute_sha256(&request_bytes),
+                runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let (resume_header, resumed) = match &resume {
+                Some(path) => explore::parse_point_stream(&fs::read_to_string(path)?)
+                    .map_err(anyhow::Error::msg)
+                    .with_context(|| format!("parse {}", path.display()))?,
+                None => (None, Vec::new()),
+            };
+            let exploration = explore::run_exploration_with(
+                &plan,
+                &population,
+                &exploration_request,
+                &policy,
+                lineage,
+                &explore::ExploreOptions {
+                    threads,
+                    resume: resumed,
+                    resume_header,
+                },
+            )
+            .map_err(anyhow::Error::msg)?;
+            if let Some(bundle_dir) = &bundle {
+                let denominators = &exploration.report.denominators;
+                let status = if denominators.failed == 0
+                    && denominators.profile_not_converged == 0
+                    && denominators.profile_at_bound == 0
+                {
+                    bundle::RunBundleStatus::Success
+                } else if denominators.successful == 0 {
+                    bundle::RunBundleStatus::Failed
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let points = explore::point_table_ndjson(&exploration.header, &exploration.points)
+                    .map_err(anyhow::Error::msg)?;
+                let manifest = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "surface-exploration",
+                    status,
+                    ctx.frontend.environment(),
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "request",
+                    "request.json",
+                    "surface_exploration_request",
+                    request_bytes,
+                )
+                .with_artifact(
+                    "report",
+                    "report.json",
+                    "surface_exploration_report",
+                    serde_json::to_vec_pretty(&exploration.report)?,
+                )
+                .with_artifact(
+                    "points",
+                    "points.ndjson",
+                    "surface_exploration_points",
+                    points.into_bytes(),
+                )
+                .with_counts(
+                    denominators.profile_not_converged + denominators.profile_at_bound,
+                    denominators.failed,
+                )
+                .write_atomically(bundle_dir, overwrite)
+                .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&exploration.report, output.as_deref())?;
+            }
+        }
+        Command::ExploreSensitivity {
+            model: source,
+            events,
+            request,
+            fit_report,
+            threads,
+            output,
+        } => {
+            let (mut package, population) = ctx.load(&source, &events)?;
+            let request_bytes = fs::read(&request)?;
+            let sensitivity_request: explore::SensitivityRequest =
+                serde_json::from_slice(&request_bytes)
+                    .with_context(|| format!("parse {}", request.display()))?;
+            let mut anchor_objective: Option<String> = None;
+            let anchor_kind = match (&sensitivity_request.anchor, &fit_report) {
+                (explore::AnchorSpec::FitReport, Some(path)) => {
+                    let fitted: fit::FitResult = read_json(path)?;
+                    // Output-trace and derived-metric sensitivities differentiate the structural
+                    // prediction at the anchor's fixed values; they never evaluate a marginal
+                    // objective, so an adaptive fit's estimate anchors them as any estimate does.
+                    // The report names the objective the estimate came from.
+                    anchor_objective = fitted
+                        .marginal_approximation
+                        .as_ref()
+                        .map(|d| d.objective_name.clone());
+                    package.scientific_model = fitted.model;
+                    "fit_report"
+                }
+                (explore::AnchorSpec::FitReport, None) => {
+                    anyhow::bail!("request anchor.kind = fit_report requires --fit-report")
+                }
+                (explore::AnchorSpec::Model, Some(_)) => anyhow::bail!(
+                    "--fit-report was given but the request anchors at the model's own values; \
+                     set anchor.kind = fit_report so the report records the right provenance"
+                ),
+                (explore::AnchorSpec::Model, None) => "model",
+            };
+            let plan = ctx.compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let policy_bytes = serde_json::to_vec_pretty(&policy)?;
+            let lineage = explore::Lineage {
+                model_sha256: bundle::compute_sha256(&serde_json::to_vec(
+                    &package.scientific_model,
+                )?),
+                events_sha256: bundle::compute_sha256(&fs::read(&events)?),
+                request_sha256: bundle::compute_sha256(&request_bytes),
+                runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let mut report = explore::run_sensitivity(
+                &plan,
+                &population,
+                &sensitivity_request,
+                &policy,
+                lineage,
+                anchor_kind,
+            )
+            .map_err(anyhow::Error::msg)?;
+            report.anchor_objective = anchor_objective;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::EvaluatePopulation {
+            model: source,
+            events,
+            capture_failures,
+            unidentifiable_eta_policy,
+            identifiability_threshold,
+            held_request,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let policy = model::RuntimePolicy {
+                capture_subject_failures: capture_failures,
+                unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
+                    &unidentifiable_eta_policy,
+                )?,
+                identifiability_threshold,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let source = engine::EvaluationSource {
+                model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+                event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
+                    .map_err(anyhow::Error::msg)?,
+            };
+            if !plan.group_chain.is_empty() {
+                // A group-bearing model: the evaluation is its conditional modes (group-level and
+                // each member's latent vector), which `mantra outputs --evaluation` reads.
+                let settings = engine::group_occasion_population::GroupOccasionPopulationSettings {
+                    tolerance: policy.eta_tolerance,
+                    max_iterations: policy.eta_max_iterations,
+                    generic_ode_solver: policy.generic_ode_solver,
+                };
+                let mut result = if plan.occasion_block.is_some() {
+                    engine::group_occasion_population::evaluate_population_group_occasion_aware(
+                        &plan,
+                        &population,
+                        &settings,
+                        None,
+                        None,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                } else {
+                    engine::group_occasion_population::evaluate_population_group_aware(
+                        &plan,
+                        &population,
+                        &settings,
+                        None,
+                        None,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                }
+                .map_err(anyhow::Error::msg)?;
+                result.source = Some(source);
+                ctx.write_json(&result, output.as_deref())?;
+            } else if plan.occasion_block.is_some() {
+                // An occasion-level model has its own evaluator and its own modes
+                // (`[eta; kappa per occasion group; period kappa per period group]`), which
+                // `mantra outputs --evaluation` reads for the `conditional_modes` context.
+                let settings = engine::occasion_population::OccasionPopulationSettings {
+                    treatment: match policy.occasion_latent_treatment {
+                        model::OccasionLatentTreatmentMode::Production => {
+                            engine::occasion_population::OccasionPopulationTreatment::Composed(
+                                engine::composed_latent_treatment::ComposedLatentTreatmentPolicy::production(),
+                            )
+                        }
+                        model::OccasionLatentTreatmentMode::JointLaplace => {
+                            engine::occasion_population::OccasionPopulationTreatment::JointLaplace
+                        }
+                    },
+                    tolerance: policy.eta_tolerance,
+                    max_iterations: policy.eta_max_iterations,
+                    generic_ode_solver: policy.generic_ode_solver,
+                    population_carry_over_budget: matches!(
+                        policy.occasion_latent_treatment,
+                        model::OccasionLatentTreatmentMode::Production
+                    )
+                    .then_some(
+                        engine::occasion_population::PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
+                    ),
+                };
+                let mut result = engine::occasion_population::evaluate_population_occasion_aware(
+                    &plan,
+                    &population,
+                    &settings,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.source = Some(source);
+                ctx.write_json(&result, output.as_deref())?;
+            } else {
+                let mut result = engine::evaluate_population(&plan, &population, &policy)
+                    .map_err(anyhow::Error::msg)?;
+                result.source = Some(source);
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::Diagnostics {
+            model: source,
+            events,
+            npde_replicates,
+            seed,
+            enable_shash,
+            disable_shash,
+            occasion_diagnostics_request,
+            group_diagnostics_request,
+            group_occasion_diagnostics_request,
+            held_request,
+            output,
+            bundle,
+            overwrite,
+            capture_failures,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let policy = model::RuntimePolicy {
+                generic_ode_solver,
+                capture_subject_failures: capture_failures,
+                ..model::RuntimePolicy::default()
+            };
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+
+            // Issue #81 axis 1 item C, phase C-xv: dispatches on shape exactly like
+            // `mantra-information`'s `fixed_effect_expected_fim_decomposition` does — only the
+            // `(false, false)` eta-only arm and the `(true, false)` occasion-only arm existed
+            // before this phase; a group-bearing model now gets its own group-aware evaluation
+            // path instead of falling through to (or being rejected by) the occasion-only one.
+            let (result, occasion_request, occasion_evaluation) = match (
+                plan.occasion_block.is_some(),
+                !plan.group_chain.is_empty(),
+            ) {
+                (true, false) => {
+                    if capture_failures {
+                        anyhow::bail!(
+                        "--capture-failures is not yet supported for occasion-level diagnostics \
+                         (no OccasionPopulationSettings equivalent exists); rerun without it"
+                    );
+                    }
+                    let mut request: engine::OccasionDiagnosticsRequest =
+                        match occasion_diagnostics_request {
+                            Some(ref path) => read_json(path)?,
+                            None => engine::OccasionDiagnosticsRequest::default(),
+                        };
+                    // `--enable-shash`/`--disable-shash` also govern the kappa SHASH diagnostic
+                    // (issue #191); a flag overrides the request document's `enable_shash`.
+                    if disable_shash {
+                        request.enable_shash = Some(false);
+                    } else if enable_shash {
+                        request.enable_shash = Some(true);
+                    }
+                    let settings = engine::occasion_population::OccasionPopulationSettings {
+                    treatment: match policy.occasion_latent_treatment {
+                        model::OccasionLatentTreatmentMode::Production => {
+                            engine::occasion_population::OccasionPopulationTreatment::Composed(
+                                engine::composed_latent_treatment::ComposedLatentTreatmentPolicy::production(),
+                            )
+                        }
+                        model::OccasionLatentTreatmentMode::JointLaplace => {
+                            engine::occasion_population::OccasionPopulationTreatment::JointLaplace
+                        }
+                    },
+                    tolerance: policy.eta_tolerance,
+                    max_iterations: policy.eta_max_iterations,
+                    generic_ode_solver: policy.generic_ode_solver,
+                    population_carry_over_budget: matches!(
+                        policy.occasion_latent_treatment,
+                        model::OccasionLatentTreatmentMode::Production
+                    )
+                    .then_some(
+                        engine::occasion_population::PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
+                    ),
+                };
+                    let evaluation =
+                        engine::occasion_population::evaluate_population_occasion_aware(
+                            &plan,
+                            &population,
+                            &settings,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    let result = engine::compute_population_diagnostics_for_occasion_block(
+                        &plan,
+                        &population,
+                        &model_hash,
+                        &evaluation,
+                        &request,
+                        generic_ode_solver,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, Some(request), Some(evaluation))
+                }
+                (false, true) => {
+                    if capture_failures {
+                        anyhow::bail!(
+                            "--capture-failures is not yet supported for group-level \
+                                 diagnostics; rerun without it"
+                        );
+                    }
+                    let request: engine::group_diagnostics::GroupDiagnosticsRequest =
+                        match group_diagnostics_request {
+                            Some(ref path) => read_json(path)?,
+                            None => engine::group_diagnostics::GroupDiagnosticsRequest::default(),
+                        };
+                    let settings =
+                        engine::group_occasion_population::GroupOccasionPopulationSettings {
+                            tolerance: policy.eta_tolerance,
+                            max_iterations: policy.eta_max_iterations,
+                            generic_ode_solver: policy.generic_ode_solver,
+                        };
+                    let evaluation =
+                        engine::group_occasion_population::evaluate_population_group_aware(
+                            &plan,
+                            &population,
+                            &settings,
+                            None,
+                            None,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    let result = engine::compute_population_diagnostics_for_group_block(
+                        &plan,
+                        &model_hash,
+                        &evaluation,
+                        &request,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, None, None)
+                }
+                (true, true) => {
+                    if capture_failures {
+                        anyhow::bail!(
+                            "--capture-failures is not yet supported for group+occasion \
+                                 diagnostics; rerun without it"
+                        );
+                    }
+                    let mut request: engine::group_diagnostics::GroupOccasionDiagnosticsRequest =
+                        match group_occasion_diagnostics_request {
+                            Some(ref path) => read_json(path)?,
+                            None => {
+                                engine::group_diagnostics::GroupOccasionDiagnosticsRequest::default(
+                                )
+                            }
+                        };
+                    if disable_shash {
+                        request.enable_shash = Some(false);
+                    } else if enable_shash {
+                        request.enable_shash = Some(true);
+                    }
+                    request.validate().map_err(anyhow::Error::msg)?;
+                    let settings =
+                        engine::group_occasion_population::GroupOccasionPopulationSettings {
+                            tolerance: policy.eta_tolerance,
+                            max_iterations: policy.eta_max_iterations,
+                            generic_ode_solver: policy.generic_ode_solver,
+                        };
+                    let evaluation = engine::group_occasion_population::evaluate_population_group_occasion_aware(
+                            &plan, &population, &settings, None, None,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    let result = engine::compute_population_diagnostics_for_group_occasion_block(
+                        &plan,
+                        &model_hash,
+                        &evaluation,
+                        &request,
+                        generic_ode_solver,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, None, None)
+                }
+                (false, false) => {
+                    let eval = engine::evaluate_population(&plan, &population, &policy)
+                        .map_err(anyhow::Error::msg)?;
+                    let shash_toggle = if disable_shash {
+                        Some(false)
+                    } else if enable_shash {
+                        Some(true)
+                    } else {
+                        None
+                    };
+                    let config = engine::DiagnosticsConfig {
+                        npde_replicates,
+                        npde_seed: seed,
+                        enable_shash: shash_toggle,
+                    };
+                    let result = engine::compute_population_diagnostics(
+                        &plan,
+                        &population,
+                        &model_hash,
+                        &policy,
+                        &eval,
+                        &config,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, None, None)
+                }
+            };
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let env = ctx.frontend.environment();
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "diagnostics",
+                    bundle::RunBundleStatus::Success,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "diagnostics",
+                    "diagnostics.json",
+                    "population_diagnostics",
+                    serde_json::to_vec_pretty(&result).context("serialize diagnostics")?,
+                );
+                if let (Some(request), Some(evaluation)) = (&occasion_request, &occasion_evaluation)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "occasion-diagnostics-request",
+                            "occasion-diagnostics-request.json",
+                            "occasion_diagnostics_request",
+                            serde_json::to_vec_pretty(request)
+                                .context("serialize occasion diagnostics request")?,
+                        )
+                        .with_artifact(
+                            "occasion-population-evaluation",
+                            "occasion-population-evaluation.json",
+                            "occasion_population_evaluation",
+                            serde_json::to_vec_pretty(evaluation)
+                                .context("serialize occasion population evaluation")?,
+                        );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::Decode {
+            model: source,
+            events,
+            fit_result,
+            seed,
+            output,
+        } => {
+            let (mut package, population) = ctx.load(&source, &events)?;
+            if let Some(path) = fit_result {
+                let fitted: fit::FitResult = read_json(&path)?;
+                package.scientific_model = fitted.model;
+            }
+            let plan = ctx.compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let report = engine::hidden_markov_decoding::decode_population(
+                &plan,
+                &population,
+                &policy,
+                &model_hash,
+                seed,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Classify {
+            model: source,
+            events,
+            capture_failures,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                plan.population_mixture.is_some(),
+                "classify requires a model declaring population_mixture (or gauss_hermite_cohort, \
+                 which desugars into one)"
+            );
+            let policy = model::RuntimePolicy {
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let evaluation = engine::evaluate_population(&plan, &population, &policy)
+                .map_err(anyhow::Error::msg)?;
+            let report =
+                engine::mixture_classification::compute_mixture_classification(&plan, &evaluation)
+                    .map_err(anyhow::Error::msg)?;
+            if let Some(ref bundle_dir) = bundle {
+                let status = if evaluation.is_success() {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "mixture-classification",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "mixture-classification",
+                    "mixture-classification.json",
+                    "mixture_classification_report",
+                    serde_json::to_vec_pretty(&report).context("serialize classification")?,
+                )
+                .with_counts(evaluation.failed_subjects, evaluation.failed_subjects);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::Information {
+            model: source,
+            events,
+            kind,
+            samples,
+            seed,
+            matrix_free_check,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let kind = parse_information_kind(&kind)?;
+            let policy = model::RuntimePolicy {
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+
+            if matrix_free_check {
+                let assert_matrices_close = |reconstructed: &[Vec<f64>],
+                                             dense: &[Vec<f64>]|
+                 -> Result<()> {
+                    for (row_rec, row_dense) in reconstructed.iter().zip(dense) {
+                        for (val_rec, val_dense) in row_rec.iter().zip(row_dense) {
+                            if (val_rec - val_dense).abs() > 1e-10 {
+                                anyhow::bail!("Matrix-free check failed: {val_rec} vs {val_dense}");
+                            }
+                        }
+                    }
+                    Ok(())
+                };
+
+                match kind {
+                    information::InformationKind::IndividualExpectedFimAtEtaZero => {
+                        let mf = information::matrix_free_expected_fim_eta_zero(
+                            &plan,
+                            &population,
+                            generic_ode_solver,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let dense = information::expected_fim_eta_zero(
+                            &plan,
+                            &population,
+                            1e-5,
+                            generic_ode_solver,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
+                        assert_matrices_close(&reconstructed, &dense.values)?;
+                    }
+                    information::InformationKind::ConditionalGaussNewton => {
+                        let mf = information::matrix_free_conditional_gauss_newton(
+                            &plan,
+                            &population,
+                            &policy,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let dense = information::conditional_gauss_newton(
+                            &plan,
+                            &population,
+                            &policy,
+                            1e-5,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
+                        assert_matrices_close(&reconstructed, &dense.values)?;
+                    }
+                    information::InformationKind::PopulationObservedHessian => {
+                        let mf = information::matrix_free_population_observed_hessian(
+                            &plan,
+                            &population,
+                            &policy,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let dense = information::population_observed_hessian(
+                            &plan,
+                            &population,
+                            &policy,
+                            1e-5,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
+                        assert_matrices_close(&reconstructed, &dense.values)?;
+                    }
+                    _ => {}
+                }
+            }
+
+            let result = if kind == information::InformationKind::MonteCarloExpectedFim {
+                let mc_config = information::MonteCarloInformationConfig { samples, seed };
+                let mc_res =
+                    information::monte_carlo_expected_fim(&plan, &population, &policy, &mc_config)
+                        .map_err(anyhow::Error::msg)?;
+                mc_res.information
+            } else {
+                information::information_decomposition(kind, &plan, &population, &policy, 1e-5)
+                    .map_err(anyhow::Error::msg)?
+                    .information
+            };
+            ctx.write_json(&result, output.as_deref())?;
+        }
+        Command::Geometry {
+            model: source,
+            events,
+            request,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let request = match request {
+                Some(path) => read_json(&path)?,
+                None => geometry::GeometryRequest::default(),
+            };
+            // Profile probes (issue #47) need the explore optimizer, so the composing entry point
+            // runs; without `profile_probes` in the request it is exactly `analyze_geometry`.
+            let result = mantra_api::geometry_probes::analyze_geometry_with_profile_probes(
+                &package,
+                &population,
+                &model::RuntimePolicy {
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                },
+                &request,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&result, output.as_deref())?;
+        }
+        Command::LaplaceAdequacy {
+            model: source,
+            events,
+            agq_nodes,
+            agq_grid_factor,
+            threads,
+            capture_failures,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let measured = agq_nodes
+                .map(|nodes| {
+                    agq_request(Some(nodes), agq_grid_factor)?;
+                    Ok::<_, anyhow::Error>(model::AgqSpec::new(
+                        nodes,
+                        agq_grid_factor.map(Into::into).unwrap_or_default(),
+                    ))
+                })
+                .transpose()?;
+            if agq_nodes.is_none() && agq_grid_factor.is_some() {
+                anyhow::bail!("--agq-grid-factor needs --agq-nodes of at least 2");
+            }
+            let report = geometry::laplace_adequacy::analyze_laplace_adequacy(
+                &plan,
+                &population,
+                &policy,
+                measured,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Identifiability {
+            model: source,
+            events,
+            request,
+            fit_report,
+            threads,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let request_document: identifiability::IdentifiabilityRequest = read_json(&request)?;
+            request_document.validate().map_err(anyhow::Error::msg)?;
+            // Failed subjects stay in the report's denominators instead of aborting the operator.
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: true,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let source_model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let start_plan = ctx.compile_checked(&package, &population)?;
+            let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
+                (identifiability::AssessmentMode::PostFit, Some(path)) => {
+                    let fitted: fit::FitResult = read_json(path)?;
+                    require_matching_fit_objective(
+                        &fitted,
+                        request_document.marginal_approximation,
+                        "mantra identifiability",
+                    )?;
+                    let (_, fitted_hash, plan) =
+                        fit::compile_fitted_plan(&package, &fitted, &population)
+                            .map_err(anyhow::Error::msg)?;
+                    (plan, Some(fitted_hash))
+                }
+                (identifiability::AssessmentMode::PostFit, None) => {
+                    anyhow::bail!("request mode = post_fit requires --fit-report")
+                }
+                (identifiability::AssessmentMode::PreFitDesign, Some(_)) => anyhow::bail!(
+                    "--fit-report was given but the request is mode pre_fit_design; set mode = \
+                     post_fit so the report records the right provenance"
+                ),
+                (identifiability::AssessmentMode::PreFitDesign, None) => (start_plan.clone(), None),
+            };
+            let lineage = identifiability::Lineage {
+                model_hash: source_model_hash,
+                event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
+                    .map_err(anyhow::Error::msg)?,
+                request_hash: data::canonical_hash(&request_document)
+                    .map_err(anyhow::Error::msg)?,
+                fitted_model_hash,
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let report = identifiability::assess_post_fit(
+                &plan,
+                &start_plan,
+                &population,
+                &request_document,
+                &policy,
+                lineage,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Uncertainty {
+            model: source,
+            events,
+            fit_result,
+            request,
+            draws,
+            d_ofv,
+            threads,
+            capture_failures,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let mut fitted: fit::FitResult = read_json(&fit_result)?;
+            let request_document = parameter_uncertainty_request(request.as_deref(), draws, d_ofv)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = fit::estimate_parameter_uncertainty(
+                &package,
+                &fitted,
+                &population,
+                &policy,
+                &request_document,
+            )
+            .map_err(anyhow::Error::msg)?;
+            fitted.uncertainty = Some(report.clone());
+            if let Some(ref bundle_dir) = bundle {
+                let status = if report.qualification.qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "parameter-uncertainty",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates_with_parameter_uncertainty",
+                    serde_json::to_vec_pretty(&fitted)?,
+                )
+                .with_artifact(
+                    "uncertainty-request",
+                    "uncertainty-request.json",
+                    "parameter_uncertainty_request",
+                    serde_json::to_vec_pretty(&request_document)?,
+                )
+                .with_artifact(
+                    "parameter-uncertainty",
+                    "parameter-uncertainty.json",
+                    "parameter_uncertainty_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_counts(report.diagnostics.len(), report.counts.failed);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::Sir {
+            model: source,
+            events,
+            fit_result,
+            request,
+            threads,
+            capture_failures,
+            output,
+            uncertainty_output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted: fit::FitResult = read_json(&fit_result)?;
+            let request_document: fit::SirRequest = request
+                .as_deref()
+                .map(read_json)
+                .transpose()?
+                .unwrap_or_default();
+            request_document.validate().map_err(anyhow::Error::msg)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = fit::estimate_sir_uncertainty(
+                &package,
+                &fitted,
+                &population,
+                &policy,
+                &request_document,
+            )
+            .map_err(anyhow::Error::msg)?;
+            if let Some(path) = uncertainty_output.as_deref() {
+                ctx.write_json(&report.uncertainty, Some(path))?;
+            }
+            if let Some(ref bundle_dir) = bundle {
+                let status = if report.uncertainty.qualification.qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "sir-uncertainty",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&fitted)?,
+                )
+                .with_artifact(
+                    "sir-request",
+                    "sir-request.json",
+                    "sir_request",
+                    serde_json::to_vec_pretty(&request_document)?,
+                )
+                .with_artifact(
+                    "sir-report",
+                    "sir-report.json",
+                    "sir_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_artifact(
+                    "parameter-uncertainty",
+                    "parameter-uncertainty.json",
+                    "parameter_uncertainty_report",
+                    serde_json::to_vec_pretty(&report.uncertainty)?,
+                )
+                .with_counts(
+                    report.diagnostics.len(),
+                    report.candidate_counts.evaluation_failed
+                        + report.candidate_counts.outside_declared_domain,
+                );
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::Fit {
+            model: source,
+            events,
+            max_iterations,
+            stopping,
+            audit,
+            marginal,
+            optimizer,
+            eta_optimizer,
+            laplace_gradient_backend,
+            fixed_effect_metric,
+            eta_predictor,
+            rtr_curvature,
+            unidentifiable_eta_policy,
+            identifiability_threshold,
+            threads,
+            lanes,
+            numerical_mode,
+            capture_failures,
+            retry_captured_subjects,
+            no_retry_captured_subjects,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
+            held_request,
+            output_trace_request,
+            output,
+            bundle,
+            overwrite,
+            latent_coordinates,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            // Read before the fit so a malformed request fails in seconds, not after it.
+            let trace_request: Option<engine::output_trace::OutputTraceRequest> =
+                output_trace_request.as_deref().map(read_json).transpose()?;
+            let config = fit::FitConfig {
+                max_iterations,
+                fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
+                latent_coordinates: latent_coordinates.parse().map_err(anyhow::Error::msg)?,
+                stopping: stopping.policy()?,
+                conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                covariance_pivot_floor: audit.covariance_pivot_floor,
+                marginal_approximation: marginal.approximation()?,
+                ..fit::FitConfig::default()
+            };
+            let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
+            let eta_mode: model::EtaOptimizerMode =
+                eta_optimizer.parse().map_err(anyhow::Error::msg)?;
+            let gradient_backend: model::LaplaceGradientBackend = laplace_gradient_backend
+                .parse()
+                .map_err(anyhow::Error::msg)?;
+            let predictor_mode: model::EtaPredictorMode =
+                eta_predictor.parse().map_err(anyhow::Error::msg)?;
+            let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                lanes,
+                execution: types::ExecutionPolicy {
+                    numerical_mode: match numerical_mode.as_str() {
+                        "relaxed" => types::NumericalMode::Relaxed,
+                        _ => types::NumericalMode::Strict,
+                    },
+                },
+                capture_subject_failures: capture_failures,
+                retry_captured_subjects: retry_captured,
+                eta_optimizer: eta_mode,
+                laplace_gradient_backend: gradient_backend,
+                eta_predictor: predictor_mode,
+                rtr_curvature: rtr_curvature.parse().map_err(anyhow::Error::msg)?,
+                unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
+                    &unidentifiable_eta_policy,
+                )?,
+                identifiability_threshold,
+                generic_ode_solver,
+                max_quadrature_points_per_subject: marginal.max_points(),
+                ..model::RuntimePolicy::default()
+            };
+            let mut result =
+                fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
+                    .map_err(anyhow::Error::msg)?;
+            ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
+
+            let trace_report = trace_request
+                .as_ref()
+                .map(|request| {
+                    let event_fingerprint =
+                        data::semantic_fingerprint(&load_events(&events)?.document)
+                            .map_err(anyhow::Error::msg)?;
+                    fit::fitted_output_trace(
+                        &package,
+                        &result,
+                        &population,
+                        &event_fingerprint,
+                        request,
+                        generic_ode_solver,
+                        threads.unwrap_or(1),
+                    )
+                    .map_err(anyhow::Error::msg)
+                })
+                .transpose()?;
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let estimates_bytes =
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?;
+                let config_bytes =
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?;
+                let subject_results_bytes =
+                    serde_json::to_vec_pretty(&result.population_evaluation)
+                        .context("serialize subject results")?;
+
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+
+                let env = ctx.frontend.environment();
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    estimates_bytes,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    config_bytes,
+                )
+                .with_artifact(
+                    "subject-results",
+                    "subject-results.json",
+                    "population_evaluation",
+                    subject_results_bytes,
+                )
+                .with_counts(
+                    result.population_evaluation.failures.len()
+                        + usize::from(!uncertainty_qualified),
+                    result.population_evaluation.failures.len()
+                        + result
+                            .uncertainty
+                            .as_ref()
+                            .map_or(0, |report| report.counts.failed),
+                );
+
+                if let Some(ref diag) = result.diagnostics {
+                    let diag_bytes =
+                        serde_json::to_vec_pretty(diag).context("serialize diagnostics")?;
+                    builder = builder.with_artifact(
+                        "diagnostics",
+                        "diagnostics.json",
+                        "population_diagnostics",
+                        diag_bytes,
+                    );
+                }
+
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
+                }
+
+                if let Some(ref held_document) = held_request_document {
+                    builder = builder.with_artifact(
+                        "held-request",
+                        "held-request.json",
+                        "held_parameter_request",
+                        serde_json::to_vec_pretty(held_document)?,
+                    );
+                }
+
+                if let (Some(request), Some(report)) = (&trace_request, &trace_report) {
+                    builder = builder
+                        .with_artifact(
+                            "output-trace-request",
+                            "output-trace-request.json",
+                            "output_trace_request",
+                            serde_json::to_vec_pretty(request)?,
+                        )
+                        .with_artifact(
+                            "output-traces",
+                            "output-traces.json",
+                            "output_trace_report",
+                            serde_json::to_vec_pretty(report)?,
+                        );
+                }
+
+                if !result.population_evaluation.failures.is_empty() {
+                    let failures_bytes =
+                        serde_json::to_vec_pretty(&result.population_evaluation.failures)
+                            .context("serialize failures")?;
+                    builder = builder.with_artifact(
+                        "failures",
+                        "failures.json",
+                        "subject_failures",
+                        failures_bytes,
+                    );
+                }
+
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::FitOccasion {
+            model: source,
+            events,
+            max_iterations,
+            stopping,
+            audit,
+            inner_treatment,
+            inexact_inner_max_iterations,
+            logdet_finite_difference_step,
+            threads,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                plan.occasion_block.is_some(),
+                "mantra fit-occasion requires an occasion-level random-effect block; use `mantra \
+                 fit` for an eta-only model"
+            );
+            let inner = match inner_treatment.as_str() {
+                "cold-start" => fit::occasion_fit::OccasionInnerTreatment::ColdStart,
+                "warm-start" => fit::occasion_fit::OccasionInnerTreatment::WarmStart,
+                "inexact-inner" => fit::occasion_fit::OccasionInnerTreatment::InexactInner {
+                    max_inner_iterations: inexact_inner_max_iterations,
+                },
+                _ => fit::occasion_fit::OccasionInnerTreatment::WarmStartWithPredictor,
+            };
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let config = fit::occasion_fit::OccasionFitConfig {
+                fit: fit::FitConfig {
+                    max_iterations,
+                    stopping: stopping.policy()?,
+                    conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                    covariance_pivot_floor: audit.covariance_pivot_floor,
+                    ..fit::FitConfig::default()
+                },
+                inner,
+                logdet_gradient:
+                    information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                        step: logdet_finite_difference_step,
+                    },
+            };
+            let mut result = fit::occasion_fit::fit_trust_region_occasion_experimental(
+                &plan,
+                &population,
+                &policy,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
+
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_occasion_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_occasion_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let env = ctx.frontend.environment();
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit-occasion",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                )
+                .with_artifact(
+                    "occasion-population-evaluation",
+                    "occasion-population-evaluation.json",
+                    "occasion_population_evaluation",
+                    serde_json::to_vec_pretty(&result.occasion_population_evaluation)
+                        .context("serialize occasion population evaluation")?,
+                )
+                .with_counts(
+                    result.non_converged_subjects,
+                    result.occasion_population_evaluation.failed_subjects,
+                );
+                if let Some(ref diagnostics) = result.diagnostics {
+                    builder = builder.with_artifact(
+                        "diagnostics",
+                        "diagnostics.json",
+                        "population_diagnostics",
+                        serde_json::to_vec_pretty(diagnostics).context("serialize diagnostics")?,
+                    );
+                }
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "occasion_parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "occasion_parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::FitGroup {
+            model: source,
+            events,
+            max_iterations,
+            stopping,
+            audit,
+            logdet_finite_difference_step,
+            threads,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                !plan.group_chain.is_empty(),
+                "mantra fit-group requires a compiled plan with a group-level random-effect \
+                 block; use `mantra fit` for an eta-only model"
+            );
+            let is_single_unparented_tier =
+                plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none();
+            if !is_single_unparented_tier {
+                // Issue #81 axis 1 item D1: a genuine chain deeper than one tier fits through the
+                // same command as a single, unparented tier.
+                engine::group_membership::require_connected_group_tree(&plan, "mantra fit-group")
+                    .map_err(anyhow::Error::msg)?;
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                let config = fit::group_chain_fit::GroupChainFitConfig {
+                    fit: fit::FitConfig {
+                        max_iterations,
+                        stopping: stopping.policy()?,
+                        conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                        covariance_pivot_floor: audit.covariance_pivot_floor,
+                        ..fit::FitConfig::default()
+                    },
+                    logdet_step: logdet_finite_difference_step,
+                };
+                let mut result = fit::group_chain_fit::fit_trust_region_group_chain_experimental(
+                    &plan,
+                    &population,
+                    &policy,
+                    &config,
+                )
+                .map_err(anyhow::Error::msg)?;
+                ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
+
+                anyhow::ensure!(
+                    !no_uncertainty
+                        || (uncertainty_request.is_none()
+                            && uncertainty_draws.is_none()
+                            && !uncertainty_d_ofv),
+                    "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+                );
+                let uncertainty_request_document = (!no_uncertainty)
+                    .then(|| {
+                        parameter_group_chain_uncertainty_request(
+                            uncertainty_request.as_deref(),
+                            uncertainty_draws,
+                            uncertainty_d_ofv,
+                        )
+                    })
+                    .transpose()?;
+                if let Some(ref request_document) = uncertainty_request_document {
+                    let uncertainty =
+                        fit::group_chain_uncertainty::estimate_group_chain_parameter_uncertainty(
+                            &package,
+                            &result,
+                            &population,
+                            &policy,
+                            request_document,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    result.uncertainty = Some(uncertainty);
+                }
+
+                if let Some(ref bundle_dir) = bundle {
+                    let model_bytes = fs::read(&source)
+                        .with_context(|| format!("read model package from {}", source.display()))?;
+                    let events_bytes = fs::read(&events)
+                        .with_context(|| format!("read events from {}", events.display()))?;
+                    let policy_bytes =
+                        serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                    let non_converged_units =
+                        result.unit_closures.iter().filter(|c| !c.converged).count();
+                    let uncertainty_qualified = result
+                        .uncertainty
+                        .as_ref()
+                        .is_none_or(|report| report.qualification.qualified);
+                    let status = if result.converged && uncertainty_qualified {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let env = ctx.frontend.environment();
+                    let bundle_id = format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    );
+                    let mut builder = bundle::RunBundleBuilder::new(
+                        bundle_id,
+                        "fit-group",
+                        status,
+                        env,
+                        model_bytes,
+                        events_bytes,
+                        policy_bytes,
+                    )
+                    .with_artifact(
+                        "estimates",
+                        "estimates.json",
+                        "fit_estimates",
+                        serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "fit_configuration",
+                        serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                    )
+                    .with_artifact(
+                        "group-chain-closures",
+                        "group-chain-closures.json",
+                        "group_chain_laplace_closures",
+                        serde_json::to_vec_pretty(&result.unit_closures)
+                            .context("serialize group-chain closures")?,
+                    )
+                    .with_counts(non_converged_units, 0);
+                    if let (Some(request_document), Some(uncertainty)) =
+                        (&uncertainty_request_document, &result.uncertainty)
+                    {
+                        builder = builder
+                            .with_artifact(
+                                "uncertainty-request",
+                                "uncertainty-request.json",
+                                "group_chain_parameter_uncertainty_request",
+                                serde_json::to_vec_pretty(request_document)?,
+                            )
+                            .with_artifact(
+                                "parameter-uncertainty",
+                                "parameter-uncertainty.json",
+                                "group_chain_parameter_uncertainty_report",
+                                serde_json::to_vec_pretty(uncertainty)?,
+                            );
+                    }
+                    let manifest = builder
+                        .write_atomically(bundle_dir, overwrite)
+                        .map_err(anyhow::Error::msg)?;
+                    if output.is_none() {
+                        ctx.frontend
+                            .stdout(&serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+                if output.is_some() || bundle.is_none() {
+                    ctx.write_json(&result, output.as_deref())?;
+                }
+                return Ok(Exit::Success);
+            }
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let config = fit::group_fit::GroupFitConfig {
+                fit: fit::FitConfig {
+                    max_iterations,
+                    stopping: stopping.policy()?,
+                    conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                    covariance_pivot_floor: audit.covariance_pivot_floor,
+                    ..fit::FitConfig::default()
+                },
+                logdet_step: logdet_finite_difference_step,
+            };
+            let mut result = fit::group_fit::fit_trust_region_group_experimental(
+                &plan,
+                &population,
+                &policy,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
+
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_group_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_group_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let non_converged_groups = result
+                    .group_closures
+                    .iter()
+                    .filter(|c| !c.converged)
+                    .count();
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let env = ctx.frontend.environment();
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit-group",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                )
+                .with_artifact(
+                    "group-closures",
+                    "group-closures.json",
+                    "group_laplace_closures",
+                    serde_json::to_vec_pretty(&result.group_closures)
+                        .context("serialize group closures")?,
+                )
+                .with_counts(non_converged_groups, 0);
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "group_parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "group_parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::FitGroupOccasion {
+            model: source,
+            events,
+            max_iterations,
+            stopping,
+            audit,
+            logdet_finite_difference_step,
+            threads,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none(),
+                "mantra fit-group-occasion requires a compiled plan with exactly one, \
+                 unparented group-level random-effect block; use `mantra fit-occasion` for an \
+                 occasion-only model"
+            );
+            anyhow::ensure!(
+                plan.occasion_block.is_some(),
+                "mantra fit-group-occasion requires an occasion-level random-effect block; use \
+                 `mantra fit-group` for a group-only model"
+            );
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let config = fit::group_occasion_fit::GroupOccasionFitConfig {
+                fit: fit::FitConfig {
+                    max_iterations,
+                    stopping: stopping.policy()?,
+                    conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
+                    covariance_pivot_floor: audit.covariance_pivot_floor,
+                    ..fit::FitConfig::default()
+                },
+                logdet_step: logdet_finite_difference_step,
+            };
+            let mut result = fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
+                &plan,
+                &population,
+                &policy,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
+
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_group_occasion_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_group_occasion_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let non_converged_groups = result
+                    .group_closures
+                    .iter()
+                    .filter(|c| !c.converged)
+                    .count();
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let env = ctx.frontend.environment();
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit-group-occasion",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                )
+                .with_artifact(
+                    "group-occasion-closures",
+                    "group-occasion-closures.json",
+                    "group_occasion_laplace_closures",
+                    serde_json::to_vec_pretty(&result.group_closures)
+                        .context("serialize group closures")?,
+                )
+                .with_counts(non_converged_groups, 0);
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "group_occasion_parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "group_occasion_parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::VerifyBundle { bundle_dir, output } => {
+            let report = bundle::verify_run_bundle(&bundle_dir).map_err(anyhow::Error::msg)?;
+            let valid = report.valid;
+            ctx.write_json(&report, output.as_deref())?;
+            if !valid {
+                return Ok(Exit::Failure);
+            }
+        }
+        Command::Optimizers => {
+            let catalog: Vec<&fit::OptimizerSpec> = fit::OptimizerKind::ALL
+                .iter()
+                .map(|kind| kind.spec())
+                .collect();
+            ctx.frontend
+                .stdout(&serde_json::to_string_pretty(&catalog)?);
+        }
+        Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
+    }
+    Ok(Exit::Success)
+}
+
+/// Every subcommand and flag the parser accepts, read from the parser itself (issue #43): the
+/// global flags, then per subcommand its positionals and flags with their action, arity,
+/// defaults, accepted values, value type and help. A language binding generates its functions
+/// from this, so a flag added here reaches the binding without being written down twice.
+pub fn command_spec() -> Value {
+    use clap::CommandFactory;
+    // Positional indices and propagated global flags are assigned when clap builds the parser.
+    let mut root = Cli::command();
+    root.build();
+    let arguments = |command: &clap::Command, global: bool| -> Vec<Value> {
+        command
+            .get_arguments()
+            .filter(|arg| !matches!(arg.get_id().as_str(), "help" | "version"))
+            .filter(|arg| arg.is_global_set() == global)
+            .map(argument_spec)
+            .collect()
+    };
+    json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "global": arguments(&root, true),
+        "commands": root
+            .get_subcommands()
+            .filter(|command| command.get_name() != "help")
+            .map(|command| json!({
+                "name": command.get_name(),
+                "about": command
+                    .get_long_about()
+                    .or(command.get_about())
+                    .map(ToString::to_string),
+                "arguments": arguments(command, false),
+            }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+fn argument_spec(arg: &clap::Arg) -> Value {
+    use std::any::TypeId;
+    let parser = arg.get_value_parser().type_id();
+    let value_type = if parser == TypeId::of::<PathBuf>() {
+        "path"
+    } else if parser == TypeId::of::<bool>() {
+        "logical"
+    } else if parser == TypeId::of::<usize>() || parser == TypeId::of::<u64>() {
+        "integer"
+    } else if parser == TypeId::of::<f64>() {
+        "number"
+    } else if parser == TypeId::of::<String>() || !arg.get_possible_values().is_empty() {
+        // A `ValueEnum` flag (`--agq-grid-factor`) is written as one of its value names.
+        "string"
+    } else {
+        "unknown"
+    };
+    let action = match arg.get_action() {
+        clap::ArgAction::Set => "set",
+        clap::ArgAction::Append => "append",
+        clap::ArgAction::SetTrue => "set_true",
+        clap::ArgAction::SetFalse => "set_false",
+        clap::ArgAction::Count => "count",
+        _ => "other",
+    };
+    let range = arg.get_num_args();
+    json!({
+        "id": arg.get_id().as_str(),
+        "long": arg.get_long(),
+        "positional": arg.is_positional().then(|| arg.get_index()).flatten(),
+        "required": arg.is_required_set(),
+        "action": action,
+        "min_values": range.map(|range| range.min_values()),
+        "max_values": range.map(|range| range.max_values()),
+        "value_type": value_type,
+        "value_name": arg
+            .get_value_names()
+            .and_then(|names| names.first())
+            .map(|name| name.as_str()),
+        "default_values": arg
+            .get_default_values()
+            .iter()
+            .map(|value| value.to_string_lossy())
+            .collect::<Vec<_>>(),
+        "possible_values": arg
+            .get_possible_values()
+            .iter()
+            .filter(|value| !value.is_hide_set())
+            .map(|value| value.get_name())
+            .collect::<Vec<_>>(),
+        "help": arg
+            .get_long_help()
+            .or(arg.get_help())
+            .map(ToString::to_string),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn schema(name: &str) -> Value {
+        generated_schemas()
+            .unwrap()
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .unwrap()
+            .1
+    }
+
+    #[test]
+    fn command_spec_types_every_flag_a_binding_must_pass() {
+        // Issue #43: the R binding generates its functions from `command_spec`, so a flag whose
+        // value type it cannot name would reach R as an argument it does not know how to write.
+        let spec = command_spec();
+        let commands = spec["commands"].as_array().unwrap();
+        assert!(commands.iter().any(|command| command["name"] == "fit"));
+        let globals = spec["global"].as_array().unwrap();
+        assert!(globals.iter().any(|arg| arg["id"] == "generic_ode_rtol"));
+        let fit = commands
+            .iter()
+            .find(|command| command["name"] == "fit")
+            .unwrap();
+        let fit_arguments = fit["arguments"].as_array().unwrap();
+        let model = fit_arguments
+            .iter()
+            .find(|arg| arg["id"] == "model")
+            .unwrap();
+        assert_eq!(model["positional"], 1);
+        assert_eq!(model["required"], true);
+        assert!(!fit_arguments
+            .iter()
+            .any(|arg| arg["id"] == "generic_ode_rtol"));
+        for arg in globals.iter().chain(
+            commands
+                .iter()
+                .flat_map(|command| command["arguments"].as_array().unwrap()),
+        ) {
+            assert_ne!(arg["value_type"], "unknown", "{arg}");
+            assert_ne!(arg["action"], "other", "{arg}");
+        }
+    }
+
+    #[test]
+    fn omitted_generic_ode_solver_flags_keep_the_per_order_default() {
+        // Issue #251: an order with no flag must keep the policy default (`auto` at second order), not be
+        // overwritten with `bdf`; a flag overrides only its own order.
+        let defaults = model::GenericOdeSolverPolicy::default();
+        let none = Cli::try_parse_from(["mantra", "schema"]).unwrap();
+        assert_eq!(generic_ode_solver_policy_from_cli(&none).unwrap(), defaults);
+        assert_eq!(defaults.second_order, model::GenericOdeSolverMethod::Auto);
+
+        let bdf_second = Cli::try_parse_from([
+            "mantra",
+            "--generic-ode-solver-second-order",
+            "bdf",
+            "schema",
+        ])
+        .unwrap();
+        let policy = generic_ode_solver_policy_from_cli(&bdf_second).unwrap();
+        assert_eq!(policy.second_order, model::GenericOdeSolverMethod::Bdf);
+        assert_eq!(policy.first_order, defaults.first_order);
+
+        let auto_value = Cli::try_parse_from([
+            "mantra",
+            "--generic-ode-solver-value-only",
+            "auto",
+            "schema",
+        ])
+        .unwrap();
+        let policy = generic_ode_solver_policy_from_cli(&auto_value).unwrap();
+        assert_eq!(policy.value_only, model::GenericOdeSolverMethod::Auto);
+        assert_eq!(policy.second_order, model::GenericOdeSolverMethod::Auto);
+    }
+
+    #[test]
+    fn generated_schemas_are_meta_valid_and_byte_stable() {
+        let first = generated_schemas().unwrap();
+        let second = generated_schemas().unwrap();
+        for ((first_name, first_schema), (second_name, second_schema)) in
+            first.iter().zip(second.iter())
+        {
+            assert_eq!(first_name, second_name);
+            validate_generated_schema(first_schema, first_name).unwrap();
+            assert_eq!(
+                schema_bytes(first_schema).unwrap(),
+                schema_bytes(second_schema).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn model_schema_rejects_missing_unknown_and_invalid_discriminator() {
+        let schema = schema("model-package.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": model::MODEL_PACKAGE_SCHEMA
+        })));
+
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/one_compartment_oral.model.json");
+        let mut valid: Value = read_json(&fixture).unwrap();
+        valid["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&valid));
+        valid.as_object_mut().unwrap().remove("unexpected");
+        valid["scientific_model"]["components"][0]["administration"] = json!("magic_route");
+        assert!(!validator.is_valid(&valid));
+    }
+
+    #[test]
+    fn event_schema_rejects_malformed_variants_and_unknown_fields() {
+        let schema = schema("events.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        let malformed = json!({
+            "schema_version": data::EVENTS_SCHEMA,
+            "records": [{
+                "subject": "s1", "time": 0.0, "order": null,
+                "source_row": 0, "kind": "observation"
+            }]
+        });
+        assert!(!validator.is_valid(&malformed));
+        let unknown = json!({
+            "schema_version": data::EVENTS_SCHEMA,
+            "records": [{
+                "subject": "s1", "time": 0.0, "order": null,
+                "source_row": 0, "kind": "missing_observation", "surprise": true
+            }]
+        });
+        assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn binding_schemas_reject_unknown_fields_and_version_drift() {
+        let profile_schema = schema("data-binding.schema.json");
+        let profile_validator = jsonschema::draft202012::new(&profile_schema).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/one_compartment_oral.binding.json");
+        let mut profile: Value = read_json(&fixture).unwrap();
+        assert!(profile_validator.is_valid(&profile));
+        profile["unexpected"] = json!(true);
+        assert!(!profile_validator.is_valid(&profile));
+        profile.as_object_mut().unwrap().remove("unexpected");
+        profile["schema_version"] = json!("mantra.data-binding/v9");
+        assert!(!profile_validator.is_valid(&profile));
+
+        let report_schema = schema("data-binding-report.schema.json");
+        let report_validator = jsonschema::draft202012::new(&report_schema).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../validation/events/oral.binding-report.json");
+        let mut report: Value = read_json(&fixture).unwrap();
+        assert!(report_validator.is_valid(&report));
+        report["status"] = json!("partial");
+        assert!(!report_validator.is_valid(&report));
+    }
+
+    #[test]
+    fn geometry_request_schema_requires_complete_document() {
+        let schema = schema("geometry-request.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": geometry::GEOMETRY_REQUEST_SCHEMA
+        })));
+    }
+
+    #[test]
+    fn uncertainty_request_schema_keeps_version_explicit_and_accepts_geometric_defaults() {
+        let schema = schema("parameter-uncertainty-request.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(validator.is_valid(&json!({
+            "schema_version": fit::PARAMETER_UNCERTAINTY_REQUEST_SCHEMA
+        })));
+        assert!(!validator.is_valid(&json!({})));
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json",
+        );
+        let mut valid: Value = read_json(&fixture).unwrap();
+        assert!(validator.is_valid(&valid));
+        valid["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&valid));
+    }
+
+    #[test]
+    fn uncertainty_cli_defaults_covariance_only_and_keeps_draws_and_dofv_opt_in() {
+        let covariance_only = parameter_uncertainty_request(None, None, false).unwrap();
+        assert!(covariance_only.draws.is_none());
+        assert!(covariance_only.d_ofv.is_none());
+
+        let draws = parameter_uncertainty_request(None, Some(4_096), false).unwrap();
+        assert_eq!(draws.draws.unwrap().count, 4_096);
+        assert!(draws.d_ofv.is_none());
+
+        let dofv = parameter_uncertainty_request(None, None, true).unwrap();
+        assert_eq!(dofv.draws.unwrap().count, 1_000);
+        assert!(dofv.d_ofv.is_some());
+    }
+
+    #[test]
+    fn simulation_report_schema_rejects_missing_and_unknown_fields() {
+        let schema = schema("simulation-report.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": engine::SIMULATION_REPORT_SCHEMA
+        })));
+        let valid = json!({
+            "schema_version": engine::SIMULATION_REPORT_SCHEMA,
+            "model_id": "test_model",
+            "model_hash": "abcd1234",
+            "provenance": {
+                "rng_algorithm": "ChaCha8",
+                "seed": 42,
+                "replicates": 1,
+                "with_random_effects": true,
+                "with_residual_noise": true,
+                "execution": {"numerical_mode": "strict", "reduction": "ordered_left_fold"},
+                "threads": 4
+            },
+            "records": []
+        });
+        assert!(validator.is_valid(&valid));
+        let mut unknown = valid.clone();
+        unknown["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn diagnostics_report_schema_rejects_missing_and_unknown_fields() {
+        let schema = schema("diagnostics-report.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": engine::DIAGNOSTICS_REPORT_SCHEMA
+        })));
+        let valid = json!({
+            "schema_version": engine::DIAGNOSTICS_REPORT_SCHEMA,
+            "model_id": "test_model",
+            "model_hash": "abcd1234",
+            "eta_shrinkage": [],
+            "epsilon_shrinkage": {
+                "sd_shrinkage_fraction": 0.1,
+                "sd_shrinkage_percent": 10.0,
+                "sd_iwres": 0.9,
+                "observation_count": 5
+            },
+            "subjects": [],
+            "residuals": [],
+            "provenance": {
+                "cwres_linearization": "FOCE",
+                "shrinkage_definition": "standard",
+                "geometry_metric": "info_distance"
+            }
+        });
+        assert!(validator.is_valid(&valid));
+        let mut unknown = valid.clone();
+        unknown["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn run_bundle_manifest_schema_rejects_missing_and_unknown_fields() {
+        let schema = schema("run-bundle-manifest.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": bundle::RUN_BUNDLE_SCHEMA
+        })));
+        let valid = json!({
+            "schema_version": bundle::RUN_BUNDLE_SCHEMA,
+            "bundle_id": "test_run",
+            "created_at": "2026-09-04T12:00:00Z",
+            "engine_version": "0.1.0",
+            "command": "fit",
+            "status": "success",
+            "environment": {
+                "os": "macos",
+                "arch": "aarch64",
+                "rustc_version": "rustc 1.98.0",
+                "cli_args": ["mantra", "fit"]
+            },
+            "model": {
+                "path": "model/package.json",
+                "model_id": "test_model",
+                "semantic_hash": "abcd1234",
+                "sha256": "5678efgh",
+                "size_bytes": 100
+            },
+            "events": {
+                "path": "events.json",
+                "sha256": "ijkl9012",
+                "size_bytes": 200,
+                "record_count": 10,
+                "subject_count": 2
+            },
+            "runtime_policy": {
+                "path": "runtime-policy.json",
+                "sha256": "mnop3456",
+                "size_bytes": 50
+            },
+            "artifacts": [],
+            "warnings_count": 0,
+            "failures_count": 0
+        });
+        assert!(validator.is_valid(&valid));
+        let mut unknown = valid.clone();
+        unknown["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&unknown));
+    }
+}

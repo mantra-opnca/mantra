@@ -366,9 +366,13 @@ crates/
                        (docs/extending-optimizers.md, docs/extending-parameter-blocks.md)
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-api           assembles the supported library surface
-  mantra-cli           the `mantra` binary and generated schema surface
+  mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
+                       clap parser and every command arm, writing through a `Frontend` (issue #43), so
+                       a binding runs the binary's own commands (`run_args`, `command_spec`)
 adapters/pharmpy/    bounded, certificate-producing PharmPy transport adapter (Python)
-bindings/r/          git submodule (private repo mantra-r) — native extendr R package
+bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per
+                       CLI subcommand, generated from `command_spec()` (`tools/generate-commands.R`),
+                       running the command in process (`validation/r_cli_parity/` is the evidence)
 publication/         git submodule (private repo mantra-pub) — manuscript scaffold
 schemas/             generated Draft 2020-12 JSON schemas + README
 fixtures/            small canonical model/event inputs (legacy and current schema versions)
@@ -410,6 +414,9 @@ Before considering any change to `mantra-model`, `mantra-engine`,
 `just check` and, if the change touches the model grammar, wire format, or
 fixtures, `just schemas-check` and `just validation` too. `just check` is only a check: like `just validation`
 it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release, ~26 min); run it before closing work on the paths it covers.
+A change to a CLI subcommand or flag reaches R through `just check-r` (the R gate; no CI, #13): it
+installs `bindings/r`, fails when `R/commands.R` was not regenerated from the CLI parser, and runs the
+package tests, which compare every R function's report and bundle with the binary's.
 If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
 (`find target/debug -type f | wc -l`; healthy is ~10k files, not millions) and `cargo clean --profile dev`.
 

@@ -44,6 +44,17 @@
           },
           "type": "array"
         },
+        "frontend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BundleFrontend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The language binding a run was started from (issue #43), when it was not the `mantra`\nbinary: `cli_args` is then the command line the binding ran, which the binary given the\nsame arguments runs the same way. Absent for a CLI run, so a CLI bundle is unchanged."
+        },
         "git_commit": {
           "type": [
             "string",
@@ -120,6 +131,30 @@
         "path",
         "sha256",
         "size_bytes"
+      ],
+      "type": "object"
+    },
+    "BundleFrontend": {
+      "additionalProperties": false,
+      "description": "A language binding that started a run (issue #43).",
+      "properties": {
+        "call": {
+          "description": "The call made in the binding's language, as it rendered it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The binding, such as `mantra-r`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The binding's own version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "call"
       ],
       "type": "object"
     },

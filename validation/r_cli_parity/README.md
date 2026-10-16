@@ -1,0 +1,142 @@
+# R and CLI produce the same reports and run bundles (issue #43)
+
+The G1 release criterion 12 (spec section 6.3) asks for "R and CLI interfaces producing the same
+stable geometric run bundle". This page is the evidence that they do, for every command.
+
+## How the two are the same program
+
+The `mantra` binary is a few lines over the `mantra-cli` library (`crates/mantra-cli/src/lib.rs`).
+That library holds the clap parser, every subcommand's arm, and the run-bundle writer. Everything
+a command would print goes through a `Frontend`:
+- stdout,
+- `warning:` notices,
+- the bundle's recorded environment.
+
+The R package (`bindings/r`) links the same library. Each `mantra_<command>()` function turns its
+R arguments into the argv of the CLI and runs it in process. It reads the report from the file
+the CLI writes for `--output`.
+
+The functions are generated from the parser's own description of itself (`command_spec()`, by
+`bindings/r/tools/generate-commands.R`). A flag added to the CLI therefore reaches R without being
+written down twice, and the package's tests fail when a subcommand or flag has no R argument.
+
+Parity is by construction. This study checks that the construction holds end to end: argument
+translation, in-process execution, input documents passed as R objects, and bundles written from R.
+
+## What is compared
+
+`parity.R` defines the matrix. It covers:
+- every subcommand but `schema`, which writes the repository's JSON schemas;
+- every branch a command dispatches on: simulate's eta-zero, stochastic and
+  parameter-uncertainty paths; single-level, occasion and group evaluations; single-level and
+  occasion diagnostics; the plain, occasion, group, group-chain and group-occasion fitters;
+  pre-fit and post-fit identifiability.
+
+Each case runs once as an R call and once as the binary with the same arguments. It passes when
+all of the following hold:
+- the report is the same bytes: the `--output` file, or stdout for `units` and `optimizers`;
+- every other file the command writes is the same bytes;
+- a run bundle's manifest is the same apart from `bundle_id`, `created_at` and `environment`, so
+  every artifact's SHA-256 is the same;
+- the R bundle's environment names `mantra-r` and records the argv R ran;
+- the R bundle verifies (`mantra_verify_bundle`).
+
+The R calls pass inputs the way an R user does:
+- paths;
+- named vectors for `--child`;
+- `mantra_solver()` for the global `--generic-ode-*` flags;
+- results read with `mantra_read_result()`, passed as their exact bytes: the uncertainty report
+  `simulate` consumes, the evaluation `outputs` reads, and the fit results `identifiability` and
+  `uncertainty` read.
+
+One report records wall-clock time: `design-sampling`'s `*_wall_seconds`. That case differs
+between two runs of the binary itself, so it declares those keys volatile. They are compared with
+their values removed, and so are its bundle artifacts' hashes. The table names every masked key,
+and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock time.
+
+`validation/r_cli_parity/fixtures/` holds what no other study commits, written by
+`generate_fixtures.py`:
+- a two-tier group chain (SITE nested in STUDY) for `fit-group`'s chain path;
+- a `compose-stage` request.
+
+## Result
+
+<!-- summary:start -->
+|  |  |
+|---|---|
+| Cases identical | 44 / 44 |
+| CLI subcommands covered (all but `schema`) | 32 / 32 |
+| Run bundles compared | 12 |
+| Cases with wall-clock keys masked | `design-sampling` |
+| `mantra` CLI version | 0.1.0 |
+| R package version | 0.1.0 |
+| R | R version 4.6.1 (2026-06-24) |
+| MANTRA revision | `713de473213fc1d21b907554c1a65ae75567ea7c` (dirty) |
+| `bindings/r` revision | `ccf3fba43f20a30c84dd0b141f189deab1206dbc` (dirty) |
+<!-- summary:end -->
+
+![R/CLI parity matrix](assets/r-cli-parity.svg)
+
+<!-- cases:start -->
+| Case | Command | Report | Other files written | Run bundle | Masked (wall-clock) |
+|---|---|---|---|---|---|
+| bind-data | `bind-data` | identical | 1 / 1 identical | — | — |
+| validate-data | `validate-data` | identical | — | — | — |
+| inspect-model | `inspect-model` | identical | — | — | — |
+| compose | `compose` | identical | 1 / 1 identical | — | — |
+| compose-stage | `compose-stage` | identical | 2 / 2 identical | — | — |
+| compose-rebind-events | `compose-rebind-events` | identical | — | — | — |
+| lower-model | `lower-model` | identical | 1 / 1 identical | — | — |
+| units | `units` | identical | — | — | — |
+| inspect-occasions | `inspect-occasions` | identical | — | — | — |
+| simulate (eta-zero template) | `simulate` | identical | — | — | — |
+| simulate (stochastic) | `simulate` | identical | — | — | — |
+| simulate (parameter uncertainty) | `simulate` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
+| metrics | `metrics` | identical | — | — | — |
+| outputs | `outputs` | identical | — | — | — |
+| outputs (conditional modes) | `outputs` | identical | — | — | — |
+| design | `design` | identical | — | — | — |
+| design (sensitivities) | `design` | identical | — | — | — |
+| design-sampling | `design-sampling` | identical | — | 6 / 6 files; manifest identical; verifies: yes | `comparator_wall_seconds`, `search_wall_seconds`, `simulation_estimation_wall_seconds`, `total_wall_seconds` |
+| explore | `explore` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
+| explore-sensitivity | `explore-sensitivity` | identical | — | — | — |
+| evaluate-population (single-level) | `evaluate-population` | identical | — | — | — |
+| evaluate-population (occasion) | `evaluate-population` | identical | — | — | — |
+| evaluate-population (group) | `evaluate-population` | identical | — | — | — |
+| evaluate-population (generic_ode solver flags) | `evaluate-population` | identical | — | — | — |
+| diagnostics (single-level) | `diagnostics` | identical | — | 4 / 4 files; manifest identical; verifies: yes | — |
+| diagnostics (occasion) | `diagnostics` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
+| information | `information` | identical | — | — | — |
+| information (Monte Carlo) | `information` | identical | — | — | — |
+| decode | `decode` | identical | — | — | — |
+| classify | `classify` | identical | — | 4 / 4 files; manifest identical; verifies: yes | — |
+| geometry | `geometry` | identical | — | — | — |
+| laplace-adequacy | `laplace-adequacy` | identical | — | — | — |
+| identifiability (pre-fit design) | `identifiability` | identical | — | — | — |
+| identifiability (post-fit) | `identifiability` | identical | — | — | — |
+| uncertainty | `uncertainty` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
+| sir | `sir` | identical | 1 / 1 identical | — | — |
+| fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
+| fit (held parameters) | `fit` | identical | — | — | — |
+| fit-occasion | `fit-occasion` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
+| fit-group (single tier) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| fit-group (group chain) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| fit-group-occasion | `fit-group-occasion` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| verify-bundle | `verify-bundle` | identical | — | — | — |
+| optimizers | `optimizers` | identical | — | — | — |
+<!-- cases:end -->
+
+## Reproducing
+
+```sh
+just r-cli-parity
+```
+
+The recipe builds the binary in release and installs the R package. It then runs
+`validation/scripts/r_cli_parity.py`, which runs `parity.R` and stamps the report with both
+repositories' revisions. Finally it draws the figure, renders the tables above, and runs
+`verify_r_cli_parity.py`. The study is on demand because it needs R; `just validation` checks
+that this page matches its report. The package's own tests (`just check-r`) run the same matrix
+and fail on any difference.
+
+<!-- evidence-tier: full -->

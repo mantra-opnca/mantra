@@ -1,0 +1,469 @@
+# The R/CLI parity matrix (issue #43, spec section 6.3 criterion 12): every `mantra` subcommand
+# but `schema`, and every branch a command dispatches on (single-level, occasion, group, group
+# chain and group-occasion models; simulate's three paths), run once through the R package and
+# once through the `mantra` binary with the same arguments. A case passes when
+#
+#   - the report is the same bytes (the `--output` file, or stdout for a command with none),
+#   - every other file the command writes is the same bytes, and
+#   - a run bundle's manifest is the same apart from the three fields that name the run itself
+#     (`bundle_id`, `created_at`, `environment`), so every artifact's SHA-256 is the same; the R
+#     bundle's environment names `mantra-r` and records the argv R ran, and it verifies.
+#
+# A case whose report records wall-clock time (`design-sampling`'s `*_wall_seconds`) differs
+# between two runs of the binary itself; it declares those keys `volatile`, they are compared
+# with their values removed (and so are its bundle artifacts' hashes), and the report names them.
+#
+# The R calls pass documents the way an R user does: paths, named vectors for `--child`, R
+# results read back with `mantra_read_result()` (passed as their exact bytes), solver settings
+# through `mantra_solver()`.
+#
+#   Rscript validation/r_cli_parity/parity.R ROOT MANTRA_CLI OUTPUT.json
+#
+# writes the raw case results; `validation/scripts/r_cli_parity.py` runs it and stamps the
+# report. The package's `tests/testthat/test-parity.R` sources this file and asserts every case.
+
+parity_cases <- function() {
+  fx <- "fixtures"
+  basic <- "validation/basic/fixtures"
+  uncertainty <- "validation/geometric_uncertainty"
+  composition <- "validation/model_composition/fixtures"
+  parity <- "validation/r_cli_parity/fixtures"
+  oral_model <- file.path(fx, "one_compartment_oral.model.json")
+  oral_events <- file.path(fx, "one_compartment_oral.events.json")
+  iov_model <- file.path(fx, "one_compartment_oral_iov_formulation.model.json")
+  iov_events <- file.path(fx, "one_compartment_oral_iov.events.json")
+  group_model <- file.path(fx, "one_compartment_iv_bolus_group_only.model.json")
+  group_iov_model <- file.path(fx, "one_compartment_iv_bolus_group_iov.model.json")
+  group_events <- file.path(fx, "one_compartment_iv_bolus_group_iov.events.json")
+  simple_model <- file.path(basic, "simple_initial.model.json")
+  simple_events <- file.path(basic, "simple_population.events.json")
+  children <- c(
+    pk = file.path(composition, "pk_oral_concentration.model.json"),
+    pd = file.path(composition, "pd_effect_emax.model.json")
+  )
+  child_flags <- c("--child", paste0("pk=", children[["pk"]]), "--child", paste0("pd=", children[["pd"]]))
+  case <- function(id, command, r, cli, report = "output", files = character(), bundle = FALSE,
+                   volatile = NULL) {
+    list(id = id, command = command, r = r, cli = cli, report = report, files = files, bundle = bundle,
+      volatile = volatile)
+  }
+  list(
+    case("bind-data", "bind-data",
+      function(out) mantra::mantra_bind_data(file.path(fx, "one_compartment_oral.csv"),
+        binding = file.path(fx, "one_compartment_oral.binding.json"),
+        report_output = file.path(out, "binding-report.json")),
+      function(out) c("bind-data", file.path(fx, "one_compartment_oral.csv"),
+        "--binding", file.path(fx, "one_compartment_oral.binding.json"),
+        "--report-output", file.path(out, "binding-report.json")),
+      files = "binding-report.json"),
+    case("validate-data", "validate-data",
+      function(out) mantra::mantra_validate_data(file.path(fx, "one_compartment_oral.events.v1alpha1.json")),
+      function(out) c("validate-data", file.path(fx, "one_compartment_oral.events.v1alpha1.json"))),
+    case("inspect-model", "inspect-model",
+      function(out) mantra::mantra_inspect_model(file.path(fx, "mammillary_three_compartment.model.json")),
+      function(out) c("inspect-model", file.path(fx, "mammillary_three_compartment.model.json"))),
+    case("compose", "compose",
+      function(out) mantra::mantra_compose(file.path(composition, "pkpd_effect_emax.composition.json"),
+        children = children, output = file.path(out, "flattened.json"),
+        record = file.path(out, "record.json")),
+      function(out) c("compose", file.path(composition, "pkpd_effect_emax.composition.json"),
+        child_flags, "--output", file.path(out, "flattened.json"),
+        "--record", file.path(out, "record.json")),
+      report = "flattened.json", files = "record.json"),
+    case("compose-stage", "compose-stage",
+      function(out) mantra::mantra_compose_stage(file.path(parity, "simultaneous.stage-request.json"),
+        composition = file.path(composition, "pkpd_effect_emax.composition.json"),
+        children = children, events = file.path(composition, "pkpd_effect_emax.events.json"),
+        out_dir = file.path(out, "stage")),
+      function(out) c("compose-stage", file.path(parity, "simultaneous.stage-request.json"),
+        "--composition", file.path(composition, "pkpd_effect_emax.composition.json"),
+        child_flags, "--events", file.path(composition, "pkpd_effect_emax.events.json"),
+        "--out-dir", file.path(out, "stage")),
+      report = "stage/stage.json", files = c("stage/model.json", "stage/events.json")),
+    case("compose-rebind-events", "compose-rebind-events",
+      function(out) mantra::mantra_compose_rebind_events(
+        file.path(composition, "pkpd_effect_emax.events.json"),
+        model = "validation/model_composition/flattened/pkpd_effect_emax.model.json"),
+      function(out) c("compose-rebind-events", file.path(composition, "pkpd_effect_emax.events.json"),
+        "--model", "validation/model_composition/flattened/pkpd_effect_emax.model.json")),
+    case("lower-model", "lower-model",
+      function(out) mantra::mantra_lower_model(oral_model, record = file.path(out, "record.json")),
+      function(out) c("lower-model", oral_model, "--record", file.path(out, "record.json")),
+      files = "record.json"),
+    case("units", "units",
+      function(out) mantra::mantra_units("mg/L", to = "ug/mL"),
+      function(out) c("units", "mg/L", "--to", "ug/mL"),
+      report = "stdout"),
+    case("inspect-occasions", "inspect-occasions",
+      function(out) mantra::mantra_inspect_occasions(iov_model, iov_events),
+      function(out) c("inspect-occasions", iov_model, iov_events)),
+    case("simulate (eta-zero template)", "simulate",
+      function(out) mantra::mantra_simulate(oral_model, oral_events),
+      function(out) c("simulate", oral_model, oral_events)),
+    case("simulate (stochastic)", "simulate",
+      function(out) mantra::mantra_simulate(oral_model, oral_events,
+        replicates = 10, seed = 20260901, with_variability = TRUE),
+      function(out) c("simulate", oral_model, oral_events,
+        "--replicates", "10", "--seed", "20260901", "--with-variability")),
+    case("simulate (parameter uncertainty)", "simulate",
+      function(out) mantra::mantra_simulate(file.path(uncertainty, "fixtures", "positive_initial.model.json"),
+        oral_events, replicates = 20, seed = 20260901,
+        parameter_uncertainty_report = mantra::mantra_read_result(
+          "validation/simulation/reports/parameter_uncertainty_source.json"),
+        bundle = file.path(out, "bundle")),
+      function(out) c("simulate", file.path(uncertainty, "fixtures", "positive_initial.model.json"),
+        oral_events, "--replicates", "20", "--seed", "20260901",
+        "--parameter-uncertainty-report", "validation/simulation/reports/parameter_uncertainty_source.json",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("metrics", "metrics",
+      function(out) mantra::mantra_metrics(oral_model, oral_events,
+        "validation/derived_metrics/fixtures/oral_continuous.derived-metric-request.json"),
+      function(out) c("metrics", oral_model, oral_events,
+        "validation/derived_metrics/fixtures/oral_continuous.derived-metric-request.json")),
+    case("outputs", "outputs",
+      function(out) mantra::mantra_outputs(oral_model, oral_events,
+        "validation/output_traces/fixtures/oral_typical.output-trace-request.json"),
+      function(out) c("outputs", oral_model, oral_events,
+        "validation/output_traces/fixtures/oral_typical.output-trace-request.json")),
+    case("outputs (conditional modes)", "outputs",
+      function(out) mantra::mantra_outputs(oral_model, oral_events,
+        "validation/output_traces/fixtures/fit_time.output-trace-request.json",
+        evaluation = mantra::mantra_read_result("validation/basic/reports/oral_laplace_objective.json")),
+      function(out) c("outputs", oral_model, oral_events,
+        "validation/output_traces/fixtures/fit_time.output-trace-request.json",
+        "--evaluation", "validation/basic/reports/oral_laplace_objective.json")),
+    case("design", "design",
+      function(out) mantra::mantra_design("validation/decision/fixtures/decision_oral.model.json",
+        "validation/decision/fixtures/decision_oral.events.json",
+        "validation/decision/fixtures/interval.decision-request.json"),
+      function(out) c("design", "validation/decision/fixtures/decision_oral.model.json",
+        "validation/decision/fixtures/decision_oral.events.json",
+        "validation/decision/fixtures/interval.decision-request.json")),
+    case("design (sensitivities)", "design",
+      function(out) mantra::mantra_design("validation/decision/fixtures/decision_oral.model.json",
+        "validation/decision/fixtures/decision_oral.events.json",
+        "validation/decision_sensitivity/fixtures/amount_60.decision-request.json",
+        sensitivities = TRUE, point = "validation/decision_sensitivity/fixtures/amount_60.point.json"),
+      function(out) c("design", "validation/decision/fixtures/decision_oral.model.json",
+        "validation/decision/fixtures/decision_oral.events.json",
+        "validation/decision_sensitivity/fixtures/amount_60.decision-request.json",
+        "--sensitivities", "--point", "validation/decision_sensitivity/fixtures/amount_60.point.json")),
+    case("design-sampling", "design-sampling",
+      function(out) mantra::mantra_design_sampling("validation/design_sampling/fixtures/iv_bolus.model.json",
+        "validation/design_sampling/fixtures/iv_bolus.events.json",
+        "validation/design_sampling/fixtures/iv_bolus.design-request.json",
+        bundle = file.path(out, "bundle")),
+      function(out) c("design-sampling", "validation/design_sampling/fixtures/iv_bolus.model.json",
+        "validation/design_sampling/fixtures/iv_bolus.events.json",
+        "validation/design_sampling/fixtures/iv_bolus.design-request.json",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "_wall_seconds$"),
+    case("explore", "explore",
+      function(out) mantra::mantra_explore("validation/explore/fixtures/simple.model.json",
+        "validation/explore/fixtures/simple.events.json",
+        "validation/explore/fixtures/cl_held.request.json", bundle = file.path(out, "bundle")),
+      function(out) c("explore", "validation/explore/fixtures/simple.model.json",
+        "validation/explore/fixtures/simple.events.json",
+        "validation/explore/fixtures/cl_held.request.json", "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("explore-sensitivity", "explore-sensitivity",
+      function(out) mantra::mantra_explore_sensitivity("validation/explore/fixtures/simple.model.json",
+        "validation/explore/fixtures/simple.events.json",
+        "validation/explore/fixtures/sensitivity_trajectory.request.json"),
+      function(out) c("explore-sensitivity", "validation/explore/fixtures/simple.model.json",
+        "validation/explore/fixtures/simple.events.json",
+        "validation/explore/fixtures/sensitivity_trajectory.request.json")),
+    case("evaluate-population (single-level)", "evaluate-population",
+      function(out) mantra::mantra_evaluate_population(oral_model, oral_events),
+      function(out) c("evaluate-population", oral_model, oral_events)),
+    case("evaluate-population (occasion)", "evaluate-population",
+      function(out) mantra::mantra_evaluate_population(
+        "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+        "validation/iov_lumped_eta/fixtures/population.events.json"),
+      function(out) c("evaluate-population", "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+        "validation/iov_lumped_eta/fixtures/population.events.json")),
+    case("evaluate-population (group)", "evaluate-population",
+      function(out) mantra::mantra_evaluate_population(group_model, group_events),
+      function(out) c("evaluate-population", group_model, group_events)),
+    case("evaluate-population (generic_ode solver flags)", "evaluate-population",
+      function(out) mantra::mantra_evaluate_population(
+        file.path(fx, "one_compartment_iv_bolus_michaelis_menten.model.json"),
+        file.path(fx, "one_compartment_iv_bolus_michaelis_menten.events.json"),
+        solver = mantra::mantra_solver(generic_ode_rtol = 1e-9, generic_ode_solver_second_order = "bdf")),
+      function(out) c("evaluate-population", file.path(fx, "one_compartment_iv_bolus_michaelis_menten.model.json"),
+        file.path(fx, "one_compartment_iv_bolus_michaelis_menten.events.json"),
+        "--generic-ode-rtol", "1e-9", "--generic-ode-solver-second-order", "bdf")),
+    case("diagnostics (single-level)", "diagnostics",
+      function(out) mantra::mantra_diagnostics(oral_model, oral_events,
+        npde_replicates = 100, seed = 20260901, bundle = file.path(out, "bundle")),
+      function(out) c("diagnostics", oral_model, oral_events, "--npde-replicates", "100",
+        "--seed", "20260901", "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("diagnostics (occasion)", "diagnostics",
+      function(out) mantra::mantra_diagnostics(iov_model, iov_events, bundle = file.path(out, "bundle")),
+      function(out) c("diagnostics", iov_model, iov_events, "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("information", "information",
+      function(out) mantra::mantra_information(oral_model, oral_events),
+      function(out) c("information", oral_model, oral_events)),
+    case("information (Monte Carlo)", "information",
+      function(out) mantra::mantra_information(oral_model, oral_events,
+        kind = "monte_carlo_expected_fim", samples = 10, seed = 42),
+      function(out) c("information", oral_model, oral_events, "--kind", "monte_carlo_expected_fim",
+        "--samples", "10", "--seed", "42")),
+    case("decode", "decode",
+      function(out) mantra::mantra_decode("validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
+        "validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json"),
+      function(out) c("decode", "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
+        "validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json")),
+    case("classify", "classify",
+      function(out) mantra::mantra_classify("validation/population_mixture/fixtures/two_class_recovery.model.json",
+        oral_events, bundle = file.path(out, "bundle")),
+      function(out) c("classify", "validation/population_mixture/fixtures/two_class_recovery.model.json",
+        oral_events, "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("geometry", "geometry",
+      function(out) mantra::mantra_geometry(oral_model, oral_events,
+        request = "validation/geometry/fixtures/oral.geometry-request.json"),
+      function(out) c("geometry", oral_model, oral_events,
+        "--request", "validation/geometry/fixtures/oral.geometry-request.json")),
+    case("laplace-adequacy", "laplace-adequacy",
+      function(out) mantra::mantra_laplace_adequacy(simple_model, simple_events, agq_nodes = 5),
+      function(out) c("laplace-adequacy", simple_model, simple_events, "--agq-nodes", "5")),
+    case("identifiability (pre-fit design)", "identifiability",
+      function(out) mantra::mantra_identifiability(
+        "validation/identifiability_design/fixtures/amount_one_compartment.model.json",
+        "validation/identifiability_design/fixtures/amount_one_compartment.events.json",
+        request = "validation/identifiability_design/fixtures/amount_one_compartment.eta_zero.request.json"),
+      function(out) c("identifiability", "validation/identifiability_design/fixtures/amount_one_compartment.model.json",
+        "validation/identifiability_design/fixtures/amount_one_compartment.events.json",
+        "--request", "validation/identifiability_design/fixtures/amount_one_compartment.eta_zero.request.json")),
+    case("identifiability (post-fit)", "identifiability",
+      function(out) mantra::mantra_identifiability(
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json",
+        request = "validation/identifiability_design/fixtures/parent_metabolite.post_fit.request.json",
+        fit_report = mantra::mantra_read_result("validation/multi_endpoint/reports/fit.json", "fit")),
+      function(out) c("identifiability", "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json",
+        "--request", "validation/identifiability_design/fixtures/parent_metabolite.post_fit.request.json",
+        "--fit-report", "validation/multi_endpoint/reports/fit.json")),
+    case("uncertainty", "uncertainty",
+      function(out) mantra::mantra_uncertainty(simple_model, simple_events,
+        fit_result = mantra::mantra_read_result("validation/basic/reports/simple_population_fit.json", "fit"),
+        bundle = file.path(out, "bundle")),
+      function(out) c("uncertainty", simple_model, simple_events,
+        "--fit-result", "validation/basic/reports/simple_population_fit.json", "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("sir", "sir",
+      function(out) mantra::mantra_sir(file.path(uncertainty, "fixtures", "positive_initial.model.json"),
+        file.path(uncertainty, "fixtures", "population.events.json"),
+        fit_result = file.path(uncertainty, "reports", "positive_fit.json"),
+        request = "validation/sir/fixtures/conventional.sir-request.json",
+        uncertainty_output = file.path(out, "resample.json")),
+      function(out) c("sir", file.path(uncertainty, "fixtures", "positive_initial.model.json"),
+        file.path(uncertainty, "fixtures", "population.events.json"),
+        "--fit-result", file.path(uncertainty, "reports", "positive_fit.json"),
+        "--request", "validation/sir/fixtures/conventional.sir-request.json",
+        "--uncertainty-output", file.path(out, "resample.json")),
+      files = "resample.json"),
+    case("fit", "fit",
+      function(out) mantra::mantra_fit(simple_model, simple_events, max_iterations = 5,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit", simple_model, simple_events, "--max-iterations", "5",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("fit (held parameters)", "fit",
+      function(out) mantra::mantra_fit(simple_model, simple_events, max_iterations = 2, no_uncertainty = TRUE,
+        held_request = file.path(basic, "simple_initial.held-request.json")),
+      function(out) c("fit", simple_model, simple_events, "--max-iterations", "2", "--no-uncertainty",
+        "--held-request", file.path(basic, "simple_initial.held-request.json"))),
+    case("fit-occasion", "fit-occasion",
+      function(out) mantra::mantra_fit_occasion(iov_model, iov_events, max_iterations = 5,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit-occasion", iov_model, iov_events, "--max-iterations", "5",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("fit-group (single tier)", "fit-group",
+      function(out) mantra::mantra_fit_group(group_model, group_events, max_iterations = 12,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit-group", group_model, group_events, "--max-iterations", "12",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("fit-group (group chain)", "fit-group",
+      function(out) mantra::mantra_fit_group(file.path(parity, "group_chain.model.json"),
+        file.path(parity, "group_chain.events.json"), max_iterations = 5,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit-group", file.path(parity, "group_chain.model.json"),
+        file.path(parity, "group_chain.events.json"), "--max-iterations", "5",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("fit-group-occasion", "fit-group-occasion",
+      function(out) mantra::mantra_fit_group_occasion(group_iov_model, group_events, max_iterations = 12,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit-group-occasion", group_iov_model, group_events, "--max-iterations", "12",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("verify-bundle", "verify-bundle",
+      function(out) mantra::mantra_verify_bundle("validation/run-bundle/golden_bundle"),
+      function(out) c("verify-bundle", "validation/run-bundle/golden_bundle")),
+    case("optimizers", "optimizers",
+      function(out) mantra::mantra_optimizers(),
+      function(out) c("optimizers"),
+      report = "stdout")
+  )
+}
+
+read_bytes <- function(path) readBin(path, "raw", file.size(path))
+
+# A JSON value with every value under a key matching `volatile` removed, and the keys removed.
+without_volatile <- function(value, volatile, removed) {
+  if (!is.list(value)) {
+    return(value)
+  }
+  keys <- names(value)
+  if (!is.null(keys)) {
+    hit <- grepl(volatile, keys)
+    for (key in keys[hit]) removed$keys <- union(removed$keys, key)
+    value <- value[!hit]
+  }
+  lapply(value, without_volatile, volatile = volatile, removed = removed)
+}
+
+same_text <- function(a, b, volatile, removed) {
+  if (identical(a, b)) {
+    return(TRUE)
+  }
+  if (is.null(volatile)) {
+    return(FALSE)
+  }
+  parse <- function(text) tryCatch(jsonlite::fromJSON(text, simplifyVector = FALSE), error = function(e) NULL)
+  left <- parse(a)
+  right <- parse(b)
+  !is.null(left) && identical(without_volatile(left, volatile, removed), without_volatile(right, volatile, removed))
+}
+
+same_file <- function(a, b, volatile = NULL, removed = NULL) {
+  file.exists(a) && file.exists(b) && (identical(read_bytes(a), read_bytes(b)) ||
+    same_text(mantra:::read_text(a), mantra:::read_text(b), volatile, removed))
+}
+
+manifest_without_run <- function(path, volatile) {
+  manifest <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  manifest <- manifest[setdiff(names(manifest), c("bundle_id", "created_at", "environment"))]
+  if (!is.null(volatile)) {
+    manifest$artifacts <- lapply(manifest$artifacts, function(entry) {
+      entry[setdiff(names(entry), c("sha256", "size_bytes"))]
+    })
+  }
+  manifest
+}
+
+run_case <- function(case, cli, scratch) {
+  r_out <- file.path(scratch, "r")
+  cli_out <- file.path(scratch, "cli")
+  dir.create(r_out, recursive = TRUE)
+  dir.create(cli_out, recursive = TRUE)
+  result <- list(id = case$id, command = case$command)
+  r_value <- tryCatch(case$r(r_out), error = function(error) error)
+  if (inherits(r_value, "error")) {
+    result$error <- paste("R:", conditionMessage(r_value))
+    return(result)
+  }
+  argv <- case$cli(cli_out)
+  if (identical(case$report, "output")) argv <- c(argv, "--output", file.path(cli_out, "report.json"))
+  stderr_path <- file.path(scratch, "cli.stderr")
+  stdout <- suppressWarnings(system2(cli, shQuote(argv), stdout = TRUE, stderr = stderr_path))
+  status <- attr(stdout, "status")
+  if (!is.null(status) && status != 0L) {
+    result$error <- paste("CLI exited", status, paste(readLines(stderr_path), collapse = " "))
+    return(result)
+  }
+  removed <- new.env(parent = emptyenv())
+  removed$keys <- character()
+  r_text <- attr(r_value, "json", exact = TRUE)
+  cli_text <- switch(case$report,
+    output = mantra:::read_text(file.path(cli_out, "report.json")),
+    stdout = paste(stdout, collapse = "\n"),
+    mantra:::read_text(file.path(cli_out, case$report))
+  )
+  result$report_identical <- same_text(r_text, cli_text, case$volatile, removed)
+  result$report_bytes <- nchar(cli_text, type = "bytes")
+  if (!case$report %in% c("output", "stdout")) {
+    result$report_identical <- result$report_identical &&
+      same_file(file.path(r_out, case$report), file.path(cli_out, case$report), case$volatile, removed)
+  }
+  result$files <- lapply(case$files, function(name) {
+    list(name = name, identical = same_file(file.path(r_out, name), file.path(cli_out, name),
+      case$volatile, removed))
+  })
+  if (isTRUE(case$bundle)) {
+    r_bundle <- file.path(r_out, "bundle")
+    cli_bundle <- file.path(cli_out, "bundle")
+    r_manifest <- jsonlite::fromJSON(file.path(r_bundle, "manifest.json"), simplifyVector = FALSE)
+    artifacts <- vapply(r_manifest$artifacts, function(entry) entry$path, "")
+    stored <- c("model/package.json", "events.json", "runtime-policy.json", artifacts)
+    environment <- r_manifest$environment
+    verified <- mantra::mantra_verify_bundle(r_bundle)
+    result$bundle <- list(
+      command = r_manifest$command,
+      status = r_manifest$status,
+      manifest_identical = identical(
+        manifest_without_run(file.path(r_bundle, "manifest.json"), case$volatile),
+        manifest_without_run(file.path(cli_bundle, "manifest.json"), case$volatile)
+      ),
+      files = length(stored),
+      files_identical = sum(vapply(stored, function(name) {
+        same_file(file.path(r_bundle, name), file.path(cli_bundle, name), case$volatile, removed)
+      }, logical(1))),
+      frontend = environment$frontend$name,
+      argv_recorded = identical(unlist(environment$cli_args), c("mantra", attr(r_value, "argv"))),
+      r_bundle_valid = isTRUE(verified$valid)
+    )
+  }
+  result$volatile_keys_removed <- as.list(sort(removed$keys))
+  result
+}
+
+case_passed <- function(result) {
+  is.null(result$error) && isTRUE(result$report_identical) &&
+    all(vapply(result$files, function(file) isTRUE(file$identical), logical(1))) &&
+    (is.null(result$bundle) || with(result$bundle, isTRUE(manifest_identical) &&
+      files == files_identical && identical(frontend, "mantra-r") && isTRUE(argv_recorded) &&
+      isTRUE(r_bundle_valid)))
+}
+
+run_parity <- function(root, cli) {
+  old <- setwd(root)
+  on.exit(setwd(old), add = TRUE)
+  scratch <- tempfile("mantra-parity-")
+  on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
+  cases <- parity_cases()
+  results <- lapply(seq_along(cases), function(index) {
+    started <- proc.time()[["elapsed"]]
+    result <- run_case(cases[[index]], cli, file.path(scratch, sprintf("case-%02d", index)))
+    result$seconds <- round(proc.time()[["elapsed"]] - started, 2)
+    result$passed <- case_passed(result)
+    result
+  })
+  commands <- vapply(mantra::mantra_command_spec()$commands, function(entry) entry$name, "")
+  list(
+    schema_version = "mantra.r-cli-parity-report/v1alpha1",
+    cli_version = mantra::mantra_command_spec()$version,
+    r_package_version = as.character(utils::packageVersion("mantra")),
+    r_version = R.version.string,
+    commands = setdiff(commands, "schema"),
+    uncovered_commands = setdiff(setdiff(commands, "schema"), vapply(results, function(r) r$command, "")),
+    cases = results
+  )
+}
+
+if (sys.nframe() == 0L) {
+  args <- commandArgs(trailingOnly = TRUE)
+  stopifnot(length(args) == 3L)
+  report <- run_parity(normalizePath(args[[1]]), normalizePath(args[[2]]))
+  jsonlite::write_json(report, args[[3]], auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)
+  failed <- Filter(function(result) !isTRUE(result$passed), report$cases)
+  cat(sprintf("%d / %d cases identical\n", length(report$cases) - length(failed), length(report$cases)))
+}

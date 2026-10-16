@@ -157,5 +157,6 @@ whole subjects to 8 threads reaches 95-100% on these cells (`validation/agq/effi
 
 ## R and other bindings
 
-The R package has no fit function; `mantra_uncertainty` and `mantra_sir` delegate to the same Rust entry points and so inherit the consumption and
-rejections above. `bindings/r` is a separate repository and is unchanged.
+The R package runs the CLI's own commands in process (issue #43). So `mantra_fit(..., agq_nodes =, agq_grid_factor =, max_quadrature_points =)`,
+`mantra_laplace_adequacy`, `mantra_explore`, `mantra_uncertainty` and `mantra_sir` take the same flags, and inherit the consumption and rejections
+above (`validation/r_cli_parity/README.md`).

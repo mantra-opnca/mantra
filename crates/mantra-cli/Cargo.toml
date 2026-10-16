@@ -7,6 +7,9 @@ license.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "mantra"
 path = "src/main.rs"

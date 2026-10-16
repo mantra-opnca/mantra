@@ -41,6 +41,23 @@ pub struct BundleEnvironment {
     pub cli_args: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git_commit: Option<String>,
+    /// The language binding a run was started from (issue #43), when it was not the `mantra`
+    /// binary: `cli_args` is then the command line the binding ran, which the binary given the
+    /// same arguments runs the same way. Absent for a CLI run, so a CLI bundle is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frontend: Option<BundleFrontend>,
+}
+
+/// A language binding that started a run (issue #43).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BundleFrontend {
+    /// The binding, such as `mantra-r`.
+    pub name: String,
+    /// The binding's own version.
+    pub version: String,
+    /// The call made in the binding's language, as it rendered it.
+    pub call: String,
 }
 
 impl BundleEnvironment {
@@ -53,6 +70,7 @@ impl BundleEnvironment {
                 .to_string(),
             cli_args,
             git_commit: option_env!("GIT_HASH").map(|s| s.to_string()),
+            frontend: None,
         }
     }
 }
@@ -725,6 +743,7 @@ mod tests {
             rustc_version: "rustc 1.98.0".into(),
             cli_args: vec!["mantra".into(), "fit".into()],
             git_commit: Some("testcommit123".into()),
+            frontend: None,
         };
 
         let builder = RunBundleBuilder::new(

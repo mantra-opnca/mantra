@@ -14,7 +14,9 @@ The library entry points are `mantra_identifiability::assess` (pre-fit, or a fit
 start) and `assess_post_fit` (fitted plan plus the package's own starting plan). Both consume a
 compiled `ExecutableModelPlan`; the CLI compiles it (`compile_checked`, or
 `mantra_fit::compile_fitted_plan` for `--fit-report`). The request is separate from the model, the
-event document and `RuntimePolicy`. The R bindings do not expose it yet.
+event document and `RuntimePolicy`. In R it is `mantra_identifiability(model, events, request =,
+fit_report =)`, which runs this command in process (issue #43); a fit result from `mantra_fit()`
+can be passed as `fit_report` directly.
 
 ## Claims
 

@@ -3337,6 +3337,19 @@
     },
     {
       "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/r_cli_parity/fixtures/group_chain.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_SITE",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
         "extravascular instantaneous"
       ],
       "compartments": [

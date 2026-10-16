@@ -19,7 +19,8 @@ changes — but they have separate request and report contracts:
 The library entry point is `mantra_design::sampling::run_experimental_design`; the CLI is
 `mantra design-sampling MODEL EVENTS REQUEST [--threads N] [--output F] [--bundle DIR]`, whose report is
 that function's report, verbatim. `--bundle` writes the request, report and selected event document as a
-hash-verified run bundle. The R bindings do not expose it yet (a later generation).
+hash-verified run bundle. In R it is `mantra_design_sampling(model, events, request, bundle =)`, which
+runs this command in process and writes the same bundle (issue #43).
 
 ## What is optimized
 

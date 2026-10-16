@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Hold the R/CLI parity README's claims (issue #43) to its report.
+
+The page says the following, and this script asserts each claim against
+`reports/r_cli_parity.json`:
+
+- every `mantra` subcommand but `schema` has at least one case;
+- every case is identical;
+- every bundle names `mantra-r`, records the argv it ran, and verifies;
+- the dispatch branches named in the page each have their case;
+- the only keys masked are wall-clock times.
+
+    python3 validation/scripts/verify_r_cli_parity.py [ROOT]
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+BRANCHES = (
+    "simulate (eta-zero template)",
+    "simulate (stochastic)",
+    "simulate (parameter uncertainty)",
+    "evaluate-population (single-level)",
+    "evaluate-population (occasion)",
+    "evaluate-population (group)",
+    "diagnostics (single-level)",
+    "diagnostics (occasion)",
+    "fit",
+    "fit-occasion",
+    "fit-group (single tier)",
+    "fit-group (group chain)",
+    "fit-group-occasion",
+    "identifiability (pre-fit design)",
+    "identifiability (post-fit)",
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    args = parser.parse_args()
+    report = json.loads((Path(args.root) / "validation" / "r_cli_parity" / "reports" / "r_cli_parity.json").read_text())
+    failures = []
+
+    def claim(text, holds):
+        if not holds:
+            failures.append(text)
+
+    cases = report["cases"]
+    ids = {case["id"] for case in cases}
+    claim("every subcommand but schema is covered", not report["uncovered_commands"])
+    claim("schema is the only subcommand left out", "schema" not in report["commands"])
+    claim("every case is identical", all(case["passed"] for case in cases))
+    for branch in BRANCHES:
+        claim(f"the {branch} case is in the matrix", branch in ids)
+    bundles = [case["bundle"] for case in cases if case.get("bundle")]
+    claim("some cases write a bundle", bool(bundles))
+    claim("every R bundle names mantra-r", all(bundle["frontend"] == "mantra-r" for bundle in bundles))
+    claim("every R bundle records the argv it ran", all(bundle["argv_recorded"] for bundle in bundles))
+    claim("every R bundle verifies", all(bundle["r_bundle_valid"] for bundle in bundles))
+    claim("only wall-clock keys are masked",
+          all(key.endswith("_wall_seconds") for case in cases for key in case["volatile_keys_removed"]))
+    if failures:
+        raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
+    print(f"r_cli_parity: {len(cases)} cases, all claims hold")
+
+
+if __name__ == "__main__":
+    main()

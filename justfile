@@ -29,6 +29,31 @@ evidence-age *args:
 check-heavy:
     cargo test --workspace --release --lib --bins --tests -- --ignored
 
+# On demand (issue #43): the R/CLI parity study, `validation/r_cli_parity/README.md`. Every
+# subcommand but `schema`, run through the R package and through the binary with the same
+# arguments, compared byte for byte (reports, written files, run bundles). Needs R; about 5 s once
+# the package is installed. Run it on clean trees in both repositories and commit the report.
+r-cli-parity:
+    python3 validation/r_cli_parity/generate_fixtures.py .
+    cargo build --release -p mantra-cli
+    R CMD INSTALL --no-test-load bindings/r
+    python3 validation/scripts/r_cli_parity.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_r_cli_parity.py .
+    python3 validation/scripts/render_r_cli_parity.py .
+    python3 validation/scripts/verify_r_cli_parity.py .
+
+# The R gate (issue #43): there is no CI (#13), so this is where `bindings/r` is checked. It
+# builds the `mantra` binary in release, installs the R package (which links the same
+# `mantra-cli` library), checks that `R/commands.R` was generated from the current CLI parser,
+# and runs the package's tests, including the parity tests that compare each R function's
+# report and run bundle with the binary's for the same arguments. Not part of `check`: the
+# package's release build of the whole engine takes minutes.
+check-r:
+    cargo build --release -p mantra-cli
+    R CMD INSTALL --no-test-load bindings/r
+    cd bindings/r && Rscript tools/generate-commands.R --check
+    cd bindings/r && MANTRA_ROOT="$PWD/../.." MANTRA_CLI="$PWD/../../target/release/mantra" Rscript -e 'testthat::test_local(".", load_package = "installed", stop_on_failure = TRUE)'
+
 # Issue #231: every fit path (all eight optimizers, the occasion/group fitters, the uncertainty reports and
 # the fit commands' CLI surface) at `baseline` against the working tree, byte for byte. Builds the baseline
 # in a git worktree under target/. A refactor commit must be all-identical; an intentional-change commit
@@ -916,6 +941,9 @@ validation:
     python3 validation/scripts/verify_generic_ode_admissibility.py .
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/render_parallel_readmes.py . --check
+    python3 validation/r_cli_parity/generate_fixtures.py . --check
+    python3 validation/scripts/render_r_cli_parity.py . --check
+    python3 validation/scripts/verify_r_cli_parity.py .
     ./target/release/examples/execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py . --check
