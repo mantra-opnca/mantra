@@ -247,6 +247,52 @@ def benchmark_block(evidence):
         [":--", "--:", "--:", "--:", "--:", "--:", "--:", "--:", "--:"], rows)
 
 
+def findings_block(evidence):
+    """The three 'what this shows' bullets: every figure is a range over the reports' rows."""
+    tables = evidence["tables"]
+    reference = {row["backend"]: row["error"] for row in tables["reference_pkpd"]}
+
+    def span(values):
+        return f"{sci(min(values))} to {sci(max(values))}"
+
+    exponential = span(list(reference["matrix exponential"].values()))
+    default = span(list(reference["integrator (default tolerance)"].values()))
+    tight = span(list(reference["integrator (rtol 1e-11)"].values()))
+    lines = [
+        "- **Accuracy.** Against the independent reference the exponential backend's error, over every order "
+        f"through the fourth, is {exponential}. The integrator at its default tolerance is {default} from the "
+        f"same reference, and {tight} at `rtol 1e-11`. On an affine component the exponential is the more "
+        "accurate of the two, not merely the faster.",
+    ]
+    benchmark = evidence["benchmark"]
+    if benchmark is not None:
+        cases = benchmark["cases"]
+        trivial = min(cases, key=lambda case: case["speedup"]["fit"])
+        rest = [case for case in cases if case is not trivial]
+
+        def ratio(key, group):
+            values = [case["speedup"][key] for case in group]
+            if len(values) == 1:
+                return f"{values[0]:.2f}"
+            return f"{min(values):.2f} to {max(values):.2f}"
+
+        largest = max(rest, key=lambda case: case["speedup"]["fit"])
+        gaps = [case["fit_objective_gap"] for case in cases if case["fit_objective_gap"] is not None]
+        lines += [
+            "- **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues #253/#254, "
+            f"the gain on the {len(rest)} cases other than `{trivial['case']}` is {ratio('objective', rest)} times on the "
+            f"objective, {ratio('gradient', rest)} times on the gradient and {ratio('fit', rest)} times on a fit "
+            "(integrator time over matrix-exponential time, one run). It is largest on "
+            f"`{largest['case']}`. Where the right-hand side is trivial (`{trivial['case']}`) the two cost about the "
+            f"same: {ratio('objective', [trivial])} on the objective, {ratio('gradient', [trivial])} on the gradient and "
+            f"{ratio('fit', [trivial])} on the fit. The cost of the same study against the integrator of "
+            "[`validation/matrix_exponential/README.md`](../matrix_exponential/README.md) is that page's.",
+            "- **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to "
+            f"the integrator's tolerance (objective gaps {span(gaps)}).",
+        ]
+    return "\n".join(lines)
+
+
 SURVEY_BLOCKS = {
     "affine-survey-summary": summary_block,
     "affine-survey-reasons": reasons_block,
@@ -257,6 +303,7 @@ EVIDENCE_BLOCKS = {
     "backend-integrator-agreement": agreement_block,
     "backend-reference": reference_block,
     "backend-benchmark": benchmark_block,
+    "backend-findings": findings_block,
 }
 
 

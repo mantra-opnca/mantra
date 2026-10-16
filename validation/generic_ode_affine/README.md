@@ -238,20 +238,11 @@ Revision `c2a0c657c3fcf8996ba9b1c33a924493d72672ab`; optimizer `Rtr`; times in m
 
 What this shows:
 
-- **Accuracy.** The exponential backend meets the independent reference to about `1e-13` at every
-  order through the fourth. The integrator at its default tolerance is `3e-8` to `1e-6` from the
-  same reference, and `1e-10` to `1e-8` at `rtol 1e-11`. On an affine component the exponential is
-  the more accurate of the two, not merely the faster.
-- **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues
-  #253/#254, the gain is modest: 1.5 to 4.1 times on the objective and gradient, and 1.7 to 3.3
-  times on a fit, on every case but one. It is not the 121 to 254 times
-  `validation/matrix_exponential/README.md` reported against the integrator of its time. It is
-  largest where the integrator works hardest: a depot feeding a central compartment, and a
-  60-subject population. Where the right-hand side is trivial (`dX/dt = B`, the random slope) the
-  two cost the same within the noise of a run (0.85 to 1.15 times on the objective and gradient
-  across runs, 1.1 times on the fit).
-- **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to
-  the integrator's tolerance (objective gaps `1e-13` to `2e-7`).
+<!-- generated:backend-findings:begin -->
+- **Accuracy.** Against the independent reference the exponential backend's error, over every order through the fourth, is 5.8e-14 to 3.5e-13. The integrator at its default tolerance is 3.2e-08 to 1.3e-06 from the same reference, and 1.2e-10 to 9.5e-09 at `rtol 1e-11`. On an affine component the exponential is the more accurate of the two, not merely the faster.
+- **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues #253/#254, the gain on the 4 cases other than `random slope, constant input only (FeRx)` is 1.45 to 3.25 times on the objective, 1.73 to 4.10 times on the gradient and 1.66 to 3.25 times on a fit (integrator time over matrix-exponential time, one run). It is largest on `categorical covariate`. Where the right-hand side is trivial (`random slope, constant input only (FeRx)`) the two cost about the same: 1.14 on the objective, 0.96 on the gradient and 1.14 on the fit. The cost of the same study against the integrator of [`validation/matrix_exponential/README.md`](../matrix_exponential/README.md) is that page's.
+- **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to the integrator's tolerance (objective gaps 1.7e-13 to 1.7e-07).
+<!-- generated:backend-findings:end -->
 
 ### How each entry point runs it
 
@@ -268,10 +259,8 @@ entry points:
 | `evaluate_ode_window_integral` | derived metrics (issue #64) | a compartment's integral is exact (the system augmented by `z' = x_c`; held to a hand-derived closed form to `1e-12`); an output's is refused on either backend |
 | lane passes (`lane_passes.rs`) | batched lanes (issue #17) | the scalar loop, as for issue #92's inferred backend |
 
-Fixed in passing (issue #139): a backend a plan was set to now survives the recompile a value
-update makes (`ExecutableModelPlan::carry_held_into`). Before this, a fit of a plan forced onto the
-other backend ran the default one from its first step. That held for `with_mammillary_backend`
-too; none of issue #92's evidence fitted through it. The objective's noise floor, the `Auto`
+A backend a plan was set to survives the recompile a value update makes
+(`ExecutableModelPlan::carry_held_into`). The objective's noise floor, the `Auto`
 gradient backend, a fit's noise-floor wording and the event-scoped value trace now ask whether the
 kernel is numerically integrated (`ExecutableModelPlan::is_numerically_integrated`, under the run's
 backend choice), not whether it is a `generic_ode`.
@@ -307,13 +296,23 @@ Two parity rules keep the backend from accepting what the component's integrator
 - A covariate bound with smooth imputation after compilation (`with_series_backed_covariates`)
   sends the plan back to the integrator.
 
-**What moved in the every-commit evidence.** These are the `generic_ode` models that now execute
-exactly; each move is the integrator's error disappearing:
+**Where the move shows.** These are the `generic_ode` models that now execute exactly, each move being
+the integrator's error disappearing; the current numbers are those directories' own:
 
-- `validation/model_composition`: lowered one-compartment and mammillary children against their
-  closed forms, `1e-9` to `1e-14`. The Weibull objective gap that the integrator's absolute
-  tolerance caused (`0.00127`) is gone.
-- `validation/commutability`: a `generic_ode` fixture's prediction check, `2.7e-6` to `4e-14`.
-- `validation/nested_random_effects`: the group-hub kernel mismatch, `3.7e-13` to `0`.
-- `validation/derived_metrics`, `validation/diagnostics` and `validation/decision_uncertainty`:
-  values on `generic_ode` fixtures, below `1e-6` relative.
+- [`validation/model_composition`](../model_composition/README.md): lowered one-compartment and
+  mammillary children against their closed forms, and the Weibull objective gap that the
+  integrator's absolute tolerance caused.
+- [`validation/commutability`](../commutability/README.md): a `generic_ode` fixture's prediction check.
+- [`validation/nested_random_effects`](../nested_random_effects/README.md): the group-hub kernel mismatch.
+- [`validation/derived_metrics`](../derived_metrics/README.md),
+  [`validation/diagnostics`](../diagnostics/README.md) and
+  [`validation/decision_uncertainty`](../decision_uncertainty/README.md): values on `generic_ode` fixtures.
+
+## History
+
+- 2026-10-15 (`e833e16e`, #139): the proof, the backend and the decision. A fit of a plan forced onto
+  the other backend had run the default one from its first step, because a backend choice did not
+  survive the recompile a value update makes (`with_mammillary_backend` too; none of issue #92's
+  evidence fitted through it); fixed by `carry_held_into`. The every-commit reports of the
+  directories above were regenerated at it; their earlier values are in git history at the commit
+  before `3df0b077`.
