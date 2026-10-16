@@ -22,21 +22,34 @@ $$\frac{d^4p}{d\theta^4} = (U - L) s (1 - s)(1 - 2s)(1 - 12s + 12s^2)$$
 
 ![Parameter Domains Convergence](assets/parameter-domains-convergence.png)
 
-`reports/parameter_domain_step_size_grid.json` compares the exact analytic derivatives against `mantra_reference::parameter_domains::reference_bounded_finite_difference_derivatives` (an independent central-difference oracle) across step sizes $h = 10^{-1}$ down to $10^{-8}$ for the canonical fixture `fixtures/one_compartment_oral_bounded.model.json` ($Ka \in (0.01, 10.0)$ at nominal $Ka = 1.2$, $\theta = -2.0008$):
+<!-- pd-fixture:start -->
+`reports/parameter_domain_step_size_grid.json` compares the exact analytic derivatives against `mantra_reference::parameter_domains::reference_bounded_finite_difference_derivatives` (an independent central-difference oracle) across step sizes $h = 10^{-1}$ down to $10^{-8}$ for the canonical fixture `fixtures/one_compartment_oral_bounded.model.json` ($Ka \in (0.01, 10)$ at nominal $Ka = 1.2$, $\theta = -2.0008$):
+<!-- pd-fixture:end -->
 
-| Step $h$ | $d1$ Abs Error | $d2$ Abs Error | $d3$ Abs Error | $d4$ Abs Error | Note |
-|:---|:---|:---|:---|:---|:---|
-| $10^{-1}$ | $6.464 \times 10^{-4}$ | $1.727 \times 10^{-4}$ | $2.165 \times 10^{-3}$ | $1.766 \times 10^{-3}$ | Truncation error $O(h^2)$ dominates |
-| $10^{-2}$ | $6.471 \times 10^{-6}$ | $1.725 \times 10^{-6}$ | $2.166 \times 10^{-5}$ | $1.794 \times 10^{-5}$ | $O(h^2)$ convergence |
-| $10^{-3}$ | $6.472 \times 10^{-8}$ | $1.678 \times 10^{-8}$ | $7.082 \times 10^{-8}$ | $1.781 \times 10^{-3}$ | 4th-order FD begins subtractive cancellation |
-| $10^{-4}$ | $6.489 \times 10^{-10}$ | $2.141 \times 10^{-8}$ | $2.707 \times 10^{-4}$ | $10.90$ | 4th-order FD fails ($>100\%$ error) |
-| $10^{-5}$ | $2.163 \times 10^{-11}$ | $1.376 \times 10^{-6}$ | $0.1662$ | $1.110 \times 10^{5}$ | 3rd & 4th-order FD explode |
-| $10^{-6}$ | $1.771 \times 10^{-10}$ | $4.011 \times 10^{-4}$ | $444.5$ | $1.776 \times 10^{9}$ | Division by $h^3, h^4$ overwhelms float64 |
-| $10^{-7}$ | $1.155 \times 10^{-9}$ | $2.305 \times 10^{-2}$ | $6.661 \times 10^{5}$ | $1.332 \times 10^{13}$ | Complete floating-point noise |
-| $10^{-8}$ | $1.411 \times 10^{-8}$ | $3.578$ | $8.882 \times 10^{8}$ | $1.776 \times 10^{17}$ | Catastrophic cancellation |
+<!-- pd-grid:start -->
+| Step $h$ | $d1$ Abs Error | $d2$ Abs Error | $d3$ Abs Error | $d4$ Abs Error |
+|:---|:---|:---|:---|:---|
+| $10^{-1}$ | $6.464 \times 10^{-4}$ | $1.727 \times 10^{-4}$ | $2.165 \times 10^{-3}$ | $1.766 \times 10^{-3}$ |
+| $10^{-2}$ | $6.471 \times 10^{-6}$ | $1.725 \times 10^{-6}$ | $2.166 \times 10^{-5}$ | $1.794 \times 10^{-5}$ |
+| $10^{-3}$ | $6.472 \times 10^{-8}$ | $1.678 \times 10^{-8}$ | $7.082 \times 10^{-8}$ | $1.781 \times 10^{-3}$ |
+| $10^{-4}$ | $6.489 \times 10^{-10}$ | $2.141 \times 10^{-8}$ | $2.707 \times 10^{-4}$ | $10.9$ |
+| $10^{-5}$ | $2.163 \times 10^{-11}$ | $1.376 \times 10^{-6}$ | $0.1662$ | $1.110 \times 10^{5}$ |
+| $10^{-6}$ | $1.771 \times 10^{-10}$ | $4.011 \times 10^{-4}$ | $444.5$ | $1.776 \times 10^{9}$ |
+| $10^{-7}$ | $1.155 \times 10^{-9}$ | $0.02305$ | $4.441 \times 10^{5}$ | $1.110 \times 10^{13}$ |
+| $10^{-8}$ | $4.486 \times 10^{-9}$ | $3.642$ | $1.110 \times 10^{8}$ | $1.554 \times 10^{17}$ |
+<!-- pd-grid:end -->
+
+At large $h$ the central-difference truncation error ($O(h^2)$) dominates every column. As $h$ shrinks the
+higher-order stencils reach subtractive cancellation first (the $d4$ column, then $d3$, then $d2$), and at
+the smallest $h$ every column above $d1$ is floating-point noise.
 
 ### Why exact higher-order derivatives matter
-As shown above, finite-differencing higher-order derivatives ($d3, d4$) requires division by $h^3$ and $h^4$. Below $h = 10^{-3}$, catastrophic cancellation completely destroys numerical signal (at $h = 10^{-5}$, the 4th-order FD stencil is off by five orders of magnitude: $1.11 \times 10^5$). 
+As the table shows, finite-differencing higher-order derivatives ($d3$, $d4$) divides by $h^3$ and $h^4$, so
+cancellation destroys the numerical signal well before $h$ reaches the scale where $d1$ is still accurate.
+
+<!-- pd-noise:start -->
+At $h = 10^{-5}$ the fourth-derivative stencil is off by $1.11 \times 10^{5}$ in absolute terms, against an exact value of $-0.2069$.
+<!-- pd-noise:end -->
 
 MANTRA's exact closed-form recurrence has zero step dependence and maintains full machine precision everywhere across parameter space. This exactness directly underpins the population Laplace log-determinant closure and joint implicit-function-theorem sensitivities.
 
@@ -49,20 +62,26 @@ $$\sigma(\theta) = \begin{cases} \frac{1}{1 + e^{-\theta}} & \theta \ge 0 \\ \fr
 
 The table below traces the boundary asymptotics for $Ka \in (0.01, 10.0)$ as distance to the boundary $\epsilon \to 0$:
 
+<!-- pd-boundary:start -->
 | $\epsilon$ | $p_{\text{lower}} = L + \epsilon$ | $\theta_{\text{lower}}$ | $d1_{\text{lower}}$ | $p_{\text{upper}} = U - \epsilon$ | $\theta_{\text{upper}}$ | $d1_{\text{upper}}$ |
 |:---|:---|:---|:---|:---|:---|:---|
-| $10^{-1}$ | $0.11$ | $-4.594$ | $0.0990$ | $9.90$ | $+4.594$ | $0.0990$ |
-| $10^{-2}$ | $0.02$ | $-6.906$ | $0.00999$ | $9.99$ | $+6.906$ | $0.00999$ |
-| $10^{-3}$ | $0.011$ | $-9.209$ | $1.000 \times 10^{-3}$ | $9.999$ | $+9.209$ | $1.000 \times 10^{-3}$ |
+| $10^{-1}$ | $0.11$ | $-4.594$ | $0.099$ | $9.9$ | $+4.594$ | $0.099$ |
+| $10^{-2}$ | $0.02$ | $-6.906$ | $9.990 \times 10^{-3}$ | $9.99$ | $+6.906$ | $9.990 \times 10^{-3}$ |
+| $10^{-3}$ | $0.011$ | $-9.209$ | $9.999 \times 10^{-4}$ | $9.999$ | $+9.209$ | $9.999 \times 10^{-4}$ |
 | $10^{-4}$ | $0.0101$ | $-11.512$ | $1.000 \times 10^{-4}$ | $9.9999$ | $+11.512$ | $1.000 \times 10^{-4}$ |
 | $10^{-6}$ | $0.010001$ | $-16.117$ | $1.000 \times 10^{-6}$ | $9.999999$ | $+16.117$ | $1.000 \times 10^{-6}$ |
 | $10^{-8}$ | $0.01000001$ | $-20.722$ | $1.000 \times 10^{-8}$ | $9.99999999$ | $+20.722$ | $1.000 \times 10^{-8}$ |
 | $10^{-10}$ | $0.0100000001$ | $-25.327$ | $1.000 \times 10^{-10}$ | $9.9999999999$ | $+25.327$ | $1.000 \times 10^{-10}$ |
+<!-- pd-boundary:end -->
 
 Key properties validated:
 1. **Vanishing Jacobian**: $d1 = \frac{dp}{d\theta} \sim \epsilon \to 0$ linearly as $p \to \partial \mathcal{M}$.
 2. **Delta-method compression**: Because $\operatorname{SE}(p) = |d1| \cdot \sigma_\theta$, uncertainty intervals in natural parameter units shrink smoothly towards the boundary, guaranteeing standard errors never project estimates into non-physical space.
-3. **No underflow/overflow**: Even at $\epsilon = 10^{-10}$ ($\theta \approx \pm 25.3$), all quantities remain strictly finite without NaN or subnormal degradation.
+3. **No underflow/overflow**: quantities stay finite without NaN or subnormal degradation all the way down the table.
+
+<!-- pd-epsilon:start -->
+The smallest distance traced, $\epsilon = 10^{-10}$, sits at $\theta \approx \pm 25.3$ with $d1$ = $1.00 \times 10^{-10}$ and $1.00 \times 10^{-10}$ at the two ends; every quantity in the table is finite.
+<!-- pd-epsilon:end -->
 
 ---
 
@@ -74,19 +93,21 @@ In population simulation and uncertainty quantification (`mantra simulate --with
 $$\theta \sim \mathcal{N}\left(\mu_\theta, \mathcal{I}_\theta^{-1}\right)$$
 Mapped back to natural parameters via $p = \operatorname{from\_coordinate}(\theta)$, every sample is guaranteed to satisfy $L < p < U$ by construction:
 
-| Statistic | Value ($N = 10,000$, $Ka \in (0.01, 10.0)$) | Description |
+<!-- pd-sampling:start -->
+| Statistic | Value ($N = 10,000$) | Description |
 |:---|:---|:---|
-| **Nominal Value ($p$)** | $1.200$ | Point estimate |
-| **Chart Mean ($\mu_\theta$)** | $-2.001$ | Nominal chart coordinate |
-| **Chart Dispersion ($\sigma_\theta$)** | $2.000$ | Wide uncertainty spanning $[-8, 4]$ |
-| **Minimum Realized Sample** | $\mathbf{0.0109}$ | Strictly $> L = 0.0100$ |
-| **Maximum Realized Sample** | $\mathbf{9.9731}$ | Strictly $< U = 10.0000$ |
-| **Boundary Breaches** | $\mathbf{0}$ ($0.00\%$) | 100% strict interior containment |
-| **2.5% Empirical Quantile** | $0.0368$ | Lower credible bound |
-| **25% Empirical Quantile** | $0.3422$ | Lower quartile |
+| **Nominal value ($p$)** | $1.200$ | Point estimate |
+| **Chart mean ($\mu_\theta$)** | $-2.001$ | Nominal chart coordinate |
+| **Chart dispersion ($\sigma_\theta$)** | $2.000$ | Standard deviation in chart coordinates |
+| **Minimum realized sample** | $\mathbf{0.0109}$ | strictly above $L = 0.0100$ |
+| **Maximum realized sample** | $\mathbf{9.9731}$ | strictly below $U = 10.0000$ |
+| **Boundary breaches** | $\mathbf{0}$ ($0.00\%$) | Samples outside $(L, U)$ |
+| **2.5% empirical quantile** | $0.0368$ | Lower credible bound |
+| **25% empirical quantile** | $0.3422$ | Lower quartile |
 | **Median (50%)** | $1.1699$ | Empirical median |
-| **75% Empirical Quantile** | $3.3434$ | Upper quartile |
-| **97.5% Empirical Quantile** | $8.5539$ | Upper credible bound |
+| **75% empirical quantile** | $3.3434$ | Upper quartile |
+| **97.5% empirical quantile** | $8.5539$ | Upper credible bound |
+<!-- pd-sampling:end -->
 
 ### Comparison to unconstrained / truncated sampling
 Conventional tools often draw parameters in unconstrained Euclidean space and manually truncate or clamp samples that cross boundaries. This distorts the posterior variance, creates artificial point-mass spikes at boundaries, and violates likelihood calibration. 
