@@ -2159,45 +2159,45 @@ The joint second-order pass and the joint fourth-order pass of every subject at 
 
 How to read it:
 
-- **Every number is the per-subject pass's number**, at every lane count, for both passes and
-  every kernel.
-- **The fourth-order pass is where lanes pay.** On the 300-subject study it runs 1.78x faster at
-  two lanes, 2.40x at four and 2.63x at eight, on one thread; the eight subjects of one shape
-  reach 1.52x to 2.20x. This pass takes 403 ms for the study here, and a closure of that study
-  takes 571 ms on one thread (`validation/parallel/README.md`), so it is the one a fit can gain
-  from.
-- **The mammillary kernel gains as much.** Its fourth-order pass is 1.68x, 2.40x and 3.00x with
-  two compartments and 1.51x, 1.94x and 2.23x with three, the decomposition of each subject
-  formed outside the lanes in both. Sixteen subjects are two lane passes at eight lanes.
+<!-- r-lane-pass:start -->
+- **Every number is the per-subject pass's number**, at every lane count, for both passes and every
+  kernel.
+- **The fourth-order pass is where lanes pay.** On the 300-subject study it runs 1.78x faster at two
+  lanes, 2.40x at four and 2.63x at eight, on one thread; the eight subjects of one shape reach
+  1.52x to 2.20x. This pass takes 403 ms for the study here, and a closure of that study, which
+  takes this pass once per subject, takes longer on one thread
+  ([`validation/parallel/README.md`](../parallel/README.md)), so it is the one a fit can gain from.
+- **The mammillary kernel gains as much.** Its fourth-order pass is 1.68x, 2.40x and 3.00x with two
+  compartments and 1.51x, 1.94x and 2.23x with three, the decomposition of each subject formed
+  outside the lanes in both. Sixteen subjects are two lane passes at eight lanes.
 - **Michaelis-Menten elimination gains the most**: 1.82x, 2.53x and 3.45x. Its step is fifteen
-  iterations of carrier arithmetic and nothing else, which is the part lanes share.
-  Zero-order elimination, whose step is a subtraction and a comparison, gains 1.09x to 1.44x
-  on a pass of seven microseconds a subject.
-- **Those two rows are one subject at sixteen dose levels**, and the copies' doses differ: the
-  code that scales a copy's dose reads the unified dose records a loaded document holds. With
-  sixteen dose levels the zero-order lanes reach zero at different steps and both arms of the
-  step run. (The numbers measured on sixteen identical copies are in the History section.)
+  iterations of carrier arithmetic and nothing else, which is the part lanes share. Zero-order
+  elimination, whose step is a subtraction and a comparison, gains 1.09x to 1.44x on a pass of seven
+  microseconds a subject.
+- **Those two rows are one subject at sixteen dose levels**, and the copies' doses differ: the code
+  that scales a copy's dose reads the unified dose records a loaded document holds. With sixteen
+  dose levels the zero-order lanes reach zero at different steps and both arms of the step run. (The
+  numbers measured on sixteen identical copies are in the History section.)
 - **The second-order pass barely moves**: 1.17x at two lanes on the large study, 1.10x and 1.08x
-  beyond, 1.09x to 1.20x under Michaelis-Menten elimination, and 0.81x to 0.99x on the other
-  small populations of the kernels of this section, where a pass is a few microseconds per
-  subject and seeding and reading out are most of the time measured. The lowest of those,
-  0.81x, is the two-compartment pass at eight lanes, which gathers a decomposition of every
-  subject into lanes for a pass of 33 microseconds a subject. The matrix exponential's
-  second-order pass is slower in lanes at every lane count, and no closure takes it
-  (section 11).
-- **A pass with no lane carrier costs up to 2% to be asked.** The three-compartment
-  second-order pass is eleven coordinates wide and the seven-compartment one thirteen, past the
-  widest fixed-width carrier, so every subject takes the per-subject pass whatever lanes are
-  asked for: 0.98x and 1.00x.
-- **A covariate-bound population gains less** (1.10x to 1.41x at fourth order): its width is
-  four, its subjects have few records, and each subject is seeded from its own plan outside the
-  lanes.
-- **Why lanes are faster on a machine whose vector unit holds two doubles has not been
-  examined.** The arithmetic is the scalar arithmetic per lane, with no fused or reordered
-  operation. An inference, not a measurement: the fourth-order carrier's cost is largely walking
-  index plans and allocating its tensors, which a lane carrier does once for all its lanes, and
-  that would also explain why the gain keeps growing past two lanes.
+  beyond, 1.09x to 1.20x under Michaelis-Menten elimination, and 0.81x to 0.99x on the other small
+  populations of the kernels of this section, where a pass is a few microseconds per subject and
+  seeding and reading out are most of the time measured. The lowest of those, 0.81x, is the
+  two-compartment pass at eight lanes, which gathers a decomposition of every subject into lanes for
+  a pass of 33 microseconds a subject. The matrix exponential's second-order pass is slower in lanes
+  at every lane count, and no closure takes it (section 11).
+- **A pass with no lane carrier costs up to 2% to be asked.** The three-compartment second-order
+  pass is eleven coordinates wide and the seven-compartment one thirteen, past the widest
+  fixed-width carrier, so every subject takes the per-subject pass whatever lanes are asked for:
+  0.98x and 1.00x.
+- **A covariate-bound population gains less** (1.10x to 1.41x at fourth order): its width is four,
+  its subjects have few records, and each subject is seeded from its own plan outside the lanes.
+- **Why lanes are faster on a machine whose vector unit holds two doubles has not been examined.**
+  The arithmetic is the scalar arithmetic per lane, with no fused or reordered operation. An
+  inference, not a measurement: the fourth-order carrier's cost is largely walking index plans and
+  allocating its tensors, which a lane carrier does once for all its lanes, and that would also
+  explain why the gain keeps growing past two lanes.
 - **These are times of the pass alone.** What they do to a fit is the next table.
+<!-- r-lane-pass:end -->
 
 ### A fit with its passes in lanes
 
@@ -2423,64 +2423,62 @@ The same measurement over populations cut or copied to size: the first subjects 
 
 How to read it:
 
-- **Every fit writes what it wrote without lanes.** All 114 fits with lanes in the first table
-  (38 rows, three lane counts) and all 117 of the sweep are identical to the fit beside them in
+<!-- r-lane-fits:start -->
+- **Every fit writes what it wrote without lanes.** All 114 fits with lanes in the first table (38
+  rows, three lane counts) and all 117 of the sweep are identical to the fit beside them in
   everything but the record of lane use, and a fit that asks for none writes no such record.
-- **Fits of long records gain what their share of the pass allows.** The 300-subject study on
-  one thread: 6.25 s without lanes, 1.41x with two, 1.62x with four, 1.69x with eight (3.70 s);
-  on eight threads 1.06 s and 1.26x, 1.48x, 1.52x. The two pooled-design cohorts, which are
-  another design and another mix of record counts: 1.37x to 1.62x on one thread, 1.21x to 1.44x
-  on eight. That is less than the 1.78x to 2.63x of the pass alone above, as it must be: the
-  mode searches and the assembly around the pass are per subject as before. All three have
-  about 190 records per subject (181 daily doses and their observations).
-- **The mammillary fits gain the same way with sixteen subjects.** Two compartments: 0.41 s to
-  0.23 s on one thread at eight lanes (1.35x, 1.61x, 1.78x by lane count) and 1.18x to 1.19x
-  on eight threads. Three compartments: 1.98 s to 1.07 s (1.38x, 1.67x, 1.86x) and 1.30x to
-  1.31x on eight threads. Their records are short; what is long is the pass, whose fourth-order carrier
-  is eight and eleven coordinates wide and whose step sums over two and three modes. On eight
-  threads the thread rule gives sixteen subjects two lanes whatever is asked (eight tasks), so
-  the three lane counts are one measurement there.
-- **A fit by adaptive quadrature gains at its mode and at its nodes.** With three nodes a
-  dimension (27 a subject) the 300-subject fit is 1.24x, 1.28x and 1.32x on one thread and
-  1.17x to 1.21x on eight; with two nodes a dimension the two-compartment fit is 1.31x, 1.50x
-  and 1.60x, and 1.15x to 1.17x on eight threads. `Passes in lanes` counts both kinds: of the
-  300-subject fit's 32,400 passes, 1,200 are at a mode and 31,200 at a node, and at two lanes
-  2,400 node passes are taken alone (the node beside the centre of each grid and the last
-  one). The node passes are second order, which lanes gain little on (the pass table above):
-  with the mode passes alone in lanes, an earlier run of this report had the 300-subject fit at
-  1.17x, 1.23x and 1.26x, so the nodes add 5 to 7 points to it and nothing measurable to the
-  two-compartment fit of eight nodes a subject.
-- **A mixture gains 6% to 9%.** The two-class fit of 80 subjects takes 16,320 class passes,
-  every one in a lane pass of two with its subject's other class: 9.30 s to 8.55 s on one
-  thread and 1.41 s to 1.33 s on eight, at every lane count asked for, since a subject has two
-  classes to seat. The gain is small because the records are short (seven a subject): each class of each
-  subject searches a mode twice over before its pass, and that is most of this closure.
-- **Fits of short records under the one-compartment kernel gain a few percent on one thread
-  and lose a few on eight.** Where a lane pass computes the passes, the fits of 8 to 60 subjects
-  (10 to 14 records each) are 1.05x to 1.15x on one thread; these runs are 40 to 115 ms of wall
-  time, process start and loading included. On eight threads the fits of 48 and 60 subjects are
-  0.94x to 0.97x, a loss of up to 3 ms.
-- **A request costs nothing where it reaches no pass.** The two fits whose covariate binding
-  has no lane form (`0 of ...`), and the eight subjects on eight threads that the thread rule
-  gives a task each, run every subject in turn as with no request: 0.99x to 1.01x on one
-  thread, 0.98x to 1.01x on eight. Two measurements made before those rules were written say
-  what they are for: with eight lanes making eight passes one task that last fit was 0.60x (a
-  run that was not kept), and with every request arranged around a batch the fits with no lane
-  form were 0.97x to 1.00x on eight threads (this report as first committed).
-- **The sweep separates the two things a small fit is.** Subjects and records per subject are
-  varied apart, under the one-compartment kernel:
-  - *Long records, few subjects* gain at every size: the first 25 subjects of the study are
-    1.29x to 1.41x on one thread and 1.13x to 1.15x on eight, and the gain grows with the
-    population (1.40x on eight threads and 1.32x on fourteen at 300 subjects and eight lanes).
-    On fourteen threads 25 subjects take no pass in lanes, by the thread rule, and are 0.99x
-    to 1.03x.
-  - *Short records* gain 1.04x to 1.18x on one thread at every size from 48 subjects to 720,
-    and that is all the lanes have to give them. On eight threads they are 0.93x to 1.02x up to
-    96 subjects and 0.98x to 1.07x from 192; on fourteen, 0.92x to 0.99x up to 240 subjects and
-    0.91x to 1.06x from 384.
+- **Fits of long records gain what their share of the pass allows.** The 300-subject study on one
+  thread: 6.25 s without lanes, 1.41x with two, 1.62x with four, 1.69x with eight (3.70 s); on eight
+  threads 1.06 s and 1.26x, 1.48x, 1.52x. The two pooled-design cohorts, which are another design
+  and another mix of record counts: 1.37x to 1.62x on one thread, 1.21x to 1.44x on eight. That is
+  less than the 1.78x to 2.63x of the pass alone above, as it must be: the mode searches and the
+  assembly around the pass are per subject as before. All three have about 190 records per subject
+  (181 daily doses and their observations).
+- **The mammillary fits gain the same way with sixteen subjects.** Two compartments: 0.41 s to 0.23
+  s on one thread at eight lanes (1.35x, 1.61x and 1.78x by lane count) and 1.18x to 1.19x on eight
+  threads. Three compartments: 1.98 s to 1.07 s (1.38x, 1.67x and 1.86x) and 1.30x to 1.31x on eight
+  threads. Their records are short; what is long is the pass, whose fourth-order carrier is eight
+  and eleven coordinates wide and whose step sums over two and three modes. On eight threads the
+  thread rule gives sixteen subjects two lanes whatever is asked (eight tasks), so the three lane
+  counts are one measurement there.
+- **A fit by adaptive quadrature gains at its mode and at its nodes.** With three nodes a dimension
+  (27 a subject) the 300-subject fit is 1.24x, 1.28x and 1.32x on one thread and 1.17x to 1.21x on
+  eight; with two nodes a dimension the two-compartment fit is 1.31x, 1.50x and 1.60x, and 1.15x to
+  1.17x on eight threads. `Passes in lanes` counts both kinds: of the 300-subject fit's 32,400
+  passes, 1,200 are at a mode and 31,200 at a node (that split is the fit's own count and is not in
+  the report), and at two lanes 2,400 node passes are taken alone (the node beside the centre of
+  each grid and the last one). The node passes are second order, which lanes gain little on (the
+  pass table above): with the mode passes alone in lanes the 300-subject fit gained less (an earlier
+  run; History), so the nodes add points to it and nothing measurable to the two-compartment fit of
+  eight nodes a subject.
+- **A mixture gains 6% to 9%.** The two-class fit of 80 subjects takes 16,320 class passes, every
+  one in a lane pass of two with its subject's other class: 9.30 s to 8.55 s on one thread and 1.41
+  s to 1.33 s on eight, at every lane count asked for, since a subject has two classes to seat. The
+  gain is small because the records are short (seven a subject): each class of each subject searches
+  a mode twice over before its pass, and that is most of this closure.
+- **Fits of short records under the one-compartment kernel gain a few percent on one thread and lose
+  a few on eight.** Where a lane pass computes the passes, the fits of 8 to 60 subjects (10 to 14
+  records each) are 1.05x to 1.15x on one thread; these runs are 44 to 116 ms of wall time, process
+  start and loading included. On eight threads the fits of 48 and 60 subjects are 0.94x to 0.97x, a
+  loss of up to 3 ms.
+- **A request costs nothing where it reaches no pass.** The two fits whose covariate binding has no
+  lane form (`0 of ...`), and the eight subjects on eight threads that the thread rule gives a task
+  each, run every subject in turn as with no request: 0.99x to 1.01x on one thread, 0.98x to 1.01x
+  on eight. Two measurements made before those rules were written say what they are for (History).
+- **The sweep separates the two things a small fit is.** Subjects and records per subject are varied
+  apart, under the one-compartment kernel:
+  - *Long records, few subjects* gain at every size: the first 25 subjects of the study are 1.29x to
+    1.41x on one thread and 1.13x to 1.15x on eight, and the gain grows with the population (1.40x
+    on eight threads and 1.32x on fourteen at 300 subjects and eight lanes). On fourteen threads 25
+    subjects take no pass in lanes, by the thread rule, and are 0.99x to 1.03x.
+  - *Short records* gain 1.04x to 1.18x on one thread at every size from 48 subjects to 720, and
+    that is all the lanes have to give them. On eight threads they are 0.93x to 1.02x up to 96
+    subjects and 0.98x to 1.07x from 192; on fourteen, 0.92x to 0.99x up to 240 subjects and 0.91x
+    to 1.06x from 384.
   So it is the work of a pass that decides, not the size of the population: with ten records a
-  subject and a one-compartment step the pass is a small part of a closure, and what a request
-  adds around it is of the same size.
+  subject and a one-compartment step the pass is a small part of a closure, and what a request adds
+  around it is of the same size.
+<!-- r-lane-fits:end -->
 - **What a request adds is the arrangement around a batch.** The fits with no lane form lost
   as much when they were arranged that way and no lane pass ran. Arranged so, a closure enters
   the pool twice (every mode, then every pass and assembly) where the per-subject closure
@@ -2495,40 +2493,37 @@ How to read it:
   the thread that assembles releases it; and a closure that forms its lane groups first and
   runs the three parts of a group in one task, which enters the pool once and makes a task
   several subjects' mode searches long.
-- **A lane pass is compiled once and stands alone, and that was found by this table.** Three
-  builds of one kernel source, timed on the 300-subject fit and the two-compartment fit at
-  two lanes, four and eight (one thread):
+- **A lane pass is compiled once and stands alone, and that was found by this table.** Builds of
+  one kernel source differed in how the lane pass was compiled (once per caller, once and inlined
+  where the optimizer chose, once and never inlined; the runs are in History), and the 300-subject
+  and the two-compartment fits at two lanes, four and eight (one thread) moved with it. The build
+  of this report reads:
 
+<!-- r-compiled-once:start -->
   | How a kernel's lane pass is compiled | 300 subjects | Two compartments |
   |---|---|---|
-  | Generic over the per-subject fall back, so once per caller; one caller | 1.40x, 1.61x, 1.67x | 1.36x, 1.62x, 1.80x |
-  | The same with the quadrature closure as a second caller | 1.39x, 1.61x, 1.68x | 1.15x, 1.61x, 1.78x |
-  | Once (the fall back a dynamic call), inlined into its callers where the optimizer chooses | 1.25x, 1.49x, 1.68x | 1.33x, 1.61x, 1.78x |
-  | Once, never inlined into a caller: this report at the end of stage 3 | 1.39x, 1.61x, 1.69x | 1.36x, 1.63x, 1.79x |
-  | The same with a fifth kernel on the lane loop and the lane loop's changes of stage 4: the rows above | 1.41x, 1.62x, 1.69x | 1.35x, 1.61x, 1.78x |
+  | Once, never inlined into a caller, with the fifth kernel on the lane loop: this report | 1.41x, 1.62x, 1.69x | 1.35x, 1.61x, 1.78x |
+<!-- r-compiled-once:end -->
 
-  The first row is this report as committed with the bolus-only kernels; the next two are runs
-  that were not kept. A second caller cost the three-compartment fit more (1.38x to 1.06x at
-  two lanes). Nothing in the
-  kernels changed between them. What the optimizer makes of a lane pass inside a caller is
-  not what it makes of it alone, and it differs by kernel and lane count, so a pass is now
-  compiled once per lane count and kept out of its callers. *Why* a context costs a given
-  kernel at a given lane count was not examined.
-- **Against the bar.** Seven fits clear 1.25x on one thread at two lanes and eight at four and
-  at eight, where the bar asks for two workloads: three long-record designs under the
-  one-compartment kernel, the two mammillary fits, the two fits by quadrature of those
-  kernels (one of them from four lanes) and the seven-compartment matrix exponential of
-  section 11. The floor is another matter. Four cells of this run are under 0.95x, all on
-  eight threads: the two 60-subject covariate fits at two lanes (0.938x, 0.948x) and the
-  48-subject fit at four lanes and at eight (0.936x, 0.938x). The run at the end of stage 3
-  had one such cell and the ones before it three and none, with the same rows between 0.93x
-  and 0.96x each time: the short-record fits on eight threads sit on the floor and fall to
-  either side of it by the noise of a 40 ms run. The sweep has the same kind of population at
-  0.93x on eight threads and 0.91x on fourteen. So the gain the bar
-  asks for is there, and lanes as they are cost a short-record one-compartment fit on many
-  threads a few percent. A default would need a rule that leaves those fits per subject, on
-  something like the work a pass has to carry. None is built, and nothing here is measured
-  between 14 records per subject and 190.
+  Nothing in the kernels changed between the builds. What the optimizer makes of a lane pass
+  inside a caller is not what it makes of it alone, and it differs by kernel and lane count, so a
+  pass is now compiled once per lane count and kept out of its callers. *Why* a context costs a
+  given kernel at a given lane count was not examined.
+<!-- r-lane-bar:start -->
+- **Against the bar.** Seven fits clear 1.25x on one thread at two lanes and eight at four and at
+  eight, where the bar asks for two workloads: three long-record designs under the one-compartment
+  kernel, the two mammillary fits, the two fits by quadrature of those kernels (one of them from
+  four lanes) and the seven-compartment matrix exponential of section 11. The floor is another
+  matter. Four cells of this run are under 0.95x, all on eight threads: the two 60-subject covariate
+  fits at two lanes (0.938x, 0.948x) and the 48-subject fit at four lanes and at eight (0.936x,
+  0.938x). The short-record fits on eight threads sit on the floor and fall to either side of it by
+  the noise of a 40 ms run (earlier runs of this report are in History). The sweep has the same kind
+  of population at 0.93x on eight threads and 0.91x on fourteen. So the gain the bar asks for is
+  there, and lanes as they are cost a short-record one-compartment fit on many threads a few
+  percent. A default would need a rule that leaves those fits per subject, on something like the
+  work a pass has to carry. None is built, and nothing here is measured between 14 records per
+  subject and 190.
+<!-- r-lane-bar:end -->
 
 ### What was decided at gate G3
 
@@ -3845,3 +3840,19 @@ just validation                                      # the shape census, checks,
   now.
 - 2026-10-07 (`96dc3c08`): with the 48-subject fit's second-order pass put back exactly as the
   commit before had it, the fit took the same 48 ms (one run, not regenerated).
+- 2026-10-08 (`b7d30c2e`): three builds of one kernel source, timed on the 300-subject fit and the
+  two-compartment fit at two lanes, four and eight (one thread). Generic over the per-subject fall
+  back, so once per caller, one caller: 1.40x, 1.61x, 1.67x and 1.36x, 1.62x, 1.80x. The same with
+  the quadrature closure as a second caller: 1.39x, 1.61x, 1.68x and 1.15x, 1.61x, 1.78x (the
+  three-compartment fit went from 1.38x to 1.06x at two lanes). Once, the fall back a dynamic call,
+  inlined where the optimizer chooses: 1.25x, 1.49x, 1.68x and 1.33x, 1.61x, 1.78x. Once, never
+  inlined, the report at the end of stage 3: 1.39x, 1.61x, 1.69x and 1.36x, 1.63x, 1.79x. The first
+  was the report as committed with the bolus-only kernels; the next two were runs that were not kept.
+  With the mode passes alone in lanes the 300-subject quadrature fit read 1.17x, 1.23x and 1.26x, so
+  the nodes add 5 to 7 points to it.
+- 2026-10-07 (`e4ea1469`): before the thread and no-pass rules, eight lanes making eight passes one
+  task made the last fit 0.60x (a run that was not kept), and with every request arranged around a
+  batch the fits with no lane form were 0.97x to 1.00x on eight threads (the report as first
+  committed).
+- 2026-10-08 (`7a9b5539`): the run at the end of stage 3 had one cell under 0.95x and the runs before
+  it three and none, with the same rows between 0.93x and 0.96x each time.

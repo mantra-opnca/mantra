@@ -58,6 +58,14 @@ def bullets(items, width=100):
                      for item in items)
 
 
+NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven",
+                8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
+
+
+def word(count):
+    return NUMBER_WORDS.get(count, str(count))
+
+
 def times(value):
     return "twice" if round(value) == 2 else f"{value:.1f} times"
 
@@ -426,6 +434,345 @@ def lane_carrier_block():
         "pass runs is the carrier it ran.")
 
 
+# --- section 10: lane passes and fits ------------------------------------------------------------------
+
+
+def lane_case(report, fragment, pass_name):
+    found = [c for c in report["cases"] if fragment in c["case"] and c["pass"].startswith(pass_name)]
+    if len(found) != 1:
+        stop(f"expected one lane-pass case for {fragment!r} {pass_name!r}, found {len(found)}")
+    return found[0]
+
+
+def lane_speedups(case, lanes=(2, 4, 8)):
+    by = {row["lanes"]: row["speedup"] for row in case["rows"]}
+    return [by[n] for n in lanes]
+
+
+def triple(values, digits=2):
+    return ", ".join(x(v, digits) for v in values[:-1]) + f" and {x(values[-1], digits)}"
+
+
+def lane_pass_block():
+    report = reports("execution_lane_pass.json")
+    for case in report["cases"]:
+        if not all(row["identical_to_per_subject"] for row in case["rows"]):
+            stop(f"{case['case']} no longer writes the per-subject pass's numbers")
+    fourth = "fourth order"
+    second = "second order"
+    big4 = lane_case(report, "300 subjects", fourth)
+    one_shape = lane_speedups(lane_case(report, "8 subjects of one shape", fourth))
+    mammillary2 = lane_speedups(lane_case(report, "two compartments and a depot", fourth))
+    mammillary3 = lane_speedups(lane_case(report, "three compartments and a depot", fourth))
+    mm4 = lane_speedups(lane_case(report, "Michaelis-Menten", fourth))
+    zero4_case = lane_case(report, "zero-order", fourth)
+    zero4 = lane_speedups(zero4_case)
+    zero_us = 1e6 * zero4_case["rows"][0]["median_s"] / zero4_case["subjects"]
+    big_ms = 1e3 * big4["rows"][0]["median_s"]
+    sweep = json.loads((ROOT / "validation/parallel/reports/parallel_scaling_report.json")
+                       .read_text())["scaling_sweep"]
+    closure_s = next(row["closure_time_s"] for row in sweep if row["threads"] == 1)
+    if closure_s <= big4["rows"][0]["median_s"]:
+        stop("the closure of the 300-subject study no longer takes longer than its fourth-order pass")
+    if any(m <= max(a, b) for m, a, b in zip(mm4, mammillary2, mammillary3)):
+        stop("Michaelis-Menten elimination no longer gains the most")
+    big2 = lane_speedups(lane_case(report, "300 subjects", second))
+    mm2 = lane_speedups(lane_case(report, "Michaelis-Menten", second))
+    others = [c for c in report["cases"] if c["pass"] == second and "300 subjects" not in c["case"]
+              and "Michaelis" not in c["case"] and "matrix exponential" not in c["case"]]
+    other_values = [v for c in others for v in lane_speedups(c)]
+    two_comp = lane_case(report, "two compartments and a depot", second)
+    lowest = min(lane_speedups(two_comp))
+    if lowest != min(other_values):
+        stop("the lowest second-order cell is no longer the two-compartment pass at eight lanes")
+    two_us = 1e6 * two_comp["rows"][0]["median_s"] / two_comp["subjects"]
+    me2 = lane_speedups(lane_case(report, "matrix exponential of two compartments", second))
+    if max(me2) >= 1:
+        stop("the matrix exponential's second-order pass is no longer slower in lanes at every count")
+    none = [c for c in report["cases"] if c["pass"] == second
+            and not any(row["passes_in_lanes"] for row in c["rows"])]
+    none_values = [v for c in none for v in lane_speedups(c)]
+    covariate = lane_speedups(lane_case(report, "a covariate per subject", fourth))
+    return bullets([
+        "**Every number is the per-subject pass's number**, at every lane count, for both passes "
+        "and every kernel.",
+        "**The fourth-order pass is where lanes pay.** On the 300-subject study it runs "
+        f"{x(lane_speedups(big4)[0])} faster at two lanes, {x(lane_speedups(big4)[1])} at four and "
+        f"{x(lane_speedups(big4)[2])} at eight, on one thread; the eight subjects of one shape "
+        f"reach {span(one_shape)}. This pass takes {big_ms:.0f} ms for the study here, and a "
+        "closure of that study, which takes this pass once per subject, takes longer on one "
+        "thread ([`validation/parallel/README.md`](../parallel/README.md)), so it is the one a "
+        "fit can gain from.",
+        "**The mammillary kernel gains as much.** Its fourth-order pass is "
+        f"{triple(mammillary2)} with two compartments and {triple(mammillary3)} with three, the "
+        "decomposition of each subject formed outside the lanes in both. Sixteen subjects are two "
+        "lane passes at eight lanes.",
+        f"**Michaelis-Menten elimination gains the most**: {triple(mm4)}. Its step is fifteen "
+        "iterations of carrier arithmetic and nothing else, which is the part lanes share. "
+        "Zero-order elimination, whose step is a subtraction and a comparison, gains "
+        f"{span(zero4)} on a pass of {word(round(zero_us))} microseconds a subject.",
+        "**Those two rows are one subject at sixteen dose levels**, and the copies' doses differ: "
+        "the code that scales a copy's dose reads the unified dose records a loaded document "
+        "holds. With sixteen dose levels the zero-order lanes reach zero at different steps and "
+        "both arms of the step run. (The numbers measured on sixteen identical copies are in the "
+        "History section.)",
+        f"**The second-order pass barely moves**: {x(big2[0])} at two lanes on the large study, "
+        f"{x(big2[1])} and {x(big2[2])} beyond, {span(mm2)} under Michaelis-Menten elimination, "
+        f"and {span(other_values)} on the other small populations of the kernels of this section, "
+        "where a pass is a few microseconds per subject and seeding and reading out are most of "
+        f"the time measured. The lowest of those, {x(lowest)}, is the two-compartment pass at "
+        "eight lanes, which gathers a decomposition of every subject into lanes for a pass of "
+        f"{round(two_us)} microseconds a subject. The matrix exponential's second-order pass is "
+        "slower in lanes at every lane count, and no closure takes it (section 11).",
+        f"**A pass with no lane carrier costs up to {100 * (1 - min(none_values)):.0f}% to be "
+        "asked.** The three-compartment second-order pass is eleven coordinates wide and the "
+        "seven-compartment one thirteen, past the widest fixed-width carrier, so every subject "
+        "takes the per-subject pass whatever lanes are asked for: "
+        f"{x(min(none_values))} and {x(max(none_values))}.",
+        f"**A covariate-bound population gains less** ({span(covariate)} at fourth order): its "
+        "width is four, its subjects have few records, and each subject is seeded from its own "
+        "plan outside the lanes.",
+        "**Why lanes are faster on a machine whose vector unit holds two doubles has not been "
+        "examined.** The arithmetic is the scalar arithmetic per lane, with no fused or reordered "
+        "operation. An inference, not a measurement: the fourth-order carrier's cost is largely "
+        "walking index plans and allocating its tensors, which a lane carrier does once for all "
+        "its lanes, and that would also explain why the gain keeps growing past two lanes.",
+        "**These are times of the pass alone.** What they do to a fit is the next table.",
+    ])
+
+
+def lane_fit_ratio(row, cell):
+    return row["per_subject_s"] / cell["time_s"]
+
+
+def fit_rows(report, fragment, threads=ANY):
+    match = (lambda c: c.startswith(fragment)) if fragment.startswith("fit,") else (
+        lambda c: fragment in c)
+    found = [row for row in report["rows"] if match(row["case"])
+             and (threads is ANY or row["threads"] == threads)]
+    if not found:
+        stop(f"no lane-fit row matches {fragment!r} at {threads!r} threads")
+    return found
+
+
+def fit_ratios(report, fragment, threads):
+    (row,) = fit_rows(report, fragment, threads)
+    return [lane_fit_ratio(row, cell) for cell in row["lanes"]]
+
+
+def fit_time(report, fragment, threads, lanes_index):
+    (row,) = fit_rows(report, fragment, threads)
+    times_ = [cell["time_s"] for cell in row["lanes"]]
+    return row["per_subject_s"], (min(times_) if lanes_index is None else times_[lanes_index])
+
+
+def sweep_ratios(report, predicate, threads=ANY):
+    out = []
+    for row in report["sweep"]:
+        if predicate(row) and (threads is ANY or row["threads"] == threads):
+            out += [lane_fit_ratio(row, cell) for cell in row["lanes"]]
+    if not out:
+        stop("no sweep row matches")
+    return out
+
+
+def lane_fits_block():
+    report = reports("execution_lane_fits.json")
+    lane_pass = reports("execution_lane_pass.json")
+    rows, sweep = report["rows"], report["sweep"]
+    cells = lambda rows_: sum(len(row["lanes"]) for row in rows_)
+    for row in rows + sweep:
+        for cell in row["lanes"]:
+            if not cell["output_identical"]:
+                stop("a fit with lanes no longer writes the fit without them")
+    big_pass = lane_speedups(lane_case(lane_pass, "300 subjects", "fourth order"))
+    big1 = fit_ratios(report, "fit, no covariate, 300 subjects", 1)
+    big1_base, big1_time = fit_time(report, "fit, no covariate, 300 subjects", 1, 2)
+    big8_base, _ = fit_time(report, "fit, no covariate, 300 subjects", 8, 2)
+    big8 = fit_ratios(report, "fit, no covariate, 300 subjects", 8)
+    pooled1 = [lane_fit_ratio(r, c) for r in fit_rows(report, "pooled design", 1) for c in r["lanes"]]
+    pooled8 = [lane_fit_ratio(r, c) for r in fit_rows(report, "pooled design", 8) for c in r["lanes"]]
+    two1 = fit_ratios(report, "fit, two compartments, 16 subjects", 1)
+    two8 = fit_ratios(report, "fit, two compartments, 16 subjects", 8)
+    two_base, two_lane = fit_time(report, "fit, two compartments, 16 subjects", 1, 2)
+    three1 = fit_ratios(report, "fit, three compartments, 16 subjects", 1)
+    three8 = fit_ratios(report, "fit, three compartments, 16 subjects", 8)
+    three_base, three_lane = fit_time(report, "fit, three compartments, 16 subjects", 1, 2)
+    quad_big1 = fit_ratios(report, "(3 nodes), no covariate, 300", 1)
+    quad_big8 = fit_ratios(report, "(3 nodes), no covariate, 300", 8)
+    quad_two1 = fit_ratios(report, "(2 nodes), two compartments", 1)
+    quad_two8 = fit_ratios(report, "(2 nodes), two compartments", 8)
+    (quad_row,) = fit_rows(report, "(3 nodes), no covariate, 300", 1)
+    offered = quad_row["lanes"][0]["passes_offered"]
+    at_two = quad_row["lanes"][0]["passes_in_lanes"]
+    mix1_base, mix1_time = fit_time(report, "two-class mixture", 1, None)
+    mix8_base, mix8_time = fit_time(report, "two-class mixture", 8, None)
+    (mix_row,) = fit_rows(report, "two-class mixture", 1)
+    mix = [lane_fit_ratio(r, c) for r in fit_rows(report, "two-class mixture") for c in r["lanes"]]
+    short = [r for r in rows if r["threads"] == 1 and any(c["passes_in_lanes"] for c in r["lanes"])
+             and ("no covariate, 8 subjects" in r["case"] or "no covariate, 48" in r["case"]
+                  or "60 subjects" in r["case"])]
+    short_ratios = [lane_fit_ratio(r, c) for r in short for c in r["lanes"]]
+    short_ms = [1e3 * r["per_subject_s"] for r in short]
+    short8 = [r for r in rows if r["threads"] == 8 and ("no covariate, 48" in r["case"]
+                                                           or "60 subjects" in r["case"])]
+    short8_ratios = [lane_fit_ratio(r, c) for r in short8 for c in r["lanes"]]
+    loss_ms = max(1e3 * (c["time_s"] - r["per_subject_s"]) for r in short8 for c in r["lanes"])
+    nothing1 = []
+    nothing8 = []
+    for r in rows:
+        if "marker covariate" in r["case"] or "series-backed" in r["case"] or (
+                "no covariate, 8 subjects" in r["case"] and r["threads"] == 8):
+            if any(c["passes_in_lanes"] for c in r["lanes"]):
+                stop(f"{r['case']} now takes passes in lanes")
+            (nothing1 if r["threads"] == 1 else nothing8).extend(
+                lane_fit_ratio(r, c) for c in r["lanes"])
+    first25 = lambda r: r["population"].startswith("the 300-subject study") and r["subjects"] == 25
+    first300 = [r for r in sweep if r["population"].startswith("the 300-subject study")
+                and r["subjects"] == 300]
+    copies = lambda r: not r["population"].startswith("the 300-subject study")
+    long8_300 = [lane_fit_ratio(r, r["lanes"][-1]) for r in first300 if r["threads"] == 8]
+    long14_300 = [lane_fit_ratio(r, r["lanes"][-1]) for r in first300 if r["threads"] == 14]
+    if sum(1 for r in sweep if first25(r) and r["threads"] == 14
+           for c in r["lanes"] if c["passes_in_lanes"]):
+        stop("25 subjects on fourteen threads now take passes in lanes")
+    sizes = sorted({r["subjects"] for r in sweep if copies(r)})
+    items = [
+        "**Every fit writes what it wrote without lanes.** All "
+        f"{cells(rows)} fits with lanes in the first table ({len(rows)} rows, three lane counts) "
+        f"and all {cells(sweep)} of the sweep are identical to the fit beside them in everything "
+        "but the record of lane use, and a fit that asks for none writes no such record.",
+        "**Fits of long records gain what their share of the pass allows.** The 300-subject study "
+        f"on one thread: {big1_base:.2f} s without lanes, {x(big1[0])} with two, {x(big1[1])} with "
+        f"four, {x(big1[2])} with eight ({big1_time:.2f} s); on eight threads {big8_base:.2f} s "
+        f"and {x(big8[0])}, {x(big8[1])}, {x(big8[2])}. The two pooled-design cohorts, which are "
+        f"another design and another mix of record counts: {span(pooled1)} on one thread, "
+        f"{span(pooled8)} on eight. That is less than the {x(big_pass[0])} to {x(big_pass[2])} of "
+        "the pass alone above, as it must be: the mode searches and the assembly around the pass "
+        "are per subject as before. All three have about 190 records per subject (181 daily "
+        "doses and their observations).",
+        "**The mammillary fits gain the same way with sixteen subjects.** Two compartments: "
+        f"{two_base:.2f} s to {two_lane:.2f} s on one thread at eight lanes ({triple(two1)} by "
+        f"lane count) and {span(two8)} on eight threads. Three compartments: {three_base:.2f} s "
+        f"to {three_lane:.2f} s ({triple(three1)}) and {span(three8)} on eight threads. Their "
+        "records are short; what is long is the pass, whose fourth-order carrier is eight and "
+        "eleven coordinates wide and whose step sums over two and three modes. On eight threads "
+        "the thread rule gives sixteen subjects two lanes whatever is asked (eight tasks), so the "
+        "three lane counts are one measurement there.",
+        "**A fit by adaptive quadrature gains at its mode and at its nodes.** With three nodes a "
+        f"dimension (27 a subject) the 300-subject fit is {triple(quad_big1)} on one thread and "
+        f"{span(quad_big8)} on eight; with two nodes a dimension the two-compartment fit is "
+        f"{triple(quad_two1)}, and {span(quad_two8)} on eight threads. `Passes in lanes` counts "
+        f"both kinds: of the 300-subject fit's {offered:,} passes, 1,200 are at a mode and "
+        f"{offered - 1200:,} at a node (that split is the fit's own count and is not in the "
+        f"report), and at two lanes {offered - at_two:,} node passes are taken alone (the node "
+        "beside the centre of each grid and the last one). The node passes are second order, "
+        "which lanes gain little on (the pass table above): with the mode passes alone in lanes "
+        "the 300-subject fit gained less (an earlier run; History), so the nodes add points to "
+        "it and nothing measurable to the two-compartment fit of eight nodes a subject.",
+        f"**A mixture gains {100 * (min(mix) - 1):.0f}% to {100 * (max(mix) - 1):.0f}%.** The "
+        f"two-class fit of 80 subjects takes {mix_row['lanes'][0]['passes_offered']:,} class "
+        f"passes, every one in a lane pass of two with its subject's other class: "
+        f"{mix1_base:.2f} s to {mix1_time:.2f} s on one thread and {mix8_base:.2f} s to "
+        f"{mix8_time:.2f} s on eight, at every lane count asked for, since a subject has two "
+        "classes to seat. The gain is small because the records are short (seven a subject): "
+        "each class of each subject searches a mode twice over before its pass, and that is most "
+        "of this closure.",
+        "**Fits of short records under the one-compartment kernel gain a few percent on one "
+        "thread and lose a few on eight.** Where a lane pass computes the passes, the fits of 8 "
+        f"to 60 subjects (10 to 14 records each) are {span(short_ratios)} on one thread; these "
+        f"runs are {min(short_ms):.0f} to {max(short_ms):.0f} ms of wall time, process start and "
+        f"loading included. On eight threads the fits of 48 and 60 subjects are "
+        f"{span(short8_ratios)}, a loss of up to {loss_ms:.0f} ms.",
+        "**A request costs nothing where it reaches no pass.** The two fits whose covariate "
+        "binding has no lane form (`0 of ...`), and the eight subjects on eight threads that the "
+        "thread rule gives a task each, run every subject in turn as with no request: "
+        f"{span(nothing1)} on one thread, {span(nothing8)} on eight. Two measurements made before "
+        "those rules were written say what they are for (History).",
+        "**The sweep separates the two things a small fit is.** Subjects and records per subject "
+        "are varied apart, under the one-compartment kernel:",
+    ]
+    sub = [
+        "*Long records, few subjects* gain at every size: the first 25 subjects of the study are "
+        f"{span(sweep_ratios(report, first25, 1))} on one thread and "
+        f"{span(sweep_ratios(report, first25, 8))} on eight, and the gain grows with the "
+        f"population ({x(long8_300[0])} on eight threads and {x(long14_300[0])} on fourteen at 300 "
+        "subjects and eight lanes). On fourteen threads 25 subjects take no pass in lanes, by the "
+        f"thread rule, and are {span(sweep_ratios(report, first25, 14))}.",
+        f"*Short records* gain {span(sweep_ratios(report, copies, 1))} on one thread at every size "
+        f"from {sizes[0]} subjects to {sizes[-1]}, and that is all the lanes have to give them. "
+        "On eight threads they are "
+        f"{span(sweep_ratios(report, lambda r: copies(r) and r['subjects'] <= 96, 8))} "
+        "up to 96 subjects and "
+        f"{span(sweep_ratios(report, lambda r: copies(r) and r['subjects'] >= 192, 8))} "
+        "from 192; on fourteen, "
+        f"{span(sweep_ratios(report, lambda r: copies(r) and r['subjects'] <= 240, 14))} "
+        "up to 240 subjects and "
+        f"{span(sweep_ratios(report, lambda r: copies(r) and r['subjects'] >= 384, 14))} "
+        "from 384.",
+    ]
+    tail = ("So it is the work of a pass that decides, not the size of the population: with ten "
+            "records a subject and a one-compartment step the pass is a small part of a closure, "
+            "and what a request adds around it is of the same size.")
+    text = bullets(items)
+    text += "\n" + "\n".join(textwrap.fill(s_, 100, initial_indent="  - ", subsequent_indent="    ",
+                                            break_long_words=False, break_on_hyphens=False)
+                             for s_ in sub)
+    text += "\n" + textwrap.fill(tail, 100, initial_indent="  ", subsequent_indent="  ",
+                                 break_long_words=False, break_on_hyphens=False)
+    return text
+
+
+def compiled_once_block():
+    report = reports("execution_lane_fits.json")
+    big = fit_ratios(report, "fit, no covariate, 300 subjects", 1)
+    two = fit_ratios(report, "fit, two compartments, 16 subjects", 1)
+    return "\n".join([
+        "  | How a kernel's lane pass is compiled | 300 subjects | Two compartments |",
+        "  |---|---|---|",
+        "  | Once, never inlined into a caller, with the fifth kernel on the lane loop: this "
+        f"report | {', '.join(x(v) for v in big)} | {', '.join(x(v) for v in two)} |",
+    ])
+
+
+def lane_bar_block():
+    report = reports("execution_lane_fits.json")
+    gain, floor = 1.25, 0.95
+    one = [r for r in report["rows"] if r["threads"] == 1]
+    clearing = [sum(lane_fit_ratio(r, r["lanes"][i]) >= gain for r in one) for i in range(3)]
+    lanes = [c["lanes"] for c in one[0]["lanes"]]
+    under = [(r["case"], r["threads"], c["lanes"], lane_fit_ratio(r, c))
+             for r in report["rows"] for c in r["lanes"] if lane_fit_ratio(r, c) < floor]
+    if any(threads != 8 for _, threads, _, _ in under):
+        stop("a cell under the floor is no longer on eight threads")
+    sweep_low = {n: min(lane_fit_ratio(r, c) for r in report["sweep"] if r["threads"] == n
+                        for c in r["lanes"]) for n in (8, 14)}
+    cov = [u for u in under if "60 subjects" in u[0]]
+    wide = [u for u in under if "no covariate, 48" in u[0]]
+    if len(cov) != 2 or len(wide) != 2:
+        stop("the cells under the floor are no longer the two 60-subject fits and the 48-subject fit")
+    return bullets([
+        f"**Against the bar.** {word(clearing[0]).capitalize()} fits clear {gain}x on one thread at "
+        f"{word(lanes[0])} lanes and {word(clearing[1])} at {word(lanes[1])} and at "
+        f"{word(lanes[2])}, where "
+        "the bar asks for two workloads: three long-record designs under the one-compartment "
+        "kernel, the two mammillary fits, the two fits by quadrature of those kernels (one of "
+        "them from four lanes) and the seven-compartment matrix exponential of section 11. The "
+        f"floor is another matter. {word(len(under)).capitalize()} cells of this run are under {floor}x, all "
+        "on eight threads: the two 60-subject covariate fits at two lanes "
+        f"({', '.join(f'{u[3]:.3f}x' for u in sorted(cov, key=lambda u: u[3]))}) and the "
+        "48-subject fit at four lanes and at eight "
+        f"({', '.join(f'{u[3]:.3f}x' for u in sorted(wide, key=lambda u: u[3]))}). The "
+        "short-record fits on eight threads sit on the floor and fall to either side of it by the "
+        "noise of a 40 ms run (earlier runs of this report are in History). The sweep has the "
+        f"same kind of population at {x(sweep_low[8])} on eight threads and {x(sweep_low[14])} on "
+        "fourteen. So the gain the bar asks for is there, and lanes as they are cost a "
+        "short-record one-compartment fit on many threads a few percent. A default would need a "
+        "rule that leaves those fits per subject, on something like the work a pass has to "
+        "carry. None is built, and nothing here is measured between 14 records per subject and "
+        "190."])
+
+
 BLOCKS = {
     "r-machine": machine_block,
     "r-agq-intro": agq_intro_block,
@@ -444,6 +791,10 @@ BLOCKS = {
     "r-pediatric": pediatric_block,
     "r-shared-step": shared_step_block,
     "r-lane-carrier": lane_carrier_block,
+    "r-lane-pass": lane_pass_block,
+    "r-lane-fits": lane_fits_block,
+    "r-lane-bar": lane_bar_block,
+    "r-compiled-once": compiled_once_block,
 }
 
 
