@@ -1,47 +1,50 @@
-# Omega covariance replication ("same"), issues #98/#186
+# Omega covariance replication ("same") (issues #98, #186)
 
-A worked, simulate-and-report example of covariance replication: `ETA_KA` is declared `same` as
-`ETA_CL` (both driven by one shared, fitted between-subject variance) while `ETA_V` stays
-independent. Unlike summing several etas into one individual parameter (which only identifies
-their *sum*, not the tie itself — a design mistake caught and corrected during this session), tying
-CL's and Ka's *variances* is a genuinely identifiable claim: each drives a distinguishable part of
-the concentration-time curve (terminal decline/AUC vs. the absorption phase), so the tie is
-testable from data, not just a grammar exercise.
+## Question
+
+Can a model declare that one random effect's variance is the *same* as another's (one shared,
+fitted between-subject variance, with forced-zero cross terms), and is that tie usable end to end:
+declared, fitted, and reported with uncertainty? The worked example ties `ETA_KA` to `ETA_CL`
+(`same`) while `ETA_V` stays independent. Tying CL's and Ka's *variances* is an identifiable claim:
+each drives a distinguishable part of the concentration-time curve (terminal decline/AUC vs. the
+absorption phase), so the tie is testable from data. (Summing several etas into one individual
+parameter instead would identify only their *sum*, not the tie; the example does not do that.)
 
 `generate_fixture.py` simulates a 60-subject population from `truth.model.json` (`ω_CL = ω_Ka =
 0.09`, `ω_V = 0.16`, zero correlation) and writes `initial.model.json` (the same shape, perturbed
 starting values, for fitting) and `initial_untied.model.json` (an identical control with no `same`
 declaration, so the only difference between the two is whether the tie is declared).
 
-## What this landing enables
+## Status
 
-Building this worked example first surfaced a real gap: **`mantra fit`'s optimizers could not fit
-a model that declares `same`**, because the exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace
-closure every optimizer entry point (`rtr`, `bfgs`, `rbfgs`, `natural-gradient`, `fisher`,
-`euclidean`, `joint-simultaneous`) needs still differentiated the log-Cholesky chart against the
-full, unreduced Omega matrix. That gap is now closed: `OmegaPrecomputedDerivatives::for_omega`
-(`crates/mantra-information/src/population_conditional_nll_closure.rs`) builds the chart on
-`model.free_omega_matrix()` and expands each Jacobian column/Hessian slice back to the full shape
-via `model.expand_omega_like(...)` — the same reduced/expanded linear map already used for natural
-values and the fitting coordinate round-trip — so `mantra fit` now reaches a genuine fitted point
-for a `same`-declared model (see "Tied model: `mantra fit` now converges" below).
+- **Shipped (issue #186, closed): Omega `same` is usable end to end**: declaring, validating,
+  simulating, diagnosing, fitting, and reporting uncertainty around either a fitted or an
+  externally supplied parameter point.
+- The compiler reduces the free log-Cholesky coordinate count (`omega_free_dimension`/
+  `omega_coordinate_dimension`, `expand_omega_like`), and expected-information/uncertainty
+  reporting reduces and re-expands through it, tagging each natural parameter
+  `independent`/`tied_to`/`fixed_zero`.
+- The exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace closure that every `mantra fit`
+  optimizer entry point (`rtr`, `bfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean`,
+  `joint-simultaneous`) needs differentiates the reduced chart:
+  `OmegaPrecomputedDerivatives::for_omega`
+  (`crates/mantra-information/src/population_conditional_nll_closure.rs`) builds the chart on
+  `model.free_omega_matrix()` and expands each Jacobian column/Hessian slice back to the full shape
+  via `model.expand_omega_like(...)`, the same reduced/expanded linear map used for natural values
+  and the fitting-coordinate round trip.
+- **Open (issue #98):** this is the Omega-only slice of #98's `same` convenience; the Sigma side and
+  any generalization stay with #98.
 
-Also landed: the grammar, the fitting *coordinate* round-trip (`omega_free_dimension`/
-`omega_coordinate_dimension`), and the expected-information-based uncertainty report. Chasing this
-down through `mantra uncertainty` also found and fixed three pre-existing bugs this same reduction
-exposed (a naming mix-up between coordinate- and natural-scale parameter lists, an out-of-bounds
-delta-method contraction, and an unconditional exact-closure call inside `parameter_names()` used
-only to fetch label strings) — all fixed in
-`crates/mantra-fit/src/uncertainty.rs`/`geometric_uncertainty.rs` alongside this example.
+## Evidence
 
-## Reduced free coordinate count
+### Reduced free coordinate count
 
 | Model | `eta_dimension()` | `omega_free_dimension()` | `omega_coordinate_dimension()` |
 |---|---:|---:|---:|
 | tied (`truth.model.json`, `ETA_KA` same as `ETA_CL`) | 3 | 2 | 3 |
 | untied (`initial_untied.model.json`) | 3 | 3 | 6 |
 
-## Untied control: `mantra fit` recovers normally
+### Untied control: `mantra fit` recovers normally
 
 `fit_untied.json` (`mantra fit initial_untied.model.json population.events.json --optimizer rtr
 --max-iterations 200`), converged:
@@ -54,10 +57,10 @@ only to fetch label strings) — all fixed in
 | ω(CL) | 0.09 | 0.0591 |
 | ω(Ka) | 0.09 | 0.0780 |
 
-CL/Ka's two variances land at different values, as expected for two independently fit parameters
-on N = 60 — the comparison the tied fit and uncertainty report below are measured against.
+CL's and Ka's variances land at different values, as expected for two independently fit
+parameters on N = 60: the comparison the tied fit and uncertainty reports are measured against.
 
-## Tied model: `mantra fit` now converges
+### Tied model: `mantra fit` converges
 
 `fit_tied.json` (`mantra fit initial.model.json population.events.json --optimizer rtr
 --max-iterations 200`), converged in 8 iterations from the same perturbed starting point as the
@@ -71,17 +74,17 @@ untied control:
 | ω(CL) | 0.09 | 0.066384 |
 | ω(Ka) | 0.09 | **0.066384** |
 
-`ω(CL)` and `ω(Ka)` land on the exact same floating-point value — `0.06638388327135855` in both
-cells of the fitted `random_effects[0].covariance` matrix — because they are the same free
-coordinate, not two independently converged estimates that happen to agree. Contrast this with the
-untied control immediately above, where the two variances converge to genuinely different numbers
-(0.0591 vs. 0.0780): that difference is exactly what declaring `same` removes.
+`ω(CL)` and `ω(Ka)` land on the same floating-point value, `0.06638388327135855` in both cells of
+the fitted `random_effects[0].covariance` matrix, because they are the same free coordinate, not
+two independently converged estimates that happen to agree. In the untied control the two
+variances converge to different numbers (0.0591 vs. 0.0780): that difference is what declaring
+`same` removes.
 
-## Tied model: expected-information uncertainty report at the fitted point
+### Tied model: expected-information uncertainty at the fitted point
 
 `mantra uncertainty initial.model.json population.events.json --fit-result reports/fit_tied.json
 --request expected_block_product.uncertainty-request.json` (the non-gated
-`ExpectedBlockProductInformation` metric operator) produced `uncertainty_tied_fit.json`:
+`ExpectedBlockProductInformation` metric operator) produces `uncertainty_tied_fit.json`:
 
 | Natural parameter | Value | Std. error | Derivation |
 |---|---:|---:|---|
@@ -92,18 +95,17 @@ untied control immediately above, where the two variances converge to genuinely 
 | `omega_covariance[ETA_KA,ETA_CL]` | 0.000000 | 0.000000 | fixed_zero |
 | `omega_covariance[ETA_KA,ETA_V]` | 0.000000 | 0.000000 | fixed_zero |
 
-`ETA_KA`'s variance is reported bit-identical in both value and standard error to `ETA_CL`'s — the
-exact-closure gradient/Hessian used to reach this fitted point, and the expected-information metric
-used to report its uncertainty, agree on the tie.
+`ETA_KA`'s variance is reported bit-identical in value and standard error to `ETA_CL`'s: the
+exact-closure gradient/Hessian that reached this fitted point and the expected-information metric
+that reports its uncertainty agree on the tie.
 
-## Tied model: expected-information uncertainty report at the true parameter point
+### Tied model: expected-information uncertainty at the true parameter point
 
-Kept as an independent cross-check from before the fitting gap closed: `fit_tied_at_truth.json` is
-a hand-assembled `FitResult` (`mantra evaluate-population`'s output, `converged: false`) exercising
-`estimate_parameter_uncertainty`'s reporting machinery at the model's own true values rather than a
-fitted point. `mantra uncertainty ... --request expected_block_product.uncertainty-request.json`
-(the non-gated `ExpectedBlockProductInformation` metric operator) produced
-`uncertainty_tied_at_truth.json`:
+An independent cross-check of the reporting machinery that does not depend on the fitter:
+`fit_tied_at_truth.json` is a hand-assembled `FitResult` (`mantra evaluate-population`'s output,
+`converged: false`) exercising `estimate_parameter_uncertainty` at the model's true values rather
+than a fitted point. The same `mantra uncertainty ... --request
+expected_block_product.uncertainty-request.json` produces `uncertainty_tied_at_truth.json`:
 
 | Natural parameter | Value | Std. error | Derivation |
 |---|---:|---:|---|
@@ -114,15 +116,24 @@ fitted point. `mantra uncertainty ... --request expected_block_product.uncertain
 | `omega_covariance[ETA_KA,ETA_CL]` | 0.000000 | 0.000000 | fixed_zero |
 | `omega_covariance[ETA_KA,ETA_V]` | 0.000000 | 0.000000 | fixed_zero |
 
-`ETA_KA`'s variance is reported bit-identical in both value and standard error to `ETA_CL`'s —
-never independently (mis-)computed — while its forced-zero cross terms report exactly `0.0`
-standard error (a structural constant has no uncertainty), and `ETA_V`'s genuinely independent
-covariance with `ETA_CL` (0.0 at truth, but a real free parameter, unlike the forced-zero cells)
-keeps its own nonzero standard error. Contrast this with the untied fit above, where `ETA_CL` and
-`ETA_KA`'s variances are separately estimated, different numbers with different standard errors
-(0.0591 ± 0.0113 vs. 0.0780 ± 0.0189) — exactly what declaring `same` changes.
+`ETA_KA`'s variance is reported bit-identical in value and standard error to `ETA_CL`'s, never
+independently (mis-)computed; its forced-zero cross terms report exactly `0.0` standard error (a
+structural constant has no uncertainty); and `ETA_V`'s independent covariance with `ETA_CL` (0.0 at
+truth, but a free parameter, unlike the forced-zero cells) keeps its own nonzero standard error. In
+the untied fit, `ETA_CL`'s and `ETA_KA`'s variances are separately estimated, with different
+standard errors (0.0591 ± 0.0113 vs. 0.0780 ± 0.0189): what declaring `same` changes.
+
+### Defects found along the way
+
+Running the reduction through `mantra uncertainty` found and fixed three pre-existing bugs in
+`crates/mantra-fit/src/uncertainty.rs`/`geometric_uncertainty.rs`: a swapped coordinate/natural
+label pairing in the matrix summaries, an out-of-bounds (rectangular-Jacobian) delta-method
+contraction in `delta_covariance`, and an unconditional exact-closure call inside
+`parameter_names()` used only to fetch label strings.
 
 ## Regenerating
+
+There is no `just` recipe; this is on-demand evidence, not part of `just validation`. Run:
 
 ```sh
 python3 validation/covariance_replication/generate_fixture.py .
@@ -130,17 +141,21 @@ cargo run -q --release -p mantra-cli -- fit validation/covariance_replication/fi
 cargo run -q --release -p mantra-cli -- fit validation/covariance_replication/fixtures/initial.model.json validation/covariance_replication/fixtures/population.events.json --optimizer rtr --max-iterations 200 --output validation/covariance_replication/reports/fit_tied.json
 cargo run -q --release -p mantra-cli -- uncertainty validation/covariance_replication/fixtures/initial.model.json validation/covariance_replication/fixtures/population.events.json --fit-result validation/covariance_replication/reports/fit_tied.json --request validation/covariance_replication/fixtures/expected_block_product.uncertainty-request.json --output validation/covariance_replication/reports/uncertainty_tied_fit.json
 cargo run -q --release -p mantra-cli -- uncertainty validation/covariance_replication/fixtures/initial_untied.model.json validation/covariance_replication/fixtures/population.events.json --fit-result validation/covariance_replication/reports/fit_untied.json --request validation/covariance_replication/fixtures/expected_block_product.uncertainty-request.json --output validation/covariance_replication/reports/uncertainty_untied_fit.json
-# Kept as a pre-fitting-gap cross-check (see "at the true parameter point" above):
+# The at-truth cross-check:
 cargo run -q --release -p mantra-cli -- evaluate-population validation/covariance_replication/fixtures/truth.model.json validation/covariance_replication/fixtures/population.events.json --output /tmp/tied_pop_eval.json
 # assemble reports/fit_tied_at_truth.json from truth.model.json + /tmp/tied_pop_eval.json (see above)
 cargo run -q --release -p mantra-cli -- uncertainty validation/covariance_replication/fixtures/truth.model.json validation/covariance_replication/fixtures/population.events.json --fit-result validation/covariance_replication/reports/fit_tied_at_truth.json --request validation/covariance_replication/fixtures/expected_block_product.uncertainty-request.json --output validation/covariance_replication/reports/uncertainty_tied_at_truth.json
 ```
 
-## Status
+The assembly of `fit_tied_at_truth.json` is a manual step with no script.
 
-Closed: `OmegaPrecomputedDerivatives`/the exact Laplace closure now differentiates the reduced,
-free-only Omega chart and expands back to the full shape via `expand_omega_like`, so `mantra fit`
-reaches a genuine fitted point for a `same`-declared model (see "Tied model: `mantra fit` now
-converges" above). `same` is now usable end to end: declaring, validating, simulating, diagnosing,
-fitting, and reporting uncertainty around either a fitted or an externally-supplied parameter
-point.
+## History
+
+- 2026-09-17 (`c545bde9`, #186): grammar, reduced coordinates and uncertainty reporting for
+  `same`; the exact Laplace closure rejected a replicated model by name, so no optimizer could fit
+  one, and the at-truth report was the only tied-model uncertainty evidence. Three uncertainty
+  reporting bugs fixed.
+- 2026-09-17 (`710a9b4a`, #186): the exact Laplace closure gradient differentiates the reduced
+  chart; `mantra fit` converges on the tied model; the fitted-point uncertainty report added.
+- 2026-10-07 (`291a9ccb`, #17): the dead `deterministic` runtime-policy field removed from the
+  reports; no estimate changed.
