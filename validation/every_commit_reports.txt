@@ -165,6 +165,12 @@ validation/execution/reports/shape_census.json
 validation/explore/reports/cl_held.report.json
 validation/explore/reports/cl_materialized.report.json
 validation/explore/reports/cl_profile.report.json
+validation/generic_ode_affine/reports/affine_survey.json
+validation/generic_ode_affine/reports/backend/authored_twin.json
+validation/generic_ode_affine/reports/backend/integrator_agreement_covariates.json
+validation/generic_ode_affine/reports/backend/integrator_agreement_pkpd.json
+validation/generic_ode_affine/reports/backend/integrator_agreement_state_dependent_dose.json
+validation/generic_ode_affine/reports/backend/reference_pkpd.json
 validation/geometric_uncertainty/reports/draws_smoke.json
 validation/geometric_uncertainty/reports/external_oracle_smoke.json
 validation/geometric_uncertainty/reports/mixed_domain_fit.json

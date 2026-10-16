@@ -137,7 +137,12 @@ infusion source, and a smooth-imputed covariate (the closed forms resample it at
 `generic_ode` evaluates it continuously).
 
 **The oracle is the closed form itself**, computed by an algorithm that shares nothing with the
-ODE solve. `crates/mantra-fit/examples/model_composition_lowering_oracle.rs` lowers every
+ODE solve. Since issue #139 a lowered package whose right-hand side compilation proves affine in
+its state (every lowered one-compartment, mammillary and matrix-exponential component) executes on
+the matrix-exponential backend instead of the integrator, so the oracle holds that backend to the
+closed forms to rounding. A lowered `matrix_exponential` component then shares its propagation
+with its authored form, and its rows check the rewrite alone (rates placed from the lowered
+derivatives against the declared edges), which they meet exactly. `crates/mantra-fit/examples/model_composition_lowering_oracle.rs` lowers every
 `v1alpha5` fixture in the repository whose component is analytical; none is skipped. Each lowered
 package is evaluated on a design generated from its route table: one subject per dose shape the
 kernel accepts, dosed at 0 and 12 h, plus a subject whose first dose carries an event lag and
@@ -148,17 +153,17 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-171 analytical fixtures: 116 lowered and compared against their closed forms (104 of them through the joint Hessian), 35 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 7.19e-09 and the largest conditional NLL, gradient or Hessian gap 4.28e-09, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+171 analytical fixtures: 116 lowered and compared against their closed forms (104 of them through the joint Hessian), 35 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `one_compartment_linear` | 136 | 93 | 30 | 13 | 6.33e-09 | 3.23e-11 | 4.62e-10 | 3.05e-10 | 0.00127 |
-| `mammillary_linear` | 18 | 11 | 2 | 5 | 2.02e-09 | 7.87e-11 | 2.72e-10 | 1.10e-09 | 1.81e-10 |
+| `one_compartment_linear` | 136 | 93 | 30 | 13 | 2.20e-14 | 1.12e-13 | 3.66e-13 | 1.62e-13 | 9.62e-14 |
+| `mammillary_linear` | 18 | 11 | 2 | 5 | 1.19e-14 | 1.52e-13 | 3.68e-13 | 2.95e-12 | 1.25e-13 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.16e-12 | 4.52e-12 | 5.81e-12 | 1.07e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
-| `matrix_exponential` | 8 | 7 | 1 | 0 | 7.19e-09 | 1.18e-10 | 4.28e-09 | 1.82e-09 | 1.04e-10 |
+| `matrix_exponential` | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `one_compartment_zero_order_elimination` | 2 | 0 | 0 | 2 | n/a | n/a | n/a | n/a | n/a |
 <!-- generated:lowering-summary:end -->
 
@@ -203,20 +208,22 @@ a free `omega` read (issue #97). The lowered package still compiles:
 | everything | validation error: unresolved random effect KAPPA_VMAX | 1 |
 <!-- generated:lowering-not-compared:end -->
 
-**A finding for the solver's tolerances.** At a fixed `eta` every compared fixture agrees through
-the Hessian. At the conditional modes, one fixture's Laplace objective does not. A
-`weibull_ph_right_censored` subject's mode pushes clearance up about fifty-fold, so its predicted
-amounts fall below the ODE's absolute tolerance, and the closed form keeps digits there that the
-ODE does not. The time-to-event likelihood reads those vanishing predictions in relative terms, so
-the two mode searches stop at different points. This is the hazard per-state tolerances address
-(stage S6), not a property of the rewrite. The verify script holds the objective to `1e-8` only
-where the smallest prediction at the modes is above a thousand times `atol`, and this table lists
-the rows it exempts:
+**A finding for the solver's tolerances.** On the integrator, at a fixed `eta` every compared
+fixture agreed through the Hessian, but at the conditional modes one fixture's Laplace objective
+did not. A `weibull_ph_right_censored` subject's mode pushes clearance up about fifty-fold, so its
+predicted amounts fall below the ODE's absolute tolerance, and the closed form keeps digits there
+that the integrator does not. The time-to-event likelihood reads those vanishing predictions in
+relative terms, so the two mode searches stopped at different points (a Laplace objective gap of
+`0.00127`). This is the hazard per-state tolerances address (stage S6), not a property of the
+rewrite. That lowered model is affine in its state, so it now executes on the matrix exponential,
+which keeps those digits, and the gap is gone (issue #139). The verify script still holds the
+objective to `1e-8` only where the smallest prediction at the modes is above a thousand times
+`atol`, and this table lists the rows it exempts:
 
 <!-- generated:lowering-atol:begin -->
 | fixture | smallest prediction at the closed form's modes | Laplace objective gap | largest gap at the fixed comparison point |
 |---|---:|---:|---:|
-| `validation/tte/fixtures/weibull_ph_right_censored.model.json` | 2.23e-15 | 0.00127 | 1.73e-09 |
+| `validation/tte/fixtures/weibull_ph_right_censored.model.json` | 2.23e-15 | 2.07e-16 | 1.37e-15 |
 <!-- generated:lowering-atol:end -->
 
 **Every commit.** `crates/mantra-model/tests/lowering.rs` holds state names and route tables equal

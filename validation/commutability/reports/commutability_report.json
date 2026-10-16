@@ -48,8 +48,8 @@
       "reconstructed_hash": "c6a5b1d58d71c9e3b830d75a92c22275002f50f54c4210fddf36c36e7089b2a4",
       "prediction_check": {
         "passed": true,
-        "max_abs_diff": 2.722386057030235e-06,
-        "max_rel_diff": 1.2705479109019872e-07
+        "max_abs_diff": 4.263256414560601e-14,
+        "max_rel_diff": 1.907915435922128e-15
       },
       "prediction_fingerprint": "edfe8c7f82135cbbe3a7824a8c1dab3d5133fe907b27c50a99ce6226ac28af97",
       "certificate_entries_count": 16
