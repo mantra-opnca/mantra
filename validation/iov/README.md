@@ -33,8 +33,8 @@ Issue #52 is closed (2026-09-17).
   derivations and the choices are in [`STRATEGIES.md`](STRATEGIES.md).
 - **Gate 2**: all five shrinkage candidates are reported together, since they answer different
   questions; `KappaShrinkageCandidate::default_candidates()` is
-  `{PosteriorVariance, Pooled, PerIndex, Stratified}`, and `GeometryFirst` (≈3,300× the others' cost
-  at K = 181) is opt-in (§9).
+  `{PosteriorVariance, Pooled, PerIndex, Stratified}`, and `GeometryFirst` (orders of magnitude costlier
+  than the others at K = 181) is opt-in (§9).
 - **Runtime policy**: `RuntimePolicy.occasion_latent_treatment` defaults to `Production`; it is
   consulted only by forward evaluation (`mantra diagnostics`). `mantra fit-occasion` is fixed to
   `joint_laplace`, the treatment under which its closure is differentiable (§10).
@@ -75,10 +75,10 @@ under all five latent treatments (`joint_laplace`, `structural_marginalization`,
 
 | RQ | Question | Answer |
 |---|---|---|
-| RQ1 | How should the inner problem's dimensionality be handled as K grows? | `block_elimination` keeps the search width at `q + r` and is the speed-up the every-dose scenario needs (120–150× faster than `joint_laplace` per subject at K = 181), provided a calibrated nats check decides when to fall back (§4, §5); structural trimming is exact; linearization buys no speed as implemented. Gate 1 chose the composed policy (§7). |
+| RQ1 | How should the inner problem's dimensionality be handled as K grows? | `block_elimination` keeps the search width at `q + r` and is the speed-up the every-dose scenario needs (tens of times faster than `joint_laplace` per subject at K = 181, §5), provided a calibrated nats check decides when to fall back (§4, §5); structural trimming is exact; linearization buys no speed as implemented. Gate 1 chose the composed policy (§7). |
 | RQ2 | Are ω and π recoverable, and what does an IIV-only fit do with IOV? | π is recovered with a small downward bias that grows with K on the Ka designs; an IIV-only fit absorbs the occasion variance into ω only where κ shares η's parameter — a structural, not statistical, answer (§6). |
-| RQ3 | Are ω and π confounded? | Mildly, and only where the placement predicts it (κ on the same parameter as η): asymptotic correlation −0.08 to −0.14, against ≤ 0.006 with κ on Ka. Individual subjects are much weaker than the pooled information (§6). |
-| RQ4 | What happens as π → 0? | `joint_laplace` is continuous into the boundary; relative-information screening is not, and moves the K = 181 profile's minimum from π = 0.03 to 0.1. Gate 1's nats screening restores it. With no IOV in the data the cohort's π̂ is 0.03, not 0 (§6, §7). |
+| RQ3 | Are ω and π confounded? | Mildly, and only where the placement predicts it (κ on the same parameter as η): a mild asymptotic correlation, against a negligible one with κ on Ka (§6). Individual subjects are much weaker than the pooled information (§6). |
+| RQ4 | What happens as π → 0? | `joint_laplace` is continuous into the boundary; relative-information screening is not, and moves the K = 181 profile's minimum away from `joint_laplace`'s. Gate 1's nats screening restores it. With no IOV in the data the cohort's π̂ is small but positive, not 0 (§6, §7). |
 
 ---
 
@@ -1401,25 +1401,28 @@ instead of being omitted, `--no-uncertainty` accepted but not honored), not a ba
 `just validation` runs, inline: the fixture binding and `inspect-occasions` schedule report, the
 schedule gallery (`iov_occasion_gallery`) and its oracle (`verify_iov_occasion_oracle.py`), the
 `joint_laplace`, `structural_marginalization`, latent-treatment comparison and composed-treatment
-examples, the large-scale Ka smoke slice, the variance-component smoke slice (24 s; `guards` and
+examples, the large-scale Ka smoke slice, the variance-component smoke slice (`guards` and
 `continuity` included) with `verify_iov_variance_components.py`, the shrinkage smoke slice with
 `verify_iov_shrinkage.py`, the `mantra diagnostics` kappa-shrinkage smoke report with
-`verify_iov_kappa_shrinkage_cli.py`, and every figure. In release the comparison's 3D quadrature
-oracles take about fifteen seconds, the large-scale smoke slice about sixteen, the composed evidence
-about two and the shrinkage smoke slice under a second.
+`verify_iov_kappa_shrinkage_cli.py`, and every figure.
+
+<!-- regen-timing:start -->
+Recorded run times (each report's `wall_time_s`): the variance-component smoke slice 4 s and the large-scale Ka smoke slice 4 s inline; on demand, the K = 181 Ka cohort run 13 minutes on 14 threads, the full variance-component grid 17 minutes and the K = 181 profiles 54 minutes.
+<!-- regen-timing:end -->
 
 On demand:
 
 | Recipe | Regenerates |
 |---|---|
-| `just iov-large-scale-ka-full` | §5's K = 181 cohort run, `reports/large_scale_ka_full.json` (about 14 minutes, 14 threads) |
-| `just iov-variance-components-full` | §6's and §7's full grid, `reports/variance_components_full.json` (17 minutes) |
-| `just iov-variance-components-cohort` | the K = 181 profiles, `reports/variance_components_cohort.json` (50 minutes) |
+| `just iov-large-scale-ka-full` | §5's K = 181 cohort run, `reports/large_scale_ka_full.json` |
+| `just iov-variance-components-full` | §6's and §7's full grid, `reports/variance_components_full.json` |
+| `just iov-variance-components-cohort` | the K = 181 profiles, `reports/variance_components_cohort.json` |
 | `just iov-shrinkage-full` | §9's full shrinkage comparison, `reports/shrinkage_full.json` |
 | `just iov-shrinkage-cohort` | §9's K = 181 shrinkage cost, `reports/shrinkage_cohort.json` |
 | `just iov-fit-occasion-spike` | `reports/fit_occasion_spike.json`, a reachability check of `mantra fit-occasion` on the checked-in IOV fixture |
 
-Tests (§8): `just check`.
+Tests (§8): `just check`. `python3 validation/scripts/render_iov.py .` renders every report-backed number of this page from the
+reports above (`--check` fails when the page is out of date); a claim the page makes about the shape of a table is asserted there.
 
 ## History
 
@@ -1433,3 +1436,5 @@ Tests (§8): `just check`.
 - 2026-09-16 (`1efe7d7f`, `8b42588e`): Stage 4 surfacing; `fit-occasion` then required `--acknowledge-no-uncertainty`, and missing `fit_rtr`/Π wiring had been mislabelled "Gate B".
 - 2026-09-17 (`d6ba6f1b`): `fit-occasion` estimates uncertainty (`validation/iov_uncertainty/`); issue #52 closed.
 - 2026-09-17 (`c545bde9`, `513ba304`): `same` (#186) and `iov_lumped` (#183) alternatives; evidence in their own layers.
+- 2026-10-11 (`4154b5ac`, issue #280) and 2026-10-13 (`638ec9ef`, issue #276): the arrow direction's off-profile behaviour changed with the whitened mode searches and the no-Laplace-term rule (§5): it fails by name at × 0.2 and × 0.3, converges at × 0.5 and above to the Jacobian direction's value, and stops short of a mode from × 1.5; every composed run still returns the `joint_laplace` value, so the production policy is unchanged. This supersedes the 2026-09-15 line above about the arrow direction at × 0.5 and below.
+- 2026-10-16 (issue #174): the §4 cost table, §5's Ka timings, off-profile table and K = 181 cohort table, §6 and §7 were hand-copied from older runs and are now rendered from the committed reports. The older hand-copied figures that no report supports any more: `joint_laplace` at about a second per subject and block at 120–150× faster at K = 181 (single-threaded; now a few hundred milliseconds and tens of times), composed at 13–27× and block at 18–25× at K = 60 (now about 9–11×), block cost doubling from K = 15 to 60 (now 3–5×), a 4× block speed-up at K = 16 in §4 (now 2.2×), 24 s for the variance-component smoke slice (now 4 s), and composed being cheaper than `joint_laplace` per estimate in the smoke recovery (now the same cost). See git history at `3640be2e`.

@@ -2535,6 +2535,30 @@ BLOCKS_7 = {
 
 
 # --------------------------------------------------------------------------------------------
+# Regenerating
+# --------------------------------------------------------------------------------------------
+
+
+def regen_timing():
+    smoke = vc("smoke")
+    large_smoke = large("smoke")
+    full = vc("full")
+    cohort = vc("cohort")
+    large_full = large("full")
+    return (
+        "Recorded run times (each report's `wall_time_s`): the variance-component smoke slice "
+        f"{smoke['wall_time_s']:.0f} s and the large-scale Ka smoke slice {large_smoke['total_wall_time_s']:.0f} s inline; on demand, the "
+        f"K = 181 Ka cohort run {large_full['total_wall_time_s'] / 60:.0f} minutes on {large_full['settings']['threads']} threads, the full "
+        f"variance-component grid {full['wall_time_s'] / 60:.0f} minutes and the K = 181 profiles {cohort['wall_time_s'] / 60:.0f} minutes."
+    )
+
+
+BLOCKS_8 = {
+    "regen-timing": regen_timing,
+}
+
+
+# --------------------------------------------------------------------------------------------
 
 
 def all_blocks():
