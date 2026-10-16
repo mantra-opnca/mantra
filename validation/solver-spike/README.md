@@ -2,8 +2,8 @@
 
 ## Context
 
-MANTRA's engine today (`crates/mantra-engine/src/lib.rs`) executes exactly
-one component: a closed-form one-compartment analytical PK kernel, with
+When this spike ran, MANTRA's engine (`crates/mantra-engine/src/lib.rs`) executed
+exactly one component: a closed-form one-compartment analytical PK kernel, with
 exact sensitivities via generic forward-mode dual-number AD. The roadmap
 (`docs/fim_riemannian_nlme_engine_scientific_development_spec.md` §4.5)
 calls for a solver layer that also supports adaptive nonstiff/stiff ODE
@@ -37,9 +37,11 @@ adaptive-stepping numerical solve. It's independently cross-checked against
 the classic two-compartment biexponential (alpha/beta hybrid-rate-constant)
 formula and against central finite differences (see
 `spikes/diffsol-solver-spike/src/fixtures.rs`'s and `matrix.rs`'s test
-modules — 16 unit tests, all passing).
+modules' unit tests).
 
-19 concrete fixture instances cover the spec's 14 §7.5 bullets:
+<!-- fixture-count:start -->
+20 concrete fixture instances (2 of them failure probes; `reports/diffsol_summary.json`) cover the spec's 14 §7.5 bullets:
+<!-- fixture-count:end -->
 
 | # | Spec bullet | Fixture id(s) |
 |---|---|---|
@@ -59,7 +61,7 @@ modules — 16 unit tests, all passing).
 | 14 | solver failure/retry | `failure_probe_impossible_tolerance`, `failure_probe_degenerate_parameter` |
 
 For fixtures 1–7, dimensions (a) state-vs-oracle, (b) event-boundary values,
-(e) tolerance convergence, and — for the 12 single-segment fixtures — (c)
+(e) tolerance convergence, and — for the single-segment fixtures — (c)
 forward sensitivity are checked uniformly by the generic adapter
 (`spikes/diffsol-solver-spike/src/diffsol_adapter.rs`). Dimension (d)
 (adjoint vs. forward-chain-rule vs. finite difference) and the native
@@ -84,23 +86,25 @@ per-fixture, per-candidate results live in `reports/diffsol_*.json` and
   linear 2-state system with an exact matrix-exponential solution. Validating
   a true nonlinear TMDD model is filed as a follow-up (see Consequences).
 - **Adjoint sensitivity (dimension d) and native root-finding are
-  demonstrated once**, on `one_compartment_iv_bolus`, not for all 12
-  single-segment fixtures. Both require several additional hand-written
+  demonstrated once**, on `one_compartment_iv_bolus`, not for every
+  single-segment fixture. Both require several additional hand-written
   diffsol callbacks (transpose Jacobian, parameter-transpose product, output
   functional, checkpointing) beyond the state/forward-sensitivity adapter;
   getting the sign conventions right for one fixture and confirming they
   generalize (the mechanism is fixture-agnostic — see `adjoint_demo.rs`) was
   judged sufficient time-boxed evidence rather than re-running the same
-  wiring 12 times.
-- **The pharmsol harness covers 5 of the 19 fixtures**, not all 19 — see the
-  License finding below for why, and why the marginal value of porting the
+  wiring for every fixture.
+- **The pharmsol harness covers only the representative fixtures in its
+  table below**, not all of them — see the License finding below for why, and why the marginal value of porting the
   rest was low once that finding was confirmed.
 
 ## License finding
 
+<!-- versions:start -->
 `diffsol` 0.16.2 is **MIT** licensed. `pharmsol` 0.29.0 is **GPL-3.0**
 (confirmed via its own `Cargo.toml`'s `license = "GPL-3.0"` and its
 `LICENSE` file). MANTRA is Apache-2.0 (`Cargo.toml`, `LICENSE`).
+<!-- versions:end -->
 
 GPL-3.0 code cannot be statically linked into an Apache-2.0-licensed binary
 without relicensing the combined work — this is exactly the "license
@@ -113,8 +117,8 @@ layer or interoperability target" rather than an embeddable solver backend
 not linked in-process.
 
 Per that finding, the pharmsol harness was built and run **entirely outside
-this repository** (a throwaway `cargo new` project in the session
-scratchpad) and deleted immediately after generating its JSON output.
+this repository** (a throwaway `cargo new` project in a scratch
+directory) and deleted immediately after generating its JSON output.
 **Nothing from pharmsol's source, its `Cargo.lock`, or its dependency tree
 was ever committed here** — only the resulting `reports/pharmsol_*.json`
 files (data, not code) and the fixture parameters they were run against
@@ -135,14 +139,13 @@ it.
 
 ### Analytical fixtures (state + forward-sensitivity convergence)
 
-All values are **max-abs-error vs. the independent oracle**, at the loosest
-(`rtol=atol=1e-3`) and tightest (`1e-10`) points of the 8-point tolerance
-sweep. Every fixture converges monotonically and lands within 1–3 orders of
-magnitude of machine epsilon at the tightest tolerance — see the full
-log-log curves on four representative fixtures (bolus, oral, two-compartment
-IV, two-compartment oral) below.
+The full log-log curves on four representative fixtures (bolus, oral,
+two-compartment IV, two-compartment oral) are below.
 
 ![diffsol tolerance convergence across four fixture shapes](assets/diffsol-convergence-by-fixture.png)
+
+<!-- analytical:start -->
+All values are **max-abs-error vs. the independent oracle**, at the loosest (`rtol=atol=1e-3`) and tightest (`1e-10`) points of the 8-point tolerance sweep.
 
 | fixture | worst (rtol=1e-3) | best (rtol=1e-10) |
 |---|---:|---:|
@@ -157,20 +160,24 @@ IV, two-compartment oral) below.
 | `state_reset` | 1.60e-4 | 6.89e-9 |
 | `simultaneous_inputs` | 1.76e-2 | 1.21e-8 |
 
+The loosest tolerance's errors run from 1.60e-4 to 6.56e-2 and the tightest's from 3.03e-9 to 2.88e-8; every fixture's tightest error is 4 or more orders of magnitude below its loosest. The error is not monotone in the tolerance on 3 of the 10: it rises at one or more steps of the sweep, by at most 1.7x (`one_compartment_infusion_with_stop`), before falling again.
+<!-- analytical:end -->
+
 `two_compartment_mass_conservation`'s oracle itself provably conserves mass
 exactly (`fixtures::tests::mass_conservation_holds_exactly`, an algebraic
 identity independent of any numerical solve); diffsol's state matching that
-oracle to ~2.3e-8 at tight tolerance means diffsol's own trajectory respects
+oracle at tight tolerance (its row above) means diffsol's own trajectory respects
 the conservation law to the same floor, transitively.
 
 `repeated_dosing_steady_state`'s 8-dose trough also matches the closed-form
 infinite-horizon steady-state formula
-(`A_ss = Dose·e^{-kτ}/(1-e^{-kτ})`) to within 0.1% — the expected residual
+(`A_ss = Dose·e^{-kτ}/(1-e^{-kτ})`) to within the 0.1% that test asserts — the expected residual
 from only 8 of infinitely many superposed doses, not a solver artifact
 (`fixtures::tests::repeated_dosing_trough_approaches_steady_state_closed_form`).
 
 ### Stress fixtures
 
+<!-- stress:start -->
 | fixture | worst | best |
 |---|---:|---:|
 | `stiff_linear_turnover` (1e5 eigenvalue ratio) | 3.22e-4 | 1.41e-9 |
@@ -180,25 +187,31 @@ from only 8 of infinitely many superposed doses, not a solver artifact
 | `short_infusion_closely_spaced_events` (1e-3h infusion + 1e-6h-later dose) | 4.91e-4 | 8.59e-10 |
 | `long_followup_near_zero` (300h, ~30 half-lives) | 2.04e-2 | 2.96e-8 |
 | `observation_adjacent_to_dose` (t_dose ± 1e-9h) | 2.58e-2 | 1.09e-8 |
-| `time_varying_covariate_discontinuity` | included above under general fixtures |  |
+| `time_varying_covariate_discontinuity` | 5.70e-3 | 1.31e-8 |
 
-Stiffness and orders-of-magnitude scaling degrade convergence quality
-somewhat (worst-case errors here run 1–2 orders of magnitude worse than the
-gentle fixtures) but never break monotonic convergence or blow up — BDF
-handles all of these cleanly. No amount-going-negative or premature
-zero-clamping was observed in `long_followup_near_zero` at any tolerance.
+The loosest tolerance's errors run from 8.07e-6 to 2.58e-2 and the tightest's from 6.96e-11 to 2.96e-8; every fixture's tightest error is 5 or more orders of magnitude below its loosest. The error is not monotone in the tolerance on 4 of the 8: it rises at one or more steps of the sweep, by at most 2.1x (`two_compartment_scale_large`), before falling again.
+<!-- stress:end -->
+
+None of the stress cases blows up or fails to converge: BDF reaches every one of them at the
+tightest tolerance.
 
 **Failure probes** (qualitative signal, not a numeric comparison):
 
+<!-- failure-probes:start -->
+| probe | signal | detail |
+|---|---|---|
+| `failure_probe_impossible_tolerance` | `typed_error` | segment 0: solve_dense_sensitivities failed: ODE solver error: Step size is too small at time = 0 |
+| `failure_probe_degenerate_parameter` | `timed_out` | timed_out: solver did not return within 15s (rtol=0.000001, atol=0.000001) |
+<!-- failure-probes:end -->
+
 - `failure_probe_impossible_tolerance` (stiff system, `rtol=atol=1e-16`,
-  below `f64` precision): diffsol returned a **typed error**
-  (`"Step size is too small at time = 0"`) — exactly the catchable,
+  below `f64` precision): diffsol returned a **typed error** — exactly the catchable,
   reportable failure mode AGENTS.md requires ("estimator failures and
   failed simulation replicates remain in denominators and reports"),
   not a silent `NaN`/crash.
 - `failure_probe_degenerate_parameter` (`V=0`, making `k=CL/V` infinite):
   diffsol did **not** return promptly — the run was killed by this spike's
-  own 15-second wall-clock guard (`timed_out`, not a diffsol-native
+  own wall-clock guard (`timed_out`, not a diffsol-native
   signal). This is a genuine, if narrow, robustness gap: a degenerate
   parameterization that produces an infinite rate constant made the BDF
   step-size controller spin rather than fail fast. Production integration
@@ -210,51 +223,57 @@ zero-clamping was observed in `long_followup_near_zero` at any tolerance.
 
 ![bolus dJ/dp: diffsol adjoint vs. forward-sensitivity chain rule vs. central finite difference](assets/bolus-adjoint-vs-forward-vs-fd.png)
 
+<!-- capabilities:start -->
 - **Native event/root-finding**: `diffsol::OdeBuilder::root(...)` detected
   the central-compartment amount crossing 50% of the dose at
   `t = 6.9314718065401095` vs. the oracle's exact
   `t* = ln(Dose/threshold)/k = 6.931471805599452` — abs. error `9.4e-10`.
 - **Adjoint vs. forward-chain-rule vs. finite difference**: for
-  `J = Σ(pred_i - target_i)²` against a fixed synthetic target, all three
-  methods agree to 5–6 significant figures (see
-  `assets/bolus-adjoint-vs-forward-vs-fd.png` and
+  `J = Σ(pred_i - target_i)²` against a fixed synthetic target, the adjoint
+  agrees with the other two to 5 significant figures over every parameter (largest
+  relative difference 1.1e-6; see `assets/bolus-adjoint-vs-forward-vs-fd.png` and
   `reports/diffsol_one_compartment_iv_bolus.json`'s
   `adjoint_vs_forward_vs_finite_difference` field, e.g. `dJ/dCL`:
   adjoint `5221.713`, forward-chain-rule `5221.719`, finite-difference
-  `5221.719`). Getting this to agree required correcting three sign
-  conventions against diffsol's own adjoint-ODE assembly code
-  (`diffsol::ode_equations::adjoint_equations`): the transpose-Jacobian,
-  parameter-transpose, and initial-condition-sensitivity callbacks must
-  each return the *negated* transpose product, not the plain mathematical
-  transpose — diffsol's public doc comments don't state this sign
-  explicitly; it's only visible by reading `AdjointRhs`/`AdjointOut`'s
-  `call_inplace` source.
-- **Reformat invariance**: splitting the single bolus segment into two
-  abutting segments with a no-op boundary changes the prediction by
-  `4.1e-9` — at the numerical noise floor, not a real difference.
+  `5221.719`).
+- **Reformat invariance**: splitting the single bolus segment at its midpoint into two
+  abutting segments with a no-op boundary changes the prediction by `4.1e-9`.
+<!-- capabilities:end -->
 
-### pharmsol (5 representative fixtures)
+Getting the adjoint to agree required correcting three sign
+conventions against diffsol's own adjoint-ODE assembly code
+(`diffsol::ode_equations::adjoint_equations`): the transpose-Jacobian,
+parameter-transpose, and initial-condition-sensitivity callbacks must
+each return the *negated* transpose product, not the plain mathematical
+transpose — diffsol's public doc comments don't state this sign
+explicitly; it's only visible by reading `AdjointRhs`/`AdjointOut`'s
+`call_inplace` source. The reformat-invariance difference is at the
+numerical noise floor, not a real difference.
 
+### pharmsol (representative fixtures)
+
+<!-- pharmsol:start -->
 | fixture | method | state max-abs-error |
 |---|---|---:|
-| `one_compartment_iv_bolus` | `analytical!` (closed-form, no ODE solve) | 2.8e-14 |
-| `one_compartment_oral` | `analytical!` | (machine precision) |
-| `two_compartment_iv_bolus` | `analytical!` | (machine precision) |
+| `one_compartment_iv_bolus` | `analytical!` (closed-form, no ODE solve) | 2.8e-14 (relative 1.9e-16) |
+| `one_compartment_oral` | `analytical!` (closed-form, no ODE solve) | 368.8 (relative 34.0) |
+| `two_compartment_iv_bolus` | `analytical!` (closed-form, no ODE solve) | 5.7e-14 (relative 3.3e-16) |
 | `one_compartment_infusion_with_stop` | `ode!` (diffsol-backed) | 3.4e-6 → 3.4e-9 across tolerance sweep |
 | `stiff_linear_turnover` | `ode!` (diffsol-backed) | 2.1e-7 → 7.0e-10 across tolerance sweep |
 
+pharmsol's `analytical!`-macro runs on `one_compartment_iv_bolus` and `two_compartment_iv_bolus` match the oracle to machine precision, as expected — they evaluate the *same closed forms* the oracle does, not an ODE solve.
+
+On `one_compartment_oral` the checked-in pharmsol report is **not** at machine precision: its largest relative error is 34.0 — a prediction 35 times the oracle's, the fixture's `V`, so the deleted harness most likely compared an amount with a concentration. That row is not evidence of pharmsol's accuracy, and the harness that wrote it no longer exists to rerun.
+
+At the 7 tolerances both candidates swept on the `ode!` fixtures, pharmsol's error is at or below diffsol's raw output at every one (see `assets/diffsol-vs-pharmsol-convergence.png`).
+<!-- pharmsol:end -->
+
 ![diffsol vs. pharmsol tolerance convergence on the two shared ode! fixtures](assets/diffsol-vs-pharmsol-convergence.png)
 
-pharmsol's `analytical!`-macro fixtures match the oracle to machine
-precision, as expected — they're evaluating the *same closed forms* the
-oracle does, not solving an ODE. Its `ode!`-macro fixtures converge cleanly
-under tightening tolerance (see
-`assets/diffsol-vs-pharmsol-convergence.png`), consistently landing
-*slightly more accurate* than diffsol's raw output at matched tolerances on
-both `ode!` fixtures tested — plausibly because pharmsol's dosing/event
-translation layer adds its own conservative safety margins on top of the
-tolerances it forwards to diffsol, though this spike didn't dig further
-into why. **No forward- or adjoint-sensitivity API exists anywhere in
+Where pharmsol's `ode!` output is more accurate than diffsol's at matched
+tolerances, that is plausibly because pharmsol's dosing/event translation
+layer adds its own conservative safety margins on top of the tolerances it
+forwards to diffsol; the spike did not dig further into why. **No forward- or adjoint-sensitivity API exists anywhere in
 pharmsol 0.29's public surface** (confirmed by grepping its source for
 "sensitiv"/"gradient"/"adjoint" — no hits outside one unrelated parser
 comment) — dimensions (c) and (d) are simply unsupported for pharmsol,
@@ -307,9 +326,9 @@ in a follow-up integration effort (see Consequences) — it meets every
 capability the spec's §4.5 solver-abstraction requirements name (analytical
 and adaptive stiff/nonstiff integration via BDF, dense output, exact event
 boundaries via native root-finding, forward and adjoint sensitivities), is
-MIT-licensed (fully compatible with MANTRA's Apache-2.0), converges cleanly
-and monotonically across all 19 fixtures including the engineered
-stiff/scaled/closely-spaced-event stress cases, and needs no DiffSL/LLVM
+MIT-licensed (fully compatible with MANTRA's Apache-2.0), converges across
+every fixture including the engineered stiff/scaled/closely-spaced-event
+stress cases, and needs no DiffSL/LLVM
 dependency for anything demonstrated here.
 
 **Reject `pharmsol` as an embedded dependency**, on license grounds alone
@@ -354,7 +373,7 @@ the root workspace so `just check` never depends on it):
 
 ```sh
 cd spikes/diffsol-solver-spike
-cargo test                                    # 16 unit tests: oracle vs. textbook
+cargo test                                    # unit tests: oracle vs. textbook
                                                # formulas, oracle vs. diffsol, adjoint
                                                # vs. forward-chain-rule vs. FD
 cargo run --release --bin run_diffsol_spike -- /path/to/mantra
