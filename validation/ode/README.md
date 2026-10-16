@@ -5,7 +5,7 @@ Issue #29 wires diffsol's plain-Rust closure API (`rhs_sens_implicit`/`init_sens
 second component executor (`mantra_engine::ode`), alongside the existing closed-form
 one-compartment analytical kernel. Issue #4's spike (`validation/solver-spike/README.md`)
 established the decision and evidence that diffsol reproduces an independent closed-form oracle
-to within numerical noise across 19 fixtures; this directory is the production-integration
+to within numerical noise across its fixtures; this directory is the production-integration
 counterpart to that evidence, on the new `StructuralComponent::GenericOde` grammar path itself.
 
 ## Fixture
@@ -40,18 +40,22 @@ evaluation) share no algorithm, per AGENTS.md.
 V2); eta_CL]` coordinates (`dy/d(log CL) = dy/dCL_i * CL_i` — the log-positive chart's chain rule,
 the same identity `ode::seed_fixed_and_random` uses in production):
 
+<!-- linear-first-order:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 0.5 | 4.8e-9 | 2.3e-8 |
-| 1 | 2.5e-8 | 1.1e-7 |
-| 2 | 1.7e-7 | 7.0e-7 |
-| 4 | 5.5e-8 | 1.5e-7 |
-| 8 | 1.4e-7 | 1.1e-7 |
-| 16 | 1.5e-9 | 1.2e-8 |
+| 0.5 | 1.3e-8 | 6.4e-8 |
+| 1 | 8.1e-8 | 3.7e-7 |
+| 2 | 2.9e-7 | 1.2e-6 |
+| 4 | 2.5e-7 | 7.3e-7 |
+| 8 | 2.6e-7 | 2.2e-7 |
+| 16 | 1.4e-8 | 9.9e-8 |
 
-Errors land at 1e-7-1e-9 across every observation time, in line with the tolerances diffsol was
-configured with (`rtol=1e-8`, `atol=1e-10` — see `ode::solve_ode_segment`) and consistent with the
-convergence behavior the solver spike documented across its 19 fixtures.
+Across the observation times the errors range over: state 1.3e-8 to 2.9e-7; sensitivity 6.4e-8 to 1.2e-6.
+<!-- linear-first-order:end -->
+
+The solve runs at the tolerances diffsol is configured with (`rtol=1e-8`, `atol=1e-10` — see
+`ode::solve_ode_segment`); the solver spike's own convergence evidence is in
+[`validation/solver-spike/README.md`](../solver-spike/README.md).
 
 ## Joint second-order (Hessian) sensitivity comparison
 
@@ -65,18 +69,21 @@ matrix-exponential oracle extended to second order via one further block-augment
 (see that function's doc comment) — at every observation time, for the joint `[log CL, log V1, log
 Q, log V2, eta_CL]` gradient and Hessian:
 
+<!-- linear-second-order:start -->
 | t | gradient max abs error | Hessian max abs error |
 |---:|---:|---:|
-| 0.5 | 7.6e-9 | 3.8e-8 |
-| 1 | 8.1e-8 | 3.7e-7 |
-| 2 | 8.1e-8 | 3.1e-7 |
-| 4 | 3.6e-7 | 8.2e-7 |
-| 8 | 5.0e-9 | 5.7e-8 |
-| 16 | 3.3e-8 | 9.9e-8 |
+| 0.5 | 7.1e-10 | 2.3e-9 |
+| 1 | 1.1e-8 | 4.1e-8 |
+| 2 | 1.2e-9 | 6.3e-9 |
+| 4 | 1.9e-8 | 1.8e-8 |
+| 8 | 1.9e-9 | 4.9e-9 |
+| 16 | 3.4e-9 | 9.1e-9 |
 
-Errors land at the same 1e-7-1e-9 scale as the first-order comparison above, evaluated at a
-nontrivial `eta = 0.15` (not `eta = 0`) so every Hessian entry — including the `eta`-direction ones
-— is genuinely exercised. The oracle composes its second partials of `A(CL_i, V1_i, Q_i, V2_i)`
+Across the observation times the errors range over: gradient 7.1e-10 to 1.9e-8; Hessian 2.3e-9 to 4.1e-8.
+<!-- linear-second-order:end -->
+
+The comparison is evaluated at a nontrivial `eta = 0.15` (not `eta = 0`) so every Hessian entry —
+including the `eta`-direction ones — is genuinely exercised. The oracle composes its second partials of `A(CL_i, V1_i, Q_i, V2_i)`
 into the joint coordinate via the same log-positive-chart identity `joint_second_order_individual_values`
 uses for individual parameters, applied one level up to the ODE state `y` itself — `log CL` and
 `eta_CL` form one "cluster" (`CL_i = CL * exp(eta_CL)` is an exponential fixed point under
@@ -98,16 +105,20 @@ before being trusted for orders 3/4 —
 `crates/mantra-reference/src/ode.rs`) — at every observation time, over every third-/fourth-order
 mixed partial of the joint `[log CL, log V1, log Q, log V2, eta_CL]` coordinate:
 
+<!-- linear-higher-order:start -->
 | t | d3 max abs error | d4 max abs error |
 |---:|---:|---:|
-| 0.5 | 2.8e-8 | 1.4e-7 |
-| 1 | 9.2e-8 | 4.1e-7 |
-| 2 | 1.9e-7 | 5.9e-7 |
-| 4 | 3.3e-8 | 3.9e-7 |
-| 8 | 2.4e-7 | 1.1e-6 |
-| 16 | 4.4e-9 | 6.8e-8 |
+| 0.5 | 2.7e-7 | 1.4e-6 |
+| 1 | 9.5e-7 | 4.3e-6 |
+| 2 | 1.6e-6 | 5.3e-6 |
+| 4 | 3.9e-7 | 5.9e-6 |
+| 8 | 1.0e-6 | 5.1e-6 |
+| 16 | 1.1e-7 | 1.5e-6 |
 
-Errors land at the same 1e-7-1e-6 scale as the lower-order comparisons above. The oracle derives
+Across the observation times the errors range over: d3 1.1e-7 to 1.6e-6; d4 1.4e-6 to 5.9e-6.
+<!-- linear-higher-order:end -->
+
+The oracle derives
 `A`'s joint-coordinate partial derivatives *directly* (not via a separate natural-parameter layer
 composed with a chart-conversion step, the way the second-order example does): re-expressing each
 of `A`'s monomial terms as a pure exponential of a linear functional of the joint coordinate makes
@@ -162,18 +173,21 @@ into `just validation`) compares production (diffsol-backed, via
 for the `Central`-compartment state and its first-order forward sensitivities in
 `[fixed_log(Vmax, Km); eta_Vmax]` coordinates:
 
+<!-- mm-first-order:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 0.5 | 4.7e-11 | 8.7e-10 |
-| 1 | 7.5e-10 | 1.2e-9 |
-| 2 | 3.8e-9 | 4.6e-8 |
-| 4 | 2.4e-8 | 2.4e-7 |
-| 8 | 2.2e-9 | 1.1e-7 |
-| 12 | 2.6e-8 | 5.6e-7 |
+| 0.5 | 2.1e-10 | 1.9e-9 |
+| 1 | 1.2e-8 | 7.3e-8 |
+| 2 | 7.5e-8 | 5.0e-7 |
+| 4 | 2.5e-7 | 2.8e-6 |
+| 8 | 4.7e-8 | 1.2e-6 |
+| 12 | 5.4e-8 | 4.1e-7 |
 
-Errors land at the same 1e-7-1e-11 scale the linear fixture's first-order table shows, confirming
-diffsol's forward-sensitivity solve is exact (to solver tolerance) for a genuinely state-dependent
-RHS, not just a state-independent one.
+Across the observation times the errors range over: state 2.1e-10 to 2.5e-7; sensitivity 1.9e-9 to 2.8e-6.
+<!-- mm-first-order:end -->
+
+The production forward-sensitivity solve agrees with the closed form to solver tolerance for a
+genuinely state-dependent RHS, not just a state-independent one.
 
 ### Joint second-order (Hessian) sensitivity comparison
 
@@ -186,18 +200,21 @@ observation time, for the joint `[log Vmax, log Km, eta_Vmax]` gradient and Hess
 nontrivial `eta = 0.15` so every Hessian entry — including the `eta`-direction ones — is genuinely
 exercised:
 
+<!-- mm-second-order:start -->
 | t | gradient max abs error | Hessian max abs error |
 |---:|---:|---:|
-| 0.5 | 3.8e-9 | 2.3e-8 |
-| 1 | 3.7e-9 | 2.3e-8 |
-| 2 | 1.3e-8 | 7.3e-8 |
-| 4 | 2.0e-8 | 1.3e-7 |
-| 8 | 3.5e-7 | 8.1e-7 |
-| 12 | 4.3e-8 | 5.8e-8 |
+| 0.5 | 1.6e-8 | 8.6e-8 |
+| 1 | 3.4e-8 | 1.8e-7 |
+| 2 | 1.6e-8 | 7.3e-8 |
+| 4 | 2.7e-9 | 1.4e-8 |
+| 8 | 3.2e-8 | 6.3e-8 |
+| 12 | 3.1e-9 | 2.0e-8 |
 
-Errors land at the same 1e-7-1e-9 scale as the linear fixture's second-order table. The oracle
-composes its raw `[Vmax, Km]`-indexed sensitivities into the joint coordinate via the same
-same-cluster/cross-cluster identities the linear fixture's second-order example uses
+Across the observation times the errors range over: gradient 2.7e-9 to 3.4e-8; Hessian 1.4e-8 to 1.8e-7.
+<!-- mm-second-order:end -->
+
+The oracle composes its raw `[Vmax, Km]`-indexed sensitivities into the joint coordinate via the
+same same-cluster/cross-cluster identities the linear fixture's second-order example uses
 (`Vmax` and `eta_Vmax` share a cluster since `Vmax_i = Vmax*exp(eta_Vmax)`; `Km` is a singleton
 cluster) — see `ode_nonlinear_second_order_independent_oracle_validation.rs`'s module doc for the
 full derivation.
