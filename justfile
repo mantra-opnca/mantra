@@ -10,8 +10,29 @@ check:
     cargo fmt --all -- --check
     python3 validation/scripts/check_execution_layer.py .
     python3 validation/scripts/check_evidence_tiers.py .
+    python3 validation/scripts/check_test_rules.py .
+    python3 validation/scripts/test_compare_validation_reports.py
+    just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace
+    cargo test --workspace --lib --bins --tests
+    cargo test -p mantra-fit --example generic_ode_admissibility
+
+# Issue #174: every README block rendered from a committed report is what that report renders to.
+# Pure Python over committed files, a second or two; `just check` runs it, so a page cannot be
+# committed stating numbers its reports do not hold. `just validation` renders the every-commit pages
+# in write mode, and its gate reports what moved.
+check-renders:
+    python3 validation/scripts/render_basic.py . --check
+    python3 validation/scripts/render_optimizers.py . --check
+    python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
+    python3 validation/scripts/render_joint_simultaneous_step.py . --check
+    python3 validation/scripts/render_generic_ode_admissibility.py . --check
+    python3 validation/scripts/render_parallel_readmes.py . --check
+    python3 validation/r_cli_parity/generate_fixtures.py . --check
+    python3 validation/scripts/render_r_cli_parity.py . --check
+    python3 validation/scripts/render_cli_progress.py . --check
+    python3 validation/scripts/model_composition_evidence.py . --check
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py . --check
 
 # Issue #279: every on-demand report (one `just validation` does not rewrite), the revision it was
 # computed at and how many commits have touched crates/*/src since, oldest first. A listing, not a
@@ -26,8 +47,20 @@ evidence-age *args:
 # Only the targets that can hold a test are built (library and binary unit tests, `tests/`). Without
 # the target flags `cargo test` also builds all 155 examples in release, none of which has a test:
 # about an hour of a cold build on this machine, measured at issue #275.
+# A test ignored for any other reason is named `on_demand_*` and run by its own recipe
+# (`validation/scripts/check_test_rules.py`), so this recipe skips it.
 check-heavy:
-    cargo test --workspace --release --lib --bins --tests -- --ignored
+    cargo test --workspace --release --lib --bins --tests -- --ignored --skip on_demand_
+
+# On demand: the hidden-Markov spike's cost table (wall-clock seconds) and its information audit,
+# `validation/hidden_markov_spike/README.md`. Rewrites both reports; about a minute in release.
+hidden-markov-spike-reports:
+    cargo test --release -q -p mantra-engine --test hidden_markov_spike -- --ignored on_demand_cost_report
+
+# On demand: the three-tier profiled-Laplace bias spike over six seeds (RQ6 of
+# `validation/nested_random_effects/README.md`); prints its table, writes nothing. About 2 minutes.
+nested-group-hub-multi-tier-spike:
+    cargo test --release -q -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture on_demand_
 
 # On demand (issue #43): the R/CLI parity study, `validation/r_cli_parity/README.md`. Every
 # subcommand but `schema`, run through the R package and through the binary with the same
@@ -419,7 +452,7 @@ execution-added-code baseline:
 # validation/execution/reports/execution_carrier_width.json. On demand (~1 min after the release test
 # build); needs an otherwise idle machine.
 execution-carrier-width:
-    MANTRA_WRITE_EVIDENCE=1 cargo test --release -q -p mantra-engine --lib carrier_width_timing -- --ignored
+    MANTRA_WRITE_EVIDENCE=1 cargo test --release -q -p mantra-engine --lib on_demand_carrier_width_timing -- --ignored
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
 # Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /
@@ -773,7 +806,6 @@ validation:
     ./target/release/examples/model_composition_step_traces
     ./target/release/examples/model_composition_sequential_recovery --mode smoke
     python3 validation/scripts/verify_model_composition.py .
-    python3 validation/scripts/model_composition_evidence.py . --check
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     ./target/release/examples/ift_tensor_contraction_benchmark
     ./target/release/examples/higher_order_dual_scaling
@@ -863,6 +895,7 @@ validation:
     ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     ./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json
     python3 validation/scripts/plot_simple_diagnostics.py .
+    python3 validation/scripts/render_basic.py .
     ./target/release/examples/geometric_uncertainty_validation --mode smoke --output validation/geometric_uncertainty/reports/draws_smoke.json
     ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
     python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode smoke
@@ -945,19 +978,12 @@ validation:
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_evidence_age.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_render_joint_simultaneous_step.py
     python3 validation/scripts/verify_joint_simultaneous_step.py .
-    python3 validation/scripts/render_joint_simultaneous_step.py . --check
-    python3 validation/scripts/render_generic_ode_admissibility.py . --check
     python3 validation/scripts/verify_generic_ode_admissibility.py .
     python3 validation/scripts/verify_large_scale_fit.py .
-    python3 validation/scripts/render_parallel_readmes.py . --check
-    python3 validation/r_cli_parity/generate_fixtures.py . --check
-    python3 validation/scripts/render_r_cli_parity.py . --check
     python3 validation/scripts/verify_r_cli_parity.py .
-    python3 validation/scripts/render_cli_progress.py . --check
     python3 validation/scripts/verify_cli_progress.py .
     ./target/release/examples/execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py . --check
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
     ./target/release/examples/population_mixture_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py . --mode smoke
@@ -1381,6 +1407,7 @@ optimizer-ablation:
     cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark -- --max-iterations 30 --output validation/optimizers/reports/optimizer_ablation_benchmark.json
     python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py . --mode full
+    python3 validation/scripts/render_optimizers.py .
 
 # Issue #52 Stage 4: the inner treatments of the experimental occasion-aware trust-region fitter
 # (cold/warm/predictor/inexact-inner latent modes) on synthetic every-dose-IOV cohorts. On-demand

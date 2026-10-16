@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Issue #174: time every line of a justfile recipe, one at a time, the way issues #201 and #224 did
+by hand.
+
+Reads the recipe from `just --dump --dump-format json`, runs each command line with the justfile's
+shell from the repository root (with the justfile's exported variables), and writes
+`target/recipe-timing/<recipe>.json` and a ranked table on stdout. Each line's output goes to
+`target/recipe-timing/<recipe>.log`. A failing line stops the run unless `--keep-going`; `--from N`
+resumes at line N (1-based, counting command lines only) and `--only REGEX` times the matching lines.
+
+Usage: time_recipe.py ROOT RECIPE [--from N] [--only REGEX] [--keep-going] [--top K]
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def recipe_lines(dump, name):
+    recipe = dump["recipes"].get(name)
+    if recipe is None:
+        sys.exit(f"no recipe `{name}`")
+    if recipe["parameters"]:
+        sys.exit(f"`{name}` takes parameters; time a recipe that does not")
+    lines = []
+    for fragments in recipe["body"]:
+        if any(not isinstance(fragment, str) for fragment in fragments):
+            sys.exit(f"`{name}` interpolates a value; not supported")
+        text = "".join(fragments)
+        stripped = text.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        lines.append(stripped.lstrip("@-"))
+    return lines
+
+
+def exported(dump):
+    environment = {}
+    for name, assignment in dump.get("assignments", {}).items():
+        if assignment.get("export"):
+            value = assignment["value"]
+            if isinstance(value, str):
+                environment[name] = value
+    return environment
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root")
+    parser.add_argument("recipe")
+    parser.add_argument("--from", dest="start", type=int, default=1)
+    parser.add_argument("--only")
+    parser.add_argument("--keep-going", action="store_true")
+    parser.add_argument("--top", type=int, default=25)
+    arguments = parser.parse_args()
+    root = Path(arguments.root).resolve()
+    dump = json.loads(
+        subprocess.run(
+            ["just", "--dump", "--dump-format", "json"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
+    shell = dump["settings"]["shell"]
+    command = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
+    environment = {**os.environ, **exported(dump)}
+    lines = recipe_lines(dump, arguments.recipe)
+    pattern = re.compile(arguments.only) if arguments.only else None
+    out = root / "target" / "recipe-timing"
+    out.mkdir(parents=True, exist_ok=True)
+    log_path = out / f"{arguments.recipe}.log"
+    rows = []
+    started = time.monotonic()
+    with log_path.open("a") as log:
+        for number, line in enumerate(lines, 1):
+            if number < arguments.start or (pattern and not pattern.search(line)):
+                continue
+            log.write(f"\n### [{number}] {line}\n")
+            log.flush()
+            begin = time.monotonic()
+            status = subprocess.run([*command, line], cwd=root, env=environment, stdout=log, stderr=log).returncode
+            seconds = time.monotonic() - begin
+            rows.append({"line": number, "command": line, "seconds": round(seconds, 3), "status": status})
+            print(f"[{number:3d}/{len(lines)}] {seconds:8.1f} s  exit {status}  {line[:100]}", flush=True)
+            if status != 0 and not arguments.keep_going:
+                print(f"stopped at line {number}; resume with --from {number}", file=sys.stderr)
+                break
+    total = time.monotonic() - started
+    report = {"recipe": arguments.recipe, "total_seconds": round(total, 1), "lines": rows}
+    (out / f"{arguments.recipe}.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"\ntotal {total / 60:.1f} min over {len(rows)} lines; slowest:")
+    for row in sorted(rows, key=lambda row: -row["seconds"])[: arguments.top]:
+        print(f"  {row['seconds']:8.1f} s  [{row['line']}] {row['command'][:110]}")
+    failed = [row for row in rows if row["status"] != 0]
+    if failed:
+        sys.exit(f"{len(failed)} line(s) failed: " + ", ".join(str(row["line"]) for row in failed))
+
+
+if __name__ == "__main__":
+    main()

@@ -865,8 +865,8 @@ fn skipping_a_record_and_scoring_it_with_unit_emission_are_different_models() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// RQ3: cost. Not part of the default run; `cargo test --release -p mantra-engine --test
-// hidden_markov_spike -- --ignored --nocapture` rewrites validation/hidden_markov_spike/reports/cost.json.
+// RQ3: cost. Not part of `just check` or `just check-heavy`; `just hidden-markov-spike-reports`
+// rewrites validation/hidden_markov_spike/reports/cost.json and information.json.
 // ---------------------------------------------------------------------------------------------
 
 fn cost_case<D: DualNumber>(x: &[D], states: usize, records: usize) -> f64 {
@@ -892,8 +892,8 @@ fn cost_case<D: DualNumber>(x: &[D], states: usize, records: usize) -> f64 {
 }
 
 #[test]
-#[ignore]
-fn cost_report() {
+#[ignore = "on demand: run with just hidden-markov-spike-reports"]
+fn on_demand_cost_report() {
     let mut rows = Vec::new();
     for &states in &[2usize, 3, 5] {
         for &records in &[10usize, 50, 200] {

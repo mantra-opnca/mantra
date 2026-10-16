@@ -131,5 +131,5 @@ production.
 
 ```sh
 cargo test -p mantra-engine --test hidden_markov_spike
-cargo test --release -p mantra-engine --test hidden_markov_spike -- --include-ignored   # rewrites reports/
+just hidden-markov-spike-reports   # rewrites reports/ (on demand)
 ```

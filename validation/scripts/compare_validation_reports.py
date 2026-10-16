@@ -9,13 +9,38 @@ numeric leaves that moved by more than a relative tolerance and any non-numeric 
     python3 validation/scripts/compare_validation_reports.py . [--rev HEAD] [--rtol 1e-9]
         [--path validation/nested_random_effects] [--show 8]
 
-Exit status is 0 either way: this is a reading aid for a human deciding what to commit, not a gate.
+Read that way the exit status is 0 either way: a reading aid for a human deciding what to commit.
+
+Issue #174 adds the gate `just validation` runs around itself:
+
+    compare_validation_reports.py . --begin     # first: note the tree the run starts from
+    compare_validation_reports.py . --gate      # last: fail on anything the run moved in substance
+
+`--begin` records `HEAD` and a copy of every file under `validation/` and `fixtures/` that already
+differs from it (a change of the user's, which the gate must neither judge nor discard).
+`--gate` then classifies every file the run left different from where it started:
+
+* a JSON or JSONL report: its leaves with the timing and machine fields dropped (`NOISE`), numbers
+  to `--rtol`;
+* an SVG figure: with its date and its generated element ids normalized;
+* anything else (a README, a PNG, a CSV table): it follows its study (`validation/<study>/`), and is
+  noise only when the study rewrote a report and every report it rewrote was noise;
+* a new or a deleted file is always substantive.
+
+What is noise is put back as it was (from `HEAD`, or from the copy `--begin` took), so a run that
+moved nothing leaves the tree where it found it. Anything substantive is listed with its leaves and
+fails the gate (exit 1): the run says the committed evidence is not what the engine computes now,
+and the change is committed or the cause fixed. `--dry-run` classifies without restoring. The gate
+refuses to judge a run during which `HEAD` moved.
 """
 import argparse
+import hashlib
 import json
 import math
 import re
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 # Keys whose values are expected to differ between two runs on one machine.
@@ -25,6 +50,11 @@ NOISE = re.compile(
     r"speedup|throughput|per_second|evaluations_per|^head$|working_tree_dirty)",
     re.IGNORECASE,
 )
+
+WATCHED = ("validation", "fixtures")
+GATE_DIRECTORY = Path("target") / "validation-gate"
+SVG_DATE = re.compile(r"<dc:date>[^<]*</dc:date>")
+SVG_ID = re.compile(r'(?<=id=")[A-Za-z]?[0-9a-f]{8,}(?=")')
 
 
 def leaves(value, path=""):
@@ -51,18 +81,192 @@ def differs(old, new, rtol):
     return old != new
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("root")
-    parser.add_argument("--rev", default="HEAD")
-    parser.add_argument("--rtol", type=float, default=1e-9)
-    parser.add_argument("--path", default="validation")
-    parser.add_argument("--show", type=int, default=6, help="leaves to print per file")
-    args = parser.parse_args()
-    root = Path(args.root).resolve()
+def moved_leaves(old, new, rtol):
+    old, new = dict(leaves(old)), dict(leaves(new))
+    moved = []
+    for key in sorted(set(old) | set(new)):
+        if key not in old or key not in new:
+            moved.append((key, old.get(key, "(absent)"), new.get(key, "(absent)")))
+        elif differs(old[key], new[key], rtol):
+            moved.append((key, old[key], new[key]))
+    return moved
 
+
+def print_moved(name, moved, show):
+    print(f"\n{name}: {len(moved)} leaves")
+    for key, old, new in moved[:show]:
+        if isinstance(old, float) and isinstance(new, float) and old:
+            print(f"  {key}: {old!r} -> {new!r}  ({(new - old) / abs(old):+.2e} rel)")
+        else:
+            print(f"  {key}: {old!r} -> {new!r}")
+    if len(moved) > show:
+        print(f"  ... {len(moved) - show} more")
+
+
+def git(root, *arguments, binary=False):
+    completed = subprocess.run(["git", *arguments], cwd=root, capture_output=True, check=True)
+    return completed.stdout if binary else completed.stdout.decode()
+
+
+def head(root):
+    return git(root, "rev-parse", "HEAD").strip()
+
+
+def differing_paths(root):
+    """Files under the watched directories that differ from HEAD, untracked ones included."""
+    output = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *WATCHED)
+    entries = output.split("\0")
+    paths, index = [], 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if not entry:
+            continue
+        status, path = entry[:2], entry[3:]
+        if "R" in status or "C" in status:
+            index += 1  # the source path of a rename follows
+        paths.append(path)
+    return sorted(set(paths))
+
+
+def at_head(root, path):
+    completed = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=root, capture_output=True)
+    return completed.stdout if completed.returncode == 0 else None
+
+
+def digest(data):
+    return None if data is None else hashlib.sha256(data).hexdigest()
+
+
+def read(path):
+    return path.read_bytes() if path.is_file() else None
+
+
+def normalized_svg(data):
+    text = SVG_DATE.sub("<dc:date/>", data.decode("utf-8", "replace"))
+    names = {}
+    for found in SVG_ID.findall(text):
+        names.setdefault(found, f"id{len(names)}")
+    for found, name in names.items():
+        text = re.sub(rf"(?<![0-9A-Za-z]){re.escape(found)}(?![0-9A-Za-z])", name, text)
+    return text
+
+
+def parse_report(path, data):
+    text = data.decode()
+    if path.endswith(".jsonl") or path.endswith(".ndjson"):
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    return json.loads(text)
+
+
+def study_of(path):
+    parts = Path(path).parts
+    if parts[0] == "validation":
+        return "/".join(parts[:2]) if len(parts) > 2 else None
+    return parts[0]
+
+
+def classify(path, base, now, rtol):
+    """('equal'|'noise'|'substantive'|'derived', leaves) for one file against its base."""
+    if base == now:
+        return "equal", []
+    if base is None:
+        return "substantive", [("(file)", "(absent)", "added")]
+    if now is None:
+        return "substantive", [("(file)", "present", "(deleted)")]
+    if path.endswith((".json", ".jsonl", ".ndjson")):
+        try:
+            moved = moved_leaves(parse_report(path, base), parse_report(path, now), rtol)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return "substantive", [("(file)", "parsed", "unreadable")]
+        return ("substantive", moved) if moved else ("noise", [])
+    if path.endswith(".svg") and normalized_svg(base) == normalized_svg(now):
+        return "noise", []
+    return "derived", []
+
+
+def begin(root):
+    gate = root / GATE_DIRECTORY
+    if gate.exists():
+        shutil.rmtree(gate)
+    before = gate / "before"
+    dirty = {}
+    for path in differing_paths(root):
+        data = read(root / path)
+        dirty[path] = digest(data)
+        if data is not None:
+            (before / path).parent.mkdir(parents=True, exist_ok=True)
+            (before / path).write_bytes(data)
+    (gate / "begin.json").parent.mkdir(parents=True, exist_ok=True)
+    (gate / "begin.json").write_text(json.dumps({"head": head(root), "dirty": dirty}, indent=2) + "\n")
+    print(f"validation gate: begins at {head(root)[:12]}; {len(dirty)} file(s) already differ and are left alone")
+
+
+def gate(root, rtol, show, dry_run):
+    marker = root / GATE_DIRECTORY / "begin.json"
+    if not marker.exists():
+        sys.exit("validation gate: no --begin record; run the gate around a whole `just validation`")
+    started = json.loads(marker.read_text())
+    if head(root) != started["head"]:
+        sys.exit(f"validation gate: HEAD moved during the run ({started['head'][:12]} -> {head(root)[:12]}); rerun")
+    before = root / GATE_DIRECTORY / "before"
+    results = {}
+    for path in differing_paths(root):
+        now = read(root / path)
+        if path in started["dirty"]:
+            if digest(now) == started["dirty"][path]:
+                continue  # the user's own change, untouched by the run
+            base = read(before / path)
+            source = "begin"
+        else:
+            base = at_head(root, path)
+            source = "head"
+        verdict, moved = classify(path, base, now, rtol)
+        if verdict != "equal":
+            results[path] = [verdict, moved, source]
+    # A derived file follows its study's reports.
+    reports_by_study = {}
+    for path, (verdict, _, _) in results.items():
+        if verdict in ("noise", "substantive") and path.endswith((".json", ".jsonl", ".ndjson")):
+            reports_by_study.setdefault(study_of(path), []).append(verdict)
+    for path, result in results.items():
+        if result[0] == "derived":
+            verdicts = reports_by_study.get(study_of(path), [])
+            result[0] = "noise" if verdicts and all(v == "noise" for v in verdicts) else "substantive"
+            if result[0] == "substantive":
+                why = "its study's reports moved" if verdicts else "no report of its study moved"
+                result[1] = [("(file)", "derived", f"differs; {why}")]
+    noise = sorted(path for path, (verdict, _, _) in results.items() if verdict == "noise")
+    substantive = sorted(path for path, (verdict, _, _) in results.items() if verdict == "substantive")
+    if not dry_run:
+        from_head = [path for path in noise if results[path][2] == "head"]
+        if from_head:
+            subprocess.run(
+                ["git", "restore", "--source=HEAD", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                cwd=root,
+                input="\0".join(from_head).encode(),
+                check=True,
+            )
+        for path in noise:
+            if results[path][2] == "begin":
+                shutil.copyfile(before / path, root / path)
+    print(
+        f"validation gate: {len(noise)} file(s) differed in timing or machine fields only"
+        + (" and were put back" if not dry_run else " (dry run: left as they are)")
+        + f"; {len(substantive)} moved in substance"
+    )
+    for path in substantive:
+        print_moved(path, results[path][1], show)
+    if substantive:
+        sys.exit(
+            f"\nvalidation gate: {len(substantive)} file(s) moved in substance. The committed evidence is"
+            " not what the engine computes now: commit the change it shows, or fix its cause."
+        )
+
+
+def read_against(root, rev, path_filter, rtol, show):
     changed = subprocess.run(
-        ["git", "diff", "--name-only", args.rev, "--", args.path],
+        ["git", "diff", "--name-only", rev, "--", path_filter],
         cwd=root, capture_output=True, text=True, check=True).stdout.split()
     reports = [name for name in changed if name.endswith(".json")]
     other = [name for name in changed if not name.endswith(".json")]
@@ -70,41 +274,49 @@ def main():
     substantive, noise_only, unreadable = [], [], []
     for name in reports:
         path = root / name
-        old_text = subprocess.run(["git", "show", f"{args.rev}:{name}"], cwd=root,
+        old_text = subprocess.run(["git", "show", f"{rev}:{name}"], cwd=root,
                                   capture_output=True, text=True)
         if old_text.returncode or not path.exists():
             substantive.append((name, [("(file)", "added" if path.exists() else "removed", "")]))
             continue
         try:
-            old, new = dict(leaves(json.loads(old_text.stdout))), dict(leaves(json.loads(path.read_text())))
+            moved = moved_leaves(json.loads(old_text.stdout), json.loads(path.read_text()), rtol)
         except json.JSONDecodeError:
             unreadable.append(name)
             continue
-        moved = []
-        for key in sorted(set(old) | set(new)):
-            if key not in old or key not in new:
-                moved.append((key, old.get(key, "(absent)"), new.get(key, "(absent)")))
-            elif differs(old[key], new[key], args.rtol):
-                moved.append((key, old[key], new[key]))
         (substantive if moved else noise_only).append((name, moved))
 
-    print(f"{len(reports)} JSON reports differ from {args.rev} under {args.path}: "
+    print(f"{len(reports)} JSON reports differ from {rev} under {path_filter}: "
           f"{len(substantive)} in substance, {len(noise_only)} in timing/hardware fields only"
           + (f", {len(unreadable)} unreadable" if unreadable else "")
           + (f"; {len(other)} non-JSON files also differ" if other else ""))
     for name, moved in substantive:
-        print(f"\n{name}: {len(moved)} leaves")
-        for key, old, new in moved[:args.show]:
-            if isinstance(old, float) and isinstance(new, float) and old:
-                print(f"  {key}: {old!r} -> {new!r}  ({(new - old) / abs(old):+.2e} rel)")
-            else:
-                print(f"  {key}: {old!r} -> {new!r}")
-        if len(moved) > args.show:
-            print(f"  ... {len(moved) - args.show} more")
+        print_moved(name, moved, show)
     if noise_only:
         print("\nTiming/hardware only (safe to revert):")
         for name, _ in noise_only:
             print(f"  {name}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root")
+    parser.add_argument("--rev", default="HEAD")
+    parser.add_argument("--rtol", type=float, default=1e-9)
+    parser.add_argument("--path", default="validation")
+    parser.add_argument("--show", type=int, default=6, help="leaves to print per file")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--begin", action="store_true", help="record the tree a validation run starts from")
+    mode.add_argument("--gate", action="store_true", help="fail on what the run moved in substance")
+    parser.add_argument("--dry-run", action="store_true", help="with --gate: classify, restore nothing")
+    args = parser.parse_args()
+    root = Path(args.root).resolve()
+    if args.begin:
+        begin(root)
+    elif args.gate:
+        gate(root, args.rtol, args.show, args.dry_run)
+    else:
+        read_against(root, args.rev, args.path, args.rtol, args.show)
 
 
 if __name__ == "__main__":

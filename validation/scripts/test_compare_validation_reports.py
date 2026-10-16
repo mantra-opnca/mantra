@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Tests of the validation gate (`compare_validation_reports.py --begin/--gate`, issue #174), each in a
+throwaway git repository. Run by `just check`."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("compare_validation_reports.py")
+
+
+def run(root, *arguments):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), str(root), *arguments], capture_output=True, text=True
+    )
+
+
+def git(root, *arguments):
+    subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
+
+
+class Gate(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        git(self.root, "init", "-q")
+        git(self.root, "config", "user.email", "gate@test")
+        git(self.root, "config", "user.name", "gate")
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5, "wall_seconds": 3.0})
+        self.write("validation/study/README.md", "estimate 1.5\n")
+        self.write("validation/other/reports/table.json", {"rows": [1, 2]})
+        self.write(
+            "validation/other/figure.svg",
+            '<svg><dc:date>2026-01-01</dc:date><path id="m1a2b3c4d5e"/><use href="#m1a2b3c4d5e"/></svg>',
+        )
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "evidence")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def write(self, path, content):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content if isinstance(content, str) else json.dumps(content))
+
+    def text(self, path):
+        return (self.root / path).read_text()
+
+    def begin(self):
+        self.assertEqual(run(self.root, "--begin").returncode, 0)
+
+    def test_a_run_that_moves_only_timing_passes_and_is_put_back(self):
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5, "wall_seconds": 9.0})
+        self.write("validation/study/README.md", "estimate 1.5 (9 s)\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.assertIn('"wall_seconds": 3.0', self.text("validation/study/reports/fit.json"))
+        self.assertEqual(self.text("validation/study/README.md"), "estimate 1.5\n")
+
+    def test_a_moved_estimate_fails_and_is_left_for_the_user(self):
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.6, "wall_seconds": 3.0})
+        self.write("validation/study/README.md", "estimate 1.6\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("/estimate: 1.5 -> 1.6", gate.stdout)
+        self.assertIn("validation/study/README.md", gate.stdout)
+        self.assertIn("1.6", self.text("validation/study/reports/fit.json"))
+
+    def test_a_new_or_deleted_report_fails(self):
+        self.begin()
+        self.write("validation/study/reports/new.json", {"x": 1})
+        (self.root / "validation/other/reports/table.json").unlink()
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("validation/study/reports/new.json", gate.stdout)
+        self.assertIn("validation/other/reports/table.json", gate.stdout)
+
+    def test_a_derived_file_whose_study_moved_no_report_fails(self):
+        self.begin()
+        self.write("validation/study/README.md", "estimate 1.5, retyped\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("no report of its study moved", gate.stdout)
+
+    def test_an_svg_differs_only_by_its_date_and_ids(self):
+        self.begin()
+        self.write(
+            "validation/other/figure.svg",
+            '<svg><dc:date>2026-10-16</dc:date><path id="m9f8e7d6c5b"/><use href="#m9f8e7d6c5b"/></svg>',
+        )
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout)
+        self.assertIn("2026-01-01", self.text("validation/other/figure.svg"))
+        self.write("validation/other/figure.svg", '<svg><path id="m1a2b3c4d5e" d="M 1 2"/></svg>')
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_the_users_own_changes_are_neither_judged_nor_discarded(self):
+        # Uncommitted before the run: an edited report, and a new file.
+        self.write("validation/study/reports/fit.json", {"estimate": 2.0, "wall_seconds": 3.0})
+        self.write("validation/study/notes.md", "draft\n")
+        self.begin()
+        # The run rewrites the edited report with new timing only, and leaves the note alone.
+        self.write("validation/study/reports/fit.json", {"estimate": 2.0, "wall_seconds": 7.0})
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        # Put back as the user had it, not as HEAD has it.
+        self.assertEqual(
+            json.loads(self.text("validation/study/reports/fit.json")),
+            {"estimate": 2.0, "wall_seconds": 3.0},
+        )
+        self.assertEqual(self.text("validation/study/notes.md"), "draft\n")
+
+    def test_dry_run_restores_nothing(self):
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5, "wall_seconds": 9.0})
+        self.assertEqual(run(self.root, "--gate", "--dry-run").returncode, 0)
+        self.assertIn('"wall_seconds": 9.0', self.text("validation/study/reports/fit.json"))
+
+    def test_a_run_during_which_head_moved_is_refused(self):
+        self.begin()
+        self.write("validation/other/reports/table.json", {"rows": [1, 2, 3]})
+        git(self.root, "commit", "-q", "-am", "moved")
+        gate = run(self.root, "--gate")
+        self.assertNotEqual(gate.returncode, 0)
+        self.assertIn("HEAD moved", gate.stderr)
+
+    def test_the_gate_needs_a_begin(self):
+        gate = run(self.root, "--gate")
+        self.assertNotEqual(gate.returncode, 0)
+        self.assertIn("no --begin record", gate.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

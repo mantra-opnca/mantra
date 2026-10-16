@@ -18,13 +18,15 @@ result and run bundle by default; `--no-uncertainty` is the explicit opt-out.
 
 ## Parameter recovery
 
+<!-- recovery:start -->
 | Parameter | Ground truth | Estimate | SE | RSE |
 |---|---:|---:|---:|---:|
-| CL (L/h) | 4.000 | 4.072 | 0.172 | 4.23% |
-| V (L) | 20.000 | 18.106 | 0.999 | 5.52% |
-| Ka (1/h) | 1.200 | 1.041 | 0.108 | 10.39% |
+| CL (L/h) | 4.000 | 4.027 | 0.168 | 4.17% |
+| V (L) | 20.000 | 17.931 | 0.979 | 5.46% |
+| Ka (1/h) | 1.200 | 1.051 | 0.108 | 10.31% |
 | SIGMA_ADD (mg/L) | 0.030 | 0.0258 | 0.0064 | 24.74% |
-| SIGMA_PROP (unitless) | 0.060 | 0.0516 | 0.0071 | 13.75% |
+| SIGMA_PROP (unitless) | 0.060 | 0.0516 | 0.0071 | 13.74% |
+<!-- recovery:end -->
 
 The default declares the full dense observed Hessian of the `LaplaceContinuous`
 objective, with conditional eta modes profiled per subject and the Laplace
@@ -44,8 +46,9 @@ diagonal recovery is visibly noisier than fixed-effect recovery. That is expecte
 small-sample behavior for a covariance-component MLE, not an estimator-calibration
 claim.
 
-The fit met its objective-change convergence criterion in 31 outer iterations, had
-`0 / 8` conditional eta-mode failures, and had no fitted-point boundary diagnostics.
+<!-- fit-summary:start -->
+The fit met its convergence criterion in 7 outer iterations, had `0 / 8` conditional eta-mode failures, and had no fitted-point boundary diagnostics.
+<!-- fit-summary:end -->
 Draw and dOFV qualification are `null` because neither optional layer was requested.
 This compact case is a regression fixture, not a claim about estimator calibration;
 broader stochastic coverage belongs in the population validation ladder.

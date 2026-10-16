@@ -348,7 +348,11 @@ crates/
                        (`docs/execution-contract.md`). `progress` is the live-status observer (#76), a
                        task context: a finalized `FitIteration` reports through `run_context::stamped`,
                        `map_outer` counts its tasks and silences what they report, and a few long serial
-                       or flattened loops tick a `Counter`; nothing reads it back, so no result moves
+                       or flattened loops tick a `Counter`; nothing reads it back, so no result moves.
+                       `recording` counts one run's work (#174): a `Recording` (and the engine's
+                       `telemetry::Recorder`, `record`) is task context, so it reaches every worker the
+                       run fans out to and nothing else; there is no process-global counting switch,
+                       and no test takes a process-wide lock (`check_execution_layer.py`)
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
@@ -420,7 +424,7 @@ Before considering any change to `mantra-model`, `mantra-engine`,
 `mantra-information`, `mantra-fit`, `mantra-geometry`, or the schemas done, run
 `just check` and, if the change touches the model grammar, wire format, or
 fixtures, `just schemas-check` and `just validation` too. `just check` is only a check: like `just validation`
-it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release, ~26 min); run it before closing work on the paths it covers.
+it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release, ~26 min); run it before closing work on the paths it covers. Any other ignored test is `#[ignore = "on demand: run with just <recipe>"]`, named `on_demand_*` and skipped by `check-heavy`; `validation/scripts/check_test_rules.py` (in `just check`) enforces it, and that no doc comment holds a doctest (`check` runs `--lib --bins --tests`).
 A change to a CLI subcommand or flag reaches R through `just check-r` (the R gate; no CI, #13): it
 installs `bindings/r`, fails when `R/commands.R` was not regenerated from the CLI parser, and runs the
 package tests, which compare every R function's report and bundle with the binary's.

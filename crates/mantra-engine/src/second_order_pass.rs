@@ -857,8 +857,8 @@ mod tests {
     /// measurement `carrier::SECOND_ORDER_FIXED_MAX` is read from. With `MANTRA_WRITE_EVIDENCE`
     /// set the table is written for the validation README.
     #[test]
-    #[ignore = "timing: run with just execution-carrier-width"]
-    fn carrier_width_timing() {
+    #[ignore = "on demand: run with just execution-carrier-width"]
+    fn on_demand_carrier_width_timing() {
         use mantra_model::{FlatSquare, SecondOrderFixed};
         const REPETITIONS: usize = 2000;
         const BATCHES: usize = 7;

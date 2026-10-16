@@ -56,8 +56,8 @@
 //!
 //! **Cost.** A third nested profiling level makes this estimator markedly more expensive than
 //! phase 4a's own 2-tier spike, and averaging over several seeds multiplies that further, so this
-//! test is `#[ignore]`d rather than added to `just check`'s default `cargo test --workspace`. Run
-//! it with: `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture`.
+//! test is ignored by `just check` and `just check-heavy` alike: run it with
+//! `just nested-group-hub-multi-tier-spike`.
 
 #[path = "support/nested_group_hub.rs"]
 mod support;
@@ -78,8 +78,8 @@ const SEEDS: [u64; 6] = [
 ];
 
 #[test]
-#[ignore]
-fn profiled_vs_oracle_bias_across_seeds_is_tier_specific() {
+#[ignore = "on demand: run with just nested-group-hub-multi-tier-spike"]
+fn on_demand_profiled_vs_oracle_bias_across_seeds_is_tier_specific() {
     let truth = [TRUE_CL_POP, TRUE_OMEGA_STUDY, TRUE_OMEGA_SITE, TRUE_OMEGA_S];
     let names = ["CL_pop", "omega_study", "omega_site", "omega_subject"];
 

@@ -99,17 +99,19 @@ The benchmark is executed automatically via `cargo run --release -p mantra-fit -
 
 ### Summary Table
 
-| Optimizer | Metric / Preconditioner | Iterations | Status | Final Laplace NLL | Final $\|\nabla f\|_2$ | Wall-Clock (ms) | $CL$ Error vs. Truth (%) |
-|:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`rtr`** | **Riemannian Trust-Region (Steihaug-Toint tCG)** | **7** | **Converged** | **-32.9843** | **$3.18 \times 10^{-8}$** | **101 ms** | **0.67 %** |
-| **`lbfgs`** | **Euclidean L-BFGS ($m=10$, Powell Damped)** | **16** | **Converged** | **-32.9836** | **0.490** | **163 ms** | **0.68 %** |
-| **`bfgs`** | **Euclidean BFGS (Powell Damped)** | **19** | **Converged** | **-32.9840** | **0.765** | **365 ms** | **0.70 %** |
-| **`rbfgs`** | **Riemannian BFGS (Isometric Transport)** | **21** | **Converged** | **-32.9843** | **$7.42 \times 10^{-5}$** | **248 ms** | **0.70 %** |
-| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.680 | 355 ms | 1.84 % |
-| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 326 ms | 1.84 % |
-| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 359 ms | 5.66 % |
+<!-- benchmark:start -->
+| Optimizer | Metric / preconditioner | Iterations | Status | Final Laplace NLL | Final gradient norm | CL error vs. truth |
+|:---|:---|:---:|:---:|:---:|:---:|:---:|
+| `rtr` | Riemannian trust region (Steihaug-Toint tCG) | 7 | Converged | -32.9843 | $3.77 \times 10^{-8}$ | 0.67 % |
+| `lbfgs` | Euclidean L-BFGS (m = 10, Powell damped) | 28 | Converged | -32.9843 | 0.00653 | 0.67 % |
+| `bfgs` | Euclidean BFGS (Powell damped) | 23 | Converged | -32.9843 | 0.00259 | 0.67 % |
+| `rbfgs` | Riemannian BFGS (isometric transport) | 19 | Converged | -32.9842 | 0.00982 | 0.70 % |
+| `fisher` | Riemannian expected information | 30 | Max iterations | -32.9390 | 6.68 | 1.83 % |
+| `natural-gradient` | Riemannian block-diagonal FIM | 30 | Max iterations | -32.9379 | 6.74 | 1.84 % |
+| `euclidean` | Unconditioned steepest descent | 30 | Max iterations | -32.7245 | 4.07 | 0.01 % |
 
-*Note: Initial NLL from perturbed starting point: $-26.7652$. Ground truth parameters: $CL = 4.0, V = 20.0, Ka = 1.2$.*
+*simple_population (8 subjects, 72 observations); at most 30 iterations, gradient tolerance 0.0001, objective tolerance 0.0001. Initial NLL from the displaced start: -26.7652. Ground truth: CL = 4.0, V = 20.0, Ka = 1.2.*
+<!-- benchmark:end -->
 
 ---
 
@@ -117,18 +119,25 @@ The benchmark is executed automatically via `cargo run --release -p mantra-fit -
 
 Per MANTRA's scientific invariants, all optimizer calculations are validated against independent Rust reference implementations (`mantra-reference::optimizers`) and external Python/NumPy/SciPy oracles (`validation/scripts/verify_optimizer_oracles.py`):
 
-| Calculation / Invariant | Independent Oracle | Max Observed Error | Tolerance | Status |
+<!-- oracle:start -->
+| Calculation / invariant | Independent oracle | Max observed error | Tolerance | Status |
 |:---|:---|:---:|:---:|:---:|
-| **Quadratic Inverse Hessian Recovery ($H_d = A^{-1}$)** | Nocedal & Wright Theorem 6.1 analytical closed form | $1.52 \times 10^{-14}$ | $10^{-11}$ | **PASS** |
-| **Non-Convex Minimization** | `scipy.optimize.minimize(method='BFGS')` on Rosenbrock | $6.12 \times 10^{-8}$ | $10^{-5}$ | **PASS** |
-| **Powell Damping Curvature ($s^T \bar{y} \ge 0.2 s^T B s$)** | Adversarial non-convex secant stress test ($s^T y \le 0$) | $0.0$ | $10^{-14}$ | **PASS** |
-| **Riemannian Vector Transport Isometry** | $\langle \mathcal{T}(u), \mathcal{T}(v) \rangle_{G_{next}} \equiv \langle u, v \rangle_{G_k}$ | $2.84 \times 10^{-14}$ | $10^{-13}$ | **PASS** |
-| **Riemannian Transport Invertibility** | $\mathcal{T}^{-1}(\mathcal{T}(u)) \equiv u$ | $4.44 \times 10^{-16}$ | $10^{-13}$ | **PASS** |
-| **Riemannian Secant Equation ($\mathcal{H}_{k+1} \bar{y}_k = s_k$)** | Matrix operator action on damped gradient difference | $1.00 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
-| **Riemannian Self-Adjointness** | $G_{next} \mathcal{H}_{k+1} \equiv (G_{next} \mathcal{H}_{k+1})^T$ | $2.49 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
-| **Steihaug-Toint tCG Boundary Constraint** | Truncated CG on indefinite quadratic under Riemannian metric $G$ | $0.0$ | $10^{-12}$ | **PASS** |
-| **L-BFGS Two-Loop Recursion** | Dense unrolled BFGS operator product in `mantra-reference` | $< 10^{-15}$ | $10^{-14}$ | **PASS** |
-| **Eta-Level (Flat) Steihaug-Toint tCG Boundary Constraint** | `mantra-engine`'s independent per-subject tCG (`eta_steihaug_toint_tcg`), verified against the same negative-curvature-boundary and unconstrained-Newton-recovery invariants as the Riemannian version above | $0.0$ | $10^{-11}$ | **PASS** |
+| Quadratic inverse-Hessian recovery ($H_d = A^{-1}$) | Nocedal & Wright Theorem 6.1 closed form | $1.52 \times 10^{-14}$ | $1.00 \times 10^{-11}$ | **PASS** |
+| Non-convex minimization | `scipy.optimize.minimize(method='BFGS')` on Rosenbrock | $6.12 \times 10^{-8}$ | $1.00 \times 10^{-5}$ | **PASS** |
+| Powell damping curvature ($s^T \bar{y} \ge 0.2 s^T B s$) | Adversarial non-convex secant stress test ($s^T y \le 0$) | 0 | $1.00 \times 10^{-14}$ | **PASS** |
+| Riemannian vector transport isometry | Inner products before and after transport | $2.84 \times 10^{-14}$ | $1.00 \times 10^{-13}$ | **PASS** |
+| Riemannian transport invertibility | Transport and its inverse | $4.44 \times 10^{-16}$ | $1.00 \times 10^{-13}$ | **PASS** |
+| Riemannian secant equation ($\mathcal{H}_{k+1} \bar{y}_k = s_k$) | Operator action on the damped gradient difference | $1.00 \times 10^{-14}$ | $1.00 \times 10^{-12}$ | **PASS** |
+| Riemannian self-adjointness | $G \mathcal{H}$ against its transpose | $2.49 \times 10^{-14}$ | $1.00 \times 10^{-12}$ | **PASS** |
+| Steihaug-Toint tCG boundary | Truncated CG on an indefinite quadratic under a metric $G$ | $2.22 \times 10^{-16}$ | $1.00 \times 10^{-12}$ | **PASS** |
+<!-- oracle:end -->
+
+Two invariants are held by Rust tests rather than this report: the L-BFGS two-loop recursion against
+the dense unrolled BFGS operator (`crates/mantra-fit/src/tests/trust_region.rs`,
+`lbfgs_two_loop_matches_unrolled_dense_bfgs_oracle`), and `mantra-engine`'s independent per-subject
+tCG (`eta_steihaug_toint_tcg`) against the same negative-curvature-boundary and
+unconstrained-Newton-recovery invariants (`crates/mantra-engine/src/lib.rs`,
+`eta_steihaug_toint_*`).
 
 Machine-readable verification report: [`validation/optimizers/reports/oracle_verification.json`](reports/oracle_verification.json).
 
@@ -146,15 +155,20 @@ observations and images below describe the full study only.
 ### Convergence Trajectories & Gradient Norm Profiles
 ![Optimizer Convergence](assets/optimizer-convergence.png)
 
-1. **Objective Trajectories**:
-   - **RTR** converges to the lowest overall Laplace negative log-likelihood ($-32.9843$) in just **7 iterations** and **101 ms**, outperforming all quasi-Newton and first-order methods by a factor of 1.6x to 3.6x in this rerun.
-   - **R-BFGS, BFGS, and L-BFGS** achieve superlinear convergence past iteration 10.
-   - **Riemannian Natural Gradient and Fisher Scoring** make large initial progress but slow down in the ill-conditioned valley.
-   - **Steepest Descent** stalls early at $-31.13$.
+The numbers below are the table's (section 2), read from the same report.
 
-2. **Gradient Norm Decay**:
-   - RTR drives the gradient norm to **$3.18 \times 10^{-8}$**, satisfying strict first-order and second-order optimality.
-   - Quasi-Newton methods (BFGS, L-BFGS, R-BFGS) drive the gradient norm below $1.0$.
+1. **Objective trajectories**:
+   - **RTR** reaches the lowest Laplace negative log-likelihood in the fewest iterations.
+   - **R-BFGS, BFGS and L-BFGS** converge to the same optimum, to four decimals, in two to four times
+     as many iterations.
+   - **Natural gradient and Fisher scoring** make large early progress, slow in the ill-conditioned
+     valley, and stop at the iteration cap short of the optimum.
+   - **Steepest descent** is still descending at the cap, furthest from the optimum.
+
+2. **Gradient norm decay**:
+   - RTR drives the gradient norm to the order of `1e-8`, meeting first- and second-order optimality.
+   - The quasi-Newton methods stop with gradient norms of the order of `1e-3`, at their objective
+     tolerance.
 
 ---
 
